@@ -69,13 +69,17 @@ internal static class IndexAdvisor
     /// <param name="sort">The sort key, or <see langword="null" />.</param>
     /// <param name="tenantInScope">Whether a tenant is in scope, so the statement carries a <c>tenant_id</c> test; a <c>tenant:</c> term in the search is one too.</param>
     /// <param name="members">The search's members the store's mapping declares, which it compares as Marten does (<see cref="DocumentQueryBuilder.SearchOperand" />); or <see langword="null" />.</param>
+    /// <param name="sortMember">The member a JSON-path sort orders by, as Marten compares it, or <see langword="null" /> where the sort reads the JSON text.</param>
+    /// <param name="direction">The sort's direction, which decides whether an index of the member serves it.</param>
     public static IndexAdvice Evaluate(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         IReadOnlyList<DocumentPredicate> predicates,
         DocumentColumn? sort = null,
         bool tenantInScope = false,
-        IReadOnlyDictionary<string, SearchMember>? members = null)
+        IReadOnlyDictionary<string, SearchMember>? members = null,
+        SortMember? sortMember = null,
+        SortDirection direction = SortDirection.Ascending)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -102,7 +106,7 @@ internal static class IndexAdvisor
 
         if (sort is not null)
         {
-            sortVerdict = EvaluateSort(table, indexes, sort, testsTenantId);
+            sortVerdict = EvaluateSort(table, indexes, sort, testsTenantId, sortMember, direction);
 
             if (sortVerdict.Level > worst)
             {
@@ -326,11 +330,15 @@ internal static class IndexAdvisor
     /// <param name="indexes">The indexes the database actually has.</param>
     /// <param name="sort">The column being sorted on.</param>
     /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>, so an index that leads with it serves the sort too.</param>
+    /// <param name="sortMember">The member a JSON-path sort orders by, as Marten compares it, or <see langword="null" /> where it orders by the JSON text.</param>
+    /// <param name="direction">The sort's direction.</param>
     public static IndexVerdict EvaluateSort(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         DocumentColumn sort,
-        bool testsTenantId = false)
+        bool testsTenantId = false,
+        SortMember? sortMember = null,
+        SortDirection direction = SortDirection.Ascending)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -397,6 +405,9 @@ internal static class IndexAdvisor
                         Duplicate(table, [duplicated.ColumnName]));
             }
 
+            case DocumentColumn.JsonPath path when sortMember is not null:
+                return EvaluateMemberSort(table, indexes, path, sortMember, testsTenantId && Conjoined(table), direction);
+
             case DocumentColumn.JsonPath path:
             {
                 var duplicatedColumn = table.FindDuplicated(path.Path);
@@ -412,6 +423,63 @@ internal static class IndexAdvisor
             default:
                 return new IndexVerdict(IndexVerdictLevel.Amber, "The studio has no verdict for this sort.", null);
         }
+    }
+
+    /// <summary>
+    /// A sort by a member the store's mapping declares, which the statement orders by as Marten compares it. A computed index Marten declares is
+    /// ascending with nulls last, which serves an ascending sort that keeps the documents without the member last; descending, with those still
+    /// last, no such index serves it (an <c>ASC NULLS LAST</c> index read backwards is <c>DESC NULLS FIRST</c>).
+    /// </summary>
+    private static IndexVerdict EvaluateMemberSort(
+        DocumentTableInfo table,
+        IReadOnlyList<StoreIndex> indexes,
+        DocumentColumn.JsonPath path,
+        SortMember sortMember,
+        bool tenantTested,
+        SortDirection direction)
+    {
+        List<JsonIndexCandidate> candidates =
+            [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))];
+        JsonServing judged = JsonIndexServing.Judge(
+            candidates, JsonIndexExpression.Normalize(sortMember.Locator.Sql(true)), JsonIndexUse.Range, tenantTested, null);
+        var descending = direction == SortDirection.Descending;
+
+        if (judged.Serving is { } serving)
+        {
+            return descending
+                ? new IndexVerdict(
+                    IndexVerdictLevel.Amber,
+                    "The index " + serving.Name + " serves this order ascending. Descending, with the documents that have no " + Join(path.Path)
+                    + " kept last, Postgres reads and sorts the whole collection.",
+                    null)
+                : new IndexVerdict(IndexVerdictLevel.Green, "The index " + serving.Name + " serves this order.", null);
+        }
+
+        if (!descending && judged.PartialOnly is { } partial)
+        {
+            return new IndexVerdict(
+                IndexVerdictLevel.Amber,
+                "The index " + partial.Name + " serves this order only where its condition (" + partial.Predicate
+                + ") holds, which the studio cannot tell of this statement.",
+                null);
+        }
+
+        if (descending)
+        {
+            // No line: Marten's Index(x => x.M) is ASC NULLS LAST and cannot serve DESC NULLS LAST (a full Sort, measured), so offering it would promise what it cannot do.
+            return new IndexVerdict(
+                IndexVerdictLevel.Red,
+                "Sorting by " + Join(path.Path) + " descending, with the documents that have no " + Join(path.Path)
+                + " kept last, reads and sorts the whole collection: the index Marten declares for it would serve the ascending order only.",
+                null);
+        }
+
+        var names = string.Join('.', sortMember.Members.Select(static x => x.Name));
+
+        return new IndexVerdict(
+            IndexVerdictLevel.Red,
+            "Sorting by " + Join(path.Path) + " reads and sorts the whole collection: no index starts with the expression Marten writes for it.",
+            StoreOptionsLine(table, "Index(x => x." + names + ")"));
     }
 
     private static IndexVerdict EvaluateTenant(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)

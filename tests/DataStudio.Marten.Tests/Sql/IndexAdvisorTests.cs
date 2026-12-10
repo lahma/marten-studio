@@ -559,6 +559,132 @@ public class IndexAdvisorTests
         EvaluateMember("tenant:acme Email = a@x", [tenantLed], tenantInScope: false, configure: tenanted).Verdict.Level.Should().Be(IndexVerdictLevel.Green, "a tenant: term is a tenant_id test");
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // zc9x: the verdict of a sort by a member the store's mapping declares.
+    // ------------------------------------------------------------------------------------------------
+
+    private static (IndexVerdict Verdict, SortMember? Member) EvaluateSortMember(string member, SortDirection direction, params string[] definitions)
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(mapping);
+        StoreIndex[] indexes = [.. definitions.Select(static (x, i) => new StoreIndex("index_" + i, x))];
+        var context = new DataStudio.Marten.Services.Documents.DocumentDataService.CollectionContext(table, mapping, typeof(LocatorDoc), null, true, null);
+        var sort = new DocumentColumn.JsonPath(member.Split('.'));
+        SortMember? sortMember = DataStudio.Marten.Services.Documents.DocumentDataService.ResolveSortMember(context, indexes, [], sort, direction);
+
+        return (IndexAdvisor.EvaluateSort(table, indexes, sort, false, sortMember, direction), sortMember);
+    }
+
+    private const string NumberIndex = "CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree ((((data ->> 'Number'::text))::integer))";
+
+    [Fact]
+    public void An_ascending_sort_by_an_indexed_member_is_green()
+    {
+        IndexVerdict verdict = EvaluateSortMember("Number", SortDirection.Ascending, NumberIndex).Verdict;
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Green);
+        verdict.Reason.Should().Be("The index index_0 serves this order.");
+        verdict.Suggestion.Should().BeNull();
+    }
+
+    [Fact]
+    public void An_ascending_sort_beside_a_partial_index_is_amber()
+    {
+        IndexVerdict verdict = EvaluateSortMember(
+            "Number", SortDirection.Ascending, NumberIndex + " WHERE (mt_deleted = false)").Verdict;
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Amber);
+        verdict.Reason.Should().StartWith("The index index_0 serves this order only where its condition (").And.Contain("which the studio cannot tell of this statement.");
+    }
+
+    [Fact]
+    public void An_ascending_sort_with_no_serving_index_is_red_and_offers_the_index_line()
+    {
+        IndexVerdict verdict = EvaluateSortMember("Number", SortDirection.Ascending).Verdict;
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Red);
+        verdict.Reason.Should().Be("Sorting by Number reads and sorts the whole collection: no index starts with the expression Marten writes for it.");
+        verdict.Suggestion.Should().Contain("Index(x => x.Number)");
+    }
+
+    [Fact]
+    public void A_nested_member_names_its_members_in_the_line()
+    {
+        EvaluateSortMember("Address.City", SortDirection.Ascending).Verdict.Suggestion.Should().Contain("Index(x => x.Address.City)");
+    }
+
+    [Fact]
+    public void A_descending_sort_beside_a_serving_index_is_amber_and_says_it_reads_the_whole_collection()
+    {
+        IndexVerdict verdict = EvaluateSortMember("Number", SortDirection.Descending, NumberIndex).Verdict;
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Amber);
+        verdict.Reason.Should().Be(
+            "The index index_0 serves this order ascending. Descending, with the documents that have no Number kept last, Postgres reads and sorts the whole collection.");
+        verdict.Suggestion.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_descending_sort_with_no_serving_index_is_red_and_carries_no_line()
+    {
+        IndexVerdict verdict = EvaluateSortMember("Number", SortDirection.Descending).Verdict;
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Red);
+        verdict.Reason.Should().Be(
+            "Sorting by Number descending, with the documents that have no Number kept last, reads and sorts the whole collection: the index Marten declares for it would serve the ascending order only.");
+        verdict.Suggestion.Should().BeNull("Marten's Index is ASC NULLS LAST and cannot serve DESC NULLS LAST");
+    }
+
+    [Fact]
+    public void A_path_with_no_member_keeps_todays_sort_verdict()
+    {
+        (IndexVerdict verdict, SortMember? member) = EvaluateSortMember("Nope", SortDirection.Ascending);
+
+        member.Should().BeNull();
+        verdict.Level.Should().Be(IndexVerdictLevel.Red);
+        verdict.Suggestion.Should().Contain("Duplicate(");
+    }
+
+    [Fact]
+    public void A_date_sort_uses_the_function_only_ascending_and_where_an_index_serves_it_including_an_imagined_one()
+    {
+        string function = "CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree (studio_sql.mt_immutable_timestamp((data ->> 'Date'::text)))";
+
+        EvaluateSortMember("Date", SortDirection.Ascending, function).Member!.UseFunction.Should().BeTrue();
+        EvaluateSortMember("Date", SortDirection.Descending, function).Member!.UseFunction.Should().BeFalse("no default index serves the descending order, and the function costs five times the cast");
+        EvaluateSortMember("Date", SortDirection.Ascending).Member!.UseFunction.Should().BeFalse();
+
+        // What-if: the index the sort's Red line offers is the one among the candidates, so the statement the page would run once it exists sorts by the function.
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(mapping);
+        var sort = new DocumentColumn.JsonPath(["Date"]);
+        var context = new DataStudio.Marten.Services.Documents.DocumentDataService.CollectionContext(table, mapping, typeof(LocatorDoc), null, true, null);
+        SortMember without = DataStudio.Marten.Services.Documents.DocumentDataService.ResolveSortMember(context, [], [], sort, SortDirection.Ascending)!;
+        IndexAdvice advice = IndexAdvisor.Evaluate(table, [], [], sort, sortMember: without, direction: SortDirection.Ascending);
+        IReadOnlyList<DataStudio.Postgres.Services.Query.HypotheticalIndex> offered =
+            DataStudio.Marten.Services.Documents.DocumentDataService.WhatIfIndexes(mapping, table, advice, sort, without);
+
+        offered.Should().ContainSingle().Which.Definition.Should().Contain("mt_immutable_timestamp");
+
+        SortMember imagined = DataStudio.Marten.Services.Documents.DocumentDataService.ResolveSortMember(
+            context, [new StoreIndex("hypothetical", offered[0].Definition)], [], sort, SortDirection.Ascending)!;
+
+        imagined.UseFunction.Should().BeTrue();
+        imagined.Locator.Sql(imagined.UseFunction).Should().Contain("mt_immutable_timestamp");
+    }
+
+    [Fact]
+    public void A_descending_sort_offers_no_what_if()
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(mapping);
+        var sort = new DocumentColumn.JsonPath(["Number"]);
+        (IndexVerdict _, SortMember? member) = EvaluateSortMember("Number", SortDirection.Descending);
+        IndexAdvice advice = IndexAdvisor.Evaluate(table, [], [], sort, sortMember: member, direction: SortDirection.Descending);
+
+        DataStudio.Marten.Services.Documents.DocumentDataService.WhatIfIndexes(mapping, table, advice, sort, member).Should().BeEmpty();
+    }
+
     private static IndexVerdict Evaluate(string search, string[] definitions, bool tenantInScope = false)
     {
         var indexes = definitions.Select((x, i) => new StoreIndex("index_" + i, x)).ToArray();

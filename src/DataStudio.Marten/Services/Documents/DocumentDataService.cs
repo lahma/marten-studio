@@ -567,8 +567,15 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         IReadOnlyList<DocumentColumnHeader> available = AvailableColumns(table, context.IsRegistered);
         List<DocumentColumnHeader> visible = SelectColumns(table, request.ColumnKeys, available, context);
 
-        DocumentColumn sort = DocumentColumnKeys.Resolve(table, request.SortKey) ?? DefaultSort;
+        DocumentColumn requestedSort = DocumentColumnKeys.Resolve(table, request.SortKey) ?? DefaultSort;
         SortDirection direction = request.SortKey is null ? DefaultDirection : request.Direction;
+
+        // A json: sort on a member the store duplicates orders by its column, which an index on the column serves: the select, the cursor, the
+        // keyset, the verdict and the what-if are the duplicated column's. The page still reports the key the visitor asked for.
+        DocumentColumn sort = requestedSort is DocumentColumn.JsonPath requestedPath
+            && table.FindDuplicated(requestedPath.Path) is { IsMetadataAlias: false } sortColumn
+                ? new DocumentColumn.Duplicated(sortColumn.ColumnName)
+                : requestedSort;
 
         // The sort column has to be in the select list even when the chooser hides it: the keyset cursor
         // is (sort value, id), and a cursor whose sort half was never read cannot page.
@@ -618,10 +625,24 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
 
         IReadOnlyDictionary<string, SearchMember> members = SearchMembers(context, indexes, predicates, resolved.TenantId is not null);
+        SortMember? sortMember = sort is DocumentColumn.JsonPath jsonSort
+            ? ResolveSortMember(context, indexes, predicates, jsonSort, direction, resolved.TenantId is not null)
+            : null;
 
-        IndexAdvice advice = IndexAdvisor.Evaluate(table, indexes, predicates, sort, tenantInScope: resolved.TenantId is not null, members: members);
+        IndexAdvice advice = IndexAdvisor.Evaluate(
+            table, indexes, predicates, sort, tenantInScope: resolved.TenantId is not null, members: members, sortMember: sortMember, direction: direction);
         SearchVerdict verdict = BuildVerdict(parse, advice, predicates);
-        IReadOnlyList<HypotheticalIndex> whatIf = context.DocumentType is { } mapping ? WhatIfIndexes(mapping, table, advice, sort) : [];
+        IReadOnlyList<HypotheticalIndex> whatIf = context.DocumentType is { } mapping ? WhatIfIndexes(mapping, table, advice, sort, sortMember) : [];
+
+        // A what-if plans the statement the page would run once the imagined index exists: a date member's index is on Marten's function, which an
+        // inline cast cannot match, so the sort decides its form with the imagined index among the candidates. The "now" plan is then the function
+        // form without the index, the pessimistic side.
+        if (capture is not null && sortMember is { UseFunction: false } && sort is DocumentColumn.JsonPath whatIfSort
+            && whatIf.FirstOrDefault(static x => x.Key == SortWhatIfKey) is { } imagined)
+        {
+            sortMember = ResolveSortMember(
+                context, [.. indexes, new StoreIndex("hypothetical", imagined.Definition)], predicates, whatIfSort, direction, resolved.TenantId is not null) ?? sortMember;
+        }
 
         var pageSize = Math.Clamp(
             request.PageSize <= 0 ? options.Value.DefaultPageSize : request.PageSize,
@@ -653,7 +674,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         // single-tenant one, an `id:` that is not a GUID - used to throw out of here after the strip had
         // already been drawn green, and the page rendered an ArgumentException's text (parameter name and
         // all) beside a green badge. It is a grammar error like any other (W2-fix-2).
-        if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? command, out DocumentQueryRefusal refusal, members))
+        if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? command, out DocumentQueryRefusal refusal, members, sortMember))
         {
             // Paging is not something anybody typed into the search box: an offset past the studio's cap,
             // or a cursor from a stale bookmark, belongs in the page's error region rather than as a red
@@ -674,7 +695,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 Verdict = refused,
                 DocumentClrType = context.ClrType,
                 NamingPolicy = context.NamingPolicy,
-                SortKey = DocumentColumnKeys.KeyFor(sort),
+                SortKey = DocumentColumnKeys.KeyFor(requestedSort),
                 Direction = direction,
                 State = DocumentListState.BlockedByVerdict,
                 Suggestion = refused.Suggestion,
@@ -689,13 +710,144 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 return capture(command, whatIf);
             }
 
+            try
+            {
+                DocumentPage page = await ReadPageAsync(
+                        connection, command, table, context, request, verdict, estimate, visible, available,
+                        queryColumns, requestedSort, direction, sortOrdinal, pageSize, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return page with { WhatIf = whatIf };
+            }
+            catch (PostgresException typedFailure) when ((members.Count > 0 || sortMember is not null) && IsTypedValueFailure(typedFailure))
+            {
+                // A document holds a value that is not of its member's type, which the typed form cannot read where the text form can. The
+                // failure is Postgres' and quotes the value, so it never reaches the page: the same read runs once as text, and says so.
+            }
+        }
+
+        SearchVerdict asText = WithTextFallback(verdict, members.Count > 0, sortMember is not null ? ((DocumentColumn.JsonPath) sort).Path : null);
+
+        if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? textCommand, out DocumentQueryRefusal textRefusal))
+        {
+            return DocumentPage.Failed(textRefusal.Message);
+        }
+
+        await using (textCommand)
+        {
             DocumentPage page = await ReadPageAsync(
-                    connection, command, table, context, request, verdict, estimate, visible, available,
-                    queryColumns, sort, direction, sortOrdinal, pageSize, cancellationToken)
+                    connection, textCommand, table, context, request, asText, estimate, visible, available,
+                    queryColumns, requestedSort, direction, sortOrdinal, pageSize, cancellationToken)
                 .ConfigureAwait(false);
 
-            return page with { WhatIf = whatIf };
+            return page with { WhatIf = [] };
         }
+    }
+
+    /// <summary>The SQLSTATEs of a value that is not of the type a typed form reads it as: invalid text, out of range, invalid datetime, field out of range.</summary>
+    private static bool IsTypedValueFailure(PostgresException exception) =>
+        exception.SqlState is "22P02" or "22003" or "22007" or "22008";
+
+    /// <summary>The sentence the page says when a typed form met a value that is not of its type.</summary>
+    internal const string TextFallbackSentence =
+        "A document holds a value that is not of its member's type, so this page compares and sorts members as text, as the studio did before.";
+
+    /// <summary>
+    /// The verdict of a page that fell back to the text form: a predicate chip `as text` when the search compared a member typed, and the sort chip red
+    /// when the sort did. Amber never withholds a read.
+    /// </summary>
+    /// <param name="verdict">The verdict of the typed statement.</param>
+    /// <param name="search">Whether the search compared a member in its own type.</param>
+    /// <param name="sortPath">The path of the sort when it ordered by a member's typed value, or <see langword="null" />.</param>
+    internal static SearchVerdict WithTextFallback(SearchVerdict verdict, bool search, IReadOnlyList<string>? sortPath)
+    {
+        ArgumentNullException.ThrowIfNull(verdict);
+
+        List<SearchChip> chips = [.. verdict.Chips];
+        int sortAt = chips.FindLastIndex(static x => x.Kind == SearchChipKind.Sort);
+
+        if (sortPath is not null && sortAt >= 0)
+        {
+            chips[sortAt] = new SearchChip(
+                SearchChipKind.Sort,
+                "sort",
+                IndexVerdictLevel.Red,
+                TextFallbackSentence + " Sorting by " + string.Join('.', sortPath) + " as text reads and sorts the whole collection.",
+                null);
+        }
+
+        if (search)
+        {
+            chips.Insert(
+                sortAt >= 0 ? sortAt : chips.Count,
+                new SearchChip(SearchChipKind.Predicate, "as text", IndexVerdictLevel.Amber, TextFallbackSentence, null));
+        }
+
+        IndexVerdictLevel worst = IndexVerdictLevel.Green;
+        IndexVerdictLevel filterWorst = IndexVerdictLevel.Green;
+
+        foreach (SearchChip chip in chips)
+        {
+            worst = chip.Level > worst ? chip.Level : worst;
+
+            if (chip.Kind != SearchChipKind.Sort && chip.Level > filterWorst)
+            {
+                filterWorst = chip.Level;
+            }
+        }
+
+        return verdict with { Level = worst, FilterLevel = filterWorst, Chips = chips };
+    }
+
+    /// <summary>
+    /// The member a JSON-path sort orders by, as Marten compares it: what lets a computed index the store declares serve an ascending sort. It is
+    /// <see langword="null" /> when the path goes through a collection or names no single member the mapping knows, when Marten's text for it is not a
+    /// shape <see cref="MartenMemberLocator.Read" /> recognizes, or when the store duplicates the member (the sort then orders by the column).
+    /// Runs no query and opens nothing: the options and the mapping only (hard rule 14).
+    /// </summary>
+    /// <param name="context">The collection.</param>
+    /// <param name="indexes">The table's indexes, which decide whether a date member is written with Marten's function.</param>
+    /// <param name="predicates">The search's terms.</param>
+    /// <param name="sort">The sort.</param>
+    /// <param name="direction">The direction: Marten's function is written only where an index serves an ascending order.</param>
+    /// <param name="tenantInScope">Whether a tenant is in scope, so the statement tests <c>tenant_id</c>.</param>
+    internal static SortMember? ResolveSortMember(
+        CollectionContext context,
+        IReadOnlyList<StoreIndex> indexes,
+        IReadOnlyList<DocumentPredicate> predicates,
+        DocumentColumn.JsonPath sort,
+        SortDirection direction,
+        bool tenantInScope = false)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(indexes);
+        ArgumentNullException.ThrowIfNull(predicates);
+        ArgumentNullException.ThrowIfNull(sort);
+
+        DocumentTableInfo table = context.Table;
+
+        if (context.DocumentType is not { } mapping || context.ClrType is not { } clrType || table.FindDuplicated(sort.Path) is not null
+            || MartenJsonMembers.ResolveMembers(clrType, sort.Path, context.NamingPolicy) is not { } chain
+            || MartenIndexDdl.Locator(mapping, chain) is not { } text
+            || MartenMemberLocator.Read(text) is not { } locator
+            || !locator.Keys.SequenceEqual(sort.Path))
+        {
+            return null;
+        }
+
+        bool useFunction = false;
+
+        if (locator.FunctionName is not null && direction == SortDirection.Ascending)
+        {
+            bool testsTenantId = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined
+                && (tenantInScope || predicates.Any(static x => x is DocumentPredicate.Tenant));
+            List<JsonIndexCandidate> candidates = [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))];
+            JsonServing judged = JsonIndexServing.Judge(candidates, JsonIndexExpression.Normalize(locator.Sql(true)), JsonIndexUse.Range, testsTenantId, conditions: null);
+
+            useFunction = judged.Serving is not null || judged.PartialOnly is not null;
+        }
+
+        return new SortMember(locator, useFunction, [.. chain]);
     }
 
     /// <summary>
@@ -743,8 +895,10 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             if (path is null || table.FindDuplicated(path) is not null || found.ContainsKey(DocumentQueryBuilder.MemberKey(path))
                 || MartenJsonMembers.ResolveMembers(clrType, path, context.NamingPolicy) is not { } chain
                 || MartenIndexDdl.Locator(mapping, chain) is not { } text
-                || MartenMemberLocator.Read(text) is not { } locator)
+                || MartenMemberLocator.Read(text) is not { } locator
+                || !locator.Keys.SequenceEqual(path))
             {
+                // Marten's key is not the key the visitor typed (a Newtonsoft [JsonProperty] under another serializer): the search compares the key typed.
                 continue;
             }
 
@@ -768,6 +922,9 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         return found;
     }
 
+    /// <summary>The key of the index a what-if imagines for the list's sort: <c>documents:sort</c> under Marten's origin prefix.</summary>
+    private const string SortWhatIfKey = "marten:documents:sort";
+
     /// <summary>What the audit ring calls a what-if over a Documents list (X2).</summary>
     internal const string WhatIfAction = "DocumentsWhatIf";
 
@@ -781,7 +938,12 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
     /// Marten writes it (<see cref="MartenIndexDdl" />). Never a <c>Duplicate</c> line: it adds a column, and the page reads a
     /// JSON path with <c>#&gt;&gt;</c>, which no index Marten declares serves (LINQ mode on Query plans Marten's own statement). Pure.
     /// </summary>
-    internal static IReadOnlyList<HypotheticalIndex> WhatIfIndexes(IDocumentType mapping, DocumentTableInfo table, IndexAdvice advice, DocumentColumn sort)
+    internal static IReadOnlyList<HypotheticalIndex> WhatIfIndexes(
+        IDocumentType mapping,
+        DocumentTableInfo table,
+        IndexAdvice advice,
+        DocumentColumn sort,
+        SortMember? sortMember = null)
     {
         ArgumentNullException.ThrowIfNull(mapping);
         ArgumentNullException.ThrowIfNull(table);
@@ -819,6 +981,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 DocumentColumn.Metadata { Column: DocumentMetadataColumn.LastModified } when sortLine.Contains("IndexLastModified()", StringComparison.Ordinal)
                     && table.MetadataColumnName(DocumentMetadataColumn.LastModified) is { } column => MartenIndexDdl.OnColumn(mapping, column),
                 DocumentColumn.Duplicated duplicated when DuplicatedMembers(mapping, duplicated.ColumnName) is { } members => MartenIndexDdl.Computed(mapping, members),
+                DocumentColumn.JsonPath when sortMember is not null && sortLine.Contains(".Index(", StringComparison.Ordinal) => MartenIndexDdl.Computed(mapping, sortMember.Members),
                 _ => null,
             };
 
