@@ -85,9 +85,18 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
     /// <summary>
     /// The Health page on a phone (the "The Health page on a phone" section of <c>studio.css</c>): at 390 px the checks table
     /// keeps a width its columns can read in and scrolls inside its own region, a check's code stays on one line, the page
-    /// does not scroll sideways, the section and the cards give back their padding, and the page is not far taller than at
-    /// 1440 px (the squeezed table alone had made it about 1.65 times as tall; the page now measures about 1.4).
+    /// does not scroll sideways, the section and the cards give back their padding, and the checks table is about as tall as
+    /// at 1440 px.
     /// </summary>
+    /// <remarks>
+    /// Both widths are measured on one load of the page, with the window resized in between, and the height compared is the checks
+    /// table's own, not the page's. The page's findings are the shared test server's: another class's activity changes them between
+    /// two loads, and a finding card grows about 1.8 times at 390 px, so the page's height measured what the server had found as
+    /// much as how the table was laid out, and the old 1.5 limit on it failed under a long local run (task 25mf). Measured with the
+    /// Marten sample on 2026-12-10: the table is 5,569 px at 1440 px and 5,686 px at 390 px, and the squeezed table this guards
+    /// against was 9,216 px, 1.65 times as tall. A live sweep that redraws the table between the two measurements is caught by the
+    /// table's text, and the pair is taken again.
+    /// </remarks>
     [BrowserFact]
     public async Task The_health_page_at_390_px_keeps_its_checks_table_readable_in_its_own_scroll_region()
     {
@@ -109,7 +118,8 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
                         return true;
                     });
                     return {
-                        pageHeight: document.querySelector('.ms-health').getBoundingClientRect().height,
+                        tableHeight: table.getBoundingClientRect().height,
+                        tableText: table.textContent,
                         tableWidth: table.getBoundingClientRect().width,
                         regionClient: region.clientWidth,
                         regionScroll: region.scrollWidth,
@@ -120,16 +130,17 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
                 }
                 """;
 
-            async Task<(double PageHeight, double TableWidth, double RegionClient, double RegionScroll, double Rem, bool CodesOnOneLine, double FindingPadding)> MeasureAsync(int width, int height)
+            async Task<(double TableHeight, string TableText, double TableWidth, double RegionClient, double RegionScroll, double Rem, bool CodesOnOneLine, double FindingPadding)> MeasureAsync(int width, int height)
             {
                 await studio.Page.SetViewportSizeAsync(width, height);
-                await studio.GoAsync(fixture.Root.StudioUrl("postgres/health"));
-                await studio.Page.Locator(".ms-health-check-table tbody tr").First.WaitForAsync();
-                await studio.Page.Locator(".ms-health-finding").First.WaitForAsync();
+
+                // Two frames, so the resized layout is the one measured.
+                await studio.Page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
 
                 System.Text.Json.JsonElement m = await studio.Page.EvaluateAsync<System.Text.Json.JsonElement>(Measure);
                 return (
-                    m.GetProperty("pageHeight").GetDouble(),
+                    m.GetProperty("tableHeight").GetDouble(),
+                    m.GetProperty("tableText").GetString() ?? string.Empty,
                     m.GetProperty("tableWidth").GetDouble(),
                     m.GetProperty("regionClient").GetDouble(),
                     m.GetProperty("regionScroll").GetDouble(),
@@ -138,14 +149,25 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
                     m.GetProperty("findingPadding").GetDouble());
             }
 
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/health"));
+            await studio.Page.Locator(".ms-health-check-table tbody tr").First.WaitForAsync();
+            await studio.Page.Locator(".ms-health-finding").First.WaitForAsync();
+
             var wide = await MeasureAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
             var phone = await MeasureAsync(390, 844);
+            for (int attempt = 1; attempt < 3 && phone.TableText != wide.TableText; attempt++)
+            {
+                wide = await MeasureAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+                phone = await MeasureAsync(390, 844);
+            }
 
+            phone.TableText.Should().Be(wide.TableText, "both widths measure the same checks table, which no sweep redrew in between");
             phone.TableWidth.Should().BeGreaterThanOrEqualTo(56 * phone.Rem - 1, "the checks table keeps the width its columns can read in");
             phone.RegionScroll.Should().BeGreaterThan(phone.RegionClient, "the table scrolls inside its own labelled region (D25)");
             phone.CodesOnOneLine.Should().BeTrue("a check's code stays on one line");
             phone.FindingPadding.Should().BeLessThan(wide.FindingPadding, "the cards give back padding on a phone");
-            phone.PageHeight.Should().BeLessThan(wide.PageHeight * 1.5, "a squeezed table made the page about 1.65 times as tall as at 1440 px");
+            phone.TableHeight.Should().BeLessThan(wide.TableHeight * 1.3, "a squeezed checks table was about 1.65 times as tall as at 1440 px");
             await studio.AssertNoSidewaysScrollAsync("the Health page at 390 px");
             studio.AssertClean("the Health page at 390 px");
         });
