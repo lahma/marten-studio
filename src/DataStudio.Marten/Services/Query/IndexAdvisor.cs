@@ -20,6 +20,21 @@ internal sealed record IndexAdvice(
     IReadOnlyList<PredicateVerdict> Predicates,
     IndexVerdict? Sort);
 
+/// <summary>What a statement compares, as <see cref="IndexAdvisor.EvaluateOperand" /> judges it.</summary>
+/// <param name="Subject">What the verdict is about, for the words that need a name.</param>
+/// <param name="Path">The JSON keys of the member, outermost first; empty for the whole document.</param>
+/// <param name="Expression">The expression as the statement wrote it (<c>(d.data #&gt;&gt; '{Email}')</c>); it is normalised inside the judge.</param>
+/// <param name="Use">What the statement does with it.</param>
+/// <param name="Wrapper">The one function the expression is wrapped in (<c>lower</c>), or <see langword="null" />.</param>
+internal sealed record JsonOperand(string Subject, IReadOnlyList<string> Path, string Expression, JsonIndexUse Use, string? Wrapper)
+{
+    /// <summary>The column, when the expression is a duplicated member's own column.</summary>
+    public string? Column { get; init; }
+
+    /// <summary>The member as a <c>StoreOptions</c> lambda writes it (<c>Address.City</c>), when the caller knows it better than the JSON path says.</summary>
+    public string? Member { get; init; }
+}
+
 /// <summary>
 /// Says, before a filter runs, whether the database can answer it with an index — and if not, the exact
 /// <c>StoreOptions</c> line the host would add to make it so (plan §3.4, differentiator 2).
@@ -117,6 +132,166 @@ internal static class IndexAdvisor
 
             _ => new IndexVerdict(IndexVerdictLevel.Amber, "The studio has no verdict for this filter.", null),
         };
+    }
+
+    /// <summary>
+    /// One verdict on one expression a statement compares, for every advisor: the index must start with exactly that expression, with the
+    /// access method, operator class and collation that can answer the operator (<see cref="JsonIndexServing" />).
+    /// </summary>
+    /// <param name="table">The document table.</param>
+    /// <param name="indexes">The table's indexes.</param>
+    /// <param name="operand">What the statement compares.</param>
+    /// <param name="conditions">The scan's conditions, which a partial index's predicate must be among, or <see langword="null" />.</param>
+    public static IndexVerdict EvaluateOperand(
+        DocumentTableInfo table,
+        IReadOnlyList<StoreIndex> indexes,
+        JsonOperand operand,
+        string? conditions)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(indexes);
+        ArgumentNullException.ThrowIfNull(operand);
+
+        IReadOnlyList<string> path = operand.Path;
+        string p = string.Join('.', path);
+        string m = operand.Member ?? MemberPath(path);
+        JsonIndexUse use = operand.Use;
+        bool conjoined = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+        string what = use switch
+        {
+            JsonIndexUse.Prefix or JsonIndexUse.Pattern or JsonIndexUse.UnknownPattern => "pattern",
+            JsonIndexUse.Containment => "containment test",
+            JsonIndexUse.KeyExists => "key-existence test",
+            _ => "comparison",
+        };
+
+        if (use is JsonIndexUse.NotEqual or JsonIndexUse.Negated)
+        {
+            return new IndexVerdict(IndexVerdictLevel.Red, "A not-equal or NOT LIKE test on " + p + " reads every row, whatever the index.", null);
+        }
+
+        List<JsonIndexCandidate> candidates =
+            [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))];
+        JsonServing judged = JsonIndexServing.Judge(candidates, JsonIndexExpression.Normalize(operand.Expression), use, conjoined, conditions);
+
+        if (judged.Serving is { } serving)
+        {
+            return new IndexVerdict(IndexVerdictLevel.Green, "The index " + serving.Name + " serves this " + what + ".", null);
+        }
+
+        if (judged.PartialOnly is { } partial)
+        {
+            return new IndexVerdict(
+                IndexVerdictLevel.Amber,
+                "The index " + partial.Name + " serves this " + what + " only where its condition (" + partial.Predicate
+                + ") holds, which the studio cannot tell of this statement.",
+                null);
+        }
+
+        DuplicatedColumnInfo? duplicated = path.Count > 0 && use is not (JsonIndexUse.Containment or JsonIndexUse.KeyExists) ? table.FindDuplicated(path) : null;
+
+        if (duplicated is not null && operand.Column is null)
+        {
+            return new IndexVerdict(
+                IndexVerdictLevel.Red,
+                p + " is duplicated into the column " + duplicated.ColumnName + ", but this statement reads it from the JSON, which no index on the column serves: compare "
+                + duplicated.ColumnName + " instead.",
+                null);
+        }
+
+        string? lowerOrUpper = operand.Wrapper is "lower" or "upper" ? operand.Wrapper : null;
+        string casing = lowerOrUpper == "lower" ? "Lower" : "Upper";
+
+        switch (use)
+        {
+            case JsonIndexUse.Equality or JsonIndexUse.Range or JsonIndexUse.Other:
+                if (operand.Column is not null && duplicated is not null)
+                {
+                    return DuplicatedColumn(table, indexes, duplicated, path, conjoined);
+                }
+
+                if (operand.Wrapper is { } wrapper)
+                {
+                    return lowerOrUpper is not null
+                        ? new IndexVerdict(
+                            IndexVerdictLevel.Red,
+                            wrapper + "(" + p + ") is not the expression any index starts with.",
+                            StoreOptionsLine(table, "Index(x => x." + m + ", i => i.Casing = ComputedIndex.Casings." + casing + ")"))
+                        : new IndexVerdict(
+                            IndexVerdictLevel.Red,
+                            p + " is compared through " + wrapper + "(), which no index the studio can recommend serves.",
+                            null);
+                }
+
+                if (path.Count > 0 && indexes.FirstOrDefault(x => JsonIndexExpression.MentionsPath(x.Definition, path)) is { } near)
+                {
+                    return new IndexVerdict(
+                        IndexVerdictLevel.Red,
+                        p + " is compared as " + operand.Expression + ", which the index " + near.Name
+                        + " does not serve: an index serves a filter on exactly the expression it starts with.",
+                        StoreOptionsLine(table, "Duplicate(x => x." + m + ")"));
+                }
+
+                return new IndexVerdict(
+                    IndexVerdictLevel.Red,
+                    HasGinOnData(indexes)
+                        ? p + " is only in the JSON. The GIN index on data serves containment (@>), not a comparison on one member, so every document is read."
+                        : p + " is only in the JSON, so every document is read.",
+                    StoreOptionsLine(table, "Duplicate(x => x." + m + ")"));
+
+            case JsonIndexUse.Prefix or JsonIndexUse.UnknownPattern:
+            {
+                string reason = use == JsonIndexUse.Prefix
+                    ? "A LIKE on " + p + " that starts with fixed text is served by a b-tree only with the text_pattern_ops operator class or the C collation, or by a trigram index."
+                    : "The pattern on " + p + " is a parameter, so the studio cannot tell whether it starts with fixed text: a prefix is served by a b-tree with the "
+                      + "text_pattern_ops operator class or the C collation, any other pattern only by a trigram index.";
+                IndexVerdictLevel level = IndexVerdictLevel.Red;
+
+                if (judged.CollationDependent is { } dependent)
+                {
+                    reason += " The index " + dependent.Name + " starts with this expression with the default operator class, which serves a LIKE prefix only when the database's collation is C.";
+                    level = IndexVerdictLevel.Amber;
+                }
+
+                string? line = path.Count == 0
+                    ? null
+                    : operand.Wrapper is null
+                        ? StoreOptionsLine(table, "Index(x => x." + m + ", i => i.Mask = \"? text_pattern_ops\")")
+                        : lowerOrUpper is not null
+                            ? StoreOptionsLine(table, "Index(x => x." + m + ", i => { i.Casing = ComputedIndex.Casings." + casing + "; i.Mask = \"? text_pattern_ops\"; })")
+                            : null;
+
+                return new IndexVerdict(level, reason, line);
+            }
+
+            case JsonIndexUse.Pattern:
+                return new IndexVerdict(
+                    IndexVerdictLevel.Red,
+                    "A pattern on " + p + " that does not start with fixed text, or is matched case-insensitively, is served only by a trigram index "
+                    + "(the pg_trgm extension's gin_trgm_ops) on exactly this expression.",
+                    null);
+
+            case JsonIndexUse.Containment:
+                return path.Count == 0
+                    ? new IndexVerdict(IndexVerdictLevel.Red, "Containment without a GIN index on data reads every document.", StoreOptionsLine(table, "GinIndexJsonData()"))
+                    : new IndexVerdict(
+                        IndexVerdictLevel.Red,
+                        "Containment on " + p + " is served only by a GIN index on that member.",
+                        StoreOptionsLine(table, "GinIndexJsonDataMember(x => x." + m + ")"));
+
+            default:
+                return path.Count == 0
+                    ? new IndexVerdict(
+                        IndexVerdictLevel.Red,
+                        "A key-existence test (?, ?|, ?&) on the document is served only by a GIN index on data with the default jsonb_ops operator class, "
+                        + "and GinIndexJsonData() declares jsonb_path_ops.",
+                        null)
+                    : new IndexVerdict(
+                        IndexVerdictLevel.Red,
+                        "A key-existence test (?, ?|, ?&) on " + p + " is served only by a GIN index with the default jsonb_ops operator class on exactly the "
+                        + "expression the filter tests, and GinIndexJsonDataMember() declares a jsonb_path_ops index, which serves @> only: the studio has no line to offer.",
+                        null);
+        }
     }
 
     /// <summary>Evaluates a sort key, which is a separate question from any filter.</summary>
@@ -368,27 +543,7 @@ internal static class IndexAdvisor
 
         if (duplicated is not null)
         {
-            var verdict = ForColumn(indexes, duplicated.ColumnName);
-
-            // "a duplicated field" is only true of half of these. The other half is a metadata column the
-            // member is stored in, and telling somebody to Duplicate(x => x.Version) would be advice
-            // Marten discards: it re-points that very field at mt_version and marks it search-only.
-            var what = duplicated.IsMetadataAlias
-                ? $"{duplicated.ColumnName} is where Marten stores {duplicated.MemberPath}"
-                : $"{duplicated.ColumnName} is a duplicated field";
-
-            return verdict.Level switch
-            {
-                IndexVerdictLevel.Green => verdict with { Reason = $"{what} and leads an index." },
-                IndexVerdictLevel.Amber => verdict with
-                {
-                    Reason = $"{duplicated.ColumnName} is in an index but does not lead it.",
-                },
-                _ => new IndexVerdict(
-                    IndexVerdictLevel.Red,
-                    $"{what}, but no index covers it, so every row is read.",
-                    Index(table, path)),
-            };
+            return DuplicatedColumn(table, indexes, duplicated, path, false);
         }
 
         foreach (var index in indexes)
@@ -409,6 +564,39 @@ internal static class IndexAdvisor
                   "comparisons through #>>, so every document is read."
                 : $"{Join(path)} is only in the JSON, so every document is read.",
             Duplicate(table, path));
+    }
+
+    /// <summary>The verdict on a comparison of a duplicated column: green when an index leads with it, amber when one merely names it.</summary>
+    private static IndexVerdict DuplicatedColumn(
+        DocumentTableInfo table,
+        IReadOnlyList<StoreIndex> indexes,
+        DuplicatedColumnInfo duplicated,
+        IReadOnlyList<string> path,
+        bool conjoined)
+    {
+        _ = conjoined;
+
+        var verdict = ForColumn(indexes, duplicated.ColumnName);
+
+        // "a duplicated field" is only true of half of these. The other half is a metadata column the
+        // member is stored in, and telling somebody to Duplicate(x => x.Version) would be advice
+        // Marten discards: it re-points that very field at mt_version and marks it search-only.
+        var what = duplicated.IsMetadataAlias
+            ? $"{duplicated.ColumnName} is where Marten stores {duplicated.MemberPath}"
+            : $"{duplicated.ColumnName} is a duplicated field";
+
+        return verdict.Level switch
+        {
+            IndexVerdictLevel.Green => verdict with { Reason = $"{what} and leads an index." },
+            IndexVerdictLevel.Amber => verdict with
+            {
+                Reason = $"{duplicated.ColumnName} is in an index but does not lead it.",
+            },
+            _ => new IndexVerdict(
+                IndexVerdictLevel.Red,
+                $"{what}, but no index covers it, so every row is read.",
+                Index(table, path)),
+        };
     }
 
     /// <summary>

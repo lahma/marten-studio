@@ -365,7 +365,12 @@ the same member, the same `lower()` or `upper()`, the same cast. `Index(x => x.E
 does a composite index with the member second; the finding then names the index that nearly fits. A conjoined type's leading `tenant_id`
 is passed over, because Marten adds a `tenant_id` test to every query on such a type. **A partial index serves only when the scan's
 conditions include its predicate**: `Index(x => x.Color, i => i.Predicate = "mt_deleted = false")` serves a query that also tests
-`NOT mt_deleted` (which is what Marten adds to a soft-deleted type's queries), and not one that does not.
+`NOT mt_deleted` (which is what Marten adds to a soft-deleted type's queries), and not one that does not. A pattern that starts with
+fixed text (`LIKE 'red%'`, or an anchored regular expression) is served by a b-tree with `text_pattern_ops` or the C collation, or by a
+trigram index; a plain b-tree serves it only on a database whose collation is C. Any other pattern, or one matched case-insensitively,
+is served only by a trigram index (the `pg_trgm` extension) on exactly the expression the filter tests. A member the store duplicates,
+read from the JSON (`data ->> 'Color'` where `Color` has a column), is not served by the column's index: the statement should compare
+the column. A not-equal or `NOT LIKE` test is not reported: no index serves it, and no line would help.
 
 **Member operators.** Containment on a member (`data -> 'Children' @> …`, which is what Marten writes for `Any()` on a child
 collection) needs a GIN index on that member, `GinIndexJsonDataMember(x => x.Children)`. A key-existence test on a member
@@ -379,8 +384,11 @@ serializer casing (`UseSystemTextJsonForSerialization(casing: …)`, `[JsonPrope
 // an equality or a range on one member: copies it into a column of its own, with an index
 options.Schema.For<Order>().Duplicate(x => x.Customer.Name);
 
-// a pattern, or anything a column cannot take: a computed index over the member
+// anything a column cannot take: a computed index over the member
 options.Schema.For<Order>().Index(x => x.Customer.Name);
+
+// a LIKE prefix on a member: the computed index with text_pattern_ops
+options.Schema.For<Order>().Index(x => x.Customer.Name, i => i.Mask = "? text_pattern_ops");
 
 // containment (@>): a GIN index on data
 options.Schema.For<Order>().GinIndexJsonData();

@@ -467,14 +467,21 @@ internal static partial class JsonIndexExpression
 
     /// <summary>The keys of the index's column list, as written, each cut to its expression (an operator class, a sort order, a collation dropped).</summary>
     /// <param name="definition">The index's DDL.</param>
-    public static IReadOnlyList<string> Keys(string definition)
+    public static IReadOnlyList<string> Keys(string definition) => [.. KeyParts(definition).Select(static x => x.Expression)];
+
+    /// <summary>
+    /// The keys of the index's column list: each one's expression as written, the operator class after it (lower-cased, without a schema
+    /// or a parameter list) and its collation (unquoted, case kept); a sort order is read and dropped.
+    /// </summary>
+    /// <param name="definition">The index's DDL.</param>
+    public static IReadOnlyList<IndexKeyPart> KeyParts(string definition)
     {
         if (string.IsNullOrEmpty(definition) || definition.Length > PlanConditionText.MaxCharacters || IndexBody(definition) is not { } body)
         {
             return [];
         }
 
-        List<string> keys = [];
+        List<IndexKeyPart> keys = [];
         int start = 0;
         int depth = 0;
 
@@ -494,7 +501,7 @@ internal static partial class JsonIndexExpression
             }
             else if (i == body.Length || (body[i] == ',' && depth == 0))
             {
-                if (KeyExpression(body[start..i].Trim()) is { Length: > 0 } key)
+                if (KeyPart(body[start..i].Trim()) is { Expression.Length: > 0 } key)
                 {
                     keys.Add(key);
                 }
@@ -504,6 +511,160 @@ internal static partial class JsonIndexExpression
         }
 
         return keys;
+    }
+
+    private static IndexKeyPart KeyPart(string part)
+    {
+        string expression = KeyExpression(part);
+        string rest = part[expression.Length..];
+        string? operatorClass = null;
+        string? collation = null;
+        int i = 0;
+
+        while (i < rest.Length)
+        {
+            if (char.IsWhiteSpace(rest[i]))
+            {
+                i++;
+            }
+            else if (rest[i] == '(')
+            {
+                int close = MatchClose(rest, i);
+                i = close < 0 ? rest.Length : close + 1;
+            }
+            else
+            {
+                string word = ReadName(rest, ref i);
+
+                if (word.Length == 0)
+                {
+                    i++;
+                }
+                else if (string.Equals(word, "collate", StringComparison.OrdinalIgnoreCase))
+                {
+                    while (i < rest.Length && char.IsWhiteSpace(rest[i]))
+                    {
+                        i++;
+                    }
+
+                    collation ??= ReadName(rest, ref i);
+                }
+                else if (!(word.Length <= 5 && word.ToLowerInvariant() is "asc" or "desc" or "nulls" or "first" or "last"))
+                {
+                    operatorClass ??= word.ToLowerInvariant();
+                }
+            }
+        }
+
+        return new IndexKeyPart(expression, operatorClass, collation);
+    }
+
+    /// <summary>One name read from <paramref name="at" />: a word or a double-quoted identifier, the schema before a dot dropped and the quotes removed.</summary>
+    private static string ReadName(string text, ref int at)
+    {
+        string name = string.Empty;
+
+        while (true)
+        {
+            int begin = at;
+
+            if (at < text.Length && text[at] == '"')
+            {
+                StringBuilder quoted = new();
+                at++;
+
+                while (at < text.Length)
+                {
+                    if (text[at] == '"')
+                    {
+                        if (at + 1 < text.Length && text[at + 1] == '"')
+                        {
+                            quoted.Append('"');
+                            at += 2;
+                            continue;
+                        }
+
+                        at++;
+                        break;
+                    }
+
+                    quoted.Append(text[at]);
+                    at++;
+                }
+
+                name = quoted.ToString();
+            }
+            else
+            {
+                while (at < text.Length && IsWordChar(text[at]))
+                {
+                    at++;
+                }
+
+                name = text[begin..at];
+            }
+
+            if (at + 1 < text.Length && text[at] == '.' && (text[at + 1] == '"' || IsWordChar(text[at + 1])))
+            {
+                at++;
+                continue;
+            }
+
+            return name;
+        }
+    }
+
+    /// <summary>
+    /// The index's predicate: what follows a <c>WHERE</c> outside the column list and any literal, without a closing <c>;</c> -
+    /// <see langword="null" /> for none.
+    /// </summary>
+    /// <param name="definition">The index's DDL.</param>
+    public static string? Predicate(string definition)
+    {
+        if (string.IsNullOrEmpty(definition) || definition.Length > PlanConditionText.MaxCharacters)
+        {
+            return null;
+        }
+
+        int usingClause = definition.IndexOf("using ", StringComparison.OrdinalIgnoreCase);
+        int open = IndexOfOutside(definition, '(', usingClause < 0 ? 0 : usingClause);
+        int close = open < 0 ? -1 : MatchClose(definition, open);
+
+        if (close < 0)
+        {
+            return null;
+        }
+
+        int depth = 0;
+
+        for (int i = close + 1; i < definition.Length; i++)
+        {
+            char c = definition[i];
+
+            if (c == '\'')
+            {
+                i = SkipLiteral(definition, i, escapes: i > 0 && definition[i - 1] is 'E' or 'e') - 1;
+            }
+            else if (c == '(')
+            {
+                depth++;
+            }
+            else if (c == ')')
+            {
+                depth--;
+            }
+            else if (depth == 0 && c is 'w' or 'W'
+                && i + 5 <= definition.Length
+                && string.Compare(definition, i, "where", 0, 5, StringComparison.OrdinalIgnoreCase) == 0
+                && !IsWordChar(definition[i - 1])
+                && (i + 5 == definition.Length || !IsWordChar(definition[i + 5])))
+            {
+                string predicate = definition[(i + 5)..].Trim().TrimEnd(';').Trim();
+                return predicate.Length == 0 ? null : predicate;
+            }
+        }
+
+        return null;
     }
 
     private static string KeyExpression(string part)
@@ -568,8 +729,15 @@ internal static partial class JsonIndexExpression
     public static string? LeadingKey(MartenDeclaredIndex index, bool conjoined)
     {
         ArgumentNullException.ThrowIfNull(index);
+        return LeadingKey(index.Definition, conjoined);
+    }
 
-        IReadOnlyList<string> keys = Keys(index.Definition);
+    /// <summary>The key a filter's expression must equal for the index whose DDL is <paramref name="definition" /> to serve it: <see cref="LeadingKey(MartenDeclaredIndex, bool)" />'s rule.</summary>
+    /// <param name="definition">The index's DDL.</param>
+    /// <param name="conjoined">Whether the type is conjoined-tenant.</param>
+    public static string? LeadingKey(string definition, bool conjoined)
+    {
+        IReadOnlyList<string> keys = Keys(definition);
 
         if (keys.Count == 0)
         {
@@ -628,6 +796,13 @@ internal static partial class JsonIndexExpression
             return [];
         }
 
+        List<string> conjuncts = [];
+        Split(condition, conjuncts, 0);
+        return conjuncts;
+    }
+
+    private static void Split(string condition, List<string> conjuncts, int nesting)
+    {
         string text = condition.Trim();
 
         while (text.Length > 1 && text[0] == '(' && MatchClose(text, 0) == text.Length - 1)
@@ -665,10 +840,18 @@ internal static partial class JsonIndexExpression
 
         parts.Add(text[start..]);
 
-        List<string> conjuncts = [];
-
         foreach (string part in parts)
         {
+            // A part that is itself a parenthesised conjunction (the filter joined to the index condition) is split in turn.
+            string inner = part.Trim();
+
+            if (nesting < MaxParentheses && inner.Length > 1 && inner[0] == '(' && MatchClose(inner, 0) == inner.Length - 1
+                && HasTopLevelAnd(inner[1..^1]))
+            {
+                Split(inner, conjuncts, nesting + 1);
+                continue;
+            }
+
             string normal = Normalize(part);
 
             if (normal.Length == 0)
@@ -687,8 +870,35 @@ internal static partial class JsonIndexExpression
 
             conjuncts.Add(normal);
         }
+    }
 
-        return conjuncts;
+    private static bool HasTopLevelAnd(string text)
+    {
+        int depth = 0;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+
+            if (c == '\'')
+            {
+                i = SkipLiteral(text, i, escapes: i > 0 && text[i - 1] is 'E' or 'e' && (i < 2 || !IsWordChar(text[i - 2]))) - 1;
+            }
+            else if (c == '(')
+            {
+                depth++;
+            }
+            else if (c == ')')
+            {
+                depth--;
+            }
+            else if (depth == 0 && (c is 'a' or 'A') && IsAndAt(text, i))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsAndAt(string text, int i) =>
@@ -709,6 +919,32 @@ internal static partial class JsonIndexExpression
     {
         ArgumentNullException.ThrowIfNull(node);
 
+        return Implies(ConditionsOf(node), predicate);
+    }
+
+    /// <summary>The node's filter, index condition and recheck condition, the non-empty ones joined by <c>and</c>; <see langword="null" /> for none.</summary>
+    /// <param name="node">The scan.</param>
+    public static string? ConditionsOf(PlanNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+
+        string joined = string.Join(" and ", new[] { node.Filter, node.IndexCondition, node.RecheckCondition }.Where(static x => !string.IsNullOrWhiteSpace(x)));
+        return joined.Length == 0 ? null : joined;
+    }
+
+    /// <summary>
+    /// Whether every part of <paramref name="predicate" /> is among the parts of <paramref name="conditions" />; <see langword="false" /> for no
+    /// conditions or an empty predicate.
+    /// </summary>
+    /// <param name="conditions">The scan's conditions, joined by <c>AND</c>, or <see langword="null" />.</param>
+    /// <param name="predicate">The index's predicate.</param>
+    public static bool Implies(string? conditions, string predicate)
+    {
+        if (string.IsNullOrWhiteSpace(conditions))
+        {
+            return false;
+        }
+
         IReadOnlyList<string> needed = Conjuncts(predicate);
 
         if (needed.Count == 0)
@@ -716,16 +952,7 @@ internal static partial class JsonIndexExpression
             return false;
         }
 
-        HashSet<string> have = new(StringComparer.Ordinal);
-
-        foreach (string? condition in new[] { node.Filter, node.IndexCondition, node.RecheckCondition })
-        {
-            foreach (string part in Conjuncts(condition))
-            {
-                have.Add(part);
-            }
-        }
-
+        HashSet<string> have = new(Conjuncts(conditions), StringComparer.Ordinal);
         return needed.All(have.Contains);
     }
 
@@ -736,16 +963,16 @@ internal static partial class JsonIndexExpression
     /// <summary>
     /// The expression a filter tests around a JSON member chain found at <c>[start, end)</c> of <paramref name="condition" />: the chain
     /// with the parentheses, function and casts the filter wraps it in, closed on the right. <c>Wrapper</c> is the one function the
-    /// operand holds, when it holds exactly one.
+    /// operand holds, when it holds exactly one. <c>Text</c> is the span as written.
     /// </summary>
     /// <param name="condition">The condition, as the plan printed it.</param>
     /// <param name="start">Where the chain starts.</param>
     /// <param name="end">Where the chain ends.</param>
-    public static (string Operand, string? Wrapper) OperandAround(string condition, int start, int end)
+    public static (string Operand, string? Wrapper, string Text) OperandAround(string condition, int start, int end)
     {
-        if (end - start <= 0 || end > condition.Length || condition.Length > PlanConditionText.MaxCharacters)
+        if (end - start <= 0 || end > condition.Length || start < 0)
         {
-            return (string.Empty, null);
+            return (string.Empty, null, string.Empty);
         }
 
         // Left: each "(" with the function name written right before it.
@@ -873,11 +1100,11 @@ internal static partial class JsonIndexExpression
 
         if (to - from > PlanConditionText.MaxCharacters)
         {
-            return (string.Empty, null);
+            return (string.Empty, null, string.Empty);
         }
 
         string operand = condition[from..to];
-        return (Normalize(operand), WrapperOf(operand));
+        return (Normalize(operand), WrapperOf(operand), operand);
     }
 
     /// <summary>The end of the type name read from <paramref name="at" /> (words, a modifier, brackets).</summary>
@@ -1023,3 +1250,9 @@ internal static partial class JsonIndexExpression
     [GeneratedRegex(@"(?<![A-Za-z0-9_$:])(?:[A-Za-z_][A-Za-z0-9_]*\.)?(?<name>[A-Za-z_][A-Za-z0-9_]*)\(", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FunctionCall();
 }
+
+/// <summary>One key of an index's column list.</summary>
+/// <param name="Expression">The key's expression as written: a column, a function call or a parenthesised expression.</param>
+/// <param name="OperatorClass">Its operator class, lower-cased and without a schema or a parameter list, or <see langword="null" />.</param>
+/// <param name="Collation">Its collation, unquoted and with its case kept, or <see langword="null" />.</param>
+internal sealed record IndexKeyPart(string Expression, string? OperatorClass, string? Collation);
