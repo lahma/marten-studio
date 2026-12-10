@@ -4,7 +4,8 @@ The ninth preview of 3.0.
 
 - **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
   Overview, the Marten store page and S01 now say a 14 server is below the floor; nothing is refused, and the studio still reads 14 read by
-  read, as it reads 13. Every release is now tested on PostgreSQL 19.0, released, instead of its release candidate.
+  read, as it reads 13. Every release is now tested on PostgreSQL 19.0, released, instead of its release candidate, and S01 holds 19's
+  published end of life, 2031-11-19 (it said 2031-11-13, the policy's projection, while 19 was planned).
 - **Fix, every module:** a host file the studio forwards under its path (#164) that the host maps twice on one path, once restricted to
   hosts with `RequireHost`, answered 404 under the studio's path; the studio now picks the route the host's own routing would pick, the one
   restricted to the request's host before the one open to any (3.0.0-preview.8).
