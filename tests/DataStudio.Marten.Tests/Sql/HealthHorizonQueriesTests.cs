@@ -86,7 +86,7 @@ public partial class HealthHorizonQueriesTests
         AssignsATransactionId().IsMatch(sql).Should().BeFalse();
         WritesOrHides().IsMatch(sql).Should().BeFalse();
         Regex.Count(sql, Regex.Escape("pg_catalog.pg_current_snapshot()")).Should().Be(1, "one snapshot, joined to every row");
-        sql.Should().Contain("pg_catalog.pg_snapshot_xmin(sn.s)").And.Contain("pg_catalog.pg_snapshot_xmax(sn.s)").And.Contain("ic.xmin as row_xmin");
+        sql.Should().Contain("pg_catalog.pg_snapshot_xmin(sn.snapshot)").And.Contain("pg_catalog.pg_snapshot_xmax(sn.snapshot)").And.Contain("ic.xmin as row_xmin");
         sql.Should().NotContain("\\", "no backslash in SQL text: standard_conforming_strings may be off");
     }
 
