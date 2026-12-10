@@ -25,7 +25,8 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// <para>
 /// <b>The studio's own transaction is not the store's.</b> Every health read runs in <c>ReadOnlySqlSession</c>'s
 /// transaction, which sets <c>statement_timeout</c>, <c>lock_timeout</c> and <c>idle_in_transaction_session_timeout</c>
-/// with <c>SET LOCAL</c> (<see cref="StudioSetSettings" />) - so <c>pg_settings.setting</c> for those three is the studio's
+/// with <c>SET LOCAL</c>, and whose preamble pins <c>jit</c> to <c>off</c> (<c>HealthSessionQueries.PinSessionSql</c>;
+/// <see cref="StudioSetSettings" />) - so <c>pg_settings.setting</c> for those four is the studio's
 /// value, and its <c>source</c> is <c>session</c>. For them the read takes <c>reset_val</c> instead, the value every new
 /// session of the data source starts with, and the role-and-database, role, database or global entry in
 /// <c>pg_db_role_setting</c> for the session's login (<c>session_user</c>, which <c>SET ROLE</c> does not change) that
@@ -53,10 +54,11 @@ internal static class ServerPostureQueries
     public const int MaxExtensions = 200;
 
     /// <summary>
-    /// The settings the studio's read-only transaction sets for itself (<c>ReadOnlySqlSession</c>), whose
-    /// <c>pg_settings.setting</c> inside it is the studio's value and not the store's.
+    /// The curated settings the studio's read-only transaction sets for itself (<c>ReadOnlySqlSession</c>'s three timeouts and
+    /// the health preamble's <c>jit</c>), whose <c>pg_settings.setting</c> inside it is the studio's value and not the store's.
+    /// (<c>search_path</c> and <c>DateStyle</c>, which the preamble also pins, are not curated settings.)
     /// </summary>
-    public static IReadOnlyList<string> StudioSetSettings { get; } = ["idle_in_transaction_session_timeout", "lock_timeout", "statement_timeout"];
+    public static IReadOnlyList<string> StudioSetSettings { get; } = ["idle_in_transaction_session_timeout", "jit", "lock_timeout", "statement_timeout"];
 
     /// <summary>
     /// The roles whose membership the posture read asks about, for the login and for the reading role: the managed
