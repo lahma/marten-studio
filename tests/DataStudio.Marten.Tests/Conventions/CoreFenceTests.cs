@@ -49,6 +49,18 @@ public class CoreFenceTests
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// A line's own indentation: whitespace that is not a line break. Every pattern here that begins at a line begins with this and never
+    /// with <c>\s*</c>, which also takes the blank lines that follow and walks the whole run of them again from each of its lines.
+    /// </summary>
+    /// <remarks>
+    /// The scanner blanks a string or a comment to spaces and keeps its line breaks, so a SQL builder's raw string is hundreds of blank
+    /// lines. With <c>^\s*</c> the largest file took 0.4 s by itself, and on a busy machine it passed <see cref="RegexTimeout" /> and the
+    /// fence failed with a timeout that named no file (task g52t).
+    /// <see cref="A_pattern_that_begins_at_a_line_reads_a_long_run_of_blank_lines_in_time" /> holds it.
+    /// </remarks>
+    private const string Indent = @"^[^\S\n]*";
+
     /// <summary>The shared studio's root, repository-relative: every file under it is fenced.</summary>
     private const string SharedRoot = "src/DataStudio.Postgres/";
 
@@ -83,7 +95,7 @@ public class CoreFenceTests
     /// <c>using DataStudio.Marten.Services;</c>.
     /// </summary>
     private static readonly Regex ForeignUsing = new(
-        @"^\s*@?(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?(?:DataStudio\.Marten|Marten|JasperFx|Weasel)\b",
+        Indent + @"@?(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?(?:DataStudio\.Marten|Marten|JasperFx|Weasel)\b",
         RegexOptions.Multiline | RegexOptions.CultureInvariant,
         RegexTimeout);
 
@@ -118,11 +130,11 @@ public class CoreFenceTests
         RegexTimeout);
 
     private static readonly Regex NamespaceDeclaration = new(
-        @"^\s*@?namespace\s+(?<name>[\w.]+)\s*(?:[;{]|$)",
+        Indent + @"@?namespace\s+(?<name>[\w.]+)\s*(?:[;{]|$)",
         RegexOptions.Multiline | RegexOptions.CultureInvariant,
         RegexTimeout);
 
-    private static readonly Regex RazorNamespace = new(@"^\s*@namespace\s", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex RazorNamespace = new(Indent + @"@namespace\s", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Lazy<StayBehindNames> StayBehind = new(CollectStayBehind);
 
@@ -176,9 +188,17 @@ public class CoreFenceTests
             }
 
             bool razor = file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase);
-            foreach (string lean in Leans(source, stayBehind, razor))
+
+            try
             {
-                problems.Add(file + ": " + lean);
+                foreach (string lean in Leans(source, stayBehind, razor))
+                {
+                    problems.Add(file + ": " + lean);
+                }
+            }
+            catch (RegexMatchTimeoutException timeout)
+            {
+                throw TimedOut(file, timeout);
             }
         }
 
@@ -279,7 +299,7 @@ public class CoreFenceTests
         : file.StartsWith(DatabaseKitRoot, StringComparison.Ordinal) ? FolderNamespace("DataStudio.Database", file[DatabaseKitRoot.Length..])
         : FolderNamespace("DataStudio.Postgres", BelowShared(file));
 
-    private static readonly Regex RazorNamespaceName = new(@"^\s*@namespace\s+(?<name>[\w.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex RazorNamespaceName = new(Indent + @"@namespace\s+(?<name>[\w.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
 
     /// <summary>The one folder below the shared studio's root whose files declare the root namespace: the public read model.</summary>
     private const string PublicReadModelFolder = "Diagnostics";
@@ -550,12 +570,19 @@ public class CoreFenceTests
             string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine(file.Split('/'))));
             bool imports = Path.GetFileName(file).Equals("_Imports.razor", StringComparison.OrdinalIgnoreCase);
 
-            foreach (Match match in ForeignUsing.Matches(code))
+            try
             {
-                if (imports || match.Value.TrimStart().StartsWith("global", StringComparison.Ordinal))
+                foreach (Match match in ForeignUsing.Matches(code))
                 {
-                    problems.Add(file + ": " + match.Value.Trim());
+                    if (imports || match.Value.TrimStart().StartsWith("global", StringComparison.Ordinal))
+                    {
+                        problems.Add(file + ": " + match.Value.Trim());
+                    }
                 }
+            }
+            catch (RegexMatchTimeoutException timeout)
+            {
+                throw TimedOut(file, timeout);
             }
         }
 
@@ -607,6 +634,48 @@ public class CoreFenceTests
     private static readonly string[] RepositoryProjectFiles = ["Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"];
 
     /// <summary>A csproj or props <c>&lt;Using Include="…"&gt;</c> of a Marten-family or <c>DataStudio.Marten</c> namespace.</summary>
+    /// <summary>What a scan of every file throws when a pattern runs out of time on one of them: the file, which the engine's own message does not name.</summary>
+    private static TimeoutException TimedOut(string file, RegexMatchTimeoutException timeout) =>
+        new("A pattern of this fence took longer than " + RegexTimeout.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+            + " s on " + file + ": " + timeout.Pattern, timeout);
+
+    /// <summary>
+    /// Every pattern of this class that begins at a line reads a long run of blank lines within its time: its cost grows with the text,
+    /// not with the square of the run (<see cref="Indent" />).
+    /// </summary>
+    /// <remarks>
+    /// Four thousand blank lines, ten times the longest run in <c>src/</c>. A pattern that begins <c>^\s*</c> needs most of a minute for
+    /// them on an idle machine, far past <see cref="RegexTimeout" />, so this fails wherever it runs; one that begins with a line's own
+    /// indentation needs milliseconds, so a busy machine does not fail it.
+    /// </remarks>
+    [Fact]
+    public void A_pattern_that_begins_at_a_line_reads_a_long_run_of_blank_lines_in_time()
+    {
+        string blank = string.Concat(Enumerable.Repeat(new string(' ', 60) + "\n", 4000)) + "class X {}";
+
+        (string Name, Regex Pattern)[] anchored =
+        [
+            .. typeof(CoreFenceTests)
+                .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .Where(static x => x.FieldType == typeof(Regex))
+                .Select(static x => (x.Name, Pattern: (Regex) x.GetValue(null)!))
+                .Where(static x => x.Pattern.Options.HasFlag(RegexOptions.Multiline)),
+        ];
+
+        anchored.Select(static x => x.Name).Should().Contain(
+            [nameof(ForeignUsing), nameof(NamespaceDeclaration), nameof(RazorNamespace), nameof(RazorNamespaceName), nameof(GlobalAlias), nameof(FileScopedNamespace)],
+            "a guard over no pattern passes for the wrong reason");
+
+        foreach ((string name, Regex pattern) in anchored)
+        {
+            pattern.MatchTimeout.Should().Be(RegexTimeout, name + " has the class's limit");
+
+            Action scan = () => _ = pattern.Count(blank);
+
+            scan.Should().NotThrow(name + " reads a run of blank lines once, not once from each of its lines: " + pattern);
+        }
+    }
+
     private static readonly Regex ProjectUsing = new(
         @"<Using\s+Include\s*=\s*[""'](?:DataStudio\.Marten|Marten|JasperFx|Weasel)(?:\.[\w.]*)?[""'][^>]*>",
         RegexOptions.CultureInvariant,
@@ -732,7 +801,7 @@ public class CoreFenceTests
         GlobalAlias.Matches(code).Select(static x => x.Groups["name"].Value);
 
     private static readonly Regex GlobalAlias = new(
-        @"^\s*global\s+using\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=",
+        Indent + @"global\s+using\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=",
         RegexOptions.Multiline | RegexOptions.CultureInvariant,
         RegexTimeout);
 
@@ -749,14 +818,15 @@ public class CoreFenceTests
         GlobalAliases(SourceScanner.StripCommentsAndStrings(source)).Should().Equal(names);
     }
 
+    private static readonly Regex FileScopedNamespace = new(Indent + @"namespace\s+[\w.]+\s*;", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
+
     /// <summary>
     /// The types declared at namespace level in <paramref name="code" />: brace depth 0 under a file-scoped namespace,
     /// 1 inside a block-scoped one. A nested type is invisible to another file and so is no lean to fence.
     /// </summary>
     internal static IEnumerable<string> TopLevelTypes(string code)
     {
-        bool fileScoped = Regex.IsMatch(code, @"^\s*namespace\s+[\w.]+\s*;", RegexOptions.Multiline, RegexTimeout);
-        int namespaceDepth = fileScoped ? 0 : 1;
+        int namespaceDepth = FileScopedNamespace.IsMatch(code) ? 0 : 1;
 
         int depth = 0;
         int position = 0;

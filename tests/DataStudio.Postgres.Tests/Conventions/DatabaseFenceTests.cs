@@ -43,8 +43,12 @@ public class DatabaseFenceTests
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(5));
 
+    /// <summary>
+    /// A using directive of Marten. It begins with the line's own indentation and not with <c>\s*</c>, which would also take the blank lines
+    /// that follow and walk a long run of them again from each of its lines (the scanner blanks a string to spaces and keeps its line breaks).
+    /// </summary>
     private static readonly Regex ForeignMartenUsing = new(
-        @"^\s*@?(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?Marten\b",
+        @"^[^\S\n]*@?(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?(?:global::)?Marten\b",
         RegexOptions.Multiline | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(5));
 
