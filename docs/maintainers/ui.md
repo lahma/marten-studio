@@ -162,7 +162,10 @@ So neither what stands above the region in the result zone (a warning strip, an 
 a folded disclosure, the footer) makes the page scroll as well. A property is written only when its value changed, at
 most one pass runs between two frames, and a region the renderer draws is measured at once, before anything reads it.
 The distance below relies on `.ms-content` being as tall as its content and no taller: on a short page the layout's
-empty `1fr` row takes the slack, not the content. The stylesheet's `UX3-KIT` section caps the region at the window
+empty `1fr` row takes the slack, not the content. With more than one scroll region on a page the script measures them
+from the last to the first and takes the later regions' heights out of the distance below an earlier one, so the
+measures settle: the first region takes the window, a later one its 16rem floor, and the document may scroll. A
+region that takes no room (hidden, or inside a closed disclosure) is not measured until it does. The stylesheet's `UX3-KIT` section caps the region at the window
 less both distances (never under 16rem), makes it `position: relative` (a visually hidden live text inside it would
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
 flows. The parts a later shape needs are built with the first page that draws them.
