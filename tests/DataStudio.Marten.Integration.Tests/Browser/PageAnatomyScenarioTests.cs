@@ -24,6 +24,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
     private static readonly int[] Widths = [1440, 1100, 1030];
 
+    private static readonly int[] OptionsWidths = [1440, 1280, 1024];
+
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 30_000 };
 
     private static readonly string MeasurementsPath = Path.Combine(AppContext.BaseDirectory, "browser-measurements", "page-anatomy.txt");
@@ -734,17 +736,42 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/plan"));
             await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
-            JsonElement row = await page.EvaluateAsync<JsonElement>(
-                """
-                () => {
-                    const tops = ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; });
-                    const choices = document.querySelector('.ms-plan-choices').getBoundingClientRect();
-                    return { widths: ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().width)).join('+') + ' of ' + Math.round(choices.width), spread: Math.max(...tops) - Math.min(...tops), height: choices.height, right: document.querySelector('.ms-plan-timeout').getBoundingClientRect().right, content: document.querySelector('.ms-plan-compose').getBoundingClientRect().right };
-                }
-                """);
-            Record($"plan options row: widths {row.GetProperty("widths").GetString()}, centres differ by {row.GetProperty("spread").GetDouble():0.#} px, the row is {row.GetProperty("height").GetDouble():0.#} px tall, the timeout ends at {row.GetProperty("right").GetDouble():0.#} of {row.GetProperty("content").GetDouble():0.#}");
-            row.GetProperty("spread").GetDouble().Should().BeLessThanOrEqualTo(4, "the mode, the options and the timeout stand on one line at 1440 px");
-            row.GetProperty("height").GetDouble().Should().BeLessThan(48);
+            // The options row, at three widths. At 1440 px it is one line on the fonts this was measured with, which is recorded and not asserted: the
+            // font stack falls back to a wider sans on Linux. What holds in any font is asserted: at most two lines, nothing past the panel's edge,
+            // and the timeout's label and box standing together.
+            foreach (int width in OptionsWidths)
+            {
+                await page.SetViewportSizeAsync(width, StudioPage.ViewportHeight);
+                JsonElement row = await page.EvaluateAsync<JsonElement>(
+                    """
+                    () => {
+                        const rect = q => document.querySelector(q).getBoundingClientRect();
+                        const centre = r => r.top + r.height / 2;
+                        const choices = rect('.ms-plan-choices');
+                        const compose = rect('.ms-plan-compose');
+                        const label = rect('.ms-plan-timeout-label');
+                        const box = rect('.ms-plan-timeout-input');
+                        const rights = ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => rect(q).right);
+                        return {
+                            widths: ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => Math.round(rect(q).width)).join('+') + ' of ' + Math.round(choices.width),
+                            height: choices.height,
+                            overhang: Math.max(...rights) - compose.right,
+                            pair: Math.abs(centre(label) - centre(box)),
+                            pairGap: box.left - label.right,
+                        };
+                    }
+                    """);
+                double height = row.GetProperty("height").GetDouble();
+                Record($"plan options row at {width}: widths {row.GetProperty("widths").GetString()}, the row is {height:0.#} px tall ({(height < 48 ? "one line" : "wrapped")}), overhang {row.GetProperty("overhang").GetDouble():0.#} px");
+
+                height.Should().BeLessThan(100, $"the options are at most two lines at {width} px, whatever the font");
+                row.GetProperty("overhang").GetDouble().Should().BeLessThanOrEqualTo(1, $"nothing ends past the compose panel's edge at {width} px");
+                row.GetProperty("pair").GetDouble().Should().BeLessThanOrEqualTo(4, "the timeout's label and its box are on one line");
+                row.GetProperty("pairGap").GetDouble().Should().BeInRange(0, 24, "they stand together");
+                await studio.AssertNoSidewaysScrollAsync($"the Plan page's options at {width} px");
+            }
+
+            await page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
 
             // The paste tab: one bar. The box's own row is gone; the bar holds the one primary button and the hint.
             await page.Locator("#ms-plan-tab-paste").ClickAsync();

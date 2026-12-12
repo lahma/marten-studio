@@ -282,6 +282,8 @@
                      aria-labelledby="@(ConsoleOn ? "ms-plan-tab-paste" : null)"
                      hidden="@(ConsoleOn && input != PlanInput.Paste)">
                     <PlanPaste @ref="pasteBox"
+                               InputId="@PasteBoxId"
+                               NoteId="@PasteNoteId"
                                OnPasted="OnPastedAsync"
                                OnRefused="OnPasteRefused"
                                OnBusy="OnPasteBusy"
@@ -320,7 +322,7 @@
                 @if (OnPasteTab)
                 {
                     @* What can be pasted is an explanation of one control: a hint beside its button, word for word, named by the box's aria-describedby. *@
-                    <InfoHint NoteId="ms-plan-paste-note" Text="What can be pasted" Label="What can be pasted">
+                    <InfoHint NoteId="@PasteNoteId" Text="What can be pasted" Label="What can be pasted">
                         <span class="ms-plan-paste-help">
                             What <code>EXPLAIN</code> printed - its default text format, or the JSON of <code>EXPLAIN (FORMAT JSON)</code> - from
                             <code>auto_explain</code>, a log, a SQL client or another server. It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its
@@ -409,7 +411,7 @@
                                   PlanFactsValue="@current.Facts"
                                   Caption="@current.Caption"
                                   Options="@current.Options"
-                                  BarSaysWhetherRan="@current.CaptionRepeatsBar"
+                                  BarSaysWhetherRan="@BarSaysItFor(current)"
                                   Label="Query plan"
                                   ExportStatement="@current.ExportStatement"
                                   WhatIf="@WhatIfFor(current)" />
@@ -477,6 +479,10 @@
 
     private QueryEditor? editor;
     private PlanPaste? pasteBox;
+
+    // The paste box's id and its note's, from one value: the box's description names the hint's panel.
+    private const string PasteBoxId = "ms-plan-paste";
+    private const string PasteNoteId = PasteBoxId + "-note";
     private bool pasting;
     private readonly string pasteErrorId = "ms-plan-paste-error-" + Guid.NewGuid().ToString("N")[..8];
 
@@ -549,6 +555,9 @@
 
         /// <summary>Whether the <see cref="Caption" /> says nothing the bar's status does not (a plain EXPLAIN, an Explain analyze): then it is not drawn a second time.</summary>
         public bool CaptionRepeatsBar { get; init; }
+
+        /// <summary>The sentence the bar said when this plan arrived ("Planned in 12 ms; nothing ran."): the caption is left out only while the bar still says it.</summary>
+        public string? Said { get; init; }
     }
 
     /// <summary>The two plans on show in Compare, and P21's finding about them when they are the generic plan and the custom one.</summary>
@@ -1048,6 +1057,7 @@
         {
             Options = AskedOptions(result),
             CaptionRepeatsBar = asked == PlanMode.Analyze || (asked == PlanMode.Plan && result.Placeholders == 0),
+            Said = status,
         };
     }
 
@@ -1318,6 +1328,18 @@
         status = null;
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Whether the bar is saying, right now, the sentence of the plan on screen - so the plan does not say it a second time (D32: that a
+    /// statement ran, or did not, is never lost). On the paste tab the bar speaks of the paste, and after a failed or cancelled run the bar
+    /// holds an error, "Cancelled." or nothing: then the plan says it itself.
+    /// </summary>
+    private bool BarSaysItFor(PlanShot shot) =>
+        shot.CaptionRepeatsBar
+        && !OnPasteTab
+        && !running
+        && string.IsNullOrWhiteSpace(error)
+        && string.Equals(status, shot.Said, StringComparison.Ordinal);
 
     /// <summary>The options a plan was asked with, without the format: what the heading says (<c>VERBOSE</c>, <c>ANALYZE, BUFFERS</c>).</summary>
     private static string AskedOptions(PlanRunResult result) =>

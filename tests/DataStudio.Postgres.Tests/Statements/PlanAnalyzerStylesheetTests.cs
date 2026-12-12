@@ -88,12 +88,12 @@ public partial class PlanAnalyzerStylesheetTests
     }
 
     [Fact]
-    public void The_sort_arrows_and_the_blank_dash_are_drawn_by_the_stylesheet_never_by_the_text()
+    public void The_sort_arrows_are_drawn_by_the_stylesheet_never_by_the_text()
     {
         string section = Section();
 
         section.Should().Contain("th[aria-sort=\"ascending\"] .ms-plan-sort::after").And.Contain("th[aria-sort=\"descending\"] .ms-plan-sort::after");
-        section.Should().Contain(".ms-plan-strip-item dd:empty::before", "a blank item's text stays empty and the stylesheet puts a dash there");
+        section.Should().NotContain("dd:empty::before", "UX3-PLAN-VIEW: the strip draws no blank item, so no dash stands in for one");
     }
 
     [Fact]

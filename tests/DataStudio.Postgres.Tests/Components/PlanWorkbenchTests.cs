@@ -519,9 +519,14 @@ public class PlanWorkbenchTests
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
         page.FindAll(".ms-workbench-status .ms-hint-button-text").Should().ContainSingle();
 
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal), "the bar says it, so the plan does not");
+
         page.Find("#ms-plan-tab-paste").Click();
         page.FindAll(".ms-workbench-status .ms-hint, .ms-workbench-status .ms-plan-left-out").Should().BeEmpty("a pasted plan touches no database");
         page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty("nothing is pasted yet");
+
+        // ... and with the bar speaking of the paste, the statement's plan on screen says itself that nothing ran (D32: it is never lost).
+        page.FindAll(".ms-plan-caption").Should().Contain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal));
 
         await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
         page.WaitForAssertion(() => page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Drawn from its text alone."), Wait);
@@ -631,5 +636,83 @@ public class PlanWorkbenchTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle("the statement's plan is After, the pasted one Before"), Wait);
         page.FindAll(".ms-workbench-result").Should().ContainSingle("one result zone for both tabs");
+    }
+
+    // ---- UX3-PLAN-VIEW fixes: "it ran" is never lost -----------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_analyzed_plan_says_that_it_ran_itself_whenever_the_bar_is_not_saying_it()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        // The bar says it: the plan does not.
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Ran under EXPLAIN ANALYZE in 12 ms, and rolled back.");
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Ran under", StringComparison.Ordinal));
+
+        // On the paste tab the bar speaks of the paste: the analyzed plan on screen says that it ran, and that it was rolled back.
+        page.Find("#ms-plan-tab-paste").Click();
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty();
+        page.FindAll(".ms-plan-caption").Should().Contain(static x => x.TextContent.Contains("Ran under EXPLAIN (ANALYZE, BUFFERS)", StringComparison.Ordinal)
+            && x.TextContent.Contains("rolled back", StringComparison.Ordinal));
+
+        // Back on the statement tab the bar says it again, and the caption goes.
+        page.Find("#ms-plan-tab-statement").Click();
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Ran under", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_settings_what_if_that_is_refused_leaves_the_plan_before_it_saying_that_nothing_ran()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        PlanRunResult first = Ran();
+        context.SqlConsole.NextPlan = new PlanRunResult
+        {
+            PlanJson = first.PlanJson,
+            Duration = first.Duration,
+            Options = "verbose, format json",
+            ServerMajor = 17,
+            SettingOffers = [new("work_mem", "4096", "kB", "integer", "64", "2147483647")],
+        };
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-whatif-settings").Should().ContainSingle(), Wait);
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal), "the bar says it");
+
+        // The what-if is refused: the bar now holds the refusal, not that plan's sentence, so the plan on screen says it itself.
+        context.SqlConsole.NextPlan = PlanRunResult.Refused(new SqlRejection("DisallowedStatement", "Refused for the test.", "select", 0), 0);
+        page.FindAll(".ms-plan-whatif-setting-pick input")[0].Change(true);
+        page.Find("#ms-plan-setting-work_mem").Change("64MB");
+        await page.InvokeAsync(() => page.Find(".ms-plan-whatif-settings-run").Click());
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"), Wait);
+        page.FindAll(".ms-plan-tree").Should().ContainSingle("the plan before it is still drawn");
+        page.FindAll(".ms-plan-caption").Should().Contain(static x => x.TextContent.Contains("Planned with EXPLAIN (VERBOSE). Nothing ran.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_pasted_run_that_throws_does_not_leave_the_draw_button_reading()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(runSql: false);
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        Task drawing = page.InvokeAsync(() => page.FindComponent<PlanPaste>().Instance.DrawAsync());
+        page.WaitForAssertion(() => page.Find(".ms-plan-paste-draw").TextContent.Trim().Should().Be("Reading…"), Wait);
+
+        sending.SetException(new NotSupportedException("not an interop failure"));
+        Func<Task> draw = () => drawing;
+        await draw.Should().ThrowAsync<NotSupportedException>();
+
+        page.WaitForAssertion(() => page.Find(".ms-plan-paste-draw").TextContent.Trim().Should().Be("Draw the plan"), Wait);
+        page.Find(".ms-plan-paste-draw").HasAttribute("disabled").Should().BeFalse("the busy flag is released whatever was thrown");
     }
 }

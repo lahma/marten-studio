@@ -57,9 +57,12 @@
     [Parameter]
     public int Rows { get; set; } = 6;
 
-    /// <summary>Whether drawing is unavailable.</summary>
+    /// <summary>
+    /// The element id of the page's hint panel that explains what can be pasted (an <c>InfoHint</c>'s <c>NoteId</c>): the box's description names it.
+    /// The page builds both from one value, so the two cannot drift apart.
+    /// </summary>
     [Parameter]
-    public bool Disabled { get; set; }
+    public string? NoteId { get; set; }
 
     /// <summary>Raised with the whole text once it has arrived.</summary>
     [Parameter]
@@ -90,8 +93,10 @@
 
     private bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
-    // The note's panel (the page's InfoHint, by the control's id and "-note"), and the page's alert while there is one.
-    private string Describedby => HasError && !string.IsNullOrWhiteSpace(ErrorId) ? InputId + "-note " + ErrorId : InputId + "-note";
+    // The note's panel (the page's InfoHint), and the page's alert while there is one.
+    private string? Describedby => HasError && !string.IsNullOrWhiteSpace(ErrorId)
+        ? string.Join(' ', new[] { NoteId, ErrorId }.Where(static x => !string.IsNullOrWhiteSpace(x)))
+        : NoteId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -149,12 +154,13 @@
         }
 
         busy = true;
-        await OnBusy.InvokeAsync(true);
-        self ??= DotNetObjectReference.Create(this);
         string? refusal = null;
 
         try
         {
+            await OnBusy.InvokeAsync(true);
+            self ??= DotNetObjectReference.Create(this);
+
             // The text goes through the browser's own helper, in chunks (see the remarks above); what it answers is the length it sent.
             int length = await JsRuntime.InvokeAsync<int>(
                 "martenStudio.query.sendInChunks",
@@ -186,9 +192,10 @@
         {
             received.Clear();
             busy = false;
-        }
 
-        await OnBusy.InvokeAsync(false);
+            // Whatever happened, the page's button stops saying "Reading…".
+            await OnBusy.InvokeAsync(false);
+        }
 
         if (refusal is not null)
         {
