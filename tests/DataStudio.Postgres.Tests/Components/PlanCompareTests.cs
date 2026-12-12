@@ -427,6 +427,12 @@ public class PlanCompareTests
         JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
 
         PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
+        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
+        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+        {
+            page.Find("#ms-plan-tab-paste").Click();
+        }
+
         page.Find(".ms-plan-paste-draw").Click();
 
         await page.InvokeAsync(() => paste.BeginPaste());

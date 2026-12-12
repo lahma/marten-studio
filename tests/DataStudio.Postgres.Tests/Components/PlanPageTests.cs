@@ -220,6 +220,7 @@ public class PlanPageTests
 
         page.WaitForAssertion(() => page.Find(".ms-write-refusal").TextContent.Should().NotBeEmpty(), Wait);
         page.Find(".ms-query-run").HasAttribute("disabled").Should().BeTrue();
+        page.Find("#ms-plan-tab-paste").Click();
         page.Find(".ms-plan-paste-draw").HasAttribute("disabled").Should().BeFalse("pasting a plan reads nothing and is every visitor's (1.0-P3A)");
         page.FindAll(".ms-capability-disabled").Should().BeEmpty("issue #90 changes only the page with RunSql off: a refused visitor still has the editor, and the refusal beside it");
         page.Find(".ms-plan-page-lead").TextContent.Should().Contain("Write a statement");
@@ -772,6 +773,12 @@ public class PlanPageTests
         JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
 
         PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
+        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
+        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+        {
+            page.Find("#ms-plan-tab-paste").Click();
+        }
+
         page.Find(".ms-plan-paste-draw").Click();
 
         // What the browser's helper does, in chunks that are each a message the circuit accepts.
@@ -828,6 +835,12 @@ public class PlanPageTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true).SetResult(0);
+        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
+        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+        {
+            page.Find("#ms-plan-tab-paste").Click();
+        }
+
         page.Find(".ms-plan-paste-draw").Click();
 
         page.WaitForAssertion(() => page.Find(".ms-plan-paste-error").TextContent.Should().Contain("nothing to draw"), Wait);
@@ -840,6 +853,12 @@ public class PlanPageTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true).SetResult(PlanPaste.PastedTooLarge);
+        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
+        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+        {
+            page.Find("#ms-plan-tab-paste").Click();
+        }
+
         page.Find(".ms-plan-paste-draw").Click();
 
         page.WaitForAssertion(() => page.Find(".ms-plan-paste-error").TextContent.Should().Contain("more than the 4,194,304 the studio draws"), Wait);
@@ -852,6 +871,7 @@ public class PlanPageTests
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
         IElement textArea = page.Find("#ms-plan-paste");
+        page.Find("#ms-plan-tab-paste").Click();
 
         textArea.Attributes.Select(static x => x.Name).Should().NotContain(static x => x.StartsWith("blazor:on", StringComparison.Ordinal),
             "a change event carrying a plan past 32 KB would end the circuit; the text goes over in chunks");

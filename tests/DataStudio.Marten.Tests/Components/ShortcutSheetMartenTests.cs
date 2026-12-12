@@ -39,11 +39,11 @@ public class ShortcutSheetMartenTests
     }
 
     /// <summary>
-    /// The SQL editor, the row grids and the plan view are components of the Postgres module, which the Marten module is built on: a Marten host
-    /// has all three, between the shell's groups and its own, and the sheet says so (the Postgres host's is held by <c>ShortcutSheetTests</c>).
+    /// The SQL editor, the Plan page's paste box, the row grids and the plan view are components of the Postgres module, which the Marten module is built on: a Marten host
+    /// has all four, between the shell's groups and its own, and the sheet says so (the Postgres host's is held by <c>ShortcutSheetTests</c>).
     /// </summary>
     [Fact]
-    public void The_Marten_sheet_lists_the_database_modules_three_groups_between_the_shells_and_its_own()
+    public void The_Marten_sheet_lists_the_database_modules_four_groups_between_the_shells_and_its_own()
     {
         using BunitContext context = new();
         context.Services.AddSingleton(ShellOf(MartenDescriptor.Instance));
@@ -57,6 +57,7 @@ public class ShortcutSheetMartenTests
             "JSON viewer (a row has focus)",
             "JSON viewer search box",
             "SQL editor",
+            "Plan paste box",
             "Table rows (a row has focus)",
             "Plan icicle (a frame has focus)",
             "Document lists (a row has focus)",

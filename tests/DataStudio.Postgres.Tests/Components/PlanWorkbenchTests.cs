@@ -45,6 +45,12 @@ public class PlanWorkbenchTests
         JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
 
         PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
+        // The paste tab is the one with the button (UX3-PLAN-VIEW): open it where there are tabs.
+        if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+        {
+            page.Find("#ms-plan-tab-paste").Click();
+        }
+
         page.Find(".ms-plan-paste-draw").Click();
         await page.InvokeAsync(() => paste.BeginPaste());
         await page.InvokeAsync(() => paste.PasteChunk(text));
@@ -85,7 +91,9 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-plan-option input").Select(static x => x.Id).Should().Equal(
             "ms-plan-option-buffers", "ms-plan-option-timing", "ms-plan-option-verbose", "ms-plan-option-settings", "ms-plan-option-wal", "ms-plan-option-memory", "ms-plan-option-serialize");
         page.Find("label.ms-plan-timeout-label").GetAttribute("for").Should().Be("ms-plan-timeout");
-        page.Find("label.ms-plan-timeout-label").TextContent.Should().Be("Statement timeout for this run");
+        page.Find("label.ms-plan-timeout-label").TextContent.Should().Be("Timeout");
+        page.Find("#ms-plan-timeout").GetAttribute("aria-label").Should().Be("Statement timeout for this run, in seconds", "the name is the whole phrase, and it holds the visible word");
+        page.Find(".ms-plan-timeout-unit").TextContent.Should().Be("s");
         page.Find("#ms-plan-timeout").Should().NotBeNull();
     }
 
@@ -182,7 +190,9 @@ public class PlanWorkbenchTests
         page.Find("#ms-plan-tab-paste").GetAttribute("aria-selected").Should().Be("true");
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
         page.Find("#ms-plan-panel-statement").HasAttribute("hidden").Should().BeTrue();
-        page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().BeEmpty("on the paste tab the box's own button draws the plan, and nothing else is primary");
+        page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().ContainSingle("on the paste tab the bar's one primary button draws the plan")
+            .Which.TextContent.Trim().Should().Be("Draw the plan");
+        page.FindAll(".ms-plan-paste-actions").Should().BeEmpty("the box has no row of its own: the workbench's bar is the one between it and the plan");
 
         await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
@@ -206,9 +216,10 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-input #ms-plan-paste").Should().ContainSingle();
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
         page.Find("#ms-plan-panel-paste").HasAttribute("role").Should().BeFalse("a lone box is not a tab's panel");
-        page.FindAll(".ms-workbench-actions button").Should().BeEmpty("nothing of the console is drawn");
-        page.FindAll(".ms-hint").Should().ContainSingle("the one hint on the page is the paste box's own")
-            .Which.ParentElement!.ClassList.Should().Contain("ms-plan-paste-actions");
+        page.FindAll(".ms-workbench-actions .ms-btn").Should().ContainSingle("the bar holds the paste's button and nothing of the console").Which.TextContent.Trim().Should().Be("Draw the plan");
+        page.FindAll(".ms-hint").Should().ContainSingle("the one hint on the page is the paste's")
+            .Which.ParentElement!.ClassList.Should().Contain("ms-workbench-actions");
+        page.FindAll(".ms-plan-paste-actions").Should().BeEmpty("one bar between the box and the plan");
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Planning a statement is not available here.");
         page.Find(".ms-plan-paste-only").TextContent.Should().Be(PlanPage.PasteOnlyNote);
         page.Find(".ms-about .ms-plan-page-lead").TextContent.Should().Contain("plan Postgres printed");
@@ -311,7 +322,12 @@ public class PlanWorkbenchTests
             await using PostgresComponentContext context = await ReadyAsync(runSql);
             IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
-            IElement hint = page.Find(".ms-plan-paste-actions .ms-hint-button");
+            if (page.FindAll("#ms-plan-tab-paste").Count > 0)
+            {
+                page.Find("#ms-plan-tab-paste").Click();
+            }
+
+            IElement hint = page.Find(".ms-workbench-actions .ms-hint-button");
             hint.GetAttribute("aria-label").Should().Be("What can be pasted");
             hint.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("What can be pasted");
             hint.ParentElement!.PreviousElementSibling!.ClassList.Should().Contain("ms-plan-paste-draw", "the hint stands beside the button it explains");
@@ -467,5 +483,153 @@ public class PlanWorkbenchTests
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
 
         page.Find(".ms-plan-caption").TextContent.Should().Be(PlanPage.PastedCaption);
+    }
+
+    // ---- UX3-PLAN-VIEW (2/2): the paste tab has one bar ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task On_each_tab_the_bars_actions_hold_that_tabs_one_primary_button_and_the_paste_tab_adds_its_hint()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        // The statement tab: Explain, and no paste hint.
+        page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Explain");
+        page.FindAll(".ms-workbench-actions .ms-hint, .ms-plan-paste-draw").Should().BeEmpty();
+
+        // The paste tab: Draw the plan and "What can be pasted", the same bar, and no row of the box's own.
+        page.Find("#ms-plan-tab-paste").Click();
+        page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Draw the plan");
+        page.FindAll(".ms-workbench-actions .ms-hint-button").Should().ContainSingle().Which.GetAttribute("aria-label").Should().Be("What can be pasted");
+        page.FindAll(".ms-query-run, .ms-plan-paste-actions").Should().BeEmpty();
+        page.Find(".ms-workbench-input #ms-plan-paste").Should().NotBeNull();
+        page.Find("#ms-plan-panel-paste").QuerySelectorAll(".ms-btn, .ms-hint, button").Should().BeEmpty("the box is the box alone: its button and its hint are the bar's");
+    }
+
+    [Fact]
+    public async Task The_paste_tabs_status_says_the_paste_and_never_the_read_only_chip_or_the_options_left_out()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran(["MEMORY"]);
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        // A statement was planned: its status, its left-out options and the read-only note are the statement tab's.
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+        page.FindAll(".ms-workbench-status .ms-hint-button-text").Should().ContainSingle();
+
+        page.Find("#ms-plan-tab-paste").Click();
+        page.FindAll(".ms-workbench-status .ms-hint, .ms-workbench-status .ms-plan-left-out").Should().BeEmpty("a pasted plan touches no database");
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty("nothing is pasted yet");
+
+        await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Drawn from its text alone."), Wait);
+        page.FindAll(".ms-workbench-status .ms-hint, .ms-workbench-status .ms-plan-left-out").Should().BeEmpty();
+
+        // Back on the statement tab: its own bar again, with the chip.
+        page.Find("#ms-plan-tab-statement").Click();
+        page.FindAll(".ms-workbench-status .ms-hint-button-text").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task An_unreadable_paste_is_the_first_thing_in_the_result_and_the_box_is_invalid_and_described_by_it_until_the_next_edit()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+        page.Find("#ms-plan-tab-paste").Click();
+
+        page.Find("#ms-plan-paste").HasAttribute("aria-invalid").Should().BeFalse();
+        page.Find("#ms-plan-paste").GetAttribute("aria-describedby").Should().Be("ms-plan-paste-note");
+
+        await PasteAsync(context, page, "[\"not a plan\"]");
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-paste-unreadable"), Wait);
+
+        IElement alert = page.Find(".ms-workbench-result > .ms-plan-paste-unreadable");
+        alert.GetAttribute("role").Should().Be("alert");
+        alert.TextContent.Should().StartWith(PlanPage.PasteUnreadable);
+        IElement box = page.Find("#ms-plan-paste");
+        box.GetAttribute("aria-invalid").Should().Be("true");
+        box.GetAttribute("aria-describedby").Should().Be("ms-plan-paste-note " + alert.Id, "the note stays, and the alert joins it in the same attribute");
+
+        // The next edit (the browser says so, with no text) takes the alert and the marks away.
+        await page.InvokeAsync(() => page.FindComponent<PlanPaste>().Instance.Edited());
+        page.FindAll(".ms-plan-paste-unreadable").Should().BeEmpty();
+        page.Find("#ms-plan-paste").HasAttribute("aria-invalid").Should().BeFalse();
+        page.Find("#ms-plan-paste").GetAttribute("aria-describedby").Should().Be("ms-plan-paste-note");
+    }
+
+    [Fact]
+    public async Task Nothing_to_draw_is_refused_in_the_result_zone_like_an_unreadable_plan_and_the_box_is_marked()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(runSql: false);
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find(".ms-plan-paste-draw").Click();
+        sending.SetResult(0);
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.TextContent.Should().Contain("nothing to draw"), Wait);
+        page.Find("#ms-plan-paste").GetAttribute("aria-invalid").Should().Be("true");
+        page.FindAll(".ms-plan-paste-actions, .ms-plan-paste-section > .ms-alert").Should().BeEmpty("the box draws no alert of its own");
+    }
+
+    [Fact]
+    public async Task Ctrl_Enter_in_the_box_draws_as_the_button_does_and_the_button_reads_while_it_does()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(runSql: false);
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+        PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
+
+        Task drawing = page.InvokeAsync(() => paste.DrawRequested());
+
+        page.WaitForAssertion(() => page.Find(".ms-plan-paste-draw").TextContent.Trim().Should().Be("Reading…"), Wait);
+        page.Find(".ms-plan-paste-draw").HasAttribute("disabled").Should().BeTrue();
+
+        await page.InvokeAsync(() => paste.BeginPaste());
+        await page.InvokeAsync(() => paste.PasteChunk(PlanFixtures.Get("analyzed-join")));
+        sending.SetResult(PlanFixtures.Get("analyzed-join").Length);
+        await drawing;
+
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+        page.Find(".ms-plan-paste-draw").TextContent.Trim().Should().Be("Draw the plan");
+        context.JSInterop.Invocations["martenStudio.query.enhancePasteBox"].Should().ContainSingle("the browser is asked to carry Ctrl+Enter and the edit signal to the box");
+    }
+
+    [Fact]
+    public async Task Keep_as_Before_says_what_it_does_in_its_title_which_is_its_description()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-keep").Should().ContainSingle(), Wait);
+
+        IElement keep = page.Find(".ms-plan-keep");
+        keep.TextContent.Trim().Should().Be("Keep as Before", "the name is its text");
+        keep.GetAttribute("title").Should().Be("Keeps this plan as Before; the next plan this page runs or is given becomes After, and the two are compared", "the title is its accessible description");
+    }
+
+    [Fact]
+    public async Task A_pasted_plan_can_be_kept_as_Before_and_compared_with_a_statements_plan_in_the_one_result_zone()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-tab-paste").Click();
+        await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+        page.Find(".ms-plan-keep").Click();
+
+        page.Find("#ms-plan-tab-statement").Click();
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle("the statement's plan is After, the pasted one Before"), Wait);
+        page.FindAll(".ms-workbench-result").Should().ContainSingle("one result zone for both tabs");
     }
 }

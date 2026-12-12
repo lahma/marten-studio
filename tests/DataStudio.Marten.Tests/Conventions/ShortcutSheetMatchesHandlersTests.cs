@@ -129,7 +129,7 @@ public class ShortcutSheetMatchesHandlersTests
         // A new `enhance*` function binds keys somewhere; it fails here until the test (and the sheet) account for it.
         Regex.Matches(script, @"\n        (enhance[A-Za-z]*): function ")
             .Select(static x => x.Groups[1].Value)
-            .Should().BeEquivalentTo("enhanceTextarea", "enhanceEditor", "enhanceRunField");
+            .Should().BeEquivalentTo("enhanceTextarea", "enhanceEditor", "enhanceRunField", "enhancePasteBox");
     }
 
     [Fact]
@@ -145,6 +145,11 @@ public class ShortcutSheetMatchesHandlersTests
         // The one-line box beside an editor (LINQ's Order by) answers to Ctrl/Cmd+Enter only.
         HashSet<string> field = ScriptKeys(script, "enhanceRunField");
         field.Should().BeEquivalentTo("Enter");
+
+        // The Plan page's paste box answers to Ctrl/Cmd+Enter only (and carries no text on the wire).
+        HashSet<string> paste = ScriptKeys(script, "enhancePasteBox");
+        paste.Should().BeEquivalentTo("Enter");
+        SheetKeys("Plan paste box").Should().BeEquivalentTo(paste);
 
         // The LINQ group is the predicate box (an editor) and the Order by box (a run field), nothing else.
         SheetKeys("LINQ query (a box has focus)").Should().BeEquivalentTo(editor.Union(field));

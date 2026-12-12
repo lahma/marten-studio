@@ -1290,6 +1290,61 @@
         },
 
         /*
+         * The Plan page's paste box (UX3-PLAN-VIEW): Ctrl+Enter draws, and the first edit after a refusal is shown says so - both as calls with no
+         * text on the wire, because the box is deliberately unbound (a plan can be far past the 32 KB a circuit message carries; it goes over in
+         * chunks, sendInChunks). The refusal is the page's alert, and the box says it is showing one with aria-invalid: the edit is reported only
+         * while it is, so typing costs no round trip otherwise. Idempotent per element.
+         */
+        enhancePasteBox: function (textarea, dotNetRef) {
+            if (!textarea || !dotNetRef || textarea.dataset.msPasteEnhanced === "true") {
+                return false;
+            }
+
+            const call = function (name) {
+                try {
+                    const pending = dotNetRef.invokeMethodAsync(name);
+
+                    if (pending && typeof pending.catch === "function") {
+                        pending.catch(function () { });
+                    }
+                }
+                catch {
+                }
+            };
+
+            const onKeyDown = function (event) {
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    call("DrawRequested");
+                }
+            };
+
+            const onInput = function () {
+                if (textarea.getAttribute("aria-invalid") === "true") {
+                    call("Edited");
+                }
+            };
+
+            textarea.addEventListener("keydown", onKeyDown);
+            textarea.addEventListener("input", onInput);
+            textarea.dataset.msPasteEnhanced = "true";
+            textarea.msPasteHandlers = { keydown: onKeyDown, input: onInput };
+            return true;
+        },
+
+        releasePasteBox: function (textarea) {
+            if (!textarea || !textarea.msPasteHandlers) {
+                return false;
+            }
+
+            textarea.removeEventListener("keydown", textarea.msPasteHandlers.keydown);
+            textarea.removeEventListener("input", textarea.msPasteHandlers.input);
+            delete textarea.msPasteHandlers;
+            delete textarea.dataset.msPasteEnhanced;
+            return true;
+        },
+
+        /*
          * The textarea's live value, for the paths that do not come through the key handler.
          */
         readValue: function (textarea) {
