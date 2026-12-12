@@ -20,7 +20,6 @@
 @inject StudioPreferences Preferences
 @inject TimeProvider Time
 @inject ILogger<KafkaSearchBody> Logger
-@inject IJSRuntime JsRuntime
 
 @* Search (D-UI decisions 10 to 14). The page never runs a search by itself: a pasted link fills the form and waits for the visitor's click, so a link
    cannot spend a budget or a confirmation on their behalf. Everything the form needs from a broker is read after the frame's Ready, and the body exists
@@ -63,101 +62,100 @@
         @* Input is a RenderFragment parameter given as an attribute: a child element named Input is refused by the Razor compiler (RZ1042, it is a void element's name). *@
         RenderFragment inputZone = @<text>
                 <div class="ms-k-search-form" aria-busy="@(busy ? "true" : "false")">
-                    @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (FoldScopeAsync), the visitor reopens it by its summary. *@
-                    <details class="ms-k-scope" open @ref="scopeBox">
-                        <summary><span class="ms-k-scope-label">@KafkaSearchText.ScopeLabel</span> <span class="ms-k-scope-line">@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)</span></summary>
-                        <div class="ms-k-scope-body">
-                            <fieldset class="ms-k-topics" disabled="@busy">
-                                <legend>Topics</legend>
-                                <div class="ms-k-topics-header">
-                                    <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
-                                    <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
-                                </div>
-                                @if (VisibleTopics().ToList() is { Count: > 0 } shown)
-                                {
-                                    <div class="ms-k-topic-list">
-                                        @foreach (string name in shown)
-                                        {
-                                            bool isSelected = selected.Contains(name);
-                                            <label class="ms-k-topic-option" @key="name">
-                                                <input type="checkbox"
-                                                       checked="@isSelected"
-                                                       disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
-                                                       @onchange="e => ToggleTopic(name, e.Value is true)" />
-                                                <span>@name</span>
-                                            </label>
-                                        }
-                                    </div>
-                                    @if (hiddenTopics > 0)
-                                    {
-                                        <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
-                                    }
-                                }
-                                else
-                                {
-                                    <p class="ms-muted">No topic to search@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
-                                }
-                            </fieldset>
-
-                            <fieldset class="ms-k-window" disabled="@busy">
-                                <legend>Window</legend>
-                                <div class="ms-k-window-mode" role="radiogroup" aria-label="Window mode">
-                                    <label><input type="radio" name="ms-k-window-mode" checked="@(mode == WindowMode.Relative)" @onchange="() => SetMode(WindowMode.Relative)" /> Relative</label>
-                                    <label><input type="radio" name="ms-k-window-mode" checked="@(mode == WindowMode.Absolute)" @onchange="() => SetMode(WindowMode.Absolute)" /> Absolute</label>
-                                </div>
-
-                                @if (mode == WindowMode.Relative)
-                                {
-                                    <div class="ms-k-presets" role="group" aria-label="Relative window">
-                                        @foreach ((string label, int minutes) in Presets)
-                                        {
-                                            <button type="button"
-                                                    class="ms-btn ms-btn-sm"
-                                                    aria-pressed="@(presetMinutes == minutes ? "true" : "false")"
-                                                    @onclick="() => SetPreset(minutes)">@label</button>
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the
-                                       browser gives, which is parsed in the zone the visitor chose. *@
-                                    <div class="ms-k-absolute">
-                                        <label>From <input type="@DateTimeLocal" class="ms-input" @bind:get="absoluteFrom" @bind:event="onchange" @bind:set="value => absoluteFrom = KafkaLocalInput.Minutes(value)" /></label>
-                                        <label>To <input type="@DateTimeLocal" class="ms-input" @bind:get="absoluteTo" @bind:event="onchange" @bind:set="value => absoluteTo = KafkaLocalInput.Minutes(value)" /></label>
-                                        <label>
-                                            Zone
-                                            <select class="ms-input" @onchange="e => SetZone(e.Value?.ToString())">
-                                                <option value="utc" selected="@(zone == ZoneChoice.Utc)">UTC</option>
-                                                <option value="preference" selected="@(zone == ZoneChoice.Preference)">@KafkaSearchText.ZoneLabel(PreferenceZone(), DateTimeOffset.UtcNow)</option>
-                                            </select>
-                                        </label>
-                                    </div>
-                                }
-
-                                @if (WindowText() is { } windowText)
-                                {
-                                    <p class="ms-k-window-text" aria-live="polite">@windowText</p>
-                                }
-
-                            </fieldset>
-
-                            <label class="ms-k-isolation">
-                                <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                                Include uncommitted records
-                                <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-                            </label>
-
-                            @if (RecordIndex.IsRegistered)
+                    @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (scope.FoldAsync), the visitor reopens it by its summary.
+                       The window box sets windowProblem as it is computed, which has to happen here and not inside the scope's own render, a later one: the alert below reads it. *@
+                    @{ string? windowText = WindowText(); }
+                    <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)">
+                        <fieldset class="ms-k-topics" disabled="@busy">
+                            <legend>Topics</legend>
+                            <div class="ms-k-topics-header">
+                                <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
+                                <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
+                            </div>
+                            @if (VisibleTopics().ToList() is { Count: > 0 } shown)
                             {
-                                @* Only where the host registered a record index (AGENTS.md D48): a key or correlation search is narrowed by it unless this is checked. *@
-                                <label class="ms-k-ignore-index">
-                                    <input type="checkbox" checked="@ignoreIndex" disabled="@busy" @onchange="e => ignoreIndex = e.Value is true" />
-                                    @KafkaSearchText.IgnoreRecordIndex
-                                </label>
+                                <div class="ms-k-topic-list">
+                                    @foreach (string name in shown)
+                                    {
+                                        bool isSelected = selected.Contains(name);
+                                        <label class="ms-k-topic-option" @key="name">
+                                            <input type="checkbox"
+                                                   checked="@isSelected"
+                                                   disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
+                                                   @onchange="e => ToggleTopic(name, e.Value is true)" />
+                                            <span>@name</span>
+                                        </label>
+                                    }
+                                </div>
+                                @if (hiddenTopics > 0)
+                                {
+                                    <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
+                                }
                             }
-                        </div>
-                    </details>
+                            else
+                            {
+                                <p class="ms-muted">No topic to search@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
+                            }
+                        </fieldset>
+
+                        <fieldset class="ms-k-window" disabled="@busy">
+                            <legend>Window</legend>
+                            <div class="ms-k-window-mode" role="radiogroup" aria-label="Window mode">
+                                <label><input type="radio" name="ms-k-window-mode" checked="@(mode == WindowMode.Relative)" @onchange="() => SetMode(WindowMode.Relative)" /> Relative</label>
+                                <label><input type="radio" name="ms-k-window-mode" checked="@(mode == WindowMode.Absolute)" @onchange="() => SetMode(WindowMode.Absolute)" /> Absolute</label>
+                            </div>
+
+                            @if (mode == WindowMode.Relative)
+                            {
+                                <div class="ms-k-presets" role="group" aria-label="Relative window">
+                                    @foreach ((string label, int minutes) in Presets)
+                                    {
+                                        <button type="button"
+                                                class="ms-btn ms-btn-sm"
+                                                aria-pressed="@(presetMinutes == minutes ? "true" : "false")"
+                                                @onclick="() => SetPreset(minutes)">@label</button>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the
+                                   browser gives, which is parsed in the zone the visitor chose. *@
+                                <div class="ms-k-absolute">
+                                    <label>From <input type="@DateTimeLocal" class="ms-input" @bind:get="absoluteFrom" @bind:event="onchange" @bind:set="value => absoluteFrom = KafkaLocalInput.Minutes(value)" /></label>
+                                    <label>To <input type="@DateTimeLocal" class="ms-input" @bind:get="absoluteTo" @bind:event="onchange" @bind:set="value => absoluteTo = KafkaLocalInput.Minutes(value)" /></label>
+                                    <label>
+                                        Zone
+                                        <select class="ms-input" @onchange="e => SetZone(e.Value?.ToString())">
+                                            <option value="utc" selected="@(zone == ZoneChoice.Utc)">UTC</option>
+                                            <option value="preference" selected="@(zone == ZoneChoice.Preference)">@KafkaSearchText.ZoneLabel(PreferenceZone(), DateTimeOffset.UtcNow)</option>
+                                        </select>
+                                    </label>
+                                </div>
+                            }
+
+                            @if (windowText is not null)
+                            {
+                                <p class="ms-k-window-text" aria-live="polite">@windowText</p>
+                            }
+
+                        </fieldset>
+
+                        <label class="ms-k-isolation">
+                            <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
+                            Include uncommitted records
+                            <span class="ms-muted">@KafkaText.UncommittedHelp</span>
+                        </label>
+
+                        @if (RecordIndex.IsRegistered)
+                        {
+                            @* Only where the host registered a record index (AGENTS.md D48): a key or correlation search is narrowed by it unless this is checked. *@
+                            <label class="ms-k-ignore-index">
+                                <input type="checkbox" checked="@ignoreIndex" disabled="@busy" @onchange="e => ignoreIndex = e.Value is true" />
+                                @KafkaSearchText.IgnoreRecordIndex
+                            </label>
+                        }
+                    </KafkaScopeBox>
 
                     @* A scope field's own validation alert stands outside the fold: it is read while the scope is folded. The window box above sets it as it renders. *@
                     @if (windowProblem is not null)
@@ -248,15 +246,7 @@
                        the result's own caveats do not say. Never in the result zone of the run before it. *@
                     @if (planned is { Plan.IsValid: true } noted && PlanNotes(noted) is { Count: > 0 } planNotes)
                     {
-                        <section class="ms-k-plan-notes" aria-label="Before you search" tabindex="0">
-                            <h2 class="ms-section-title">Before you search</h2>
-                            <ul>
-                                @foreach (string note in planNotes)
-                                {
-                                    <li>@note</li>
-                                }
-                            </ul>
-                        </section>
+                        <KafkaPlanNotes Heading="Before you search" Notes="@planNotes" />
                     }
                 </div>
             </text>;
@@ -616,7 +606,7 @@
     private int pageNumber = 1;
     private long? continuedAfter;
     private ElementReference predicateBox;
-    private ElementReference scopeBox;
+    private KafkaScopeBox? scope;
 
     /// <summary>Whether the Export menu is drawn for this run: the capability is on and the cluster's profile allows export (the menu's own two conditions).</summary>
     private bool CanExport(KafkaClusterEntry cluster) =>
@@ -1008,54 +998,15 @@
         return KafkaSearchText.WindowLine(from, to, PreferenceZone());
     }
 
-    /// <summary>
-    /// Set by the keystroke handler during its own event, and read and cleared by <see cref="IHandleEvent.HandleEventAsync" /> before that event returns: the
-    /// browser already shows the text, so the whole page is not rendered again for each keystroke. It never outlives its event, so it can swallow no other render.
-    /// </summary>
-    private bool skipRender;
+    /// <summary>The keystroke's own render is skipped (the browser already shows the text) and never the next one: see <see cref="KafkaRenderSkip" />.</summary>
+    private readonly KafkaRenderSkip renderSkip = new();
 
-    /// <summary>
-    /// The component's own event dispatch, which is <c>ComponentBase</c>'s with one exception: an event whose handler asked to skip, and finished, does not render.
-    /// Everything else is as the base does it - a render after the handler, another after an awaited one, a quiet return on cancellation and a fault that propagates.
-    /// </summary>
-    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
-    {
-        skipRender = false;
-
-        Task task = callback.InvokeAsync(arg);
-        bool skip = skipRender;
-        skipRender = false;
-
-        if (skip && task.Status == TaskStatus.RanToCompletion)
-        {
-            return Task.CompletedTask;
-        }
-
-        bool shouldAwait = task.Status is not (TaskStatus.RanToCompletion or TaskStatus.Canceled);
-
-        StateHasChanged();
-
-        return shouldAwait ? RenderOnCompletionAsync(task) : Task.CompletedTask;
-    }
-
-    private async Task RenderOnCompletionAsync(Task task)
-    {
-        try
-        {
-            await task;
-        }
-        catch when (task.IsCanceled)
-        {
-            return;
-        }
-
-        StateHasChanged();
-    }
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => renderSkip.HandleAsync(callback, arg, StateHasChanged);
 
     private void OnPredicateInput(string? value)
     {
         predicate = value ?? string.Empty;
-        skipRender = true;
+        renderSkip.Request();
     }
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
@@ -1293,7 +1244,10 @@
             pendingEarlierMatches = 0;
             pageNumber = 1;
             await InvokeAsync(StateHasChanged);
-            await FoldScopeAsync();
+            if (scope is not null)
+            {
+                await scope.FoldAsync();
+            }
 
             await foreach (KafkaScanBatch batch in started.ReadBatchesAsync(lifetime.Token))
             {
@@ -1337,6 +1291,12 @@
             {
                 await started.DisposeAsync();
             }
+        }
+
+        // A run that ended with no final batch (the engine's batcher died) says so: the page never looks as if nothing had happened.
+        if (result is null && !disposed && refusal is null)
+        {
+            refusal = KafkaText.SearchFailed;
         }
 
         if (!disposed)
@@ -1464,22 +1424,6 @@
         </TableScroll>
     </details>;
 
-    /// <summary>
-    /// Folds the scope when a search really starts, without drawing it again (Blazor never writes the element's open state, so the visitor's reopening
-    /// is theirs). Losing the interop is not a failure.
-    /// </summary>
-    private async Task FoldScopeAsync()
-    {
-        try
-        {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.disclosure.close", new object?[] { scopeBox });
-        }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-            // The circuit went away between the render and the call.
-        }
-    }
-
     private string ConfirmTitle() =>
         planned is null ? "Confirm" : $"Read about {KafkaDisplay.Count(planned.Plan.Estimate.Offsets, "offset")}?";
 
@@ -1503,6 +1447,14 @@
         if (result is not null && ReferenceEquals(shownRun, shown))
         {
             HashSet<string> said = new(KafkaSearchText.Caveats(result), StringComparer.Ordinal);
+
+            // The index's note is said by the caveat of the same kind, in other words (the ranges it named, and what was read of them): a run that was narrowed
+            // says it there. A run the index did not answer has no such caveat, and the note stays.
+            if (result.Index?.Caveat is not null && shown.Plan.Index is { } narrowed)
+            {
+                said.Add(narrowed.Note);
+            }
+
             notes = notes.Where(x => !said.Contains(x));
         }
 

@@ -62,6 +62,11 @@ public class KafkaTailPageTests
     private static Task ClickAsync(IRenderedComponent<KafkaTailPage> page, string text) =>
         page.FindAll("button").Single(x => x.TextContent.Trim() == text).ClickAsync(new MouseEventArgs());
 
+    private static AngleSharp.Dom.IElement Zone(IRenderedComponent<KafkaTailPage> page, string zone) => page.Find(".ms-workbench-" + zone);
+
+    /// <summary>The text of the bar's actions: the buttons that start, pause, resume, jump and stop the tail.</summary>
+    private static string Actions(IRenderedComponent<KafkaTailPage> page) => Zone(page, "actions").TextContent;
+
     private static string[] Rows(IRenderedComponent<KafkaTailPage> page) =>
         [.. page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[2].TextContent.Trim())];
 
@@ -203,7 +208,7 @@ public class KafkaTailPageTests
         await ClickAsync(page, "Pause");
         page.WaitForAssertion(() => page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it. 2 records shown."), Wait);
         await start.Bounded();
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Resume").And.Contain("Jump to now");
+        Actions(page).Should().Contain("Resume").And.Contain("Jump to now", "Resume and Jump to now are the bar's actions, beside the paused line");
         rig.Ring.Should().BeEmpty("a pause writes nothing");
 
         // Produced while paused: the resume goes on from the exact cursor, so it is not missed.
@@ -215,7 +220,7 @@ public class KafkaTailPageTests
         await ClickAsync(page, "Stop");
         await resume.Bounded();
 
-        page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped by you.");
+        page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you.");
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle("a tail is one entry however many segments it read in").Subject;
         entry.Action.Should().Be("LiveTail");
         entry.Message.Should().Contain("2 segments").And.Contain("3 records").And.Contain("ended by Cancelled");
@@ -237,7 +242,7 @@ public class KafkaTailPageTests
         Task start = ClickAsync(page, "Start");
         page.WaitForAssertion(() => page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: the cluster stopped answering."), Wait);
         await start.Bounded();
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Resume").And.Contain("Jump to now");
+        Actions(page).Should().Contain("Resume").And.Contain("Jump to now", "Resume and Jump to now are the bar's actions, beside the paused line");
         rig.Ring.Should().BeEmpty("the tail is paused, not over: its one entry is written when it ends");
 
         rig.Produce("orders", 0, 10, "after", "x");
@@ -311,11 +316,12 @@ public class KafkaTailPageTests
         watch.Value.OnVisibilityChanged(true);
         watch.Value.OnVisibilityChanged(false);
         await SettleAsync(rig, watch);
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it.").And.Contain("Resume");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it.");
+        Actions(page).Should().Contain("Resume");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("it did not read on");
 
         await ClickAsync(page, "Stop");
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped by you."), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you."), Wait);
         rig.Ring.Should().ContainSingle().Which.Message.Should().Contain("2 segments");
     }
 
@@ -351,7 +357,7 @@ public class KafkaTailPageTests
         limiter.Running.Should().Be(1);
 
         await ClickAsync(page, "Stop");
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped by you."), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you."), Wait);
         rig.Ring.Should().ContainSingle().Which.Message.Should().Contain("2 segments");
     }
 
@@ -370,8 +376,9 @@ public class KafkaTailPageTests
 
         rig.Studio.Authorization.AllowKafka(static resource => resource.Capability != "LiveTail");
         await ReturnAsync(rig);
-        page.WaitForAssertion(() => page.Find(".ms-k-tail-form [role=alert]").TextContent.Should().Be(KafkaText.RequestRefused), Wait);
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost").And.Contain("Resume");
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result [role=alert]").TextContent.Should().Be(KafkaText.RequestRefused), Wait);
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
+        Actions(page).Should().Contain("Resume");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("it did not read on");
 
         // The visitor's own Resume asks again, and goes on.
@@ -414,7 +421,8 @@ public class KafkaTailPageTests
         rig.Studio.Context.JSInterop.Setup<bool>("martenStudio.visibility.isHidden").SetResult(true);
         await ReturnAsync(rig);
         await AfterHiddenReadAsync(page, rig, watch);
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost").And.Contain("Resume");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
+        Actions(page).Should().Contain("Resume");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("a hidden tab does not read");
 
         watch.Value.OnVisibilityChanged(false);
@@ -444,7 +452,8 @@ public class KafkaTailPageTests
         await AfterHiddenReadAsync(page, rig, watch);
         rig.Studio.Context.JSInterop.Invocations["martenStudio.visibility.isHidden"].Should().ContainSingle("asked once");
         watch.Value.IsHidden.Should().BeTrue();
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost").And.Contain("Resume");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
+        Actions(page).Should().Contain("Resume");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty();
 
         // Shown again: it goes on.
@@ -471,7 +480,8 @@ public class KafkaTailPageTests
         rig.Studio.Context.JSInterop.Setup<bool>("martenStudio.visibility.isHidden").SetException(new JSException("gone"));
         await ReturnAsync(rig);
         await AfterHiddenReadAsync(page, rig, watch);
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost").And.Contain("Resume");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
+        Actions(page).Should().Contain("Resume");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("it stays paused");
 
         Task resume = ClickAsync(page, "Resume");
@@ -517,7 +527,7 @@ public class KafkaTailPageTests
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 3"), Wait);
 
         await ClickAsync(page, "Stop");
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped by you."), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you."), Wait);
         rig.Ring.Should().ContainSingle();
     }
 
@@ -546,7 +556,7 @@ public class KafkaTailPageTests
         rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>().Running.Should().Be(1);
 
         await ClickAsync(page, "Stop");
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped by you."), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you."), Wait);
         rig.Ring.Should().ContainSingle().Which.Message.Should().Contain("2 segments");
     }
 
@@ -650,9 +660,10 @@ public class KafkaTailPageTests
         // The text no longer parses: the new Start is refused before it reads anything, and the tail on screen is as it was.
         await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key ^^ 'n'" });
         await ClickAsync(page, "Start");
-        page.WaitForAssertion(() => page.Find(".ms-k-tail-form [role=alert]").TextContent.Should().MatchRegex(@"^\d+ errors? in the search text$"), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result [role=alert]").TextContent.Should().MatchRegex(@"^\d+ errors? in the search text$"), Wait);
 
-        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it. 1 record shown.").And.Contain("Resume");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it. 1 record shown.");
+        Actions(page).Should().Contain("Resume");
         Rows(page).Should().Equal("0 / 3");
         rig.Ring.Count(static x => x.Action == "LiveTail" && x.Succeeded).Should().Be(0, "the tail on screen did not end");
 
@@ -786,7 +797,7 @@ public class KafkaTailPageTests
         // The policy changed while the tab was hidden: the tab shown again tries once, is refused, and says so.
         rig.Studio.Authorization.AllowKafka(static resource => resource.Capability != "LiveTail");
         watch.Value.OnVisibilityChanged(false);
-        page.WaitForAssertion(() => page.Find(".ms-k-tail-form [role=alert]").TextContent.Should().Be(KafkaText.RequestRefused), Wait);
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result [role=alert]").TextContent.Should().Be(KafkaText.RequestRefused), Wait);
         int asked = rig.Studio.Authorization.KafkaCalls.Count();
 
         watch.Value.OnVisibilityChanged(true);

@@ -55,7 +55,6 @@ public partial class KafkaTailStylesheetTests
 
     [Theory]
     [InlineData("ms-k-tail")]
-    [InlineData("ms-k-tail-status")]
     [InlineData("ms-k-tail-line")]
     [InlineData("ms-k-tail-chips")]
     [InlineData("ms-k-tail-chip")]
@@ -70,11 +69,9 @@ public partial class KafkaTailStylesheetTests
 
     [Theory]
     [InlineData(".ms-k-tail", "min-width: 0")]
-    [InlineData(".ms-k-tail-status", "min-width: 0")]
     [InlineData(".ms-k-tail-paused", "min-width: 0")]
     [InlineData(".ms-k-tail-line", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-tail-chip", "overflow-wrap: anywhere")]
-    [InlineData(".ms-k-tail-paused p", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-tail-forbidden", "overflow-wrap: anywhere")]
     public void The_narrow_screen_rules_are_there(string selector, string declaration)
     {

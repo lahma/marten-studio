@@ -1,0 +1,39 @@
+@inject IJSRuntime JsRuntime
+
+@* The scope of a workbench page (D55): the topics and the options, always rendered open and never changed by Blazor, with one line that says them. A run that
+   really starts folds it (FoldAsync); the visitor reopens it by its summary, and what they did to the element is theirs because Blazor never writes the open
+   state back. Search and the live tail draw it the same way. *@
+
+<details class="ms-k-scope" open @ref="box">
+    <summary><span class="ms-k-scope-label">@KafkaSearchText.ScopeLabel</span> <span class="ms-k-scope-line">@Line</span></summary>
+    <div class="ms-k-scope-body">@ChildContent</div>
+</details>
+
+@code {
+    private ElementReference box;
+
+    /// <summary>The one line the folded scope says (<see cref="KafkaSearchText.ScopeSummary" />).</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Line { get; set; } = string.Empty;
+
+    /// <summary>The scope's fields: the topics, the window where a page has one, the options.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Folds the scope when a run really starts, without drawing it again (Blazor never writes the element's open state, so the visitor's reopening is theirs).
+    /// Losing the interop is not a failure.
+    /// </summary>
+    public async Task FoldAsync()
+    {
+        try
+        {
+            await JsRuntime.InvokeAsync<bool>("martenStudio.disclosure.close", new object?[] { box });
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // The circuit went away between the render and the call.
+        }
+    }
+}

@@ -1,0 +1,27 @@
+@* What a plan says before its run (D55 rule 4: a narrowing stays visible): one compact strip, a label and one line a note, in the input zone of a workbench. A
+   scrollable region, so it takes the keyboard's focus. The page decides which notes are left to say (a note the run's own caveats say is not said twice). *@
+
+@if (Notes.Count > 0)
+{
+    <section class="ms-k-plan-notes" aria-label="@Heading" tabindex="0">
+        <h2 class="ms-section-title">@Heading</h2>
+        <ul>
+            @foreach (string note in Notes)
+            {
+                <li>@note</li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The strip's label, which also names the region.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The notes, in order; none draws nothing.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<string> Notes { get; set; } = [];
+}

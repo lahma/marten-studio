@@ -23,7 +23,7 @@
 
 @if (KafkaTailText.Caveats(Session) is { Count: > 0 } caveats)
 {
-    <section class="ms-k-caveats" aria-label="What this tail does not cover">
+    <section class="ms-k-caveats" aria-label="What this tail does not cover" tabindex="0">
         <h2 class="ms-section-title">What this tail does not cover</h2>
         <ul>
             @foreach (string caveat in caveats)
