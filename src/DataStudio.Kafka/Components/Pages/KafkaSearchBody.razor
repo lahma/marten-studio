@@ -276,15 +276,15 @@
                 }
             </Tools>
             <Result>
-                @if (HasPendingChange)
-                {
-                    @* The scope or the text above is no longer what this result was read with: said in words, first, outside every disclosure. *@
-                    <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
-                }
-
                 @if (refusal is not null)
                 {
                     <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
+                }
+
+                @if (HasPendingChange)
+                {
+                    @* The scope or the text above is no longer what this result was read with: said in words, after a refusal of the visitor's latest action and outside every disclosure. *@
+                    <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
                 }
 
                 @if (progress is not null && ProgressFirst)
@@ -892,9 +892,10 @@
 
     /// <summary>
     /// Whether the output of a run is on screen, no run is reading, and the form no longer says what it was read with. Keyed on the run and not on its result: the rows
-    /// of a run that failed are the earlier search's too.
+    /// of a run that failed are the earlier search's too, but only when something of it is on screen: a run that failed before its first batch has no rows, no result and no
+    /// progress, and the line would stand over only the refusal.
     /// </summary>
-    private bool HasPendingChange => shownRun is not null && !running && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
+    private bool HasPendingChange => shownRun is not null && !running && (result is not null || matches.Count > 0 || progress is not null) && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
     {

@@ -719,4 +719,60 @@ public class KafkaSearchWorkbenchTests
         page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Pending(page).Should().BeNull("the result on screen is the form's own again");
     }
+
+    [Fact]
+    public async Task A_refusal_stands_before_the_pending_change_line()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().NotBeNull();
+
+        KafkaScanLimiter limiter = rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>();
+        KafkaScanOwner owner = await rig.Studio.Context.Services.GetRequiredService<KafkaOwnerKey>().OwnerAsync();
+        limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull();
+
+        using (lease)
+        {
+            await SearchAsync(page);
+            page.WaitForAssertion(() => Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert"));
+        }
+
+        Zone(page, "result").Children[1].ClassList.Should().Contain("ms-k-pending", "the refusal of the visitor's own action is the newest outcome and stands first");
+    }
+
+    [Fact]
+    public async Task A_run_that_failed_before_its_first_batch_has_nothing_on_screen_for_the_pending_change_line_to_stand_over()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal("Stop"));
+            DeadBatcher.End(page.FindComponent<KafkaSearchBody>().Instance, "run", "handle");
+        }
+        finally
+        {
+            reader.Unblock();
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]")!.TextContent.Should().Be(KafkaText.SearchFailed));
+
+        // Nothing of the run is on screen when it failed before a first batch: no rows, no result and no progress.
+        page.FindAll("table.ms-k-matches, details.ms-k-progress").Should().BeEmpty();
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().BeNull("the line would stand over only the refusal");
+    }
 }

@@ -347,9 +347,22 @@ internal static class KafkaSearchText
             Add(caveats, narrowed);
         }
 
+        // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): the partitions that were not read to their end,
+        // what retention removed, and what was refused. Then the per-record counts, then the group's refusals and the window's own notes.
+        foreach (KafkaPartitionResult partition in result.Partitions.Where(static x =>
+                     x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.NotReached))
+        {
+            Add(caveats, $"{partition.Topic}/{partition.Partition}: {State(partition.State, partition.Records)}");
+        }
+
         foreach (KafkaScanGap gap in result.Gaps)
         {
             Add(caveats, string.Create(c, $"{KafkaDisplay.Count(gap.Lost, "offset")} of {gap.Topic}/{gap.Partition} ({gap.FromOffset}–{gap.ToOffset}) {KafkaDisplay.Agree(gap.Lost, "was", "were")} removed by retention while the search read them."));
+        }
+
+        foreach (KafkaTopicRefusal refusal in result.TopicRefusals.Where(refusal => !(leaveOutMissingTopics && refusal.Missing)))
+        {
+            Add(caveats, refusal.Text);
         }
 
         foreach (string sentence in result.UndecidableSentences)
@@ -365,17 +378,6 @@ internal static class KafkaSearchText
         if (result.NoTimestamp > 0)
         {
             Add(caveats, string.Create(c, $"{KafkaDisplay.Count(result.NoTimestamp, "record")} had no timestamp and {KafkaDisplay.Agree(result.NoTimestamp, "was", "were")} left out."));
-        }
-
-        foreach (KafkaPartitionResult partition in result.Partitions.Where(static x =>
-                     x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.NotReached))
-        {
-            Add(caveats, $"{partition.Topic}/{partition.Partition}: {State(partition.State, partition.Records)}");
-        }
-
-        foreach (KafkaTopicRefusal refusal in result.TopicRefusals.Where(refusal => !(leaveOutMissingTopics && refusal.Missing)))
-        {
-            Add(caveats, refusal.Text);
         }
 
         if (result.GroupRefusals > 0)

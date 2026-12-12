@@ -131,6 +131,20 @@ public class KafkaRelatedViewTests
     }
 
     [Fact]
+    public void The_record_the_page_is_around_is_not_one_of_its_related_records_but_its_topic_keeps_its_row()
+    {
+        KafkaMatch anchor = Match("a", 0, 30);
+        KafkaMatch[] matches = [anchor, Match("b", 0, 60), Match("b", 1, 61)];
+        IReadOnlyList<KafkaTimelineLane> drawn = KafkaRelatedView.Lanes([Lane("a"), Lane("b"), Lane("c")], matches, null, running: false, started: true, anchorTopic: "a", anchor: anchor);
+
+        drawn.Single(static x => x.Topic == "a").Matches.Should().Be(1, "the record is on screen");
+        drawn.Single(static x => x.Topic == "a").Related.Should().Be(0);
+        drawn.Single(static x => x.Topic == "b").Related.Should().Be(2);
+        KafkaRelatedView.TopicsSummary(drawn, started: true).Should().StartWith("3 topics searched, 1 with related records");
+        KafkaRelatedView.Strip(drawn, matches, From, From.AddSeconds(120), anchor).Lanes.Should().Equal(["a", "b"], "the anchor's topic has a record on screen, so it keeps its row");
+    }
+
+    [Fact]
     public void A_lane_that_was_not_read_to_its_end_is_partial_once_the_search_is_over_and_not_while_it_reads()
     {
         KafkaMatch[] none = [];

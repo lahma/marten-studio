@@ -310,15 +310,15 @@ Records, Matches
 
 [Caveats(Completed, every kind of caveat)]
 - Read only where the host's record index pointed (5 of 40 offsets); other matches in the window were not looked for.
-- 2 offsets of orders/3 (2–4) were removed by retention while the search read them.
-- 5 records had a key that could not be read as text
-- 3 records were read past the window's edges and left out by their own timestamp.
-- 2 records had no timestamp and were left out.
 - orders/0: stopped before its end
 - orders/1: READ refused
 - orders/2: made no progress
 - orders/3: offsets were deleted
+- 2 offsets of orders/3 (2–4) were removed by retention while the search read them.
 - Not allowed: secret.
+- 5 records had a key that could not be read as text
+- 3 records were read past the window's edges and left out by their own timestamp.
+- 2 records had no timestamp and were left out.
 - 1 consumer could not use its group (expected without a group ACL; nothing was affected).
 - Compacted topic: a time-window search can miss superseded keys and sees tombstones
 - Includes uncommitted records: a record may belong to a transaction that is later aborted

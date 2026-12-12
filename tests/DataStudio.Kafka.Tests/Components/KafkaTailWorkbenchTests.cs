@@ -6,10 +6,12 @@ using DataStudio.Kafka.Components.Pages;
 using DataStudio.Services;
 using DataStudio.Kafka.Services;
 using DataStudio.Components.Shared;
+using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace DataStudio.Kafka.Tests.Components;
@@ -288,6 +290,8 @@ public class KafkaTailWorkbenchTests
         note.ParentElement!.ClassList.Should().Contain("ms-workbench-result");
         note.CompareDocumentPosition(Zone(page, "result").QuerySelector("table")!).Should().HaveFlag(DocumentPositions.Following, "it stands above the rows");
         Zone(page, "input").TextContent.Should().NotContain("Skipped 4 offsets");
+        Zone(page, "status").QuerySelector("[role=status]")!.TextContent.Trim().Should().Be(KafkaTailText.JumpedToNowLine, "a screen reader is told that records were skipped, not only that the tail resumed");
+        page.Find(".ms-k-caveats li").TextContent.Should().StartWith("4 offsets produced while the tail was paused", "what the tail skipped leads the strip: the decisive sentences come before the counts");
 
         await ClickAsync(page, "Stop");
         await jump.Bounded();
@@ -433,7 +437,7 @@ public class KafkaTailWorkbenchTests
     }
 
     [Fact]
-    public async Task The_bars_status_is_one_row_whose_live_sentence_is_one_line_with_its_whole_text_as_its_title_and_the_chips_after_it()
+    public async Task The_bars_status_is_one_row_whose_running_live_sentence_is_one_line_with_its_whole_text_as_its_title_and_the_chips_after_it()
     {
         await using KafkaSearchRig rig = Rig();
         Seed(rig);
@@ -464,7 +468,7 @@ public class KafkaTailWorkbenchTests
 
         Zone(page, "status").Children.Should().ContainSingle().Which.ClassList.Should().Contain("ms-k-tail-bar", "and after it");
         page.FindAll(".ms-k-tail-live").Should().BeEmpty();
-        Zone(page, "status").QuerySelector(".ms-k-status-stop")!.GetAttribute("title").Should().Be("Stopped by you.", "the sentence of an end is one line too, with its text as its title");
+        Zone(page, "status").QuerySelector(".ms-k-status-stop")!.HasAttribute("title").Should().BeFalse("the sentence of an end is visible whole: a title would only repeat it");
     }
 
     [Fact]
@@ -476,5 +480,35 @@ public class KafkaTailWorkbenchTests
             .Add(static p => p.Chips, static () => (2, (IReadOnlyList<string>) ["orders/1 behind", "orders/3 behind"])));
 
         status.FindAll(".ms-k-tail-chip").Select(static x => x.TextContent).Should().Equal("orders/1 behind", "orders/3 behind", "2 live");
+    }
+
+    [Fact]
+    public async Task A_refused_start_stands_before_the_pending_change_line()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        Task start = ClickAsync(page, "Start");
+        WaitUntilLive(page);
+        await ClickAsync(page, "Stop");
+        await start.Bounded();
+        await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().NotBeNull();
+
+        KafkaScanLimiter limiter = rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>();
+        KafkaScanOwner owner = await rig.Studio.Context.Services.GetRequiredService<KafkaOwnerKey>().OwnerAsync();
+        limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull();
+
+        using (lease)
+        {
+            await ClickAsync(page, "Start");
+            page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]").Should().NotBeNull(), Wait);
+        }
+
+        IElement result = Zone(page, "result");
+        result.Children[0].GetAttribute("role").Should().Be("alert", "the refusal is the newest outcome of the visitor's own action");
+        result.Children[1].ClassList.Should().Contain("ms-k-pending");
     }
 }
