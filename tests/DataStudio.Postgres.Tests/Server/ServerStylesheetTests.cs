@@ -57,7 +57,7 @@ public partial class ServerStylesheetTests
         int phone = section.IndexOf("@media (max-width: 640px)", StringComparison.Ordinal);
 
         phone.Should().BePositive();
-        section[phone..].Should().Contain(".ms-s2-facts,").And.Contain(".ms-s2-chips {").And.Contain("grid-template-columns: minmax(0, 1fr);");
+        section[phone..].Should().Contain(".ms-s2-chips {").And.Contain("grid-template-columns: minmax(0, 1fr);");
     }
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b")]

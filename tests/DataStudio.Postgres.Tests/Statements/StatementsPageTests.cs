@@ -618,7 +618,7 @@ public class StatementsPageTests
         {
             IElement notice = page.Find(selector);
             notice.TextContent.Trim().Should().NotBeEmpty(selector);
-            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
+            notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
         }
     }
 
@@ -631,7 +631,7 @@ public class StatementsPageTests
 
         var disabled = off.Render<StatementsPage>();
         disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().ContainSingle());
-        disabled.Find(".ms-capability-disabled").Closest("details, .ms-about").Should().BeNull();
+        disabled.Find(".ms-capability-disabled").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.ViewDatabaseActivity");
         disabled.FindAll("[data-ms-main]").Should().BeEmpty("a page that shows no statement has no main content");
 
@@ -644,7 +644,7 @@ public class StatementsPageTests
 
         var page = unloaded.Render<StatementsPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-stmts-status").Should().ContainSingle());
-        page.Find(".ms-stmts-status").Closest("details, .ms-about").Should().BeNull("how to enable the extension is an empty state's notice");
+        page.Find(".ms-stmts-status").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("how to enable the extension is an empty state's notice");
         page.Find(".ms-stmts-status").TextContent.Should().Contain("its library is not loaded");
     }
 }

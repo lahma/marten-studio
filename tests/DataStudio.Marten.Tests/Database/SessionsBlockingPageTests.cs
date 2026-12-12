@@ -199,6 +199,38 @@ public class SessionsBlockingPageTests
     }
 
     [Fact]
+    public async Task The_blocking_numbers_are_the_status_line_above_the_tabs_and_not_part_of_the_main_content()
+    {
+        (StudioComponentContext context, FakeSessionActivityService _, SessionPoolObserver pools) = await ReadyAsync(Summary(Closed));
+
+        try
+        {
+            context.Navigate("studio/postgres/database/sessions?view=blocking");
+            var page = context.Render<Sessions>();
+            page.WaitForAssertion(() => page.FindAll(".ms-blocking-status").Should().ContainSingle());
+
+            var status = page.Find(".ms-blocking-status");
+            status.Closest("[data-ms-main]").Should().BeNull("the numbers are the status line, the chains are the main content");
+
+            var tiles = status.QuerySelectorAll(".ms-stat-tile");
+            tiles.Should().HaveCount(2);
+            tiles[0].TextContent.Should().Contain("2").And.Contain("sessions held up");
+            tiles[0].GetAttribute("href").Should().EndWith("#ms-blocking-heading");
+            tiles[1].TextContent.Should().Contain("1").And.Contain("head idle in a transaction").And.NotContain("heads");
+            tiles.Should().OnlyContain(static x => x.ClassList.Contains("ms-stat-tile-warning"));
+
+            status.QuerySelector(".ms-fact-line")!.TextContent.Should().Contain("1 chain").And.NotContain("1 chains").And.Contain("longest wait 3 min");
+            page.FindAll("dl.ms-sessions-stats, .ms-blocking-stats").Should().BeEmpty("the stat cards are gone");
+            page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-blocking").Should().NotBeNull();
+        }
+        finally
+        {
+            await context.DisposeAsync();
+            pools.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task Without_the_gate_the_tab_shows_the_counts_names_nobody_and_never_asks_for_details()
     {
         (StudioComponentContext context, FakeSessionActivityService sessions, SessionPoolObserver pools) = await ReadyAsync(Summary(Closed));
@@ -207,9 +239,9 @@ public class SessionsBlockingPageTests
         {
             context.Navigate("studio/postgres/database/sessions?view=blocking");
             var page = context.Render<Sessions>();
-            page.WaitForAssertion(() => page.FindAll(".ms-blocking-stats").Should().ContainSingle());
+            page.WaitForAssertion(() => page.FindAll(".ms-blocking-status").Should().ContainSingle());
 
-            page.Find(".ms-blocking-stats").TextContent.Should().Contain("Chains").And.Contain("Sessions held up").And.Contain("3 min");
+            page.Find(".ms-blocking-status").TextContent.Should().Contain("chain").And.Contain("held up").And.Contain("3 min");
             page.Find(".ms-blocking-gated").TextContent.Should().Contain("session detail");
             page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity");
             page.FindAll(".ms-blocking-chain").Should().BeEmpty();
@@ -253,7 +285,7 @@ public class SessionsBlockingPageTests
         {
             older.Navigate("studio/postgres/database/sessions?view=blocking");
             var page = older.Render<Sessions>();
-            page.WaitForAssertion(() => page.FindAll(".ms-blocking-stats").Should().ContainSingle());
+            page.WaitForAssertion(() => page.FindAll(".ms-blocking-status").Should().ContainSingle());
 
             page.FindAll(".ms-blocking-statistics").Should().BeEmpty("there is no pg_stat_lock below 19");
         }

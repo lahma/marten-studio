@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// UX3-PG-MONITORS-A: the Sessions, Statements, Server and Replication pages' section (D55), appended last (D26). Its one class, <c>.ms-mon-heading</c>,
-/// is new, so it re-declares nothing an earlier rule owns.
+/// UX3-PG-MONITORS-A: the Sessions, Statements, Server and Replication pages' section (D55), appended last (D26). Its classes (<c>.ms-mon-heading</c>, <c>.ms-mon-tabs</c> and
+/// <c>.ms-mon-status</c>) are new, so it re-declares nothing an earlier rule owns.
 /// </summary>
 public partial class StylesheetTests
 {

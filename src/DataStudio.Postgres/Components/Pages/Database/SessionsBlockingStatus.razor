@@ -1,0 +1,59 @@
+@using DataStudio.Database.Services
+@using DataStudio.Postgres.Services.Database
+@using DataStudio.Postgres.Services
+@inject StudioState State
+@inject StudioDescriptor Descriptor
+
+@*
+    The Blocking tab's numbers, as the page's status line (D55): what is held up and what is idle in a transaction are tiles that link to the chains
+    below when they are not zero, and the rest are facts. Drawn by Sessions between its own fact line and its tabs, so the chains are the
+    main content. Nothing when no session waited for a lock another held.
+*@
+
+@if (Blocking is { } blocking && (blocking.Chains > 0 || blocking.Unrooted > 0))
+{
+    string chains = SessionLinks.ToSessions(Descriptor, State.ActiveScope, SessionLinks.BlockingView) + "#ms-blocking-heading";
+
+    <div class="ms-mon-status ms-blocking-status">
+        @if (blocking.Held > 0 || blocking.IdleHeads > 0)
+        {
+            <StatLinks Label="What blocking needs attention">
+                @if (blocking.Held > 0)
+                {
+                    <StatLink Href="@chains" Value="@SessionText.Number(blocking.Held)" Label="@(blocking.Held == 1 ? "session held up" : "sessions held up")" Tone="warning" />
+                }
+
+                @if (blocking.IdleHeads > 0)
+                {
+                    <StatLink Href="@chains" Value="@SessionText.Number(blocking.IdleHeads)" Label="@(blocking.IdleHeads == 1 ? "head idle in a transaction" : "heads idle in a transaction")" Tone="warning" />
+                }
+            </StatLinks>
+        }
+
+        <FactLine Label="Blocking at a glance">
+            <Fact Value="@SessionText.Number(blocking.Chains)" Label="@(blocking.Chains == 1 ? "chain" : "chains")" />
+            @if (blocking.Held == 0)
+            {
+                <Fact Value="0" Label="sessions held up" />
+            }
+
+            @if (blocking.IdleHeads == 0)
+            {
+                <Fact Value="0" Label="heads idle in a transaction" />
+            }
+
+            <Fact LabelFirst="true" Label="longest wait" Value="@(blocking.LongestWait is { } longest ? SessionText.Duration(longest) : "–")" />
+        </FactLine>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The visitor's <c>SessionActivitySummary</c>. Typed <see cref="object" /> - see <c>ComponentModel</c>.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public object? SummaryModel { get; set; }
+
+    private SessionBlockingCounts? Blocking => (SummaryModel as SessionActivitySummary)?.Blocking;
+}

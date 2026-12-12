@@ -79,21 +79,18 @@
     {
         <section class="ms-s2-server" aria-label="Server">
             <FactLine Label="The server at a glance">
-                <Fact LabelFirst="true" Label="PostgreSQL" Value="@(view.Server?.Version ?? "not read")" />
-                <Fact LabelFirst="true" Label="platform" Value="@(view.Server?.Platform.Name ?? "not read")" Title="@view.Server?.Platform.Marker" />
-                @if (view.DataChecksumsNote is { Length: > 0 } checksumsNote)
+                <Fact LabelFirst="true" Label="PostgreSQL" Value="@ServerFactText.VersionNumber(view.Server?.Version)" Title="@view.Server?.Version" />
+                @if (view.Server is { } server)
                 {
-                    @* The fact says on or off; what it means is its hint's, a note about this one value. *@
-                    <li class="ms-fact">
-                        <span class="ms-fact-label">data checksums</span>
-                        <span class="ms-fact-value">@view.DataChecksums</span>
-                        <InfoHint Label="About data checksums" NoteId="ms-s2-checksums-note">@checksumsNote</InfoHint>
-                    </li>
+                    <HintFact LabelFirst="true" Label="platform" Value="@ServerFactText.Platform(server.Platform)" Note="@ServerFactText.PlatformNote(server.Platform)" HintLabel="About the platform" />
                 }
                 else
                 {
-                    <Fact LabelFirst="true" Label="data checksums" Value="@view.DataChecksums" />
+                    <Fact LabelFirst="true" Label="platform" Value="not read" />
                 }
+
+                @* The fact says on or off; what it means is its hint's, a note about this one value. *@
+                <HintFact LabelFirst="true" Label="data checksums" Value="@view.DataChecksums" Note="@view.DataChecksumsNote" HintLabel="About data checksums" />
                 @if (view.ServerStarted is { } started)
                 {
                     <Fact LabelFirst="true" Label="up since" Value="@Preferences.FormatInSelectedTimeZone(started)" />
@@ -110,10 +107,7 @@
 
             @if (view.Grants.Count == 0)
             {
-                @if (view.ReadingRoleNote is { Length: > 0 } reading)
-                {
-                    <p class="ms-s2-note ms-s2-reading">@reading</p>
-                }
+                @ReadingNote()
 
                 <p class="ms-s2-note ms-s2-unavailable">@(view.GrantsNote ?? "The reading role's grants were not read.")</p>
             }
@@ -176,10 +170,7 @@
         @if (view.Grants.Count > 0)
         {
             <Collapsible Title="What the studio can see" RememberKey="postgres/server/studio-can-see">
-                @if (view.ReadingRoleNote is { Length: > 0 } readingNote)
-                {
-                    <p class="ms-s2-note ms-s2-reading">@readingNote</p>
-                }
+                @ReadingNote()
 
                 <TableScroll Label="What the reading role holds">
                     <table class="ms-table ms-s2-grants">
@@ -496,6 +487,15 @@
             await InvokeAsync(StateHasChanged);
         }
     }
+
+    /// <summary>Which role reads what: the same sentence above the unreadable grants and inside the fold of the readable ones.</summary>
+    private RenderFragment ReadingNote() => __builder =>
+    {
+        if (view?.ReadingRoleNote is { Length: > 0 } reading)
+        {
+            <p class="ms-s2-note ms-s2-reading">@reading</p>
+        }
+    };
 
     private static string ChipState(ServerExtensionStatus chip) => chip switch
     {

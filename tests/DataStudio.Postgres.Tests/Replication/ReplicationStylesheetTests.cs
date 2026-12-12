@@ -57,7 +57,7 @@ public partial class ReplicationStylesheetTests
         int phone = section.IndexOf("@media (max-width: 640px)", StringComparison.Ordinal);
 
         phone.Should().BePositive();
-        section[phone..].Should().Contain(".ms-repl-stats,").And.Contain(".ms-repl-facts {").And.Contain("grid-template-columns: minmax(0, 1fr);");
+        section[phone..].Should().Contain(".ms-repl-facts {").And.Contain("grid-template-columns: minmax(0, 1fr);");
     }
 
     /// <summary>

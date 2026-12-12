@@ -36,25 +36,6 @@
     }
     else
     {
-        <dl class="ms-sessions-stats ms-blocking-stats">
-            <div class="ms-sessions-stat">
-                <dt>Chains</dt>
-                <dd>@SessionText.Number(Summary.Blocking.Chains)</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Sessions held up</dt>
-                <dd class="ms-sessions-stat-alert">@SessionText.Number(Summary.Blocking.Held)</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Longest wait</dt>
-                <dd>@(Summary.Blocking.LongestWait is { } longest ? SessionText.Duration(longest) : "–")</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Heads idle in a transaction</dt>
-                <dd class="@(Summary.Blocking.IdleHeads > 0 ? "ms-sessions-stat-alert" : null)">@SessionText.Number(Summary.Blocking.IdleHeads)</dd>
-            </div>
-        </dl>
-
         @if (ShowDetails)
         {
             <ol class="ms-blocking-chains">

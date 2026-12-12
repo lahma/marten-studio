@@ -188,7 +188,7 @@ public class ServerPageTests
         var page = context.Render<ServerPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("platform self-hosted").And.Contain("data checksums");
+        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("self-hosted").And.Contain("data checksums");
 
         var fold = page.Find("details.ms-collapsible");
         fold.HasAttribute("open").Should().BeFalse("detail on request");
@@ -223,7 +223,62 @@ public class ServerPageTests
 
         var notice = page.Find(".ms-s2-settings .ms-s2-unavailable");
         notice.TextContent.Should().Contain("pg_settings is not visible to this role");
-        notice.Closest("details, .ms-about").Should().BeNull();
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.Contains(notice).Should().BeTrue();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A fixes
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_facts_are_short_and_what_they_leave_out_is_a_hint_or_a_title()
+    {
+        ServerPageView view = View() with
+        {
+            Server = new PostgresServerFacts(Now, 170006, "17.6 (Debian 17.6-1.pgdg13+1)", SelfHosted),
+            DataChecksums = "off",
+            DataChecksumsNote = "Pages are not checksummed: a page changed behind Postgres' back is read as good.",
+        };
+        (PostgresComponentContext context, _) = await ContextAsync(view);
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        var facts = page.FindAll(".ms-fact-line .ms-fact");
+        var version = facts.Single(static x => x.TextContent.Contains("PostgreSQL", StringComparison.Ordinal));
+        version.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("17.6");
+        version.GetAttribute("title").Should().Be("17.6 (Debian 17.6-1.pgdg13+1)", "the full string is the fact's title");
+
+        var platform = facts.Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "platform");
+        platform.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("self-hosted");
+        platform.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("self-hosted (no provider marker found)", "the phrase is a hint's, which a keyboard reaches");
+
+        var checksums = facts.Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "data checksums");
+        checksums.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("off");
+        checksums.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("Pages are not checksummed: a page changed behind Postgres' back is read as good.", "word for word");
+    }
+
+    [Fact]
+    public async Task Grants_that_were_not_read_are_notices_on_the_page_and_there_is_no_fold()
+    {
+        ServerPageView view = View() with { Grants = [], GrantsNote = "The reading role's grants were not read: pg_roles is not visible to it." };
+        (PostgresComponentContext context, _) = await ContextAsync(view);
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-s2-server .ms-s2-unavailable").Should().ContainSingle());
+
+        var unavailable = page.Find(".ms-s2-server .ms-s2-unavailable");
+        unavailable.TextContent.Should().Contain("pg_roles is not visible to it");
+        unavailable.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+
+        var reading = page.Find(".ms-s2-server .ms-s2-reading");
+        reading.TextContent.Should().Contain("probe (PostgresOptions.SqlConsoleRole)");
+        reading.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+
+        page.FindAll("details.ms-collapsible").Should().BeEmpty("there are no grants to fold");
+        page.FindAll(".ms-s2-grants").Should().BeEmpty();
     }
 }

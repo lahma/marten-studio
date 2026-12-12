@@ -10000,66 +10000,14 @@ a.ms-schema-health-mark:focus-visible {
     color: var(--ms-color-text-muted);
 }
 
-.ms-sessions-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-}
-
 .ms-sessions-lead {
     max-width: 72ch;
     margin: 0 0 var(--ms-space-md);
     color: var(--ms-color-text-secondary);
 }
 
-/* --------------------------------------------------------------------------
-   The counts: a row of five that wraps, one per line on a phone
-   -------------------------------------------------------------------------- */
-
-.ms-sessions-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: var(--ms-space-sm);
-    margin: 0 0 var(--ms-space-md);
-}
-
-.ms-sessions-stat {
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-}
-
-.ms-sessions-stat dt {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-sessions-stat dd {
-    margin: 0;
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-semibold);
-    font-variant-numeric: tabular-nums;
-}
-
 .ms-sessions-stat-alert {
     color: var(--ms-color-warning);
-}
-
-.ms-sessions-stat-note {
-    display: block;
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-normal);
-    color: var(--ms-color-text-muted);
-}
-
-.ms-sessions-states {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-xs) var(--ms-space-md);
-    margin: 0 0 var(--ms-space-sm);
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-text-secondary);
 }
 
 .ms-sessions-caveat,
@@ -10126,10 +10074,6 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 @media (max-width: 640px) {
-    .ms-sessions-stats {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .ms-sessions-statement {
         min-width: 16ch;
     }
@@ -10688,50 +10632,10 @@ a.ms-schema-health-mark:focus-visible {
    orchestrator in D26 order (W5-index §4); tokens only, every rule ms-.
    ========================================================================== */
 
-.ms-repl-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-}
-
 .ms-repl-lead {
     max-width: 72ch;
     margin: 0 0 var(--ms-space-md);
     color: var(--ms-color-text-secondary);
-}
-
-/* The counts: a row of five that wraps, one per line on a phone - Sessions' shape. */
-.ms-repl-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: var(--ms-space-sm);
-    margin: 0 0 var(--ms-space-md);
-}
-
-.ms-repl-stat {
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-}
-
-.ms-repl-stat dt {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-repl-stat dd {
-    margin: 0;
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-semibold);
-    font-variant-numeric: tabular-nums;
-}
-
-.ms-repl-stat-note {
-    display: block;
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-normal);
-    color: var(--ms-color-text-muted);
 }
 
 .ms-repl-note,
@@ -10742,13 +10646,8 @@ a.ms-schema-health-mark:focus-visible {
     color: var(--ms-color-text-secondary);
 }
 
-.ms-repl-refusal,
-.ms-repl-finding {
+.ms-repl-refusal {
     margin-bottom: var(--ms-space-md);
-}
-
-.ms-repl-finding-title {
-    font-weight: var(--ms-font-weight-semibold);
 }
 
 /* A section that does not apply here, or is not on this release, reads as a
@@ -10818,7 +10717,6 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 @media (max-width: 640px) {
-    .ms-repl-stats,
     .ms-repl-facts {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -10831,48 +10729,10 @@ a.ms-schema-health-mark:focus-visible {
    tokens only, every rule ms-s2-.
    ========================================================================== */
 
-.ms-s2-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-}
-
 .ms-s2-lead {
     max-width: 72ch;
     margin: 0 0 var(--ms-space-md);
     color: var(--ms-color-text-secondary);
-}
-
-/* The server's facts: a row of four that wraps, one per line on a phone. */
-.ms-s2-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--ms-space-sm);
-    margin: 0 0 var(--ms-space-md);
-}
-
-.ms-s2-fact {
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-}
-
-.ms-s2-fact dt {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-s2-fact dd {
-    margin: 0;
-    font-weight: var(--ms-font-weight-semibold);
-}
-
-.ms-s2-fact-note {
-    display: block;
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-normal);
-    color: var(--ms-color-text-muted);
 }
 
 .ms-s2-subtitle {
@@ -10961,7 +10821,6 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 @media (max-width: 640px) {
-    .ms-s2-facts,
     .ms-s2-chips {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -19551,4 +19410,11 @@ dialog.ms-modal::backdrop {
    content follows at the page's own gap, so the sessions start on the first screen. */
 .ms-mon-tabs {
     margin: 0;
+}
+
+/* The Blocking tab's numbers: its tiles and its fact line are one status area, at the page's own gap. */
+.ms-mon-status {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-md);
 }

@@ -372,15 +372,14 @@ public class SessionsPageTests
 
         var tiles = page.FindAll(".ms-stat-tile");
         tiles.Should().HaveCount(2, "one session waits for a lock and one prepared transaction waits");
-        tiles[0].TextContent.Should().Contain("waiting for a lock");
+        tiles[0].TextContent.Should().Contain("session waiting for a lock").And.NotContain("sessions waiting", "one session waits: the label is singular");
         tiles[0].GetAttribute("href").Should().Contain("view=blocking");
-        tiles[1].TextContent.Should().Contain("prepared transactions, oldest 30 min");
+        tiles[1].TextContent.Should().Contain("prepared transaction waiting, oldest 30 min", "one waits: singular, and the state is in words");
         tiles[1].GetAttribute("href").Should().EndWith("#ms-sessions-prepared");
         tiles.Should().OnlyContain(static x => x.ClassList.Contains("ms-stat-tile-warning"), "something is wrong, and each label says what");
 
         string line = page.Find(".ms-fact-line").TextContent;
-        line.Should().Contain("2 sessions").And.Contain("1 idle in transaction").And.Contain("1 active").And.Contain("longest transaction 12 min").And.Contain("in use");
-        page.Find(".ms-fact-line .ms-fact[title]").GetAttribute("title").Should().Contain("3 of 100 in use");
+        line.Should().Contain("2 sessions").And.Contain("1 idle in transaction").And.Contain("1 active").And.Contain("longest transaction 12 min").And.Contain("3 of 100 in use");
         page.FindAll("dl.ms-sessions-stats").Should().BeEmpty("the stat cards are the fact line now");
 
         fixture.Sessions.Summary = FakeSessionActivityService.SummaryWith(Closed) with { Waiting = 0, PreparedCount = 0, OldestPrepared = null };
@@ -389,6 +388,35 @@ public class SessionsPageTests
 
         quiet.FindAll(".ms-stat-tile").Should().BeEmpty("a count that is zero is a fact, not a tile");
         quiet.Find(".ms-fact-line").TextContent.Should().Contain("0 waiting for a lock").And.Contain("0 prepared transactions");
+    }
+
+    [Fact]
+    public async Task A_label_follows_its_count()
+    {
+        await using Fixture fixture = await ReadyAsync(Closed);
+        fixture.Sessions.Summary = FakeSessionActivityService.SummaryWith(Closed) with { SessionCount = 1, Waiting = 2, PreparedCount = 3 };
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stat-tile").Should().HaveCount(2));
+
+        page.FindAll(".ms-stat-tile")[0].TextContent.Should().Contain("sessions waiting for a lock");
+        page.FindAll(".ms-stat-tile")[1].TextContent.Should().Contain("prepared transactions waiting, oldest 30 min");
+        page.Find(".ms-fact-line").TextContent.Should().Contain("1 session").And.NotContain("1 sessions");
+    }
+
+    [Fact]
+    public async Task A_pool_that_is_not_a_count_says_why_in_a_hint_not_only_a_tooltip()
+    {
+        await using Fixture fixture = await ReadyAsync(Closed);
+        fixture.Sessions.Summary = FakeSessionActivityService.SummaryWith(Closed) with { Pool = new SessionPoolSummary(true, null, null, null, true, Ambiguous: true) };
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        var fact = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.TextContent.Contains("this process's pool", StringComparison.Ordinal));
+        fact.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("not told apart");
+        fact.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("not told apart: more than one pool in this process uses this connection string");
+        fact.HasAttribute("title").Should().BeFalse("the sentence is a hint's, which a keyboard and a touch screen reach");
     }
 
     [Fact]
@@ -403,12 +431,12 @@ public class SessionsPageTests
         {
             var notice = page.Find(selector);
             notice.TextContent.Trim().Should().NotBeEmpty(selector);
-            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
+            notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
         }
 
         page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity");
         page.Find(".ms-sessions-gate").TextContent.Should().Contain("never process ids, roles, client addresses, application names or statements");
-        page.FindAll(".ms-sessions-caveat").Should().NotBeEmpty().And.OnlyContain(static x => x.Closest("details, .ms-about") == null);
+        page.FindAll(".ms-sessions-caveat").Should().NotBeEmpty().And.OnlyContain(static x => x.Closest("details, [hidden], [popover], .ms-about") == null);
     }
 
     [Fact]
