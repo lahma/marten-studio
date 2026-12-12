@@ -225,29 +225,18 @@
                                         <th>Partition / offset</th>
                                         <th>Type</th>
                                         <th>Matched by</th>
-                                        <th>Correlation</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    @foreach (KafkaMatch match in KafkaRelatedView.InOrder(matches))
-                                    {
-                                        bool isAnchor = IsAnchor(match);
-                                        <tr class="ms-table-row@(isAnchor ? " ms-k-anchor-row" : string.Empty)" @key="@KafkaRelatedView.RowKey(match)" aria-current="@(isAnchor ? "true" : null)">
-                                            <td class="ms-table-cell" title="@TimeTitle(match)">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
-                                            <td class="ms-table-cell">@match.Topic</td>
-                                            <td class="ms-table-cell"><a href="@RecordHref(match)">@match.Partition / @KafkaDisplay.Number(match.Offset)</a></td>
-                                            <td class="ms-table-cell">@KafkaMatchView.TypeOf(match)</td>
-                                            <td class="ms-table-cell">@(isAnchor ? "this record" : MatchedByOf(match))</td>
-                                            <td class="ms-table-cell">
-                                                @foreach (KafkaChip chip in KafkaMatchView.Chips(match))
-                                                {
-                                                    <span class="ms-chip ms-k-chip" title="@chip.Value">@chip.Display</span>
-                                                }
-                                                <KafkaRecordLinks Model="@match" Cluster="@State.ActiveCluster?.Key" Compact="true" />
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
+                                @foreach (KafkaMatch match in KafkaRelatedView.InOrder(matches))
+                                {
+                                    bool isAnchor = IsAnchor(match);
+                                    <KafkaMatchRows @key="@KafkaRelatedView.RowKey(match)"
+                                                    Value="@match"
+                                                    Cluster="@State.ActiveCluster?.Key"
+                                                    RecordHref="@RecordHref(match)"
+                                                    MatchedBy="@(isAnchor ? "this record" : MatchedByOf(match))"
+                                                    Anchor="@isAnchor" />
+                                }
                             </table>
                         </TableScroll>
 
@@ -1168,9 +1157,6 @@
 
     private string TopicHref(string topic) =>
         KafkaAddress.Href(KafkaAddress.TopicRoute, State.ActiveCluster?.Key, (KafkaAddress.TopicParameter, topic));
-
-    private static string TimeTitle(KafkaMatch match) =>
-        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
 
     public async ValueTask DisposeAsync()
     {

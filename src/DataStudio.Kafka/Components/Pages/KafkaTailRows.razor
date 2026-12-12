@@ -34,61 +34,28 @@
                     <th>Partition / offset</th>
                     <th>Key</th>
                     <th>Type</th>
-                    <th>Correlation</th>
                     <th>Size</th>
                     <th><span class="ms-sr-only">Details</span></th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (KafkaMatch match in Session.Ring)
-                {
-                    string rowKey = RowKey(match);
-                    <tr class="ms-table-row" @key="rowKey">
-                        <td class="ms-table-cell" title="@TimeTitle(match)">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
-                        <td class="ms-table-cell">@match.Topic</td>
-                        <td class="ms-table-cell"><a href="@RecordHref(match)">@match.Partition / @KafkaDisplay.Number(match.Offset)</a></td>
-                        <td class="ms-table-cell" title="@(match.Key.Text)">
-                            <span class="@KeyClass(match)">@KafkaMatchView.KeyDisplay(match.Key)</span>
-                            @if (match.Key.Truncated)
-                            {
-                                <span class="ms-muted"> (cut)</span>
-                            }
-                        </td>
-                        <td class="ms-table-cell">@KafkaMatchView.TypeOf(match)</td>
-                        <td class="ms-table-cell">
-                            @foreach (KafkaChip chip in KafkaMatchView.Chips(match))
-                            {
-                                <button type="button" class="ms-chip ms-k-chip" title="@chip.Value" @onclick="() => OnChip.InvokeAsync(chip)">@chip.Display</button>
-                            }
-                        </td>
-                        <td class="ms-table-cell">
-                            @if (match.ValueKind == KafkaValueKind.Tombstone)
-                            {
-                                <span class="ms-chip ms-k-tombstone">tombstone</span>
-                            }
-                            else
-                            {
-                                @KafkaDisplay.Bytes(match.ValueLength)
-                            }
-                        </td>
-                        <td class="ms-table-cell">
-                            <button type="button"
-                                    class="ms-btn ms-btn-sm"
-                                    aria-expanded="@(expanded.Contains(rowKey) ? "true" : "false")"
-                                    @onclick="() => ToggleDetailAsync(rowKey)">Details</button>
-                            <a class="ms-btn ms-btn-sm ms-k-related-link" href="@RelatedHref(match)" aria-label="@($"Related records of {match.Topic} {match.Partition}/{match.Offset}")">Related</a>
-                        </td>
-                    </tr>
-                    @if (expanded.Contains(rowKey))
-                    {
-                        <tr class="ms-k-match-detail" @key="@(rowKey + "#detail")">
-                            <td colspan="8">
-                                <KafkaRecordDetail Model="@match" Cluster="@Cluster.Key" Kcat="@KcatFor(match)" Access="@AccessOf(match)" />
-                            </td>
-                        </tr>
-                    }
-                }
-            </tbody>
+            @foreach (KafkaMatch match in Session.Ring)
+            {
+                string rowKey = RowKey(match);
+                <KafkaMatchRows @key="rowKey"
+                                Value="@match"
+                                RecordHref="@RecordHref(match)"
+                                RelatedHref="@RelatedHref(match)"
+                                ShowKey="true"
+                                ShowSize="true"
+                                ShowActions="true"
+                                Expanded="@expanded.Contains(rowKey)"
+                                OnToggleDetail="() => ToggleDetailAsync(rowKey)"
+                                OnChip="OnChip">
+                    <Detail>
+                        <KafkaRecordDetail Model="@match" Cluster="@Cluster.Key" Kcat="@KcatFor(match)" Access="@AccessOf(match)" />
+                    </Detail>
+                </KafkaMatchRows>
+            }
         </table>
     </TableScroll>
 }
@@ -229,11 +196,6 @@ else if (Running)
             (KafkaAddress.TopicParameter, match.Topic),
             (KafkaAddress.PartitionParameter, match.Partition.ToString(CultureInfo.InvariantCulture)),
             (KafkaAddress.OffsetParameter, match.Offset.ToString(CultureInfo.InvariantCulture)));
-
-    private static string TimeTitle(KafkaMatch match) =>
-        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
-
-    private static string KeyClass(KafkaMatch match) => match.Key.IsRedacted ? "ms-k-redacted" : match.Key.IsNull ? "ms-k-null" : string.Empty;
 
     public void Dispose()
     {

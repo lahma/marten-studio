@@ -1,0 +1,214 @@
+@using System.Globalization
+@using DataStudio.Kafka.Core.Clusters
+@using DataStudio.Kafka.Core.Decoding
+@using DataStudio.Kafka.Core.Scanning
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject StudioPreferences Preferences
+@inject IServiceProvider Services
+@inject KafkaClusterRegistry Registry
+
+@* One record of the Kafka workbench tables as two lines (UX3-KAFKA-ROWS): one <tbody> with the facts row (time, topic, position, key, type, size, the actions) and the fields row
+   (the record's correlation chips on one line), and the details row inside the same <tbody> while it is open. Search, the live tail and Related records draw their matches
+   through this one component; what differs between them is a parameter: the key and size cells, the Matched by cell, the actions, the compare box, whether a chip is a
+   button, and the Marten links. The record is a KafkaMatch typed object because the engine's types are internal and a component's parameters are public. This component
+   reads nothing and grants nothing: it draws what the engine already masked (D40), and what a click does is the page's. *@
+
+@if (Value is KafkaMatch match)
+{
+    IReadOnlyList<KafkaChip> chips = KafkaMatchView.Chips(match);
+    bool links = LinkSet(match) is { IsEmpty: false };
+    int columns = Columns();
+    <tbody class="@BodyClass">
+        <tr class="ms-table-row ms-k-match-facts" aria-current="@(Anchor ? "true" : null)">
+            <td class="ms-table-cell ms-k-cell-time" title="@TimeTitle(match)">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
+            <td class="ms-table-cell ms-k-cell-topic">@match.Topic</td>
+            <td class="ms-table-cell ms-k-cell-position"><a href="@RecordHref">@match.Partition / @KafkaDisplay.Number(match.Offset)</a></td>
+            @if (ShowKey)
+            {
+                <td class="ms-table-cell ms-k-cell-key" title="@(match.Key.Text)">
+                    <span class="@KeyClass(match)">@KafkaMatchView.KeyDisplay(match.Key)</span>
+                    @if (match.Key.Truncated)
+                    {
+                        <span class="ms-muted"> (cut)</span>
+                    }
+                </td>
+            }
+            <td class="ms-table-cell ms-k-cell-type" title="@KafkaMatchView.TypeOf(match)">@KafkaMatchView.TypeOf(match)</td>
+            @if (MatchedBy is not null)
+            {
+                <td class="ms-table-cell ms-k-cell-matched" title="@MatchedBy">@MatchedBy</td>
+            }
+            @if (ShowSize)
+            {
+                <td class="ms-table-cell ms-k-cell-size">
+                    @if (match.ValueKind == KafkaValueKind.Tombstone)
+                    {
+                        <span class="ms-chip ms-k-tombstone">tombstone</span>
+                    }
+                    else
+                    {
+                        @KafkaDisplay.Bytes(match.ValueLength)
+                    }
+                </td>
+            }
+            @if (ShowActions)
+            {
+                <td class="ms-table-cell ms-k-cell-actions">
+                    <button type="button"
+                            class="ms-btn ms-btn-sm ms-k-action"
+                            aria-expanded="@(Expanded ? "true" : "false")"
+                            @onclick="OnToggleDetail">Details</button>
+                    <a class="ms-btn ms-btn-sm ms-k-related-link ms-k-action" href="@RelatedHref" aria-label="@($"Related records of {match.Topic} {match.Partition}/{match.Offset}")">Related</a>
+                </td>
+            }
+            @if (ShowCompare)
+            {
+                <td class="ms-table-cell ms-k-cell-compare">
+                    <input type="checkbox"
+                           aria-label="@($"Compare {match.Topic} {match.Partition}/{match.Offset}")"
+                           checked="@Compared"
+                           disabled="@CompareDisabled"
+                           @onchange="e => OnCompare.InvokeAsync(e.Value is true)" />
+                </td>
+            }
+        </tr>
+        @if (chips.Count > 0 || links)
+        {
+            <tr class="ms-k-match-fields">
+                <td class="ms-table-cell" colspan="@columns">
+                    <div class="ms-k-fields">
+                        <span class="ms-sr-only">Correlation fields: </span>
+                        @foreach (KafkaChip chip in chips)
+                        {
+                            @if (OnChip.HasDelegate)
+                            {
+                                <button type="button" class="ms-chip ms-k-chip" title="@chip.Value" @onclick="() => OnChip.InvokeAsync(chip)">@chip.Display</button>
+                            }
+                            else
+                            {
+                                <span class="ms-chip ms-k-chip" title="@chip.Value">@chip.Display</span>
+                            }
+                        }
+                        @if (links)
+                        {
+                            <KafkaRecordLinks Model="@match" Cluster="@Cluster" Compact="true" />
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        @if (Expanded && Detail is not null)
+        {
+            <tr class="ms-k-match-detail">
+                <td colspan="@columns">@Detail</td>
+            </tr>
+        }
+    </tbody>
+}
+
+@code {
+    private object? linksFor;
+    private string? linksCluster;
+    private KafkaRecordLinkSet? linkSet;
+
+    /// <summary>The record, a <c>KafkaMatch</c>. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
+    [Parameter]
+    [EditorRequired]
+    public object? Value { get; set; }
+
+    /// <summary>The cluster entry's key, for the Marten links of a record (Related records only).</summary>
+    [Parameter]
+    public string? Cluster { get; set; }
+
+    /// <summary>The address of the record's own page.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string RecordHref { get; set; } = string.Empty;
+
+    /// <summary>The address of the records related to this one.</summary>
+    [Parameter]
+    public string RelatedHref { get; set; } = string.Empty;
+
+    /// <summary>Whether the facts row has the Key cell (Search and the tail do; Related records does not).</summary>
+    [Parameter]
+    public bool ShowKey { get; set; }
+
+    /// <summary>Whether the facts row has the Size cell.</summary>
+    [Parameter]
+    public bool ShowSize { get; set; }
+
+    /// <summary>The Matched by cell's text: given, the cell is drawn (Related records); none, it is not.</summary>
+    [Parameter]
+    public string? MatchedBy { get; set; }
+
+    /// <summary>Whether this is the record a Related records search is around: its rows are highlighted and the facts row says it is the current one.</summary>
+    [Parameter]
+    public bool Anchor { get; set; }
+
+    /// <summary>Whether the facts row has the Details and Related buttons.</summary>
+    [Parameter]
+    public bool ShowActions { get; set; }
+
+    /// <summary>Whether the Details row is open.</summary>
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    /// <summary>The Details button was clicked.</summary>
+    [Parameter]
+    public EventCallback OnToggleDetail { get; set; }
+
+    /// <summary>The Details row's content, drawn inside the same tbody while <see cref="Expanded" />.</summary>
+    [Parameter]
+    public RenderFragment? Detail { get; set; }
+
+    /// <summary>Whether the facts row has the Compare checkbox.</summary>
+    [Parameter]
+    public bool ShowCompare { get; set; }
+
+    /// <summary>Whether this record is one of the two to compare.</summary>
+    [Parameter]
+    public bool Compared { get; set; }
+
+    /// <summary>Whether the box is off because two other records are already chosen.</summary>
+    [Parameter]
+    public bool CompareDisabled { get; set; }
+
+    /// <summary>The Compare box was changed, with the new state.</summary>
+    [Parameter]
+    public EventCallback<bool> OnCompare { get; set; }
+
+    /// <summary>A correlation chip (a <c>KafkaChip</c>) was clicked: given, a chip is a button; none, a chip is text.</summary>
+    [Parameter]
+    public EventCallback<object?> OnChip { get; set; }
+
+    private string BodyClass => Anchor ? "ms-k-match ms-k-anchor-row" : "ms-k-match";
+
+    /// <summary>How many columns the facts row has, which the fields row and the details row span.</summary>
+    private int Columns() => 3 + (ShowKey ? 1 : 0) + 1 + (MatchedBy is not null ? 1 : 0) + (ShowSize ? 1 : 0) + (ShowActions ? 1 : 0) + (ShowCompare ? 1 : 0);
+
+    private KafkaRecordLinkSet? LinkSet(KafkaMatch match)
+    {
+        if (string.IsNullOrEmpty(Cluster))
+        {
+            return null;
+        }
+
+        if (ReferenceEquals(linksFor, match) && string.Equals(linksCluster, Cluster, StringComparison.Ordinal))
+        {
+            return linkSet;
+        }
+
+        linksFor = match;
+        linksCluster = Cluster;
+        linkSet = Services.GetService(typeof(IStudioRouteLinks)) is IStudioRouteLinks routes && Registry.TryGet(Cluster, out KafkaClusterDefinition? cluster)
+            ? KafkaRecordLinkBuilder.Build(routes, cluster, match)
+            : null;
+
+        return linkSet;
+    }
+
+    private static string TimeTitle(KafkaMatch match) =>
+        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
+
+    private static string KeyClass(KafkaMatch match) => match.Key.IsRedacted ? "ms-k-redacted" : match.Key.IsNull ? "ms-k-null" : string.Empty;
+}
