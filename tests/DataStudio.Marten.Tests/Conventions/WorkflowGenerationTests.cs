@@ -280,6 +280,9 @@ public class WorkflowGenerationTests
 
     private const string SkipVariable = "SKIP_FLOOR_IDENTICAL";
 
+    /// <summary>The directories whose project files <c>VersionSwitches.ShardsWithWork</c> reads.</summary>
+    private static readonly string[] ProjectRoots = ["src", "tests", "samples", "analyzers"];
+
     /// <summary>
     /// The shards of the table in <c>build/TestShards.cs</c>, pinned here: moving the table is a reviewed change, and a shard
     /// that left a workflow is a part of the suite no job runs.
@@ -351,61 +354,95 @@ public class WorkflowGenerationTests
         Names(VersionSwitches.ShardsWithWork(root, ["NPGSQL_VERSION: 99.0.0", $"{SkipVariable}: true"]))
             .Should().Equal("fast", "postgres-query", "postgres-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["SQLITE_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast");
+        Names(VersionSwitches.ShardsWithWork(root, ["CONFLUENT_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
+        Names(VersionSwitches.ShardsWithWork(root, ["DEKAF_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
 
         ((Action)(() => VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 10.*"]))).Should().Throw<ArgumentException>().WithMessage("*MARTEN_VERSION: 10.**");
     }
 
     /// <summary>
-    /// A bump of <c>DataStudioMartenLatest</c> off its floor adds the Marten jobs to <c>marten-latest.yml</c>, and the checked-in file, generated while it equals the
-    /// floor, is then stale and fails the test above: shown here on a scratch copy of the repository's project files with the property bumped (the real
-    /// <c>Directory.Packages.props</c> is a shared file this test never edits).
+    /// What the generator emits for the latest leg's <c>Env</c> when <c>DataStudioMartenLatest</c> equals its floor, and when it is another exact version: the Marten jobs
+    /// (<c>marten-health</c>, <c>marten-browser</c>, <c>marten-rest</c>) are in the second answer and in none of the first, and every other shard is the same in both, in order.
+    /// Two scratch copies of what <c>ShardsWithWork</c> reads (the project files, <c>data-studio-postgres.slnf</c> and a <c>Directory.Packages.props</c> whose four <c>Latest</c>
+    /// properties are set here), with the leg's <c>Env</c> written out: neither reads the checked-in workflow or depends on the real versions, so it holds before and after a bump.
     /// </summary>
     [Fact]
-    public void A_bump_of_the_latest_marten_adds_the_marten_jobs_and_leaves_the_checked_in_file_stale()
+    public void The_latest_leg_has_the_marten_jobs_exactly_when_the_latest_marten_is_off_its_floor_and_every_other_shard_the_same()
     {
-        var root = RepositoryRoot.FullPath;
-        var scratch = Path.Combine(Path.GetTempPath(), "marten-studio-bump-tests", Guid.NewGuid().ToString("N"));
+        string[] env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", $"{SkipVariable}: true"];
+        var scratches = new List<string>();
 
         try
         {
-            var sources = new[] { "src", "tests", "samples", "analyzers" };
-
-            foreach (var project in sources.SelectMany(x => Directory.EnumerateFiles(Path.Combine(root, x), "*.csproj", SearchOption.AllDirectories)))
+            string Copy(string martenLatest)
             {
-                var relative = Path.GetRelativePath(root, project);
-
-                if (relative.Split(Path.DirectorySeparatorChar).Contains("obj") || relative.Split(Path.DirectorySeparatorChar).Contains("bin"))
-                {
-                    continue;
-                }
-
-                var target = Path.Combine(scratch, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(project, target);
+                var scratch = ScratchRepository(martenLatest);
+                scratches.Add(scratch);
+                return scratch;
             }
 
-            Directory.CreateDirectory(scratch);
-            File.Copy(Path.Combine(root, "data-studio-postgres.slnf"), Path.Combine(scratch, "data-studio-postgres.slnf"));
+            var props = File.ReadAllText(Path.Combine(RepositoryRoot.FullPath, "Directory.Packages.props"));
+            var floor = System.Text.RegularExpressions.Regex.Match(props, "<DataStudioMartenFloor>([^<]+)</DataStudioMartenFloor>").Groups[1].Value;
 
-            var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
-            var latest = System.Text.RegularExpressions.Regex.Match(props, "<DataStudioMartenLatest>([^<]+)</DataStudioMartenLatest>");
-            latest.Success.Should().BeTrue();
-            File.WriteAllText(Path.Combine(scratch, "Directory.Packages.props"), props.Replace(latest.Value, "<DataStudioMartenLatest>99.0.0</DataStudioMartenLatest>"));
+            floor.Should().NotBeNullOrWhiteSpace();
 
-            var env = EnvEntriesOf(ReadWorkflowLines("marten-latest.yml"));
-            var bumped = VersionSwitches.ShardsWithWork(scratch, env).Select(x => x.Name).ToList();
-            var checkedIn = JobsOf(ReadWorkflowLines("marten-latest.yml")).Select(x => x.Id).ToList();
+            var atFloor = VersionSwitches.ShardsWithWork(Copy(floor), env).Select(x => x.Name).ToList();
+            var bumped = VersionSwitches.ShardsWithWork(Copy("99.0.0"), env).Select(x => x.Name).ToList();
+            string[] marten = ["marten-health", "marten-browser", "marten-rest"];
 
-            bumped.Should().Contain(["marten-health", "marten-browser", "marten-rest"], "a Marten off its floor reaches the Marten suites");
-            bumped.Should().NotEqual(checkedIn, "the checked-in marten-latest.yml would be stale after the bump, which the test above reports");
+            atFloor.Should().NotContain(marten, "a Marten at its floor reaches nothing the floor run has not run");
+            bumped.Should().Contain(marten, "a Marten off its floor reaches the Marten suites");
+            bumped.Where(x => !marten.Contains(x)).Should().Equal(atFloor, "every other shard is the same, in the same order");
         }
         finally
         {
-            if (Directory.Exists(scratch))
+            foreach (var scratch in scratches)
             {
                 Directory.Delete(scratch, recursive: true);
             }
         }
+    }
+
+    /// <summary>
+    /// A scratch copy of what <c>VersionSwitches.ShardsWithWork</c> reads: every project file of the repository, <c>data-studio-postgres.slnf</c>, and its
+    /// <c>Directory.Packages.props</c> with <c>DataStudioMartenLatest</c> set to <paramref name="martenLatest"/> and the Npgsql, Confluent and Dekaf <c>Latest</c> properties set to a
+    /// version no floor equals (so those three are moved in every copy, whatever the real file says).
+    /// </summary>
+    private static string ScratchRepository(string martenLatest)
+    {
+        var root = RepositoryRoot.FullPath;
+        var scratch = Path.Combine(Path.GetTempPath(), "marten-studio-bump-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(scratch);
+
+        foreach (var project in ProjectRoots.SelectMany(x => Directory.EnumerateFiles(Path.Combine(root, x), "*.csproj", SearchOption.AllDirectories)))
+        {
+            var relative = Path.GetRelativePath(root, project);
+            var segments = relative.Split(Path.DirectorySeparatorChar);
+
+            if (segments.Contains("obj") || segments.Contains("bin"))
+            {
+                continue;
+            }
+
+            var target = Path.Combine(scratch, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(project, target);
+        }
+
+        File.Copy(Path.Combine(root, "data-studio-postgres.slnf"), Path.Combine(scratch, "data-studio-postgres.slnf"));
+
+        var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
+
+        foreach (var (name, value) in new[] { ("Marten", martenLatest), ("Npgsql", "99.0.0"), ("Confluent", "99.0.0"), ("Dekaf", "99.0.0") })
+        {
+            var property = System.Text.RegularExpressions.Regex.Match(props, $"<DataStudio{name}Latest>([^<]+)</DataStudio{name}Latest>");
+            property.Success.Should().BeTrue($"Directory.Packages.props defines DataStudio{name}Latest");
+            props = props.Replace(property.Value, $"<DataStudio{name}Latest>{value}</DataStudio{name}Latest>");
+        }
+
+        File.WriteAllText(Path.Combine(scratch, "Directory.Packages.props"), props);
+
+        return scratch;
     }
 
     /// <summary>The <c>KEY: value</c> entries of a workflow's top-level <c>env:</c> block, or none.</summary>

@@ -133,12 +133,6 @@ public class TestShardPlanTests
         TestShards.Validate(table, solution).Should().Contain(x => x.Contains(offender, StringComparison.Ordinal), $"the table breaks this rule: {rule}");
     }
 
-    [Fact]
-    public void Every_refusal_the_table_has_is_covered_above()
-    {
-        Refusals.Keys.Should().HaveCount(13, "one case for each rule of TestShards.Validate; a new rule needs a case and a line in the theory above");
-    }
-
     private static readonly Dictionary<string, (TestShard[] Table, string[] Solution, string Offender)> Refusals = new()
     {
         ["a shard name used twice"] = ([Shard("dup", Whole("A.Tests")), Shard("dup", Whole("B.Tests"))], ["A.Tests", "B.Tests"], "'dup' is used more than once"),

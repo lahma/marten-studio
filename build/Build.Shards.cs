@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Xml.Linq;
 
 using DataStudio.Ci;
@@ -11,8 +7,6 @@ using Fallout.Common.IO;
 using Fallout.Solutions;
 
 using Serilog;
-
-using Project = Fallout.Solutions.Project;
 
 /// <summary>
 /// The shards, as the build runs them: <c>--shard</c>, the start-up checks, the plan of this run, the TRX guard and the <c>TestPlan</c> target.

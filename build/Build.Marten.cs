@@ -1,9 +1,5 @@
-using System;
-using System.Linq;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-using DataStudio.Ci;
 using static DataStudio.Ci.VersionSwitches;
 
 using Fallout.Common;

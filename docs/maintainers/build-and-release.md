@@ -122,8 +122,9 @@ Do not "update" to it; move to a new stable release when one ships.
 
 **The solution is `data-studio.slnx`, and `Test` runs its test projects as shards.** Without `--shard`, `ITest.TestProjects` is every project of it
 that matches `*.Tests`, the ten test projects, with no filter: that is `publish.yml`'s run and a local `.\build.ps1 Test`. With `--shard <name>` it is
-that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/TestShards.cs`, which holds the pure functions over it too (`ComputeTestPlan`, the filters, `Validate`) and uses nothing of Fallout, so that `DataStudio.Marten.Tests` compiles it and tests it (`TestShardPlanTests`); the build's own half is `build/Build.Shards.cs`: `fast` (the seven suites that need no
+that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/TestShards.cs`: `fast` (the seven suites that need no
 Docker), `marten-health`, `marten-browser` and `marten-rest`, `postgres-query` and `postgres-rest`, `kafka-wire` and `kafka-rest` (each integration suite split by namespace: Marten in three, because its `Browser` namespace disables parallelization and ran alone for the last third of the longest job).
+That file holds the pure functions over the table too (`ComputeTestPlan`, the filters, `Validate`) and uses nothing of Fallout, so that `DataStudio.Marten.Tests` compiles it and tests it (`TestShardPlanTests`); the build's own half is `build/Build.Shards.cs`.
 A namespace entry is the filter `FullyQualifiedName~<namespace>.`, and the *rest* entry of a split project is computed, never written: the negation of every namespace
 entry the table has for that project, so the split is exhaustive by construction. One pure function, `ComputeTestPlan`, turns the table into what a run
 executes, and `ITest.TestProjects`, the per-project filter, `NpgsqlPass`, `Browsers`, `TestPlan` and the workflow generator all read it. `OnBuildInitialized`
