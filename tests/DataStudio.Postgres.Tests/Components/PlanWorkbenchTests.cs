@@ -197,7 +197,7 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-input #ms-plan-paste").Should().ContainSingle();
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
         page.Find("#ms-plan-panel-paste").HasAttribute("role").Should().BeFalse("a lone box is not a tab's panel");
-        page.FindAll(".ms-workbench-actions button, .ms-hint").Should().BeEmpty("nothing of the console is drawn");
+        page.FindAll(".ms-workbench-actions button, .ms-workbench-status .ms-hint").Should().BeEmpty("nothing of the console is drawn (the paste box's own hint stands beside its button)");
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Planning a statement is not available here.");
         page.Find(".ms-plan-paste-only").TextContent.Should().Be(PlanPage.PasteOnlyNote);
         page.Find(".ms-about .ms-plan-page-lead").TextContent.Should().Contain("plan Postgres printed");
@@ -240,9 +240,102 @@ public class PlanWorkbenchTests
         await using PostgresComponentContext context = await ReadyAsync();
         IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
 
+        // The paste tab is open while the paste fails: the error is shown, as the first thing in the result.
+        page.Find("#ms-plan-tab-paste").Click();
         await PasteAsync(context, page, "[\"not a plan\"]");
 
         page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-paste-unreadable"), Wait);
+        page.Find("#ms-plan-tab-paste").GetAttribute("aria-selected").Should().Be("true");
+
+        // A statement whose plan cannot be drawn: the alert of that is the first thing in the result (no error, no paste error above it).
+        page.Find("#ms-plan-tab-statement").Click();
+        context.SqlConsole.NextPlan = new PlanRunResult { PlanUnavailable = QueryPlanReader.TooLarge(9_000_000) };
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-unavailable"), Wait);
+        page.Find(".ms-workbench-result > .ms-plan-unavailable").TextContent.Should().Contain("9,000,000 characters");
+        page.FindAll(".ms-plan-paste-unreadable").Should().BeEmpty("a run forgets the paste error: it was about the other tab");
+    }
+
+    [Fact]
+    public async Task A_paste_error_does_not_stand_over_the_plan_of_a_statement_that_was_planned_after_it()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-tab-paste").Click();
+        await PasteAsync(context, page, "[\"not a plan\"]");
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-paste-unreadable").Should().ContainSingle(), Wait);
+
+        page.Find("#ms-plan-tab-statement").Click();
+        page.Find("#ms-plan-sql").Change("select o.id from orders o");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.FindAll(".ms-plan-paste-unreadable, [role=alert]").Should().BeEmpty("no alert about the hidden paste box stands above a good plan");
+        page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().NotContain("ms-plan-paste-unreadable");
+    }
+
+    [Fact]
+    public async Task The_primary_buttons_title_is_the_modes_sentence_and_the_chord_and_the_radios_titles_are_not()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find(".ms-workbench-actions .ms-query-run").GetAttribute("title").Should().Be(
+            "Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs. (Ctrl+Enter)");
+
+        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        page.Find(".ms-workbench-actions .ms-query-run").GetAttribute("title").Should().EndWith(" (Ctrl+Enter)").And.Contain("Runs the statement under EXPLAIN ANALYZE");
+        page.FindAll(".ms-plan-mode").Select(static x => x.GetAttribute("title")).Should().NotContain(static x => x != null && x.Contains("Ctrl+Enter", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task What_can_be_pasted_is_a_hint_beside_the_draw_button_with_the_same_text_and_name_with_and_without_the_tabs()
+    {
+        foreach (bool runSql in new[] { true, false })
+        {
+            await using PostgresComponentContext context = await ReadyAsync(runSql);
+            IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+            IElement hint = page.Find(".ms-plan-paste-actions .ms-hint-button");
+            hint.GetAttribute("aria-label").Should().Be("What can be pasted");
+            hint.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("What can be pasted");
+            hint.ParentElement!.PreviousElementSibling!.ClassList.Should().Contain("ms-plan-paste-draw", "the hint stands beside the button it explains");
+            string text = string.Join(' ', page.Find(".ms-plan-paste-help").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            text.Should().Be(
+                "What EXPLAIN printed - its default text format, or the JSON of EXPLAIN (FORMAT JSON) - from auto_explain, a log, a SQL client or another server. "
+                + "It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its statistics, indexes and "
+                + "settings - are not available for it. At most 2,000 nodes, 200 levels and 4 MB are read.");
+            page.FindAll("p.ms-plan-paste-help").Should().BeEmpty("it is not standing text any more");
+            page.FindAll("#ms-plan-paste[aria-describedby]").Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task With_no_database_selected_the_empty_state_stands_over_a_paste_only_workbench()
+    {
+        await using PostgresComponentContext context = new PostgresComponentContext().WithAllCapabilities();
+        context.Options.SourceAuthorizationPolicy = "source-policy";
+        context.AuthorizationService.Allow(static _ => false);
+        await context.ReadyAsync();
+        context.State.ActiveScope.Should().BeNull("every source is refused, so there is no database to plan against");
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("No database selected"), Wait);
+        page.Find(".ms-empty-description").TextContent.Should().Be("Pick a database in the header to plan a statement against it.");
+        page.FindAll("[role=tablist], [role=tab], #ms-plan-sql, .ms-plan-modes, .ms-plan-options, .ms-plan-timeout, .ms-query-run, .ms-write-refusal, .ms-capability-disabled").Should().BeEmpty();
+        page.FindAll(".ms-workbench-input #ms-plan-paste").Should().ContainSingle("pasting reads nothing, so the box is offered");
+        page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
+        page.Find(".ms-plan-paste-draw").HasAttribute("disabled").Should().BeFalse();
+        page.FindAll(".ms-workbench-status .ms-hint").Should().BeEmpty("the read-only note is the console's");
+
+        // And what is pasted is drawn.
+        await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
     }
 
     [Fact]

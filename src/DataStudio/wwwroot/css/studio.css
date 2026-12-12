@@ -18848,3 +18848,8 @@ dialog.ms-modal::backdrop {
 .ms-plan-workbench .ms-workbench-result > .ms-plan-unavailable {
     margin-top: 0;
 }
+
+/* The paste box's button and its "What can be pasted" hint stand on one line. */
+.ms-plan-workbench .ms-plan-paste-actions {
+    align-items: center;
+}

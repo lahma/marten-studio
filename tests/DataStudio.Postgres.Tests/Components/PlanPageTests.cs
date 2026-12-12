@@ -239,7 +239,7 @@ public class PlanPageTests
         page.FindAll(".ms-plan-option").Select(static x => x.TextContent.Trim()).Should().Equal("BUFFERS", "TIMING", "VERBOSE", "SETTINGS", "WAL", "MEMORY", "SERIALIZE");
         page.Find(".ms-query-run").TextContent.Trim().Should().Be("Explain");
         page.FindAll("#ms-plan-paste").Should().ContainSingle();
-        page.FindAll(".ms-query-editor-hint, .ms-query-kbd").Should().BeEmpty("UX3-PLAN: the keyboard hint is gone; the bar's buttons carry the chord in a title");
+        page.FindAll(".ms-query-editor-hint, .ms-query-kbd").Should().BeEmpty("UX3-PLAN: the keyboard hint is gone; the chord is in the primary button's title");
         page.FindAll(".ms-btn").Should().NotContain(static x => x.TextContent.Contains("Save", StringComparison.Ordinal), "the Plan page has no saved queries");
         context.SqlConsole.Plans.Should().BeEmpty();
     }
