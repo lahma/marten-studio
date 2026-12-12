@@ -43,6 +43,35 @@ public class InfoHintTests
     }
 
     [Fact]
+    public void With_a_text_the_button_shows_it_before_the_icon_as_one_text_button_and_the_label_stays_its_name()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "About the read-only transaction")
+            .Add(x => x.Text, "read-only")
+            .Add(x => x.ChildContent, Text("note")));
+
+        IElement button = hint.Find("button");
+        button.ClassList.Should().Contain("ms-hint-button").And.Contain("ms-hint-button-text");
+        button.GetAttribute("aria-label").Should().Be("About the read-only transaction");
+        button.FirstElementChild!.ClassList.Should().Contain("ms-hint-text");
+        button.FirstElementChild.TextContent.Should().Be("read-only");
+        button.LastElementChild!.TagName.Should().Be("svg", "the icon follows the text");
+        hint.FindAll("button").Should().ContainSingle("it is one control, not a label and a button");
+    }
+
+    [Fact]
+    public void Without_a_text_the_button_is_the_icon_alone()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = Render(context);
+
+        hint.Find("button").ClassList.Should().NotContain("ms-hint-button-text");
+        hint.FindAll(".ms-hint-text").Should().BeEmpty();
+        hint.Find("button").Children.Should().ContainSingle().Which.TagName.Should().Be("svg");
+    }
+
+    [Fact]
     public void Both_elements_are_spans_so_a_hint_may_stand_in_a_paragraph()
     {
         using BunitContext context = new();

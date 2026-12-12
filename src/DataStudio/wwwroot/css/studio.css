@@ -5713,11 +5713,6 @@ a.ms-event-chip:focus-visible {
     width: 1%;
 }
 
-.ms-query-grid-footer {
-    font-size: var(--ms-font-size-xs);
-    margin-top: var(--ms-space-sm);
-}
-
 .ms-query-truncated {
     margin-left: var(--ms-space-xs);
 }
@@ -18055,6 +18050,11 @@ dialog.ms-modal::backdrop {
     flex-wrap: wrap;
 }
 
+/* The title keeps its own width: .ms-page-title grows by default, which pushed a page's mode tabs to the far right, beside the actions. */
+.ms-page-head-title > .ms-page-title {
+    flex: none;
+}
+
 .ms-page-identity {
     display: flex;
     flex-flow: row wrap;
@@ -18109,6 +18109,29 @@ dialog.ms-modal::backdrop {
 .ms-hint-button:focus-visible {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 1px;
+}
+
+/* A hint with a name of its own (a status zone's "read-only") is one quiet text button: the text, then the icon, in the colour of the
+   text around it, underlined on hover and focus. */
+.ms-hint-button-text {
+    width: auto;
+    height: auto;
+    padding: 0 var(--ms-space-xs);
+    gap: var(--ms-space-xs);
+    border-radius: var(--ms-radius-sm);
+    color: inherit;
+    font: inherit;
+}
+
+.ms-hint-button-text:hover,
+.ms-hint-button-text:focus-visible {
+    background-color: transparent;
+    color: var(--ms-color-text);
+}
+
+.ms-hint-button-text:hover .ms-hint-text,
+.ms-hint-button-text:focus-visible .ms-hint-text {
+    text-decoration: underline;
 }
 
 .ms-hint-popover {
@@ -18204,18 +18227,21 @@ dialog.ms-modal::backdrop {
     .ms-workbench-result .ms-workbench-scroll {
         max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)));
         overflow: auto;
+        /* The region is the containing block of what is positioned inside it (the JSON viewer's visually hidden live text is absolute), so
+           that nothing in it reaches past the region and makes the document scroll as well. */
+        position: relative;
         border-radius: var(--ms-radius-lg);
     }
 
     /* A table clips its own overflow (its rounded corners), and a clipped table is the scroll container a sticky header
        would stick to: the region that really scrolls lets the table be visible and clips the corners itself. */
     .ms-workbench-result > .ms-table-scroll > .ms-table,
-    .ms-workbench-scroll .ms-table {
+    .ms-workbench-scroll > .ms-table {
         overflow: visible;
     }
 
     .ms-workbench-result > .ms-table-scroll > .ms-table thead th,
-    .ms-workbench-scroll .ms-table thead th {
+    .ms-workbench-scroll > .ms-table thead th {
         position: sticky;
         top: 0;
         z-index: 1;
@@ -18332,14 +18358,18 @@ dialog.ms-modal::backdrop {
     container: ms-query-status / inline-size;
 }
 
-/* A result is read by scanning it: the where clause's rows are one line each until opened, and their cells are as close as a table's can be. */
-.ms-query-marten-rows .ms-table-cell {
-    padding-block: var(--ms-space-xs);
-}
-
 .ms-workbench-result > .ms-query-error,
 .ms-workbench-result > .ms-alert {
     margin-bottom: var(--ms-space-sm);
+}
+
+/* The menu beside Explain opens against its button's left edge: the button is near the window's left, and the menu's default right edge on
+   the button's would put a 28rem menu over the rail. It still flips where there is no room. */
+@supports (anchor-name: --ms-supported) {
+    .ms-query-more-explain .ms-menu-popover:popover-open {
+        left: anchor(left);
+        right: auto;
+    }
 }
 
 /* ===== UX3-KAFKA: the Kafka pages as workbenches (D55) ===== */

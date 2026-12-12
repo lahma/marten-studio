@@ -58,6 +58,7 @@
                 <QueryEditor @ref="editor"
                              Toolbar="false"
                              DescribedBy="@statusId"
+                             ErrorId="@errorId"
                              EditorId="ms-query-sql"
                              Label="SQL statement"
                              Placeholder="select count(*) from …"
@@ -139,8 +140,7 @@
                 }
 
                 @* The module's note, in its own words: a span between backticks is drawn as code. *@
-                <span class="ms-chip ms-query-readonly-chip">read-only</span>
-                <InfoHint Label="About the read-only transaction">
+                <InfoHint Label="About the read-only transaction" Text="read-only">
                     @foreach ((string text, bool code) in NoteSegments(Settings.Text.ConsoleNote))
                     {
                         if (code)
@@ -170,7 +170,7 @@
             </Tools>
             <Result>
                 @* The error is this run's result: it comes first. *@
-                <QueryErrorAlert Message="@Current.Error" Text="@Current.Text" Position="Current.ErrorPosition" />
+                <QueryErrorAlert Id="@errorId" Message="@Current.Error" Text="@Current.Text" Position="Current.ErrorPosition" />
 
                 @if (Current.Result is { } result)
                 {
@@ -193,9 +193,6 @@
                             <ResultGrid Columns="@(result.HasPlan ? [] : GridColumns(result))"
                                         Rows="@(result.HasPlan ? [] : GridRows(result))"
                                         VectorColumns="@GridVectors(result)"
-                                        Truncated="result.Truncated"
-                                        RowLimit="result.RowLimit"
-                                        Footer="false"
                                         EmptyTitle="Nothing to show"
                                         EmptyText="That statement returned no result set." />
                         }
@@ -214,6 +211,7 @@
 
 @code {
     private readonly string statusId = "ms-query-status-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string errorId = "ms-query-error-" + Guid.NewGuid().ToString("N")[..8];
     private readonly CancellationTokenSource lifetime = new();
     private readonly SqlConsoleSession ownSession = new();
 

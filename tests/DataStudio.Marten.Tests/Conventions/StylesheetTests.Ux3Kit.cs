@@ -71,9 +71,11 @@ public partial class StylesheetTests
         media.Should().Contain("max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)))", "the cap is read on the scroll region, whose own top the script measures");
         section.Should().NotContain("--ms-workbench-fill");
         media.Should().Contain("position: sticky");
-        media.Should().Contain(".ms-workbench-result > .ms-table-scroll > .ms-table").And.Contain(".ms-workbench-scroll .ms-table");
+        media.Should().Contain(".ms-workbench-result > .ms-table-scroll > .ms-table").And.Contain(".ms-workbench-scroll > .ms-table");
+        media.Should().NotContain(".ms-workbench-scroll .ms-table", "a nested table of the plan view is not the region's own table");
         media.Should().NotContain(".ms-workbench-result .ms-table thead", "only the regions that really scroll are scoped");
         media.Should().Contain("border-radius: var(--ms-radius-lg)", "the scrolling box clips its own rounded corners");
+        media.Should().Contain("position: relative", "the region contains what is positioned inside it, so a hidden live text cannot make the document scroll");
 
         string outside = section.Replace(media, string.Empty, StringComparison.Ordinal);
         outside.Should().NotContain("max-height", "below 1024 px the page flows as it always has");

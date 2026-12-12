@@ -122,8 +122,9 @@ public class SqlConsoleWorkbenchTests
         await using PostgresComponentContext context = new();
         IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
 
-        panel.Find(".ms-workbench-status .ms-query-readonly-chip").TextContent.Should().Be("read-only");
         IElement hint = panel.FindAll(".ms-workbench-status .ms-hint").Single(static x => x.QuerySelector("button")!.GetAttribute("aria-label") == "About the read-only transaction");
+        hint.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("read-only", "one control: the text and its icon, not a chip beside a button");
+        panel.FindAll(".ms-workbench-status .ms-query-readonly-chip").Should().BeEmpty();
         IElement note = hint.QuerySelector(".ms-hint-popover")!;
         note.QuerySelectorAll("code").Should().NotBeEmpty("the backtick spans of the module's note are code");
         string expected = DataStudio.Postgres.Services.Postgres.PostgresText.Instance.ConsoleNote.Replace("`", string.Empty, StringComparison.Ordinal);
@@ -165,6 +166,29 @@ public class SqlConsoleWorkbenchTests
         panel.WaitForAssertion(() => panel.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"));
         panel.FindAll(".ms-workbench-input .ms-query-error").Should().BeEmpty();
         panel.Find(".ms-workbench-status .ms-query-status-text").TextContent.Trim().Should().BeEmpty("an error is not a status");
+    }
+
+    [Fact]
+    public async Task The_editor_is_described_by_the_status_text_and_by_the_error_only_while_one_is_drawn()
+    {
+        await using PostgresComponentContext context = new();
+        context.SqlConsole.Next = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError("42703", "column \"nope\" does not exist", 8, null, null), null);
+        IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
+        string statusId = panel.Find(".ms-workbench-status [role=status]").Id!;
+
+        panel.Find("#ms-query-sql").GetAttribute("aria-describedby").Should().Be(statusId);
+
+        panel.Find("#ms-query-sql").Change("select nope from t");
+        await panel.InvokeAsync(() => panel.Find(".ms-query-run").Click());
+
+        panel.WaitForAssertion(() => panel.Find(".ms-workbench-result .ms-query-error").Id.Should().NotBeNullOrEmpty());
+        string errorId = panel.Find(".ms-workbench-result .ms-query-error").Id!;
+        panel.Find("#ms-query-sql").GetAttribute("aria-describedby").Should().Be(statusId + " " + errorId);
+
+        // The first keystroke takes the error away, and the description with it.
+        await panel.Find("#ms-query-sql").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "select nop from t" });
+        panel.FindAll(".ms-query-error").Should().BeEmpty();
+        panel.Find("#ms-query-sql").GetAttribute("aria-describedby").Should().Be(statusId);
     }
 
     [Fact]

@@ -146,6 +146,7 @@
                             <QueryEditor @ref="whereEditor"
                                          Toolbar="false"
                                          DescribedBy="@whereStatusId"
+                                         ErrorId="@whereErrorId"
                                          EditorId="ms-query-where"
                                          Label="Marten where clause"
                                          Placeholder="where data ->> 'Name' = 'Alice'"
@@ -211,7 +212,7 @@
                                 }
                             }
 
-                            <InfoHint Label="How the clause is applied">
+                            <InfoHint Label="How the clause is applied" Text="read-only">
                                 Your predicate is parenthesised, with the studio's own terms on both sides of it -
                                 the tenant when this collection is tenanted, and <code>mt_deleted = false</code>
                                 when it is soft-deleted - so a clause can narrow what you see but never widen it.
@@ -226,7 +227,7 @@
                         <Tools>
                             @if (documentTypes.Count > 0 && martenResult is { } toolsResult)
                             {
-                                <QueryResultTabs Tabs="WhereTabs" Selected="@whereTab" OnSelect="SelectWhereTab" MessageCount="MartenMessages(toolsResult).Count" />
+                                <QueryResultTabs Tabs="WhereTabs" SqlTabLabel="Generated SQL" Selected="@whereTab" OnSelect="SelectWhereTab" MessageCount="MartenMessages(toolsResult).Count" />
 
                                 @if (toolsResult.Succeeded)
                                 {
@@ -239,7 +240,7 @@
                         </Tools>
                         <Result>
                             @* The error is this run's result: it comes first. *@
-                            <QueryErrorAlert Message="@martenError" Text="@whereText" Position="martenErrorPosition" />
+                            <QueryErrorAlert Id="@whereErrorId" Message="@martenError" Text="@whereText" Position="martenErrorPosition" />
 
                             @if (documentTypes.Count == 0)
                             {
@@ -316,7 +317,7 @@
                                                                 <td class="ms-table-cell ms-query-row-document">
                                                                     <JsonView Json="@current.Json"
                                                                               Label="Document"
-                                                                              AutoExpandDepth="0"
+                                                                              AutoExpandDepth="1"
                                                                               ShowSearch="false"
                                                                               ShowToolbar="false"
                                                                               DownloadFileName="document.json"
@@ -393,6 +394,7 @@
     private readonly CancellationTokenSource pageCts = new();
 
     private readonly string whereStatusId = "ms-query-status-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string whereErrorId = "ms-query-error-" + Guid.NewGuid().ToString("N")[..8];
 
     private static readonly string[] WhereTabs = [QueryResultTabs.ResultsTab, QueryResultTabs.SqlTab, QueryResultTabs.PlanTab, QueryResultTabs.MessagesTab];
 

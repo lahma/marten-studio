@@ -12,8 +12,12 @@
 *@
 
 <span class="ms-hint">
-    <button type="button" id="@buttonId" class="ms-hint-button" popovertarget="@popoverId"
+    <button type="button" id="@buttonId" class="@(string.IsNullOrEmpty(Text) ? "ms-hint-button" : "ms-hint-button ms-hint-button-text")" popovertarget="@popoverId"
             aria-label="@Label" title="@Label" style="anchor-name: @anchorName">
+        @if (!string.IsNullOrEmpty(Text))
+        {
+            <span class="ms-hint-text">@Text</span>
+        }
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
             <circle cx="8" cy="8" r="6.5" />
             <line x1="8" y1="7" x2="8" y2="11.5" />
@@ -29,6 +33,14 @@
     /// <summary>What the note is about: "About read-only". It is the button's accessible name and tooltip.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional visible text: when set, the button shows it followed by the icon, as one quiet text button in the colour of the text
+    /// around it (a status zone's <c>read-only</c>), and <see cref="Label" /> stays its accessible name. Without it the button is the
+    /// icon alone.
+    /// </summary>
+    [Parameter]
+    public string? Text { get; set; }
 
     /// <summary>
     /// The note. It is phrasing content (text, <c>code</c>, <c>strong</c>, <c>br</c>), because the hint may stand inside a

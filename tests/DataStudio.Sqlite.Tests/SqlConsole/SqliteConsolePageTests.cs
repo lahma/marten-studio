@@ -36,7 +36,8 @@ public sealed class SqliteConsolePageTests : IDisposable
         page.FindComponent<DatabaseSqlQuery>().Should().NotBeNull();
         page.FindAll(".ms-query-explain").Should().ContainSingle();
         page.Find(".ms-query-explain").GetAttribute("title").Should().Contain("EXPLAIN QUERY PLAN").And.NotContain("FORMAT JSON", "the button's tooltip is SQLite's own words");
-        page.FindAll(".ms-query-explain-analyze").Should().BeEmpty("SQLite has no EXPLAIN ANALYZE");
+        page.FindAll(".ms-query-more-explain .ms-menu-item-label").Select(static x => x.TextContent.Trim()).Should().NotContain("Explain analyze", "SQLite has no EXPLAIN ANALYZE");
+        page.Markup.Should().NotContain("Explain analyze");
         page.Find(".ms-hint-popover code").TextContent.Should().Be("PRAGMA query_only");
         page.FindAll(".ms-query-example, .ms-examples li, button").Should().NotBeEmpty();
         page.Markup.Should().NotContain("Postgres").And.NotContain("BEGIN; SET TRANSACTION READ ONLY");

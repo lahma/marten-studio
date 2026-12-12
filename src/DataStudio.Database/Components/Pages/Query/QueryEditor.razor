@@ -133,6 +133,13 @@
     [Parameter]
     public string? DescribedBy { get; set; }
 
+    /// <summary>
+    /// The element id of the host's error alert (a <c>QueryErrorAlert</c> given the same id) when <see cref="Toolbar" /> is <see langword="false" />:
+    /// the box's <c>aria-describedby</c> names it, after <see cref="DescribedBy" />, while there is an <see cref="ErrorMessage" /> to draw.
+    /// </summary>
+    [Parameter]
+    public string? ErrorId { get; set; }
+
     /// <summary>The text in the editor. Bound on <c>change</c>.</summary>
     [Parameter]
     public string? Value { get; set; }
@@ -238,7 +245,12 @@
     [Parameter]
     public string? Status { get; set; }
 
-    private string? DescribedById => Toolbar ? statusId : DescribedBy;
+    // The status text the host named, and the error's own alert while the host draws one: the box is described by both.
+    private string? DescribedById => Toolbar
+        ? statusId
+        : !string.IsNullOrWhiteSpace(ErrorMessage) && !string.IsNullOrWhiteSpace(ErrorId)
+            ? string.IsNullOrWhiteSpace(DescribedBy) ? ErrorId : DescribedBy + " " + ErrorId
+            : DescribedBy;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -151,9 +151,23 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = "#ms-query-where", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-marten-rows tbody tr" });
             Record($"where: gap between editor and grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, editor bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
 
+            // The documents are shown open one level (a row is several lines), so the count of rows on the first screen is small: what holds
+            // is that the result touches its editor, starts high, scrolls inside itself while the document does not, and shows some rows.
             m.Gap.Should().BeLessThanOrEqualTo(48);
-            m.RowsInside.Should().BeGreaterThanOrEqualTo(12);
+            m.RegionTop.Should().BeLessThanOrEqualTo(450, "the result is within 450 px of the top of the window");
             m.VisibleMains.Should().Be(1);
+
+            int onFirstScreen = await studio.Page.EvaluateAsync<int>(
+                "() => [...document.querySelectorAll('table.ms-query-marten-rows tbody tr')].filter(r => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < window.innerHeight; }).length");
+            Record("where: rows on the first screen (whole or in part) " + onFirstScreen);
+            onFirstScreen.Should().BeGreaterThanOrEqualTo(3, "at least three documents are on the first screen");
+
+            string scroll = await studio.Page.EvaluateAsync<string>(
+                "() => { const r = document.querySelector('.ms-workbench-result .ms-table-scroll'); return r.scrollHeight + '/' + r.clientHeight + '/' + document.documentElement.scrollHeight + '/' + window.innerHeight + '/' + r.className + '/' + getComputedStyle(r).maxHeight; }");
+            Record("where: region scrollHeight/clientHeight/document/window/class/max-height " + scroll);
+            string[] parts = scroll.Split('/');
+            int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture).Should().BeGreaterThan(int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture), "the rows' region scrolls inside itself: " + scroll);
+            int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture).Should().BeLessThanOrEqualTo(int.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture), "the document does not scroll: " + scroll);
 
             studio.AssertClean("running a where clause on customer");
         });
@@ -338,6 +352,154 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
+    public async Task The_menus_beside_explain_and_export_open_under_their_buttons_inside_the_window()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-menus", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+
+            await AssertMenuAtButtonAsync(page, ".ms-query-more-explain-button", ".ms-query-more-explain .ms-menu-popover:popover-open", "the menu beside Explain");
+            await page.Keyboard.PressAsync("Escape");
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-query-more-explain .ms-menu-popover:popover-open') === null", null, Wait);
+
+            await AssertMenuAtButtonAsync(page, ".ms-query-export-menu > button", ".ms-query-export-menu .ms-menu-popover:popover-open", "the Export menu");
+
+            studio.AssertClean("opening the console's menus");
+        });
+    }
+
+    private static async Task AssertMenuAtButtonAsync(IPage page, string button, string popover, string what)
+    {
+        await page.Locator(button).ClickAsync();
+        await page.Locator(popover).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+        JsonElement e = await page.EvaluateAsync<JsonElement>(
+            """
+            (args) => {
+                const b = document.querySelector(args.button).getBoundingClientRect();
+                const p = document.querySelector(args.popover).getBoundingClientRect();
+                return { bl: b.left, br: b.right, bt: b.top, bb: b.bottom, pl: p.left, pr: p.right, pt: p.top, pb: p.bottom, w: window.innerWidth, h: window.innerHeight };
+            }
+            """,
+            new { button, popover });
+        double bl = e.GetProperty("bl").GetDouble(), br = e.GetProperty("br").GetDouble(), bt = e.GetProperty("bt").GetDouble(), bb = e.GetProperty("bb").GetDouble();
+        double pl = e.GetProperty("pl").GetDouble(), pr = e.GetProperty("pr").GetDouble(), pt = e.GetProperty("pt").GetDouble(), pb = e.GetProperty("pb").GetDouble();
+        double width = e.GetProperty("w").GetDouble(), height = e.GetProperty("h").GetDouble();
+        Record($"{what}: button [{bl:0},{br:0}]x[{bt:0},{bb:0}], menu [{pl:0},{pr:0}]x[{pt:0},{pb:0}]");
+
+        pl.Should().BeGreaterThanOrEqualTo(-1, what + " stays inside the window on the left");
+        pr.Should().BeLessThanOrEqualTo(width + 1, what + " stays inside the window on the right");
+        pt.Should().BeGreaterThanOrEqualTo(-1, what + " stays inside the window above");
+        pb.Should().BeLessThanOrEqualTo(height + 1, what + " stays inside the window below");
+
+        bool below = pt >= bb - 1 && pt - bb <= 8;
+        bool above = pb <= bt + 1 && bt - pb <= 8;
+        (below || above).Should().BeTrue(what + " opens against its button (below it, or above it where there is no room)");
+
+        bool leftAligned = Math.Abs(pl - bl) <= 2;
+        bool rightAligned = Math.Abs(pr - br) <= 2;
+        (leftAligned || rightAligned).Should().BeTrue(what + " shares an edge with its button");
+
+        // The rail is to the left of the content: a menu over it is a menu in the wrong place.
+        double contentLeft = await page.EvaluateAsync<double>("() => document.querySelector('.ms-content').getBoundingClientRect().left");
+        pl.Should().BeGreaterThanOrEqualTo(contentLeft - 1, what + " does not cover the rail");
+    }
+
+    [BrowserFact]
+    public async Task The_mode_tabs_follow_the_title_and_the_saved_button_stands_alone_at_the_right()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-header", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=sql"));
+            await studio.Page.Locator("#ms-query-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const title = document.querySelector('.ms-page-header h1.ms-page-title').getBoundingClientRect();
+                    const tabs = document.querySelector('.ms-page-header .ms-query-modes').getBoundingClientRect();
+                    const saved = document.querySelector('.ms-query-saved-toggle').getBoundingClientRect();
+                    return { titleRight: title.right, tabsLeft: tabs.left, tabsRight: tabs.right, savedLeft: saved.left, savedRight: saved.right };
+                }
+                """);
+            double titleRight = e.GetProperty("titleRight").GetDouble(), tabsLeft = e.GetProperty("tabsLeft").GetDouble(), tabsRight = e.GetProperty("tabsRight").GetDouble();
+            double savedLeft = e.GetProperty("savedLeft").GetDouble();
+            Record($"header: title right {titleRight:0}, tabs [{tabsLeft:0},{tabsRight:0}], saved left {savedLeft:0}");
+
+            (tabsLeft - titleRight).Should().BeLessThanOrEqualTo(48, "the tabs follow the title");
+            (savedLeft - tabsRight).Should().BeGreaterThan(100, "the Saved button is alone at the right, not the fourth tab");
+
+            studio.AssertClean("the Query page header");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_nested_table_of_the_plan_view_keeps_its_own_header_and_the_run_button_is_the_same_in_both_modes_in_dark()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-plan-dark", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+
+            await page.Locator(".ms-query-explain").ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-query-tab-plan.ms-query-tab-active') !== null && document.querySelector('.ms-query-result-panel .ms-plan-tree') !== null", null, Wait);
+
+            // The console's plan view draws no table today, so a nested table of the kind the analyzer's view draws (a table in a TableScroll)
+            // is put into the Plan tab: the rule that holds a header row is the region's own table's, and not any table inside it.
+            string nested = await page.EvaluateAsync<string>(
+                """
+                () => {
+                    const panel = document.querySelector('.ms-query-result-panel.ms-workbench-scroll');
+                    const holder = document.createElement('div');
+                    holder.className = 'ms-table-scroll';
+                    holder.innerHTML = '<table class="ms-table"><thead><tr><th id="ms-probe-th">Node</th></tr></thead><tbody><tr><td>x</td></tr></tbody></table>';
+                    panel.appendChild(holder);
+                    return getComputedStyle(document.getElementById('ms-probe-th')).position;
+                }
+                """);
+            Record("plan tab: a nested table's header cell is " + nested);
+            nested.Should().NotBe("sticky", "a nested table of the plan view keeps its own header style");
+            await page.Locator(".ms-query-run").ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-grid tbody tr').length === 25", null, Wait);
+            (await page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('table.ms-query-grid thead th')).position")).Should().Be("sticky", "the region's own table holds its header row");
+
+            await studio.SetThemeAsync("dark");
+            string consoleRun = await RunButtonLookAsync(page);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=marten&type=customer"));
+            await page.Locator("#ms-query-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => { const b = document.querySelector('.ms-query-run'); return b !== null && !b.disabled; }", null, Wait);
+            string whereRun = await RunButtonLookAsync(page);
+            Record("dark run button, console: " + consoleRun + "; where mode: " + whereRun);
+            whereRun.Should().Be(consoleRun, "the Run button is one control in both modes");
+            whereRun.Should().StartWith("opacity=1;");
+
+            studio.AssertClean("the plan tab and the dark theme");
+        });
+    }
+
+    /// <summary>
+    /// How the Run button looks once it has stopped changing: the colours transition when a theme is switched, so a read taken at once
+    /// can be a frame of the transition. Read again on each frame until sixty frames in a row agree.
+    /// </summary>
+    private static Task<string> RunButtonLookAsync(IPage page) =>
+        page.EvaluateAsync<string>(
+            """
+            () => new Promise(resolve => {
+                const look = () => { const b = document.querySelector('.ms-query-run'); const s = getComputedStyle(b); return 'opacity=' + s.opacity + ';background=' + s.backgroundColor + ';color=' + s.color + ';disabled=' + b.disabled; };
+                let last = look();
+                let same = 0;
+                const tick = () => {
+                    const now = look();
+                    same = now === last ? same + 1 : 0;
+                    last = now;
+                    if (same >= 60) { resolve(now); } else { requestAnimationFrame(tick); }
+                };
+                requestAnimationFrame(tick);
+            })
+            """);
+
+    [BrowserFact]
     public async Task The_sticky_header_row_and_the_bars_chips_read_in_both_themes()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-themes", fixture.Root, "admin", async studio =>
@@ -355,17 +517,18 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                         const channel = c => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
                         const luminance = c => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
                         const ratio = (a, b) => { const hi = Math.max(luminance(a), luminance(b)); const lo = Math.min(luminance(a), luminance(b)); return (hi + 0.05) / (lo + 0.05); };
-                        const pair = element => { const style = getComputedStyle(element); return ratio(parse(style.color), parse(style.backgroundColor)); };
+                        const backdrop = element => { for (let e = element; e !== null; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { return c; } } return parse(getComputedStyle(document.body).backgroundColor); };
+                        const pair = element => ratio(parse(getComputedStyle(element).color), backdrop(element));
                         return [
                             pair(document.querySelector('table.ms-query-grid thead th')),
-                            pair(document.querySelector('.ms-query-readonly-chip')),
+                            pair(document.querySelector('.ms-workbench-status .ms-hint-text')),
                             pair(document.querySelector('.ms-workbench-tools .ms-query-tab-active')),
                         ];
                     }
                     """);
-                Record($"{theme}: contrast sticky header {ratios[0]:0.##}, read-only chip {ratios[1]:0.##}, active tab {ratios[2]:0.##}");
+                Record($"{theme}: contrast sticky header {ratios[0]:0.##}, read-only hint {ratios[1]:0.##}, active tab {ratios[2]:0.##}");
                 ratios[0].Should().BeGreaterThanOrEqualTo(4.5, $"the sticky header row reads in the {theme} theme");
-                ratios[1].Should().BeGreaterThanOrEqualTo(4.5, $"the read-only chip reads in the {theme} theme");
+                ratios[1].Should().BeGreaterThanOrEqualTo(4.5, $"the read-only hint reads in the {theme} theme");
                 ratios[2].Should().BeGreaterThanOrEqualTo(4.5, $"the active tab reads in the {theme} theme");
 
                 string background = await studio.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('table.ms-query-grid thead th')).backgroundColor");

@@ -33,6 +33,21 @@ public class QueryEditorHostedTests
     }
 
     [Fact]
+    public async Task The_hosted_editor_names_the_hosts_error_after_its_status_text_while_there_is_one()
+    {
+        await using PostgresComponentContext context = new();
+
+        IRenderedComponent<QueryEditor> editor = context.Render<QueryEditor>(parameters => parameters
+            .Add(x => x.Toolbar, false)
+            .Add(x => x.DescribedBy, "the-status")
+            .Add(x => x.ErrorId, "the-error"));
+        editor.Find("#ms-query-editor").GetAttribute("aria-describedby").Should().Be("the-status");
+
+        editor.Render(parameters => parameters.Add(x => x.ErrorMessage, "boom"));
+        editor.Find("#ms-query-editor").GetAttribute("aria-describedby").Should().Be("the-status the-error");
+    }
+
+    [Fact]
     public async Task With_its_toolbar_the_editor_is_what_it_was()
     {
         await using PostgresComponentContext context = new();
@@ -92,6 +107,8 @@ public class QueryEditorHostedTests
             .Add(x => x.Position, 7));
 
         alert.Find(".ms-alert.ms-query-error").GetAttribute("role").Should().Be("alert");
+        alert.Find(".ms-alert.ms-query-error").HasAttribute("id").Should().BeFalse("no id unless the host gives one");
+        context.Render<QueryErrorAlert>(parameters => parameters.Add(x => x.Message, "m").Add(x => x.Id, "e1")).Find(".ms-query-error").Id.Should().Be("e1");
         alert.Find(".ms-query-error-message").TextContent.Should().Be("column \"nope\" does not exist");
         alert.Find(".ms-query-caret").TextContent.Should().EndWith("       ^");
 
