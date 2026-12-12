@@ -105,6 +105,9 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
             await studio.Page.Locator("#ms-query-linq-orderby").FillAsync("Sequence");
             await studio.Page.Locator("#ms-query-linq-orderby").PressAsync("Control+Enter");
 
+            // The saved-and-recent panel is closed until the header's Saved button opens it (D55); the browser remembers it open from here on.
+            await studio.Page.Locator(".ms-query-saved-toggle").ClickAsync();
+
             ILocator recent = studio.Page.Locator(".ms-query-drawer-recent .ms-query-drawer-pick");
             await recent.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await recent.First.TextContentAsync())!.Trim().Should().Be("Version > 0");

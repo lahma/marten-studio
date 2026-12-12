@@ -77,7 +77,7 @@ public class QueryPageTests
     }
 
     [Fact]
-    public void A_where_clause_runs_and_renders_its_rows_its_sql_and_its_link_to_the_document()
+    public async Task A_where_clause_runs_and_renders_its_rows_its_sql_and_its_link_to_the_document()
     {
         FakeQueryService service = WithPerson();
         service.MartenResult = new MartenQueryResult(
@@ -103,10 +103,14 @@ public class QueryPageTests
         service.MartenRequests[0].PageSize.Should().Be(context.Options.DefaultPageSize);
         service.MartenRequests[0].IncludeDeleted.Should().Be(DeletedFilter.Exclude, "that is the default");
 
-        page.Find(".ms-query-sql").TextContent.Should().Contain("mt_doc_person").And.Contain("limit @limit");
-        page.Find(".ms-query-sql-note").TextContent.Should().Contain("@limit = 50", "the bindings are listed");
+        // The rows are the result (D55); the statement that ran is the SQL tab's.
+        page.FindAll(".ms-query-sql").Should().BeEmpty("the Results tab is selected after a run");
         page.Find(".ms-query-row-id a").GetAttribute("href").Should().Be("marten/documents/person/doc?id=42");
         page.FindAll(".ms-json-tree").Should().NotBeEmpty("each row renders the document in the JSON viewer");
+
+        await page.ClickCurrentAsync("#ms-query-tab-sql");
+        page.Find(".ms-query-sql").TextContent.Should().Contain("mt_doc_person").And.Contain("limit @limit");
+        page.Find(".ms-query-sql-note").TextContent.Should().Contain("@limit = 50", "the bindings are listed");
     }
 
     /// <summary>
@@ -545,7 +549,7 @@ public class QueryPageTests
         await running;
 
         service.Cancelled.Should().BeTrue("the token the service was handed is the one Esc cancels");
-        page.Find(".ms-query-editor-ok").TextContent.Should().Contain("Cancelled");
+        page.Find(".ms-query-status-text").TextContent.Should().Contain("Cancelled");
     }
 
     [Fact]
