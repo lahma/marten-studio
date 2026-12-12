@@ -412,6 +412,16 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
             await draw.ExecuteScalarAsync(Token);
         }
 
+        // Each lock session runs a statement after the draw, so it last changed state after every number of the gap was handed out
+        // and is never quiescent: the daemon moves the allocation fence on every poll while it is caught up, and a poll between the
+        // first lock and the draw would otherwise rule all three out as idle since before the fence, whatever lock they hold
+        // (REVIEW-830 F1).
+        foreach ((NpgsqlConnection connection, NpgsqlTransaction open) in new[] { (ignored, ignoredTransaction), (written, writtenTransaction), (unregistered, unregisteredTransaction) })
+        {
+            await using NpgsqlCommand touch = new("select 1", connection, open);
+            await touch.ExecuteScalarAsync(Token);
+        }
+
         await using (IDocumentSession session = host.Store.LightweightSession())
         {
             session.Events.StartStream(Guid.NewGuid(), new OrderPlaced(Guid.NewGuid(), "pinned", DateTimeOffset.UtcNow));
@@ -435,7 +445,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
 
         HighWaterSuspect writer = explained.Sessions.Should().ContainSingle(x => x.Pid == written.ProcessID).Subject;
         writer.HasTransactionId.Should().BeTrue();
-        writer.RuledOutBecause.Should().BeNull("a session that has written is never ruled out, whatever lock it holds");
+        writer.RuledOutBecause.Should().BeNull("a session that has written is never ruled out for the lock it holds");
 
         await transaction.RollbackAsync(Token);
     }
