@@ -466,12 +466,13 @@ public class PlanPageTests
         strip["Triggers"].Should().Be("1.3 ms");
         strip["Rows returned"].Should().Be("1,000");
         strip["Cache hit ratio"].Should().Be("87%");
-        strip["JIT"].Should().BeEmpty("Postgres printed no JIT, and a blank is a blank");
+        strip.Should().NotContainKey("JIT", "Postgres printed no JIT, and a statistic that was not measured is not drawn (UX3-PLAN-VIEW)");
+        page.FindAll(".ms-plan-strip-item dd").Should().NotContain(static x => x.TextContent.Trim().Length == 0, "no dash and no blank stands in for a statistic");
 
         page.FindAll(".ms-plan-node").Should().HaveCount(5);
         page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned in 12 ms; nothing ran.");
-        page.Find(".ms-plan-caption").TextContent.Should().Contain("Planned with EXPLAIN (ANALYZE, BUFFERS)");
-        page.Find(".ms-plan-summary").TextContent.Should().Contain("EXPLAIN ANALYZE").And.Contain("5 nodes");
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Planned with", StringComparison.Ordinal), "UX3-PLAN-VIEW: the bar says that nothing ran, so the plan does not say it again");
+        page.Find(".ms-plan-summary").TextContent.Should().Contain("EXPLAIN (ANALYZE, BUFFERS)").And.Contain("5 nodes");
         page.Find(".ms-plan-settings summary").TextContent.Should().Contain("2 planner settings differ");
     }
 

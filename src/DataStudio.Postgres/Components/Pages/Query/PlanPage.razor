@@ -372,6 +372,8 @@
                                   Text="@current.Text"
                                   PlanFactsValue="@current.Facts"
                                   Caption="@current.Caption"
+                                  Options="@current.Options"
+                                  BarSaysWhetherRan="@current.CaptionRepeatsBar"
                                   Label="Query plan"
                                   ExportStatement="@current.ExportStatement"
                                   WhatIf="@WhatIfFor(current)" />
@@ -502,6 +504,12 @@
     {
         /// <summary>1.0-P3A: the plan as EXPLAIN printed it in its default text format, for a pasted text plan; <see cref="Json" /> is null then.</summary>
         public string? Text { get; init; }
+
+        /// <summary>The options the plan was asked with, as the heading says them (<c>VERBOSE</c>); <see langword="null" /> for a pasted plan.</summary>
+        public string? Options { get; init; }
+
+        /// <summary>Whether the <see cref="Caption" /> says nothing the bar's status does not (a plain EXPLAIN, an Explain analyze): then it is not drawn a second time.</summary>
+        public bool CaptionRepeatsBar { get; init; }
     }
 
     /// <summary>The two plans on show in Compare, and P21's finding about them when they are the generic plan and the custom one.</summary>
@@ -955,7 +963,11 @@
         token.ThrowIfCancellationRequested();
         status = Status(asked, result, request);
 
-        return new PlanShot(json, plan, ShotLabel(request), Caption(asked, result), facts, request.Statement, request);
+        return new PlanShot(json, plan, ShotLabel(request), Caption(asked, result), facts, request.Statement, request)
+        {
+            Options = AskedOptions(result),
+            CaptionRepeatsBar = asked == PlanMode.Analyze || (asked == PlanMode.Plan && result.Placeholders == 0),
+        };
     }
 
     /// <summary>A plan in words: how it was asked for, and what it changed.</summary>
@@ -1225,6 +1237,11 @@
         status = null;
         return Task.CompletedTask;
     }
+
+    /// <summary>The options a plan was asked with, without the format: what the heading says (<c>VERBOSE</c>, <c>ANALYZE, BUFFERS</c>).</summary>
+    private static string AskedOptions(PlanRunResult result) =>
+        result.Options.Replace(", format json", string.Empty, StringComparison.Ordinal).Replace("format json", string.Empty, StringComparison.Ordinal)
+            .Trim().Trim(',').Trim().ToUpperInvariant();
 
     private string Caption(PlanMode asked, PlanRunResult result)
     {

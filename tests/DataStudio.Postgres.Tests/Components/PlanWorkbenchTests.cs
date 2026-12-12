@@ -406,4 +406,66 @@ public class PlanWorkbenchTests
         page.Find("#ms-plan-sql").GetAttribute("value").Should().Be("select 33", "the chord only takes the live text");
         page.FindAll(".ms-query-save, #ms-query-save-name").Should().BeEmpty("the page has no Save");
     }
+
+    // ---- UX3-PLAN-VIEW: the bar says whether the statement ran, once --------------------------------------------------------
+
+    [Fact]
+    public async Task A_plain_EXPLAIN_is_said_to_have_run_nothing_by_the_bar_alone_and_the_heading_holds_its_options()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned in 12 ms; nothing ran.");
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Nothing ran", StringComparison.Ordinal), "the bar says it, once");
+        page.Find(".ms-plan-summary .ms-plan-summary-item").TextContent.Should().Be("EXPLAIN (ANALYZE, BUFFERS)");
+    }
+
+    [Fact]
+    public async Task Explain_analyze_is_said_to_have_run_and_rolled_back_by_the_bar_alone()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Ran under EXPLAIN ANALYZE in 12 ms, and rolled back.");
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Ran under", StringComparison.Ordinal), "the bar says it, once");
+    }
+
+    [Fact]
+    public async Task A_generic_plan_keeps_its_caption_because_it_says_more_than_the_bar_does()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.Find("#ms-plan-sql").Change("select * from t where id = $1");
+        page.FindAll("input[name=ms-plan-mode]")[2].Change(true);
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned generically in 12 ms; nothing ran.");
+        page.FindAll(".ms-plan-caption").Should().Contain(static x => x.TextContent.Contains("force_generic_plan", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_pasted_plans_caption_is_drawn_as_it_was()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(runSql: false);
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find(".ms-plan-caption").TextContent.Should().Be(PlanPage.PastedCaption);
+    }
 }

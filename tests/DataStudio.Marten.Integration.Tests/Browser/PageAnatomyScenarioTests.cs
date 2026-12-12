@@ -658,6 +658,66 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>
+    /// UX3-PLAN-VIEW: a plain EXPLAIN of a two-node plan leads with the plan. The first node is within 120 px under the bar and within 530 px of the
+    /// top of the document (it was about 260 px under the bar: a heading, a card of ten statistics of which nine were dashes, a sentence the bar
+    /// says, the controls and a standing sentence); and in the console's Plan tab the first node is on the first screen.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_plan_view_leads_with_the_plan_on_the_plan_page_and_in_the_consoles_plan_tab()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-plan-view", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            const string twoNodes = "select id from studio_sample.mt_doc_customer limit 5";
+
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/plan?sql=" + Uri.EscapeDataString(twoNodes)));
+            await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.EvaluateAsync("() => window.localStorage.removeItem('ms_open')");
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.Locator(".ms-query-run").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('.ms-plan-workbench .ms-plan-tree .ms-plan-node').length === 2", null, Wait);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const bar = document.querySelector('.ms-plan-workbench .ms-workbench-bar').getBoundingClientRect();
+                    const node = document.querySelector('.ms-plan-workbench .ms-plan-tree .ms-plan-node').getBoundingClientRect();
+                    return {
+                        gap: node.top - bar.bottom,
+                        documentTop: node.top + window.scrollY,
+                        facts: document.querySelectorAll('.ms-plan-strip-item').length,
+                        dashes: [...document.querySelectorAll('.ms-plan-strip-item dd')].filter(d => d.textContent.trim() === '').length,
+                        caption: [...document.querySelectorAll('.ms-plan-caption')].filter(c => /Nothing ran/.test(c.textContent)).length,
+                    };
+                }
+                """);
+            double gap = m.GetProperty("gap").GetDouble();
+            double documentTop = m.GetProperty("documentTop").GetDouble();
+            Record($"plan view: first node {gap:0.#} px under the bar and {documentTop:0.#} px from the top of the document (was about 260 under the bar), {m.GetProperty("facts").GetInt32()} fact(s)");
+
+            gap.Should().BeLessThanOrEqualTo(120, "the plan view leads with the plan");
+            documentTop.Should().BeLessThanOrEqualTo(530);
+            m.GetProperty("facts").GetInt32().Should().Be(1, "a plain EXPLAIN measured its estimated cost and nothing else");
+            m.GetProperty("dashes").GetInt32().Should().Be(0);
+            m.GetProperty("caption").GetInt32().Should().Be(0, "the bar says that nothing ran");
+            (await page.Locator(".ms-workbench-status .ms-query-status-text").InnerTextAsync()).Should().MatchRegex(@"^Planned in [\d.]+ ms; nothing ran\.$");
+
+            // The console's Plan tab: the first node is on the first screen.
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=sql&sql=" + Uri.EscapeDataString(twoNodes)));
+            await page.Locator("#ms-query-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-query-explain").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('.ms-query-result-panel .ms-plan-tree .ms-plan-node').length === 2", null, Wait);
+            double nodeBottom = await page.EvaluateAsync<double>("() => document.querySelector('.ms-query-result-panel .ms-plan-tree .ms-plan-node').getBoundingClientRect().bottom");
+            double innerHeight = await page.EvaluateAsync<double>("() => window.innerHeight");
+            Record($"console plan tab: first node bottom {nodeBottom:0.#} px of {innerHeight:0.#}");
+            nodeBottom.Should().BeLessThanOrEqualTo(innerHeight, "the first node is on the first screen");
+
+            studio.AssertClean("the plan view on the Plan page and in the console's Plan tab");
+        });
+    }
+
     [BrowserFact]
     public async Task The_results_distance_from_the_top_is_the_measured_one_at_rest_and_after_switching_modes_and_does_not_flicker()
     {
