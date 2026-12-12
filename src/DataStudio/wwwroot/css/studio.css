@@ -18844,15 +18844,17 @@ dialog.ms-modal::backdrop {
 
 /* FactLine and Fact: numbers that link nowhere, on one line that wraps between facts and never inside one. The dot between facts is drawn before
    every fact, out of the flow and centred in the line's column gap, so a fact at the start of a row has its dot outside the line's padding box,
-   where `overflow: hidden` clips it: a wrapped row never starts with a bullet. The padding and the negative margin leave room for a focus ring. The
-   dot's alternative text is empty, so nobody hears it, and the gap alone keeps the facts apart in a browser without that syntax. */
+   where `overflow: hidden` clips it: a wrapped row never starts with a bullet. The padding and the negative margin leave room for a focus ring, and
+   that room is one custom property, so a wider ring changes one value. The dot's alternative text is empty, so nobody hears it, and the gap alone
+   keeps the facts apart in a browser without that syntax. */
 .ms-fact-line {
+    --ms-fact-ring-room: 4px;
     display: flex;
     flex-flow: row wrap;
     align-items: baseline;
     gap: var(--ms-space-xs) var(--ms-space-md);
-    margin: -4px;
-    padding: 4px;
+    margin: calc(var(--ms-fact-ring-room) * -1);
+    padding: var(--ms-fact-ring-room);
     overflow: hidden;
     list-style: none;
     font-size: var(--ms-font-size-sm);
