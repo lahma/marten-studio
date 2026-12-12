@@ -13151,8 +13151,8 @@ a.ms-schema-health-mark:focus-visible {
     min-width: 0;
 }
 
-/* The summary strip: one definition list, its items wrapping into as many columns as fit. A blank value shows a dash the
-   stylesheet puts there - the text is empty, so a screen reader reads a blank and never a zero. */
+/* The summary strip: one definition list, its items wrapping into as many columns as fit. A statistic that was not measured is not drawn
+   (UX3-PLAN-VIEW), so no item is blank and no dash stands for one. */
 
 .ms-plan-strip-wrap {
     display: flex;
@@ -13185,12 +13185,6 @@ a.ms-schema-health-mark:focus-visible {
     margin: 0;
     font-weight: var(--ms-font-weight-semibold);
     overflow-wrap: anywhere;
-}
-
-.ms-plan-strip-item dd:empty::before {
-    content: "\2013";
-    color: var(--ms-color-text-secondary);
-    font-weight: var(--ms-font-weight-normal);
 }
 
 .ms-plan-settings summary {
@@ -18840,12 +18834,13 @@ dialog.ms-modal::backdrop {
     padding: 0;
 }
 
+/* The label, the box, its unit and its hint stay together when the row wraps; the timeout stands after the options and is not pushed to the far edge,
+   where it would be alone on its line. */
 .ms-plan-workbench .ms-plan-timeout {
-    margin-left: auto;
     flex-wrap: nowrap;
 }
 
-/* "Timeout [30] s": a short label, and a box that holds up to six digits. */
+/* "Timeout [30] s": a short label and a box that shows about four digits (it takes six, and scrolls the rest): whole seconds, up to hours. */
 .ms-plan-workbench .ms-plan-timeout-input {
     width: 6ch;
 }

@@ -1319,8 +1319,19 @@
                 }
             };
 
+            // Exactly one call per refusal: the flag is set when the edit is reported and re-armed when the server has taken the mark away.
+            let reported = false;
+
+            const observer = new MutationObserver(function () {
+                if (textarea.getAttribute("aria-invalid") !== "true") {
+                    reported = false;
+                }
+            });
+            observer.observe(textarea, { attributes: true, attributeFilter: ["aria-invalid"] });
+
             const onInput = function () {
-                if (textarea.getAttribute("aria-invalid") === "true") {
+                if (textarea.getAttribute("aria-invalid") === "true" && !reported) {
+                    reported = true;
                     call("Edited");
                 }
             };
@@ -1328,7 +1339,7 @@
             textarea.addEventListener("keydown", onKeyDown);
             textarea.addEventListener("input", onInput);
             textarea.dataset.msPasteEnhanced = "true";
-            textarea.msPasteHandlers = { keydown: onKeyDown, input: onInput };
+            textarea.msPasteHandlers = { keydown: onKeyDown, input: onInput, observer: observer };
             return true;
         },
 
@@ -1339,6 +1350,7 @@
 
             textarea.removeEventListener("keydown", textarea.msPasteHandlers.keydown);
             textarea.removeEventListener("input", textarea.msPasteHandlers.input);
+            textarea.msPasteHandlers.observer.disconnect();
             delete textarea.msPasteHandlers;
             delete textarea.dataset.msPasteEnhanced;
             return true;
