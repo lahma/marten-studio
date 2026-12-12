@@ -56,6 +56,9 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         await studio.Page.Locator("#ms-query-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
         await studio.Page.Locator(".ms-query-run").First.ClickAsync();
         await studio.Page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-grid tbody tr').length === 25", null, Wait);
+
+        // The rows can be counted between Blazor's batch and the script's pass: whatever measures next waits for the regions to be measured.
+        await studio.Page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
     }
 
     [BrowserFact]
@@ -147,6 +150,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.Page.Locator("#ms-query-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").First.ClickAsync();
             await studio.Page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr').length >= 12", null, Wait);
+            await studio.Page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
 
             MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = "#ms-query-where", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-marten-rows tbody tr" });
             Record($"where: gap between editor and grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, editor bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
@@ -182,6 +186,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").First.ClickAsync();
             await studio.Page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-linq-rows tbody tr').length === 25", null, Wait);
+            await studio.Page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
 
             // The input's last control is the members fold's summary, under the Order by box.
             MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = ".ms-query-linq-reference", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-linq-rows tbody tr" });
@@ -795,6 +800,42 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>The same for a page with one scroll region of either kind: both properties are on it and say what the page says now.</summary>
+    private const string RegionsMeasured =
+        """
+        () => {
+            const regions = [...document.querySelectorAll('.ms-workbench-result > .ms-table-scroll, .ms-workbench-result .ms-workbench-scroll')];
+            const content = document.querySelector('.ms-content').getBoundingClientRect();
+            return regions.length > 0 && regions.every(region => {
+                const box = region.getBoundingClientRect();
+                return parseFloat(region.style.getPropertyValue('--ms-workbench-top')) === Math.ceil(box.top + window.scrollY)
+                    && parseFloat(region.style.getPropertyValue('--ms-workbench-below')) === Math.ceil(content.bottom - box.bottom);
+            });
+        }
+        """;
+
+    /// <summary>
+    /// Two regions in one workbench, measured the way the script measures them: from the last to the first, the heights of the regions after one
+    /// taken out of what follows it.
+    /// </summary>
+    private const string TwoRegionsSettled =
+        """
+        () => {
+            const regions = [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')];
+            const content = document.querySelector('.ms-content').getBoundingClientRect();
+            let later = 0;
+            for (let i = regions.length - 1; i >= 0; i--) {
+                const box = regions[i].getBoundingClientRect();
+                if (parseFloat(regions[i].style.getPropertyValue('--ms-workbench-top')) !== Math.ceil(box.top + window.scrollY)
+                    || parseFloat(regions[i].style.getPropertyValue('--ms-workbench-below')) !== Math.ceil(content.bottom - box.bottom - later)) {
+                    return false;
+                }
+                later += box.height;
+            }
+            return regions.length === 2;
+        }
+        """;
+
     private const string RegionBottom = "() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().bottom";
 
     [BrowserFact]
@@ -846,33 +887,45 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>
+    /// Two frames of quiet, so that no pass has run in the frame the next lines run in; then the change, one microtask, and what the measure says.
+    /// The scripts' pass runs in the observer's microtask, so what a frame-only schedule would leave empty is already there.
+    /// </summary>
+    private const string QuietFrames = "await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));";
+
     [BrowserFact]
-    public async Task A_block_inserted_before_the_region_moves_its_top_in_one_pass()
+    public async Task A_block_inserted_before_the_region_has_its_top_measured_before_the_next_frame()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-sibling-above", fixture.Root, "admin", async studio =>
         {
             IPage page = studio.Page;
             await OpenConsoleAndRunAsync(studio);
             await page.WaitForFunctionAsync(RegionSettled, null, Wait);
-            double top = await page.EvaluateAsync<double>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().top + window.scrollY");
 
             // A new sibling in front of the region, not an existing one resizing: the region's own box did not change, the node added did.
-            await page.EvaluateAsync(
+            // One microtask after the insertion, in the same task: no frame has run, so a measure that waited for one would show the old top.
+            JsonElement now = await page.EvaluateAsync<JsonElement>(
+                "async () => {" + QuietFrames +
                 """
-                () => {
+                    const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    const before = region.getBoundingClientRect().top + window.scrollY;
                     const block = document.createElement('div');
                     block.id = 'ms-probe-sibling';
                     block.style.height = '40px';
-                    document.querySelector('.ms-workbench-result .ms-workbench-scroll').before(block);
+                    region.before(block);
+                    await Promise.resolve();
+                    return {
+                        before,
+                        top: region.getBoundingClientRect().top + window.scrollY,
+                        written: region.style.getPropertyValue('--ms-workbench-top'),
+                    };
                 }
                 """);
+            double moved = now.GetProperty("top").GetDouble();
+            moved.Should().BeGreaterThanOrEqualTo(now.GetProperty("before").GetDouble() + 39, "the block stands above the region");
+            now.GetProperty("written").GetString().Should().Be(Math.Ceiling(moved) + "px", "the top was measured in the microtask of the insertion, before any frame");
+
             await page.WaitForFunctionAsync(RegionSettled, null, Wait);
-
-            double moved = await page.EvaluateAsync<double>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().top + window.scrollY");
-            moved.Should().BeGreaterThanOrEqualTo(top + 39, "the block stands above the region");
-            (await page.EvaluateAsync<string>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').style.getPropertyValue('--ms-workbench-top')"))
-                .Should().Be(Math.Ceiling(moved) + "px");
-
             await page.EvaluateAsync("() => document.getElementById('ms-probe-sibling').remove()");
             await page.WaitForFunctionAsync(RegionSettled, null, Wait);
 
@@ -881,7 +934,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
-    public async Task A_region_the_renderer_re_creates_gets_both_measures()
+    public async Task A_region_the_renderer_re_creates_gets_both_measures_before_the_next_frame()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-region-recreated", fixture.Root, "admin", async studio =>
         {
@@ -889,20 +942,130 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await OpenConsoleAndRunAsync(studio);
             await page.WaitForFunctionAsync(RegionSettled, null, Wait);
 
-            // A new element, as a renderer that draws the region again would leave it: no style of its own.
-            await page.EvaluateAsync(
+            // A new element, as a renderer that draws the region again would leave it: no style of its own. One microtask later, in the same task,
+            // both properties are on it and say what the layout says.
+            JsonElement now = await page.EvaluateAsync<JsonElement>(
+                "async () => {" + QuietFrames +
                 """
-                () => {
                     const old = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
                     const fresh = old.cloneNode(true);
                     fresh.removeAttribute('style');
                     old.replaceWith(fresh);
+                    await Promise.resolve();
+                    const box = fresh.getBoundingClientRect();
+                    const content = document.querySelector('.ms-content').getBoundingClientRect();
+                    return {
+                        isNew: fresh !== old && document.querySelector('.ms-workbench-result .ms-workbench-scroll') === fresh,
+                        top: fresh.style.getPropertyValue('--ms-workbench-top'),
+                        below: fresh.style.getPropertyValue('--ms-workbench-below'),
+                        measuredTop: Math.ceil(box.top + window.scrollY),
+                        measuredBelow: Math.ceil(content.bottom - box.bottom),
+                    };
                 }
                 """);
+            now.GetProperty("isNew").GetBoolean().Should().BeTrue();
+            now.GetProperty("top").GetString().Should().Be(now.GetProperty("measuredTop").GetInt32() + "px", "the new element has its top before any frame");
+            now.GetProperty("below").GetString().Should().Be(now.GetProperty("measuredBelow").GetInt32() + "px", "and its room below");
+
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            studio.AssertClean("a region drawn again");
+        });
+    }
+
+    [BrowserFact]
+    public async Task Two_overflowing_regions_in_one_workbench_settle_and_stop_writing()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-two-regions", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
             await page.WaitForFunctionAsync(RegionSettled, null, Wait);
 
-            // RegionSettled reads the element now in the document, which has no style of its own until a pass wrote both properties on it.
-            studio.AssertClean("a region drawn again");
+            // A second region after the first, with the same 25 rows in it, so that both overflow; no style of its own. Heights, frame by frame, from
+            // the insertion: each pass used to hand the other region the height it had just given up.
+            string sequence = await page.EvaluateAsync<string>(
+                """
+                () => new Promise(resolve => {
+                    const first = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    const second = first.cloneNode(true);
+                    second.removeAttribute('style');
+                    second.id = 'ms-probe-second-region';
+                    first.after(second);
+                    const heights = [];
+                    let frames = 0;
+                    const tick = () => {
+                        heights.push(Math.round(first.getBoundingClientRect().height) + '/' + Math.round(second.getBoundingClientRect().height));
+                        if (++frames >= 14) { resolve(heights.join(' ')); } else { requestAnimationFrame(tick); }
+                    };
+                    tick();
+                })
+                """);
+            Record("two overflowing regions, heights of the first/second frame by frame after the second is drawn: " + sequence);
+
+            await page.WaitForFunctionAsync(TwoRegionsSettled, null, Wait);
+
+            int writes = await page.EvaluateAsync<int>(
+                """
+                () => new Promise(resolve => {
+                    let writes = 0;
+                    const watcher = new MutationObserver(records => { writes += records.length; });
+                    for (const region of document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')) {
+                        watcher.observe(region, { attributes: true, attributeFilter: ['style'] });
+                    }
+                    let frames = 0;
+                    const tick = () => { if (++frames >= 60) { watcher.disconnect(); resolve(writes); } else { requestAnimationFrame(tick); } };
+                    requestAnimationFrame(tick);
+                })
+                """);
+            writes.Should().Be(0, "two regions that overflow settle: neither property is written on either region over sixty frames");
+
+            double[] heights = await page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')].map(r => r.getBoundingClientRect().height)");
+            Record($"two overflowing regions, settled heights {heights[0]:0.#} / {heights[1]:0.#} px");
+            heights[1].Should().BeGreaterThanOrEqualTo(255, "a later region keeps its 16rem floor");
+
+            studio.AssertClean("two scroll regions in one workbench");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_short_result_leaves_the_content_above_the_window_bottom_and_the_room_below_is_what_follows_the_region()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-short-result", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=sql&sql=" + Uri.EscapeDataString(Statement + " limit 3")));
+            await page.Locator("#ms-query-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-query-run").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-grid tbody tr').length === 3", null, Wait);
+            await page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
+
+            // The distance below the region is measured to the content's own bottom edge. That is right only while .ms-content is as tall as its
+            // content (the main column is auto-placed in the auto row and the empty 1fr row takes the slack); a stretched content would put the
+            // slack into the distance, and a region that shrank would then never grow back.
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    const content = document.querySelector('.ms-content');
+                    const box = region.getBoundingClientRect();
+                    const end = content.lastElementChild.getBoundingClientRect().bottom + parseFloat(getComputedStyle(content).paddingBottom);
+                    return {
+                        contentBottom: content.getBoundingClientRect().bottom,
+                        innerHeight: window.innerHeight,
+                        documentHeight: document.documentElement.scrollHeight,
+                        below: parseFloat(region.style.getPropertyValue('--ms-workbench-below')),
+                        following: end - box.bottom,
+                        scrolls: region.scrollHeight > region.clientHeight,
+                    };
+                }
+                """);
+            Record($"short result: content bottom {m.GetProperty("contentBottom").GetDouble():0.#} of {m.GetProperty("innerHeight").GetDouble():0.#} px, room below {m.GetProperty("below").GetDouble():0.#}, what follows {m.GetProperty("following").GetDouble():0.#}");
+
+            m.GetProperty("scrolls").GetBoolean().Should().BeFalse("a few rows fit: the page is shorter than the window");
+            m.GetProperty("contentBottom").GetDouble().Should().BeLessThan(m.GetProperty("innerHeight").GetDouble() - 1, "the content is not stretched to the window");
+            m.GetProperty("below").GetDouble().Should().BeInRange(m.GetProperty("following").GetDouble() - 1, m.GetProperty("following").GetDouble() + 1, "the room below is what follows the region and the content's bottom padding");
+
+            studio.AssertClean("a short result");
         });
     }
 }
