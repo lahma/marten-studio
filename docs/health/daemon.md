@@ -61,7 +61,8 @@ so a stall that has lasted all morning is not left for two more sweeps.
 **Explain**, on the projections screen and only when asked, puts Marten's own `GapLivenessProbe` questions to
 the database: transactions in this database open since before the pin (and which of them hold a
 `RowExclusiveLock` on `mt_events` or have written), the ones Marten rules out (idle in transaction since before
-the allocation fence; the daemon's own leadership-lock sessions), how many write transactions of other roles it
+the allocation fence; the daemon's own leadership-lock sessions; and, from Marten 10, a session holding an advisory lock the
+application registered with `IgnoreAdvisoryLockHoldersForGapDetection`, such as Wolverine's, that has written nothing), how many write transactions of other roles it
 cannot see the start of, and `pg_prepared_xacts` - the one reserver no session view can show. 9.47 (#5605) scoped
 the write-transaction question to the current database; the Explain asks it that way at every version. Counts and
 ages are shown to anybody who can see the finding; the sessions themselves (pid, role, application, client

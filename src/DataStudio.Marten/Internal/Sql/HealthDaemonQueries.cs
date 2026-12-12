@@ -450,6 +450,11 @@ internal static class HealthDaemonQueries
     /// </summary>
     /// <param name="eventSchema">The event store's schema, for the <c>mt_events</c> lineage the write-lock test names.</param>
     /// <param name="lockKeys">The daemon's lock ids, as for <see cref="DaemonLocks" />: a session holding one is the daemon's own.</param>
+    /// <param name="ignoredLockKeys">
+    /// The advisory lock keys the application registered with <c>Projections.IgnoreAdvisoryLockHoldersForGapDetection</c>
+    /// (<c>DaemonCheckConfiguration.IgnoredGapLockKeysOf</c>), without the daemon's own: a session holding one is ruled out
+    /// as Marten rules it out.
+    /// </param>
     /// <param name="pinnedSince">When the mark was first seen pinned (the stuck-gap row's <c>last_updated</c>).</param>
     /// <param name="allocationFence">
     /// The persisted allocation fence's time, when its sequence is at or below the mark - every number in the gap was
@@ -461,8 +466,10 @@ internal static class HealthDaemonQueries
     /// have drawn its numbers and not committed yet; one holding <c>RowExclusiveLock</c> on <c>mt_events</c> (or a
     /// partition) is mid-append; one with a transaction id is writing. Two kinds are ruled out, as Marten rules them
     /// out: a session idle in transaction since before the fence (it has run nothing since the gap's numbers were
-    /// handed out) and a session holding the daemon's own leadership lock that has written nothing (#5125). The
-    /// pinned time is the durable first sighting, which is no later than the in-memory one Marten's probe uses -
+    /// handed out), a session holding the daemon's own leadership lock that has written nothing (#5125), and a session
+    /// holding an advisory lock the application registered as ignored for gap detection that has written nothing
+    /// (#5791, read at <c>V10.0.0</c>: <c>HighWaterDetector.daemonAdvisoryLockIds</c> and <c>GapLivenessProbe</c> match
+    /// both with one key list; here they are two, so the reason can say which). The pinned time is the durable first sighting, which is no later than the in-memory one Marten's probe uses -
     /// a reserver of this gap began before either.
     /// </para>
     /// <para>
@@ -470,7 +477,8 @@ internal static class HealthDaemonQueries
     /// <c>state</c>, <c>state_change</c>, <c>wait_event_type</c>, <c>wait_event</c>, <c>query</c> (the first
     /// <see cref="ExplainedQueryLength" /> characters), <c>has_xid</c>, <c>holds_events_write_lock</c>,
     /// <c>ruled_out_quiescent</c>, <c>ruled_out_daemon_lock</c>, <c>query_truncated</c> (whether the read cut the
-    /// statement, so a half-cut name can be dropped before it is masked). A session of another role is invisible here
+    /// statement, so a half-cut name can be dropped before it is masked), <c>ruled_out_ignored_lock</c> (appended last,
+    /// so no earlier ordinal moves). A session of another role is invisible here
     /// without <c>pg_read_all_stats</c>, because its <c>xact_start</c> is null: <see cref="ExplainHiddenWriters" />
     /// counts what this cannot see.
     /// </para>
@@ -478,11 +486,13 @@ internal static class HealthDaemonQueries
     public static HealthQuery ExplainSessions(
         string eventSchema,
         IReadOnlyCollection<long> lockKeys,
+        IReadOnlyCollection<long> ignoredLockKeys,
         DateTimeOffset pinnedSince,
         DateTimeOffset? allocationFence)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
         ArgumentNullException.ThrowIfNull(lockKeys);
+        ArgumentNullException.ThrowIfNull(ignoredLockKeys);
 
         string sql =
             """
@@ -502,6 +512,18 @@ internal static class HealthDaemonQueries
                  and l.pid <> pg_catalog.pg_backend_pid()
                  and l.objsubid = 1
                  and ((l.classid::bigint << 32) | l.objid::bigint) = any(@lock_keys)
+                 and l.database = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
+                 and a.backend_xid is null
+            ),
+            ignored_gap_locks as (
+              select a.pid
+                from pg_catalog.pg_locks l
+                join pg_catalog.pg_stat_activity a on a.pid = l.pid
+               where l.locktype = 'advisory'
+                 and l.granted
+                 and l.pid <> pg_catalog.pg_backend_pid()
+                 and l.objsubid = 1
+                 and ((l.classid::bigint << 32) | l.objid::bigint) = any(@ignored_lock_keys)
                  and l.database = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
                  and a.backend_xid is null
             ),
@@ -530,7 +552,8 @@ internal static class HealthDaemonQueries
                          and l.relation in (select e.oid from events_lineage e)) as holds_events_write_lock,
               a.pid in (select q.pid from quiescent q) as ruled_out_quiescent,
               a.pid in (select o.pid from own_daemon_locks o) as ruled_out_daemon_lock,
-              coalesce(pg_catalog.length(a.query) > @query_length, false) as query_truncated
+              coalesce(pg_catalog.length(a.query) > @query_length, false) as query_truncated,
+              a.pid in (select i.pid from ignored_gap_locks i) as ruled_out_ignored_lock
             from pg_catalog.pg_stat_activity a
             where a.datname = pg_catalog.current_database()
               and a.pid <> pg_catalog.pg_backend_pid()
@@ -545,6 +568,7 @@ internal static class HealthDaemonQueries
         [
             Text("schema", eventSchema),
             new NpgsqlParameter("lock_keys", NpgsqlDbType.Array | NpgsqlDbType.Bigint) { Value = lockKeys.ToArray() },
+            new NpgsqlParameter("ignored_lock_keys", NpgsqlDbType.Array | NpgsqlDbType.Bigint) { Value = ignoredLockKeys.ToArray() },
             new NpgsqlParameter("pinned_since", NpgsqlDbType.TimestampTz) { Value = pinnedSince.ToUniversalTime() },
             // No fence: nothing is quiescent - exactly Marten's unfenced behaviour.
             new NpgsqlParameter("fence", NpgsqlDbType.TimestampTz) { Value = (allocationFence ?? DateTimeOffset.MinValue).ToUniversalTime() },
