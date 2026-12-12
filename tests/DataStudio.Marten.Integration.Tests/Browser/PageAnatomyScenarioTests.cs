@@ -1468,4 +1468,45 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private const int WhereFirstScreen = 9;
 
     private const int LinqFirstScreen = 9;
+
+    /// <summary>
+    /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, and a drag over the preview that selects text does not. The events of one circuit run
+    /// in order, so the drag is proved not to have opened the row by the preview still being there for the click that follows it.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_click_on_a_collapsed_rows_preview_opens_it_and_a_drag_that_selects_text_does_not()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-row-click", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=marten&type=customer"));
+            await page.Locator("#ms-query-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-query-run").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr').length >= 12", null, Wait);
+            await page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
+
+            ILocator row = page.Locator("table.ms-query-marten-rows tbody tr").First;
+            ILocator peek = row.Locator(".ms-json-peek");
+            (await peek.EvaluateAsync<string>("e => getComputedStyle(e.closest('.ms-json-summary')).cursor")).Should().Be("pointer");
+
+            LocatorBoundingBoxResult? box = await peek.BoundingBoxAsync();
+            box.Should().NotBeNull();
+            await page.Mouse.MoveAsync(box!.X + 20, box.Y + box.Height / 2);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(box.X + 220, box.Y + box.Height / 2);
+            await page.Mouse.UpAsync();
+            (await page.EvaluateAsync<string>("() => window.getSelection().toString()")).Should().NotBeEmpty("the drag selected text");
+
+            // A click that selects nothing opens the row; it can only find the preview if the drag did not.
+            await peek.ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 }, Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => document.querySelector('table.ms-query-marten-rows tbody tr .ms-json-row[aria-expanded=true], table.ms-query-marten-rows tbody tr [role=treeitem][aria-expanded=true]') !== null", null, Wait);
+            ILocator root = row.Locator("[role=treeitem]").First;
+            (await root.GetAttributeAsync("aria-expanded")).Should().Be("true");
+            (await root.Locator(".ms-json-peek").CountAsync()).Should().Be(0, "the open root draws its brace, not its preview");
+            (await row.Locator("[role=treeitem]").CountAsync()).Should().BeGreaterThan(1);
+
+            studio.AssertClean("opening a collapsed row by a click");
+        });
+    }
 }

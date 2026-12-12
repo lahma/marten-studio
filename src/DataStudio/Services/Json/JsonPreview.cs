@@ -20,8 +20,8 @@ internal static class JsonPreview
     /// <summary>Once this many characters are built, no further member is read and the preview ends with <c>, … }</c>.</summary>
     public const int Budget = 160;
 
-    /// <summary>A string is cut at this many characters, with a <c>…</c>.</summary>
-    public const int StringLimit = 32;
+    /// <summary>A string or a number is cut at this many characters, with a <c>…</c>: the length of a GUID, so an id is whole.</summary>
+    public const int StringLimit = 36;
 
     /// <summary>A key is cut at this many characters, with a <c>…</c>, so that one huge member name cannot spend the budget in a single read.</summary>
     public const int KeyLimit = 48;
@@ -30,7 +30,14 @@ internal static class JsonPreview
     public static string? Build(JsonModel model, int nodeId) => Build(model, nodeId, out _);
 
     /// <summary>The preview of the container <paramref name="nodeId" />, and how many of its children it read to build it.</summary>
-    public static string? Build(JsonModel model, int nodeId, out int childrenRead)
+    /// <param name="model">The model the viewer holds.</param>
+    /// <param name="nodeId">The container.</param>
+    /// <param name="childrenRead">How many children were looked at, printed or left out.</param>
+    /// <param name="omit">
+    /// A member that this names is not printed and does not count against the budget (the viewer passes it for the root only). The count a
+    /// row shows beside the preview is the container's own and still counts every member.
+    /// </param>
+    public static string? Build(JsonModel model, int nodeId, out int childrenRead, Func<JsonViewNode, bool>? omit = null)
     {
         childrenRead = 0;
         if (!model.HasNodes || nodeId < 0 || nodeId >= model.Nodes.Length)
@@ -52,13 +59,19 @@ internal static class JsonPreview
 
         var text = new StringBuilder(Budget + 64);
         text.Append(isArray ? "[ " : "{ ");
+        var printed = 0;
 
         for (var i = 0; i < node.ChildCount; i++)
         {
             var child = model.Nodes[node.ChildStart + i];
             childrenRead++;
 
-            if (i > 0)
+            if (omit is not null && omit(child))
+            {
+                continue;
+            }
+
+            if (printed++ > 0)
             {
                 text.Append(", ");
             }
@@ -70,15 +83,35 @@ internal static class JsonPreview
 
             AppendValue(text, child);
 
-            if (text.Length >= Budget && i < node.ChildCount - 1)
+            if (text.Length >= Budget && AnyLeft(model, node, i + 1, omit))
             {
                 text.Append(isArray ? ", … ]" : ", … }");
                 return text.ToString();
             }
         }
 
+        if (printed == 0)
+        {
+            // Every member was left out: say that there is something, as a collapsed container always did.
+            return isArray ? "[…]" : "{…}";
+        }
+
         text.Append(isArray ? " ]" : " }");
         return text.ToString();
+    }
+
+    /// <summary>Whether a member from <paramref name="from" /> on would be printed: the first one that is not left out ends the look.</summary>
+    private static bool AnyLeft(JsonModel model, JsonViewNode node, int from, Func<JsonViewNode, bool>? omit)
+    {
+        for (var j = from; j < node.ChildCount; j++)
+        {
+            if (omit is null || !omit(model.Nodes[node.ChildStart + j]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void AppendValue(StringBuilder text, JsonViewNode child)

@@ -2,6 +2,7 @@
 @using System.Text.Json
 @using DataStudio.Components.Json
 @using DataStudio.Services.Json
+@inject IJSRuntime JsRuntime
 @*
     One row of the flat model. Everything it needs arrives as a plain parameter - no model type crosses
     this boundary, which is what keeps the whole JSON service layer internal while the component itself
@@ -47,7 +48,7 @@
             @onclick:stopPropagation="true">
         @if (Label is null)
         {
-            <span class="ms-json-root">$</span>
+            <span class="ms-json-root ms-json-root-gap">$</span>
         }
         else if (IsIndex)
         {
@@ -73,7 +74,7 @@
             }
             else if (IsArray && NumberPreview is { Length: > 0 } numbers)
             {
-                <span class="ms-json-summary ms-json-numbers" title="An array of numbers only - an embedding, perhaps - drawn collapsed. Expand it, or copy it from the key's menu.">
+                <span class="ms-json-summary ms-json-numbers ms-json-summary-click" @onclick="OpenFromSummaryAsync" title="An array of numbers only - an embedding, perhaps - drawn collapsed. Expand it, or copy it from the key's menu.">
                     <span class="ms-json-brace ms-json-numbers-preview">@numbers</span>
                     <span class="ms-json-count">@ChildCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) numbers</span>
                 </span>
@@ -84,7 +85,7 @@
             }
             else
             {
-                <span class="@SummaryClass">
+                <span class="@SummaryClass" @onclick="OpenFromSummaryAsync">
                     @if (Peeking)
                     {
                         @* aria-hidden: a screen reader hears the key, the count and aria-expanded, not a hundred and sixty characters of punctuation. *@
@@ -277,7 +278,8 @@
 
     private string ValueClass => Peeking ? "ms-json-value ms-json-value-peek" : "ms-json-value";
 
-    private string SummaryClass => Peeking ? "ms-json-summary ms-json-summary-peek" : "ms-json-summary";
+    private string SummaryClass =>
+        (Peeking ? "ms-json-summary ms-json-summary-peek" : "ms-json-summary") + (ChildCount > 0 ? " ms-json-summary-click" : string.Empty);
 
     private string CountClass => Peeking ? "ms-json-count ms-json-count-peek" : "ms-json-count";
 
@@ -362,6 +364,32 @@
     private Task ToggleAsync() => OnToggle.InvokeAsync(NodeId);
 
     private Task RequestFocusAsync() => OnFocusRequested.InvokeAsync(NodeId);
+
+    /// <summary>
+    /// A click on the summary of a collapsed container - its preview and its count - opens it, as the arrow does, unless the click ended a drag that selected
+    /// text: a drag over a preview is a copy, and a click that selects nothing is a click. The row's own handler, which the click reaches next, focuses the row.
+    /// </summary>
+    private async Task OpenFromSummaryAsync()
+    {
+        if (Expanded || !IsContainer || ChildCount == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await JsRuntime.InvokeAsync<bool>("martenStudio.json.hasSelection"))
+            {
+                return;
+            }
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // No browser to ask (prerendering): there is no selection to protect.
+        }
+
+        await OnToggle.InvokeAsync(NodeId);
+    }
 
     private Task ToggleStringAsync() => OnToggleString.InvokeAsync(NodeId);
 

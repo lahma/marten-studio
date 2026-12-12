@@ -120,9 +120,9 @@ public class JsonViewPreviewTests
 
         var view = context.Render<JsonView>(p => p.Add(c => c.Json, json).Add(c => c.AutoExpandDepth, 0).Add(c => c.LongString, 40));
 
-        // A string is cut in the preview (32) and in the tree (the long-string limit); neither holds the whole of it, and a nested level is not opened.
+        // A string is cut in the preview (36) and in the tree (the long-string limit); neither holds the whole of it, and a nested level is not opened.
         var preview = view.Find(".ms-json-peek").PeekText();
-        preview.Should().NotContain(longValue).And.NotContain("hidden").And.Contain(new string('v', 32) + "…");
+        preview.Should().NotContain(longValue).And.NotContain("hidden").And.Contain(new string('v', 36) + "…");
 
         Toggle(view, "$");
         TreeText(view).Should().NotContain(longValue, "the long string is cut in the tree as well");
@@ -190,6 +190,102 @@ public class JsonViewPreviewTests
         {
             row.QuerySelector(".ms-json-value-peek, .ms-json-summary-peek, .ms-json-count-peek, .ms-json-badge-peek").Should().BeNull();
         }
+    }
+
+    [Fact]
+    public void A_click_on_the_summary_of_a_collapsed_container_opens_it_and_focuses_the_row()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample).Add(c => c.AutoExpandDepth, 0));
+        view.FindAll("[role=treeitem]").Should().ContainSingle();
+
+        view.Find(".ms-json-peek").Click();
+
+        view.FindAll("[role=treeitem]").Count.Should().BeGreaterThan(1, "the root opened");
+        var root = view.FindAll("[role=treeitem]")[0];
+        root.GetAttribute("aria-expanded").Should().Be("true");
+        root.ClassList.Should().Contain("ms-json-row-focused");
+        root.GetAttribute("tabindex").Should().Be("0");
+
+        // And the count is part of the summary too.
+        view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("address")).QuerySelector(".ms-json-summary .ms-json-count")!.Click();
+        view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("address")).GetAttribute("aria-expanded").Should().Be("true");
+    }
+
+    [Fact]
+    public void A_click_that_ends_a_text_selection_does_not_open_the_row()
+    {
+        using var context = new JsonTestContext();
+        context.JSInterop.Setup<bool>("martenStudio.json.hasSelection").SetResult(true);
+        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample).Add(c => c.AutoExpandDepth, 0));
+
+        view.Find(".ms-json-peek").Click();
+
+        view.FindAll("[role=treeitem]").Should().ContainSingle("a drag that selects text is a copy, not a click");
+        view.FindAll("[role=treeitem]")[0].GetAttribute("aria-expanded").Should().Be("false");
+    }
+
+    [Fact]
+    public void A_click_on_an_expanded_containers_brace_or_on_a_scalar_does_not_toggle()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample).Add(c => c.AutoExpandDepth, 1));
+        var before = view.FindAll("[role=treeitem]").Count;
+
+        view.FindAll("[role=treeitem]")[0].QuerySelector(".ms-json-brace")!.Click();
+        view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("status")).QuerySelector(".ms-json-value")!.Click();
+
+        view.FindAll("[role=treeitem]").Count.Should().Be(before);
+        view.FindAll("[role=treeitem]")[0].GetAttribute("aria-expanded").Should().Be("true");
+    }
+
+    [Fact]
+    public void A_collapsed_container_with_children_shows_a_pointer_class_and_an_empty_one_does_not()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample).Add(c => c.AutoExpandDepth, 1));
+
+        view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("address")).QuerySelector(".ms-json-summary")!.ClassList.Should().Contain("ms-json-summary-click");
+        view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("empty")).QuerySelector(".ms-json-summary")!.ClassList.Should().NotContain("ms-json-summary-click");
+    }
+
+    [Fact]
+    public void The_root_label_has_a_gap_class_so_it_reads_dollar_space_brace()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
+
+        view.Find(".ms-json-root").ClassList.Should().Contain("ms-json-root-gap");
+    }
+
+    [Fact]
+    public void PeekOmit_leaves_a_member_out_of_the_roots_preview_and_the_count_stays_whole()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p
+            .Add(c => c.Json, Sample)
+            .Add(c => c.AutoExpandDepth, 0)
+            .Add(c => c.PeekOmit, (name, text) => text == "9f8b1a7e"));
+
+        var peek = view.Find(".ms-json-peek").PeekText();
+        peek.Should().StartWith("""{ status: "shipped", address: {…}""").And.NotContain("9f8b1a7e").And.NotContain("id:");
+        view.Find(".ms-json-count").TextContent.Trim().Should().Be("6 properties", "the count still counts every member");
+
+        // The open tree still shows it, and a nested container's preview is not filtered.
+        view.Find(".ms-json-peek").Click();
+        TreeText(view).Should().Contain("9f8b1a7e");
+    }
+
+    [Fact]
+    public void PeekOmit_decides_on_the_value_and_not_on_the_name()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p
+            .Add(c => c.Json, """{"Key":"abc","Other":"x","N":42}""")
+            .Add(c => c.AutoExpandDepth, 0)
+            .Add(c => c.PeekOmit, (name, text) => text == "42" || text == "abc"));
+
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ Other: "x" }""");
     }
 
     private static void Toggle(IRenderedComponent<JsonView> view, string label)
