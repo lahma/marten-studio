@@ -108,4 +108,41 @@ public partial class StylesheetTests
             css.Should().NotContain(selector, selector + " has no user since LINQ mode became a workbench");
         }
     }
+
+    /// <summary>
+    /// UX3-QUERY-CLEANUP: every label of the filter row (both modes) is paired with its control in one group that wraps as a unit, which
+    /// shrinks to the column, and the type select has a floor of 220px but is never wider than the column.
+    /// </summary>
+    [Fact]
+    public void Every_label_of_the_filter_row_is_paired_with_its_control_and_the_type_select_never_outgrows_the_column()
+    {
+        string section = Ux3LinqSection();
+
+        Declaration(".ms-query-filter-group", "display", section).Should().Be("flex");
+        Declaration(".ms-query-filter-group", "flex-flow", section).Should().Be("row nowrap", "the label stays on the line of its control");
+        Declaration(".ms-query-filter-group", "min-width", section).Should().Be("0");
+        Declaration(".ms-query-filter-group", "max-width", section).Should().Be("100%");
+        Declaration(".ms-query-filter-group > .ms-form-label", "flex", section).Should().Be("none");
+        Declaration(".ms-query-filter-group > .ms-select", "min-width", section).Should().Be("0", "the select shrinks to what is left of the group");
+        Declaration(".ms-query-type", "min-width", section).Should().Be("min(220px, 100%)");
+        Declaration(".ms-query-type", "max-width", section).Should().Be("100%");
+    }
+
+    [Theory]
+    [InlineData("src/DataStudio.Marten/Components/Pages/Query/Query.razor", new[] { "ms-query-type", "ms-query-page-size", "ms-query-deleted" })]
+    [InlineData("src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor", new[] { "ms-query-linq-type", "ms-query-linq-page-size", "ms-query-linq-archived", "ms-query-linq-deleted" })]
+    public void Each_select_of_the_filter_row_stands_in_a_group_with_its_label(string file, string[] selectIds)
+    {
+        string markup = File.ReadAllText(RepositoryRoot.Combine(file.Split('/')));
+
+        foreach (string id in selectIds)
+        {
+            System.Text.RegularExpressions.Regex.IsMatch(
+                    markup,
+                    "<div class=\"ms-query-filter-group\">\\s*<label class=\"ms-form-label\" for=\"" + id + "\">[^<]*</label>\\s*<select id=\"" + id + "\"",
+                    System.Text.RegularExpressions.RegexOptions.None,
+                    TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the label and the select #{id} are one group");
+        }
+    }
 }

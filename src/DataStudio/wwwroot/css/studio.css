@@ -18701,6 +18701,39 @@ dialog.ms-modal::backdrop {
     white-space: nowrap;
 }
 
+/* The filter row of the where mode and of LINQ mode (UX3-QUERY-CLEANUP): every label is paired with its control in one group that wraps as a unit,
+   so no label is left at the end of a line above its control, and a group never outgrows the column (WCAG 1.4.10). The select inside shrinks
+   to what is left of the group. Declared after UX3-QUERY, so it wins for both modes. */
+.ms-query-filter-group {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ms-query-filter-group > .ms-form-label {
+    flex: none;
+}
+
+.ms-query-filter-group > .ms-select {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* The type select keeps a floor of 220px where there is room, never wider than the column, and is capped by it, whatever its longest option. */
+.ms-query-type {
+    min-width: min(220px, 100%);
+    max-width: 100%;
+}
+
+.ms-query-filter-group > .ms-query-type {
+    min-width: 0;
+    flex: 0 1 min(220px, 100%);
+}
+
 /* ===== UX3-PLAN: the Plan page as a workbench (D55) ===== */
 
 /* One input with two tabs, the mode, the options and the timeout in one row under it, one bar, then the plan, which flows with the page:

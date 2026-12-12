@@ -69,50 +69,58 @@
         <Workbench Class="ms-query-workbench ms-query-linq-workbench">
             <Editor>
                 <div class="ms-query-toolbar">
-                    <label class="ms-form-label" for="ms-query-linq-type">Query</label>
-                    <select id="ms-query-linq-type" class="ms-select ms-query-type" value="@(eventsTarget ? EventsToken : alias)" @onchange="OnTypeChangedAsync">
-                        @if (status.Types.Count > 0)
-                        {
-                            <optgroup label="Documents">
-                                @for (int ordinal = 0; ordinal < status.Types.Count; ordinal++)
-                                {
-                                    LinqDocumentTypeInfo type = status.Types[ordinal];
-                                    <option value="@type.Alias" title="@type.FullTypeName" @key="ordinal">
-                                        @OptionLabel(type)
-                                    </option>
-                                }
+                    <div class="ms-query-filter-group">
+                        <label class="ms-form-label" for="ms-query-linq-type">Query</label>
+                        <select id="ms-query-linq-type" class="ms-select ms-query-type" value="@(eventsTarget ? EventsToken : alias)" @onchange="OnTypeChangedAsync">
+                            @if (status.Types.Count > 0)
+                            {
+                                <optgroup label="Documents">
+                                    @for (int ordinal = 0; ordinal < status.Types.Count; ordinal++)
+                                    {
+                                        LinqDocumentTypeInfo type = status.Types[ordinal];
+                                        <option value="@type.Alias" title="@type.FullTypeName" @key="ordinal">
+                                            @OptionLabel(type)
+                                        </option>
+                                    }
+                                </optgroup>
+                            }
+                            <optgroup label="Event store">
+                                <option value="@EventsToken" title="The event log, through Marten's QueryRawEvents()">Events (mt_events)</option>
                             </optgroup>
-                        }
-                        <optgroup label="Event store">
-                            <option value="@EventsToken" title="The event log, through Marten's QueryRawEvents()">Events (mt_events)</option>
-                        </optgroup>
-                    </select>
+                        </select>
+                    </div>
 
-                    <label class="ms-form-label" for="ms-query-linq-page-size">Rows</label>
-                    <select id="ms-query-linq-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
-                        @foreach (int size in PageSizes)
-                        {
-                            <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
-                        }
-                    </select>
+                    <div class="ms-query-filter-group">
+                        <label class="ms-form-label" for="ms-query-linq-page-size">Rows</label>
+                        <select id="ms-query-linq-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
+                            @foreach (int size in PageSizes)
+                            {
+                                <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
+                            }
+                        </select>
+                    </div>
 
                     @if (eventsTarget)
                     {
-                        <label class="ms-form-label" for="ms-query-linq-archived">Archived</label>
-                        <select id="ms-query-linq-archived" class="ms-select ms-query-deleted" value="@archived" @onchange="OnArchivedChangedAsync">
-                            <option value="@nameof(ArchivedFilter.Exclude)">Live events only</option>
-                            <option value="@nameof(ArchivedFilter.Include)">Live and archived</option>
-                            <option value="@nameof(ArchivedFilter.Only)">Archived only</option>
-                        </select>
+                        <div class="ms-query-filter-group">
+                            <label class="ms-form-label" for="ms-query-linq-archived">Archived</label>
+                            <select id="ms-query-linq-archived" class="ms-select ms-query-deleted" value="@archived" @onchange="OnArchivedChangedAsync">
+                                <option value="@nameof(ArchivedFilter.Exclude)">Live events only</option>
+                                <option value="@nameof(ArchivedFilter.Include)">Live and archived</option>
+                                <option value="@nameof(ArchivedFilter.Only)">Archived only</option>
+                            </select>
+                        </div>
                     }
                     else if (SelectedType is { SoftDeleted: true })
                     {
-                        <label class="ms-form-label" for="ms-query-linq-deleted">Deleted</label>
-                        <select id="ms-query-linq-deleted" class="ms-select ms-query-deleted" value="@deleted" @onchange="OnDeletedChangedAsync">
-                            <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
-                            <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
-                            <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
-                        </select>
+                        <div class="ms-query-filter-group">
+                            <label class="ms-form-label" for="ms-query-linq-deleted">Deleted</label>
+                            <select id="ms-query-linq-deleted" class="ms-select ms-query-deleted" value="@deleted" @onchange="OnDeletedChangedAsync">
+                                <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
+                                <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
+                                <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
+                            </select>
+                        </div>
                     }
 
                     @* The ordering stands on the filter row, beside the selects (D55 rule 1), its label and its input in one group that wraps as a unit.
