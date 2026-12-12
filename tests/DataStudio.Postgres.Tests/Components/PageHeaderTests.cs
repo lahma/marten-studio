@@ -63,7 +63,7 @@ public class PageHeaderTests
         IElement toggle = header.Find("button.ms-about-toggle");
         toggle.GetAttribute("aria-controls").Should().Be(id);
         toggle.GetAttribute("aria-expanded").Should().Be("false");
-        toggle.GetAttribute("data-ms-about").Should().Be(key);
+        toggle.GetAttribute("data-ms-toggle").Should().Be("about:" + key, "the attribute is the whole storage key");
         toggle.TextContent.Should().Be("About this page");
         header.Find(".ms-page-head-actions").Contains(toggle).Should().BeTrue("the toggle sits with the actions");
 
