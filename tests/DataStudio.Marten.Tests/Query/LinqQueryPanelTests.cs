@@ -219,7 +219,7 @@ public class LinqQueryPanelTests
     }
 
     [Fact]
-    public void An_ordering_refusal_lands_under_the_ordering_box()
+    public void An_ordering_refusal_is_drawn_in_the_result_zone_and_the_box_is_described_by_it()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Result = LinqQueryResult.Refused(

@@ -114,32 +114,38 @@
                     <Workbench Class="ms-query-workbench">
                         <Editor>
                             <div class="ms-query-toolbar">
-                                <label class="ms-form-label" for="ms-query-type">Document type</label>
-                                <select id="ms-query-type" class="ms-select ms-query-type" value="@alias" @onchange="OnTypeChangedAsync">
-                                    @foreach (QueryDocumentTypeInfo type in documentTypes)
-                                    {
-                                        <option value="@type.Alias" title="@type.FullTypeName" @key="type.Alias">
-                                            @type.Alias - @type.TypeName
-                                        </option>
-                                    }
-                                </select>
+                                <div class="ms-query-filter-group">
+                                    <label class="ms-form-label" for="ms-query-type">Document type</label>
+                                    <select id="ms-query-type" class="ms-select ms-query-type" value="@alias" @onchange="OnTypeChangedAsync">
+                                        @foreach (QueryDocumentTypeInfo type in documentTypes)
+                                        {
+                                            <option value="@type.Alias" title="@type.FullTypeName" @key="type.Alias">
+                                                @type.Alias - @type.TypeName
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
 
-                                <label class="ms-form-label" for="ms-query-page-size">Rows</label>
-                                <select id="ms-query-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
-                                    @foreach (int size in PageSizes)
-                                    {
-                                        <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
-                                    }
-                                </select>
+                                <div class="ms-query-filter-group">
+                                    <label class="ms-form-label" for="ms-query-page-size">Rows</label>
+                                    <select id="ms-query-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
+                                        @foreach (int size in PageSizes)
+                                        {
+                                            <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
+                                        }
+                                    </select>
+                                </div>
 
                                 @if (SelectedType is { SoftDeleted: true })
                                 {
-                                    <label class="ms-form-label" for="ms-query-deleted">Deleted</label>
-                                    <select id="ms-query-deleted" class="ms-select ms-query-deleted" value="@deletedFilter" @onchange="OnDeletedChangedAsync">
-                                        <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
-                                        <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
-                                        <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
-                                    </select>
+                                    <div class="ms-query-filter-group">
+                                        <label class="ms-form-label" for="ms-query-deleted">Deleted</label>
+                                        <select id="ms-query-deleted" class="ms-select ms-query-deleted" value="@deletedFilter" @onchange="OnDeletedChangedAsync">
+                                            <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
+                                            <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
+                                            <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
+                                        </select>
+                                    </div>
                                 }
                             </div>
 
