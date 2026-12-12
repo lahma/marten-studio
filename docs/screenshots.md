@@ -15,7 +15,7 @@ demo data. What every page shows is in [screens.md](screens.md).
 | | |
 |---|---|
 | [![Marten overview](screenshots/overview-light.png)](screenshots/overview-light.png) | [![Document detail](screenshots/document-detail.png)](screenshots/document-detail.png) |
-| **Overview**: the store, its tenancy, stream identity and the databases behind it | **A document**: its JSON on the left, what its metadata columns say on the right |
+| **Overview**: what needs attention, the store at a glance and its projections | **A document**: its JSON on the left, what its metadata columns say on the right |
 | [![Projections](screenshots/projections.png)](screenshots/projections.png) | [![Dead letters](screenshots/dead-letters.png)](screenshots/dead-letters.png) |
 | **Projections and the async daemon**: shard state, progress and the high-water mark | **Dead letters**, expanded to the failing event and its exception |
 | [![Schema drift](screenshots/schema-drift.png)](screenshots/schema-drift.png) | [![Relationships](screenshots/relationships.png)](screenshots/relationships.png) |
