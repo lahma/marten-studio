@@ -159,6 +159,10 @@ public class KafkaRecordPageTests
 
         page.WaitForAssertion(() => page.Markup.Should().Contain(KafkaText.NoRecordAtThisOffset));
         page.Find(".ms-k-note").TextContent.Should().Contain("No record at offset 3");
+
+        // The offset has no record, and so none of the record's own actions, but its nearest neighbour's time still offers the search (offset 2, at T0 + 2 s).
+        page.FindAll(".ms-page-head-actions a.ms-k-related-link").Should().BeEmpty();
+        page.Find(".ms-page-head-actions a.ms-k-detail-around").GetAttribute("href").Should().Contain("kafka/search").And.Contain("topic=orders").And.Contain("from=2026-11-08T11%3A55%3A02Z");
     }
 
     [Fact]

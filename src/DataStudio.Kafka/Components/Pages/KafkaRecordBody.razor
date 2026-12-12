@@ -211,24 +211,30 @@
             </span>
         </text>;
 
-    private RenderFragment? HeaderActions => Shown?.Record is { } record ? ActionsOf(record) : null;
+    private RenderFragment? HeaderActions => Shown is { } read ? ActionsOf(read) : null;
 
-    /// <summary>What the page offers on the record: the copy menu and the records around it, its links, the export, and a search around its time.</summary>
-    private RenderFragment ActionsOf(KafkaMatch record) =>
+    /// <summary>
+    /// What the page offers: the record's own (the copy menu and the records around it, its links, the export) when the read found it, and a search around
+    /// its time, which an offset with no record has too: a compacted-away offset or a transaction marker is searched around by its nearest neighbour's time.
+    /// </summary>
+    private RenderFragment ActionsOf(KafkaRecordRead read) =>
         @<text>
-            <KafkaRecordActions Model="@record" Cluster="@State.ActiveCluster?.Key" Kcat="@kcat" Access="@AccessOf(Shown!, record)" ShowPermalink="false" />
-            <KafkaRecordLinks Model="@record" Cluster="@State.ActiveCluster?.Key" Compact="true" />
-            @* Saves this record, or its value alone, as a file (D-M5 decision 2.8). JsonView's own Download stays off: its link is a data: URL the
-               server never hears about, so it could be neither gated nor audited. *@
-            <KafkaExportMenu Cluster="@readCluster"
-                             Matches="@((IReadOnlyList<KafkaMatch>)[record])"
-                             Source="@KafkaExportSource.Record"
-                             Topics="@((IReadOnlyList<string>)[record.Topic])"
-                             AuditText="@KafkaText.RecordExportAuditText"
-                             SourceRecords="1"
-                             SourceBytes="@record.ValueLength"
-                             ValueExtension="@KafkaExportService.ValueExtensionOf(record)" />
-            @if (SearchAroundHref(Shown!) is { } around)
+            @if (read.Record is { } record)
+            {
+                <KafkaRecordActions Model="@record" Cluster="@State.ActiveCluster?.Key" Kcat="@kcat" Access="@AccessOf(read, record)" ShowPermalink="false" />
+                <KafkaRecordLinks Model="@record" Cluster="@State.ActiveCluster?.Key" Compact="true" />
+                @* Saves this record, or its value alone, as a file (D-M5 decision 2.8). JsonView's own Download stays off: its link is a data: URL the
+                   server never hears about, so it could be neither gated nor audited. *@
+                <KafkaExportMenu Cluster="@readCluster"
+                                 Matches="@((IReadOnlyList<KafkaMatch>)[record])"
+                                 Source="@KafkaExportSource.Record"
+                                 Topics="@((IReadOnlyList<string>)[record.Topic])"
+                                 AuditText="@KafkaText.RecordExportAuditText"
+                                 SourceRecords="1"
+                                 SourceBytes="@record.ValueLength"
+                                 ValueExtension="@KafkaExportService.ValueExtensionOf(record)" />
+            }
+            @if (SearchAroundHref(read) is { } around)
             {
                 <a class="ms-btn ms-btn-sm ms-k-detail-around" href="@around">Search around this record</a>
             }
