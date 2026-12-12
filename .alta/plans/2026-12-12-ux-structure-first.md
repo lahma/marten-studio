@@ -1,6 +1,6 @@
 ---
 title: Data Studio UX - every page leads with what you came for
-status: approved
+status: in-progress
 created: 2026-12-12
 summary: Restructure the studio's pages so the main content is on the first screen, a result sits directly under what produced it, explanations open on request and each element has one weight. Answers the "looks machine made" feedback, which is about layout priority more than about looks.
 ---
@@ -194,7 +194,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 
 - [x] 1. Write "Page anatomy" (D55) into `docs/maintainers/ui.md`: the six rules, the five shapes, and the list of notices that stay visible. Add its rows to `AGENTS.md` and `src/DataStudio/AGENTS.md`.
 - [ ] 2. Build the shared parts phase 1 uses, with bUnit tests: `PageHeader` (which draws `About`), `InfoHint` and `Workbench` with its bar, one appended stylesheet section `UX3-KIT` (D26), and `martenStudio.remember` and `martenStudio.workbench` in `js/studio.js`. `FactLine`, `StatLink`, `FindingRow` and `Collapsible` are built with the first page that uses them, in phases 2 and 3, so that no part ships before something draws it.
-- [ ] 3. Add the source-scan guards (see *How it is verified*) with a list of pages not yet converted. Each later step removes its pages from that list. The browser guard starts in step 4, with its first converted page.
+- [x] 3. Add the source-scan guards (see *How it is verified*) with a list of pages not yet converted. Each later step removes its pages from that list. The browser guard starts in step 4, with its first converted page.
 
 **Phase 1: workbenches**
 
@@ -229,7 +229,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 - [ ] `PageAnatomyScenarioTests` (browser, 1440×900): every page's main content starts within 300 px with at most 30 standing words above it. On a workbench the result starts within 48 px of its input.
 - [ ] SQL console: a 25-row result shows at least 12 rows on the first screen (2 today).
 - [ ] Stream: the timeline starts within 200 px (654 today). Health with the sample's findings is at most 1,200 px tall when folded (9,457 today), and a finding's link opens it.
-- [ ] `StandingProseTests`: the count of standing paragraphs per component (a `<p>` outside `About`, an `InfoHint`, a dialog and an empty state), as a baseline that may only fall. A converted page keeps one at most, plus its warnings.
+- [ ] `StandingProseTests`: the count of standing paragraphs per component (a `<p>` outside `About`, an `InfoHint`, a dialog and an empty state), as a baseline that may only fall: 703 in 132 components when the guard was added. A converted page keeps one at most, plus its warnings.
 - [ ] No warning lost: the reviewer checks each step against the kept notices (the anonymous banner, `WriteRefusal`, `CapabilityDisabled` and its property name, the console's tenant chip, Kafka's coverage notice, the capped chips).
 - [ ] `.\build.ps1 Test` passes: all ten suites. Changed Verify baselines are read and accepted, never hand-edited (hard rule 7).
 - [ ] `studio-ui-verifier` reports every page at 1440×900 and 390×844 in both themes with no console error.
