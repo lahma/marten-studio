@@ -18202,15 +18202,18 @@ dialog.ms-modal::backdrop {
     .ms-workbench-result .ms-workbench-scroll {
         max-height: max(16rem, var(--ms-workbench-fill));
         overflow: auto;
+        border-radius: var(--ms-radius-lg);
     }
 
     /* A table clips its own overflow (its rounded corners), and a clipped table is the scroll container a sticky header
-       would stick to: this one lets the region be it. */
-    .ms-workbench-result .ms-table {
+       would stick to: the region that really scrolls lets the table be visible and clips the corners itself. */
+    .ms-workbench-result > .ms-table-scroll > .ms-table,
+    .ms-workbench-scroll .ms-table {
         overflow: visible;
     }
 
-    .ms-workbench-result .ms-table thead th {
+    .ms-workbench-result > .ms-table-scroll > .ms-table thead th,
+    .ms-workbench-scroll .ms-table thead th {
         position: sticky;
         top: 0;
         z-index: 1;
