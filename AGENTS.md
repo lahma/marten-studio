@@ -60,7 +60,7 @@ This file holds what applies in every directory. What applies to one area is in 
 
 | You are working in | Read its file | It holds |
 |---|---|---|
-| `src/DataStudio/`, or any component, stylesheet or script | [src/DataStudio/AGENTS.md](src/DataStudio/AGENTS.md) | hard rules 3; D2, D10, D11, D22, D23, D24, D25, D26, D34, D44 |
+| `src/DataStudio/`, or any component, stylesheet or script | [src/DataStudio/AGENTS.md](src/DataStudio/AGENTS.md) | hard rules 3; D2, D10, D11, D22, D23, D24, D25, D26, D34, D44, D55 |
 | `src/DataStudio.Database/`, `src/DataStudio.Database.Core/` | [src/DataStudio.Database/AGENTS.md](src/DataStudio.Database/AGENTS.md) | D51 |
 | `src/DataStudio.Postgres/`, `src/DataStudio.Postgres.Diagnostics/` | [src/DataStudio.Postgres/AGENTS.md](src/DataStudio.Postgres/AGENTS.md) | D8, D13, D27, D29, D31, D32, D33 |
 | `src/DataStudio.Sqlite/` | [src/DataStudio.Sqlite/AGENTS.md](src/DataStudio.Sqlite/AGENTS.md) | D52 |
@@ -198,7 +198,7 @@ The rules that hold in every directory are whole here. The others are in their a
     may share its segment, two modules may not, and two modules may not list one assembly. The route table refuses a route two pages
     claim, judged on the served address. Full text: hard rule 16.
 
-## Design decisions (D1–D54)
+## Design decisions (D1–D55)
 
 Every one of these was taken deliberately. Reversing one is allowed; doing it without reading the rationale is not. D1,
 D8, D9, D14, D15 and D20 are short enough to stand whole where they are; every other entry is the decision itself, with a pointer
@@ -253,6 +253,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D52** In the SQLite module, the connection is the guard | [SQLite](src/DataStudio.Sqlite/AGENTS.md) |
 | **D53** The store kit: what every event-store module shares, lifted out of the Marten module | [store kit](src/DataStudio.JasperFx/AGENTS.md) |
 | **D54** In the Fisher module, a read never provisions | [Fisher](src/DataStudio.Fisher/AGENTS.md) |
+| **D55** Page anatomy: every page leads with what the visitor came for | [shell](src/DataStudio/AGENTS.md) |
 
 **D1 — `net10.0` only.** Marten 9 targets net9.0 and net10.0, .NET 9 is out of support, and the build template this
 repository came from is net10-only. A second target framework would double the test matrix and the

@@ -108,6 +108,46 @@ Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overvi
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
 The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, and the last section is `V2-C`, the shell's front page with one tile per module.
 
+## D55
+
+**D55 — Page anatomy: every page leads with what the visitor came for.** The pages were built feature by feature, each
+packet adding its block where the last one ended, so the content a page exists for came to start below its notes, its
+status boxes and its rare actions (measured: decision-notes.md, D55). Six rules hold every page of every module:
+
+1. **The first screen is the page's job.** A page names one main content (a grid, a timeline, a document, a list of
+   findings) and marks its element `data-ms-main`. At 1440×900 it starts within 300 px of the top of the window, and
+   only its own controls stand above it.
+2. **Input and output touch.** Between an editor or a filter and its result there is one bar at most: what the run did
+   on the left, the result's tabs and its export on the right.
+3. **What belongs together sits together.** An action is on the thing it acts on, facts about a result are tabs of the
+   result, and nothing is shown twice.
+4. **One line of standing text; the rest on request.** A page's explanations go in its `About`, closed until asked
+   for, and a note about one control in an `InfoHint` beside it, in both cases word for word. A notice that changes
+   how to read what is on screen stays visible, as one line (the list is below).
+5. **Weight follows importance.** One primary button per view. The danger style belongs to the button that confirms a
+   destructive step, in its dialog; the control that opens the dialog is neutral, and a rare action is an item of a
+   `⋯` menu. A number is drawn as a tile only when it links to what it counts.
+6. **Same thing, same shape.** A page is one of five shapes, built from the shell's shared parts.
+
+| Shape | Pages | Layout |
+|---|---|---|
+| List | Documents, Streams, Tables, Event types, Tenants, Stores, Activity, Kafka topics | A filter row, then the table |
+| Workbench | Query (its three modes), Plan, Kafka Search, Tail and Related | Input, one bar, then the result, which fills the rest of the window |
+| Detail | Document, Stream, Row, Table, Kafka record, Kafka topic | One identity line with the actions, then the thing itself, facts at the side |
+| Monitor | The overviews, Sessions, Projections, Replication, Storage, Maintenance, Statements, Server | One status line that links to what needs attention, then the main table, detail on request |
+| Report | Health, Connection, Configuration, Schema, Kafka settings | One row per finding or setting, opening in place |
+
+**The notices that stay visible** (rule 4), each as one line that may open: the anonymous banner; `WriteRefusal` and
+`CapabilityDisabled`, which name the property a host sets (D4); a scope a result crosses or narrows without being
+asked (the console's "all tenants", a where clause's tenant and deleted chips); a result that is partial (the capped
+and truncated chips, the Kafka module's "What this result does not cover", D38); the outcome or the error of an action
+the visitor took; an empty state. A menu item that cannot be used is drawn disabled and says why in its second line,
+never left out.
+
+**What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
+as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
+where it stands instead, and the browser remembers it.
+
 ## Menus and the rail
 
 **A popover is placed by its own anchor, never by the user agent.** A `popover` is a top-layer element, and an unplaced one is
