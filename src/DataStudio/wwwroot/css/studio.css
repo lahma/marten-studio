@@ -18618,6 +18618,81 @@ dialog.ms-modal::backdrop {
     padding: var(--ms-space-xs) var(--ms-space-md);
 }
 
+/* A match is two lines (UX3-KAFKA-ROWS 1/4): one <tbody> a record, a facts row (time, topic, position, key, type, size, the actions) and a fields row (the correlation
+   chips, one line, wrapping only where the table is too narrow for them). The two rows are one unit: no line between them, the line between records under the fields
+   row, and the hover and the anchor highlight cover both. The cells that carry a number or an address never wrap; the key, the type and the matched-by text are one line,
+   cut by an ellipsis, with their whole text in their title. */
+.ms-k-workbench .ms-k-matches .ms-k-match-facts > td,
+.ms-k-workbench .ms-k-matches .ms-k-match-fields > td {
+    padding: var(--ms-space-xs) var(--ms-space-md);
+    vertical-align: middle;
+}
+
+/* The chips stand directly under the facts row's text: the facts row's own bottom padding is the gap between them. */
+.ms-k-workbench .ms-k-matches .ms-k-match-fields > td {
+    padding-top: 0;
+}
+
+/* The two small buttons of a record are as tall as the smallest target there is (24 px), so that a record is two lines of about 56 px and not 69. */
+.ms-k-workbench .ms-k-matches .ms-k-cell-actions .ms-k-action {
+    min-height: 24px;
+    padding-block: 2px;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-match > tr > td {
+    border-bottom: 1px solid var(--ms-color-border);
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-match > tr:not(:last-child) > td {
+    border-bottom: none;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-match:last-of-type > tr:last-child > td {
+    border-bottom: none;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-match:hover > tr {
+    background-color: var(--ms-color-surface-hover);
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-cell-time,
+.ms-k-workbench .ms-k-matches .ms-k-cell-topic,
+.ms-k-workbench .ms-k-matches .ms-k-cell-position,
+.ms-k-workbench .ms-k-matches .ms-k-cell-size,
+.ms-k-workbench .ms-k-matches .ms-k-cell-actions,
+.ms-k-workbench .ms-k-matches .ms-k-cell-compare {
+    white-space: nowrap;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-cell-key,
+.ms-k-workbench .ms-k-matches .ms-k-cell-type,
+.ms-k-workbench .ms-k-matches .ms-k-cell-matched {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-cell-key {
+    max-width: 12rem;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-fields {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-fields .ms-k-chip {
+    margin: 0;
+}
+
+.ms-k-workbench .ms-k-matches .ms-k-cell-actions .ms-k-related-link {
+    margin-left: var(--ms-space-xs);
+}
+
 /* ===== UX3-LINQ: LINQ mode as a workbench (D55) ===== */
 
 /* LINQ mode is the third mode of the Query page, drawn as the other two are (UX3-QUERY sizes the workbench): the filter row, the editor, the

@@ -166,4 +166,35 @@ public partial class KafkaWorkbenchStylesheetTests
         Section().Should().Contain("overflow-wrap: anywhere");
         Section().Should().Contain("min-width: 0");
     }
+
+    [Fact]
+    public void The_cells_of_a_match_that_carry_a_number_never_wrap_and_the_text_cells_are_one_line_cut_by_an_ellipsis()
+    {
+        foreach (string cell in new[] { "time", "topic", "position", "size", "actions", "compare" })
+        {
+            Declarations(".ms-k-workbench .ms-k-matches .ms-k-cell-" + cell).Should().Contain("white-space: nowrap", "the " + cell + " cell is one line");
+        }
+
+        foreach (string cell in new[] { "key", "type", "matched" })
+        {
+            string rules = Declarations(".ms-k-workbench .ms-k-matches .ms-k-cell-" + cell);
+            rules.Should().Contain("white-space: nowrap").And.Contain("overflow: hidden").And.Contain("text-overflow: ellipsis").And.Contain("max-width", "the " + cell + " cell is cut, and its title holds the whole text");
+        }
+    }
+
+    [Fact]
+    public void A_records_two_rows_are_one_unit_the_line_stands_under_the_fields_row_and_the_hover_covers_both()
+    {
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-match > tr:not(:last-child) > td").Should().Contain("border-bottom: none", "no line between a record's rows");
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-match > tr > td").Should().Contain("border-bottom: 1px solid var(--ms-color-border)", "the line between records is under the last row");
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-match:hover > tr").Should().Contain("background-color", "the hover is on the tbody, so it covers both rows");
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-fields").Should().Contain("display: flex").And.Contain("flex-flow: row wrap");
+    }
+
+    [Fact]
+    public void A_record_is_two_compact_lines_the_buttons_are_24_px_and_the_chips_stand_under_the_facts_text()
+    {
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-cell-actions .ms-k-action").Should().Contain("min-height: 24px").And.Contain("padding-block: 2px");
+        Declarations(".ms-k-workbench .ms-k-matches .ms-k-match-fields > td").Should().Contain("padding-top: 0");
+    }
 }
