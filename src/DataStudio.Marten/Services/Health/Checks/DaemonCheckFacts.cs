@@ -197,6 +197,23 @@ internal sealed record DaemonCheckConfiguration(
     }
 
     /// <summary>
+    /// The advisory lock keys the application registered through <c>Projections.IgnoreAdvisoryLockHoldersForGapDetection</c>
+    /// (Marten #5791, read at <c>V10.0.0</c>: Wolverine's transaction-scoped durability pass lock is the case), distinct and
+    /// ordered. Marten's gap liveness probe rules out a session that holds one and has written nothing, so the Explain does
+    /// too. Deliberately not part of <see cref="LockKeysFor" />: those are the daemon's own leadership locks, which D01, C04,
+    /// C06 and the lock labels of Database › Sessions read, and an application's key there would be counted as a running
+    /// daemon and labelled as the daemon's. Empty for an options object of another shape.
+    /// </summary>
+    internal static IReadOnlyList<long> IgnoredGapLockKeysOf(IReadOnlyStoreOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.Events.Daemon is ProjectionOptions projections
+            ? [.. projections.IgnoredAdvisoryLockKeysForGapDetection.Distinct().Order()]
+            : [];
+    }
+
+    /// <summary>
     /// Each shard's own lock id - <c>ProjectionLockIds.Compute(eventSchema, shard, DaemonLockId)</c> - with the shard it
     /// is for, so that a label can say whose lock it is. <see cref="LockKeysFor" /> is these and <c>DaemonLockId</c>.
     /// </summary>

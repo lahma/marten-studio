@@ -256,6 +256,10 @@ internal sealed partial class ProjectionDataService
         int lockId = DaemonCheckConfiguration.DaemonLockIdOf(storeOptions);
         IReadOnlyList<long> lockKeys = DaemonCheckConfiguration.LockKeysFor(schema, DaemonCheckConfiguration.AsyncShardsOf(resolved.Store), lockId);
 
+        // Marten also rules out a session holding a lock the application registered as ignored for gap detection (#5791);
+        // a key that is also the daemon's own is the daemon's.
+        IReadOnlyList<long> ignoredLockKeys = [.. DaemonCheckConfiguration.IgnoredGapLockKeysOf(storeOptions).Except(lockKeys)];
+
         MartenOptions studio = options.Value;
         ReadOnlySqlOptions sessionOptions = new()
         {
@@ -287,7 +291,7 @@ internal sealed partial class ProjectionDataService
             ? fenced
             : null;
 
-        var sessionsQuery = HealthDaemonQueries.ExplainSessions(schema, lockKeys, pinnedSince, fence);
+        var sessionsQuery = HealthDaemonQueries.ExplainSessions(schema, lockKeys, ignoredLockKeys, pinnedSince, fence);
         IReadOnlyList<HighWaterSuspect> sessions = await sql.QueryAsync(
                 sessionsQuery,
                 static reader => new HighWaterSuspect(
@@ -306,7 +310,9 @@ internal sealed partial class ProjectionDataService
                         ? "idle in transaction since before the gap's numbers were handed out"
                         : reader.GetBoolean(13)
                             ? "holds this daemon's own leadership lock and has written nothing"
-                            : null,
+                            : reader.GetBoolean(15)
+                                ? "holds an advisory lock this store registered as ignored for gap detection and has written nothing"
+                                : null,
                     reader.GetBoolean(14)),
                 cancellationToken)
             .ConfigureAwait(false);

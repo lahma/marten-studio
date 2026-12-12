@@ -365,6 +365,98 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// Packet 830-E: Marten's gap liveness probe also rules out a session that holds an advisory lock the application
+    /// registered through <c>IgnoreAdvisoryLockHoldersForGapDetection</c> (#5791, Wolverine's transaction-scoped
+    /// durability pass lock) and has written nothing. The Explain says so of that session, and of no other: one holding a
+    /// key nobody registered is a suspect, and one holding a registered key that has an xid is a writer.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("D01")]
+    public async Task Explain_rules_out_a_session_holding_a_lock_the_store_registered_as_ignored_for_gap_detection_and_only_that()
+    {
+        // Keys of this test's own: advisory locks are the whole database's. One is a negative, sign-extended int hash.
+        const long ignoredKey = -7_740_201;
+        const long ignoredButWrittenKey = 7_740_202;
+        const long unregisteredKey = 7_740_203;
+
+        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(
+            postgres,
+            "h2_daemon_d01_ignored_locks",
+            store: static options =>
+            {
+                options.Projections.IgnoreAdvisoryLockHoldersForGapDetection(ignoredKey);
+                options.Projections.IgnoreAdvisoryLockHoldersForGapDetection(ignoredButWrittenKey);
+            },
+            studio: static options => options.Capabilities.ViewDatabaseActivity = true);
+        await host.WaitForDaemonAsync();
+        await WaitCaughtUpAsync(host, "DailySales:All");
+
+        // All three sessions begin before the pin, as the Explain asks of a possible reserver.
+        await using NpgsqlConnection ignored = await postgres.OpenAsync(Token);
+        await using NpgsqlTransaction ignoredTransaction = await ignored.BeginTransactionAsync(Token);
+        await TakeXactLockAsync(ignored, ignoredTransaction, ignoredKey, write: false);
+
+        await using NpgsqlConnection written = await postgres.OpenAsync(Token);
+        await using NpgsqlTransaction writtenTransaction = await written.BeginTransactionAsync(Token);
+        await TakeXactLockAsync(written, writtenTransaction, ignoredButWrittenKey, write: true);
+
+        await using NpgsqlConnection unregistered = await postgres.OpenAsync(Token);
+        await using NpgsqlTransaction unregisteredTransaction = await unregistered.BeginTransactionAsync(Token);
+        await TakeXactLockAsync(unregistered, unregisteredTransaction, unregisteredKey, write: false);
+
+        await using NpgsqlConnection holder = await postgres.OpenAsync(Token);
+        await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Token);
+        await using (NpgsqlCommand draw = new("select nextval(@sequence::regclass)", holder, transaction))
+        {
+            draw.Parameters.AddWithValue("sequence", SqlIdentifier.Qualify(host.EventSchema, "mt_events_sequence"));
+            await draw.ExecuteScalarAsync(Token);
+        }
+
+        await using (IDocumentSession session = host.Store.LightweightSession())
+        {
+            session.Events.StartStream(Guid.NewGuid(), new OrderPlaced(Guid.NewGuid(), "pinned", DateTimeOffset.UtcNow));
+            await session.SaveChangesAsync(Token);
+        }
+
+        await WaitForPinAsync(host);
+
+        HighWaterExplanation explained = await host.ProjectionsAsync(x => x.ExplainHighWaterAsync(host.Scope, Token));
+
+        explained.IsPinned.Should().BeTrue(explained.Summary(MartenStoreText.Instance));
+        explained.DetailsShown.Should().BeTrue();
+
+        explained.Sessions.Should().Contain(x => x.Pid == holder.ProcessID && x.RuledOutBecause == null, "the open transaction is the reserver");
+
+        explained.Sessions.Should().ContainSingle(x => x.Pid == ignored.ProcessID).Which.RuledOutBecause
+            .Should().Be("holds an advisory lock this store registered as ignored for gap detection and has written nothing");
+
+        explained.Sessions.Should().ContainSingle(x => x.Pid == unregistered.ProcessID).Which.RuledOutBecause
+            .Should().BeNull("Marten does not ignore a lock nobody registered");
+
+        HighWaterSuspect writer = explained.Sessions.Should().ContainSingle(x => x.Pid == written.ProcessID).Subject;
+        writer.HasTransactionId.Should().BeTrue();
+        writer.RuledOutBecause.Should().BeNull("a session that has written is never ruled out, whatever lock it holds");
+
+        await transaction.RollbackAsync(Token);
+    }
+
+    private static async Task TakeXactLockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long key, bool write)
+    {
+        await using (NpgsqlCommand take = new("select pg_advisory_xact_lock(@key)", connection, transaction))
+        {
+            take.Parameters.AddWithValue("key", key);
+            await take.ExecuteNonQueryAsync(Token);
+        }
+
+        if (write)
+        {
+            // Forces an xid without touching a table: the session has now written, as far as Marten's probe can tell.
+            await using NpgsqlCommand xid = new("select pg_catalog.pg_current_xact_id()", connection, transaction);
+            await xid.ExecuteScalarAsync(Token);
+        }
+    }
+
+    /// <summary>
     /// The H2 review's blocker, live: an open transaction that drew a number with nothing committed above it - a long
     /// append on an idle store - pins the mark, and Marten records the pin, and nothing is late. D01 stays quiet however
     /// long it lasts, and says why.

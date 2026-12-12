@@ -42,7 +42,7 @@ public class HealthDaemonQueriesTests
         "problems" => HealthDaemonQueries.ProblemShardRows("studio_events", Migrated),
         "locks" => HealthDaemonQueries.DaemonLocks([4444, 12345]),
         "dead-letters" => HealthDaemonQueries.DeadLettersByProjection("studio_events", "mt_doc_deadletterevent", "projectionName"),
-        "explain-sessions" => HealthDaemonQueries.ExplainSessions("studio_events", [4444], DateTimeOffset.UnixEpoch, null),
+        "explain-sessions" => HealthDaemonQueries.ExplainSessions("studio_events", [4444], [7740201], DateTimeOffset.UnixEpoch, null),
         "explain-prepared" => HealthDaemonQueries.ExplainPreparedTransactions(),
         "explain-hidden" => HealthDaemonQueries.ExplainHiddenWriters(),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
@@ -199,7 +199,7 @@ public class HealthDaemonQueriesTests
     [Fact]
     public void The_explain_asks_martens_questions_and_rules_out_what_marten_rules_out()
     {
-        HealthQuery query = HealthDaemonQueries.ExplainSessions("studio_events", [4444], DateTimeOffset.UnixEpoch, null);
+        HealthQuery query = HealthDaemonQueries.ExplainSessions("studio_events", [4444], [7740201], DateTimeOffset.UnixEpoch, null);
 
         query.Sql.Should().Contain("l.mode = 'RowExclusiveLock'").And.Contain("c.relname like 'mt_events%'");
         query.Sql.Should().Contain("a.state in ('idle in transaction', 'idle in transaction (aborted)')").And.Contain("a.state_change < @fence");
@@ -208,6 +208,20 @@ public class HealthDaemonQueriesTests
         query.Sql.Should().Contain("pg_catalog.left(a.query, @query_length) as query")
             .And.Contain("coalesce(pg_catalog.length(a.query) > @query_length, false) as query_truncated",
                 "a cut statement must say it was cut, so its half-written last name is dropped before it is masked");
+
+        query.Sql.Should().Contain("ignored_gap_locks as (").And.Contain("= any(@ignored_lock_keys)")
+            .And.Contain("a.pid in (select i.pid from ignored_gap_locks i) as ruled_out_ignored_lock");
+        query.Sql.TrimEnd().Split('\n').Select(static x => x.Trim()).Where(static x => x.StartsWith("a.pid in (select", StringComparison.Ordinal))
+            .Should().Equal((string[])
+            [
+                "a.pid in (select q.pid from quiescent q) as ruled_out_quiescent,",
+                "a.pid in (select o.pid from own_daemon_locks o) as ruled_out_daemon_lock,",
+                "a.pid in (select i.pid from ignored_gap_locks i) as ruled_out_ignored_lock",
+            ]);
+        query.Sql.IndexOf("as ruled_out_ignored_lock", StringComparison.Ordinal).Should()
+            .BeGreaterThan(query.Sql.IndexOf("as query_truncated", StringComparison.Ordinal));
+        ((long[]) query.Parameters.Single(static x => x.ParameterName == "lock_keys").Value!).Should().Equal(4444L);
+        ((long[]) query.Parameters.Single(static x => x.ParameterName == "ignored_lock_keys").Value!).Should().Equal(7740201L);
 
         query.Parameters.Single(static x => x.ParameterName == "fence").Value
             .Should().Be(DateTimeOffset.MinValue.ToUniversalTime(), "no fence means nothing is quiescent - Marten's unfenced behaviour");
@@ -286,5 +300,35 @@ public class HealthDaemonQueriesTests
         IReadOnlyList<long> keys = DaemonCheckConfiguration.LockKeysFor("studio_events", [shard], 4444);
 
         keys.Should().BeEquivalentTo(new long[] { 4444, ProjectionLockIds.Compute("studio_events", shard, 4444) });
+    }
+
+    // ---- The keys an application registered as ignored for gap detection (#5791) ----------------------------------
+
+    /// <summary>Marten V10.0.0's <c>IgnoredAdvisoryLockKeysForGapDetection</c>, distinct and ordered, a negative key kept as it is.</summary>
+    [Fact]
+    public void The_ignored_gap_lock_keys_are_the_ones_the_application_registered_and_are_not_the_daemons()
+    {
+        const long negative = -1_559_342_113L; // a sign-extended int hash, as a Wolverine lock key is
+        using DocumentStore store = DocumentStore.For(static options =>
+        {
+            options.Connection("Host=localhost;Database=never_opened");
+            options.Projections.IgnoreAdvisoryLockHoldersForGapDetection(7_740_201);
+            options.Projections.IgnoreAdvisoryLockHoldersForGapDetection(negative);
+            options.Projections.IgnoreAdvisoryLockHoldersForGapDetection(7_740_201);
+        });
+
+        DaemonCheckConfiguration.IgnoredGapLockKeysOf(store.Options).Should().Equal(negative, 7_740_201L);
+
+        ShardName shard = new("DailySales", "All", 1);
+        DaemonCheckConfiguration.LockKeysFor("studio_events", [shard], 4444)
+            .Should().NotContain(negative).And.NotContain(7_740_201L, "the daemon's own leadership locks are one definition, and an application's key is not in it");
+    }
+
+    [Fact]
+    public void No_ignored_gap_lock_keys_are_none()
+    {
+        using DocumentStore store = DocumentStore.For(static options => options.Connection("Host=localhost;Database=never_opened"));
+
+        DaemonCheckConfiguration.IgnoredGapLockKeysOf(store.Options).Should().BeEmpty();
     }
 }
