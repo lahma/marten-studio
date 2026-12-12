@@ -57,13 +57,19 @@
             var index = i;
             var item = Items[index];
 
+            @* A refused item is drawn, says why on its second line, and stays in the arrow-key order, so a keyboard user reaches it and hears the
+               reason. It is aria-disabled rather than disabled (a disabled button leaves the focus order), and it names no popover to hide, so a click,
+               Enter or Space neither runs it nor closes the menu: SelectAsync ignores it as well. *@
+            var refused = IsDisabled(index);
+
             <button type="button"
                     id="@ItemId(index)"
-                    class="ms-menu-item"
+                    class="@(refused ? "ms-menu-item ms-menu-item-disabled" : "ms-menu-item")"
                     role="menuitem"
                     tabindex="@(index == activeIndex ? "0" : "-1")"
-                    popovertarget="@PopoverId"
-                    popovertargetaction="hide"
+                    aria-disabled="@(refused ? "true" : null)"
+                    popovertarget="@(refused ? null : PopoverId)"
+                    popovertargetaction="@(refused ? null : "hide")"
                     @key="index"
                     @onclick="() => SelectAsync(index)">
                 <span class="ms-menu-item-label">@item.Label</span>
@@ -94,6 +100,14 @@
     /// </summary>
     [Parameter]
     public IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> Items { get; set; } = [];
+
+    /// <summary>
+    /// The indexes into <see cref="Items" /> of the items that cannot be used right now (a capability that is off, a refusal by the write policy).
+    /// Such an item is drawn with <c>aria-disabled="true"</c> and its second line says why; it stays in the keyboard order and selecting it does
+    /// nothing and leaves the menu open. A set of indexes rather than a flag in each item, so the item tuple every caller writes does not move (D20).
+    /// </summary>
+    [Parameter]
+    public IReadOnlySet<int>? DisabledItems { get; set; }
 
     /// <summary>
     /// The DOM id the button's <c>popovertarget</c> points at. Generated per instance when not given, so two
@@ -144,6 +158,8 @@
         }
     }
 
+    private bool IsDisabled(int index) => DisabledItems?.Contains(index) == true;
+
     private string ItemId(int index) =>
         PopoverId + "-item-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -159,6 +175,11 @@
         }
 
         activeIndex = index;
+
+        if (IsDisabled(index))
+        {
+            return;
+        }
 
         try
         {

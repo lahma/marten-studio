@@ -39,27 +39,19 @@
 
 <PageTitle>@(Alias) @Id</PageTitle>
 
-@* UX3-DETAIL-STORE (D55, the detail shape): the header is the document's identity (the breadcrumb, the id with its copy button, and what the page says about the
+@* UX3-DETAIL-STORE (D55, the detail shape): the header is the document's identity (the h1 with the id, the way back, and what the page says about the
    document) with its actions, and the document's JSON is the main content, its metadata beside it. Download is the JSON viewer's own, on the thing it
    downloads; Delete is an item of "More actions" and opens the dialog it opened before. *@
 
-<div class="ms-page ms-detail-page ms-doc-detail-page">
+<div class="ms-page ms-doc-detail-page">
     <PageHeader Title="Document" Identity="@IdentityLine" Actions="@ActionsFragment">
-        <TitleDetail>@(result?.Detail is { } titled ? titled.Id : Id)</TitleDetail>
+        @* The id is in the h1, so a visitor moving by headings hears which document it is. No copy control beside it: the Copy menu has "Copy id". *@
+        <TitleDetail><span class="ms-mono ms-detail-id">@(result?.Detail is { } titled ? titled.Id : Id)</span></TitleDetail>
         <TitleContent>
             <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
                 <a href="@DocumentLinks.ToIndex(State.ActiveScope)">Documents</a>
                 <span aria-hidden="true">/</span>
                 <a href="@BackHref">@Alias</a>
-                <span aria-hidden="true">/</span>
-                @if (result?.Detail is { } identified)
-                {
-                    <CopyBadge Value="@identified.Id" />
-                }
-                else
-                {
-                    <span class="ms-mono">@Id</span>
-                }
             </nav>
         </TitleContent>
     </PageHeader>
@@ -385,8 +377,8 @@
         </div>;
 
     /// <summary>
-    /// The identity line (D55): what the page says about the document once - its collection, its type, its tenant and when it was last modified, where the table
-    /// keeps that column. The id is the header's.
+    /// The identity line (D55): what the page says about the document once - its collection, its type and when it was last modified, where the table
+    /// keeps that column. Its tenant is not here: the scope's tenant is not the row's (a single-tenanted type has none), and the row's own is in the metadata panel's columns. The id is the header's.
     /// </summary>
     private RenderFragment? IdentityLine => result?.Detail is not { } detail
         ? null
@@ -395,10 +387,6 @@
             @if (detail.ClrType?.FullName is { Length: > 0 } clrName)
             {
                 <span class="ms-mono ms-detail-type">@clrName</span>
-            }
-            @if (!string.IsNullOrEmpty(State.ActiveScope?.TenantId))
-            {
-                <span>tenant @State.ActiveScope.TenantId</span>
             }
             @if (LastModifiedOf(detail, Settings.StoreText.LastModifiedColumn) is { } modified)
             {

@@ -114,6 +114,9 @@ public class DocumentWriteUiTests
         edit.GetAttribute("title").Should().Be("Requires MartenOptions.Capabilities.EditDocuments");
 
         Action(page, "#ms-doc-more-item-0 .ms-menu-item-detail")!.TextContent.Should().Be("Requires MartenOptions.Capabilities.DeleteDocuments");
+        Action(page, "#ms-doc-more-item-0")!.GetAttribute("aria-disabled").Should().Be("true");
+        Action(page, "#ms-doc-more-item-0")!.Click();
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
     }
 
     [Fact]
@@ -127,6 +130,7 @@ public class DocumentWriteUiTests
 
         Action(page, ".ms-doc-edit-btn")!.HasAttribute("disabled").Should().BeFalse();
         Action(page, "#ms-doc-more-item-0 .ms-menu-item-detail")!.TextContent.Should().NotContain("Requires");
+        Action(page, "#ms-doc-more-item-0")!.HasAttribute("aria-disabled").Should().BeFalse();
     }
 
     [Fact]

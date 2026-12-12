@@ -56,6 +56,10 @@ public class EventsWritePolicyTests
 
         page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
             .Should().Be(WritePolicyRefusal.For(StudioCapability.ArchiveStreams)).And.Contain("may not archive streams here");
+        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
     }
 
     [Fact]
@@ -68,8 +72,9 @@ public class EventsWritePolicyTests
 
         page.FindAll("#ms-stream-more-item-0").Should().ContainSingle(
             "hiding it would make this studio look like one whose host never enabled archiving");
-        page.FindAll(".ms-capability-disabled").Should().BeEmpty(
-            "the capability is on; it is the visitor who was refused");
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().NotContain("Requires",
+            "the capability is on; it is the visitor who was refused, and the item says so, not that a host must enable something");
+        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
     }
 
     [Fact]
@@ -81,6 +86,7 @@ public class EventsWritePolicyTests
         IRenderedComponent<StreamDetail> page = RenderStream(context);
 
         page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("Archive this stream and every one of its events");
+        page.Find("#ms-stream-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -145,8 +151,8 @@ public class EventsWritePolicyTests
             IRenderedComponent<StreamDetail> page = RenderStream(context);
 
             page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
-                .Should().Contain("MartenOptions.Capabilities.ArchiveStreams");
-            page.FindAll(".ms-write-refusal").Should().BeEmpty();
+                .Should().Contain("MartenOptions.Capabilities.ArchiveStreams").And.NotContain("may not");
+            page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
         }
     }
 

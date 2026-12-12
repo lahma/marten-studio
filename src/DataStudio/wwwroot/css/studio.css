@@ -3963,14 +3963,6 @@ a.ms-event-chip:focus-visible {
 
 /* --- Stream detail and time travel ---------------------------------------------------------- */
 
-.ms-stream-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ms-space-sm);
-    margin-bottom: var(--ms-space-md);
-}
-
 .ms-stream-panes {
     display: flex;
     flex-wrap: wrap;
@@ -10302,12 +10294,6 @@ a.ms-schema-health-mark:focus-visible {
 /* --------------------------------------------------------------------------
    Stream detail: the Compact section and what its dialog says
    -------------------------------------------------------------------------- */
-
-.ms-stream-compact-tenant {
-    margin: 0 0 var(--ms-space-sm);
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-warning);
-}
 
 /* What the last compaction did, read back: the section stays for it after the page reloads. */
 .ms-stream-compact-outcome {
@@ -19347,37 +19333,21 @@ dialog.ms-modal::backdrop {
 
 /* ===== UX3-DETAIL-STORE: the Stream, Time travel and Document pages are detail pages (D55) ===== */
 
-/* A detail page's title is the thing's identity: the breadcrumb and the id, drawn by the page in the header's title zone. The header's h1 stays for a screen reader and
-   is drawn by nobody (visually hidden the way .ms-sr-only is), so the page keeps its name and the identity is not said twice. The page is the containing block of the
-   hidden text, so it never lengthens the document. */
-.ms-detail-page {
-    position: relative;
+/* A detail page's title is its name and the thing's id, both in the h1 (the id in the header's title detail), so a visitor moving by headings hears which one it is. The id is
+   one long word of hex or dots: it is smaller than the name, and it breaks anywhere rather than widen the page. */
+.ms-detail-id {
+    min-width: 0;
+    font-size: var(--ms-font-size-lg);
+    font-weight: var(--ms-font-weight-normal);
+    overflow-wrap: anywhere;
 }
 
-.ms-detail-page h1 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border-width: 0;
-}
-
-/* The breadcrumb is the title's size and has no gap under it: the header's own gap spaces it. It wraps, so a long id never makes the page scroll sideways. */
+/* The way back, beside the title: one link, the size of the page's small print and with no gap under it. */
 .ms-detail-crumb {
     margin-bottom: 0;
-    font-size: var(--ms-font-size-lg);
-    color: var(--ms-color-text-secondary);
+    font-size: var(--ms-font-size-sm);
     gap: var(--ms-space-sm);
     min-width: 0;
-}
-
-.ms-detail-crumb-here {
-    color: var(--ms-color-text);
-    font-weight: var(--ms-font-weight-semibold);
 }
 
 /* The stepper is the page's main content: its controls, its notes and the steps are one column, spaced as the page spaces its blocks. */
@@ -19392,4 +19362,17 @@ dialog.ms-modal::backdrop {
 .ms-detail-type {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+/* A refused item of a menu (MenuButton, DisabledItems) is drawn and says why on its second line: its label is the secondary text colour, the item shows no pointer, and
+   the hover and focus fill it shares with every item is the only thing that lights it. The secondary colour is at least 4.5:1 on the popover's surface in both themes, and
+   the item turns to the full text colour on the fill so it keeps that on the fill as well. */
+.ms-menu-item-disabled {
+    color: var(--ms-color-text-secondary);
+    cursor: not-allowed;
+}
+
+.ms-menu-item-disabled:hover,
+.ms-menu-item-disabled:focus-visible {
+    color: var(--ms-color-text);
 }

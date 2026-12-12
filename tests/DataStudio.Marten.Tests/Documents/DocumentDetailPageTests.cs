@@ -448,7 +448,8 @@ public class DocumentDetailPageTests
         page.Find("h1").TextContent.Should().Be("Document " + Id, "a visitor moving by headings hears which document it is: the name, a space, then the id");
         page.FindAll("h1 button").Should().BeEmpty("the copy button is beside the title, not in the heading");
         page.FindAll(".ms-detail-crumb > a").Select(static x => x.TextContent).Should().Equal("Documents", "customer");
-        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Id);
+        page.Find("h1 .ms-detail-id").TextContent.Should().Be(Id);
+        page.FindAll(".ms-page-head-title .ms-copy-button, .ms-page-head-title .ms-copy-badge").Should().BeEmpty("the Copy menu has Copy id; the title has no copy control");
         string line = page.Find(".ms-page-identity").TextContent;
         line.Should().Contain("customer").And.Contain("last modified");
     }

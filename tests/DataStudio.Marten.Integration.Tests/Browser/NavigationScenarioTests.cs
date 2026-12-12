@@ -113,12 +113,12 @@ public class NavigationScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator(".ms-doc-table tbody tr.ms-doc-row a.ms-doc-id").First.ClickAsync();
 
             await studio.WaitForLocationAsync("location.pathname.endsWith('/doc')");
-            await page.Locator(".ms-doc-detail-page nav.ms-breadcrumb .ms-copy-badge-value", new PageLocatorOptions { HasTextString = opened }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-doc-detail-page h1 .ms-detail-id", new PageLocatorOptions { HasTextString = opened }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             // The next document on the list the visitor came from: a link, rendered by the circuit.
             await page.Locator("a[aria-label='Next document']:not(.ms-btn-disabled)").ClickAsync();
             await page.WaitForFunctionAsync(
-                "id => { const e = document.querySelector('.ms-doc-detail-page nav.ms-breadcrumb .ms-copy-badge-value'); return e !== null && e.textContent.trim() !== id; }",
+                "id => { const e = document.querySelector('.ms-doc-detail-page h1 .ms-detail-id'); return e !== null && e.textContent.trim() !== id; }",
                 opened,
                 new PageWaitForFunctionOptions { Timeout = 30_000 });
 

@@ -31,6 +31,17 @@ public class StreamCompactionPageTests
     private const string CompactDetail = CompactButton + " .ms-menu-item-detail";
     private const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
 
+    /// <summary>A refused item is aria-disabled, and selecting it opens no dialog and runs no compaction.</summary>
+    private static async Task AssertRefusedAsync(IRenderedComponent<StreamDetail> page, StudioComponentContext context)
+    {
+        page.Find(CompactButton).GetAttribute("aria-disabled").Should().Be("true");
+
+        await page.Find(CompactButton).ClickAsync(new());
+
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
+        context.EventData.Compactions.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task A_stream_the_plan_does_not_offer_says_why_where_the_button_would_be()
     {
@@ -43,6 +54,7 @@ public class StreamCompactionPageTests
         page.Find(CompactDetail).TextContent.Should().Be(
             "Compact is offered for streams of a known aggregate type; this stream has none.",
             "the fake's default plan is an untyped stream");
+        await AssertRefusedAsync(page, context);
     }
 
     [Theory]
@@ -61,6 +73,7 @@ public class StreamCompactionPageTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find(CompactDetail).TextContent.Should().Be(StreamCompactionRules.Explain(MartenStoreText.Instance, reason)).And.Contain(fragment);
+        await AssertRefusedAsync(page, context);
     }
 
     [Fact]
@@ -99,6 +112,7 @@ public class StreamCompactionPageTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find(CompactDetail).TextContent.Should().Contain("MartenOptions.Capabilities.CompactStreams");
+        await AssertRefusedAsync(page, context);
     }
 
     /// <summary>Disabled and not hidden, the same rule Archive keeps: the studio can, the account may not.</summary>
@@ -112,6 +126,23 @@ public class StreamCompactionPageTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find(CompactDetail).TextContent.Should().Be(WritePolicyRefusal.For(StudioCapability.CompactStreams));
+        await AssertRefusedAsync(page, context);
+    }
+
+    /// <summary>A plan whose read failed is still an item: it is drawn, refused, and its second line is the failure.</summary>
+    [Fact]
+    public async Task A_plan_that_could_not_be_read_is_an_item_whose_second_line_is_the_failure()
+    {
+        using StudioComponentContext context = await ContextAsync(static _ => true);
+        context.EventData.StreamStates[StreamId] = Stream();
+        CompactionPlan failed = CompactionPlan.Failed(StreamId, new EventDataError("the compaction read failed: connection refused", null, false));
+        context.EventData.CompactionPlans[StreamId] = failed;
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.Find(CompactButton).TextContent.Should().Contain("Compact…");
+        page.Find(CompactDetail).TextContent.Should().Be(failed.Explanation).And.Contain("connection refused");
+        await AssertRefusedAsync(page, context);
     }
 
     [Fact]
@@ -124,6 +155,7 @@ public class StreamCompactionPageTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find(CompactDetail).TextContent.Should().Contain("tenant acme");
+        await AssertRefusedAsync(page, context);
     }
 
     /// <summary>

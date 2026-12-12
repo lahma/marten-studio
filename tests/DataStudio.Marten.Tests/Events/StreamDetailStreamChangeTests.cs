@@ -62,13 +62,13 @@ public class StreamDetailStreamChangeTests
         page.WaitForAssertion(() => page.FindAll(".ms-loading-spinner").Should().NotBeEmpty("the page waits for the next stream"));
         page.FindAll(".ms-time-travel").Should().BeEmpty(
             "the first stream's panel would replay the second id - nothing drawn for the old stream may carry the new id's handlers");
-        page.FindAll(".ms-detail-crumb .ms-copy-badge").Should().BeEmpty("nor its identity");
+        page.FindAll("h1 .ms-detail-id").Should().BeEmpty("nor its identity");
         page.Markup.Should().NotContain(First, "nothing of the first stream is on screen while the second loads");
 
         held.SetResult();
 
         page.WaitForAssertion(() => page.FindAll(".ms-time-travel").Should().ContainSingle("the second stream's own panel, once it is read"));
-        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Second);
+        page.Find("h1 .ms-detail-id").TextContent.Should().Contain(Second);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class StreamDetailStreamChangeTests
 
         context.Navigate(Url(Second) + "&agg=X.TimeTravelOrder&v=2");
         page.Render();
-        page.WaitForAssertion(() => page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Second));
+        page.WaitForAssertion(() => page.Find("h1 .ms-detail-id").TextContent.Should().Contain(Second));
 
         held.SetResult();
         await replaying;
@@ -205,6 +205,9 @@ public class StreamDetailStreamChangeTests
 
         page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
             .Should().Be(StreamCompactionRules.WriteNeedsTenant("an archive", "acme"));
+        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
         StreamCompactionRules.TenantRequired("acme").Should().Be(StreamCompactionRules.WriteNeedsTenant("a compaction", "acme"),
             "one sentence for both writes");
     }

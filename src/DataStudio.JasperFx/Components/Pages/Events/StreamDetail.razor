@@ -17,22 +17,27 @@
 <PageTitle>Stream</PageTitle>
 
 @* UX3-DETAIL-STORE (D55, the detail shape): one identity line with the actions, then the timeline, which is the main content; the time-travel panel stays at its side.
-   The header's title is the stream's identity (the breadcrumb and the id with its copy button) and its h1 is read by a screen reader and drawn by nobody - the
+   The header's title is the stream's identity: the h1 is "Stream" and its id, with the id's copy button and the way back beside it - the
    sentence that stood on the page about archiving and compacting is in the dialog that confirms each (the module's own words), and what a refusal says is the second
    line of the menu item it refuses. The page's service calls, gates and audit are the same. *@
 
-<div class="ms-page ms-detail-page ms-stream-page">
+<div class="ms-page ms-stream-page">
     <PageHeader Title="Stream" Identity="@IdentityLine" Actions="@ActionsFragment">
-        @* The id is in the h1, so a visitor moving by headings hears which stream it is; its copy badge is beside the title, outside the heading. *@
-        <TitleDetail>@(stream is { Exists: true } ? stream.Id : null)</TitleDetail>
+        @* The id is in the h1, so a visitor moving by headings hears which stream it is; its copy button is beside the heading, not in it. *@
+        <TitleDetail>
+            @if (stream is { Exists: true })
+            {
+                <span class="ms-mono ms-detail-id">@stream.Id</span>
+            }
+        </TitleDetail>
         <TitleContent>
+            @if (stream is { Exists: true })
+            {
+                <CopyButton Value="@stream.Id" Label="Copy stream id" />
+            }
+
             <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
                 <a href="@StreamsHref">Streams</a>
-                @if (stream is { Exists: true })
-                {
-                    <span aria-hidden="true">/</span>
-                    <CopyBadge Value="@stream.Id" />
-                }
             </nav>
         </TitleContent>
     </PageHeader>
@@ -358,15 +363,16 @@
                         Text="@Settings.StoreText.MoreActions"
                         ElementId="ms-stream-more"
                         WrapperClass="ms-menu-button ms-stream-more"
-                        Items="MoreItems()" />
+                        Items="MoreItems()"
+                        DisabledItems="DisabledMoreItems" />
         </text>;
 
     /// <summary>
-    /// Archive and Compact, always drawn when the page has them to offer. An item that cannot be used says why on its second line - the
-    /// capability's option (D4), the tenant it needs, or what the stream is - and selecting it says the same in a toast, as the dialog
-    /// it would have opened does not exist. <c>IEventDataService</c> refuses regardless of what is drawn (AGENTS.md hard rule 5): disabled
-    /// rather than hidden for a visitor the write policy refuses, because "this studio can archive streams and your account may not" is a
-    /// different fact from "this studio cannot archive streams".
+    /// Archive, and Compact once the plan is read. An item that cannot be used is drawn and says why on its second line - the capability's
+    /// option (D4), the tenant it needs, what the stream is, the policy's refusal or the plan's own sentence - is marked disabled, and
+    /// selecting it does nothing (the menu ignores it). <c>IEventDataService</c> refuses regardless of what is drawn (AGENTS.md hard rule 5):
+    /// disabled rather than hidden for a visitor the write policy refuses, because "this studio can archive streams and your account may
+    /// not" is a different fact from "this studio cannot archive streams".
     /// </summary>
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MoreItems()
     {
@@ -376,31 +382,52 @@
         items.Add((
             archiving ? "Archiving…" : "Archive…",
             archiveBlocked ?? "Archive this stream and every one of its events",
-            () => RunItemAsync(archiveBlocked, OpenArchiveDialogAsync)));
+            () => OpenFromMenuAsync(OpenArchiveDialogAsync)));
 
-        // The item is drawn where compaction means something, or says why not (1.1): a stream that is not archived, whose aggregate type is a
-        // registered single-stream aggregate Marten can fold it into, with more than one event left to fold.
-        if (compaction is { IsOffered: true } || compaction is { Error: null, Reason: not CompactionUnavailableReason.StreamMissing })
+        // Drawn once the plan is read (1.1): a stream that is not offered says why on the item, an untyped stream, an archived one, one event,
+        // or the read that failed.
+        if (compaction is not null)
         {
             string? compactBlocked = CompactBlockedItemReason;
             items.Add((
                 compacting ? "Compacting…" : "Compact…",
-                compactBlocked ?? (compaction is { IsOffered: true } plan ? CompactTitle(plan) : null),
-                () => RunItemAsync(compactBlocked, OpenCompactDialog)));
+                compactBlocked ?? CompactTitle(compaction),
+                () => OpenFromMenuAsync(OpenCompactDialog)));
         }
 
         return items;
     }
 
+    /// <summary>The items of <see cref="MoreItems" /> that cannot be used, by index.</summary>
+    private IReadOnlySet<int> DisabledMoreItems
+    {
+        get
+        {
+            HashSet<int> disabled = [];
+
+            if (ArchiveBlockedReason is not null)
+            {
+                disabled.Add(0);
+            }
+
+            if (compaction is not null && CompactBlockedItemReason is not null)
+            {
+                disabled.Add(1);
+            }
+
+            return disabled;
+        }
+    }
+
     /// <summary>
-    /// What selecting a menu item does: the dialog it opens, or - for an item that cannot be used - the reason, in a toast. The menu owns the click, so the
-    /// page is drawn again here, as it is after a handler of its own.
+    /// What selecting a usable menu item does: opens its dialog. The menu owns the click, so the page is drawn again here, as it is after a handler of
+    /// its own.
     /// </summary>
-    private async Task RunItemAsync(string? blocked, Func<Task> open)
+    private async Task OpenFromMenuAsync(Func<Task> open)
     {
         try
         {
-            await (blocked is null ? open() : Toasts.Info(blocked));
+            await open();
         }
         finally
         {
@@ -527,12 +554,9 @@
     private string? TagHref(string tagType, string value) =>
         EventLinks.ToFeedForTag(State.ActiveScope, tagType, value);
 
-    private string CompactTitle(CompactionPlan plan) =>
-        !mayCompact
-            ? WritePolicyRefusal.For(StudioCapability.CompactStreams)
-            : plan.NeedsTenant
-                ? StreamCompactionRules.TenantRequired(plan.StreamTenantId)
-                : $"Fold this stream into one Compacted<{plan.AggregateName}> snapshot and delete the events it replaces";
+    /// <summary>What Compact… does, as its second line says it while it can be used: why it cannot is <see cref="CompactBlockedItemReason" />'s.</summary>
+    private static string CompactTitle(CompactionPlan plan) =>
+        $"Fold this stream into one Compacted<{plan.AggregateName}> snapshot and delete the events it replaces";
 
     private static string CompactMessage(CompactionPlan plan) =>
         $"Compacting replaces the history of stream {plan.StreamId} with a snapshot of its {plan.AggregateName}. "
