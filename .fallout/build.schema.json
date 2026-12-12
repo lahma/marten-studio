@@ -32,7 +32,8 @@
         "Pack",
         "Publish",
         "Restore",
-        "Test"
+        "Test",
+        "TestPlan"
       ]
     },
     "Verbosity": {
@@ -152,6 +153,10 @@
         "Playwright": {
           "type": "boolean",
           "description": "Install the Playwright browsers before Test. Implied on GitHub Actions"
+        },
+        "Shard": {
+          "type": "string",
+          "description": "Run only this shard of the test projects (see TestPlan for the table, build/Build.Shards.cs): its projects, each with the shard's filter. Without it Test runs all ten projects with no filter. CI runs one job per shard"
         },
         "Solution": {
           "type": "string",

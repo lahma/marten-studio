@@ -266,12 +266,77 @@ public class WorkflowGenerationTests
         latest.Should().Contain("pull_request:");
         latest.Should().Contain("- main");
 
-        // Test runs both suites (Test depends on Browsers, which installs Chromium on CI), and nothing on
-        // this leg packs or publishes: Pack refuses any Marten but the floor in any case.
-        lines.Select(x => x.Trim())
-            .Where(x => x.StartsWith("run: dotnet fallout", StringComparison.Ordinal))
-            .Should().ContainSingle()
-            .Which.Should().Be("run: dotnet fallout Test");
+        // Test runs both suites, one job per shard (Test depends on Browsers, which installs Chromium on CI for the
+        // shards that hold a browser suite), and nothing on this leg packs or publishes: Pack refuses any Marten but
+        // the floor in any case.
+        ShardRunProblem(lines).Should().BeNull();
+    }
+
+    /// <summary>
+    /// The shards of the table in <c>build/Build.Shards.cs</c>, pinned here: moving the table is a reviewed change, and a shard
+    /// that left a workflow is a part of the suite no job runs.
+    /// </summary>
+    private static readonly string[] Shards =
+        ["fast", "marten-health", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
+
+    /// <summary>
+    /// Both CI workflows run the test projects as one job per shard, and every shard of the table is a job in each. A workflow
+    /// that kept a plain <c>dotnet fallout Test</c> would run all ten projects in one job again, and one that lost a shard would be
+    /// green with part of the suite never run.
+    /// </summary>
+    [Theory]
+    [InlineData("build.yml")]
+    [InlineData("marten-latest.yml")]
+    public void The_ci_workflows_run_one_job_per_shard_of_the_table(string fileName)
+    {
+        ShardRunProblem(ReadWorkflowLines(fileName)).Should().BeNull();
+        ShardsRun(ReadWorkflowLines(fileName)).Should().BeEquivalentTo(Shards);
+    }
+
+    /// <summary>
+    /// Every job's id is the shard its run line names, its artifact is <c>test-results-&lt;that shard&gt;</c> (upload-artifact refuses two
+    /// artifacts of one name in a run), and it has a timeout, so a hung job is stopped in 45 minutes and not after GitHub's six hours.
+    /// </summary>
+    [Theory]
+    [InlineData("build.yml")]
+    [InlineData("marten-latest.yml")]
+    public void Every_job_of_the_ci_workflows_is_its_shard_with_its_own_artifact_and_a_timeout(string fileName)
+    {
+        var jobs = JobsOf(ReadWorkflowLines(fileName));
+
+        jobs.Should().HaveCount(Shards.Length);
+        JobProblems(jobs).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Anti-vacuity for the two checks above: a good job passes; a job whose id is not its shard, whose artifact is shared, whose
+    /// timeout is missing or whose run line is not sharded is found; two jobs of one shard are found; so is a file with no run line.
+    /// </summary>
+    [Fact]
+    public void The_shard_checks_catch_each_way_a_job_can_leave_its_shard()
+    {
+        static string[] Job(string id, string shard, string artifact, string timeout = "    timeout-minutes: 45", string? run = null) =>
+        [
+            $"  {id}:", $"    name: {id}", "    runs-on: ubuntu-latest", timeout, "    steps:",
+            $"      - name: 'Run: Test --shard {shard}'", run ?? $"        run: dotnet fallout Test --shard {shard}",
+            "      - name: 'Publish'", $"        with:", $"          name: {artifact}", "          path: artifacts/test-results",
+        ];
+
+        static string[] Yaml(params string[][] jobs) => ["jobs:", .. jobs.SelectMany(x => x)];
+
+        JobProblems(JobsOf(Yaml(Job("fast", "fast", "test-results-fast"), Job("kafka-wire", "kafka-wire", "test-results-kafka-wire"))))
+            .Should().BeEmpty();
+        ShardRunProblem(Yaml(Job("fast", "fast", "test-results-fast"))).Should().BeNull();
+
+        JobProblems(JobsOf(Yaml(Job("fast", "marten-rest", "test-results-marten-rest")))).Should().NotBeEmpty("the id is not the shard");
+        JobProblems(JobsOf(Yaml(Job("fast", "fast", "test-results")))).Should().NotBeEmpty("the artifact is not the shard's");
+        JobProblems(JobsOf(Yaml(Job("fast", "fast", "test-results-fast", timeout: "    name2: x")))).Should().NotBeEmpty("there is no timeout");
+        JobProblems(JobsOf(Yaml(Job("fast", "fast", "test-results-fast", run: "        run: dotnet fallout Test")))).Should().NotBeEmpty("the run line is not sharded");
+
+        ShardRunProblem(Yaml(Job("fast", "fast", "test-results-fast"), Job("fast2", "fast", "test-results-fast"))).Should().NotBeNull("a shard ran twice");
+        ShardRunProblem(Yaml(Job("fast", "fast", "test-results-fast", run: "        run: dotnet fallout Test"))).Should().NotBeNull("an unsharded run line");
+        ShardRunProblem(Yaml(Job("fast", "fast", "test-results-fast", run: "        run: dotnet fallout Test --shard "))).Should().NotBeNull("an empty shard name");
+        ShardRunProblem(["jobs:"]).Should().NotBeNull("a workflow with no run line runs nothing");
     }
 
     /// <summary>
@@ -345,8 +410,13 @@ public class WorkflowGenerationTests
     [Fact]
     public void The_two_ci_workflows_do_not_share_a_cache_key()
     {
+        // Every job of a workflow has the same key line (one workflow, one cache); two files must differ.
         static string CacheKey(string fileName) =>
-            ReadWorkflowLines(fileName).Single(x => x.TrimStart().StartsWith("key:", StringComparison.Ordinal)).Trim();
+            ReadWorkflowLines(fileName)
+                .Where(x => x.TrimStart().StartsWith("key:", StringComparison.Ordinal))
+                .Select(x => x.Trim())
+                .Distinct()
+                .Should().ContainSingle().Which;
 
         var build = CacheKey("build.yml");
         var latest = CacheKey("marten-latest.yml");
@@ -366,6 +436,112 @@ public class WorkflowGenerationTests
         var publish = ReadWorkflow("publish.yml");
 
         publish.Should().Contain("Compile Test Pack Publish");
+    }
+
+    private const string RunPrefix = "run: dotnet fallout";
+
+    /// <summary>The shard names of every <c>run: dotnet fallout Test --shard &lt;name&gt;</c> line, in file order; an unsharded run line gives an empty name.</summary>
+    private static string[] ShardsRun(string[] lines) =>
+        lines.Select(x => x.Trim())
+            .Where(x => x.StartsWith(RunPrefix, StringComparison.Ordinal))
+            .Select(x => x.StartsWith($"{RunPrefix} Test --shard ", StringComparison.Ordinal) ? x[$"{RunPrefix} Test --shard ".Length..].Trim() : string.Empty)
+            .ToArray();
+
+    /// <summary>
+    /// Why the run lines of a workflow are not a sharded run, or <see langword="null"/>: there is at least one, each is
+    /// <c>run: dotnet fallout Test --shard &lt;name&gt;</c> with a name, and no name occurs twice.
+    /// </summary>
+    private static string? ShardRunProblem(string[] lines)
+    {
+        var shards = ShardsRun(lines);
+
+        if (shards.Length == 0)
+        {
+            return "there is no run: dotnet fallout line, so the workflow runs no test";
+        }
+
+        if (shards.Any(string.IsNullOrWhiteSpace))
+        {
+            return "a run line is not 'run: dotnet fallout Test --shard <name>' with a name";
+        }
+
+        return shards.GroupBy(x => x).FirstOrDefault(x => x.Count() > 1) is { } twice
+            ? $"the shard '{twice.Key}' runs in {twice.Count()} jobs"
+            : null;
+    }
+
+    /// <summary>The jobs of a workflow: the lines under <c>jobs:</c> at two spaces' indent that end in a colon open a job, which runs to the next one.</summary>
+    private static List<(string Id, string[] Lines)> JobsOf(string[] lines)
+    {
+        var jobs = new List<(string Id, string[] Lines)>();
+        var start = Array.FindIndex(lines, x => x.TrimEnd() == "jobs:");
+
+        if (start < 0)
+        {
+            return jobs;
+        }
+
+        string? id = null;
+        var current = new List<string>();
+
+        foreach (var raw in lines.Skip(start + 1))
+        {
+            var line = raw.TrimEnd();
+            var isJobHeader = line.Length > 3 && line.StartsWith("  ", StringComparison.Ordinal) && line[2] != ' ' && line.EndsWith(':');
+
+            if (isJobHeader)
+            {
+                if (id != null)
+                {
+                    jobs.Add((id, current.ToArray()));
+                }
+
+                id = line.Trim().TrimEnd(':');
+                current = [];
+            }
+            else
+            {
+                current.Add(line);
+            }
+        }
+
+        if (id != null)
+        {
+            jobs.Add((id, current.ToArray()));
+        }
+
+        return jobs;
+    }
+
+    /// <summary>What is wrong with each job: its id is not its shard, its artifact is not <c>test-results-&lt;shard&gt;</c>, or it has no 45-minute timeout.</summary>
+    private static List<string> JobProblems(List<(string Id, string[] Lines)> jobs)
+    {
+        var problems = new List<string>();
+
+        foreach (var (id, lines) in jobs)
+        {
+            var shards = ShardsRun(lines);
+            var shard = shards.Length == 1 ? shards[0] : string.Empty;
+
+            if (shard.Length == 0 || shard != id)
+            {
+                problems.Add($"job '{id}' runs shard(s) [{string.Join(", ", shards)}], not its own");
+            }
+
+            var artifacts = lines.Select(x => x.Trim()).Where(x => x.StartsWith("name: test-results", StringComparison.Ordinal)).ToArray();
+
+            if (artifacts is not [var artifact] || artifact != $"name: test-results-{shard}")
+            {
+                problems.Add($"job '{id}' uploads [{string.Join(", ", artifacts)}], not 'name: test-results-{shard}'");
+            }
+
+            if (!lines.Any(x => x.Trim() == "timeout-minutes: 45"))
+            {
+                problems.Add($"job '{id}' has no 'timeout-minutes: 45'");
+            }
+        }
+
+        return problems;
     }
 
     private static string ReadWorkflow(string fileName) =>

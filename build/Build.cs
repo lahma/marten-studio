@@ -132,6 +132,9 @@ partial class Build : FalloutBuild,
 
         // Build.Sqlite.cs: the floor, or the latest-tested Microsoft.Data.Sqlite.Core for the SQLite module, its tests and its sample.
         ResolveSqliteVersion();
+
+        // Build.Shards.cs: the shard table against the solution, and --shard against the table, on every run.
+        ValidateShards();
     }
 
     Target Clean => _ => _
@@ -148,7 +151,9 @@ partial class Build : FalloutBuild,
             ArtifactsDirectory.CreateOrCleanDirectory();
         });
 
-    IEnumerable<Project> ITest.TestProjects => Solution.GetAllProjects("*.Tests");
+    // The projects of this run's plan (Build.Shards.cs): all ten without --shard, in the solution's order, as before.
+    IEnumerable<Project> ITest.TestProjects =>
+        Solution.GetAllProjects("*.Tests").Where(x => SolutionEntryOf(x.Name) != null);
 
     // The Marten version goes to all three, the floor included (Build.Marten.cs says why). The Npgsql version of
     // this whole-solution pass is always the floor - never the requested one, which would reach the Marten module through
@@ -181,7 +186,13 @@ partial class Build : FalloutBuild,
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
     // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the
     // job's own timeout with nothing said. Not the three integration suites: their Playwright and live tests may legitimately run long.
-    Configure<DotNetTestSettings, Project> ITest.TestProjectSettings => (_, project) => WithBlameHang(_, project);
+    // CI-SHARD-1: a shard's filter is set here, from the plan (Build.Shards.cs); without --shard there is none.
+    Configure<DotNetTestSettings, Project> ITest.TestProjectSettings => (_, project) =>
+        WithFilter(WithBlameHang(_, project), SolutionEntryOf(project.Name)?.Filter);
+
+    /// <summary>Adds the VSTest filter, when there is one.</summary>
+    static DotNetTestSettings WithFilter(DotNetTestSettings settings, string filter) =>
+        filter == null ? settings : settings.SetFilter(filter);
 
     /// <summary>The test projects that run without Docker: nothing in them takes ten minutes, so a test that does is hung.</summary>
     static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests"];

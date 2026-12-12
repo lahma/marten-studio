@@ -21,6 +21,8 @@ message names the exact command that would install them. Full text: [testing.md]
 ```powershell
 .\build.ps1 Test                                          # everything, through the orchestrator
 .\build.ps1 Test --marten-version latest                  # everything, at the latest-tested Marten
+.\build.ps1 Test --shard kafka-wire                       # one CI shard alone: its projects and filter (the table: build/Build.Shards.cs)
+.\build.ps1 TestPlan                                      # what every shard runs, without running it
 dotnet test tests\DataStudio.Marten.Tests                       # a fast suite alone
 $env:MARTENSTUDIO_PG_REUSE='false'                         # a container of this run's own; see PostgresFixture
 dotnet test tests\DataStudio.Marten.Integration.Tests           # needs Docker - run `docker info` first
@@ -36,7 +38,7 @@ dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataS
 ```
 
 **The suites run at two Marten versions** (both 10.0.0-rc.6 until the next latest-tested bump): the floor (`build.yml`) and
-the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` with `MARTEN_VERSION: latest`). A
+the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` shard by shard with `MARTEN_VERSION: latest`). A
 change is green only when both are. A fix for a behavioural difference between them must hold at both ends; one that
 needs a member only the newer side has is run-time light-up behind a probe, unless the floor itself moves to that
 version (allowed since the user's 2026-11-02 policy; *Package budget changes* 2026-11-03). `PublicApiTest` must pass at

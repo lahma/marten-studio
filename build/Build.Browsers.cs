@@ -33,18 +33,26 @@ partial class Build
     /// `Skipped // OnlyWhen: ShouldInstallBrowsers` and installed nothing. A documented command that
     /// silently does nothing is the same failure the skip/throw rule above exists to prevent, one layer
     /// up. `--playwright` is still what turns the install on when the invoked target is `Test`.
+    ///
+    /// A fourth condition, from CI-SHARD-1: only a run whose plan (Build.Shards.cs) holds a project that references
+    /// Microsoft.Playwright installs Chromium. Without `--shard` the plan is every test project, so that is always true; a Kafka
+    /// shard has no browser test and does not pay for the install. Asking for `Browsers` by name with a shard that has no such
+    /// project therefore installs nothing, and says so as a skipped target.
     /// </remarks>
     bool ShouldInstallBrowsers =>
-        Playwright
-        || GitHubActions.Instance != null
-        || InvokedTargets.Any(x => x.Name == nameof(Browsers));
+        (Playwright
+         || GitHubActions.Instance != null
+         || InvokedTargets.Any(x => x.Name == nameof(Browsers)))
+        && PlaywrightProjectOf(RunPlan) != null;
 
     /// <summary>
     /// Where the Playwright CLI bootstrapper lands. Microsoft.Playwright emits <c>playwright.ps1</c> into
-    /// the referencing project's output directory at build time, so this path only exists after Compile.
+    /// the referencing project's output directory at build time, so this path only exists after Compile. It is
+    /// the script of <c>DataStudio.Marten.Integration.Tests</c> when the plan holds it, otherwise of the first project of the plan
+    /// that references Microsoft.Playwright (<see cref="PlaywrightProjectOf"/>): a shard has only some of the projects.
     /// </summary>
     AbsolutePath PlaywrightScript =>
-        TestsDirectory / "DataStudio.Marten.Integration.Tests" / "bin" /
+        TestsDirectory / PlaywrightProjectOf(RunPlan).Name / "bin" /
         ((IHasConfiguration)this).Configuration / "net10.0" / "playwright.ps1";
 
     Target Browsers => _ => _
@@ -62,21 +70,21 @@ partial class Build
             // pwsh, not powershell: playwright.ps1 is a PowerShell 7 script and Windows PowerShell 5.1
             // cannot run it. pwsh is on the GitHub runners and on this project's development machines.
             //
-            // The two command lines are written out in full rather than composed from an `arguments`
+            // The command line is written out in full rather than composed from an `arguments`
             // variable, because Fallout's argument handling quotes every interpolation hole that contains
             // a space: `$"... {arguments}"` with arguments = "install chromium" reaches pwsh as the single
             // token "install chromium" and the Playwright CLI answers `unknown command 'install chromium'`.
             // Literal text in the format string is passed through word by word, which is what is wanted.
             //
-            // --with-deps installs the Linux shared libraries headless Chromium needs, and is deliberately
-            // CI-only: on a runner the image is disposable, on a developer machine it would ask for sudo
-            // and change the machine. Chromium only - the suite drives one browser, and pulling Firefox
-            // and WebKit as well would triple the download for nothing.
+            // No --with-deps, on CI as anywhere. It installs the Linux packages headless Chromium needs through apt, and on the
+            // GitHub runner image every shared library Chromium loads is already there: it adds fonts, nothing else, while apt
+            // stalls now and then (in 4 of 23 sampled runs: 31 s, 1:37, 2:27 and 8:50, once a Chromium install of 9:09 in a
+            // 56-minute run). A runner image that loses a library shows as a failed browser suite, since on CI a missing
+            // browser throws (D19) - and then --with-deps comes back. Chromium only: the suite drives one browser, and pulling
+            // Firefox and WebKit as well would triple the download for nothing.
             Log.Information("Installing Playwright browsers from {Script}", PlaywrightScript);
 
-            var process = GitHubActions.Instance != null
-                ? ProcessTasks.StartProcess("pwsh", $"-NoProfile -File \"{PlaywrightScript}\" install chromium --with-deps")
-                : ProcessTasks.StartProcess("pwsh", $"-NoProfile -File \"{PlaywrightScript}\" install chromium");
+            var process = ProcessTasks.StartProcess("pwsh", $"-NoProfile -File \"{PlaywrightScript}\" install chromium");
 
             process.AssertWaitForExit().AssertZeroExitCode();
         });
@@ -88,8 +96,14 @@ partial class Build
     /// <c>Inherit&lt;ITest&gt;()</c> keeps every bit of the component's own definition - the TRX and
     /// GitHub Actions loggers, the results directory, the produced artifacts - and only adds the
     /// dependency. Writing the target out by hand instead would silently drop the reporting.
+    ///
+    /// The two actions around it are CI-SHARD-1's. Before: the TRX files this run will write are deleted, so a file an earlier run
+    /// left cannot pass for this run's. After: every project of the whole-solution pass must have written a TRX with a result in it,
+    /// because `dotnet test --filter` exits 0 when no test matches (Build.Shards.cs). A run that failed never reaches the second.
     /// </remarks>
     Target ITest.Test => _ => _
         .DependsOn(Browsers)
-        .Inherit<ITest>();
+        .Executes(() => DeleteStaleResults(RunPlan.Where(x => x.Pass == TestPass.Solution)))
+        .Inherit<ITest>()
+        .Executes(() => AssertPlanProducedResults(RunPlan.Where(x => x.Pass == TestPass.Solution)));
 }

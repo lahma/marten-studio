@@ -10,7 +10,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    what it replaces, and why nothing already present can do the job — before referencing it.
 2. **Never hand-edit `.github/workflows/*.yml`.** All four — `build.yml`, `marten-latest.yml`,
    `publish.yml`, `release.yml` — are generated from the `[GitHubActions]` attributes in
-   `build/Build.CI.GitHubActions.cs`, and any build
+   `build/Build.CI.GitHubActions.cs` (`build.yml` and `marten-latest.yml` through `[ShardedGitHubActions]`, one job per shard), and any build
    run overwrites them. Change the attribute and re-run the build (`dotnet fallout
    --generate-configuration GitHubActions_publish --host GitHubActions` regenerates just one). A run whose
    generated output differs *aborts* with `Configuration files for GitHubActions (…) have changed` — run
