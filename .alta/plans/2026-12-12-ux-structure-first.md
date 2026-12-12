@@ -201,7 +201,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 - [ ] 4. SQL console and where-clause mode: `SqlConsolePanel.razor`, `Query.razor`, `QueryEditor.razor`, `QueryStats.razor`, `SavedQueryDrawer.razor`.
 - [ ] 5. LINQ mode: `LinqQueryPanel.razor`.
 - [ ] 6. Plan: `PlanPage.razor`. The statement and the pasted plan become two tabs of one input, the options one row, the plan directly below.
-- [ ] 7. Kafka Search, Tail and Related: `KafkaSearchBody.razor`, `KafkaTailBody.razor`, `KafkaRelatedBody.razor`.
+- [ ] 7. Kafka Search, Tail and Related: `KafkaSearchBody.razor`, `KafkaTailBody.razor`, `KafkaRelatedBody.razor`. Three packets: Search sets the pattern (measured in a browser: its matches moved from about 1,490 px to 424 px), Tail and Related follow it. A fourth packet then makes a match row two lines (its facts, then its chips): a row is about 117 px tall today, so three fit on a screen.
 - [ ] 8. The owner shows the new Query page to the person who gave the feedback. Their answer is read before phase 2 starts.
 
 **Phase 2: details and Projections**
@@ -226,7 +226,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 ## How it is verified
 
 - [ ] `PageAnatomyTests` (source scan): every `@page` component is listed as converted or not yet, and a converted page's markup marks its main content `data-ms-main`. The browser test checks that exactly one is visible.
-- [ ] `PageAnatomyScenarioTests` (browser, 1440×900): every page's main content starts within 300 px with at most 30 standing words above it. On a workbench the result starts within 48 px of its input.
+- [ ] `PageAnatomyScenarioTests` (browser, 1440×900): every page's main content starts within 300 px with at most 30 standing words above it. On a workbench the result starts within 48 px of its input and within 450 px of the top: its input stands above it by design.
 - [ ] SQL console: a 25-row result shows at least 12 rows on the first screen (2 today).
 - [ ] Stream: the timeline starts within 200 px (654 today). Health with the sample's findings is at most 1,200 px tall when folded (9,457 today), and a finding's link opens it.
 - [ ] `StandingProseTests`: the count of standing paragraphs per component (a `<p>` outside `About`, an `InfoHint`, a dialog and an empty state), as a baseline that may only fall: 703 in 132 components when the guard was added. A converted page keeps one at most, plus its warnings.
