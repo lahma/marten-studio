@@ -1,0 +1,265 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Components.Shared;
+
+using Microsoft.AspNetCore.Components;
+
+namespace DataStudio.Postgres.Tests.Components;
+
+/// <summary>
+/// UX3-PARTS: the four shared parts of phases 2 and 3 (D55): FactLine and Fact, StatLinks and StatLink, FindingRow and Collapsible.
+/// </summary>
+public class SharedPartsTests
+{
+    private static RenderFragment Text(string html) => builder => builder.AddMarkupContent(0, html);
+
+    private static RenderFragment Facts(params (string Value, string Label, string? Title, string? Href, bool LabelFirst)[] facts) => builder =>
+    {
+        foreach ((string value, string label, string? title, string? href, bool labelFirst) in facts)
+        {
+            builder.OpenComponent<Fact>(0);
+            builder.AddComponentParameter(1, nameof(Fact.Value), value);
+            builder.AddComponentParameter(2, nameof(Fact.Label), label);
+            builder.AddComponentParameter(3, nameof(Fact.Title), title);
+            builder.AddComponentParameter(4, nameof(Fact.Href), href);
+            builder.AddComponentParameter(5, nameof(Fact.LabelFirst), labelFirst);
+            builder.CloseComponent();
+        }
+    };
+
+    [Fact]
+    public void A_fact_line_is_a_named_list_with_one_item_a_fact_value_first()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FactLine> line = context.Render<FactLine>(parameters => parameters
+            .Add(x => x.Label, "The store at a glance")
+            .Add(x => x.ChildContent, Facts(("29", "streams", null, null, false), ("~71", "events", "An estimate", null, false))));
+
+        IElement list = line.Find("ul.ms-fact-line");
+        list.GetAttribute("aria-label").Should().Be("The store at a glance");
+        IReadOnlyList<IElement> items = line.FindAll("ul.ms-fact-line > li.ms-fact");
+        items.Should().HaveCount(2);
+
+        items[0].FirstElementChild!.ClassList.Should().Contain("ms-fact-value");
+        items[0].FirstElementChild!.TextContent.Should().Be("29");
+        items[0].LastElementChild!.ClassList.Should().Contain("ms-fact-label");
+        items[0].LastElementChild!.TextContent.Should().Be("streams");
+        items[0].HasAttribute("title").Should().BeFalse();
+        items[1].GetAttribute("title").Should().Be("An estimate", "the title is on the item");
+        items[0].QuerySelector("a").Should().BeNull("a fact without an Href links nowhere");
+    }
+
+    [Fact]
+    public void A_fact_with_LabelFirst_draws_its_label_before_its_value()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FactLine> line = context.Render<FactLine>(parameters => parameters
+            .Add(x => x.Label, "Feed")
+            .Add(x => x.ChildContent, Facts(("#71", "high water", null, null, true))));
+
+        IElement item = line.Find("li.ms-fact");
+        item.FirstElementChild!.ClassList.Should().Contain("ms-fact-label");
+        item.LastElementChild!.ClassList.Should().Contain("ms-fact-value");
+    }
+
+    [Fact]
+    public void A_fact_with_an_Href_holds_its_value_and_its_label_in_one_link()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FactLine> line = context.Render<FactLine>(parameters => parameters
+            .Add(x => x.Label, "Feed")
+            .Add(x => x.ChildContent, Facts(("#71", "high water", null, "/marten/feed", true))));
+
+        IElement link = line.Find("li.ms-fact > a");
+        link.GetAttribute("href").Should().Be("/marten/feed");
+        link.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("#71");
+        link.QuerySelector(".ms-fact-label")!.TextContent.Should().Be("high water");
+        line.FindAll("li.ms-fact > a").Should().HaveCount(1);
+    }
+
+    private static RenderFragment StatLinkTiles((string Href, string Value, string Label, string? Tone)[] tiles) => builder =>
+    {
+        foreach ((string href, string value, string label, string? tone) in tiles)
+        {
+            builder.OpenComponent<StatLink>(0);
+            builder.AddComponentParameter(1, nameof(StatLink.Href), href);
+            builder.AddComponentParameter(2, nameof(StatLink.Value), value);
+            builder.AddComponentParameter(3, nameof(StatLink.Label), label);
+            if (tone is not null)
+            {
+                builder.AddComponentParameter(4, nameof(StatLink.Tone), tone);
+            }
+
+            builder.CloseComponent();
+        }
+    };
+
+    [Fact]
+    public void Stat_links_are_a_named_navigation_of_tiles_that_are_links()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<StatLinks> tiles = context.Render<StatLinks>(parameters => parameters
+            .Add(x => x.Label, "Needs attention")
+            .Add(x => x.ChildContent, StatLinkTiles([("/a", "3", "projections behind", "warning"), ("/b", "1", "dead letters", "danger"), ("/c", "29", "streams", null)])));
+
+        tiles.Find("nav.ms-stat-links").GetAttribute("aria-label").Should().Be("Needs attention");
+        IReadOnlyList<IElement> links = tiles.FindAll("nav.ms-stat-links > a.ms-stat-link");
+        links.Should().HaveCount(3);
+
+        links[0].GetAttribute("href").Should().Be("/a");
+        links[0].ClassList.Should().Contain("ms-stat-link-warning");
+        links[0].QuerySelector(".ms-stat-link-value")!.TextContent.Should().Be("3");
+        links[0].QuerySelector(".ms-stat-link-label")!.TextContent.Should().Be("projections behind");
+        links[1].ClassList.Should().Contain("ms-stat-link-danger");
+
+        links[2].ClassList.Should().BeEquivalentTo(["ms-stat-link"], "a neutral tile carries no tone class");
+    }
+
+    [Fact]
+    public void An_unknown_tone_throws()
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<StatLink>(parameters => parameters
+            .Add(x => x.Href, "/a")
+            .Add(x => x.Value, "1")
+            .Add(x => x.Label, "x")
+            .Add(x => x.Tone, "purple"));
+
+        render.Should().Throw<ArgumentException>().WithMessage("*purple*");
+    }
+
+    [Theory]
+    [InlineData("critical")]
+    [InlineData("warning")]
+    [InlineData("info")]
+    [InlineData("ok")]
+    public void A_finding_row_is_a_closed_details_whose_summary_says_the_severity_in_words(string severity)
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Id, "finding-1")
+            .Add(x => x.Severity, severity)
+            .Add(x => x.SeverityLabel, "The word")
+            .Add(x => x.Code, "T24")
+            .Add(x => x.Subject, "studio_sample.demo_bloat")
+            .Add(x => x.Summary, "Autovacuum is switched off")
+            .Add(x => x.Trailing, Text("<span class=\"chip\">2 tables</span>"))
+            .Add(x => x.ChildContent, Text("<p class=\"inside\">The body.</p>")));
+
+        IElement details = row.Find("details.ms-finding-row");
+        details.Id.Should().Be("finding-1");
+        details.ClassList.Should().Contain("ms-finding-" + severity);
+        details.HasAttribute("open").Should().BeFalse();
+
+        IElement summary = details.Children[0];
+        summary.TagName.Should().Be("SUMMARY");
+        summary.QuerySelector(".ms-finding-severity")!.TextContent.Should().Be("The word", "colour is never alone");
+        summary.QuerySelector("code.ms-finding-code")!.TextContent.Should().Be("T24");
+        summary.QuerySelector(".ms-finding-subject")!.TextContent.Should().Be("studio_sample.demo_bloat");
+        summary.QuerySelector(".ms-finding-summary")!.TextContent.Should().Be("Autovacuum is switched off");
+        summary.QuerySelector(".chip")!.TextContent.Should().Be("2 tables");
+
+        details.QuerySelector(":scope > .ms-finding-body > .inside")!.TextContent.Should().Be("The body.");
+        summary.QuerySelector(".inside").Should().BeNull("the body is outside the summary line");
+    }
+
+    [Fact]
+    public void A_finding_row_without_a_code_a_subject_or_a_trailing_part_draws_none_of_them()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, "OK")
+            .Add(x => x.Summary, "Fine"));
+
+        row.FindAll(".ms-finding-code").Should().BeEmpty();
+        row.FindAll(".ms-finding-subject").Should().BeEmpty();
+        row.FindAll(".ms-finding-trailing").Should().BeEmpty();
+        row.Find("details").HasAttribute("id").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Open_sets_the_initial_state_of_a_finding_row()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "warning")
+            .Add(x => x.SeverityLabel, "Warning")
+            .Add(x => x.Summary, "x")
+            .Add(x => x.Open, true));
+
+        row.Find("details.ms-finding-row").HasAttribute("open").Should().BeTrue();
+    }
+
+    [Fact]
+    public void An_unknown_severity_throws()
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "fatal")
+            .Add(x => x.SeverityLabel, "Fatal")
+            .Add(x => x.Summary, "x"));
+
+        render.Should().Throw<ArgumentException>().WithMessage("*fatal*");
+    }
+
+    [Fact]
+    public void A_collapsible_is_a_details_with_its_title_its_summary_and_the_key_the_browser_remembers_it_under()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Collapsible> panel = context.Render<Collapsible>(parameters => parameters
+            .Add(x => x.RememberKey, "projections.daemon")
+            .Add(x => x.Title, "Daemon")
+            .Add(x => x.Summary, Text("running, 3 shards"))
+            .Add(x => x.ChildContent, Text("<p class=\"inside\">Details.</p>")));
+
+        IElement details = panel.Find("details.ms-collapsible");
+        details.GetAttribute("data-ms-remember").Should().Be("projections.daemon");
+        details.HasAttribute("open").Should().BeFalse("the server renders it closed and the browser opens what its visitor opened");
+
+        IElement summary = details.Children[0];
+        summary.TagName.Should().Be("SUMMARY");
+        summary.QuerySelector(".ms-collapsible-title")!.TextContent.Should().Be("Daemon");
+        summary.QuerySelector(".ms-collapsible-summary")!.TextContent.Should().Be("running, 3 shards");
+        details.QuerySelector(":scope > .ms-collapsible-body > .inside")!.TextContent.Should().Be("Details.");
+    }
+
+    [Fact]
+    public void A_collapsible_without_a_summary_draws_no_summary_part()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Collapsible> panel = context.Render<Collapsible>(parameters => parameters
+            .Add(x => x.RememberKey, "k")
+            .Add(x => x.Title, "Daemon"));
+
+        panel.FindAll(".ms-collapsible-summary").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_collapsible_without_a_key_throws(string? key)
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<Collapsible>(parameters => parameters
+            .Add(x => x.RememberKey, key)
+            .Add(x => x.Title, "Daemon"));
+
+        render.Should().Throw<InvalidOperationException>().WithMessage("*RememberKey*");
+    }
+}

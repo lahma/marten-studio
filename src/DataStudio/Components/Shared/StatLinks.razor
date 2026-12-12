@@ -1,0 +1,16 @@
+@*
+    The tiles of numbers that matter and have a list to go to (D55): a navigation landmark of `StatLink`s. A number that links
+    nowhere is a `Fact` of a `FactLine`.
+*@
+
+<nav class="ms-stat-links" aria-label="@Label">@ChildContent</nav>
+
+@code {
+    /// <summary>What the tiles are about: their landmark's accessible name ("Needs attention").</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The <see cref="StatLink" />s.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

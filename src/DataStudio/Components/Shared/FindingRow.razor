@@ -1,0 +1,73 @@
+@*
+    A finding or a setting drawn as one row that opens in place (D55). It is a native <details>: `Open` is the initial state only,
+    and the visitor's toggle is the browser's and makes no round trip. The summary line wraps on a narrow screen and is never cut.
+    The severity is a dot and its word, so colour is never alone.
+*@
+
+<details class="ms-finding-row ms-finding-@Severity" id="@Id" open="@Open">
+    <summary>
+        <span class="ms-finding-severity"><span class="ms-finding-dot" aria-hidden="true"></span>@SeverityLabel</span>
+        @if (!string.IsNullOrEmpty(Code))
+        {
+            <code class="ms-finding-code">@Code</code>
+        }
+        @if (!string.IsNullOrEmpty(Subject))
+        {
+            <span class="ms-finding-subject">@Subject</span>
+        }
+        <span class="ms-finding-summary">@Summary</span>
+        @if (Trailing is not null)
+        {
+            <span class="ms-finding-trailing">@Trailing</span>
+        }
+    </summary>
+    <div class="ms-finding-body">@ChildContent</div>
+</details>
+
+@code {
+    private static readonly string[] Severities = ["critical", "warning", "info", "ok"];
+
+    /// <summary>The row's DOM id, so a link can arrive at it.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>"critical", "warning", "info" or "ok"; anything else throws.</summary>
+    [Parameter, EditorRequired]
+    public string Severity { get; set; } = string.Empty;
+
+    /// <summary>The word that says the severity: "Warning".</summary>
+    [Parameter, EditorRequired]
+    public string SeverityLabel { get; set; } = string.Empty;
+
+    /// <summary>The finding's stable code ("T24"), when it has one.</summary>
+    [Parameter]
+    public string? Code { get; set; }
+
+    /// <summary>What the finding is about: a table, a setting.</summary>
+    [Parameter]
+    public string? Subject { get; set; }
+
+    /// <summary>The finding in one line.</summary>
+    [Parameter, EditorRequired]
+    public string Summary { get; set; } = string.Empty;
+
+    /// <summary>Whether the row starts open (a visitor who arrived by a link to it); the visitor's own toggle is the browser's.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>Optional chips or counts at the end of the summary line.</summary>
+    [Parameter]
+    public RenderFragment? Trailing { get; set; }
+
+    /// <summary>The opened body.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Array.IndexOf(Severities, Severity) < 0)
+        {
+            throw new ArgumentException("FindingRow: the severity \"" + Severity + "\" is not one of \"critical\", \"warning\", \"info\" and \"ok\".", nameof(Severity));
+        }
+    }
+}

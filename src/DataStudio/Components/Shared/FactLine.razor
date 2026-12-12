@@ -1,0 +1,16 @@
+@*
+    One line of facts (D55), for numbers that link nowhere: a list of `Fact`s separated by a middle dot the stylesheet draws, wrapping
+    between facts and never inside one. A number that matters and has a list to go to is a `StatLink`, not a fact.
+*@
+
+<ul class="ms-fact-line" aria-label="@Label">@ChildContent</ul>
+
+@code {
+    /// <summary>What the line is about: its accessible name ("The store at a glance").</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The line's <see cref="Fact" />s.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

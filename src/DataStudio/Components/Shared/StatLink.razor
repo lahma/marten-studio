@@ -1,0 +1,39 @@
+@*
+    One tile of `StatLinks`: a number and its label, the whole tile a link. Only the tone colours it (an accent on its left edge and
+    the value), and what the tone means is in the label as well, so colour is never alone.
+*@
+
+<a class="ms-stat-link@(toneClass)" href="@Href">
+    <span class="ms-stat-link-value">@Value</span>
+    <span class="ms-stat-link-label">@Label</span>
+</a>
+
+@code {
+    private static readonly string[] Tones = ["", "warning", "danger"];
+
+    private string toneClass => Tone.Length == 0 ? string.Empty : " ms-stat-link-" + Tone;
+
+    /// <summary>Where the tile leads.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>The number: "3".</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>What it counts: "projections behind".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>"" (neutral, the default), "warning" or "danger"; anything else throws.</summary>
+    [Parameter]
+    public string Tone { get; set; } = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (Array.IndexOf(Tones, Tone) < 0)
+        {
+            throw new ArgumentException("StatLink: the tone \"" + Tone + "\" is not one of \"\", \"warning\" and \"danger\".", nameof(Tone));
+        }
+    }
+}
