@@ -7,12 +7,12 @@
    can put all of it in the query string - which is what makes a filtered feed a link someone can paste
    (D9). *@
 
-<div class="ms-event-filters">
+<div class="ms-event-filters ms-lists-feed-filters">
     @if (AvailableTypes.Count > 0)
     {
-        <div class="ms-event-filter">
+        <div class="ms-event-filter ms-lists-feed-types-filter">
             <span class="ms-event-filter-label" id="ms-feed-types-label">Event types</span>
-            <div class="ms-event-filter-types" role="group" aria-labelledby="ms-feed-types-label">
+            <div class="ms-event-filter-types ms-lists-feed-types" role="group" aria-labelledby="ms-feed-types-label">
                 @foreach (string type in AvailableTypes)
                 {
                     <label class="ms-event-filter-type" @key="type">

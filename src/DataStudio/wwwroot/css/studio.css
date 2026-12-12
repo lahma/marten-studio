@@ -19445,3 +19445,46 @@ dialog.ms-modal::backdrop {
         grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
     }
 }
+
+
+/* ===== UX3-LISTS-STORE: the store kit's list pages (D55) ===== */
+
+/* The Tenants page's filter is one row and the Event feed's filters and follow bar are three short lines, so each list starts within 300 px of the top (D55 rule 1).
+   Every class here is new: the rules they correct (.ms-tenants-filter, .ms-event-filters, .ms-follow-bar and the input's width) are earlier sections' and are left alone, and a later rule of an equal selector wins on purpose (D26). The page's own gap spaces the rows, so the margin under each is taken off. */
+
+.ms-lists-filter-row {
+    margin-bottom: 0;
+}
+
+.ms-lists-filter-input {
+    flex: 0 1 16rem;
+    width: 16rem;
+    max-width: 100%;
+}
+
+.ms-lists-feed-filters {
+    margin-bottom: 0;
+    padding: var(--ms-space-sm) var(--ms-space-md);
+}
+
+/* The type chips keep their own scroll, two rows high instead of four, and share the first row with the other filters instead of taking one of their own. */
+.ms-lists-feed-types-filter {
+    flex: 1 1 22rem;
+    max-width: 36rem;
+}
+
+.ms-lists-feed-types {
+    max-height: 3.75rem;
+}
+
+.ms-lists-follow {
+    margin-bottom: 0;
+}
+
+/* A control and the hint that holds its note stand on one line. */
+.ms-lists-control-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ms-space-xs);
+}

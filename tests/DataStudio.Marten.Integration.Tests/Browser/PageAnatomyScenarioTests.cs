@@ -1963,4 +1963,94 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("opening the document page");
         });
     }
+
+    // ---- UX3-LISTS-STORE (D55): the store kit's list pages --------------------------------------------------------------------------
+
+    /// <summary>Where the page's main content starts, and how tall the document is: the one visible main content, its top in the window, the document's height.</summary>
+    private const string MeasureListPage =
+        """
+        () => {
+            const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+            const main = mains[0];
+            return {
+                visibleMains: mains.length,
+                top: main ? main.getBoundingClientRect().top : -1,
+                documentHeight: document.documentElement.scrollHeight,
+                title: document.querySelector('.ms-page-header h1.ms-page-title')?.textContent.trim() ?? '',
+                collection: [...document.querySelectorAll('.ms-doc-collection > *')].map(e => (e.className || e.tagName.toLowerCase()).toString().split(' ')[0] + ' ' + Math.round(e.getBoundingClientRect().top) + '-' + Math.round(e.getBoundingClientRect().bottom)).join(', '),
+                above: [...document.querySelectorAll('.ms-page > *')].map(e => (e.className || e.tagName.toLowerCase()).toString().split(' ')[0] + ' ' + Math.round(e.getBoundingClientRect().top) + '-' + Math.round(e.getBoundingClientRect().bottom)).join(', '),
+            };
+        }
+        """;
+
+    /// <summary>
+    /// One store-kit list page at 1440x900: its shared header is drawn, exactly one main content is visible and it starts within 300 px of the top of the
+    /// window; then at 390 px the document does not scroll sideways. What is asserted is the shared header's title, exactly one visible main content, its
+    /// top within 300 px, no sideways scroll, and that each notice named by <paramref name="notices" /> is visible. Every position is also recorded, with its
+    /// siblings above it, so a different font on CI can be read from the output; the numbers vary with the font and only the 300 px limit is a rule.
+    /// </summary>
+    private async Task AssertListPageAsync(string name, string address, string waitFor, string title, string? notices = null)
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-list-" + name, fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl(address));
+            await page.WaitForFunctionAsync(waitFor, null, Wait);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureListPage);
+            double top = m.GetProperty("top").GetDouble();
+            Record($"{name}: page children (top-bottom): {m.GetProperty("above").GetString()}");
+            if (m.GetProperty("collection").GetString() is { Length: > 0 } collection)
+            {
+                Record($"{name}: collection children (top-bottom): {collection}");
+            }
+
+            Record($"{name}: main content top {top:0.#} px at 1440x900, document {m.GetProperty("documentHeight").GetDouble():0.#} px tall, {m.GetProperty("visibleMains").GetInt32()} visible main content(s)");
+
+            m.GetProperty("title").GetString().Should().Be(title, "the page draws the shared header");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "a page has exactly one main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the list starts on the first screen, with only its own controls above it");
+
+            if (notices is not null)
+            {
+                JsonElement seen = await page.EvaluateAsync<JsonElement>(
+                    "(selector) => { const found = [...document.querySelectorAll(selector)]; return { count: found.length, visible: found.filter(e => e.checkVisibility()).length }; }",
+                    notices);
+                Record($"{name}: notices '{notices}': {seen.GetProperty("visible").GetInt32()} visible of {seen.GetProperty("count").GetInt32()}");
+                seen.GetProperty("count").GetInt32().Should().BeGreaterThan(0, $"the sample shows at least one of '{notices}' on the {name} page");
+                seen.GetProperty("visible").GetInt32().Should().Be(seen.GetProperty("count").GetInt32(), $"every notice '{notices}' on the {name} page is visible as it stands");
+            }
+
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.querySelector('[data-ms-main]') !== null", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync($"the {name} page at 390 px");
+
+            studio.AssertClean($"the {name} page");
+        });
+    }
+
+    [BrowserFact]
+    public Task The_documents_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("documents", "marten/documents/customer?size=10", "() => document.querySelector('.ms-doc-table tbody tr') !== null", "Documents");
+
+    [BrowserFact]
+    public Task The_streams_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("streams", "marten/events/streams", "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Streams");
+
+    [BrowserFact]
+    public Task The_event_types_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("event-types", "marten/events/types", "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Event types");
+
+    [BrowserFact]
+    public Task The_tenants_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("tenants", "marten/tenants", "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Tenants", ".ms-tenants-notes > p");
+
+    [BrowserFact]
+    public Task The_stores_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("stores", "marten/stores", "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Stores");
+
+    [BrowserFact]
+    public Task The_event_feed_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
+        AssertListPageAsync("feed", "marten/events/feed", "() => document.querySelector('[data-ms-main] .ms-timeline-item, .ms-timeline[data-ms-main] .ms-timeline-item') !== null", "Event feed", ".ms-follow-bar");
 }

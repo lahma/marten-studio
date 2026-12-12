@@ -15,19 +15,22 @@
 <PageTitle>Event types</PageTitle>
 
 <div class="ms-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Event types</h1>
-        <button type="button" class="ms-button" disabled="@(loading || counting)" @onclick="LoadCountsAsync">
-            @(counting ? "Counting..." : "Load counts")
-        </button>
-        <button type="button" class="ms-button" disabled="@loading" @onclick="OpenShapesAsync">Check shapes</button>
-    </div>
-
-    <p class="ms-muted">
-        Every event type this store registers, in the colour it wears everywhere else. Counts are behind
-        the button because <code>group by type</code> reads the whole events table - the same reason
-        collection counts are estimates by default. They are cached for this session once loaded.
-    </p>
+    @* The lead is the page's About (D55): closed until asked for, word for word. *@
+    <PageHeader Title="Event types" AboutKey="store/event-types">
+        <Actions>
+            <button type="button" class="ms-button" disabled="@(loading || counting)" @onclick="LoadCountsAsync">
+                @(counting ? "Counting..." : "Load counts")
+            </button>
+            <button type="button" class="ms-button" disabled="@loading" @onclick="OpenShapesAsync">Check shapes</button>
+        </Actions>
+        <About>
+            <p>
+                Every event type this store registers, in the colour it wears everywhere else. Counts are behind
+                the button because <code>group by type</code> reads the whole events table - the same reason
+                collection counts are estimates by default. They are cached for this session once loaded.
+            </p>
+        </About>
+    </PageHeader>
 
     @* When the counted listing was read (1.2-UX-FIX). It is shared between visitors for half a minute and kept by this page until the
        counts are loaded again, so a type written after that time is not in it, and the page says so rather than imply it is current. *@
@@ -77,75 +80,77 @@
     }
     else
     {
-        <TableScroll Label="Event types table">
-            <table class="ms-table">
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>.NET type</th>
-                        <th>Events</th>
-                        <th>First</th>
-                        <th>Last</th>
-                        <th>Notes</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (EventTypeInfo type in list.Types)
-                    {
-                        <tr class="ms-table-row" @key="type.Name">
-                            <td class="ms-table-cell">
-                                <EventTypeChip Name="@type.Name"
-                                               DotNetTypeName="@type.DotNetTypeName"
-                                               IsRegistered="type.IsRegistered"
-                                               Href="@FeedHref(type.Name)" />
-                                @if (type.IsRegistered)
-                                {
-                                    @* 1.2: the Event flow, drawn for this event type: which projections read it and what they write. *@
-                                    <a class="ms-event-flow-link" href="@FlowHref(type.Name)" aria-label="@("Show its flow: " + type.Name)" title="Which projections and subscriptions read this event type, and what they write">Show its flow</a>
-                                }
-                            </td>
-                            @* The readable name in the cell, the assembly-qualified one Marten recorded in
-                               the title. A closed generic's real name is 170 characters of nested
-                               qualification and made this column 1691px wide on its own, which pushed four
-                               of the other five off the screen. *@
-                            <td class="ms-table-cell ms-table-cell-mono ms-truncate ms-type-name"
-                                title="@(type.DotNetTypeName ?? "-")">@(DisplayValueHelper.PrettyTypeName(type.DotNetTypeName) ?? "-")</td>
-                            <td class="ms-table-cell ms-table-cell-mono">
-                                @(type.Count is { } count ? count.ToString("N0", CultureInfo.InvariantCulture) : "not counted")
-                            </td>
-                            @if (list.SequencesPerTenant)
-                            {
-                                @* Each tenant numbers its own events here, so the lowest and highest across tenants
-                                   name no event (SEC1-fix4). *@
-                                <td class="ms-table-cell ms-muted ms-event-types-per-tenant" title="@PerTenantSequenceTitle">per tenant</td>
-                                <td class="ms-table-cell ms-muted ms-event-types-per-tenant" title="@PerTenantSequenceTitle">per tenant</td>
-                            }
-                            else
-                            {
-                                <td class="ms-table-cell ms-table-cell-mono">@Sequence(type.FirstSequence)</td>
-                                <td class="ms-table-cell ms-table-cell-mono">@Sequence(type.LastSequence)</td>
-                            }
-                            <td class="ms-table-cell">
-                                @if (type.IsUnregistered)
-                                {
-                                    <span class="ms-event-flag ms-event-flag-skipped"
-                                          title="Present in @Settings.StoreText.EventsTable, absent from this store's configuration">
-                                        not registered
-                                    </span>
-                                }
-                                @if (list.CountsLoaded && type.IsRegisteredButEmpty)
-                                {
-                                    <span class="ms-event-flag ms-event-flag-archived"
-                                          title="Registered with the store, but no event of this type has ever been appended">
-                                        no events
-                                    </span>
-                                }
-                            </td>
+        <div data-ms-main>
+            <TableScroll Label="Event types table">
+                <table class="ms-table">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>.NET type</th>
+                            <th>Events</th>
+                            <th>First</th>
+                            <th>Last</th>
+                            <th>Notes</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </TableScroll>
+                    </thead>
+                    <tbody>
+                        @foreach (EventTypeInfo type in list.Types)
+                        {
+                            <tr class="ms-table-row" @key="type.Name">
+                                <td class="ms-table-cell">
+                                    <EventTypeChip Name="@type.Name"
+                                                   DotNetTypeName="@type.DotNetTypeName"
+                                                   IsRegistered="type.IsRegistered"
+                                                   Href="@FeedHref(type.Name)" />
+                                    @if (type.IsRegistered)
+                                    {
+                                        @* 1.2: the Event flow, drawn for this event type: which projections read it and what they write. *@
+                                        <a class="ms-event-flow-link" href="@FlowHref(type.Name)" aria-label="@("Show its flow: " + type.Name)" title="Which projections and subscriptions read this event type, and what they write">Show its flow</a>
+                                    }
+                                </td>
+                                @* The readable name in the cell, the assembly-qualified one Marten recorded in
+                                   the title. A closed generic's real name is 170 characters of nested
+                                   qualification and made this column 1691px wide on its own, which pushed four
+                                   of the other five off the screen. *@
+                                <td class="ms-table-cell ms-table-cell-mono ms-truncate ms-type-name"
+                                    title="@(type.DotNetTypeName ?? "-")">@(DisplayValueHelper.PrettyTypeName(type.DotNetTypeName) ?? "-")</td>
+                                <td class="ms-table-cell ms-table-cell-mono">
+                                    @(type.Count is { } count ? count.ToString("N0", CultureInfo.InvariantCulture) : "not counted")
+                                </td>
+                                @if (list.SequencesPerTenant)
+                                {
+                                    @* Each tenant numbers its own events here, so the lowest and highest across tenants
+                                       name no event (SEC1-fix4). *@
+                                    <td class="ms-table-cell ms-muted ms-event-types-per-tenant" title="@PerTenantSequenceTitle">per tenant</td>
+                                    <td class="ms-table-cell ms-muted ms-event-types-per-tenant" title="@PerTenantSequenceTitle">per tenant</td>
+                                }
+                                else
+                                {
+                                    <td class="ms-table-cell ms-table-cell-mono">@Sequence(type.FirstSequence)</td>
+                                    <td class="ms-table-cell ms-table-cell-mono">@Sequence(type.LastSequence)</td>
+                                }
+                                <td class="ms-table-cell">
+                                    @if (type.IsUnregistered)
+                                    {
+                                        <span class="ms-event-flag ms-event-flag-skipped"
+                                              title="Present in @Settings.StoreText.EventsTable, absent from this store's configuration">
+                                            not registered
+                                        </span>
+                                    }
+                                    @if (list.CountsLoaded && type.IsRegisteredButEmpty)
+                                    {
+                                        <span class="ms-event-flag ms-event-flag-archived"
+                                              title="Registered with the store, but no event of this type has ever been appended">
+                                            no events
+                                        </span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+        </div>
 
         @if (list.IsTruncated)
         {

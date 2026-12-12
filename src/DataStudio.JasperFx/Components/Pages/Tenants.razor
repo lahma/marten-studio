@@ -17,10 +17,11 @@
 <PageTitle>Tenants</PageTitle>
 
 <div class="ms-page ms-tenants">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Tenants</h1>
-        <button type="button" class="ms-button ms-tenants-refresh" disabled="@loading" @onclick="RefreshAsync">Refresh</button>
-    </div>
+    <PageHeader Title="Tenants">
+        <Actions>
+            <button type="button" class="ms-button ms-tenants-refresh" disabled="@loading" @onclick="RefreshAsync">Refresh</button>
+        </Actions>
+    </PageHeader>
 
     @if (actionError is { Length: > 0 } problem)
     {
@@ -61,11 +62,11 @@
     }
     else if (overview is { } view)
     {
-        <div class="ms-tenants-filter">
+        <div class="ms-tenants-filter ms-lists-filter-row">
             <label class="ms-tenants-filter-label" for="ms-tenants-filter">Tenant id starts with</label>
             <input id="ms-tenants-filter"
                    type="text"
-                   class="ms-input ms-input-mono"
+                   class="ms-input ms-input-mono ms-lists-filter-input"
                    maxlength="@TenantOverviewRequest.MaxFilterLength"
                    @bind="filterText"
                    @bind:event="oninput"
@@ -120,78 +121,80 @@
         }
         else
         {
-            <TableScroll Label="Tenants">
-                <table class="ms-table ms-tenants-table">
-                    <thead>
-                        <tr>
-                            <th>Tenant</th>
-                            <th>Database</th>
-                            <th>Where it lives</th>
-                            <th>~Documents</th>
-                            <th>~Events</th>
-                            <th>~Streams</th>
-                            <th>Last event</th>
-                            @if (view.HasProjectionsColumn)
-                            {
-                                <th>Projections</th>
-                            }
-                            <th>Open</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (TenantRow row in view.Rows)
-                        {
-                            <tr class="ms-table-row @(IsSelected(row) ? "ms-tenants-selected" : string.Empty)" @key="(row.DatabaseId, row.TenantId)">
-                                <td class="ms-table-cell ms-table-cell-mono">
-                                    @row.TenantId
-                                    @if (row.ReadProblem is { Length: > 0 } readProblem)
-                                    {
-                                        <span class="ms-muted ms-tenants-problem">(@readProblem)</span>
-                                    }
-                                </td>
-                                <td class="ms-table-cell ms-table-cell-mono">@(row.DatabaseId.Length == 0 ? "—" : row.DatabaseId)</td>
-                                <td class="ms-table-cell">@row.PlacementText</td>
-                                <td class="ms-table-cell ms-table-cell-number" title="@row.Documents.Title">@row.Documents.Text</td>
-                                <td class="ms-table-cell ms-table-cell-number" title="@row.Events.Title">@row.Events.Text</td>
-                                <td class="ms-table-cell ms-table-cell-number" title="@row.Streams.Title">@row.Streams.Text</td>
-                                <td class="ms-table-cell" title="@row.LastEvent.Title">
-                                    @row.LastEvent.Text
-                                    @if (row.LastEvent.At is { } at)
-                                    {
-                                        @* Razor drops the whitespace beside a code block and a component, so the spaces are written as content: the sequence and the time would otherwise run together (#6131s ago), and the
-                                           kit's separator (ProjectionRow's) needs a space on both sides. *@
-                                        @(" ")<span aria-hidden="true">&middot;</span>@(" ")<TimeAgo Timestamp="at" />
-                                    }
-                                </td>
+            <div data-ms-main>
+                <TableScroll Label="Tenants">
+                    <table class="ms-table ms-tenants-table">
+                        <thead>
+                            <tr>
+                                <th>Tenant</th>
+                                <th>Database</th>
+                                <th>Where it lives</th>
+                                <th>~Documents</th>
+                                <th>~Events</th>
+                                <th>~Streams</th>
+                                <th>Last event</th>
                                 @if (view.HasProjectionsColumn)
                                 {
-                                    <td class="ms-table-cell" title="@row.Projections?.Title">@(row.Projections?.Text ?? "—")</td>
+                                    <th>Projections</th>
                                 }
-                                <td class="ms-table-cell ms-tenants-open">
-                                    @if (row.DatabaseId.Length > 0)
+                                <th>Open</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (TenantRow row in view.Rows)
+                            {
+                                <tr class="ms-table-row @(IsSelected(row) ? "ms-tenants-selected" : string.Empty)" @key="(row.DatabaseId, row.TenantId)">
+                                    <td class="ms-table-cell ms-table-cell-mono">
+                                        @row.TenantId
+                                        @if (row.ReadProblem is { Length: > 0 } readProblem)
+                                        {
+                                            <span class="ms-muted ms-tenants-problem">(@readProblem)</span>
+                                        }
+                                    </td>
+                                    <td class="ms-table-cell ms-table-cell-mono">@(row.DatabaseId.Length == 0 ? "—" : row.DatabaseId)</td>
+                                    <td class="ms-table-cell">@row.PlacementText</td>
+                                    <td class="ms-table-cell ms-table-cell-number" title="@row.Documents.Title">@row.Documents.Text</td>
+                                    <td class="ms-table-cell ms-table-cell-number" title="@row.Events.Title">@row.Events.Text</td>
+                                    <td class="ms-table-cell ms-table-cell-number" title="@row.Streams.Title">@row.Streams.Text</td>
+                                    <td class="ms-table-cell" title="@row.LastEvent.Title">
+                                        @row.LastEvent.Text
+                                        @if (row.LastEvent.At is { } at)
+                                        {
+                                            @* Razor drops the whitespace beside a code block and a component, so the spaces are written as content: the sequence and the time would otherwise run together (#6131s ago), and the
+                                               kit's separator (ProjectionRow's) needs a space on both sides. *@
+                                            @(" ")<span aria-hidden="true">&middot;</span>@(" ")<TimeAgo Timestamp="at" />
+                                        }
+                                    </td>
+                                    @if (view.HasProjectionsColumn)
                                     {
-                                        <a href="@Open(DocumentLinks.Root, row)">Documents</a>
-                                        <a href="@Open(EventLinks.StreamsRoute, row)">Streams</a>
-                                        <a href="@Open(EventLinks.FeedRoute, row)">Feed</a>
-                                        <a href="@Open(EventLinks.ProjectionsRoute, row)">Projections</a>
-                                        <button type="button" class="ms-button ms-tenants-select" @onclick="() => SelectAsync(row)">Select</button>
+                                        <td class="ms-table-cell" title="@row.Projections?.Title">@(row.Projections?.Text ?? "—")</td>
                                     }
-                                </td>
-                            </tr>
+                                    <td class="ms-table-cell ms-tenants-open">
+                                        @if (row.DatabaseId.Length > 0)
+                                        {
+                                            <a href="@Open(DocumentLinks.Root, row)">Documents</a>
+                                            <a href="@Open(EventLinks.StreamsRoute, row)">Streams</a>
+                                            <a href="@Open(EventLinks.FeedRoute, row)">Feed</a>
+                                            <a href="@Open(EventLinks.ProjectionsRoute, row)">Projections</a>
+                                            <button type="button" class="ms-button ms-tenants-select" @onclick="() => SelectAsync(row)">Select</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (view.Shared is { } shared)
+                        {
+                            <tfoot>
+                                <tr class="ms-tenants-shared-row">
+                                    <td class="ms-table-cell" colspan="3">Shared by every tenant (@shared.Collections.ToString(CultureInfo.InvariantCulture) @(shared.Collections == 1 ? "collection" : "collections") that are not tenanted)</td>
+                                    <td class="ms-table-cell ms-table-cell-number" title="@shared.Documents.Title">@shared.Documents.Text</td>
+                                    <td class="ms-table-cell" colspan="@(view.HasProjectionsColumn ? 5 : 4)"></td>
+                                </tr>
+                            </tfoot>
                         }
-                    </tbody>
-                    @if (view.Shared is { } shared)
-                    {
-                        <tfoot>
-                            <tr class="ms-tenants-shared-row">
-                                <td class="ms-table-cell" colspan="3">Shared by every tenant (@shared.Collections.ToString(CultureInfo.InvariantCulture) @(shared.Collections == 1 ? "collection" : "collections") that are not tenanted)</td>
-                                <td class="ms-table-cell ms-table-cell-number" title="@shared.Documents.Title">@shared.Documents.Text</td>
-                                <td class="ms-table-cell" colspan="@(view.HasProjectionsColumn ? 5 : 4)"></td>
-                            </tr>
-                        </tfoot>
-                    }
-                </table>
-            </TableScroll>
+                    </table>
+                </TableScroll>
+            </div>
 
             @if (view.Captions.Count > 0)
             {

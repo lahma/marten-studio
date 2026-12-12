@@ -39,10 +39,10 @@ src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor: 6
 src/DataStudio.JasperFx/Components/Pages/Events/EventCard.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor: 6
 src/DataStudio.JasperFx/Components/Pages/Events/EventTagsNote.razor: 1
-src/DataStudio.JasperFx/Components/Pages/Events/EventTypes.razor: 7
+src/DataStudio.JasperFx/Components/Pages/Events/EventTypes.razor: 6
 src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor: 16
-src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor: 2
+src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Overview.razor: 9
 src/DataStudio.JasperFx/Components/Pages/Projections/DaemonStatusCard.razor: 4
 src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor: 4
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 655
+total: 653
