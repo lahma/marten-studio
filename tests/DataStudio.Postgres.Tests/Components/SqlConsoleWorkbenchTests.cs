@@ -200,4 +200,22 @@ public class SqlConsoleWorkbenchTests
         panel.FindAll(".ms-workbench-tools [role=tab]").Should().BeEmpty();
         panel.FindAll(".ms-workbench-result .ms-query-examples").Should().ContainSingle();
     }
+
+    /// <summary>
+    /// The bar's Run is wired to the editor's click method, which reads the box from the browser first (jzpn): the server holds the text of
+    /// the last <c>change</c>, the browser answers with what the box holds now, and what runs is the second.
+    /// </summary>
+    [Fact]
+    public async Task The_bars_Run_runs_the_text_the_box_holds_and_not_the_copy_the_server_held()
+    {
+        await using PostgresComponentContext context = new();
+        IRenderedComponent<SqlConsolePanel> panel = await RenderAsync(context);
+        context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("select 11");
+        panel.Find("#ms-query-sql").Change("select 22");
+
+        await panel.InvokeAsync(() => panel.Find(".ms-workbench-actions .ms-query-run").Click());
+
+        panel.WaitForAssertion(() => context.SqlConsole.Runs.Should().ContainSingle());
+        context.SqlConsole.Runs[0].Request.Statement.Should().Be("select 11");
+    }
 }

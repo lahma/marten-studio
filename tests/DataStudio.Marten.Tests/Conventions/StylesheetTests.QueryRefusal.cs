@@ -54,27 +54,43 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// Every refusal box is drawn by the shared alert, inside a workbench's result zone, which is the named container the narrow rule queries -
-    /// otherwise the rule is a rule for nothing. Read from the markup, where the class names are.
+    /// A refusal is drawn by the shared alert, and every component that renders it sits in a <c>&lt;Workbench Class="X"&gt;</c> whose result zone
+    /// the stylesheet declares the named container the narrow rule queries - otherwise the rule is a rule for nothing. Read from the markup,
+    /// where the class names are.
     /// </summary>
     [Fact]
-    public void Every_component_that_draws_a_refusal_draws_it_inside_the_container()
+    public void Every_component_that_renders_the_refusal_alert_sits_in_a_workbench_whose_result_zone_is_the_container()
     {
-        // The class as a whole token: "ms-query-error" followed by the attribute's end or another class, never the
-        // "-message" of the element inside it.
-        List<(string Name, string Markup)> drawing = [.. StudioProjects
-            .Files("*.razor", SearchOption.AllDirectories)
-            .Select(static x => (Name: Path.GetFileName(x), Markup: File.ReadAllText(x)))
-            .Where(static x => x.Markup.Contains("ms-query-error\"", StringComparison.Ordinal)
-                || x.Markup.Contains("ms-query-error ", StringComparison.Ordinal))];
+        // No component draws a refusal box of its own: the class as a whole token ("ms-query-error" followed by the attribute's end or
+        // another class, never the "-message" of the element inside it) appears in the shared alert only.
+        StudioProjects.Files("*.razor", SearchOption.AllDirectories)
+            .Where(static x => File.ReadAllText(x).Contains("ms-query-error\"", StringComparison.Ordinal) || File.ReadAllText(x).Contains("ms-query-error ", StringComparison.Ordinal))
+            .Select(static x => Path.GetFileName(x))
+            .Should().Equal(["QueryErrorAlert.razor"], "a refusal is drawn in one place, by the shared alert");
 
-        // The alert sits in its host's container: a workbench's result zone, which the stylesheet makes the container.
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        css.Should().Contain(".ms-query-workbench > .ms-workbench-result", "the workbench's result zone is a query container");
-        System.Text.RegularExpressions.Regex.IsMatch(css, @"\.ms-query-workbench > \.ms-workbench-result\s*\{[^}]*container: " + QueryStatusContainer + " / inline-size").Should().BeTrue();
 
-        // By design (UX3-QUERY-CLEANUP): the editor has one shape and no status region of its own, so no component but the alert draws a box.
-        drawing.Select(static x => x.Name).Should().Equal(["QueryErrorAlert.razor"], "a refusal is drawn in one place, by the shared alert");
+        List<string> hosts = [.. StudioProjects.Files("*.razor", SearchOption.AllDirectories)
+            .Where(static x => Path.GetFileName(x) != "QueryErrorAlert.razor" && File.ReadAllText(x).Contains("<QueryErrorAlert", StringComparison.Ordinal))];
+
+        hosts.Select(static x => Path.GetFileName(x)).Should().Contain(["SqlConsolePanel.razor", "Query.razor", "LinqQueryPanel.razor", "PlanPage.razor"],
+            "the scan sees the hosts of the alert");
+
+        foreach (string host in hosts)
+        {
+            string markup = File.ReadAllText(host);
+            List<string> classes = [.. System.Text.RegularExpressions.Regex
+                .Matches(markup, "<Workbench Class=\"(?<value>[^\"]+)\"", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+                .SelectMany(static m => m.Groups["value"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))];
+
+            classes.Should().NotBeEmpty($"{Path.GetFileName(host)} renders the alert inside a <Workbench Class=\"…\">");
+            classes.Any(x => System.Text.RegularExpressions.Regex.IsMatch(
+                    css,
+                    "\\." + System.Text.RegularExpressions.Regex.Escape(x) + @" > \.ms-workbench-result\s*\{[^}]*container: " + QueryStatusContainer + " / inline-size",
+                    System.Text.RegularExpressions.RegexOptions.None,
+                    TimeSpan.FromSeconds(5)))
+                .Should().BeTrue($"the result zone of {Path.GetFileName(host)}'s workbench ({string.Join(", ", classes)}) is a {QueryStatusContainer} container, so the narrow refusal rule reaches its alert");
+        }
     }
 
     /// <summary>UX-8 is appended at the end, after PGV, as D26 has every section appended in cascade order.</summary>

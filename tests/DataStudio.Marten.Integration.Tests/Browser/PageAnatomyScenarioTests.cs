@@ -347,16 +347,21 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             // The where mode on a soft-deleted type (Document type, Rows, Deleted), LINQ mode on that type (Query, Rows, Deleted, Order by) and
             // on the event log (Query, Rows, Archived, Order by). The sample's longest option is LINQ's "car - Car (subclass of vehicle)"; the
             // select's width is its longest option's, so every case below carries it.
-            (string Name, string Url, string Anchor)[] cases =
+            (string Name, string Url, string Anchor, int Controls)[] cases =
             [
-                ("where", "postgres/query?mode=marten&type=order", "#ms-query-where"),
-                ("linq documents", "postgres/query?mode=linq&type=order", "#ms-query-linq-orderby"),
-                ("linq events", "postgres/query?mode=linq&target=events", "#ms-query-linq-orderby"),
+                ("where", "postgres/query?mode=marten&type=order", "#ms-query-where", 3),
+                ("linq documents", "postgres/query?mode=linq&type=order", "#ms-query-linq-orderby", 4),
+                ("linq events", "postgres/query?mode=linq&target=events", "#ms-query-linq-orderby", 4),
+
+                // The SQL console has no filter row; its empty state is the kit's own examples panel, which the where mode shares.
+                ("console", "postgres/query?mode=sql", "#ms-query-sql", 0),
             ];
+
+            List<string> failures = [];
 
             foreach (int width in NarrowWidths)
             {
-                foreach ((string name, string url, string anchor) in cases)
+                foreach ((string name, string url, string anchor, int expected) in cases)
                 {
                     await studio.Page.SetViewportSizeAsync(width, 800);
                     await studio.GoAsync(fixture.Root.StudioUrl(url));
@@ -367,9 +372,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                     string at = $" ({name} at {width} px)";
                     List<string> record = [];
 
-                    JsonElement.ArrayEnumerator controls = e.GetProperty("controls").EnumerateArray();
                     int count = 0;
-                    foreach (JsonElement c in controls)
+                    foreach (JsonElement c in e.GetProperty("controls").EnumerateArray())
                     {
                         count++;
                         string label = c.GetProperty("name").GetString()!;
@@ -377,30 +381,101 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                         double ControlOf(string side) => c.GetProperty("control").GetProperty(side).GetDouble();
                         record.Add($"{label} [{ControlOf("left"):0.#},{ControlOf("right"):0.#}]");
 
-                        LabelOf("top").Should().BeLessThan(ControlOf("bottom"), $"the label {label} shares a line with its control" + at);
-                        ControlOf("top").Should().BeLessThan(LabelOf("bottom"), $"the label {label} is not left at the end of the line above its control" + at);
-                        LabelOf("right").Should().BeLessThanOrEqualTo(ControlOf("left") + 1, $"the label {label} comes before its control" + at);
-                        ControlOf("right").Should().BeLessThanOrEqualTo(boxRight + 0.5, $"the control of {label} is inside the content box" + at);
+                        if (LabelOf("top") >= ControlOf("bottom") || ControlOf("top") >= LabelOf("bottom"))
+                        {
+                            failures.Add($"the label {label} is not on the line of its control" + at);
+                        }
+
+                        if (LabelOf("right") > ControlOf("left") + 1)
+                        {
+                            failures.Add($"the label {label} does not come before its control" + at);
+                        }
+
+                        if (ControlOf("right") > boxRight + 0.5)
+                        {
+                            failures.Add($"the control of {label} is outside the content box" + at);
+                        }
                     }
 
-                    count.Should().BeGreaterThanOrEqualTo(3, "the row has its labelled controls" + at);
-                    Record($"filter row {name} at {width} px: content box right {boxRight:0.#}; controls " + string.Join("; ", record));
-                    e.GetProperty("documentOverflow").GetInt32().Should().Be(0, "the document does not scroll sideways" + at);
-
-                    if (name == "where")
+                    if (count < expected)
                     {
-                        // The where mode's empty result zone shows the examples, whose titles are 10 px wider than the column at 320 px: a
-                        // fault of that panel, not of the filter row, which every control above has been measured against the content box.
-                        Record($"filter row {name} at {width} px: content column sideways overflow {e.GetProperty("columnOverflow").GetInt32()} (the examples panel's titles)");
-                        continue;
+                        failures.Add($"the row has {count} labelled controls, not {expected}" + at);
                     }
 
-                    await studio.AssertNoSidewaysScrollAsync("the filter row" + at);
-                    e.GetProperty("columnOverflow").GetInt32().Should().Be(0, "the content column does not scroll sideways" + at);
+                    int column = e.GetProperty("columnOverflow").GetInt32();
+                    int document = e.GetProperty("documentOverflow").GetInt32();
+                    Record($"filter row {name} at {width} px: content box right {boxRight:0.#}; controls {string.Join("; ", record)}; content column sideways overflow {column}, document {document}");
+
+                    if (column != 0)
+                    {
+                        failures.Add($"the content column scrolls sideways by {column} px" + at);
+                    }
+
+                    if (document != 0)
+                    {
+                        failures.Add($"the document scrolls sideways by {document} px" + at);
+                    }
                 }
             }
 
+            failures.Should().BeEmpty("every control of the filter row stands in the content box, and nothing scrolls sideways, in every mode at every narrow width");
+
             studio.AssertClean("the filter row at narrow widths");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_linq_type_select_is_as_wide_as_its_selected_option_at_1440_px()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-type-width", fixture.Root, "admin", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&type=order"));
+            await studio.Page.Locator("#ms-query-linq-type").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            // The sample's longest name: a subclass, "car - Car (subclass of vehicle)".
+            await studio.Page.Locator("#ms-query-linq-type").SelectOptionAsync(new SelectOptionValue { Value = "car" });
+            await studio.Page.WaitForFunctionAsync("() => document.querySelector('#ms-query-linq-type').selectedOptions[0].value === 'car'", null, Wait);
+
+            JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const select = document.querySelector('#ms-query-linq-type');
+                    const text = select.selectedOptions[0].textContent.trim();
+                    const style = getComputedStyle(select);
+                    const context = document.createElement('canvas').getContext('2d');
+                    context.font = style.fontStyle + ' ' + style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+                    return { text, textWidth: context.measureText(text).width, width: select.getBoundingClientRect().width, clientWidth: select.clientWidth, groupWidth: select.parentElement.getBoundingClientRect().width };
+                }
+                """);
+            string text = e.GetProperty("text").GetString()!;
+            double textWidth = e.GetProperty("textWidth").GetDouble(), width = e.GetProperty("width").GetDouble();
+            Record($"linq type select at 1440 px: '{text}' text {textWidth:0.#} px, select {width:0.#} px, group {e.GetProperty("groupWidth").GetDouble():0.#} px");
+
+            text.Should().Contain("subclass of");
+            width.Should().BeGreaterThanOrEqualTo(textWidth, "the closed select shows its selected option whole: it grows to its longest option, and is not capped at 220 px");
+
+            // The sample's names are shorter than the select's floor, so a longer one is put in: a closed select is as wide as its longest
+            // option, up to the column, and is not held at 220 px.
+            JsonElement longer = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const select = document.querySelector('#ms-query-linq-type');
+                    const option = document.createElement('option');
+                    option.value = 'a-probe';
+                    option.textContent = 'averylongdocumenttypealias - AVeryLongDocumentTypeName (subclass of anotherverylongroot)';
+                    select.appendChild(option);
+                    const style = getComputedStyle(select);
+                    const context = document.createElement('canvas').getContext('2d');
+                    context.font = style.fontStyle + ' ' + style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+                    const column = document.querySelector('.ms-content').getBoundingClientRect().width;
+                    return { textWidth: context.measureText(option.textContent).width, width: select.getBoundingClientRect().width, column };
+                }
+                """);
+            Record($"linq type select at 1440 px with a long option: text {longer.GetProperty("textWidth").GetDouble():0.#} px, select {longer.GetProperty("width").GetDouble():0.#} px, column {longer.GetProperty("column").GetDouble():0.#} px");
+            longer.GetProperty("width").GetDouble().Should().BeGreaterThanOrEqualTo(longer.GetProperty("textWidth").GetDouble(), "a long type name is shown whole where the column has room");
+
+            studio.AssertClean("the LINQ type select at 1440 px");
         });
     }
 
