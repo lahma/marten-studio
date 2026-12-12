@@ -28,7 +28,10 @@
 </span>
 
 @code {
-    private readonly string popoverId = "ms-hint-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string generatedId = "ms-hint-" + Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>The panel's own id, when the caller names one (<see cref="Id" />); otherwise the one made for this instance.</summary>
+    private string popoverId => string.IsNullOrEmpty(Id) ? generatedId : Id;
 
     /// <summary>What the note is about: "About read-only". It is the button's accessible name and tooltip.</summary>
     [Parameter, EditorRequired]
@@ -49,6 +52,15 @@
     /// </summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Optional: the element id of the note's panel, so the control the note is about can name it in <c>aria-describedby</c> and keep its
+    /// description (a panel that is closed is hidden, and an element that <c>aria-describedby</c> names directly gives its text even then).
+    /// When it is set, the button's <c>popovertarget</c> and its anchor use it; when it is not, the id is generated and private. The caller
+    /// keeps the id unique on the page.
+    /// </summary>
+    [Parameter]
+    public string? Id { get; set; }
 
     private string buttonId => popoverId + "-button";
 

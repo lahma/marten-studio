@@ -29,12 +29,13 @@
               autocapitalize="off"
               autocomplete="off"
               autocorrect="off"
-              placeholder="Seq Scan on orders  (cost=0.00..1834.00 rows=100000 width=40) … or the JSON of EXPLAIN (FORMAT JSON)"></textarea>
+              placeholder="Seq Scan on orders  (cost=0.00..1834.00 rows=100000 width=40) … or the JSON of EXPLAIN (FORMAT JSON)"
+              aria-describedby="@(InputId + "-help")"></textarea>
 
     <div class="ms-plan-paste-actions">
         <button type="button" class="ms-btn ms-btn-sm ms-plan-paste-draw" disabled="@(Disabled || busy)" @onclick="DrawAsync">@(busy ? "Reading…" : "Draw the plan")</button>
-        @* UX3-PLAN (D55): what can be pasted is an explanation of one control, so it is a hint beside the button, word for word. *@
-        <InfoHint Text="What can be pasted" Label="What can be pasted">
+        @* UX3-PLAN (D55): what can be pasted is an explanation of one control, so it is a hint beside the button, word for word, and the box names its panel in aria-describedby. *@
+        <InfoHint Id="@(InputId + "-help")" Text="What can be pasted" Label="What can be pasted">
             <span class="ms-plan-paste-help">
                 What <code>EXPLAIN</code> printed - its default text format, or the JSON of <code>EXPLAIN (FORMAT JSON)</code> - from
                 <code>auto_explain</code>, a log, a SQL client or another server. It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its

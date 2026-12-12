@@ -204,9 +204,10 @@
                                        value="@timeoutText"
                                        placeholder="@HostTimeoutSeconds"
                                        maxlength="6"
+                                       aria-describedby="ms-plan-timeout-note"
                                        @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
                                 <span class="ms-muted ms-plan-timeout-unit">seconds</span>
-                                <InfoHint Label="About the timeout">
+                                <InfoHint Id="ms-plan-timeout-note" Label="About the timeout">
                                     At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
                                 </InfoHint>
                             </div>
