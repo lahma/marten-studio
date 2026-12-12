@@ -123,6 +123,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
                 mains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
                 documentHeight: document.documentElement.scrollHeight,
                 documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                tileTops: [...document.querySelectorAll('.ms-stat-tile')].map(t => t.getBoundingClientRect().top),
                 facts,
             };
         }
@@ -137,7 +138,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
             await page.SetViewportSizeAsync(1440, 900);
             await OpenAsync(studio, string.Empty);
             await page.Locator("[data-ms-main]").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-fact-label')].some(x => x.textContent.trim() === 'databases')", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-fact-label')].some(x => /^databases?$/.test(x.textContent.trim()))", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
 
             JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
             double top = m.GetProperty("mainTop").GetDouble();
@@ -145,6 +146,11 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
 
             top.Should().BeInRange(0, 300, "the main content starts within 300 px of the top");
             m.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
+
+            // The row of what needs attention is one row: every tile has the same top (nothing else measures it).
+            double[] tileTops = [.. m.GetProperty("tileTops").EnumerateArray().Select(static x => x.GetDouble())];
+            TestContext.Current.TestOutputHelper?.WriteLine($"Fisher overview tile tops: {string.Join(", ", tileTops.Select(static x => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))}");
+            tileTops.Should().OnlyContain(x => Math.Abs(x - tileTops[0]) < 0.5, "every tile of the row of what needs attention has the same top");
             (await page.Locator(".ms-stat-card, .ms-stat-link").CountAsync()).Should().Be(0);
 
             await page.SetViewportSizeAsync(390, 900);
@@ -166,7 +172,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
             await page.SetViewportSizeAsync(375, 800);
             await OpenAsync(studio, string.Empty);
             await page.Locator("[data-ms-main]").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-fact-label')].some(x => x.textContent.trim() === 'databases')", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-fact-label')].some(x => /^databases?$/.test(x.textContent.trim()))", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
 
             JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
             JsonElement[] facts = [.. m.GetProperty("facts").EnumerateArray()];

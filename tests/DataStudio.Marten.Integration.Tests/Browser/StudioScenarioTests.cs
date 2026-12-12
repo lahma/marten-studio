@@ -65,7 +65,7 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
             // the first one exists is counting a page that is still filling in. Health is the last of the row (0.4).
             await tiles.Filter(new LocatorFilterOptions { HasTextString = "Health" }).WaitForAsync();
 
-            (await tiles.CountAsync()).Should().BeGreaterThanOrEqualTo(3, "the Overview's row of what needs attention holds dead letters, the projection lag and health, and the daemon while it needs looking at");
+            (await tiles.CountAsync()).Should().Be(3, "the sample's row of what needs attention holds dead letters, the projection lag and health (its daemon runs, so it is a fact and not a tile)");
 
             // The Overview's regions load independently of the first render - skeletons rather than
             // spinners, deliberately - so a tile can honestly read "unknown" for a moment before its own
@@ -280,7 +280,7 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
 
             // The Health tile, for the reason the Overview scenario gives: the tiles arrive as their regions do.
             await tiles.Filter(new LocatorFilterOptions { HasTextString = "Health" }).WaitForAsync();
-            (await tiles.CountAsync()).Should().BeGreaterThanOrEqualTo(3);
+            (await tiles.CountAsync()).Should().Be(3);
 
             await studio.SetThemeAsync("dark");
 
