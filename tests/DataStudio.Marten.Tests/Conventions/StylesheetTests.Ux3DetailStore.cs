@@ -57,7 +57,10 @@ public partial class StylesheetTests
             .Distinct()];
         classes.Should().NotBeEmpty();
 
-        foreach (string name in classes)
+        // Referenced, not declared: the item's second line, which the refused item's rules colour from outside (descendant selectors).
+        string[] referenced = ["ms-menu-item-detail"];
+
+        foreach (string name in classes.Except(referenced))
         {
             Regex.IsMatch(earlier, @"\." + Regex.Escape(name) + @"(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5))
                 .Should().BeFalse($"'.{name}' is declared before this section; the section would change it everywhere it is used");
@@ -80,6 +83,11 @@ public partial class StylesheetTests
 
         Declaration(".ms-menu-item-disabled", "color", section).Should().Be("var(--ms-color-text-secondary)");
         Declaration(".ms-menu-item-disabled:hover", "color", section).Should().Be("var(--ms-color-text)");
+
+        // The reason line (the item's second line) takes the same colours as the label: the muted colour every item's second line has is too faint to be the reason.
+        Declaration(".ms-menu-item-disabled .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text-secondary)");
+        Declaration(".ms-menu-item-disabled:hover .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text)");
+        Declaration(".ms-menu-item-disabled:focus-visible .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text)");
         File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css")).Should().Contain(declaration, "the pair is the token's own");
 
         double Luminance(string hex)

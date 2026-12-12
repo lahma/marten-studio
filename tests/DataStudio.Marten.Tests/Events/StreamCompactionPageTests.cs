@@ -129,6 +129,39 @@ public class StreamCompactionPageTests
         await AssertRefusedAsync(page, context);
     }
 
+    /// <summary>
+    /// One write at a time: while a compaction runs, Compact… is refused and selecting it opens no dialog, so a second confirm cannot start a second
+    /// audited compaction on the same stream, and the first run's end does not clear a flag the second set.
+    /// </summary>
+    [Fact]
+    public async Task Compact_is_refused_while_a_compaction_runs_and_exactly_one_compaction_is_recorded()
+    {
+        using StudioComponentContext context = await ContextAsync(static _ => true);
+        context.EventData.StreamStates[StreamId] = Stream();
+        context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId, version: 3);
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.EventData.CompactionGate = gate;
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        await page.Find(CompactButton).ClickAsync(new());
+        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
+
+        // Not awaited: the confirm's handler is the compaction, which waits on the gate.
+        Task compacting = page.Find(ConfirmButton).ClickAsync(new());
+
+        page.WaitForAssertion(() => page.Find(CompactButton).GetAttribute("aria-disabled").Should().Be("true", "a compaction is running"));
+        page.Find(CompactButton + " .ms-menu-item-label").TextContent.Trim().Should().Be("Compacting…");
+
+        await page.Find(CompactButton).ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
+
+        gate.SetResult();
+        await compacting;
+
+        context.EventData.Compactions.Should().Equal(StreamId + "/" + StreamId + "/3");
+    }
+
     /// <summary>A plan whose read failed is still an item: it is drawn, refused, and its second line is the failure.</summary>
     [Fact]
     public async Task A_plan_that_could_not_be_read_is_an_item_whose_second_line_is_the_failure()

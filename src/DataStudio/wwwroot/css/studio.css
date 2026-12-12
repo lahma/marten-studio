@@ -19376,3 +19376,14 @@ dialog.ms-modal::backdrop {
 .ms-menu-item-disabled:focus-visible {
     color: var(--ms-color-text);
 }
+
+/* The reason a refused item gives is the line that has to be read: the secondary text colour (the muted one every item's second line has is about 2.6:1 on white), and
+   the full text colour on the fill, as the label. */
+.ms-menu-item-disabled .ms-menu-item-detail {
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-menu-item-disabled:hover .ms-menu-item-detail,
+.ms-menu-item-disabled:focus-visible .ms-menu-item-detail {
+    color: var(--ms-color-text);
+}

@@ -405,12 +405,13 @@
         {
             HashSet<int> disabled = [];
 
-            if (ArchiveBlockedReason is not null)
+            // One write at a time: while an archive or a compaction runs its own item is refused, so the dialog cannot be opened again over it.
+            if (archiving || ArchiveBlockedReason is not null)
             {
                 disabled.Add(0);
             }
 
-            if (compaction is not null && CompactBlockedItemReason is not null)
+            if (compaction is not null && (compacting || CompactBlockedItemReason is not null))
             {
                 disabled.Add(1);
             }
@@ -1045,7 +1046,7 @@
     {
         StudioScope? scope = State.ActiveScope;
 
-        if (compaction is not { IsOffered: true } plan || stream is null)
+        if (compacting || compaction is not { IsOffered: true } plan || stream is null)
         {
             return;
         }
@@ -1133,7 +1134,8 @@
         compactFoldChecks++;
         compactFoldChecking = false;
 
-        if (scope is null || scope != State.ActiveScope || string.IsNullOrWhiteSpace(Id) || compaction is not { IsOffered: true } plan)
+        // One compaction at a time, as ArchiveAsync is for an archive: a second confirm while one runs starts nothing.
+        if (compacting || scope is null || scope != State.ActiveScope || string.IsNullOrWhiteSpace(Id) || compaction is not { IsOffered: true } plan)
         {
             return;
         }

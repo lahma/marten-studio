@@ -441,6 +441,38 @@ public class StreamDetailTests
         page.Find(".ms-stream-panes .ms-time-travel").Should().NotBeNull();
     }
 
+    /// <summary>
+    /// One write at a time: while an archive runs its item is refused, and selecting it opens nothing.
+    /// </summary>
+    [Fact]
+    public async Task Archive_is_refused_while_an_archive_runs_and_exactly_one_archive_is_recorded()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.StreamStates[StreamId] = Stream();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.EventData.ArchiveGate = gate;
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
+
+        // Not awaited: the confirm's handler is the archive, which waits on the gate.
+        Task archiving = page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+
+        page.WaitForAssertion(() => page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true", "an archive is running"));
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-label").TextContent.Trim().Should().Be("Archiving…");
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
+
+        gate.SetResult();
+        await archiving;
+
+        context.EventData.Archived.Should().Equal(StreamId);
+    }
+
     /// <summary>An archived stream says so in one alert under the identity line, and an item that cannot be used says why.</summary>
     [Fact]
     public async Task An_archived_stream_is_one_alert_and_its_archive_item_says_why()
