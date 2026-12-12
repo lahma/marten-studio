@@ -68,7 +68,7 @@ public partial class StylesheetTests
         string section = Ux3KitSection();
         string media = MediaBlock("min-width: 1024px", ".ms-workbench-result");
 
-        media.Should().Contain("max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)))", "the cap is read on the scroll region, whose own top the script measures");
+        media.Should().Contain("max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-workbench-below, var(--ms-space-lg))))", "the cap is read on the scroll region, whose own top and whose room below the script measures");
         section.Should().NotContain("--ms-workbench-fill");
         media.Should().Contain("position: sticky");
         media.Should().Contain(".ms-workbench-result > .ms-table-scroll > .ms-table").And.Contain(".ms-workbench-scroll > .ms-table");

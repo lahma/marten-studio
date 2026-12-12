@@ -1858,18 +1858,29 @@
     })();
 
     // A workbench's scroll region fills the rest of the window from 1024 px (the stylesheet's UX3-KIT section), and what is "the rest"
-    // is a measure only the browser has: the height of everything above the region. This keeps `--ms-workbench-top` on each scroll
-    // region itself (`.ms-workbench-result > .ms-table-scroll` and `.ms-workbench-scroll`), in px from the top of the document, right as the
-    // page above it changes (a header About opening, a status line wrapping, an error or a notice standing above the grid in the result
-    // zone, the window resizing). Measured on the region and not on the zone: whatever stands above the region inside the zone is above
-    // it too. Nothing here talks to .NET. At most one pass a frame, and the property is written only when its value changed, so a write
-    // that moves the layout cannot start another pass; a region's top does not depend on its own height, so the cap cannot loop.
+    // is a measure only the browser has, in two parts, both written on each scroll region itself (`.ms-workbench-result > .ms-table-scroll`
+    // and `.ms-workbench-scroll`): `--ms-workbench-top`, the px from the top of the document to the region, which moves as the page above
+    // it changes (a header About opening, a status line wrapping, an error, a notice or a strip standing above the grid in the result
+    // zone, the window resizing); and `--ms-workbench-below`, the px from the region's bottom edge to the bottom edge of `.ms-content`
+    // (its border box, so the content's bottom padding is in it), which is whatever follows the region (a disclosure, a footer, a pager).
+    // The stylesheet's cap is the window less both, so the document does not scroll as well as the region. Each region is measured by
+    // itself: two capped regions in one workbench can still make the document scroll. Neither measure depends on the region's own height
+    // (the top is what is above it, the distance below is what is after it, and `.ms-content` is as tall as its content), so a cap
+    // that moves the region cannot move what it was computed from. Nothing here talks to .NET.
+    // The passes: one a frame at most, and a property is written only when its value changed, so a write that moves the layout cannot
+    // start a pass that writes again. A pass is asked for by what the browser reports (a box that resized: the zone, the editor, the
+    // bar, the content, the region itself, which resizes when its cap moves under it) and by the DOM (a node drawn or taken away
+    // inside a workbench, a region re-created by the renderer). A node drawn runs the pass at once, in the observer's microtask and
+    // before the frame is painted, so a region the renderer re-creates is not painted once with the stylesheet's fallbacks; a pass a
+    // frame has had already waits for the next frame.
     window.martenStudio.workbench = window.martenStudio.workbench || (function () {
-        const property = "--ms-workbench-top";
+        const topProperty = "--ms-workbench-top";
+        const belowProperty = "--ms-workbench-below";
         const observed = new Set();
 
         let resizeObserver = null;
-        let queued = false;
+        let pending = 0;
+        let passedThisFrame = false;
 
         function observe(element) {
             if (element && resizeObserver && !observed.has(element)) {
@@ -1878,8 +1889,16 @@
             }
         }
 
+        function write(region, name, pixels) {
+            const text = pixels + "px";
+            if (region.style.getPropertyValue(name) !== text) {
+                region.style.setProperty(name, text);
+            }
+        }
+
         function measure() {
-            queued = false;
+            const content = document.querySelector(".ms-content");
+            const contentBottom = content ? content.getBoundingClientRect().bottom : null;
 
             const present = new Set();
             for (const bench of document.querySelectorAll("[data-ms-workbench]")) {
@@ -1896,15 +1915,27 @@
                 }
 
                 for (const region of result.querySelectorAll(":scope > .ms-table-scroll, .ms-workbench-scroll")) {
-                    const top = Math.ceil(region.getBoundingClientRect().top + window.scrollY) + "px";
-                    if (region.style.getPropertyValue(property) !== top) {
-                        region.style.setProperty(property, top);
+                    // The region itself: it changes size when its cap moves, which is how a change above it that the zone's size does not show
+                    // (the region taking back what a block above gave up) still asks for a pass.
+                    present.add(region);
+                    observe(region);
+
+                    // A region that is not drawn (a hidden panel) has no position to measure; its next pass is its size changing.
+                    if (region.getClientRects().length === 0) {
+                        continue;
+                    }
+
+                    const box = region.getBoundingClientRect();
+                    write(region, topProperty, Math.ceil(box.top + window.scrollY));
+                    if (contentBottom !== null) {
+                        write(region, belowProperty, Math.max(0, Math.ceil(contentBottom - box.bottom)));
                     }
                 }
             }
 
-            // A banner above the content moves the result without resizing anything else observed, so .ms-main is watched as well.
-            for (const outer of [document.querySelector(".ms-main"), document.querySelector(".ms-content")]) {
+            // A banner above the content moves the result without resizing anything else observed, so .ms-main is watched as well; the
+            // content's own height is what follows a region, so a disclosure opening below the region is seen here.
+            for (const outer of [document.querySelector(".ms-main"), content]) {
                 present.add(outer);
                 observe(outer);
             }
@@ -1919,18 +1950,46 @@
             }
         }
 
+        function frame(callback) {
+            return typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(callback) : window.setTimeout(callback, 0);
+        }
+
+        function unframe(handle) {
+            if (typeof window.cancelAnimationFrame === "function") {
+                window.cancelAnimationFrame(handle);
+            }
+            else {
+                window.clearTimeout(handle);
+            }
+        }
+
+        function run() {
+            if (pending) {
+                unframe(pending);
+                pending = 0;
+            }
+
+            measure();
+
+            if (!passedThisFrame) {
+                passedThisFrame = true;
+                frame(function () { passedThisFrame = false; });
+            }
+        }
+
         function schedule() {
-            if (queued) {
+            if (pending) {
                 return;
             }
 
-            queued = true;
-            if (typeof window.requestAnimationFrame === "function") {
-                window.requestAnimationFrame(measure);
-            }
-            else {
-                window.setTimeout(measure, 0);
-            }
+            pending = frame(function () {
+                pending = 0;
+                run();
+            });
+        }
+
+        function inWorkbench(node) {
+            return node && node.nodeType === 1 && typeof node.closest === "function" && node.closest("[data-ms-workbench]") !== null;
         }
 
         function start() {
@@ -1940,14 +1999,27 @@
 
             if (typeof window.MutationObserver === "function" && document.body) {
                 new window.MutationObserver(function (records) {
+                    let drawn = false;
+                    let moved = false;
                     for (const record of records) {
                         for (const node of record.addedNodes) {
                             // A workbench drawn, or anything drawn inside one (a region of the result among it): measure again.
                             if (node.nodeType === 1 && (node.matches("[data-ms-workbench]") || node.querySelector("[data-ms-workbench]") || node.closest("[data-ms-workbench]"))) {
-                                schedule();
-                                return;
+                                drawn = true;
                             }
                         }
+
+                        // A node taken away from inside a workbench moves what stands below it.
+                        if (record.removedNodes.length > 0 && inWorkbench(record.target)) {
+                            moved = true;
+                        }
+                    }
+
+                    if (drawn && !passedThisFrame) {
+                        run();
+                    }
+                    else if (drawn || moved) {
+                        schedule();
                     }
                 }).observe(document.body, { childList: true, subtree: true });
             }
