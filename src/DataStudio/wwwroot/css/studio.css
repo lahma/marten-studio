@@ -17081,25 +17081,6 @@ dialog.ms-modal::backdrop {
     font-variant-numeric: tabular-nums;
 }
 
-/* How the search ended, and everything that could make a "no match" untrue, always beside it. */
-.ms-k-result-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-md);
-    margin: var(--ms-space-md) 0;
-    padding: var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-left-width: 3px;
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface-alt);
-}
-
-.ms-k-result-banner p {
-    margin: 0;
-}
-
 .ms-k-caveats {
     margin-bottom: var(--ms-space-lg);
     padding: var(--ms-space-md);
@@ -17197,8 +17178,7 @@ dialog.ms-modal::backdrop {
 }
 
 .ms-k-record-address,
-.ms-k-trace,
-.ms-k-value-note {
+.ms-k-trace {
     margin: 0 0 var(--ms-space-md);
 }
 
@@ -17252,14 +17232,12 @@ dialog.ms-modal::backdrop {
 .ms-k-search-form fieldset,
 .ms-k-search-form,
 .ms-k-topic-option,
-.ms-k-result-banner,
 .ms-k-caveats,
 .ms-k-plan-notes,
 .ms-k-record-detail {
     min-width: 0;
 }
 
-.ms-k-result-banner p,
 .ms-k-caveats li,
 .ms-k-plan-notes li,
 .ms-k-verdicts li,
@@ -17697,7 +17675,7 @@ dialog.ms-modal::backdrop {
 }
 
 /* ===== KS-UI-TAIL: the live tail ===== */
-/* The form, the banner, the caveats, the export row and the matches table are Search's (KS-UI-B); this section adds what only a tail has. */
+/* The form, the caveats and the matches table are Search's (KS-UI-B); this section adds what only a tail has. */
 .ms-k-tail,
 .ms-k-tail-form,
 .ms-k-tail-paused {
