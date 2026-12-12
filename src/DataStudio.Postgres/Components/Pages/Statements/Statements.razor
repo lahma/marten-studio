@@ -144,22 +144,22 @@
 
         @if (view.MarkedAt is { } markedAt)
         {
-            <p class="ms-stmts-window ms-stmts-window-marked">
+            <p class="ms-stmts-window ms-stmts-window-marked ms-mon-line">
                 Since your mark at @SinceMarkTime.When(Preferences, markedAt) (@TableText.Span(view.MarkSpan ?? TimeSpan.Zero)): each statement's change since
                 then, and its share of every statement's.
             </p>
         }
         else
         {
-            <p class="ms-stmts-window">@view.WindowText</p>
+            <p class="ms-stmts-window ms-mon-line">@view.WindowText</p>
         }
 
         @if (view.Basis is { Length: > 0 } basis)
         {
-            <p class="ms-stmts-basis" role="note">@basis</p>
+            <p class="ms-stmts-basis ms-mon-line" role="note">@basis</p>
         }
 
-        <div class="ms-stmts-controls">
+        <div class="ms-stmts-controls ms-mon-controls">
             <div class="ms-stmts-choice" role="group" aria-label="How many statements">
                 <span class="ms-stmts-choice-label">Top</span>
                 @foreach (int choice in StatementsView.TopChoices)
