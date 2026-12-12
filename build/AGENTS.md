@@ -7,8 +7,8 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 ## Hard rules
 
 2. **Never hand-edit `.github/workflows/*.yml`.** All four — `build.yml`, `marten-latest.yml`, `publish.yml`,
-   `release.yml` — are generated from the `[GitHubActions]` attributes in `build/Build.CI.GitHubActions.cs`, and any
-   build run overwrites them. Change the attribute and re-run the build (`dotnet fallout --generate-configuration
+   `release.yml` — are generated from the `[GitHubActions]` attributes in `build/Build.CI.GitHubActions.cs` (`build.yml` and `marten-latest.yml`
+   through `[ShardedGitHubActions]`, one job per shard), and any build run overwrites them. Change the attribute and re-run the build (`dotnet fallout --generate-configuration
    GitHubActions_publish --host GitHubActions` regenerates just one); a run whose generated output differs *aborts*, so
    run it again and commit the regenerated YAML. Full text: hard rule 2.
 
@@ -83,6 +83,8 @@ it would fail to compile (`GitHubActionsAttribute.Env`). Move to a new stable re
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, install browsers if asked, run all ten test projects
+.\build.ps1 Test --shard kafka-wire        # ... only that shard's projects and filter (the table: build/Build.Shards.cs; CI runs one job per shard)
+.\build.ps1 TestPlan                       # print what every shard runs (--shard limits it to one), and run nothing
 .\build.ps1 Test --playwright              # ... and install Chromium first (D19)
 .\build.ps1 Test --marten-version latest   # ... at the latest-tested Marten instead of the floor
 .\build.ps1 Test --npgsql-version latest   # ... and then the Postgres module's projects at the latest-tested Npgsql

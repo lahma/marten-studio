@@ -6,18 +6,21 @@ using Fallout.Components;
 // publish.yml and release.yml below: all four of this repository's workflows are generated, and none
 // of them is hand-written.
 //
-// One Linux job. FetchDepth = 0 because the changelog-driven version and GitRepository want the full
-// history. Test pulls in Browsers (Build.Browsers.cs), which installs Chromium on CI, so the browser
-// suite really runs on every push and pull request rather than skipping itself into a green tick.
+// One Linux job per shard, side by side (ShardedGitHubActionsAttribute; the table is Build.Shards.cs, and each job runs
+// `dotnet fallout Test --shard <name>`). FetchDepth = 0 because the changelog-driven version and GitRepository want the full
+// history. Test pulls in Browsers (Build.Browsers.cs), which installs Chromium on CI for the shards that hold a browser
+// suite, so the browser suite really runs on every push and pull request rather than skipping itself into a green tick.
+// TimeoutMinutes = 45: a job is about twelve minutes, and a hung one would otherwise run for GitHub's six hours.
 //
 // CacheIncludePatterns replaces Fallout's default of [".fallout/temp", "~/.nuget/packages"] because
 // ~/.cache/ms-playwright has to be in it: a Chromium download is ~150 MB and dwarfs everything else
 // this job does. .fallout/temp is deliberately not carried over - it holds downloaded tooling this
 // repository does not use, and caching it would only make the key harder to reason about.
-[GitHubActions(
+[ShardedGitHubActions(
     "build",
     GitHubActionsImage.UbuntuLatest,
     FetchDepth = 0,
+    TimeoutMinutes = 45,
     OnPushBranches = ["main"],
     OnPullRequestBranches = ["main"],
     ConcurrencyGroup = "${{ github.workflow }}-${{ github.ref }}",
@@ -46,18 +49,18 @@ using Fallout.Components;
 // NPGSQL_VERSION=latest is the same for the Postgres module (Build.Npgsql.cs, DataStudioNpgsqlLatest): a host
 // without Marten is on Npgsql 10, and DataStudio.Postgres declares no upper bound. It does not change the
 // whole-solution pass, which stays at the Npgsql floor so that DataStudio.Marten never meets Npgsql 10; it adds
-// a second restore, build and test pass over data-studio-postgres.slnf after Test, in the same job. One workflow
-// for the "latest"s rather than a third file: a third would be a third cache key and a third check for a
-// pass that takes a fraction of this one, and renaming this file would change what the docs and the
-// convention test name for nothing.
+// a second restore, build and test pass over data-studio-postgres.slnf after Test, in the same job, for the shards that
+// hold the Postgres test projects. One workflow for the "latest"s rather than a third file: a third would be a third cache
+// key and a third check for a pass that takes a fraction of this one, and renaming this file would change what the docs and
+// the convention test name for nothing.
 //
 // CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Confluent.cs, Build.Dekaf.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
 // tested at the newest release CI knows as well as at the floor the driver ships with, so a new setting or API in either shows up here as a red leg, not in a host.
 //
-// A workflow of its own rather than a second job in build.yml: a [GitHubActions] attribute makes one
-// job per image and every job runs the same command line, and a separate check makes "red at the
-// latest Marten" and "red at the floor" two different answers on a pull request. Same triggers,
-// concurrency and read-only permission as build.yml; it never packs and never publishes - Pack refuses
+// A workflow of its own rather than more jobs in build.yml: its jobs are the same shards as build.yml's,
+// and a separate check makes "red at the latest Marten" and "red at the floor" two different answers on a pull
+// request. The Npgsql pass runs in the shards that hold the Postgres test projects, with each shard's filter (Build.Npgsql.cs).
+// Same triggers, concurrency and read-only permission as build.yml; it never packs and never publishes - Pack refuses
 // any Marten but the floor anyway - and it cannot mint a key, because it is not the file the nuget.org
 // policy names (a convention test asserts both).
 //
@@ -65,10 +68,11 @@ using Fallout.Components;
 // build.yml's. Without it the two would share one key, whichever finished first would save it, and
 // the other would restore a cache missing its own Marten's packages on every run - actions/cache
 // never overwrites an existing key.
-[GitHubActions(
+[ShardedGitHubActions(
     "marten-latest",
     GitHubActionsImage.UbuntuLatest,
     FetchDepth = 0,
+    TimeoutMinutes = 45,
     OnPushBranches = ["main"],
     OnPullRequestBranches = ["main"],
     ConcurrencyGroup = "${{ github.workflow }}-${{ github.ref }}",

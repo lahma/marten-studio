@@ -142,7 +142,7 @@ partial class Build
     Target NpgsqlPass => _ => _
         .Description("After Test: restores, builds and tests data-studio-postgres.slnf at --npgsql-version, when that is not the floor")
         .TriggeredBy<ITest>(x => x.Test)
-        .OnlyWhenDynamic(() => ResolvedNpgsqlVersion != NpgsqlFloor)
+        .OnlyWhenDynamic(() => ResolvedNpgsqlVersion != NpgsqlFloor && (Shard == null || RunPlan.Any(x => x.Pass == TestPass.Npgsql)))
         .Executes(() =>
         {
             var projects = PostgresFilterProjects();
@@ -167,7 +167,10 @@ partial class Build
                 .SetProperty(NpgsqlVersionProperty, ResolvedNpgsqlVersion)
                 .SetProperty(ExtensionsVersionProperty, ExtensionsLatest));
 
+            // CI-SHARD-1: with --shard, only the test projects of that shard (Build.Shards.cs), each with the shard's filter.
             var testProjects = projects.Where(x => x.Name.EndsWith(".Tests", StringComparison.Ordinal)).ToList();
+            var passEntries = RunPlan.Where(x => x.Pass == TestPass.Npgsql).ToList();
+            testProjects = testProjects.Where(x => passEntries.Any(y => y.Project == x.Name)).ToList();
 
             if (testProjects.Count == 0)
             {
@@ -181,6 +184,8 @@ partial class Build
             {
                 var results = ((ITest)this).TestResultDirectory;
 
+                DeleteStaleResults(passEntries);
+
                 // Each project's TRX is named after this pass, so the floor pass's file for the same project survives
                 // beside it in artifacts/test-results and both are uploaded.
                 DotNetTest(_ => _
@@ -191,19 +196,30 @@ partial class Build
                         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
                         .SetProperty(NpgsqlVersionProperty, ResolvedNpgsqlVersion)
                         .SetProperty(ExtensionsVersionProperty, ExtensionsLatest)
-                        .CombineWith(testProjects, (_, project) => WithBlameHang(_, project)
+                        .CombineWith(testProjects, (_, project) => WithFilter(WithBlameHang(_, project), passEntries.First(x => x.Project == project.Name).Filter)
                             .SetProjectFile(project.Path)
                             .AddLoggers($"trx;LogFileName={project.Name}.npgsql-{ResolvedNpgsqlVersion}.trx")
                             .When(GitHubActions.Instance != null && project.HasPackageReference("GitHubActionsTestLogger"),
                                 _ => _.AddLoggers("GitHubActions;report-warnings=false"))),
                     degreeOfParallelism: 1,
                     completeOnFailure: true);
+
+                AssertPlanProducedResults(passEntries);
             }
 
             ReportSummary(_ => _
                 .AddPair("Npgsql pass", ResolvedNpgsqlVersion)
                 .AddPair("Npgsql test projects", testProjects.Count.ToString()));
         });
+
+    /// <summary>
+    /// The test projects of <c>data-studio-postgres.slnf</c> by name, when this run has an Npgsql pass; <see langword="null"/> when it has none.
+    /// What <see cref="ComputeTestPlan"/> reads to put a project in the pass.
+    /// </summary>
+    IReadOnlyCollection<string> NpgsqlPassTestProjectNames() =>
+        ResolvedNpgsqlVersion == NpgsqlFloor
+            ? null
+            : PostgresFilterProjects().Where(x => x.Name.EndsWith(".Tests", StringComparison.Ordinal)).Select(x => x.Name).ToList();
 
     /// <summary>
     /// The projects <c>data-studio-postgres.slnf</c> lists, as the solution knows them. A path the solution does not have

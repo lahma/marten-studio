@@ -120,7 +120,21 @@ behind. Moving `build/` to 11.0.x would fail to compile — `GitHubActionsAttrib
 depends on, does not exist there — and would regenerate the workflows backwards to older action versions.
 Do not "update" to it; move to a new stable release when one ships.
 
-**The solution is `data-studio.slnx`.** `ITest.TestProjects` is every project of it that matches `*.Tests`: the ten test projects.
+**The solution is `data-studio.slnx`, and `Test` runs its test projects as shards.** Without `--shard`, `ITest.TestProjects` is every project of it
+that matches `*.Tests`, the ten test projects, with no filter: that is `publish.yml`'s run and a local `.\build.ps1 Test`. With `--shard <name>` it is
+that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/Build.Shards.cs`: `fast` (the seven suites that need no
+Docker), `marten-health` and `marten-rest`, `postgres-query` and `postgres-rest`, `kafka-wire` and `kafka-rest` (each integration suite split by namespace in two).
+A namespace entry is the filter `FullyQualifiedName~<namespace>.`, and the *rest* entry of a split project is computed, never written: the negation of every namespace
+entry the table has for that project, so the split is exhaustive by construction. One pure function, `ComputeTestPlan`, turns the table into what a run
+executes, and `ITest.TestProjects`, the per-project filter, `NpgsqlPass`, `Browsers`, `TestPlan` and the workflow generator all read it. `OnBuildInitialized`
+validates the table on every run, shard or not (every solution test project is in it, a project is whole in one shard or split with exactly one rest entry, the names are
+unique and lower-case, and a `--shard` that is not in the table fails and lists the names). Because `dotnet test --filter` exits 0 when nothing matches, after the run
+every project of the plan must have written a TRX with at least one result of any outcome, or the run fails naming the shard, the project and the filter. `NpgsqlPass`
+tests only the shard's projects of `data-studio-postgres.slnf`, with the shard's filter, and is skipped whole for a shard with none; `Browsers` installs Chromium
+only for a plan that holds a project referencing `Microsoft.Playwright`, from that project's script, and without `--with-deps`. `.\build.ps1 TestPlan` prints the plan
+(`--shard` limits it to one shard) and runs nothing, which is how it is checked without Docker. `build.yml` and `marten-latest.yml` are `ShardedGitHubActions`: one job per
+shard of the table, side by side, each `dotnet fallout Test --shard <name>` with its own artifact (`test-results-<name>`) and `timeout-minutes: 45`;
+`WorkflowGenerationTests` pins the seven names.
 
 **The Marten version is `Directory.Packages.props`'s, and the build only chooses between two.**
 `DataStudioMartenFloor` (what the package depends on) and `DataStudioMartenLatest` (the newest 9.x CI
