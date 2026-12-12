@@ -201,7 +201,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 - [ ] 4. SQL console and where-clause mode: `SqlConsolePanel.razor`, `Query.razor`, `QueryEditor.razor`, `QueryStats.razor`, `SavedQueryDrawer.razor`.
 - [ ] 5. LINQ mode: `LinqQueryPanel.razor`.
 - [ ] 6. Plan: `PlanPage.razor`. The statement and the pasted plan become two tabs of one input, the options one row, the plan directly below.
-- [ ] 7. Kafka Search, Tail and Related: `KafkaSearchBody.razor`, `KafkaTailBody.razor`, `KafkaRelatedBody.razor`. Three packets: Search sets the pattern (measured in a browser: its matches moved from about 1,490 px to 424 px), Tail and Related follow it. A fourth packet then makes a match row two lines (its facts, then its chips): a row is about 117 px tall today, so three fit on a screen.
+- [ ] 7. Kafka Search, Tail and Related: `KafkaSearchBody.razor`, `KafkaTailBody.razor`, `KafkaRelatedBody.razor`. Three packets: Search sets the pattern (measured in a browser: its matches moved from about 1,490 px to 424 px), Tail and Related follow it. Search and Tail are merged; Related is in review. Then one cleanup packet shares what the three pages still duplicate (the reviewer's list: the status with its facts, the progress table, the allowance line, the own-run filter of the plan notes), and a last packet makes a match row two lines (its facts, then its chips): a row is about 117 px tall today, so three fit on a screen.
 - [ ] 8. The owner shows the new Query page to the person who gave the feedback. Their answer is read before phase 2 starts.
 
 **Phase 2: details and Projections**

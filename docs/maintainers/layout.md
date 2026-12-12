@@ -95,7 +95,8 @@ src/DataStudio/Components/Layout/        The layout, the rail, the capability ch
                                          back-to-application link and the environment badge
 src/DataStudio/Components/Pages/         Activity: the Activity ring as a page
 src/DataStudio/Components/Shared/        The building blocks every module draws with: TableScroll (D25), CopyButton, the dialogs, menus, the
-                                         empty and error states, pagers, ToastHost, ShortcutSheet
+                                         empty and error states, pagers, ToastHost, ShortcutSheet, and the page parts of D55 (PageHeader,
+                                         InfoHint, Workbench)
 src/DataStudio/Internal/                 The endpoint mapper, its convention builder, the startup authorization guard, the endpoint marker and
                                          mapped-endpoint tracking (D11)
 src/DataStudio/Services/                 Preferences, the Activity ring and its audit seam, toasts, the shortcut list, the live-update loop and its log
@@ -515,7 +516,7 @@ src/DataStudio.Kafka/                             The Kafka module's Razor Class
 src/DataStudio.Kafka/Components/                  The module's components, under _Imports.razor
 src/DataStudio.Kafka/Components/Layout/           The cluster selector the shell draws in its header on Kafka pages
 src/DataStudio.Kafka/Components/Pages/            The Kafka routed pages; each @page must be rooted at /kafka
-src/DataStudio.Kafka/Components/Shared/           The page frame (cluster gate, trademark line) and the disabled-capability notice
+src/DataStudio.Kafka/Components/Shared/           The page frame (cluster gate, trademark line), the disabled-capability and not-authorized notices, and what the pages share: a record's value, detail, links and compare, the export menu, the duplicates, the filter box, the timeline strip, the tail's status, and the workbench pages' scope fold and plan-notes strip (D55)
 src/DataStudio.Kafka/Internal/                    The version guard and the startup guard
 src/DataStudio.Kafka/Services/                    The module, the cluster scope, authorization, the capability guard, the action log and its gate,
                                          the log events
