@@ -1,0 +1,80 @@
+using System.Text.RegularExpressions;
+
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Components.Shared;
+
+using Microsoft.AspNetCore.Components;
+
+namespace DataStudio.Postgres.Tests.Components;
+
+/// <summary>
+/// UX3-KIT: the "i" button that opens a note about one control (D55 rule 4), placed by an anchor of its own like a menu.
+/// </summary>
+public class InfoHintTests
+{
+    private static RenderFragment Text(string html) => builder => builder.AddMarkupContent(0, html);
+
+    private static IRenderedComponent<InfoHint> Render(BunitContext context) =>
+        context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "About read-only")
+            .Add(x => x.ChildContent, Text("The statement runs in a <code>READ ONLY</code> transaction.")));
+
+    [Fact]
+    public void The_button_is_named_and_opens_the_note()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = Render(context);
+
+        IElement button = hint.Find("button.ms-hint-button");
+        button.GetAttribute("aria-label").Should().Be("About read-only");
+        button.GetAttribute("title").Should().Be("About read-only");
+        button.GetAttribute("type").Should().Be("button");
+        button.QuerySelector("svg")!.GetAttribute("aria-hidden").Should().Be("true");
+
+        IElement popover = hint.Find(".ms-hint-popover");
+        button.GetAttribute("popovertarget").Should().Be(popover.Id);
+        popover.GetAttribute("popover").Should().Be("auto");
+        popover.GetAttribute("role").Should().Be("note");
+        popover.TextContent.Should().Contain("READ ONLY");
+        popover.QuerySelector("code").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Both_elements_are_spans_so_a_hint_may_stand_in_a_paragraph()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = Render(context);
+
+        hint.Find(".ms-hint").TagName.Should().Be("SPAN");
+        hint.Find(".ms-hint-popover").TagName.Should().Be("SPAN");
+    }
+
+    [Fact]
+    public void The_button_is_the_anchor_of_its_own_popover()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = Render(context);
+
+        string anchor = Regex.Match(hint.Find("button.ms-hint-button").GetAttribute("style")!, @"anchor-name:\s*(?<name>--[A-Za-z0-9_-]+)").Groups["name"].Value;
+        string placed = Regex.Match(hint.Find(".ms-hint-popover").GetAttribute("style")!, @"position-anchor:\s*(?<name>--[A-Za-z0-9_-]+)").Groups["name"].Value;
+
+        anchor.Should().NotBeEmpty();
+        placed.Should().Be(anchor);
+    }
+
+    [Fact]
+    public void Two_hints_share_neither_an_id_nor_an_anchor()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> first = Render(context);
+        IRenderedComponent<InfoHint> second = Render(context);
+
+        first.Find(".ms-hint-popover").Id.Should().NotBe(second.Find(".ms-hint-popover").Id);
+        first.Find("button").Id.Should().NotBe(second.Find("button").Id);
+        first.Find("button").GetAttribute("style").Should().NotBe(second.Find("button").GetAttribute("style"));
+        Regex.IsMatch(first.Find(".ms-hint-popover").Id ?? string.Empty, "^ms-hint-[0-9a-f]{8}$").Should().BeTrue();
+    }
+}
