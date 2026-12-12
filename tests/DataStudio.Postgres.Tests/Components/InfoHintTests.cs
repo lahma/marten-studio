@@ -127,4 +127,51 @@ public class InfoHintTests
         first.Find("button").GetAttribute("style").Should().NotBe(second.Find("button").GetAttribute("style"));
         Regex.IsMatch(first.Find(".ms-hint-popover").Id ?? string.Empty, "^ms-hint-[0-9a-f]{8}$").Should().BeTrue();
     }
+
+    /// <summary>The panel's id may be named by the caller, so the control the note is about can name it in <c>aria-describedby</c>.</summary>
+    [Fact]
+    public void With_an_Id_the_panel_carries_it_and_the_button_targets_it()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "About the timeout")
+            .Add(x => x.Id, "ms-plan-timeout-note")
+            .Add(x => x.ChildContent, Text("note")));
+
+        hint.Find(".ms-hint-popover").Id.Should().Be("ms-plan-timeout-note");
+        hint.Find("button.ms-hint-button").GetAttribute("popovertarget").Should().Be("ms-plan-timeout-note");
+
+        // The anchor still agrees between the button and its panel.
+        string anchor = Regex.Match(hint.Find("button.ms-hint-button").GetAttribute("style")!, @"anchor-name:\s*(?<name>--[A-Za-z0-9_-]+)").Groups["name"].Value;
+        string placed = Regex.Match(hint.Find(".ms-hint-popover").GetAttribute("style")!, @"position-anchor:\s*(?<name>--[A-Za-z0-9_-]+)").Groups["name"].Value;
+        anchor.Should().NotBeEmpty();
+        placed.Should().Be(anchor);
+    }
+
+    [Fact]
+    public void Without_an_Id_the_generated_one_is_used_and_the_button_and_the_panel_agree()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> hint = Render(context);
+
+        string id = hint.Find(".ms-hint-popover").Id!;
+        Regex.IsMatch(id, "^ms-hint-[0-9a-f]{8}$").Should().BeTrue();
+        hint.Find("button.ms-hint-button").GetAttribute("popovertarget").Should().Be(id);
+    }
+
+    [Fact]
+    public void Two_hints_without_an_Id_still_get_different_ids_beside_one_that_names_its_own()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<InfoHint> first = Render(context);
+        IRenderedComponent<InfoHint> second = Render(context);
+        IRenderedComponent<InfoHint> named = context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "About it")
+            .Add(x => x.Id, "my-note")
+            .Add(x => x.ChildContent, Text("note")));
+
+        string[] ids = [first.Find(".ms-hint-popover").Id!, second.Find(".ms-hint-popover").Id!, named.Find(".ms-hint-popover").Id!];
+        ids.Should().OnlyHaveUniqueItems();
+        ids[2].Should().Be("my-note");
+    }
 }

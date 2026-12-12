@@ -155,6 +155,14 @@ public class PlanWorkbenchTests
         timeoutButton.QuerySelector(".ms-hint-text").Should().BeNull("an icon-only hint");
         string.Join(' ', timeoutButton.ParentElement!.QuerySelector(".ms-hint-popover")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Should().Be(
             "At most the host's own, 30 s: a larger number is held to it. Empty is the host's.");
+
+        // The box is still described by its note: it names the hint's panel, which exists, is that panel and holds the sentence.
+        string describedBy = page.Find("#ms-plan-timeout").GetAttribute("aria-describedby")!;
+        describedBy.Should().Be("ms-plan-timeout-note");
+        IElement panel = page.Find("#" + describedBy);
+        panel.ClassList.Should().Contain("ms-hint-popover");
+        panel.Id.Should().Be(timeoutButton.GetAttribute("popovertarget"));
+        panel.TextContent.Should().Contain("At most the host's own, 30 s");
     }
 
     [Fact]
@@ -197,7 +205,9 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-input #ms-plan-paste").Should().ContainSingle();
         page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
         page.Find("#ms-plan-panel-paste").HasAttribute("role").Should().BeFalse("a lone box is not a tab's panel");
-        page.FindAll(".ms-workbench-actions button, .ms-workbench-status .ms-hint").Should().BeEmpty("nothing of the console is drawn (the paste box's own hint stands beside its button)");
+        page.FindAll(".ms-workbench-actions button").Should().BeEmpty("nothing of the console is drawn");
+        page.FindAll(".ms-hint").Should().ContainSingle("the one hint on the page is the paste box's own")
+            .Which.ParentElement!.ClassList.Should().Contain("ms-plan-paste-actions");
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Planning a statement is not available here.");
         page.Find(".ms-plan-paste-only").TextContent.Should().Be(PlanPage.PasteOnlyNote);
         page.Find(".ms-about .ms-plan-page-lead").TextContent.Should().Contain("plan Postgres printed");
@@ -310,7 +320,14 @@ public class PlanWorkbenchTests
                 + "It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its statistics, indexes and "
                 + "settings - are not available for it. At most 2,000 nodes, 200 levels and 4 MB are read.");
             page.FindAll("p.ms-plan-paste-help").Should().BeEmpty("it is not standing text any more");
-            page.FindAll("#ms-plan-paste[aria-describedby]").Should().BeEmpty();
+
+            // The box is still described by its note: aria-describedby names the hint's panel, which exists and holds the help text.
+            string describedBy = page.Find("#ms-plan-paste").GetAttribute("aria-describedby")!;
+            describedBy.Should().Be("ms-plan-paste-help");
+            IElement panel = page.Find("#" + describedBy);
+            panel.ClassList.Should().Contain("ms-hint-popover");
+            panel.Id.Should().Be(hint.GetAttribute("popovertarget"));
+            panel.TextContent.Should().Contain("nothing is sent to the database");
         }
     }
 
@@ -336,6 +353,7 @@ public class PlanWorkbenchTests
         // And what is pasted is drawn.
         await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+        context.SqlConsole.Plans.Should().BeEmpty("a pasted plan reads nothing and asks the console for nothing");
     }
 
     [Fact]
