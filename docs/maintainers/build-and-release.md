@@ -8,7 +8,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 
 | Package | Takes |
 |---|---|
-| `DataStudio` (the shell) | `Microsoft.AspNetCore.App.Internal.Assets` (floor `10.0.12`) and `FrameworkReference Microsoft.AspNetCore.App` |
+| `DataStudio` (the shell) | `Microsoft.AspNetCore.App.Internal.Assets` (floor `10.0.0`, the lowest .NET 10 release: the SDK references the same pack at its own patch for a host with `.razor` files, and a floor above that patch fails the host's restore with NU1605) and `FrameworkReference Microsoft.AspNetCore.App` |
 | `DataStudio.Database.Core` (the database core, D51) | `Microsoft.Extensions.Logging.Abstractions` (floor `10.0.0`, the engine's own conditional row, which brings `DependencyInjection.Abstractions` at the same floor); no framework reference, no driver and no project |
 | `DataStudio.Postgres.Diagnostics` (the engine) | `DataStudio.Database.Core` at exactly its own version, `Npgsql` (floor `9.0.4`) and four `Microsoft.Extensions.*` abstractions (floor `10.0.0`); no framework reference at all |
 | `DataStudio.Database` (the database kit, D51) | `DataStudio` and `DataStudio.Database.Core`, each at exactly its own version, and the framework reference; no package of its own |

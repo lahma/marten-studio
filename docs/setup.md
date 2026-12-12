@@ -91,7 +91,7 @@ One package reference per module. `DataStudio.Marten` brings `Marten` (floor `10
 releases, and Marten 10 is the line Wolverine 7 shares JasperFx 3 with; Marten 9 needs Data Studio 2) and `DataStudio.Postgres` at
 exactly its own version. That brings `DataStudio.Postgres.Diagnostics`, the engine, and with it `Npgsql` (floor `9.0.4`;
 Marten 10 brings Npgsql 11.0.0), and `DataStudio`, the shell, and with it `Microsoft.AspNetCore.App.Internal.Assets`
-(floor `10.0.12`, three `.js` files and an MSBuild target, no runtime assembly). Everything else (Blazor, SignalR,
+(floor `10.0.0`, three `.js` files and an MSBuild target, no runtime assembly; an application with Razor components of its own, or one that sets `RequiresAspNetWebAssets`, serves the script of its own SDK's patch instead, and any other serves the floor's unless it references the pack at a newer version itself). Everything else (Blazor, SignalR,
 authorization, endpoint routing) comes from the shared framework, so no package pins an ASP.NET Core patch onto your
 application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (which has no Kafka client) and
 nothing that touches a database; `DataStudio.Kafka.Confluent` brings `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`), and is what a

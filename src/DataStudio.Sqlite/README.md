@@ -25,7 +25,7 @@ The long form, with every option and the reasons behind them, is
 ## Install
 
 One package reference. It brings the shell, [`DataStudio`](https://www.nuget.org/packages/DataStudio) (the mount, the layout, the
-front page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.12`, three `.js` files and an MSBuild target, no
+front page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.0`, three `.js` files and an MSBuild target, no
 runtime assembly), the database kit [`DataStudio.Database`](https://www.nuget.org/packages/DataStudio.Database) and its core
 `DataStudio.Database.Core` (the pages and services every database module shares), each at exactly its own version, and
 `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, tested at 8.0.0, 9.0.0, 10.0.0, 10.0.15 and 11.0.1). **It brings no native SQLite**: not

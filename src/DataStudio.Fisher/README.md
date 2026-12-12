@@ -28,7 +28,7 @@ The long form, with every page, option and the reasons behind them, is
 ## Install
 
 One package reference. It brings the shell, [`DataStudio`](https://www.nuget.org/packages/DataStudio) (the mount, the layout, the front
-page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.12`, three `.js` files and an MSBuild target, no runtime
+page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.0`, three `.js` files and an MSBuild target, no runtime
 assembly), the SQLite module [`DataStudio.Sqlite`](https://www.nuget.org/packages/DataStudio.Sqlite) (the SQLite pages it draws), the store kit
 `DataStudio.JasperFx` (the pages every event-store module shares) and the database kit `DataStudio.Database` with its core
 `DataStudio.Database.Core`, each at exactly its own version, and [`Fisher`](https://www.nuget.org/packages/Fisher) itself, `[2.0.0, 3.0.0)`:

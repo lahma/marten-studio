@@ -262,7 +262,7 @@ conditional-compilation surface to support a runtime nobody should be deploying.
 in `analyzers/` is `netstandard2.0`, which the compiler that loads it needs, and no package ships it.
 
 **D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later): one build of the Marten module or the Wolverine adapter cannot run on two majors, and Confluent.Kafka 4 is another client.** The shell (`DataStudio`) takes `Microsoft.AspNetCore.App.Internal.Assets`
-(floor `10.0.12`) and `FrameworkReference Microsoft.AspNetCore.App`, nothing else. The core (`DataStudio.Database.Core`) takes `Microsoft.Extensions.Logging.Abstractions` at the engine's floor (`10.0.0`) and has no
+(floor `10.0.0`) and `FrameworkReference Microsoft.AspNetCore.App`, nothing else. The core (`DataStudio.Database.Core`) takes `Microsoft.Extensions.Logging.Abstractions` at the engine's floor (`10.0.0`) and has no
 framework reference; the kit (`DataStudio.Database`) takes the shell and the core, each at exactly its own version, plus the framework reference.
 The Postgres module takes the shell, the kit and `DataStudio.Postgres.Diagnostics`, each at exactly its own version, plus the framework reference. The Marten module takes three dependencies
 (`Marten`, floor `10.0.0` and below 11.0.0, and the Postgres module and the store kit, each at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
