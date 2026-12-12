@@ -29,7 +29,7 @@ The long form, with every option and the reasons behind them, is
 ## Install
 
 One package reference. It brings the shell, [`DataStudio`](https://www.nuget.org/packages/DataStudio) (the mount, the
-layout, the front page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.12`, three `.js` files and an
+layout, the front page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.0`, three `.js` files and an
 MSBuild target, no runtime assembly), and
 [`DataStudio.Postgres.Diagnostics`](https://www.nuget.org/packages/DataStudio.Postgres.Diagnostics) (the diagnostics engine,
 with `Npgsql` - floor `9.0.4`, tested at 9.0.4 and 11.0.0 - and the `Microsoft.Extensions.*` abstractions), each at exactly
