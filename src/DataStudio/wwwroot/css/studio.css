@@ -18053,3 +18053,189 @@ dialog.ms-modal::backdrop {
     min-width: 0;
     max-width: 100%;
 }
+
+/* ===== UX3-KIT: the shared page parts (D55) ===== */
+
+/* The page header, the info hint and the workbench: the shell's shared parts that the pages are rebuilt from (D55). Appended in D26 order; later wins on purpose. */
+
+/* The page's own gap spaces the header: the old header's margin made the gap under a title 40 px. */
+.ms-page-head {
+    margin-bottom: 0;
+}
+
+.ms-page-head-title {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ms-space-md);
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.ms-page-head-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    flex-wrap: wrap;
+}
+
+.ms-page-identity {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+/* The About: closed until asked for, and remembered per browser (studio.js, martenStudio.remember). */
+.ms-about {
+    max-width: 80ch;
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    border-left: 2px solid var(--ms-color-border-strong);
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-about[hidden] {
+    display: none;
+}
+
+.ms-about-toggle[aria-expanded="true"] {
+    background-color: var(--ms-color-surface-hover);
+}
+
+/* The info hint: an "i" button that opens a note about one control in a popover, placed by its own anchor like a menu. */
+.ms-hint {
+    display: inline-flex;
+    align-items: center;
+}
+
+.ms-hint-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: var(--ms-color-text-secondary);
+    border-radius: var(--ms-radius-full);
+    cursor: pointer;
+}
+
+.ms-hint-button:hover {
+    background-color: var(--ms-color-surface-hover);
+    color: var(--ms-color-text);
+}
+
+.ms-hint-button:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 1px;
+}
+
+.ms-hint-popover {
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    max-width: min(28rem, calc(100vw - 2rem));
+    border: 1px solid var(--ms-color-border-strong);
+    border-radius: var(--ms-radius-lg);
+    background-color: var(--ms-color-surface);
+    color: var(--ms-color-text);
+    box-shadow: var(--ms-shadow-lg);
+    font-family: var(--ms-font-family);
+    font-size: var(--ms-font-size-sm);
+    line-height: normal;
+    white-space: normal;
+}
+
+.ms-hint-popover::backdrop {
+    background-color: transparent;
+}
+
+@supports (anchor-name: --ms-supported) {
+    .ms-hint-popover:popover-open {
+        display: block;
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        top: anchor(bottom);
+        left: anchor(left);
+        margin-top: var(--ms-space-xs);
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+}
+
+/* The workbench: the input, one bar, then the result. */
+.ms-workbench {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-sm);
+    min-width: 0;
+}
+
+.ms-workbench-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    min-height: 2.25rem;
+}
+
+.ms-workbench-actions,
+.ms-workbench-tools {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    flex: none;
+}
+
+.ms-workbench-tools {
+    margin-left: auto;
+}
+
+.ms-workbench-status {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    flex: 1 1 12rem;
+    min-width: 0;
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-workbench-result {
+    min-width: 0;
+}
+
+/* From 1024 px the result fills what is left of the window and scrolls inside itself, its header row held at the top;
+   below that the page flows as it always has. studio.js (martenStudio.workbench) keeps --ms-workbench-top right. */
+@media (min-width: 1024px) {
+    .ms-workbench-result {
+        --ms-workbench-fill: calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg));
+    }
+
+    .ms-workbench-result > .ms-table-scroll,
+    .ms-workbench-result .ms-workbench-scroll {
+        max-height: max(16rem, var(--ms-workbench-fill));
+        overflow: auto;
+    }
+
+    /* A table clips its own overflow (its rounded corners), and a clipped table is the scroll container a sticky header
+       would stick to: this one lets the region be it. */
+    .ms-workbench-result .ms-table {
+        overflow: visible;
+    }
+
+    .ms-workbench-result .ms-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background-color: var(--ms-color-surface-alt);
+    }
+}

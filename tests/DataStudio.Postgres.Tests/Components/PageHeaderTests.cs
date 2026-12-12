@@ -1,0 +1,103 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Components.Shared;
+
+using Microsoft.AspNetCore.Components;
+
+namespace DataStudio.Postgres.Tests.Components;
+
+/// <summary>
+/// UX3-KIT: the header every page draws (D55): the title row, its actions, an identity line, and the About the browser opens.
+/// </summary>
+public class PageHeaderTests
+{
+    private static RenderFragment Text(string html) => builder => builder.AddMarkupContent(0, html);
+
+    [Fact]
+    public void The_title_is_the_h1_and_the_parts_are_drawn_where_they_belong()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> header = context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "Plan")
+            .Add(x => x.TitleContent, Text("<span class=\"tabs\">tabs</span>"))
+            .Add(x => x.Actions, Text("<button class=\"act\">Run</button>"))
+            .Add(x => x.Identity, Text("<span class=\"who\">public.orders</span>")));
+
+        header.Find("h1.ms-page-title").TextContent.Should().Be("Plan");
+        header.Find(".ms-page-head-title .tabs").TextContent.Should().Be("tabs");
+        header.Find(".ms-page-head-actions .act").TextContent.Should().Be("Run");
+        header.Find(".ms-page-identity .who").TextContent.Should().Be("public.orders");
+        header.Find(".ms-page-header").ClassList.Should().Contain("ms-page-head");
+
+        // The identity is the second line: after the title row, not inside it.
+        header.Find(".ms-page-header").NextElementSibling!.ClassList.Should().Contain("ms-page-identity");
+    }
+
+    [Fact]
+    public void Without_an_About_there_is_no_toggle_and_no_panel_and_no_identity_line()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> header = context.Render<PageHeader>(parameters => parameters.Add(x => x.Title, "Tables"));
+
+        header.FindAll(".ms-about-toggle").Should().BeEmpty();
+        header.FindAll(".ms-about").Should().BeEmpty();
+        header.FindAll(".ms-page-identity").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("postgres/plan", "ms-about-postgres-plan")]
+    [InlineData("Kafka Search", "ms-about-kafka-search")]
+    public void With_an_About_the_toggle_controls_a_hidden_region_whose_id_is_made_from_the_key(string key, string id)
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> header = context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "Plan")
+            .Add(x => x.About, Text("<p>What this page does.</p>"))
+            .Add(x => x.AboutKey, key));
+
+        IElement toggle = header.Find("button.ms-about-toggle");
+        toggle.GetAttribute("aria-controls").Should().Be(id);
+        toggle.GetAttribute("aria-expanded").Should().Be("false");
+        toggle.GetAttribute("data-ms-about").Should().Be(key);
+        toggle.TextContent.Should().Be("About this page");
+        header.Find(".ms-page-head-actions").Contains(toggle).Should().BeTrue("the toggle sits with the actions");
+
+        IElement panel = header.Find("#" + id);
+        panel.HasAttribute("hidden").Should().BeTrue();
+        panel.GetAttribute("role").Should().Be("region");
+        panel.GetAttribute("aria-label").Should().Be("About this page");
+        panel.TextContent.Should().Contain("What this page does.");
+    }
+
+    [Fact]
+    public void The_About_label_names_the_toggle_and_the_region()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> header = context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "Plan")
+            .Add(x => x.About, Text("x"))
+            .Add(x => x.AboutKey, "a")
+            .Add(x => x.AboutLabel, "About plans"));
+
+        header.Find(".ms-about-toggle").TextContent.Should().Be("About plans");
+        header.Find(".ms-about").GetAttribute("aria-label").Should().Be("About plans");
+    }
+
+    [Fact]
+    public void An_About_without_a_key_throws()
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "Plan")
+            .Add(x => x.About, Text("x")));
+
+        render.Should().Throw<InvalidOperationException>().WithMessage("*AboutKey*");
+    }
+}

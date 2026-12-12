@@ -1,0 +1,55 @@
+namespace DataStudio.Marten.Tests.Conventions;
+
+/// <summary>
+/// UX3-KIT: studio.js keeps what a visitor opens and the workbench's measure, at the text level as the repository's other script
+/// tests are: what a browser does with them is for the browser suite, and what must never be there - a cookie, a call to .NET -
+/// is something text can prove.
+/// </summary>
+public class RememberAndWorkbenchScriptTests
+{
+    private static readonly string Script =
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", "studio.js")).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    /// <summary>The module that starts at <paramref name="declaration" />, up to its closing <c>})();</c>.</summary>
+    private static string Module(string declaration)
+    {
+        int start = Script.IndexOf(declaration, StringComparison.Ordinal);
+        start.Should().BeGreaterThan(-1, $"studio.js should define {declaration}");
+        int end = Script.IndexOf("\n    })();", start, StringComparison.Ordinal);
+        end.Should().BeGreaterThan(start);
+        return Script[start..end];
+    }
+
+    [Fact]
+    public void Remember_keeps_one_localStorage_item_and_never_the_cookie_or_the_circuit()
+    {
+        string remember = Module("window.martenStudio.remember = window.martenStudio.remember ||");
+
+        remember.Should().Contain("\"ms_open\"");
+        remember.Should().Contain("localStorage");
+        remember.Should().NotContain("prefs.set", "the cookie prefs also writes is nothing the server needs on every request");
+        remember.Should().NotContain("document.cookie");
+        remember.Should().NotContain("DotNet").And.NotContain("invokeMethod");
+        remember.Should().Contain("data-ms-about").And.Contain("details[data-ms-remember]");
+        remember.Should().Contain("refresh");
+    }
+
+    [Fact]
+    public void Remember_is_bounded()
+    {
+        Module("window.martenStudio.remember = window.martenStudio.remember ||").Should().Contain("const limit = 200;");
+    }
+
+    [Fact]
+    public void Workbench_measures_in_the_browser_and_writes_only_a_changed_value()
+    {
+        string workbench = Module("window.martenStudio.workbench = window.martenStudio.workbench ||");
+
+        workbench.Should().Contain("--ms-workbench-top");
+        workbench.Should().Contain("data-ms-workbench");
+        workbench.Should().Contain("ResizeObserver").And.Contain("requestAnimationFrame");
+        workbench.Should().Contain("!== top", "the property is written only when its value changed");
+        workbench.Should().NotContain("DotNet").And.NotContain("invokeMethod");
+        workbench.Should().Contain("refresh");
+    }
+}

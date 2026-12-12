@@ -1,0 +1,42 @@
+@*
+    The workbench shape (D55): the input, one bar, then the result, which fills the rest of the window. The bar holds what
+    the run did on the left (Status), the actions that start it (Actions) and the result's tabs and export on the right
+    (Tools). An empty zone still draws its div, so the layout does not jump when a status appears. The result is the page's
+    main content, so it carries data-ms-main.
+*@
+
+<div class="ms-workbench @Class" data-ms-workbench>
+    <div class="ms-workbench-input">@Input</div>
+    <div class="ms-workbench-bar">
+        <div class="ms-workbench-actions">@Actions</div>
+        <div class="ms-workbench-status">@Status</div>
+        <div class="ms-workbench-tools">@Tools</div>
+    </div>
+    <div class="ms-workbench-result" data-ms-main>@Result</div>
+</div>
+
+@code {
+    /// <summary>The editor or filter that produces the result.</summary>
+    [Parameter]
+    public RenderFragment? Input { get; set; }
+
+    /// <summary>The buttons that run it, at the bar's left.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>What the last run did: its elapsed time, its row count, the chips that say how to read the result.</summary>
+    [Parameter]
+    public RenderFragment? Status { get; set; }
+
+    /// <summary>The result's tabs and its export, at the bar's right.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>The result: the page's main content.</summary>
+    [Parameter]
+    public RenderFragment? Result { get; set; }
+
+    /// <summary>Extra classes for the workbench's own element.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

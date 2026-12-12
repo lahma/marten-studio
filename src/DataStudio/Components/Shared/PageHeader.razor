@@ -1,0 +1,83 @@
+@*
+    The one header every page draws (D55 rule 4): the title row with its actions, an optional identity line (the second line of
+    a detail page) and the page's About, which stays closed until the visitor asks for it.
+
+    The About toggle and its panel are owned by the browser script, not by this component: it renders `aria-expanded="false"`
+    and `hidden` always and never changes them, `martenStudio.remember` (studio.js) flips them on a click and keeps what the
+    visitor opened, per browser. Blazor does not rewrite an attribute whose rendered value did not change, so a re-render
+    leaves what the script did alone.
+*@
+
+<div class="ms-page-header ms-page-head">
+    <div class="ms-page-head-title">
+        <h1 class="ms-page-title">@Title</h1>
+        @TitleContent
+    </div>
+    <div class="ms-page-head-actions">
+        @Actions
+        @if (About is not null)
+        {
+            <button type="button" class="ms-btn ms-btn-sm ms-about-toggle" aria-expanded="false"
+                    aria-controls="@AboutId" data-ms-about="@AboutKey">@AboutLabel</button>
+        }
+    </div>
+</div>
+@if (Identity is not null)
+{
+    <div class="ms-page-identity">@Identity</div>
+}
+@if (About is not null)
+{
+    <div id="@AboutId" class="ms-about" role="region" aria-label="@AboutLabel" hidden>@About</div>
+}
+
+@code {
+    /// <summary>The page's title, drawn as its <c>h1</c>.</summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>What is drawn beside the title: a page's mode tabs.</summary>
+    [Parameter]
+    public RenderFragment? TitleContent { get; set; }
+
+    /// <summary>The second line of a detail page: its identity (what it is, where it lives).</summary>
+    [Parameter]
+    public RenderFragment? Identity { get; set; }
+
+    /// <summary>The page's actions, drawn at the right of the title row, before the About toggle.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// The page's explanations, closed until the visitor asks for them and remembered per browser. When it is set,
+    /// <see cref="AboutKey" /> is required.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? About { get; set; }
+
+    /// <summary>
+    /// The page's stable key, such as <c>postgres/plan</c>: the browser remembers whether the About is open under it, and the
+    /// panel's id is made from it. Required when <see cref="About" /> is set.
+    /// </summary>
+    [Parameter]
+    public string? AboutKey { get; set; }
+
+    /// <summary>The About toggle's text and the panel's accessible name.</summary>
+    [Parameter]
+    public string AboutLabel { get; set; } = "About this page";
+
+    /// <summary>
+    /// The panel's DOM id: <c>ms-about-</c> and the key, lower-cased, with every character outside <c>a-z0-9</c> turned into a
+    /// hyphen. Stable, so the script can find it.
+    /// </summary>
+    private string AboutId => "ms-about-" + string.Concat((AboutKey ?? string.Empty).Select(static c =>
+        char.IsAsciiLetterLower(char.ToLowerInvariant(c)) || char.IsAsciiDigit(c) ? char.ToLowerInvariant(c) : '-'));
+
+    protected override void OnParametersSet()
+    {
+        if (About is not null && string.IsNullOrWhiteSpace(AboutKey))
+        {
+            throw new InvalidOperationException("PageHeader has an About and no AboutKey: the browser remembers whether it is open under the page's key.");
+        }
+    }
+}

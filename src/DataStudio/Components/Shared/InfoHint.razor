@@ -1,0 +1,41 @@
+@*
+    A note about one control, on request (D55 rule 4): an "i" button that opens the note in a popover. The mechanism is
+    MenuButton's own: the platform popover (light dismiss and Escape for free, no positioning library, hard rule 3), with
+    the button as the anchor of its own popover by a name made from this instance's id, inline, so two hints on a page never
+    share an anchor and an unanchored popover is never left to the user agent, which centres it in the viewport.
+
+    Both elements are spans on purpose: a hint may stand inside a paragraph or a bar, so its content is phrasing content
+    (text, code, strong, br) and never a block.
+*@
+
+<span class="ms-hint">
+    <button type="button" id="@buttonId" class="ms-hint-button" popovertarget="@popoverId"
+            aria-label="@Label" title="@Label" style="anchor-name: @anchorName">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" />
+            <line x1="8" y1="7" x2="8" y2="11.5" />
+            <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
+        </svg>
+    </button>
+    <span id="@popoverId" popover="auto" class="ms-hint-popover" role="note" style="position-anchor: @anchorName">@ChildContent</span>
+</span>
+
+@code {
+    private readonly string popoverId = "ms-hint-" + Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>What the note is about: "About read-only". It is the button's accessible name and tooltip.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The note. It is phrasing content (text, <c>code</c>, <c>strong</c>, <c>br</c>), because the hint may stand inside a
+    /// paragraph or a bar: no block element belongs here.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string buttonId => popoverId + "-button";
+
+    /// <summary>The CSS dashed identifier the button and its popover share, made from the button's own id.</summary>
+    private string anchorName => "--" + buttonId;
+}

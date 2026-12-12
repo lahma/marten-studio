@@ -1697,6 +1697,239 @@
         };
     })();
 
+    // What a visitor opens stays open, per browser: a page's About, and any <details data-ms-remember="key">. ONE localStorage item,
+    // "ms_open", a JSON object of key to 1 (open) or 0 (closed) - and nowhere else: not martenStudio.prefs, which also writes a
+    // cookie, because this is nothing the server needs on every request (the health mutes' comment says the same of theirs).
+    // Nothing here talks to .NET: the server renders the panels closed and the browser opens the ones its visitor opened. Every
+    // storage access is in a try, so a private window or blocked storage leaves the markup as rendered. It is bounded: past 200
+    // keys the oldest are dropped. Keys are prefixed ("about:", "details:") so none is ever an integer-like name, which a JS
+    // object would order ahead of the rest and make "the oldest" wrong.
+    window.martenStudio.remember = window.martenStudio.remember || (function () {
+        const storageKey = "ms_open";
+        const limit = 200;
+
+        function read() {
+            try {
+                const text = window.localStorage.getItem(storageKey);
+                const value = text ? JSON.parse(text) : null;
+                return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+            }
+            catch {
+                return {};
+            }
+        }
+
+        function store(key, open) {
+            const state = read();
+            delete state[key];
+            state[key] = open ? 1 : 0;
+
+            const keys = Object.keys(state);
+            for (let i = 0; i < keys.length - limit; i++) {
+                delete state[keys[i]];
+            }
+
+            try {
+                window.localStorage.setItem(storageKey, JSON.stringify(state));
+            }
+            catch {
+            }
+        }
+
+        function setAbout(toggle, open) {
+            const panel = document.getElementById(toggle.getAttribute("aria-controls") || "");
+            const wanted = open ? "true" : "false";
+            if (toggle.getAttribute("aria-expanded") !== wanted) {
+                toggle.setAttribute("aria-expanded", wanted);
+            }
+
+            if (panel) {
+                if (open) {
+                    panel.removeAttribute("hidden");
+                }
+                else {
+                    panel.setAttribute("hidden", "");
+                }
+            }
+        }
+
+        function applyWithin(root, state) {
+            const toggles = root.querySelectorAll("[data-ms-about]");
+            for (const toggle of toggles) {
+                const stored = state["about:" + toggle.getAttribute("data-ms-about")];
+                if (stored === 1 || stored === 0) {
+                    setAbout(toggle, stored === 1);
+                }
+            }
+
+            const folds = root.querySelectorAll("details[data-ms-remember]");
+            for (const fold of folds) {
+                const stored = state["details:" + fold.getAttribute("data-ms-remember")];
+                if ((stored === 1 || stored === 0) && fold.open !== (stored === 1)) {
+                    fold.open = stored === 1;
+                }
+            }
+        }
+
+        function apply() {
+            if (document.body) {
+                applyWithin(document.body, read());
+            }
+        }
+
+        function start() {
+            document.addEventListener("click", function (event) {
+                const target = event.target;
+                const toggle = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("[data-ms-about]") : null;
+                if (!toggle) {
+                    return;
+                }
+
+                const open = toggle.getAttribute("aria-expanded") !== "true";
+                setAbout(toggle, open);
+                store("about:" + toggle.getAttribute("data-ms-about"), open);
+            });
+
+            // `toggle` does not bubble, so this listens in the capture phase: one listener for every <details> on the page.
+            document.addEventListener("toggle", function (event) {
+                const target = event.target;
+                if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("details[data-ms-remember]")) {
+                    store("details:" + target.getAttribute("data-ms-remember"), target.open);
+                }
+            }, true);
+
+            if (typeof window.MutationObserver === "function" && document.body) {
+                // The pass runs in the observer's own microtask, before the browser paints the batch, so a remembered panel is
+                // never seen closed. It only reads and sets attributes, which a childList observer does not see: no loop.
+                new window.MutationObserver(function (records) {
+                    let state = null;
+                    for (const record of records) {
+                        for (const node of record.addedNodes) {
+                            if (node.nodeType !== 1) {
+                                continue;
+                            }
+
+                            state = state || read();
+                            if (typeof node.matches === "function" && node.matches("[data-ms-about], details[data-ms-remember]")) {
+                                applyWithin(node.parentNode || document.body, state);
+                            }
+                            else {
+                                applyWithin(node, state);
+                            }
+                        }
+                    }
+                }).observe(document.body, { childList: true, subtree: true });
+            }
+
+            apply();
+        }
+
+        start();
+
+        return {
+            /* Applies what is stored to the page now, for a caller that drew markup the observer cannot see. */
+            refresh: apply
+        };
+    })();
+
+    // A workbench's result fills the rest of the window from 1024 px (the stylesheet's UX3-KIT section), and what is "the rest"
+    // is a measure only the browser has: the height of everything above the result. This keeps `--ms-workbench-top` on each
+    // result, in px from the top of the document, right as the page above it changes (a header About opening, a status line
+    // wrapping, the window resizing). Nothing here talks to .NET. At most one pass a frame, and the property is written only when
+    // its value changed, so a write that moves the layout cannot start another pass.
+    window.martenStudio.workbench = window.martenStudio.workbench || (function () {
+        const property = "--ms-workbench-top";
+        const observed = new Set();
+
+        let resizeObserver = null;
+        let queued = false;
+
+        function observe(element) {
+            if (element && resizeObserver && !observed.has(element)) {
+                observed.add(element);
+                resizeObserver.observe(element);
+            }
+        }
+
+        function measure() {
+            queued = false;
+
+            const present = new Set();
+            for (const bench of document.querySelectorAll("[data-ms-workbench]")) {
+                const result = bench.querySelector(":scope > .ms-workbench-result");
+                if (!result) {
+                    continue;
+                }
+
+                for (const part of [bench.querySelector(":scope > .ms-workbench-input"), bench.querySelector(":scope > .ms-workbench-bar")]) {
+                    present.add(part);
+                    observe(part);
+                }
+
+                const top = Math.round(result.getBoundingClientRect().top + window.scrollY) + "px";
+                if (result.style.getPropertyValue(property) !== top) {
+                    result.style.setProperty(property, top);
+                }
+            }
+
+            const content = document.querySelector(".ms-content");
+            present.add(content);
+            observe(content);
+
+            for (const element of Array.from(observed)) {
+                if (!present.has(element)) {
+                    observed.delete(element);
+                    if (resizeObserver) {
+                        resizeObserver.unobserve(element);
+                    }
+                }
+            }
+        }
+
+        function schedule() {
+            if (queued) {
+                return;
+            }
+
+            queued = true;
+            if (typeof window.requestAnimationFrame === "function") {
+                window.requestAnimationFrame(measure);
+            }
+            else {
+                window.setTimeout(measure, 0);
+            }
+        }
+
+        function start() {
+            if (typeof window.ResizeObserver === "function") {
+                resizeObserver = new window.ResizeObserver(schedule);
+            }
+
+            if (typeof window.MutationObserver === "function" && document.body) {
+                new window.MutationObserver(function (records) {
+                    for (const record of records) {
+                        for (const node of record.addedNodes) {
+                            if (node.nodeType === 1 && (node.matches("[data-ms-workbench]") || node.querySelector("[data-ms-workbench]"))) {
+                                schedule();
+                                return;
+                            }
+                        }
+                    }
+                }).observe(document.body, { childList: true, subtree: true });
+            }
+
+            window.addEventListener("resize", schedule, { passive: true });
+            schedule();
+        }
+
+        start();
+
+        return {
+            /* Measures every workbench now (on the next frame), for a caller that moved one in a way the observers cannot see. */
+            refresh: schedule
+        };
+    })();
+
     // The database browser's row grid (DB-5): a focused row opens in place on Space, which the circuit
     // hears through the row's own @onkeydown. What it cannot do is stop the browser's own Space - scrolling
     // the page by a screen - because Razor decides `@onkeydown:preventDefault` when the component renders,
