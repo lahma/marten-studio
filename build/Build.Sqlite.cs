@@ -55,17 +55,11 @@ partial class Build
 
         var requested = SqliteVersion?.Trim();
 
-        ResolvedSqliteVersion = requested switch
-        {
-            null or "" => SqliteFloor,
-            _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => SqliteFloor,
-            _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => SqliteLatest,
-            _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException(
+        ResolvedSqliteVersion = TryResolveRequestedVersion(requested, SqliteFloor, SqliteLatest)
+            ?? throw new ArgumentException(
                 $"--sqlite-version '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
                 $"{SqliteLatest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
-                "says exactly which Microsoft.Data.Sqlite.Core it tested."),
-        };
+                "says exactly which Microsoft.Data.Sqlite.Core it tested.");
 
         var which = ResolvedSqliteVersion == SqliteFloor ? "the floor"
             : ResolvedSqliteVersion == SqliteLatest ? "the latest tested"

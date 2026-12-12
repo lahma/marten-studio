@@ -99,17 +99,11 @@ partial class Build
 
         var requested = NpgsqlVersion?.Trim();
 
-        ResolvedNpgsqlVersion = requested switch
-        {
-            null or "" => NpgsqlFloor,
-            _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => NpgsqlFloor,
-            _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => NpgsqlLatest,
-            _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException(
+        ResolvedNpgsqlVersion = TryResolveRequestedVersion(requested, NpgsqlFloor, NpgsqlLatest)
+            ?? throw new ArgumentException(
                 $"--npgsql-version '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
                 $"{NpgsqlLatest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
-                "says exactly which Npgsql it tested."),
-        };
+                "says exactly which Npgsql it tested.");
 
         if (ResolvedNpgsqlVersion == NpgsqlFloor)
         {

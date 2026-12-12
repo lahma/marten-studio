@@ -284,46 +284,100 @@ public class WorkflowGenerationTests
     /// </summary>
     private const string SkipVariable = "SKIP_FLOOR_IDENTICAL";
 
+    /// <summary>The switches marten-latest.yml's <c>Env</c> sets to latest (Sqlite is not one of them).</summary>
+    private static readonly string[] SwitchesInLatestEnv = ["Marten", "Npgsql", "Confluent", "Dekaf"];
+
     private static readonly string[] Shards =
-        ["fast", "marten-health", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
+        ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
 
     /// <summary>
-    /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table: a workflow that kept a
-    /// plain <c>dotnet fallout Test</c> would run all ten projects in one job again, and one that lost a shard would be green with part of the
-    /// suite never run. <c>marten-latest.yml</c> has some of them (the ones a moved version reaches, pinned below), never one the table lacks.
+    /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table, in its order: the table
+    /// (<c>build/Build.Shards.cs</c>, read as text), the list pinned in this test and <c>build.yml</c>'s job ids must be equal. This is the only guard
+    /// against a stale workflow: Fallout regenerates the YAML on a local run and goes on, and on a server build regenerates nothing, so a shard added to
+    /// the table without the regenerated <c>build.yml</c> would run nowhere, because the rest filter already excludes its namespace, and stay green.
+    /// <c>marten-latest.yml</c> has some of them (the ones a moved version reaches, pinned below), never one the table lacks.
     /// </summary>
     [Fact]
-    public void The_floor_workflow_has_every_shard_of_the_table_and_the_latest_workflow_some_of_them()
+    public void The_floor_workflow_has_every_shard_of_the_table_in_its_order_and_the_latest_workflow_some_of_them()
     {
+        var table = ShardNamesOf(File.ReadAllText(Path.Combine(RepositoryRoot.FullPath, "build", "Build.Shards.cs")));
+
+        table.Should().Equal(Shards, "the table moved: pin the new list in this test, which is the reviewed change");
+        JobsOf(ReadWorkflowLines("build.yml")).Select(x => x.Id).Should().Equal(table,
+            "build.yml is generated from the table: run the build and commit the regenerated file");
+
         ShardRunProblem(ReadWorkflowLines("build.yml")).Should().BeNull();
-        ShardsRun(ReadWorkflowLines("build.yml")).Should().BeEquivalentTo(Shards);
+        ShardsRun(ReadWorkflowLines("build.yml")).Should().Equal(table);
 
         ShardRunProblem(ReadWorkflowLines("marten-latest.yml")).Should().BeNull();
-        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeSubsetOf(Shards);
+        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeSubsetOf(table);
+    }
+
+    /// <summary>
+    /// Anti-vacuity for the table parser: it finds the names of the shards (not the projects inside them) in a sample, in order, and finds
+    /// none in text without the initializer.
+    /// </summary>
+    [Fact]
+    public void The_table_parser_finds_the_shard_names_and_only_them()
+    {
+        const string Sample = """
+            partial class Build
+            {
+                internal static readonly TestShard[] TestShards =
+                [
+                    new("fast",
+                    [
+                        new("DataStudio.Tests"),
+                        new("DataStudio.Marten.Tests"),
+                    ]),
+                    new("marten-health", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Health")]),
+                    new("marten-rest", [new("DataStudio.Marten.Integration.Tests")]),
+                ];
+
+                static readonly Regex ShardName = new("^[a-z]");
+            }
+            """;
+
+        ShardNamesOf(Sample).Should().Equal("fast", "marten-health", "marten-rest");
+        ShardNamesOf("partial class Build { }").Should().BeEmpty();
     }
 
     /// <summary>
     /// The shards <c>marten-latest.yml</c> has follow <c>Directory.Packages.props</c>: a shard is a job there exactly when a version
-    /// its test projects see is off its floor. This is a second, independent statement of what each shard's projects reach (the
-    /// build derives it from the project files, <c>build/Build.Switches.cs</c>), pinned here on purpose: a project reference that changes
-    /// it is a reviewed change to this test. The Marten suites reach Marten, the Postgres suites reach Npgsql in its own pass, the Kafka
-    /// integration suite Marten, Confluent and Dekaf, and the fast shard those four through its projects (the shell's tests reference the
-    /// Confluent driver, the Kafka tests both drivers, the Postgres tests the Npgsql pass). The SQLite switch is not in the workflow's Env.
+    /// its test projects see is off its floor, and a workflow whose versions are all at their floors is the floor run, which has every shard. This is
+    /// a second, independent statement of what each shard's projects reach (the build derives it from the project files,
+    /// <c>build/Build.Switches.cs</c>), pinned here on purpose: a project reference that changes it is a reviewed change to this test, and a
+    /// shard this mapping does not name fails the test, so a new shard forces the mapping to say what reaches it. The Marten suites reach Marten,
+    /// the Postgres suites Npgsql in its own pass, the Kafka integration suite Marten, Confluent and Dekaf, and the fast shard those four through its
+    /// projects. The SQLite switch is not in the workflow's Env.
     /// </summary>
     [Fact]
     public void The_latest_workflow_has_a_shard_exactly_when_a_version_it_moves_reaches_it()
     {
         var props = XDocument.Load(Path.Combine(RepositoryRoot.FullPath, "Directory.Packages.props"));
-        bool Moved(string name) =>
-            Property(props, $"DataStudio{name}Floor") != Property(props, $"DataStudio{name}Latest");
+        var table = ShardNamesOf(File.ReadAllText(Path.Combine(RepositoryRoot.FullPath, "build", "Build.Shards.cs")));
+        var moved = SwitchesInLatestEnv
+            .Where(x => Property(props, $"DataStudio{x}Floor") != Property(props, $"DataStudio{x}Latest"))
+            .ToList();
 
-        var expected = new List<string>();
-        AddIf(expected, Moved("Marten"), "marten-health", "marten-rest");
-        AddIf(expected, Moved("Npgsql"), "postgres-query", "postgres-rest");
-        AddIf(expected, Moved("Marten") || Moved("Confluent") || Moved("Dekaf"), "kafka-wire", "kafka-rest");
-        AddIf(expected, Moved("Marten") || Moved("Npgsql") || Moved("Confluent") || Moved("Dekaf"), "fast");
+        var reach = new Dictionary<string, string[]>
+        {
+            ["fast"] = ["Marten", "Npgsql", "Confluent", "Dekaf"],
+            ["marten-health"] = ["Marten"],
+            ["marten-browser"] = ["Marten"],
+            ["marten-rest"] = ["Marten"],
+            ["postgres-query"] = ["Npgsql"],
+            ["postgres-rest"] = ["Npgsql"],
+            ["kafka-wire"] = ["Marten", "Confluent", "Dekaf"],
+            ["kafka-rest"] = ["Marten", "Confluent", "Dekaf"],
+        };
 
-        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeEquivalentTo(expected,
+        reach.Keys.Should().BeEquivalentTo(table,
+            "every shard of the table needs a line here saying which versions reach it, and no line may name a shard the table lacks");
+
+        var expected = moved.Count == 0 ? table : table.Where(x => reach[x].Any(moved.Contains)).ToList();
+
+        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().Equal(expected,
             "marten-latest.yml is generated from Directory.Packages.props (build/ShardedGitHubActionsAttribute.cs): a Latest property " +
             "off its floor adds its jobs at the next build run, and the regenerated file is committed with the bump");
     }
@@ -340,16 +394,27 @@ public class WorkflowGenerationTests
         ReadWorkflow(fileName).Should().NotContain(SkipVariable);
     }
 
+    /// <summary>The names of the shards in the <c>TestShards</c> initializer of <c>build/Build.Shards.cs</c>, in order: its <c>new("name",</c> entries one level in.</summary>
+    private static List<string> ShardNamesOf(string source)
+    {
+        var start = source.IndexOf("TestShards =", StringComparison.Ordinal);
+
+        if (start < 0)
+        {
+            return [];
+        }
+
+        var end = source.IndexOf("\n    ];", start, StringComparison.Ordinal);
+        var initializer = end < 0 ? source[start..] : source[start..end];
+
+        return System.Text.RegularExpressions.Regex.Matches(initializer, @"^ {8}new\(""([a-z][a-z0-9-]*)"",", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(x => x.Groups[1].Value)
+            .ToList();
+    }
+
     private static string Property(XDocument props, string name) =>
         props.Descendants().Single(x => x.Name.LocalName == name).Value.Trim();
 
-    private static void AddIf(List<string> list, bool condition, params string[] shards)
-    {
-        if (condition)
-        {
-            list.AddRange(shards);
-        }
-    }
 
     /// <summary>
     /// Every job's id is the shard its run line names, its artifact is <c>test-results-&lt;that shard&gt;</c> (upload-artifact refuses two

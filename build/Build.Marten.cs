@@ -73,17 +73,11 @@ partial class Build
 
         var requested = MartenVersion?.Trim();
 
-        ResolvedMartenVersion = requested switch
-        {
-            null or "" => MartenFloor,
-            _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => MartenFloor,
-            _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => MartenLatest,
-            _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException(
+        ResolvedMartenVersion = TryResolveRequestedVersion(requested, MartenFloor, MartenLatest)
+            ?? throw new ArgumentException(
                 $"--marten-version '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
                 $"{MartenLatest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
-                "says exactly which Marten it tested."),
-        };
+                "says exactly which Marten it tested.");
 
         var which = ResolvedMartenVersion == MartenFloor ? "the floor"
             : ResolvedMartenVersion == MartenLatest ? "the latest tested"
