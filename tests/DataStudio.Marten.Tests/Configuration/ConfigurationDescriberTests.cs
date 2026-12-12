@@ -90,6 +90,59 @@ public class ConfigurationDescriberTests
     }
 
     /// <summary>
+    /// The four Marten 10 settings the card shows: Marten's defaults (inline side effects on, strict stream identity off, DCB conflict
+    /// by tag value and event type, a failing apply or serialization parked) with the member behind each.
+    /// </summary>
+    [Fact]
+    public void The_cards_show_the_four_Marten_10_settings_at_Marten_defaults()
+    {
+        EventStoreConfiguration events = ConfigurationDescriber.DescribeEvents(Options.Events);
+
+        ConfigurationValue sideEffects = Value(events.Values, "Side effects on inline projections");
+        sideEffects.Value.Should().Be("yes");
+        sideEffects.Member.Should().Be("StoreOptions.Events.EnableSideEffectsOnInlineProjections");
+
+        ConfigurationValue strict = Value(events.Values, "Strict stream identity");
+        strict.Value.Should().Be("no");
+        strict.Member.Should().Be("StoreOptions.Events.EnableStrictStreamIdentityEnforcement");
+
+        ConfigurationValue dcb = Value(events.Values, "DCB conflict scope");
+        dcb.Value.Should().Be("TagValueAndEventType");
+        dcb.Member.Should().Be("StoreOptions.Events.DcbConflictScope");
+
+        ConfigurationValue apply = Value(events.Daemon, "Apply errors");
+        apply.Value.Should().Be("Park");
+        apply.Member.Should().Be("StoreOptions.Projections.Errors.ApplyErrors");
+
+        ConfigurationValue serialization = Value(events.Daemon, "Serialization errors");
+        serialization.Value.Should().Be("Park");
+        serialization.Member.Should().Be("StoreOptions.Projections.Errors.SerializationErrors");
+    }
+
+    [Fact]
+    public void The_cards_show_each_of_the_four_Marten_10_settings_as_the_host_changed_it()
+    {
+        using DocumentStore store = DocumentStore.For(options =>
+        {
+            options.Connection(Unreachable);
+            options.DatabaseSchemaName = Schema;
+            options.Events.EnableSideEffectsOnInlineProjections = false;
+            options.Events.EnableStrictStreamIdentityEnforcement = true;
+            options.Events.DcbConflictScope = global::Marten.Events.DcbConflictScope.TagValue;
+            options.Projections.Errors.ApplyErrors = JasperFx.Events.Daemon.ProjectionErrorAction.Pause;
+            options.Projections.Errors.SerializationErrors = JasperFx.Events.Daemon.ProjectionErrorAction.Pause;
+        });
+
+        EventStoreConfiguration events = ConfigurationDescriber.DescribeEvents(((IReadOnlyStoreOptions)store.Options).Events);
+
+        Value(events.Values, "Side effects on inline projections").Value.Should().Be("no");
+        Value(events.Values, "Strict stream identity").Value.Should().Be("yes");
+        Value(events.Values, "DCB conflict scope").Value.Should().Be("TagValue");
+        Value(events.Daemon, "Apply errors").Value.Should().Be("Pause");
+        Value(events.Daemon, "Serialization errors").Value.Should().Be("Pause");
+    }
+
+    /// <summary>
     /// L8: the high-water progress stall threshold (JasperFx.Events 2.91, Marten 9.51) is a row beside "High water
     /// staleness" - JasperFx's two-minute default here.
     /// </summary>

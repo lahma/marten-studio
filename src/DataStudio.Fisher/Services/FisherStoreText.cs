@@ -343,7 +343,7 @@ internal sealed class FisherStoreText : StoreText
     public override string DeadLetterParkedLink => "Show the parked identities";
 
     /// <inheritdoc />
-    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them.";
+    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them. To replay or discard one, use the application's own command line: projections parked, with --replay or --discard.";
 
     /// <inheritdoc />
     public override string ParkedIdentitiesNotCreated => "This store's file has no fi_parked_identities table yet, so no identity is parked. Fisher creates it with the rest of the event store's tables.";
