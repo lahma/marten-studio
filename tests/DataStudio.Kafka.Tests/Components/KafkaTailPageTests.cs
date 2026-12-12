@@ -563,7 +563,8 @@ public class KafkaTailPageTests
         await SettleAsync(rig, watch);
         int once = LiveTailAsks();
 
-        once.Should().BeGreaterThan(before, "the visitor's Resume asked the gate");
+        // One refused resume asks the LiveTail policy once for the one topic: the plan's own ask, which is refused, so the start never asks.
+        (once - before).Should().Be(1, "the visitor's Resume asked the gate exactly once, and nothing retried it before this was read");
         watch.Value.IsHidden.Should().BeFalse("the click took the tab as shown");
         page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("it did not read on");
