@@ -144,6 +144,14 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
+    public void A_tail_that_has_stopped_wraps_its_bar_and_the_sentence_that_says_why_takes_the_row_with_the_allowance_below_it()
+    {
+        Declarations(".ms-k-workbench .ms-k-tail-bar-stopped").Should().Contain("flex-wrap: wrap");
+        Declarations(".ms-k-workbench .ms-k-tail-bar-stopped > .ms-k-status").Should().Contain("flex: 1 1 16rem");
+        Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex-wrap: nowrap", "the running bar keeps its one line");
+    }
+
+    [Fact]
     public void The_folded_topics_summary_is_never_cut_because_its_last_clause_carries_what_was_not_read_and_the_partial_one_is_stronger()
     {
         Declarations(".ms-k-workbench .ms-k-lanes-summary").Should().Contain("overflow-wrap: anywhere").And.NotContain("text-overflow").And.NotContain("nowrap").And.NotContain("overflow: hidden");

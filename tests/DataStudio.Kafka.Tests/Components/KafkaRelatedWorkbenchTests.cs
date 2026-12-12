@@ -7,7 +7,6 @@ using Bunit;
 using DataStudio.Kafka.Components.Pages;
 using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Scanning;
-using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Scanning;
 using DataStudio.Kafka.Tests.Support;
@@ -65,6 +64,10 @@ public class KafkaRelatedWorkbenchTests
 
     private static Task SearchAsync(IRenderedComponent<KafkaRelatedPage> page) =>
         page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+
+    /// <summary>Presses Stop by its text: a test that stops a run it believes is reading fails loudly when it is not (the first button of the bar would be a new search then).</summary>
+    private static Task StopAsync(IRenderedComponent<KafkaRelatedPage> page) =>
+        page.FindAll(".ms-k-search-actions button").Single(static x => x.TextContent.Trim() == "Stop").ClickAsync(new MouseEventArgs());
 
     private static IElement Zone(IRenderedComponent<KafkaRelatedPage> page, string zone) => page.Find(".ms-workbench-" + zone);
 
@@ -245,7 +248,7 @@ public class KafkaRelatedWorkbenchTests
         finally
         {
             reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
             await click.Bounded();
         }
     }
@@ -513,7 +516,7 @@ public class KafkaRelatedWorkbenchTests
         finally
         {
             reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
             await click.Bounded();
         }
 
@@ -654,7 +657,7 @@ public class KafkaRelatedWorkbenchTests
     [Fact]
     public async Task One_status_element_stands_in_the_bar_before_during_and_after_a_run_and_holds_only_the_sentence_of_the_state()
     {
-        ScriptedReader reader = new();
+        ScriptedReader reader = new() { BlockForever = true };
         int opened = 0;
         bool armed = false;
         await using KafkaSearchRig rig = new(
@@ -671,7 +674,6 @@ public class KafkaRelatedWorkbenchTests
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
         KafkaRunStatus statusBefore = page.FindComponent<KafkaRunStatus>().Instance;
 
-        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders.in", 0, 0, 0)));
         Task click = SearchAsync(page);
 
         try
@@ -685,7 +687,7 @@ public class KafkaRelatedWorkbenchTests
         finally
         {
             reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
             await click.Bounded();
         }
 

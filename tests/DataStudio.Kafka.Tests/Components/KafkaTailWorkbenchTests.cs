@@ -349,6 +349,8 @@ public class KafkaTailWorkbenchTests
         await holder.Bounded();
     }
 
+    private static IElement Bar(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").Children.Single();
+
     private static IElement RunStatus(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
 
     [Fact]
@@ -362,6 +364,7 @@ public class KafkaTailWorkbenchTests
         RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
         Workbench workbench = page.FindComponent<Workbench>().Instance;
+        Bar(page).ClassList.Should().Contain("ms-k-tail-bar").And.NotContain("ms-k-tail-bar-stopped", "before a tail the bar is one line");
 
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
@@ -370,8 +373,10 @@ public class KafkaTailWorkbenchTests
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "a line only a screen reader reads takes no room either");
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
         RunStatus(page).QuerySelector(".ms-k-tail-line, .ms-k-tail-chips, .ms-k-allowance").Should().BeNull("the live line, its chips and the allowance stand beside it");
+        Bar(page).ClassList.Should().NotContain("ms-k-tail-bar-stopped", "while a tail reads the bar is one line that never changes height");
 
         await PauseAsync(page, start);
+        Bar(page).ClassList.Should().Contain("ms-k-tail-bar-stopped", "a paused tail draws the sentence that says why, and its bar wraps so that the sentence takes the row");
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().StartWith("Paused: you paused it.");
         RunStatus(page).ClassList.Should().NotContain("ms-k-status-quiet", "it draws a sentence to see");
@@ -381,12 +386,14 @@ public class KafkaTailWorkbenchTests
         Task resume = ClickAsync(page, "Resume");
         page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("on from where it paused"), Wait);
         RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.ResumedLine, "a tail that reads again after a pause says it resumed, not that it started");
+        Bar(page).ClassList.Should().NotContain("ms-k-tail-bar-stopped", "a tail that reads again is one line again");
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
 
         await ClickAsync(page, "Stop");
         await resume.Bounded();
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().Be("Stopped by you.");
+        Bar(page).ClassList.Should().Contain("ms-k-tail-bar-stopped", "an ended tail draws its sentence too");
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench, "the same workbench across a start, a pause, a resume and an end");
     }
 
