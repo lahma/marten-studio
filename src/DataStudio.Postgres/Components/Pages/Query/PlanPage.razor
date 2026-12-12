@@ -295,7 +295,7 @@
                     <button type="button"
                             class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
                             disabled="@(!mayRunSql)"
-                            title="@ModeTitle(mode)"
+                            title="@(ModeTitle(mode) + " (Ctrl+Enter)")"
                             @onclick="RunClickAsync">
                         @ModeLabel(mode)
                     </button>
@@ -808,6 +808,7 @@
         pair = null;
         planUnavailable = null;
         error = null;
+        pasteError = null;
         errorPosition = -1;
         status = null;
         parameterTypes = [];

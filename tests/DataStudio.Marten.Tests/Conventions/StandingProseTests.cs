@@ -30,7 +30,7 @@ public class StandingProseTests
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
     /// number in the baseline only falls.
     /// </summary>
-    private const int Ceiling = 678;
+    private const int Ceiling = 677;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {

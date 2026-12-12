@@ -105,7 +105,7 @@ src/DataStudio.Postgres/Components/Pages/Query/PlanIcicle.razor: 2
 src/DataStudio.Postgres/Components/Pages/Query/PlanNodeDetail.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanNodeTable.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor: 11
-src/DataStudio.Postgres/Components/Pages/Query/PlanPaste.razor: 2
+src/DataStudio.Postgres/Components/Pages/Query/PlanPaste.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanSettingsPanel.razor: 3
 src/DataStudio.Postgres/Components/Pages/Query/PlanSummaryStrip.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanView.razor: 16
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 678
+total: 677

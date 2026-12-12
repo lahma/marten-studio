@@ -372,7 +372,10 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             double moved = open.GetProperty("planTop").GetDouble() - closed.GetProperty("planTop").GetDouble();
             Record($"plan: the About is {aboutHeight:0.#} px tall and the plan moved down {moved:0.#} px");
             aboutHeight.Should().BeGreaterThan(0);
-            moved.Should().BeInRange(aboutHeight - 1, aboutHeight + 40, "the plan moves down by the About's height (and the page's gap)");
+            // The About is one more child of the page's flex column: the plan moves down by its height and that column's one gap, read from the page.
+            double pageGap = await page.EvaluateAsync<double>("() => parseFloat(getComputedStyle(document.querySelector('.ms-plan-page')).rowGap)");
+            pageGap.Should().BeGreaterThan(0);
+            moved.Should().BeInRange(aboutHeight + pageGap - 2, aboutHeight + pageGap + 2, "the plan moves down by the About's height and the page's one gap");
 
             await page.ReloadAsync();
             await studio.WaitForInteractiveAsync();
@@ -382,13 +385,25 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             JsonElement reopened = await RunPlanAsync(studio);
             reopened.GetProperty("planTop").GetDouble().Should().BeApproximately(open.GetProperty("planTop").GetDouble(), 2, "after the reload the About is still open and the plan stands where it did");
 
-            // The pasted plan survives a switch of tab.
+            // A pasted plan (a small EXPLAIN in the default text format) is drawn, and survives a switch of tab.
             await page.Locator("#ms-plan-tab-paste").ClickAsync();
             await page.Locator("#ms-plan-paste").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
             (await page.Locator("#ms-plan-sql").IsVisibleAsync()).Should().BeFalse();
+            await page.Locator("#ms-plan-paste").FillAsync("Seq Scan on orders  (cost=0.00..1834.00 rows=100000 width=40)\n  Filter: (id > 5)");
+            await page.Locator(".ms-plan-paste-draw").ClickAsync();
+            await page.Locator(".ms-plan-caption", new PageLocatorOptions { HasTextString = "A pasted plan" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            (await page.Locator(".ms-plan-workbench .ms-plan-tree").CountAsync()).Should().Be(1);
+
             await page.Locator("#ms-plan-tab-statement").ClickAsync();
             await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
-            (await page.Locator(".ms-plan-workbench .ms-plan-tree").CountAsync()).Should().Be(1, "the plan stays drawn");
+            (await page.Locator("#ms-plan-paste").IsVisibleAsync()).Should().BeFalse();
+            (await page.Locator(".ms-plan-caption", new PageLocatorOptions { HasTextString = "A pasted plan" }).CountAsync()).Should().Be(1, "the pasted plan stays drawn under the Statement tab");
+            (await page.Locator(".ms-plan-workbench .ms-plan-tree").CountAsync()).Should().Be(1);
+
+            // ... and the paste box still holds what was pasted.
+            await page.Locator("#ms-plan-tab-paste").ClickAsync();
+            await page.Locator("#ms-plan-paste").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.Locator("#ms-plan-paste").InputValueAsync()).Should().StartWith("Seq Scan on orders");
 
             studio.AssertClean("the Plan page as a workbench");
         });
