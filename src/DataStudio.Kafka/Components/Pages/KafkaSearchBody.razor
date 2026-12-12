@@ -1,4 +1,5 @@
 @implements IAsyncDisposable
+@implements IHandleEvent
 @using System.Globalization
 @using DataStudio.Kafka.Core.Clusters
 @using DataStudio.Kafka.Core.Correlation
@@ -26,7 +27,7 @@
    only after it, so prerendering makes no call. Results stream in through the engine's batcher (at most four a second) and are drawn through
    InvokeAsync; leaving the page ends the loop and records the scan exactly once. *@
 
-<div class="ms-page ms-k-search">
+<div class="ms-page ms-k-search ms-k-workbench-page">
     <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
         <a href="@TopicsHref">Topics</a>
         <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
@@ -64,7 +65,7 @@
                 <div class="ms-k-search-form" aria-busy="@(busy ? "true" : "false")">
                     @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (FoldScopeAsync), the visitor reopens it by its summary. *@
                     <details class="ms-k-scope" open @ref="scopeBox">
-                        <summary>@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)</summary>
+                        <summary><span class="ms-k-scope-label">@KafkaSearchText.ScopeLabel</span> <span class="ms-k-scope-line">@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)</span></summary>
                         <div class="ms-k-scope-body">
                             <fieldset class="ms-k-topics" disabled="@busy">
                                 <legend>Topics</legend>
@@ -139,10 +140,6 @@
                                     <p class="ms-k-window-text" aria-live="polite">@windowText</p>
                                 }
 
-                                @if (windowProblem is not null)
-                                {
-                                    <p class="ms-k-note ms-k-note-warning" role="alert">@windowProblem</p>
-                                }
                             </fieldset>
 
                             <label class="ms-k-isolation">
@@ -162,8 +159,14 @@
                         </div>
                     </details>
 
+                    @* A scope field's own validation alert stands outside the fold: it is read while the scope is folded. The window box above sets it as it renders. *@
+                    @if (windowProblem is not null)
+                    {
+                        <p class="ms-k-note ms-k-note-warning" role="alert">@windowProblem</p>
+                    }
+
                     <div class="ms-k-predicate-field">
-                        <label for="ms-k-predicate">Search for</label>
+                        <label for="ms-k-predicate" class="ms-sr-only">Search for</label>
                         <textarea id="ms-k-predicate"
                                   @ref="predicateBox"
                                   class="ms-input ms-k-predicate"
@@ -237,18 +240,24 @@
                                         }
                                     </ul>
                                 }
-                                @if (PlanNotes(shownPlan).Where(static x => !x.Warning).Select(static x => x.Text).ToList() is { Count: > 0 } described)
-                                {
-                                    <ul class="ms-k-plan-described">
-                                        @foreach (string note in described)
-                                        {
-                                            <li>@note</li>
-                                        }
-                                    </ul>
-                                }
                             </details>
                         }
                     </div>
+
+                    @* What the plan about to be run says (a narrowing stays visible: D55 rule 4). Not drawn while the result on screen is this plan's own run: its caveats
+                       say what the run did. A new or refused plan shows its notes here, never in the result zone of the run before it. *@
+                    @if (planned is { Plan.IsValid: true } noted && !ReferenceEquals(shownRun, noted) && PlanNotes(noted) is { Count: > 0 } planNotes)
+                    {
+                        <section class="ms-k-plan-notes" aria-label="Before you search">
+                            <h2 class="ms-section-title">Before you search</h2>
+                            <ul>
+                                @foreach (string note in planNotes)
+                                {
+                                    <li>@note</li>
+                                }
+                            </ul>
+                        </section>
+                    }
                 </div>
             </text>;
 
@@ -311,6 +320,28 @@
                             <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(earlierMatches, result.Matches, CanExport(ran.Input.Cluster))</span>
                         }
                     </span>
+                    @if (progress is not null)
+                    {
+                        @* The numbers the live line showed, frozen: what the sentence above already says is not said twice (KafkaSearchText.StopSays), the time and the rate always are. *@
+                        KafkaStopCounts said = KafkaSearchText.StopSays(result);
+                        <span class="ms-k-live ms-k-facts">
+                            @if (!said.HasFlag(KafkaStopCounts.Records))
+                            {
+                                <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
+                            }
+                            @if (!said.HasFlag(KafkaStopCounts.Bytes))
+                            {
+                                <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
+                            }
+                            @if (!said.HasFlag(KafkaStopCounts.Matches))
+                            {
+                                <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
+                            }
+                            <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
+                            <span>MiB/s <strong>@((progress.BytesPerSecond / 1_048_576d).ToString("0.0", CultureInfo.InvariantCulture))</strong></span>
+                        </span>
+                    }
+                    <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
                 }
                 else
                 {
@@ -369,23 +400,10 @@
                     @ProgressTable(true)
                 }
 
-                @if (planned is { Plan.IsValid: true } noted && PlanNotes(noted).Where(static x => x.Warning).Select(static x => x.Text).ToList() is { Count: > 0 } warnings)
-                {
-                    <section class="ms-k-plan-notes" aria-label="Before you search">
-                        <h2 class="ms-section-title">Before you search</h2>
-                        <ul>
-                            @foreach (string note in warnings)
-                            {
-                                <li>@note</li>
-                            }
-                        </ul>
-                    </section>
-                }
-
                 @if (result is not null && shownRun is not null && KafkaSearchText.Caveats(result) is { Count: > 0 } caveats)
                 {
                     @* Always visible, directly above the matches (D38): a negative is said only of what was read. *@
-                    <section class="ms-k-caveats" aria-label="What this result does not cover">
+                    <section class="ms-k-caveats" aria-label="What this result does not cover" tabindex="0">
                         <h2 class="ms-section-title">What this result does not cover</h2>
                         <ul>
                             @foreach (string caveat in caveats)
@@ -990,6 +1008,37 @@
     /// <summary>Set by an input event whose only effect is the text in the box: the browser already shows it, so the whole page is not rendered again for each keystroke.</summary>
     private bool skipNextRender;
 
+    /// <summary>
+    /// The component's own event dispatch, which is <c>ComponentBase</c>'s with one addition: the flag that skips the render of a keystroke is cleared before
+    /// every event. A flag is consumed by the render of the event that set it; when that render was folded into one already queued, the flag would survive and
+    /// swallow the next event's render - a window preset or a topic that is pressed and shows nothing, in the scope's summary or anywhere else.
+    /// </summary>
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+    {
+        skipNextRender = false;
+
+        Task task = callback.InvokeAsync(arg);
+        bool shouldAwait = task.Status is not (TaskStatus.RanToCompletion or TaskStatus.Canceled);
+
+        StateHasChanged();
+
+        return shouldAwait ? RenderOnCompletionAsync(task) : Task.CompletedTask;
+    }
+
+    private async Task RenderOnCompletionAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch when (task.IsCanceled)
+        {
+            return;
+        }
+
+        StateHasChanged();
+    }
+
     protected override bool ShouldRender()
     {
         if (skipNextRender)
@@ -1439,31 +1488,15 @@
               + $"which counts against your hourly allowance ({(allowance is { } left ? KafkaDisplay.Bytes(left.Left) : "—")} left) and may cost money on a managed cluster.";
 
     /// <summary>
-    /// What the plan says about the window before the search runs, each note with whether it is a warning (it changes how a result reads, so it stays
-    /// visible) or only describes how the search will run (it is listed in "How this search runs"). Once a result is drawn, its "what this result does not
-    /// cover" list carries the same sentences, and a caveat is drawn once: they are left out here then.
+    /// What the plan about to be run says: every note is one line, and none is left out. A result's own caveats say what its run did, so the page draws these
+    /// only while the result on screen is not this plan's.
     /// </summary>
-    private IReadOnlyList<(string Text, bool Warning)> PlanNotes(KafkaSearchPlanned shown)
+    private static IReadOnlyList<string> PlanNotes(KafkaSearchPlanned shown)
     {
-        HashSet<string> drawnBelow = new(result is null ? [] : KafkaSearchText.Caveats(result), StringComparer.Ordinal);
-        HashSet<string> seen = new(StringComparer.Ordinal);
-        List<(string Text, bool Warning)> notes = [];
-
-        foreach (DataStudio.Kafka.Core.Windows.WindowNote note in shown.Plan.Notes)
-        {
-            if (!drawnBelow.Contains(note.Text) && seen.Add(note.Text))
-            {
-                notes.Add((note.Text, !KafkaSearchText.IsInformational(note)));
-            }
-        }
+        IEnumerable<string> notes = shown.Plan.Notes.Select(static x => x.Text);
 
         // What the host's record index did to this plan (AGENTS.md D48), said before the search reads anything.
-        if (shown.Plan.Index is { } index && !drawnBelow.Contains(index.Note) && seen.Add(index.Note))
-        {
-            notes.Add((index.Note, true));
-        }
-
-        return notes;
+        return [.. (shown.Plan.Index is { } index ? notes.Append(index.Note) : notes).Distinct(StringComparer.Ordinal)];
     }
 
     private static string EstimateText(KafkaSearchPlanned shown)

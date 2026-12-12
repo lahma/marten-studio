@@ -1,0 +1,127 @@
+[IgnoreRecordIndex]
+Ignore the host's record index
+
+[NoTopicSelected]
+No topic selected
+
+[ScopeLabel]
+Scope
+
+[SearchWholeWindow]
+Search the whole window
+
+[CanContinue(Completed)]
+false
+
+[CanContinue(MatchLimit)]
+true
+
+[CanContinue(ByteBudget)]
+true
+
+[CanContinue(RecordBudget)]
+true
+
+[CanContinue(OwnerBudget)]
+true
+
+[CanContinue(Deadline)]
+true
+
+[CanContinue(Cancelled)]
+true
+
+[CanContinue(CallerGone)]
+false
+
+[CanContinue(Shutdown)]
+false
+
+[CanContinue(NotAuthorized)]
+false
+
+[CanContinue(Unavailable)]
+false
+
+[CanContinue(Failed)]
+false
+
+[CanContinue(Paused)]
+false
+
+[RecordIndexLine("<name>")]
+Record index: <name>
+
+[RelativeWindow("<label>")]
+last <label>
+
+[ScopeSummary(["<topics> 1", "<topics> 2"], "<window>", false, false)]
+<topics> 1, <topics> 2 · <window> · committed records only
+
+[ScopeSummary(["<topics> 1", "<topics> 2"], "<window>", false, true)]
+<topics> 1, <topics> 2 · <window> · committed records only · record index ignored
+
+[ScopeSummary(["<topics> 1", "<topics> 2"], "<window>", true, false)]
+<topics> 1, <topics> 2 · <window> · including uncommitted records
+
+[ScopeSummary(["<topics> 1", "<topics> 2"], "<window>", true, true)]
+<topics> 1, <topics> 2 · <window> · including uncommitted records · record index ignored
+
+[State(EndOfWindow)]
+read to the window's end
+
+[State(EndOfLog)]
+the log ended first
+
+[State(StoppedAtLso)]
+stopped at the last stable offset
+
+[State(Empty)]
+nothing to read
+
+[State(NotAuthorized)]
+READ refused
+
+[State(OffsetGap)]
+offsets were deleted
+
+[State(Stalled)]
+made no progress
+
+[State(NotReached)]
+not reached
+
+[State(EndOfWindow, 1234)]
+read to the window's end
+
+[State(EndOfLog, 1234)]
+the log ended first
+
+[State(StoppedAtLso, 1234)]
+stopped at the last stable offset
+
+[State(Empty, 1234)]
+nothing to read
+
+[State(NotAuthorized, 1234)]
+READ refused
+
+[State(OffsetGap, 1234)]
+offsets were deleted
+
+[State(Stalled, 1234)]
+made no progress
+
+[State(NotReached, 1234)]
+stopped before its end
+
+[Not snapshotted: parameters that are objects]
+Caveats(KafkaScanResult result, Boolean leaveOutMissingTopics)
+IsMissingTopicNote(WindowNote note)
+SkippedLocalTime(String shown, DateTime local, TimeZoneInfo zone)
+State(PartitionEndState state, Int64 recordsRead, String topic, Int32 partition, KafkaIndexNarrowing narrowing)
+Stop(KafkaScanResult result, KafkaScanLimits limits)
+StopSays(KafkaScanResult result)
+WindowLine(DateTimeOffset from, DateTimeOffset to, TimeZoneInfo preference)
+ZoneLabel(TimeZoneInfo zone, DateTimeOffset at)
+ZoneLabel(TimeZoneInfo zone, DateTimeOffset at, String region)

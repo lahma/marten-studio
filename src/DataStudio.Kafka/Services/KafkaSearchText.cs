@@ -24,6 +24,9 @@ internal static class KafkaSearchText
     /// <param name="name">The index's type name, or <see langword="null" /> when none is registered.</param>
     public static string RecordIndexLine(string? name) => "Record index: " + (name ?? "none");
 
+    /// <summary>The label before the scope's one line.</summary>
+    public const string ScopeLabel = "Scope";
+
     /// <summary>The scope's summary when no topic is selected.</summary>
     public const string NoTopicSelected = "No topic selected";
 
@@ -35,7 +38,7 @@ internal static class KafkaSearchText
     /// The one line a folded scope says: the topics (the first three by name, then "and N more"), the window and the options that are on, joined by
     /// <c> · </c>. The isolation is always said, whichever way it is set, because it changes what a "no match" covers.
     /// </summary>
-    /// <param name="topics">The selected topics, in the order they were chosen.</param>
+    /// <param name="topics">The selected topics; they are listed sorted by name, as the topic list is.</param>
     /// <param name="window">The window as the page words it, or <see langword="null" /> while it is not a valid one.</param>
     /// <param name="includeUncommitted">Whether uncommitted records are included.</param>
     /// <param name="ignoreIndex">Whether the host's record index is ignored.</param>
@@ -51,7 +54,7 @@ internal static class KafkaSearchText
         }
         else
         {
-            string named = string.Join(", ", topics.Take(3));
+            string named = string.Join(", ", topics.Order(StringComparer.Ordinal).Take(3));
             parts.Add(topics.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $"{named} and {topics.Count - 3} more") : named);
         }
 
@@ -69,13 +72,6 @@ internal static class KafkaSearchText
 
         return string.Join(" · ", parts);
     }
-
-    /// <summary>
-    /// Whether a plan note only describes how the search will run, and is therefore listed in "How this search runs" instead of standing open:
-    /// the partitions a key search reads, which that list already names clause by clause. Every other note changes how a result reads and stays visible.
-    /// </summary>
-    /// <param name="note">The note.</param>
-    public static bool IsInformational(WindowNote note) => note is WindowNote.PartitionsPruned;
 
     /// <summary>The stop reasons after which "Continue" reads on from the cursor.</summary>
     public static bool CanContinue(KafkaScanStopReason reason) => reason is
@@ -125,6 +121,28 @@ internal static class KafkaSearchText
             KafkaScanStopReason.Unavailable => "Stopped: the cluster stopped answering.",
             KafkaScanStopReason.Failed => "The search failed. The application's log has the reason.",
             _ => "The search stopped.",
+        };
+    }
+
+    /// <summary>
+    /// What <see cref="Stop" />'s sentence already says of the counts, so that the facts line after a run says only what the sentence does not: the records, the
+    /// bytes and the matches. Kept beside <see cref="Stop" /> and held to it by a test that walks every stop reason.
+    /// </summary>
+    /// <param name="result">The finished scan.</param>
+    public static KafkaStopCounts StopSays(KafkaScanResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return result.StopReason switch
+        {
+            KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } && result.Matches > 0 => KafkaStopCounts.Records | KafkaStopCounts.Bytes | KafkaStopCounts.Matches,
+            KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } => KafkaStopCounts.Records,
+            KafkaScanStopReason.Completed when result.Matches > 0 => KafkaStopCounts.Records | KafkaStopCounts.Bytes | KafkaStopCounts.Matches,
+            KafkaScanStopReason.Completed => KafkaStopCounts.Records,
+            KafkaScanStopReason.MatchLimit => KafkaStopCounts.Matches,
+            KafkaScanStopReason.ByteBudget => KafkaStopCounts.Bytes,
+            KafkaScanStopReason.RecordBudget => KafkaStopCounts.Records,
+            _ => KafkaStopCounts.None,
         };
     }
 
@@ -329,4 +347,21 @@ internal static class KafkaSearchText
     /// <param name="note">The note.</param>
     public static bool IsMissingTopicNote(WindowNote note) =>
         note is WindowNote.ConfigNotReadable { Error: DataStudio.Kafka.Core.Wire.WireError.NotFound };
+}
+
+/// <summary>The counts a stop sentence says: see <see cref="KafkaSearchText.StopSays" />.</summary>
+[Flags]
+internal enum KafkaStopCounts
+{
+    /// <summary>The sentence says none of them.</summary>
+    None = 0,
+
+    /// <summary>The number of records read.</summary>
+    Records = 1,
+
+    /// <summary>The number of bytes read.</summary>
+    Bytes = 2,
+
+    /// <summary>The number of matches.</summary>
+    Matches = 4,
 }
