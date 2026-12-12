@@ -73,7 +73,7 @@ public class ConfirmsHoldToTheirScopeTests
         data.HighWaterMark = 5_000;
 
         IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
         page.WaitForElement(".ms-confirm-dialog");
 
         await MoveScopeAsync(context, page);

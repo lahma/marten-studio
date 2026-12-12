@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 19;
+    private const int NotYetCeiling = 17;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -46,8 +46,6 @@ public class PageAnatomyTests
         "src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor",
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
@@ -93,6 +91,8 @@ public class PageAnatomyTests
         ["src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor"] = ("src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor", "data-ms-main"),
         ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor", "data-ms-main"),
+        ["src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor", "data-ms-main"),
+        ["src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor", "data-ms-main"),
     };
 
     [Fact]

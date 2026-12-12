@@ -88,9 +88,11 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             await page.SetViewportSizeAsync(1280, 900);
             await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
 
-            ILocator rebuild = page.Locator(".ms-projection-rebuild:not([disabled])").First;
-            await rebuild.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await rebuild.ClickAsync();
+            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
+            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
+            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await row.Locator(".ms-menu-button > button").ClickAsync();
+            await row.Locator(".ms-menu-item").ClickAsync();
 
             await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
 

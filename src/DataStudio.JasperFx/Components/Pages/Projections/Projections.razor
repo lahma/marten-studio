@@ -26,16 +26,18 @@
         <DynamicComponent Type="rebuildHealth" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, RebuildCodes, StoreHealthBannerSlot.Silent, null, bannerTick, RebuildFindingsCallback(State.ActiveScope))" />
     }
 
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Projections</h1>
-        <div class="ms-projections-toolbar">
-            @if (view is not null)
-            {
-                <span class="ms-badge ms-projections-freshness" title="@FreshnessTitle">@FreshnessLabel</span>
-            }
-            <button type="button" class="ms-button ms-projections-refresh" @onclick="RefreshAsync">Refresh</button>
-        </div>
-    </div>
+    @* D55: the legend and the explanations are the header's About, word for word; the status line, the table and what changes how to read them are the page. *@
+    <PageHeader Title="Projections" AboutKey="store/projections" About="@AboutFragment()">
+        <Actions>
+            <div class="ms-projections-toolbar">
+                @if (view is not null)
+                {
+                    <span class="ms-badge ms-projections-freshness" title="@FreshnessTitle">@FreshnessLabel</span>
+                }
+                <button type="button" class="ms-button ms-projections-refresh" @onclick="RefreshAsync">Refresh</button>
+            </div>
+        </Actions>
+    </PageHeader>
 
     @if (loading && view is null)
     {
@@ -132,99 +134,10 @@
                           IsPausedByStudio="view.Daemon.IsPausedByStudio"
                           PausedByUser="@view.Daemon.PausedByStudio?.User"
                           PausedAtText="@PausedAtText"
-                          ControlExplanation="@DaemonControlMessages.PauseIsProcessWide">
-            @if (!Capabilities.ReadOnly)
-            {
-                <div class="ms-daemon-actions ms-actions">
-                    @* Hidden rather than disabled for an externally managed store: there is no option a
-                       host could set to make them work here - they belong to the system that runs the
-                       projections - and the card has already said so. The progression corrections stay:
-                       they are writes against the progression table and need no daemon. *@
-                    @if (!ExternallyManaged)
-                    {
-                        <button type="button"
-                                class="ms-button ms-daemon-pause"
-                                disabled="@(!ControlEnabled)"
-                                title="@ControlTitle"
-                                @onclick="() => AskAsync(PendingAction.PauseDaemon)">
-                            Pause daemon
-                        </button>
-                        <button type="button"
-                                class="ms-button ms-daemon-resume"
-                                disabled="@(!ControlEnabled)"
-                                title="@ControlTitle"
-                                @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
-                            Resume daemon
-                        </button>
-                        <button type="button"
-                                class="ms-button ms-daemon-restart-high-water"
-                                disabled="@(!ControlEnabled)"
-                                title="@ControlTitle"
-                                @onclick="RestartHighWaterAsync">
-                            Restart high water
-                        </button>
-                    }
-                    <button type="button"
-                            class="ms-button ms-daemon-advance-high-water"
-                            disabled="@(!CorrectEnabled)"
-                            title="@AdvanceTitle"
-                            @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
-                        Advance high water mark
-                    </button>
-                    <button type="button"
-                            class="ms-button ms-daemon-correct-progression"
-                            disabled="@(!CorrectEnabled)"
-                            title="@CorrectTitle"
-                            @onclick="() => AskAsync(PendingAction.CorrectProgression)">
-                        Correct progression
-                    </button>
-                </div>
-
-                @if (ControlEnabled && AgentControlRefusal is { Length: > 0 })
-                {
-                    @* Why the per-shard Start and Stop buttons below are disabled. On the page rather
-                       than only in hover text, because it names the thing to do about it. *@
-                    <p class="ms-muted ms-daemon-explanation ms-shard-control-hint">@AgentControlRefusal</p>
-                }
-
-                @if (agentRefusal is { Length: > 0 })
-                {
-                    @* A refusal that came back from the service after the button was clicked anyway. A
-                       hint and not an error toast: nothing failed, and nothing was changed. *@
-                    <p class="ms-muted ms-daemon-explanation ms-agent-refusal" role="status">@agentRefusal</p>
-                }
-
-                @if (!ExternallyManaged && !Capabilities.IsEnabled(StudioCapability.ControlDaemon))
-                {
-                    <CapabilityDisabled Capability="@nameof(StudioCapability.ControlDaemon)"
-                                        Action="Pausing and resuming the projection daemon" />
-                }
-
-                @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
-                {
-                    <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
-                                        Action="Advancing the high water mark and correcting progression" />
-                }
-
-                @* One sentence per capability the policy refused this visitor, under the controls it
-                   disabled. Each is its own line because a policy is free to allow a pause and refuse a
-                   rebuild, and a reader has to be able to tell which button the sentence is about. *@
-                <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.ControlDaemon))"
-                              Capability="@nameof(StudioCapability.ControlDaemon)" />
-                <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
-                              Capability="@nameof(StudioCapability.CorrectProgression)" />
-                <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.RebuildProjections))"
-                              Capability="@nameof(StudioCapability.RebuildProjections)" />
-
-                @if (!view.Daemon.IsHostedHere && !view.Daemon.IsExternallyManaged)
-                {
-                    <p class="ms-muted ms-daemon-unavailable">
-                        Start, stop and rebuild are unavailable because no async daemon is hosted in this
-                        process. Progress below is read from the database and is current either way.
-                    </p>
-                }
-            }
-        </DaemonStatusCard>
+                          ControlExplanation="@DaemonControlMessages.PauseIsProcessWide"
+                          DetailsTitle="@Text.DaemonDetails"
+                          Notices="@DaemonNotices()"
+                          Controls="@DaemonControls()" />
 
         @if (operations.Count > 0)
         {
@@ -277,7 +190,7 @@
             }
 
             <TableScroll Label="Projections and shards table">
-                <table class="ms-table ms-projections-table">
+                <table class="ms-table ms-projections-table" data-ms-main>
                     <thead>
                         <tr>
                             <th scope="col">Projection / shard</th>
@@ -311,13 +224,11 @@
                                        service refuses one by name, so it is not offered. *@
                                     @if (!Capabilities.ReadOnly && !ExternallyManaged && !projection.IsSubscription)
                                     {
-                                        <button type="button"
-                                                class="ms-button ms-button-danger ms-btn-sm ms-projection-rebuild"
-                                                disabled="@(!RebuildEnabledFor(projection.Name))"
-                                                title="@RebuildTitleFor(projection.Name)"
-                                                @onclick="() => OpenRebuildAsync(projection.Name)">
-                                            Rebuild
-                                        </button>
+                                        @* D55 rule 5: a rebuild is rare and destructive, so it is an item of the row's menu, which opens the same confirmation (whose confirming button keeps the danger style).
+                                           An item that cannot be used is drawn and says why, never left out. *@
+                                        <MenuButton Text="@Text.MoreActions"
+                                                    Label="@(Text.MoreActions + ": " + projection.Name)"
+                                                    Items="@RowMenu(projection.Name)" />
                                     }
                                 </Actions>
                             </ProjectionRow>
@@ -476,25 +387,6 @@
                 </table>
             </TableScroll>
 
-            <p class="ms-muted ms-projections-footnote">
-                Lag is the high water mark minus the shard's own sequence. Amber above
-                @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
-                @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) - unless
-                @if (Text.HasProjectionThresholdsOption)
-                {
-                    <code>@Text.ProjectionThresholdsOption</code> <text>names the shard's projection, or its progression
-                    row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
-                }
-                else
-                {
-                    <text>its progression row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
-                }
-                The chart, the
-                arrow and the time to catch up come from this page's own samples, kept each time this page or the
-                Overview reads the database; until there are enough of them, the arrow is the health advisor's, from
-                the samples it takes while the Health page or the Overview is open.
-            </p>
-
             @if (view.Thresholds is { } thresholds)
             {
                 <details class="ms-projection-thresholds">
@@ -592,8 +484,6 @@
             <section class="ms-orphaned-progression" aria-labelledby="ms-orphaned-progression-title">
                 <h2 class="ms-section-title" id="ms-orphaned-progression-title">@OrphanWording.Heading</h2>
                 <p class="ms-orphaned-progression-count"><strong>@OrphanWording.Count(view.Orphans.Count)</strong></p>
-                <p class="ms-muted ms-orphaned-progression-note">@Text.OrphanHandOver</p>
-
                 @if (!view.Orphans.NamesShown)
                 {
                     <p class="ms-muted ms-orphaned-progression-withheld" role="status">@view.Orphans.Withheld</p>
@@ -686,11 +576,6 @@
                             <pre class="ms-orphaned-progression-statements ms-orphaned-progression-sql-statements"><code>@string.Join("\n", view.Orphans.RemovalStatements)</code></pre>
                         </details>
                     }
-
-                    @if (view.Orphans.RemovalStatements.Count > 0 || view.Orphans.RemovalCalls.Count > 0)
-                    {
-                        <p class="ms-muted ms-orphaned-progression-sql-note">@Text.OrphanSqlNote</p>
-                    }
                 }
             </section>
         }
@@ -752,6 +637,182 @@
     private StudioLiveUpdates? live;
 
     private ProjectionsView? view;
+
+    /// <summary>
+    /// The daemon card's notices: what changes how to read the page, and so stays visible under the status line whatever the visitor folds (D55) - why a
+    /// control is refused, the capability that is off, the write policy's refusal, and the outcome of the visitor's own action. Nothing for a read-only studio.
+    /// </summary>
+    private RenderFragment? DaemonNotices()
+    {
+        if (Capabilities.ReadOnly)
+        {
+            return null;
+        }
+
+        return @<text>
+        @if (ControlEnabled && AgentControlRefusal is { Length: > 0 })
+        {
+            @* Why the per-shard Start and Stop buttons below are disabled. On the page rather
+               than only in hover text, because it names the thing to do about it. *@
+            <p class="ms-muted ms-daemon-explanation ms-shard-control-hint">@AgentControlRefusal</p>
+        }
+
+        @if (agentRefusal is { Length: > 0 })
+        {
+            @* A refusal that came back from the service after the button was clicked anyway. A
+               hint and not an error toast: nothing failed, and nothing was changed. *@
+            <p class="ms-muted ms-daemon-explanation ms-agent-refusal" role="status">@agentRefusal</p>
+        }
+
+        @if (!ExternallyManaged && !Capabilities.IsEnabled(StudioCapability.ControlDaemon))
+        {
+            <CapabilityDisabled Capability="@nameof(StudioCapability.ControlDaemon)"
+                                Action="Pausing and resuming the projection daemon" />
+        }
+
+        @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
+        {
+            <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
+                                Action="Advancing the high water mark and correcting progression" />
+        }
+
+        @* One sentence per capability the policy refused this visitor, under the controls it
+           disabled. Each is its own line because a policy is free to allow a pause and refuse a
+           rebuild, and a reader has to be able to tell which button the sentence is about. *@
+        <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.ControlDaemon))"
+                      Capability="@nameof(StudioCapability.ControlDaemon)" />
+        <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
+                      Capability="@nameof(StudioCapability.CorrectProgression)" />
+        <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.RebuildProjections))"
+                      Capability="@nameof(StudioCapability.RebuildProjections)" />
+
+        @if (!DaemonHostedHere && !ExternallyManaged)
+        {
+            <p class="ms-muted ms-daemon-unavailable">
+                Start, stop and rebuild are unavailable because no async daemon is hosted in this
+                process. Progress below is read from the database and is current either way.
+            </p>
+        }
+        </text>;
+    }
+
+    /// <summary>The daemon card's controls, in the panel it folds. Nothing for a read-only studio.</summary>
+    private RenderFragment? DaemonControls()
+    {
+        if (Capabilities.ReadOnly)
+        {
+            return null;
+        }
+
+        return @<text>
+        <div class="ms-daemon-actions ms-actions">
+            @* Hidden rather than disabled for an externally managed store: there is no option a
+               host could set to make them work here - they belong to the system that runs the
+               projections - and the card has already said so. The progression corrections stay:
+               they are writes against the progression table and need no daemon. *@
+            @if (!ExternallyManaged)
+            {
+                <button type="button"
+                        class="ms-button ms-daemon-pause"
+                        disabled="@(!ControlEnabled)"
+                        title="@ControlTitle"
+                        @onclick="() => AskAsync(PendingAction.PauseDaemon)">
+                    Pause daemon
+                </button>
+                <button type="button"
+                        class="ms-button ms-daemon-resume"
+                        disabled="@(!ControlEnabled)"
+                        title="@ControlTitle"
+                        @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
+                    Resume daemon
+                </button>
+                <button type="button"
+                        class="ms-button ms-daemon-restart-high-water"
+                        disabled="@(!ControlEnabled)"
+                        title="@ControlTitle"
+                        @onclick="RestartHighWaterAsync">
+                    Restart high water
+                </button>
+            }
+            <button type="button"
+                    class="ms-button ms-daemon-advance-high-water"
+                    disabled="@(!CorrectEnabled)"
+                    title="@AdvanceTitle"
+                    @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
+                Advance high water mark
+            </button>
+            <button type="button"
+                    class="ms-button ms-daemon-correct-progression"
+                    disabled="@(!CorrectEnabled)"
+                    title="@CorrectTitle"
+                    @onclick="() => AskAsync(PendingAction.CorrectProgression)">
+                Correct progression
+            </button>
+        </div>
+        </text>;
+    }
+
+    /// <summary>
+    /// The page's explanations, for the header's About (D55): the legend of the lag colours, and what the orphaned progression section says about its rows. Each is
+    /// the words it said on the page, moved. <see langword="null" /> - no About at all - until there is something to say.
+    /// </summary>
+    private RenderFragment? AboutFragment()
+    {
+        if (view is not { } shown || (shown.Projections.Count == 0 && shown.Orphans.Count == 0))
+        {
+            return null;
+        }
+
+        return @<text>
+            @if (shown.Projections.Count > 0)
+            {
+                <p class="ms-muted ms-projections-footnote">
+                Lag is the high water mark minus the shard's own sequence. Amber above
+                @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
+                @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) - unless
+                @if (Text.HasProjectionThresholdsOption)
+                {
+                    <code>@Text.ProjectionThresholdsOption</code> <text>names the shard's projection, or its progression
+                    row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
+                }
+                else
+                {
+                    <text>its progression row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
+                }
+                The chart, the
+                arrow and the time to catch up come from this page's own samples, kept each time this page or the
+                Overview reads the database; until there are enough of them, the arrow is the health advisor's, from
+                the samples it takes while the Health page or the Overview is open.
+            </p>
+            }
+
+            @if (shown.Orphans.Count > 0)
+            {
+                <p class="ms-about-heading"><strong>@OrphanWording.Heading</strong></p>
+                <p class="ms-muted ms-orphaned-progression-note">@Text.OrphanHandOver</p>
+
+                @if (shown.Orphans.NamesShown && (shown.Orphans.RemovalStatements.Count > 0 || shown.Orphans.RemovalCalls.Count > 0))
+                {
+                    <p class="ms-muted ms-orphaned-progression-sql-note">@Text.OrphanSqlNote</p>
+                }
+            }
+        </text>;
+    }
+
+    /// <summary>
+    /// A projection row's menu of rare actions (D55 rule 5): Rebuild, and why it cannot be used when it cannot - the capability's option, the write policy's
+    /// refusal, no daemon here, or a rebuild already running. <see cref="MenuButton" /> has no disabled state, so a refused item is drawn with its reason and does
+    /// nothing when chosen; the service refuses it independently either way.
+    /// </summary>
+    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> RowMenu(string projectionName)
+    {
+        string reason = RebuildTitleFor(projectionName);
+
+        return
+        [
+            ("Rebuild", reason.Length > 0 ? reason : null, () => RebuildEnabledFor(projectionName) ? OpenRebuildAsync(projectionName) : Task.CompletedTask),
+        ];
+    }
 
     /// <summary>The identities the scope's projections parked, counted per projection and shard; a value of its own, so a failed or unsupported read never hides the projections.</summary>
     private ParkedCounts? parked;

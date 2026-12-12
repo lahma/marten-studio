@@ -165,7 +165,7 @@ public class ProjectionsPageReachAndBannerTests
         await context.State.SetScopeAsync("default", "localhost.marten", "acme", Token);
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement note = page.WaitForElement(".ms-confirm-dialog .ms-rebuild-tenant-note");
         note.TextContent.Should().Contain("acme").And.Contain("is not limited to it")
@@ -181,7 +181,7 @@ public class ProjectionsPageReachAndBannerTests
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         page.WaitForElement(".ms-confirm-dialog");
         page.FindAll(".ms-rebuild-tenant-note").Should().BeEmpty();

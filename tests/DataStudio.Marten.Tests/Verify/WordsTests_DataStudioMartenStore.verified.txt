@@ -52,6 +52,9 @@ jsonb containment, the one filter a GIN index serves
 [CrossTenantEstimateNote]
 No estimate in this scope: pg_class.reltuples counts every tenant's tags, and this event store is conjoined-tenanted.
 
+[DaemonDetails]
+Daemon details
+
 [DaemonModeTitle]
 MartenOptions cannot change this: it is the host's AddAsyncDaemon setting
 

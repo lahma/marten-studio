@@ -154,7 +154,7 @@ public class Marten952WordingTests
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement dialog = page.WaitForElement(".ms-confirm-dialog");
 
@@ -172,7 +172,7 @@ public class Marten952WordingTests
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement dialog = page.WaitForElement(".ms-confirm-dialog");
 

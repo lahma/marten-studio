@@ -50,13 +50,13 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
                 """
                 () => {
                     const region = document.querySelector('.ms-projections-table').closest('.ms-table-scroll').getBoundingClientRect();
-                    return [...document.querySelectorAll('.ms-projections-table .ms-table-cell-actions button')]
+                    return [...document.querySelectorAll('.ms-projections-table .ms-table-cell-actions button:not([role="menuitem"])')]
                         .filter(b => { const r = b.getBoundingClientRect(); return r.right > region.right + 1 || r.left < region.left - 1; })
                         .map(b => b.textContent.trim());
                 }
                 """);
 
-            buttonsOutside.Should().BeEmpty("Rebuild, Start and Stop are in view");
+            buttonsOutside.Should().BeEmpty("More actions (the row's menu, whose items are in a popover that is closed), Start and Stop are in view");
             report.Fits.Should().BeTrue("the region has nothing to scroll to: " + report.Describe());
 
             // Slack, not just a fit (1.2-FINAL-FIX-4): the table fitted with zero to spare on Windows and ran 12 px over on ubuntu's fonts.
@@ -79,9 +79,11 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await page.SetViewportSizeAsync(1280, 900);
             await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
 
-            ILocator rebuild = page.Locator(".ms-projection-rebuild:not([disabled])").First;
-            await rebuild.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await rebuild.ClickAsync();
+            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
+            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
+            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await row.Locator(".ms-menu-button > button").ClickAsync();
+            await row.Locator(".ms-menu-item").ClickAsync();
 
             await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
 
@@ -127,9 +129,11 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
 
-            ILocator rebuild = page.Locator(".ms-projection-rebuild:not([disabled])").First;
-            await rebuild.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await rebuild.ClickAsync();
+            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
+            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
+            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await row.Locator(".ms-menu-button > button").ClickAsync();
+            await row.Locator(".ms-menu-item").ClickAsync();
 
             await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();

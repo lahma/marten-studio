@@ -6,8 +6,10 @@
    the store's AsyncMode is ExternallyManaged, so another system - Wolverine's managed distribution,
    typically - runs these projections, and starting, stopping and rebuilding are that system's. *@
 
-<section class="ms-daemon-card ms-daemon-@StateClass" aria-label="Async daemon">
-    <header class="ms-daemon-card-header">
+<section class="ms-daemon-card ms-daemon-line ms-daemon-@StateClass" aria-label="Async daemon">
+    @* D55: one status line. The state, the mode and the facts the card shows are the line; the notices that change how to read the page
+       stay visible under it, and everything else - the topology, the explanations and the controls - folds into one panel the browser remembers. *@
+    <div class="ms-daemon-status">
         <span class="ms-state-indicator">
             <span class="ms-state-dot ms-state-@StateClass" aria-hidden="true"></span>
             <span class="ms-state-label ms-daemon-headline">@Headline</span>
@@ -15,41 +17,16 @@
         <span class="ms-badge ms-daemon-mode" title="@ModeTitle">
             Mode: @Mode
         </span>
-    </header>
-
-    <div class="ms-kv ms-daemon-facts">
-        <div class="ms-kv-row">
-            <span class="ms-kv-key">Hosting</span>
-            <span class="ms-kv-value ms-daemon-hosting">@HostingText</span>
-        </div>
-        @if (Topology is { Length: > 0 })
-        {
-            @* M7: which agents this node runs, and under what mode - what decides whether a Start, a Stop or a Rewind
-               here does anything. *@
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">This node</span>
-                <span class="ms-kv-value ms-daemon-topology">@Topology</span>
-            </div>
-        }
-        @if (IsHostedHere)
-        {
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">Agents</span>
-                <span class="ms-kv-value ms-mono">@AgentCount</span>
-            </div>
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">Paused shards</span>
-                <span class="ms-kv-value">@(HasAnyPaused ? "yes" : "none")</span>
-            </div>
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">High water polled</span>
-                <span class="ms-kv-value">@(string.IsNullOrWhiteSpace(HighWaterAge) ? "unknown" : HighWaterAge)</span>
-            </div>
-        }
-        <div class="ms-kv-row">
-            <span class="ms-kv-key">High water mark</span>
-            <span class="ms-kv-value ms-mono">@HighWaterMark.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
-        </div>
+        <FactLine Label="Async daemon facts">
+            <Fact LabelFirst="true" Label="Hosting" Value="@HostingText" />
+            @if (IsHostedHere)
+            {
+                <Fact LabelFirst="true" Label="Agents" Value="@AgentCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" />
+                <Fact LabelFirst="true" Label="Paused shards" Value="@(HasAnyPaused ? "yes" : "none")" />
+                <Fact LabelFirst="true" Label="High water polled" Value="@(string.IsNullOrWhiteSpace(HighWaterAge) ? "unknown" : HighWaterAge)" />
+            }
+            <Fact LabelFirst="true" Label="High water mark" Value="@HighWaterMark.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" />
+        </FactLine>
     </div>
 
     @if (IsPausedByStudio)
@@ -74,20 +51,42 @@
                 </span>
             </p>
         }
-        else
-        {
-            <p class="ms-muted ms-daemon-explanation ms-daemon-pause-effect">@ControlExplanation</p>
-        }
     }
 
-    @if (!IsHostedHere)
-    {
-        <p class="ms-muted ms-daemon-explanation">@Explanation</p>
-    }
+    @Notices
 
-    @if (ChildContent is not null)
+    @if (HasDetails)
     {
-        <div class="ms-daemon-card-content">@ChildContent</div>
+        <div class="ms-daemon-folded">
+        <Collapsible Title="@DetailsTitle" RememberKey="projections/daemon">
+            @if (Topology is { Length: > 0 })
+            {
+                @* M7: which agents this node runs, and under what mode - what decides whether a Start, a Stop or a Rewind
+                   here does anything. *@
+                <div class="ms-kv ms-daemon-topology-facts">
+                    <div class="ms-kv-row">
+                        <span class="ms-kv-key">This node</span>
+                        <span class="ms-kv-value ms-daemon-topology">@Topology</span>
+                    </div>
+                </div>
+            }
+
+            @if (IsPausedByStudio && !PauseNoLongerInEffect)
+            {
+                <p class="ms-muted ms-daemon-explanation ms-daemon-pause-effect">@ControlExplanation</p>
+            }
+
+            @if (!IsHostedHere)
+            {
+                <p class="ms-muted ms-daemon-explanation">@Explanation</p>
+            }
+
+            @if (Controls is not null)
+            {
+                <div class="ms-daemon-card-content">@Controls</div>
+            }
+        </Collapsible>
+        </div>
     }
 </section>
 
@@ -165,9 +164,17 @@
     [Parameter]
     public string ControlExplanation { get; set; } = string.Empty;
 
-    /// <summary>The controls the page puts inside the card, so the card owns no gating of its own.</summary>
+    /// <summary>The title of the folded panel the controls and explanations are in, in the module's words.</summary>
     [Parameter]
-    public RenderFragment? ChildContent { get; set; }
+    public string DetailsTitle { get; set; } = string.Empty;
+
+    /// <summary>The notices that change how to read the page, which stay visible under the status line (a refused control, a capability that is off, the outcome of an action).</summary>
+    [Parameter]
+    public RenderFragment? Notices { get; set; }
+
+    /// <summary>The controls the page puts inside the folded panel, so the card owns no gating of its own.</summary>
+    [Parameter]
+    public RenderFragment? Controls { get; set; }
 
     /// <summary>
     /// Whether the studio's recorded pause and the daemon's own answer disagree.
@@ -179,6 +186,9 @@
     /// coordinator outside this studio, and the card must say that rather than keep claiming a pause
     /// which no longer stops anything.
     /// </remarks>
+    /// <summary>Whether the folded panel has anything to hold: a card with nothing in it draws no panel.</summary>
+    private bool HasDetails => Topology is { Length: > 0 } || (IsPausedByStudio && !PauseNoLongerInEffect) || !IsHostedHere || Controls is not null;
+
     private bool PauseNoLongerInEffect => IsHostedHere && IsPausedByStudio && IsRunning;
 
     private string HostingText => IsHostedHere

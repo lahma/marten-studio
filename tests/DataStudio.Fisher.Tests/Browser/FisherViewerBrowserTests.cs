@@ -35,7 +35,9 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await ShowsAsync(Content(studio), "Your account may not control the daemon here.");
             await ShowsAsync(Content(studio), "Your account may not rebuild projections here.");
             await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Pause daemon" }));
-            await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Rebuild" }));
+
+            // Rebuild is an item of the row's menu, which has no disabled state: it is drawn with the refusal as its reason (UX3-PROJECTIONS).
+            await ShowsAsync(studio.Page.Locator(".ms-projection-row .ms-menu-item-detail").First, "Your account may not rebuild projections here.");
 
             await OpenAsync(studio, "events/streams/s?id=00000033-0001-0001-0000-000000000001");
             await ShowsAsync(studio.Page.Locator("#ms-stream-more-item-0 .ms-menu-item-detail"), "Your account may not archive streams here.");

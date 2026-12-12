@@ -127,7 +127,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
 
         IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement row = page.WaitForElement(ConfirmDialog + " .ms-rebuild-event-types");
         row.TextContent.Should().Contain("Event types read").And.Contain("order_placed (and Marten's own archived)");
@@ -146,7 +146,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
 
         IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         page.WaitForElement(ConfirmDialog + " .ms-rebuild-event-types").TextContent.Should().Contain("every event type (it declares none)");
     }
@@ -164,7 +164,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
 
         IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement dialog = page.WaitForElement(ConfirmDialog);
         dialog.QuerySelector(".ms-rebuild-event-types").Should().BeNull();

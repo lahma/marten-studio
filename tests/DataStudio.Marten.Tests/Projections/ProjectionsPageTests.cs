@@ -69,7 +69,9 @@ public class ProjectionsPageTests
 
         // And every control that needs a daemon is disabled rather than missing.
         page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeTrue();
-        page.Find(".ms-projection-rebuild").HasAttribute("disabled").Should().BeTrue();
+
+        // The row's menu draws Rebuild with the reason (MenuButton has no disabled state: the item does nothing when chosen).
+        page.Find(".ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("No async daemon is hosted");
     }
 
     /// <summary>
@@ -200,7 +202,7 @@ public class ProjectionsPageTests
 
         page.FindAll(".ms-daemon-pause").Should().BeEmpty();
         page.FindAll(".ms-daemon-resume").Should().BeEmpty();
-        page.FindAll(".ms-projection-rebuild").Should().BeEmpty();
+        page.FindAll(".ms-menu-item").Should().BeEmpty();
         page.FindAll(".ms-shard-start").Should().BeEmpty();
     }
 
@@ -394,7 +396,7 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement dialog = page.WaitForElement(ConfirmDialog);
         dialog.TextContent.Should().Contain("4,321");
@@ -433,7 +435,7 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         page.WaitForElement(".ms-rebuild-timeout").TextContent.Should().Contain("2 h");
 
@@ -455,7 +457,7 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         page.WaitForAssertion(() => page.FindAll(ConfirmDialog).Should().ContainSingle());
         page.FindAll(".ms-confirm-input").Should().ContainSingle();
@@ -472,7 +474,7 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
         page.WaitForElement(ConfirmDialog);
 
         page.Find(CancelButton).Click();
@@ -502,12 +504,10 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        IElement daily = page.Find("[data-projection='DailySales'] .ms-projection-rebuild");
-        daily.HasAttribute("disabled").Should().BeTrue();
-        daily.GetAttribute("title").Should().Contain("already running");
+        page.Find("[data-projection='DailySales'] .ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("already running");
 
-        page.Find("[data-projection='ShipmentTracker'] .ms-projection-rebuild")
-            .HasAttribute("disabled").Should().BeFalse("only the projection being rebuilt is held back");
+        page.FindAll("[data-projection='ShipmentTracker'] .ms-menu-item .ms-menu-item-detail")
+            .Should().BeEmpty("only the projection being rebuilt is held back");
     }
 
     /// <summary>
@@ -524,7 +524,7 @@ public class ProjectionsPageTests
 
         var page = context.Render<Page>();
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
         page.WaitForElement(ConfirmDialog);
 
         page.Find(".ms-confirm-input").Input("DailySales");
@@ -594,7 +594,11 @@ public class ProjectionsPageTests
         var section = page.Find(".ms-orphaned-progression");
         section.QuerySelector("h2")!.TextContent.Should().Be("Orphaned progression rows");
         section.QuerySelector(".ms-orphaned-progression-count")!.TextContent.Should().Be("1 orphaned progression row");
-        section.QuerySelector(".ms-orphaned-progression-note")!.TextContent.Should().Be(MartenStoreText.Instance.OrphanHandOver);
+
+        // D55: what the section says about its rows is the page's About, word for word, under the section's own heading.
+        page.Find(".ms-about .ms-about-heading").TextContent.Should().Be("Orphaned progression rows");
+        page.Find(".ms-about .ms-orphaned-progression-note").TextContent.Should().Be(MartenStoreText.Instance.OrphanHandOver);
+        section.QuerySelectorAll(".ms-orphaned-progression-note").Should().BeEmpty("it moved to the About");
 
         var row = page.Find("[data-orphaned-row='RetiredProjection:All']");
         row.TextContent.Should().Contain("17");

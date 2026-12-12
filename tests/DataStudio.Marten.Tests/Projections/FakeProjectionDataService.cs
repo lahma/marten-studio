@@ -145,6 +145,19 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
         return this;
     }
 
+    /// <summary>Adds one subscription (<c>Events.Subscribe(...)</c>): an async shard with no projection behind it, so there is nothing to rebuild.</summary>
+    public FakeProjectionDataService WithSubscription(string name, long sequence = 1_000)
+    {
+        string shardName = name + ":All";
+
+        projections.Add(new ProjectionInfo(name, ProjectionLifecycle.Async, "Subscription", 1, name + "Subscription", [shardName]) { IsSubscription = true });
+        progress.Add(new ShardProgress(
+            shardName, name, sequence, HighWaterMark, "Running", null, null,
+            DateTimeOffset.UnixEpoch, null, null, true, false));
+
+        return this;
+    }
+
     /// <summary>
     /// Adds a projection that runs a shard for each tenant (a store that numbers its events per tenant): the progression rows are <c>Name:All:tenant</c>.
     /// </summary>

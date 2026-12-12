@@ -62,9 +62,9 @@ public class ProjectionsWritePolicyTests
             control.GetAttribute("title").Should().Contain("may not correct projection progress here");
         }
 
-        IElement rebuild = page.Find(".ms-projection-rebuild");
-        rebuild.HasAttribute("disabled").Should().BeTrue();
-        rebuild.GetAttribute("title").Should().Contain("may not rebuild projections here");
+        // MenuButton has no disabled state: the refused item is drawn, says why in its second line, and does nothing when chosen.
+        IElement rebuild = page.Find(".ms-menu-item");
+        rebuild.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("may not rebuild projections here");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class ProjectionsWritePolicyTests
 
         page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeFalse();
         page.Find(".ms-daemon-correct-progression").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-projection-rebuild").HasAttribute("disabled").Should().BeTrue();
+        page.Find(".ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("may not rebuild projections here");
 
         page.TextOfAll(".ms-write-refusal")
             .Should().Equal(WritePolicyRefusal.For(StudioCapability.RebuildProjections));
@@ -114,10 +114,12 @@ public class ProjectionsWritePolicyTests
 
         var page = context.Render<Page>();
 
-        foreach (string selector in DaemonControls.Concat(CorrectionControls).Append(".ms-projection-rebuild"))
+        foreach (string selector in DaemonControls.Concat(CorrectionControls))
         {
             page.Find(selector).HasAttribute("disabled").Should().BeFalse($"'{selector}' should be offered");
         }
+
+        page.FindAll(".ms-menu-item .ms-menu-item-detail").Should().BeEmpty("Rebuild is offered with no reason to give");
 
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
