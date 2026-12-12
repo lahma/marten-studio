@@ -51,7 +51,7 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Runs.Should().ContainSingle().Which.Request.Should().Be(
             new SqlConsoleRequest("select * from t order by id offset 150000 limit 10") { Explain = SqlExplain.Plan });
 
-        panel.Find(".ms-query-tab-active").TextContent.Trim().Should().Be(QueryStats.PlanTab, "a plan is what Explain answers");
+        panel.Find(".ms-query-tab-active").TextContent.Trim().Should().Be(QueryResultTabs.PlanTab, "a plan is what Explain answers");
         panel.FindAll(".ms-query-grid, .ms-query-export-menu").Should().BeEmpty("the plan replaces the grid's one capped cell of it, and there are no rows to export");
         panel.FindAll(".ms-plan-insight-code").Select(static x => x.TextContent).Should().Equal("P06");
         panel.Find(".ms-query-status-text").TextContent.Trim().Should().StartWith("Planned in 3 ms").And.EndWith("nothing ran.");

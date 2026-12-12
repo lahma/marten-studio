@@ -16,74 +16,12 @@
       The listener carries the textarea's live value with it, because `change` has not fired yet when the
       chord arrives.
 
-    Two shapes. With Toolbar (the default) it draws its own buttons above the box and its own status region under it, which
-    the Plan page and the LINQ panel still use. With Toolbar="false" (UX3-QUERY, D55) it draws the box and nothing else:
-    the host's workbench bar holds the buttons, which call RunClickAsync, ExplainClickAsync and the others below (each takes
-    the live text first, exactly as this component's own buttons do), and DescribedBy names the bar's status text.
+    One shape (D55): the box and nothing else. The host's workbench bar holds the buttons, which call RunClickAsync, ExplainClickAsync and
+    the others below (each takes the live text first), the host draws the error (a QueryErrorAlert in its result zone, given the id
+    ErrorId names), and DescribedBy names the bar's status text.
 *@
 
 <div class="ms-query-editor">
-    @if (Toolbar)
-    {
-        <div class="ms-query-editor-toolbar">
-            @if (Running)
-            {
-                <button type="button" class="ms-btn ms-btn-sm ms-btn-danger" @onclick="CancelAsync">Cancel</button>
-                <span class="ms-query-running" role="status" aria-live="polite">
-                    Running… @ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) ms
-                </span>
-            }
-            else
-            {
-                <button type="button"
-                        class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
-                        disabled="@Disabled"
-                        title="@RunTitle"
-                        @onclick="RunClickAsync">
-                    @RunLabel
-                </button>
-                @if (OnExplain.HasDelegate)
-                {
-                    <button type="button"
-                            class="ms-btn ms-btn-sm ms-query-explain"
-                            disabled="@Disabled"
-                            title="@ExplainTitle"
-                            @onclick="ExplainClickAsync">
-                        Explain
-                    </button>
-                }
-                @if (OnExplainAnalyze.HasDelegate)
-                {
-                    <button type="button"
-                            class="ms-btn ms-btn-sm ms-query-explain-analyze"
-                            disabled="@Disabled"
-                            title="Runs the statement under EXPLAIN (ANALYZE, BUFFERS), inside the console's read-only transaction and statement timeout, and draws what it did."
-                            @onclick="ExplainAnalyzeClickAsync">
-                        Explain analyze
-                    </button>
-                }
-                @if (ShowSave)
-                {
-                    <button type="button" class="ms-btn ms-btn-sm" disabled="@Disabled" @onclick="SaveClickAsync">Save…</button>
-                }
-            }
-
-            <span class="ms-query-editor-hint">
-                @if (ShowSave)
-                {
-                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> runs,</text>
-                    <kbd class="ms-query-kbd">Esc</kbd><text> cancels,</text>
-                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">S</kbd><text> saves.</text>
-                }
-                else
-                {
-                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> plans,</text>
-                    <kbd class="ms-query-kbd">Esc</kbd><text> cancels.</text>
-                }
-            </span>
-        </div>
-    }
-
     <textarea @ref="textArea"
               id="@EditorId"
               class="ms-query-editor-input ms-input ms-input-mono"
@@ -99,43 +37,20 @@
               @bind:event="onchange"
               @bind:set="CommitAsync"
               @oninput="InputHandler"></textarea>
-
-    @if (Toolbar)
-    {
-        <div id="@statusId" class="ms-query-editor-status" role="status" aria-live="polite">
-            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
-            {
-                <QueryErrorAlert Message="@ErrorMessage" Text="@Value" Position="ErrorPosition" />
-            }
-            else if (!string.IsNullOrWhiteSpace(Status))
-            {
-                <span class="ms-query-editor-ok">@Status</span>
-            }
-        </div>
-    }
 </div>
 
 @code {
-    private readonly string statusId = "ms-query-status-" + Guid.NewGuid().ToString("N")[..8];
-
     private ElementReference textArea;
     private DotNetObjectReference<QueryEditor>? selfReference;
     private bool registered;
 
-    /// <summary>
-    /// Whether the editor draws its own button row and status region. <see langword="false" />: the box alone, for a host whose bar holds the
-    /// buttons (they call the <c>…ClickAsync</c> methods) and whose status text <see cref="DescribedBy" /> names.
-    /// </summary>
-    [Parameter]
-    public bool Toolbar { get; set; } = true;
-
-    /// <summary>The id of the element that describes the box when <see cref="Toolbar" /> is <see langword="false" />: the host's status text.</summary>
+    /// <summary>The id of the element that describes the box: the host's status text.</summary>
     [Parameter]
     public string? DescribedBy { get; set; }
 
     /// <summary>
-    /// The element id of the host's error alert (a <c>QueryErrorAlert</c> given the same id) when <see cref="Toolbar" /> is <see langword="false" />:
-    /// the box's <c>aria-describedby</c> names it, after <see cref="DescribedBy" />, while there is an <see cref="ErrorMessage" /> to draw.
+    /// The element id of the host's error alert (a <c>QueryErrorAlert</c> given the same id): the box's <c>aria-describedby</c> names it,
+    /// after <see cref="DescribedBy" />, while there is an <see cref="ErrorMessage" /> to draw.
     /// </summary>
     [Parameter]
     public string? ErrorId { get; set; }
@@ -169,24 +84,22 @@
     public EventCallback<string> OnSave { get; set; }
 
     /// <summary>
-    /// Raised with the text when Explain is clicked - the SQL console's plan of a statement (X1). The button is drawn only
-    /// when somebody listens.
+    /// Raised with the text when <see cref="ExplainClickAsync" /> is called - the SQL console's plan of a statement (X1).
     /// </summary>
     [Parameter]
     public EventCallback<string> OnExplain { get; set; }
 
     /// <summary>
-    /// Raised with the text when Explain analyze is clicked - the SQL console's measured plan, which runs the statement (K1).
-    /// The button is drawn only when somebody listens.
+    /// Raised with the text when <see cref="ExplainAnalyzeClickAsync" /> is called - the SQL console's measured plan, which runs the statement (K1).
     /// </summary>
     [Parameter]
     public EventCallback<string> OnExplainAnalyze { get; set; }
 
-    /// <summary>Whether a query is in flight, which swaps Run for Cancel.</summary>
+    /// <summary>Whether a query is in flight: Ctrl+Enter then runs nothing.</summary>
     [Parameter]
     public bool Running { get; set; }
 
-    /// <summary>How long the running query has been going.</summary>
+    /// <summary>How long the running query has been going. Not read by the editor (the host's bar says it); kept because every host sets it.</summary>
     [Parameter]
     public long ElapsedMilliseconds { get; set; }
 
@@ -194,19 +107,7 @@
     [Parameter]
     public bool Disabled { get; set; }
 
-    /// <summary>The primary button's text: <c>Run</c> for the console, the mode's name for the Plan page (X3).</summary>
-    [Parameter]
-    public string RunLabel { get; set; } = "Run";
-
-    /// <summary>The primary button's tooltip, or <see langword="null" /> for none.</summary>
-    [Parameter]
-    public string? RunTitle { get; set; }
-
-    /// <summary>The Explain button's tooltip: what the engine plans the statement with, in the module's words (<c>DatabaseText.ExplainTitle</c>).</summary>
-    [Parameter]
-    public string ExplainTitle { get; set; } = "Plans the statement and draws the plan. Nothing runs.";
-
-    /// <summary>Whether Save and its Ctrl+S chord are offered: the console's saved queries are, the Plan page has none (X3).</summary>
+    /// <summary>Not read by the editor (the host's bar draws Save, and Ctrl+S raises <see cref="OnSave" />); kept because the Plan page sets it.</summary>
     [Parameter]
     public bool ShowSave { get; set; } = true;
 
@@ -241,14 +142,9 @@
     [Parameter]
     public int ErrorPosition { get; set; } = -1;
 
-    /// <summary>A one-line note under the editor when there is no error.</summary>
-    [Parameter]
-    public string? Status { get; set; }
-
     // The status text the host named, and the error's own alert while the host draws one: the box is described by both.
-    private string? DescribedById => Toolbar
-        ? statusId
-        : !string.IsNullOrWhiteSpace(ErrorMessage) && !string.IsNullOrWhiteSpace(ErrorId)
+    private string? DescribedById =>
+        !string.IsNullOrWhiteSpace(ErrorMessage) && !string.IsNullOrWhiteSpace(ErrorId)
             ? string.IsNullOrWhiteSpace(DescribedBy) ? ErrorId : DescribedBy + " " + ErrorId
             : DescribedBy;
 
@@ -269,8 +165,8 @@
         catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
         {
             // Prerendering, a circuit that closed between the render and this call, or a helper script that
-            // does not carry the query helpers yet. The buttons still work; only the keyboard chords are
-            // missing, and the hint above them is the only thing that was promising more.
+            // does not carry the query helpers yet. The host's buttons still work; only the keyboard chords are
+            // missing.
         }
     }
 

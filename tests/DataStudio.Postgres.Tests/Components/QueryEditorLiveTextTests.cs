@@ -1,7 +1,6 @@
 using Bunit;
 
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Postgres.Tests.Components;
@@ -28,7 +27,7 @@ public class QueryEditorLiveTextTests
         List<string> ran = [];
         IRenderedComponent<QueryEditor> editor = Render(context, ran);
 
-        await editor.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
+        await editor.InvokeAsync(() => editor.Instance.RunClickAsync());
 
         ran.Should().Equal("select 11");
     }
@@ -41,7 +40,7 @@ public class QueryEditorLiveTextTests
         List<string> ran = [];
         IRenderedComponent<QueryEditor> editor = Render(context, ran);
 
-        Task click = editor.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
+        Task click = editor.InvokeAsync(() => editor.Instance.RunClickAsync());
         reading.Invocations.Should().ContainSingle("the click is waiting for the box's text");
 
         await editor.Instance.DisposeAsync();
@@ -58,7 +57,7 @@ public class QueryEditorLiveTextTests
         List<string> ran = [];
         IRenderedComponent<QueryEditor> editor = Render(context, ran);
 
-        await editor.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
+        await editor.InvokeAsync(() => editor.Instance.RunClickAsync());
 
         ran.Should().Equal(["select 22"], "an unanswered read leaves what a change event delivered");
     }

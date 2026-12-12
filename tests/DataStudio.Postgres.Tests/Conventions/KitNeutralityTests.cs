@@ -127,7 +127,6 @@ public partial class KitNeutralityTests
         "src/DataStudio.Database/Services/Query/SqlConsoleModels.cs",
         "src/DataStudio.Database/Services/Query/QuerySqlErrors.cs",
         "src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor",
-        "src/DataStudio.Database/Components/Pages/Query/QueryStats.razor",
         "src/DataStudio.Database/Components/Pages/Query/QueryPlanTree.razor",
         "src/DataStudio.Database/Components/Pages/Query/DatabaseSqlQuery.razor",
         "src/DataStudio.Database.Core/Services/Query/SqlExplain.cs",

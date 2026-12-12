@@ -73,16 +73,6 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// The query editor's toolbar wraps, so its keyboard hint takes a line of its own when the buttons leave no room rather
-    /// than running past the card - and past <c>.ms-content</c>, which then scrolled sideways (403 px in 334 at 390).
-    /// </summary>
-    [Fact]
-    public void The_query_editors_toolbar_wraps_its_hint_rather_than_running_past_the_card()
-    {
-        Declaration(".ms-query-editor-toolbar", "flex-wrap", UiSweepSection()).Should().Be("wrap");
-    }
-
-    /// <summary>
     /// Time travel's version slider may shrink: a range input's automatic minimum is its default width, which kept the
     /// stepper row too wide for the card on a phone.
     /// </summary>

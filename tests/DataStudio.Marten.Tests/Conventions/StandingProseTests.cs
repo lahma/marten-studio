@@ -32,7 +32,7 @@ public class StandingProseTests
     /// pending-change line ("The result below is of the earlier search."), a D55 notice that stays visible because it
     /// changes how to read what is on screen.
     /// </summary>
-    private const int Ceiling = 675;
+    private const int Ceiling = 674;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -7,20 +7,19 @@ using Microsoft.AspNetCore.Components;
 namespace DataStudio.Postgres.Tests.Components;
 
 /// <summary>
-/// UX3-QUERY: the editor in the shape a workbench hosts (D55): the box and nothing else, its buttons in the host's bar calling its
-/// click methods, and its status text named by the host. The default shape is the Plan page's and LINQ mode's, and stays what it was.
+/// UX3-QUERY: the editor as a workbench hosts it (D55), its only shape since UX3-QUERY-CLEANUP: the box and nothing else, its buttons in
+/// the host's bar calling its click methods, and its status text named by the host.
 /// </summary>
 public class QueryEditorHostedTests
 {
     private const string ReadValue = "martenStudio.query.readValue";
 
     [Fact]
-    public async Task Without_its_toolbar_the_editor_draws_the_box_alone_and_names_the_hosts_status_text()
+    public async Task The_editor_draws_the_box_alone_and_names_the_hosts_status_text()
     {
         await using PostgresComponentContext context = new();
 
         IRenderedComponent<QueryEditor> editor = context.Render<QueryEditor>(parameters => parameters
-            .Add(x => x.Toolbar, false)
             .Add(x => x.DescribedBy, "the-bars-status")
             .Add(x => x.Value, "select 1")
             .Add(x => x.ErrorMessage, "boom")
@@ -38,30 +37,12 @@ public class QueryEditorHostedTests
         await using PostgresComponentContext context = new();
 
         IRenderedComponent<QueryEditor> editor = context.Render<QueryEditor>(parameters => parameters
-            .Add(x => x.Toolbar, false)
             .Add(x => x.DescribedBy, "the-status")
             .Add(x => x.ErrorId, "the-error"));
         editor.Find("#ms-query-editor").GetAttribute("aria-describedby").Should().Be("the-status");
 
         editor.Render(parameters => parameters.Add(x => x.ErrorMessage, "boom"));
         editor.Find("#ms-query-editor").GetAttribute("aria-describedby").Should().Be("the-status the-error");
-    }
-
-    [Fact]
-    public async Task With_its_toolbar_the_editor_is_what_it_was()
-    {
-        await using PostgresComponentContext context = new();
-
-        IRenderedComponent<QueryEditor> editor = context.Render<QueryEditor>(parameters => parameters
-            .Add(x => x.Value, "select 1")
-            .Add(x => x.ErrorMessage, "boom")
-            .Add(x => x.ErrorPosition, 7));
-
-        editor.Find(".ms-query-run").TextContent.Trim().Should().Be("Run");
-        editor.FindAll(".ms-query-kbd").Should().NotBeEmpty();
-        editor.Find(".ms-query-editor-status .ms-query-error-message").TextContent.Should().Be("boom");
-        editor.Find(".ms-query-caret").TextContent.Should().Contain("select 1");
-        editor.Find("#ms-query-editor").GetAttribute("aria-describedby").Should().StartWith("ms-query-status-");
     }
 
     [Fact]
@@ -75,7 +56,6 @@ public class QueryEditorHostedTests
         List<string> saved = [];
 
         IRenderedComponent<QueryEditor> editor = context.Render<QueryEditor>(parameters => parameters
-            .Add(x => x.Toolbar, false)
             .Add(x => x.Value, "select 22")
             .Add(x => x.OnRun, EventCallback.Factory.Create<string>(new object(), ran.Add))
             .Add(x => x.OnExplain, EventCallback.Factory.Create<string>(new object(), explained.Add))

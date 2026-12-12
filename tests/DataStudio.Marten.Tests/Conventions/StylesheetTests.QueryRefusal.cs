@@ -54,49 +54,27 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// The width that decides is the box's, so the place a refusal is drawn in the toolbar shape - the editor's status line, which
-    /// <c>QueryEditor</c> renders - is the named container the rule queries (a workbench's result zone is the other, checked below).
-    /// </summary>
-    [Fact]
-    public void The_editors_status_line_is_the_container_the_rule_asks_about()
-    {
-        LastDeclaration(".ms-query-editor-status", "container").Should().Be(QueryStatusContainer + " / inline-size");
-    }
-
-    /// <summary>
-    /// Every component that draws a refusal box draws it inside one of those containers - otherwise the rule above is
-    /// a rule for nothing. Read from the markup, where the class names are.
+    /// Every refusal box is drawn by the shared alert, inside a workbench's result zone, which is the named container the narrow rule queries -
+    /// otherwise the rule is a rule for nothing. Read from the markup, where the class names are.
     /// </summary>
     [Fact]
     public void Every_component_that_draws_a_refusal_draws_it_inside_the_container()
     {
         // The class as a whole token: "ms-query-error" followed by the attribute's end or another class, never the
-        // "-message" of the element inside it. Both studios' components: the editor is the shared studio's since the move,
-        // LINQ mode the Marten module's.
+        // "-message" of the element inside it.
         List<(string Name, string Markup)> drawing = [.. StudioProjects
             .Files("*.razor", SearchOption.AllDirectories)
             .Select(static x => (Name: Path.GetFileName(x), Markup: File.ReadAllText(x)))
             .Where(static x => x.Markup.Contains("ms-query-error\"", StringComparison.Ordinal)
                 || x.Markup.Contains("ms-query-error ", StringComparison.Ordinal))];
 
-        drawing.Select(static x => x.Name).Should().Contain("QueryErrorAlert.razor", "the shared alert draws the refusal for the editor, the console, the where clause and LINQ mode");
-
-        // By design (UX3-LINQ fixes): LINQ mode's Order by sits on the filter row and its refusal is drawn by the shared alert in the
-        // result zone, so the panel draws no refusal box of its own.
-        drawing.Select(static x => x.Name).Should().NotContain("LinqQueryPanel.razor");
-
-        // UX3-QUERY: the alert is a component of its own and sits in its host's container - the editor's status region (toolbar shape)
-        // or a workbench's result zone, which the stylesheet makes the container; the check of the second is on the stylesheet.
+        // The alert sits in its host's container: a workbench's result zone, which the stylesheet makes the container.
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
         css.Should().Contain(".ms-query-workbench > .ms-workbench-result", "the workbench's result zone is a query container");
         System.Text.RegularExpressions.Regex.IsMatch(css, @"\.ms-query-workbench > \.ms-workbench-result\s*\{[^}]*container: " + QueryStatusContainer + " / inline-size").Should().BeTrue();
-        File.ReadAllText(StudioProjects.Files("QueryEditor.razor", SearchOption.AllDirectories).Single()).Should().Contain("ms-query-editor-status", "the editor's own status region is the container of the alert it draws");
 
-        foreach ((string name, string markup) in drawing.Where(static x => x.Name != "QueryErrorAlert.razor"))
-        {
-            markup.Contains("ms-query-editor-status", StringComparison.Ordinal)
-                .Should().BeTrue($"{name} draws .ms-query-error, and the narrow rule only reaches one inside a query container");
-        }
+        // By design (UX3-QUERY-CLEANUP): the editor has one shape and no status region of its own, so no component but the alert draws a box.
+        drawing.Select(static x => x.Name).Should().Equal(["QueryErrorAlert.razor"], "a refusal is drawn in one place, by the shared alert");
     }
 
     /// <summary>UX-8 is appended at the end, after PGV, as D26 has every section appended in cascade order.</summary>
