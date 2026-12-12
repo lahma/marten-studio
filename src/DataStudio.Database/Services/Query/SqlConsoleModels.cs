@@ -46,6 +46,12 @@ internal sealed record SqlConsoleResult(
     /// <summary>The plan, as a tree of text the kit draws itself, when the engine's plan is not JSON (<see cref="ConsolePlanNode" />).</summary>
     public IReadOnlyList<ConsolePlanNode>? PlanTree { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="Error" /> is a failure of the connection itself, with nothing run, and not the engine's answer to the statement: state
+    /// only, which the editor reads to leave its box unmarked. The service sets it from what the engine reported.
+    /// </summary>
+    public bool ConnectionFailed { get; init; }
+
     /// <summary>Why a plan the statement returned is not drawn - it is larger than the studio draws - or <see langword="null" />.</summary>
     public string? PlanUnavailable { get; init; }
 

@@ -108,8 +108,50 @@ public class QueryRefusalMarkTests
         AssertNotMarked(panel.Find("#ms-query-sql"));
     }
 
+    /// <summary>
+    /// The real service does not throw when the connection is lost: it returns a result whose error is the connection's (<c>08006</c>, or <c>CONNECTION</c>
+    /// from an engine that gives none), flagged <see cref="SqlConsoleResult.ConnectionFailed" />. Nothing ran, so the statement is not what was refused.
+    /// </summary>
+    [Theory]
+    [InlineData("08006", "terminating connection due to administrator command")]
+    [InlineData("CONNECTION", "The connection to the database failed.")]
+    public void The_sql_statement_box_is_not_marked_by_a_lost_connection_the_way_the_real_service_reports_one(string state, string message)
+    {
+        var queries = new FakeQueryService
+        {
+            SqlResult = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError(state, message, 0, null, null), null) { ConnectionFailed = true },
+        };
+        using var context = CreateContext(queries, new FakeLinqQueryService());
+
+        var panel = context.Render<SqlConsolePanel>();
+        panel.Find("#ms-query-sql").Change("select 1");
+        panel.Find(".ms-query-run").Click();
+
+        panel.Find(".ms-query-error-message").TextContent.Should().Contain(message, "the failure is on screen");
+        AssertNotMarked(panel.Find("#ms-query-sql"));
+    }
+
+    [Theory]
+    [InlineData("42601")]
+    [InlineData("57014")]
+    [InlineData("42501")]
+    public void The_sql_statement_box_is_marked_by_the_engines_answer_to_the_statement(string state)
+    {
+        var queries = new FakeQueryService
+        {
+            SqlResult = new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], new SqlError(state, "the engine refused it", 3, null, null), null),
+        };
+        using var context = CreateContext(queries, new FakeLinqQueryService());
+
+        var panel = context.Render<SqlConsolePanel>();
+        panel.Find("#ms-query-sql").Change("select 1");
+        panel.Find(".ms-query-run").Click();
+
+        AssertMarked(panel.Find("#ms-query-sql"));
+    }
+
     [Fact]
-    public void The_sql_statement_box_is_not_marked_by_a_failure_that_is_not_about_the_statement()
+    public void The_sql_statement_box_is_not_marked_by_a_thrown_failure_either()
     {
         var queries = new FakeQueryService { SqlFailure = new InvalidOperationException("The connection was closed.") };
         using var context = CreateContext(queries, new FakeLinqQueryService());
@@ -120,6 +162,24 @@ public class QueryRefusalMarkTests
 
         panel.Find(".ms-query-error-message").TextContent.Should().Contain("connection was closed");
         AssertNotMarked(panel.Find("#ms-query-sql"));
+    }
+
+    [Fact]
+    public void The_where_clause_boxs_refusal_and_mark_go_with_the_first_keystroke()
+    {
+        var queries = new FakeQueryService().WithType("person");
+        queries.MartenResult = Where(new SqlError("42601", "syntax error at or near \"=\"", 20, null, null));
+        using var context = CreateContext(queries, new FakeLinqQueryService());
+
+        var page = context.Render<QueryPage>();
+        page.Find("#ms-query-where").Change("where data ->> 'Name' == 'Alice'");
+        page.Find(".ms-query-run").Click();
+        AssertMarked(page.Find("#ms-query-where"));
+
+        page.Find("#ms-query-where").Input("where data ->> 'Name' = 'Alice'");
+
+        page.FindAll(".ms-query-error-message").Should().BeEmpty("the error was about the text as it was");
+        AssertNotMarked(page.Find("#ms-query-where"));
     }
 
     [Fact]

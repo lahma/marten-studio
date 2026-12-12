@@ -212,17 +212,25 @@ public class JsonViewPreviewTests
         view.FindAll("[role=treeitem]").First(r => r.TextContent.Contains("address")).GetAttribute("aria-expanded").Should().Be("true");
     }
 
+    /// <summary>
+    /// The click that ends a drag selecting text is stopped in the browser, in the capture phase, before Blazor's listener: the server never hears it, and
+    /// asks nothing (two quick clicks cannot both be answered from a stale state). The browser test drags over a preview and proves it; this holds the script's shape.
+    /// </summary>
     [Fact]
-    public void A_click_that_ends_a_text_selection_does_not_open_the_row()
+    public void The_selection_check_is_a_capture_phase_click_listener_in_the_browser_and_not_a_question_to_the_server()
     {
-        using var context = new JsonTestContext();
-        context.JSInterop.Setup<bool>("martenStudio.json.hasSelection").SetResult(true);
-        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample).Add(c => c.AutoExpandDepth, 0));
+        string script = File.ReadAllText(Conventions.RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", "studio.js"));
 
-        view.Find(".ms-json-peek").Click();
+        script.Should().NotContain("hasSelection", "there is no round trip to ask");
+        script.Should().Contain("document.addEventListener(\"click\"");
+        script.Should().Contain("closest(\".ms-json-summary-click\")");
+        script.Should().Contain("window.getSelection()");
+        script.Should().Contain("selection.isCollapsed");
+        script.Should().Contain("stopImmediatePropagation()");
+        script.Should().Contain("}, true);", "the listener is registered for the capture phase");
 
-        view.FindAll("[role=treeitem]").Should().ContainSingle("a drag that selects text is a copy, not a click");
-        view.FindAll("[role=treeitem]")[0].GetAttribute("aria-expanded").Should().Be("false");
+        File.ReadAllText(Conventions.RepositoryRoot.Combine("src", "DataStudio", "Components", "Json", "JsonViewRow.razor")).Should()
+            .NotContain("IJSRuntime", "the row reads Expanded and toggles, with nothing awaited before it");
     }
 
     [Fact]
@@ -259,33 +267,104 @@ public class JsonViewPreviewTests
     }
 
     [Fact]
-    public void PeekOmit_leaves_a_member_out_of_the_roots_preview_and_the_count_stays_whole()
+    public void PeekOmitText_leaves_a_member_out_of_the_roots_preview_and_the_count_stays_whole()
     {
         using var context = new JsonTestContext();
         var view = context.Render<JsonView>(p => p
             .Add(c => c.Json, Sample)
             .Add(c => c.AutoExpandDepth, 0)
-            .Add(c => c.PeekOmit, (name, text) => text == "9f8b1a7e"));
+            .Add(c => c.PeekOmitText, "9f8b1a7e"));
 
         var peek = view.Find(".ms-json-peek").PeekText();
         peek.Should().StartWith("""{ status: "shipped", address: {…}""").And.NotContain("9f8b1a7e").And.NotContain("id:");
         view.Find(".ms-json-count").TextContent.Trim().Should().Be("6 properties", "the count still counts every member");
 
-        // The open tree still shows it, and a nested container's preview is not filtered.
+        // The open tree still shows it.
         view.Find(".ms-json-peek").Click();
         TreeText(view).Should().Contain("9f8b1a7e");
     }
 
     [Fact]
-    public void PeekOmit_decides_on_the_value_and_not_on_the_name()
+    public void PeekOmitText_decides_on_the_value_and_not_on_the_name()
     {
         using var context = new JsonTestContext();
         var view = context.Render<JsonView>(p => p
             .Add(c => c.Json, """{"Key":"abc","Other":"x","N":42}""")
             .Add(c => c.AutoExpandDepth, 0)
-            .Add(c => c.PeekOmit, (name, text) => text == "42" || text == "abc"));
+            .Add(c => c.PeekOmitText, "abc"));
 
-        view.Find(".ms-json-peek").PeekText().Should().Be("""{ Other: "x" }""");
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ Other: "x", N: 42 }""");
+    }
+
+    [Fact]
+    public void PeekOmitText_leaves_out_the_first_matching_member_only()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p
+            .Add(c => c.Json, """{"Id":"42","ParentId":"42","Count":42}""")
+            .Add(c => c.AutoExpandDepth, 0)
+            .Add(c => c.PeekOmitText, "42"));
+
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ ParentId: "42", Count: 42 }""", "only the first scalar with that text is the id");
+    }
+
+    [Fact]
+    public void PeekOmitText_never_leaves_a_container_out_and_matches_nothing_when_null_or_empty()
+    {
+        using var context = new JsonTestContext();
+        var view = context.Render<JsonView>(p => p
+            .Add(c => c.Json, """{"a":{"x":"42"},"b":"42"}""")
+            .Add(c => c.AutoExpandDepth, 0)
+            .Add(c => c.PeekOmitText, "42"));
+
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ a: {…} }""", "the container named a is kept; the scalar b, the first scalar with that text, is left out");
+
+        foreach (var none in new string?[] { null, string.Empty })
+        {
+            var all = context.Render<JsonView>(p => p
+                .Add(c => c.Json, """{"a":1,"b":"42"}""")
+                .Add(c => c.AutoExpandDepth, 0)
+                .Add(c => c.PeekOmitText, none));
+            all.Find(".ms-json-peek").PeekText().Should().Be("""{ a: 1, b: "42" }""");
+        }
+    }
+
+    [Fact]
+    public async Task The_same_PeekOmitText_from_the_parent_does_not_render_the_viewer_again_and_a_new_one_builds_the_preview_again()
+    {
+        using var context = new JsonTestContext();
+        var host = context.Render<Host>();
+        var view = host.FindComponent<JsonView>();
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ b: 2 }""");
+
+        var before = view.RenderCount;
+        await host.InvokeAsync(host.Instance.Rerender);
+        view.RenderCount.Should().Be(before, "an equal string is no change to the viewer: it is not rendered, and its previews are not built again");
+
+        host.Instance.Text = "2";
+        await host.InvokeAsync(host.Instance.Rerender);
+        view.RenderCount.Should().BeGreaterThan(before);
+        view.Find(".ms-json-peek").PeekText().Should().Be("""{ a: 1 }""", "a different text builds the root's preview again");
+    }
+
+    private sealed class Host : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        public string Text { get; set; } = "1";
+
+        public Task Rerender()
+        {
+            StateHasChanged();
+            return Task.CompletedTask;
+        }
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<JsonView>(0);
+            builder.AddAttribute(1, nameof(JsonView.Json), """{"a":1,"b":2}""");
+            builder.AddAttribute(2, nameof(JsonView.AutoExpandDepth), 0);
+            builder.AddAttribute(3, nameof(JsonView.PeekOmitText), Text);
+            builder.CloseComponent();
+        }
     }
 
     private static void Toggle(IRenderedComponent<JsonView> view, string label)

@@ -158,6 +158,7 @@
                                          Rows="2"
                                          Value="@whereText"
                                          ValueChanged="OnWhereChangedAsync"
+                                         OnInput="OnWhereInputAsync"
                                          Running="running"
                                          Disabled="@(documentTypes.Count == 0)"
                                          ErrorMessage="@martenError"
@@ -323,7 +324,7 @@
                                                                     <JsonView Json="@current.Json"
                                                                               Label="Document"
                                                                               AutoExpandDepth="0"
-                                                                              PeekOmit="@LeaveOutId(current.Id)"
+                                                                              PeekOmitText="@current.Id"
                                                                               ShowSearch="false"
                                                                               ShowToolbar="false"
                                                                               DownloadFileName="document.json"
@@ -441,17 +442,12 @@
     private readonly SqlConsoleSession sqlSession = new();
 
     private string? pageError;
-    /// <summary>
-    /// The document's own preview leaves out the member whose text is the row's id, which the ID column says (the id member is not always called
-    /// <c>Id</c>, so it is the value that is compared). The open tree still shows it.
-    /// </summary>
-    private static Func<string, string, bool> LeaveOutId(string id) =>
-        string.IsNullOrEmpty(id) ? static (_, _) => false : (_, text) => string.Equals(text, id, StringComparison.Ordinal);
 
     private string? martenError;
 
     /// <summary>Whether <see cref="martenError" /> is a refusal of the clause itself (the guard's or Postgres's), which marks the box.</summary>
     private bool martenRefused;
+
     private int martenErrorPosition = -1;
     private string? status;
 
@@ -779,6 +775,15 @@
     private Task OnWhereChangedAsync(string value)
     {
         whereText = value;
+        return Task.CompletedTask;
+    }
+
+    // The error, its caret and the mark on the box were about the text as it was: the first keystroke after one takes them away, as the console's and LINQ's do.
+    private Task OnWhereInputAsync()
+    {
+        martenError = null;
+        martenRefused = false;
+        martenErrorPosition = -1;
         return Task.CompletedTask;
     }
 

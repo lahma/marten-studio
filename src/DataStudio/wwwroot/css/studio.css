@@ -2669,7 +2669,7 @@ body {
     background-color: var(--ms-json-row-hover);
 }
 
-.ms-json-tree:focus-within .ms-json-row-focused,
+.ms-json:focus-within .ms-json-row-focused,
 .ms-json-row:focus-visible {
     background-color: var(--ms-json-row-focus);
     border-left-color: var(--ms-color-primary);

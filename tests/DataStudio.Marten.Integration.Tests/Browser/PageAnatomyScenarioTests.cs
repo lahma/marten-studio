@@ -1483,11 +1483,12 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private const int LinqFirstScreen = 11;
 
     /// <summary>
-    /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, and a drag over the preview that selects text does not. The events of one circuit run
-    /// in order, so the drag is proved not to have opened the row by the preview still being there for the click that follows it.
+    /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, a drag over a preview that selects text does not, and the focused look of a row is
+    /// drawn while its viewer holds focus and not otherwise. The events of one circuit run in order, so the drag over row 2 is proved not to have opened it
+    /// by row 2 still being closed once the click on row 3 has been answered.
     /// </summary>
     [BrowserFact]
-    public async Task A_click_on_a_collapsed_rows_preview_opens_it_and_a_drag_that_selects_text_does_not()
+    public async Task A_click_on_a_collapsed_rows_preview_opens_it_a_drag_that_selects_text_does_not_and_only_the_focused_viewer_shows_its_row()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-row-click", fixture.Root, "admin", async studio =>
         {
@@ -1499,11 +1500,13 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr').length >= 12", null, Wait);
             await page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
 
-            ILocator row = page.Locator("table.ms-query-marten-rows tbody tr").First;
-            ILocator peek = row.Locator(".ms-json-peek");
-            (await peek.EvaluateAsync<string>("e => getComputedStyle(e.closest('.ms-json-summary')).cursor")).Should().Be("pointer");
+            ILocator rows = page.Locator("table.ms-query-marten-rows tbody tr");
+            ILocator row2 = rows.Nth(1);
+            ILocator row3 = rows.Nth(2);
+            (await row2.Locator(".ms-json-peek").EvaluateAsync<string>("e => getComputedStyle(e.closest('.ms-json-summary')).cursor")).Should().Be("pointer");
 
-            LocatorBoundingBoxResult? box = await peek.BoundingBoxAsync();
+            // Drag over row 2's preview: text is selected, and the click that ends the drag is stopped before the server hears it.
+            LocatorBoundingBoxResult? box = await row2.Locator(".ms-json-peek").BoundingBoxAsync();
             box.Should().NotBeNull();
             await page.Mouse.MoveAsync(box!.X + 20, box.Y + box.Height / 2);
             await page.Mouse.DownAsync();
@@ -1511,13 +1514,29 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await page.Mouse.UpAsync();
             (await page.EvaluateAsync<string>("() => window.getSelection().toString()")).Should().NotBeEmpty("the drag selected text");
 
-            // A click that selects nothing opens the row; it can only find the preview if the drag did not.
-            await peek.ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 }, Timeout = 30_000 });
-            await page.WaitForFunctionAsync("() => document.querySelector('table.ms-query-marten-rows tbody tr .ms-json-row[aria-expanded=true], table.ms-query-marten-rows tbody tr [role=treeitem][aria-expanded=true]') !== null", null, Wait);
-            ILocator root = row.Locator("[role=treeitem]").First;
-            (await root.GetAttributeAsync("aria-expanded")).Should().Be("true");
-            (await root.Locator(".ms-json-peek").CountAsync()).Should().Be(0, "the open root draws its brace, not its preview");
-            (await row.Locator("[role=treeitem]").CountAsync()).Should().BeGreaterThan(1);
+            // A click on row 3's preview (it collapses the selection first, so it is a plain click) opens row 3; the events run in order,
+            // so when row 3 is open the drag over row 2 has been answered, and row 2 is still closed.
+            await row3.Locator(".ms-json-peek").ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 }, Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr')[2].querySelector('[role=treeitem]').getAttribute('aria-expanded') === 'true'", null, Wait);
+            (await row2.Locator("[role=treeitem]").First.GetAttributeAsync("aria-expanded")).Should().Be("false", "the drag over row 2 did not open it");
+            (await row2.Locator("[role=treeitem]").CountAsync()).Should().Be(1);
+            ILocator root3 = row3.Locator("[role=treeitem]").First;
+            (await root3.Locator(".ms-json-peek").CountAsync()).Should().Be(0, "the open root draws its brace, not its preview");
+
+            // The focus half: the viewer that was clicked into shows its row focused (the fill and the primary bar) ...
+            const string Look = "e => { const s = getComputedStyle(e); return { fill: s.backgroundColor, bar: s.borderLeftColor }; }";
+            JsonElement focused = await root3.EvaluateAsync<JsonElement>(Look);
+            Record($"focus look in the clicked viewer: fill {focused.GetProperty("fill").GetString()}, bar {focused.GetProperty("bar").GetString()}");
+            focused.GetProperty("fill").GetString().Should().NotBe("rgba(0, 0, 0, 0)", "the focused row of a viewer that has focus is filled");
+            focused.GetProperty("bar").GetString().Should().NotBe("rgba(0, 0, 0, 0)", "and barred");
+
+            // ... and no other viewer does, while the roving tabindex still sits on every viewer's first row.
+            (await row2.Locator("[role=treeitem]").First.EvaluateAsync<JsonElement>(Look)).GetProperty("fill").GetString().Should().Be("rgba(0, 0, 0, 0)", "row 2's viewer holds no focus");
+
+            // Clicking outside takes the look away from the first one too.
+            await page.Locator(".ms-page-title").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-json:focus-within') === null", null, Wait);
+            (await root3.EvaluateAsync<JsonElement>(Look)).GetProperty("fill").GetString().Should().Be("rgba(0, 0, 0, 0)", "a viewer nobody is in shows no focused row");
 
             studio.AssertClean("opening a collapsed row by a click");
         });

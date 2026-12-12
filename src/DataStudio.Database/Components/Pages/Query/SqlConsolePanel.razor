@@ -319,6 +319,7 @@
             // panel says what went wrong rather than drawing a refusal it did not get.
             mayRunSql = true;
             Current.Error = exception.Message;
+            Current.ErrorIsStatement = false;
         }
         finally
         {
@@ -445,7 +446,9 @@
             else if (result.Error is { } error)
             {
                 session.Error = Describe(error);
-                session.ErrorIsStatement = true;
+
+                // A lost connection is not a refusal of the text: nothing ran, and the box is not marked.
+                session.ErrorIsStatement = !result.ConnectionFailed;
 
                 // The caret convention is zero-based, in the statement as typed; the engine knows how its own position counts, and what an
                 // Explain button put in front of the statement.

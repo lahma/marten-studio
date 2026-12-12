@@ -356,7 +356,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
             audit.Record(action, target, succeeded: false, failure.MessageText, StudioCapability.RunSql, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, failure.MessageText, statement);
 
-            return new SqlConsoleResult([], [], false, maxRows, TimeSpan.Zero, outcome.Notices, failure, null);
+            return new SqlConsoleResult([], [], false, maxRows, TimeSpan.Zero, outcome.Notices, failure, null) { ConnectionFailed = true };
         }
 
         long elapsed = (long) outcome.Duration.TotalMilliseconds;
