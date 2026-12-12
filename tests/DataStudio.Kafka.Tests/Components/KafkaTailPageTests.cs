@@ -76,19 +76,19 @@ public class KafkaTailPageTests
     private static DotNetObjectReference<StudioLiveUpdates> TabWatch(KafkaSearchRig rig) =>
         (DotNetObjectReference<StudioLiveUpdates>) rig.Studio.Context.JSInterop.Invocations["martenStudio.visibility.watch"].Single().Arguments[1]!;
 
-    /// <summary>Waits until the page has asked the browser whether the tab is hidden (after a connection returned), and lets what the answer set going settle.</summary>
+    /// <summary>
+    /// Waits until the page has finished what it does when a connection returns: asked the browser whether the tab is hidden, taken the answer, and decided whether to resume.
+    /// Only for a test in which the tail stays paused: the page's resume after a reconnect lasts as long as the tail it resumed reads, so a test whose reconnect resumes
+    /// the tail must not use this.
+    /// </summary>
     private static async Task AfterHiddenReadAsync(IRenderedComponent<KafkaTailPage> page, KafkaSearchRig rig, DotNetObjectReference<StudioLiveUpdates> watch)
     {
-        // Off the test's own context: the page's resume after a reconnect yields onto it, and a blocking wait here would hold it back. A condition poll and not
-        // page.WaitForAssertion: that rechecks only when the page renders, and asking the browser renders nothing, so on a slow machine it checked once and waited for ever.
-        bool asked = await Task.Run(() => SpinWait.SpinUntil(() => rig.Studio.Context.JSInterop.Invocations["martenStudio.visibility.isHidden"].Count > 0, Wait));
-        asked.Should().BeTrue("the page asks the browser once the connection is back");
+        // The task is awaited, not blocked on: the page's resume yields onto the renderer's dispatcher, and the test's own context must stay free for it.
+        await page.FindComponent<KafkaTailBody>().Instance.ResumeAfterReconnect.WaitAsync(Wait);
+        rig.Studio.Context.JSInterop.Invocations["martenStudio.visibility.isHidden"].Count.Should().BeGreaterThan(0, "the page asks the browser once the connection is back");
 
-        // What the answer sets going (the flag, the change, the decision to resume or not) runs after the call is recorded: let it finish.
-        for (int i = 0; i < 3; i++)
-        {
-            await SettleAsync(rig, watch);
-        }
+        // Every handler has heard of the change the answer made, and the renderer has done what they queued.
+        await SettleAsync(rig, watch);
     }
 
     /// <summary>Lets every handler of the tab's last change hear of it, and the renderer do what they queued.</summary>
@@ -463,11 +463,12 @@ public class KafkaTailPageTests
         await ClickAsync(page, "Stop");
     }
 
-    [Fact]
-    public async Task A_browser_that_cannot_be_asked_counts_as_hidden_and_the_visitors_Resume_still_goes_on()
+    /// <summary>
+    /// Starts a tail, drops the connection, and returns it to a browser that cannot be asked whether the tab is hidden: the tail is left paused for the drop, with the watch
+    /// counting the tab as hidden.
+    /// </summary>
+    private static async Task<(IRenderedComponent<KafkaTailPage> Page, DotNetObjectReference<StudioLiveUpdates> Watch)> PausedAfterAFailedAskAsync(KafkaSearchRig rig)
     {
-        await using KafkaSearchRig rig = Rig();
-        Seed(rig);
         IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
 
         Task start = ClickAsync(page, "Start");
@@ -480,15 +481,114 @@ public class KafkaTailPageTests
         rig.Studio.Context.JSInterop.Setup<bool>("martenStudio.visibility.isHidden").SetException(new JSException("gone"));
         await ReturnAsync(rig);
         await AfterHiddenReadAsync(page, rig, watch);
+        watch.Value.IsHidden.Should().BeTrue("a browser that cannot be asked counts as hidden");
         page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
         Actions(page).Should().Contain("Resume");
-        page.FindAll(".ms-k-tail-line").Should().BeEmpty("it stays paused");
+        page.FindAll(".ms-k-tail-line").Should().BeEmpty("it stays paused: the automatic resume needs the browser's word");
 
-        Task resume = ClickAsync(page, "Resume");
-        page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("on from where it paused"), Wait);
+        return (page, watch);
+    }
+
+    /// <summary>The tail reads on: the record produced now is in the rows, nothing says it is paused, and the watch counts the tab as shown. Then a real hide still pauses it.</summary>
+    private static async Task AssertReadsOnAndAHideStillPausesAsync(KafkaSearchRig rig, IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch, Task handler, string offset)
+    {
+        rig.Produce("orders", 0, 10, "after", "x");
+        page.WaitForAssertion(() => Rows(page).Should().Equal("0 / " + offset), Wait);
+        page.FindAll(".ms-k-tail-paused").Should().BeEmpty("it reads on and says nothing about a pause");
+        watch.Value.IsHidden.Should().BeFalse("the click took the tab as shown");
+
+        // Heard again: a real hide pauses it for the tab.
+        watch.Value.OnVisibilityChanged(true);
+        page.WaitForAssertion(() => page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: the tab was hidden"), Wait);
+        await handler.Bounded();
 
         await ClickAsync(page, "Stop");
-        await resume.Bounded();
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_be_asked_counts_as_hidden_and_the_visitors_Resume_still_goes_on()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        (IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch) = await PausedAfterAFailedAskAsync(rig);
+
+        Task resume = ClickAsync(page, "Resume");
+        await AssertReadsOnAndAHideStillPausesAsync(rig, page, watch, resume, "3");
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_be_asked_does_not_stop_the_visitors_Jump_to_now_from_reading()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        (IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch) = await PausedAfterAFailedAskAsync(rig);
+
+        Task jump = ClickAsync(page, "Jump to now");
+        page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("from the end"), Wait);
+        WaitUntilLive(page);
+        await AssertReadsOnAndAHideStillPausesAsync(rig, page, watch, jump, "3");
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_be_asked_does_not_stop_a_new_Start_from_reading()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        (IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch) = await PausedAfterAFailedAskAsync(rig);
+
+        // The paused tail is stopped, and a new one started with the stale hidden flag still on the watch.
+        await ClickAsync(page, "Stop");
+        page.WaitForAssertion(() => page.Find(".ms-workbench-status [role=status]").TextContent.Should().Contain("Stopped by you."), Wait);
+        watch.Value.IsHidden.Should().BeTrue();
+
+        Task start = ClickAsync(page, "Start");
+        page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("from the end"), Wait);
+        WaitUntilLive(page);
+        await AssertReadsOnAndAHideStillPausesAsync(rig, page, watch, start, "3");
+    }
+
+    [Fact]
+    public async Task A_visitors_Resume_that_the_gate_refuses_is_asked_once_and_not_tried_again_by_itself()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        (IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch) = await PausedAfterAFailedAskAsync(rig);
+
+        rig.Studio.Authorization.AllowKafka(static resource => resource.Capability != "LiveTail");
+        int LiveTailAsks() => rig.Studio.Authorization.KafkaCalls.Count(static x => x.Resource.Capability == "LiveTail");
+        int before = LiveTailAsks();
+
+        await ClickAsync(page, "Resume");
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result [role=alert]").TextContent.Should().Be(KafkaText.RequestRefused), Wait);
+        await SettleAsync(rig, watch);
+        int once = LiveTailAsks();
+
+        once.Should().BeGreaterThan(before, "the visitor's Resume asked the gate");
+        watch.Value.IsHidden.Should().BeFalse("the click took the tab as shown");
+        page.Find(".ms-k-tail-paused").TextContent.Should().Contain("the connection to this page was lost");
+        page.FindAll(".ms-k-tail-line").Should().BeEmpty("it did not read on");
+        Actions(page).Should().Contain("Resume");
+
+        // Nothing is queued to try again: a further turn of the renderer asks nothing.
+        await SettleAsync(rig, watch);
+        await SettleAsync(rig, watch);
+        LiveTailAsks().Should().Be(once, "a refused resume stays paused with the refusal on screen and is not tried again by itself");
+    }
+
+    [Fact]
+    public async Task The_automatic_resume_still_waits_for_the_browser_after_a_failed_ask_and_no_click()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        (IRenderedComponent<KafkaTailPage> page, DotNetObjectReference<StudioLiveUpdates> watch) = await PausedAfterAFailedAskAsync(rig);
+
+        // The browser says the tab is shown (a change from the hidden the failed ask counted): the tail goes on by itself.
+        rig.Produce("orders", 0, 10, "after", "x");
+        watch.Value.OnVisibilityChanged(false);
+        page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 3"), Wait);
+        page.FindAll(".ms-k-tail-paused").Should().BeEmpty();
+
+        await ClickAsync(page, "Stop");
     }
 
     [Fact]

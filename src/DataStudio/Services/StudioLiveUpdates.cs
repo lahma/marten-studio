@@ -216,6 +216,20 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     }
 
     /// <summary>
+    /// Takes the tab as shown and raises nothing. What a page calls when the visitor has just acted on it (a click is made in a tab that is in front), after a watch
+    /// that could not ask the browser had to count the tab as hidden (<see cref="ReadIsHiddenAsync" />): the caller knows what the change would tell it, so
+    /// <see cref="VisibilityChanged" /> is not raised, and no handler runs for it. The next change the browser sends is then a change from shown, so a real hide is heard
+    /// again, and polling goes on from the next tick.
+    /// </summary>
+    internal void TakeAsShown()
+    {
+        lock (raiseGate)
+        {
+            hidden = false;
+        }
+    }
+
+    /// <summary>
     /// Asks the browser now whether the tab is hidden, and takes the answer as the state (raising <see cref="VisibilityChanged" /> if it differs from the last one
     /// heard). What a page calls after its connection returned, when it may have missed a change while the circuit was down. If the browser cannot be asked the tab
     /// is taken as hidden - the answer that does nothing - and the next change the browser sends corrects it.
