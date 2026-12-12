@@ -46,6 +46,9 @@ public partial class KafkaRunStatusSourceTests
         int zone = source.IndexOf("<Status>", StringComparison.Ordinal);
 
         zone.Should().BeGreaterThanOrEqualTo(0);
-        source[(zone + "<Status>".Length)..].TrimStart().Should().StartWith("<span class=\"ms-k-status\" id=\"ms-run-status\" role=\"status\">");
+        string bar = source[(zone + "<Status>".Length)..].TrimStart();
+
+        bar.Should().StartWith("<div class=\"ms-k-tail-bar\">", "the bar's one row");
+        bar["<div class=\"ms-k-tail-bar\">".Length..].TrimStart().Should().StartWith("<span class=\"ms-k-status\" id=\"ms-run-status\" role=\"status\">", "which holds the status element first");
     }
 }

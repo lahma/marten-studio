@@ -164,7 +164,7 @@ public class KafkaTailWorkbenchTests
         paused.TextContent.Trim().Should().Be("Paused: you paused it. 1 record shown.");
         paused.ClassList.Should().Contain("ms-k-status-stop");
         Zone(page, "status").QuerySelector(".ms-k-allowance").Should().NotBeNull();
-        Buttons(page).Should().Equal("Resume", "Jump to now", "Start", "Stop");
+        Buttons(page).Should().Equal("Resume", "Jump to now", "Stop", "Start");
         Primary(page).Should().Equal(["Resume"], "Start replaces the tail on screen, so it is neutral while a tail waits to go on");
         Zone(page, "tools").QuerySelector(".ms-k-export-menu").Should().NotBeNull("the records kept can be saved while the tail is paused");
         Folds(rig).Should().Be(1, "a pause does not reopen the scope, and nothing folds it again");
@@ -421,5 +421,51 @@ public class KafkaTailWorkbenchTests
         await ClickAsync(page, "Stop");
         await second.Bounded();
         Pending(page).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_bars_status_is_one_row_whose_live_sentence_is_one_line_with_its_whole_text_as_its_title_and_the_chips_after_it()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        Zone(page, "status").Children.Should().ContainSingle().Which.ClassList.Should().Contain("ms-k-tail-bar", "the zone holds one row, before a tail too");
+
+        Task start = ClickAsync(page, "Start");
+
+        try
+        {
+            WaitUntilLive(page);
+            IElement bar = Zone(page, "status").Children.Single();
+            bar.ClassList.Should().Contain("ms-k-tail-bar");
+            IElement live = bar.QuerySelector(".ms-k-tail-live")!;
+            IElement line = live.QuerySelector(":scope > .ms-k-tail-line")!;
+            line.GetAttribute("title").Should().Be(line.TextContent, "the whole sentence is the title and the element's own content");
+            line.TextContent.Should().StartWith("Live: reading orders from the end");
+            line.NextElementSibling!.ClassList.Should().Contain("ms-k-tail-chips", "the chips stand after the sentence, in the same row");
+            bar.QuerySelector(".ms-k-allowance").Should().NotBeNull();
+            live.Closest("[role=status]").Should().BeNull("the live line is outside the announced element");
+        }
+        finally
+        {
+            await ClickAsync(page, "Stop");
+            await start.Bounded();
+        }
+
+        Zone(page, "status").Children.Should().ContainSingle().Which.ClassList.Should().Contain("ms-k-tail-bar", "and after it");
+        page.FindAll(".ms-k-tail-live").Should().BeEmpty();
+        Zone(page, "status").QuerySelector(".ms-k-status-stop")!.GetAttribute("title").Should().Be("Stopped by you.", "the sentence of an end is one line too, with its text as its title");
+    }
+
+    [Fact]
+    public void The_partitions_that_are_behind_come_before_the_live_chip()
+    {
+        using BunitContext context = new();
+        IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaTailStatus> status = context.Render<DataStudio.Kafka.Components.Shared.KafkaTailStatus>(parameters => parameters
+            .Add(static p => p.Describe, static () => "Live: reading orders")
+            .Add(static p => p.Chips, static () => (2, (IReadOnlyList<string>) ["orders/1 behind", "orders/3 behind"])));
+
+        status.FindAll(".ms-k-tail-chip").Select(static x => x.TextContent).Should().Equal("orders/1 behind", "orders/3 behind", "2 live");
     }
 }

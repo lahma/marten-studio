@@ -1,21 +1,25 @@
 @* The live line of a tail and its partition chips (D-M5 decision 3.6): a component of its own so that the one-second tick and a batch redraw this and nothing
    beneath it. The page passes what to say; an idle tail sends no batches, and this is the only thing that moves. *@
 
-<p class="ms-k-tail-line" aria-live="off">@Describe()</p>
+@* One line, never wrapped: the sentence is cut by an ellipsis where the zone ends (the whole of it is the element's content and its title), and the chips stand after it,
+   the lag of a partition that is behind first, as the bar must not change height as a tail runs. *@
+<div class="ms-k-tail-live">
+    <p class="ms-k-tail-line" aria-live="off" title="@line">@line</p>
 
-<div class="ms-k-tail-chips" aria-live="off">
-    @if (Chips() is { } chips)
-    {
-        @if (chips.Live > 0)
+    <div class="ms-k-tail-chips" aria-live="off">
+        @if (Chips() is { } chips)
         {
-            <span class="ms-chip ms-k-chip ms-k-tail-chip ms-k-tail-chip-live">@KafkaTailText.LiveChip(chips.Live)</span>
-        }
+            @foreach (string behind in chips.Behind)
+            {
+                <span class="ms-chip ms-k-chip ms-k-tail-chip" @key="behind">@behind</span>
+            }
 
-        @foreach (string behind in chips.Behind)
-        {
-            <span class="ms-chip ms-k-chip ms-k-tail-chip" @key="behind">@behind</span>
+            @if (chips.Live > 0)
+            {
+                <span class="ms-chip ms-k-chip ms-k-tail-chip ms-k-tail-chip-live">@KafkaTailText.LiveChip(chips.Live)</span>
+            }
         }
-    }
+    </div>
 </div>
 
 @code {
@@ -29,6 +33,14 @@
     [EditorRequired]
     public Func<(int Live, IReadOnlyList<string> Behind)?> Chips { get; set; } = static () => null;
 
+    private string line = string.Empty;
+
+    protected override void OnParametersSet() => line = Describe();
+
     /// <summary>Redraws this line and its chips alone.</summary>
-    public Task RefreshAsync() => InvokeAsync(StateHasChanged);
+    public Task RefreshAsync() => InvokeAsync(() =>
+    {
+        line = Describe();
+        StateHasChanged();
+    });
 }

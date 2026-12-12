@@ -151,39 +151,43 @@
                             <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="ResumeAsync">Resume</button>
                             <button type="button" class="ms-button" disabled="@busy" @onclick="JumpToNowAsync">Jump to now</button>
                         }
-                        <button type="button" class="@(CanResume ? "ms-button" : "ms-button ms-button-primary")" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
                         @if (session is not null && endedBy is null)
                         {
                             <button type="button" class="ms-button" disabled="@busy" @onclick="StopAsync">Stop</button>
                         }
+                        @* Start last: it starts a new tail, it is not the way back to this one. *@
+                        <button type="button" class="@(CanResume ? "ms-button" : "ms-button ms-button-primary")" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
                     }
                 </span>
             </Actions>
             <Status>
                 @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
                    The live line and its chips stand beside it, outside it, so that the tick and the batches are not announced. *@
-                <span class="ms-k-status" id="ms-run-status" role="status">
-                    @if (session is { } shown)
+                <div class="ms-k-tail-bar">
+                    <span class="ms-k-status" id="ms-run-status" role="status">
+                        @if (session is { } shown)
+                        {
+                            @if (running)
+                            {
+                                <span class="ms-sr-only">@KafkaTailText.StartedLine</span>
+                            }
+                            else if (pause is { } paused)
+                            {
+                                string pausedLine = KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count);
+                                <span class="ms-k-status-stop ms-k-tail-paused" title="@pausedLine">@pausedLine</span>
+                            }
+                            else if (endedBy is { } ended)
+                            {
+                                <span class="ms-k-status-stop" title="@KafkaTailText.Ended(ended)">@KafkaTailText.Ended(ended)</span>
+                            }
+                        }
+                    </span>
+                    @if (session is not null && running)
                     {
-                        @if (running)
-                        {
-                            <span class="ms-sr-only">@KafkaTailText.StartedLine</span>
-                        }
-                        else if (pause is { } paused)
-                        {
-                            <span class="ms-k-status-stop ms-k-tail-paused">@KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count)</span>
-                        }
-                        else if (endedBy is { } ended)
-                        {
-                            <span class="ms-k-status-stop">@KafkaTailText.Ended(ended)</span>
-                        }
+                        <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
                     }
-                </span>
-                @if (session is not null && running)
-                {
-                    <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
-                }
-                <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
+                    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
+                </div>
             </Status>
             <Tools>
                 @if (session is { } exporting && !running && !starting && exporting.Ring.Count > 0)

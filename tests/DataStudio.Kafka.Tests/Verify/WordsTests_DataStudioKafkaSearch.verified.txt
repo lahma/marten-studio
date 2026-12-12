@@ -16,6 +16,21 @@ Scope
 [SearchWholeWindow]
 Search the whole window
 
+[SortArrival]
+Arrival
+
+[SortCurrent]
+Current order
+
+[SortMenuLabel]
+Sort the matches
+
+[SortPosition]
+Topic, partition, offset
+
+[SortTime]
+Time
+
 [StartedLine]
 Search started.
 
@@ -75,6 +90,9 @@ last <label>
 
 [ScopeSummary(["<topics> 1", "<topics> 2"], "<window>", true, true)]
 <topics> 1, <topics> 2 · <window> · including uncommitted records · record index ignored
+
+[SortButton("<order>")]
+Sort: <order>
 
 [State(EndOfWindow)]
 read to the window's end

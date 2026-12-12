@@ -155,7 +155,9 @@ public class KafkaSearchWorkbenchTests
         Zone(page, "status").QuerySelector(".ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left", "the allowance shows after a run too");
         Zone(page, "status").QuerySelector(".ms-k-facts")!.TextContent.Should().NotContain("Undecidable");
         Zone(page, "status").QuerySelector("[role=status] .ms-k-facts").Should().BeNull("the facts stand outside the announced sentence");
-        Zone(page, "tools").QuerySelectorAll(".ms-k-sort button").Select(static x => x.TextContent).Should().Equal("Arrival", "Time", "Topic, partition, offset");
+        Zone(page, "tools").QuerySelectorAll(".ms-k-sort > .ms-menu-button > button").Should().ContainSingle("the sort is one control").Which.TextContent.Trim().Should().Be("Sort: Arrival");
+        Zone(page, "tools").QuerySelectorAll(".ms-k-sort button[role=menuitem] .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal("Arrival", "Time", "Topic, partition, offset");
+        Zone(page, "tools").QuerySelectorAll(".ms-k-sort [role=group], .ms-k-sort [aria-pressed]").Should().BeEmpty("no label and no row of three buttons");
         Zone(page, "tools").QuerySelector(".ms-k-export-menu").Should().NotBeNull();
         page.FindAll(".ms-k-status .ms-k-export-menu, [role=status] .ms-k-export-menu, [aria-live] .ms-k-export-menu").Should().BeEmpty("the export stands outside any status or live region");
 
