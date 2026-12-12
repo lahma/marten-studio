@@ -455,7 +455,7 @@
                                                             <JsonView Json="@json"
                                                                       Label="Document"
                                                                       AutoExpandDepth="0"
-                                                                      PeekOmit="@LeaveOutId(row.Id)"
+                                                                      PeekOmitText="@row.Id"
                                                                       ShowSearch="false"
                                                                       ShowToolbar="false"
                                                                       DownloadFileName="document.json"
@@ -569,13 +569,6 @@
     private ElementReference orderByInput;
     private DotNetObjectReference<LinqQueryPanel>? orderByReference;
     private LinqModeStatus? orderByRegisteredFor;
-
-    /// <summary>
-    /// The document's own preview leaves out the member whose text is the row's id, which the ID column says (the id member is not always called
-    /// <c>Id</c>, so it is the value that is compared). The open tree still shows it.
-    /// </summary>
-    private static Func<string, string, bool> LeaveOutId(string id) =>
-        string.IsNullOrEmpty(id) ? static (_, _) => false : (_, text) => string.Equals(text, id, StringComparison.Ordinal);
 
     private string? whereError;
     private int whereErrorPosition = -1;

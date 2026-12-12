@@ -52,6 +52,9 @@ public partial class StylesheetTests
         Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
     }
 
+    /// <summary>The scoped rules this section means to have: the result's tab strip wraps in the bar's tools zone.</summary>
+    private static readonly string[] IntendedScopedSelectors = [".ms-workbench-tools .ms-query-tabs"];
+
     /// <summary>The check that keeps a section from changing a class an earlier section owns everywhere it is used.</summary>
     [Fact]
     public void No_class_the_query_rows_section_declares_is_declared_anywhere_earlier_in_the_file()
@@ -59,10 +62,14 @@ public partial class StylesheetTests
         string section = Ux3QueryRowsSection();
         string earlier = BeforeUx3QueryRows();
 
-        // A class on its own is a declaration of it, which must be new; one used in a selector scoped by a combinator (".ms-workbench-tools .ms-query-tabs")
-        // is a rule for that place, as an appended section is for.
-        var classes = AllSelectors(section)
-            .Where(static selector => selector.Length > 0 && !Regex.IsMatch(selector, @"[\s>+~]", RegexOptions.None, TimeSpan.FromSeconds(5)))
+        // A class on its own is a declaration of it, which must be new. A selector scoped by a combinator is a rule for that place only, and only the
+        // ones named here are meant: ".ms-studio .ms-json-preview { overflow: hidden }" would be scoped too, and would break the Documents list.
+        List<string> selectors = [.. AllSelectors(section).Where(static selector => selector.Length > 0)];
+        List<string> scoped = [.. selectors.Where(static selector => Regex.IsMatch(selector, @"[\s>+~]", RegexOptions.None, TimeSpan.FromSeconds(5)))];
+        scoped.Should().BeSubsetOf(IntendedScopedSelectors, "a scoped selector the section did not mean to have changes a class an earlier section owns");
+
+        var classes = selectors
+            .Except(scoped)
             .SelectMany(static selector => Regex.Matches(selector, @"\.(?<name>ms-[A-Za-z0-9_-]+)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["name"].Value))
             .Distinct()
             .ToList();
@@ -84,10 +91,10 @@ public partial class StylesheetTests
     {
         string css = Css.Value;
 
-        Matches(".ms-json-tree:focus-within .ms-json-row-focused").Should().ContainSingle("the focused look sits under :focus-within");
+        Matches(".ms-json:focus-within .ms-json-row-focused").Should().ContainSingle("the focused look sits under the viewer's :focus-within (the copy menu's popover is in the viewer, outside its tree)");
         Matches(".ms-json-row-focused").Should().BeEmpty("no rule draws it for a tree nobody is in");
-        Declaration(".ms-json-tree:focus-within .ms-json-row-focused", "background-color").Should().Be("var(--ms-json-row-focus)");
-        Declaration(".ms-json-tree:focus-within .ms-json-row-focused", "border-left-color").Should().Be("var(--ms-color-primary)");
+        Declaration(".ms-json:focus-within .ms-json-row-focused", "background-color").Should().Be("var(--ms-json-row-focus)");
+        Declaration(".ms-json:focus-within .ms-json-row-focused", "border-left-color").Should().Be("var(--ms-color-primary)");
         css.Should().Contain(".ms-json-row:focus-visible", "a row the keyboard reached still shows it");
     }
 

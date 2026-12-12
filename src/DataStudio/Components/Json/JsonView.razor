@@ -181,6 +181,7 @@
     private Dictionary<int, int> _badges = [];
     private ImmutableArray<JsonMatch> _matches = ImmutableArray<JsonMatch>.Empty;
 
+    private string? _builtPeekOmitText;
     private string? _builtFrom;
     private string? _builtColumn;
     private JsonModelOptions? _builtOptions;
@@ -313,13 +314,13 @@
     public int MaxBytesForRaw { get; set; } = JsonModelOptions.Default.MaxBytesForRaw;
 
     /// <summary>
-    /// Leaves members out of the preview a collapsed <em>root</em> shows, and out of its budget: it is given a member's name (<see langword="null"/>
-    /// for an array element is the empty string) and its displayed text (a scalar's text; empty for an object or an array, which are never left out), and answers
-    /// whether to leave it out. The count beside the preview still counts every member, a nested container's preview and the open tree are as they were,
-    /// and it is read when a preview is built: a new predicate alone does not rebuild one. Unset, nothing is left out.
+    /// Text that the preview a collapsed <em>root</em> shows leaves out: the <em>first scalar</em> member of the root whose displayed text equals it is not printed
+    /// and does not count against the preview's budget, and no other member is (a container is never left out). A query row passes its id, which its own
+    /// column says. The count beside the preview still counts every member, a nested container's preview and the open tree are as they were. A string and
+    /// not a delegate, so that a page's rows cannot be re-rendered by a parameter that is new every time. Null or empty: nothing is left out.
     /// </summary>
     [Parameter]
-    public Func<string, string, bool>? PeekOmit { get; set; }
+    public string? PeekOmitText { get; set; }
 
     /// <summary>How many levels are expanded on first render.</summary>
     [Parameter]
@@ -382,6 +383,13 @@
 
     protected override void OnParametersSet()
     {
+        // The root's preview depends on this text: a new one builds it again, an equal one leaves it as it is.
+        if (!string.Equals(PeekOmitText, _builtPeekOmitText, StringComparison.Ordinal))
+        {
+            _builtPeekOmitText = PeekOmitText;
+            _previews.Remove(0);
+        }
+
         // A host that takes the search bar away takes the only controls that could step through or
         // clear the matches with it - and the highlighting, the badges on collapsed containers and the
         // scroll position it moved to all survive a parameter change, because they are not part of the
@@ -653,14 +661,32 @@
 
         if (!_previews.TryGetValue(nodeId, out var preview))
         {
-            var omit = nodeId == 0 && PeekOmit is { } leaveOut
-                ? (Func<JsonViewNode, bool>)(child => leaveOut(child.Key ?? string.Empty, child.IsContainer ? string.Empty : child.Display))
-                : null;
-            preview = JsonPreview.Build(_model, nodeId, out _, omit) ?? string.Empty;
+            var omitted = nodeId == 0 ? FirstScalarWithText(node, PeekOmitText) : -1;
+            preview = JsonPreview.Build(_model, nodeId, out _, omitted < 0 ? null : child => child.Id == omitted) ?? string.Empty;
             _previews[nodeId] = preview;
         }
 
         return preview.Length == 0 ? null : preview;
+    }
+
+    /// <summary>The id of the first scalar child of <paramref name="node" /> whose displayed text is <paramref name="text" />, or <c>-1</c>.</summary>
+    private int FirstScalarWithText(JsonViewNode node, string? text)
+    {
+        if (string.IsNullOrEmpty(text) || node.ChildStart < 0)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < node.ChildCount; i++)
+        {
+            var child = _model.Nodes[node.ChildStart + i];
+            if (!child.IsContainer && string.Equals(child.Display, text, StringComparison.Ordinal))
+            {
+                return child.Id;
+            }
+        }
+
+        return -1;
     }
 
     private string? LabelOf(int nodeId)

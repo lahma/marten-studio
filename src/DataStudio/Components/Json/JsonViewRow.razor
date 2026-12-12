@@ -2,7 +2,6 @@
 @using System.Text.Json
 @using DataStudio.Components.Json
 @using DataStudio.Services.Json
-@inject IJSRuntime JsRuntime
 @*
     One row of the flat model. Everything it needs arrives as a plain parameter - no model type crosses
     this boundary, which is what keeps the whole JSON service layer internal while the component itself
@@ -366,30 +365,12 @@
     private Task RequestFocusAsync() => OnFocusRequested.InvokeAsync(NodeId);
 
     /// <summary>
-    /// A click on the summary of a collapsed container - its preview and its count - opens it, as the arrow does, unless the click ended a drag that selected
-    /// text: a drag over a preview is a copy, and a click that selects nothing is a click. The row's own handler, which the click reaches next, focuses the row.
+    /// A click on the summary of a collapsed container - its preview and its count - opens it, as the arrow does. A click that ended a drag selecting text
+    /// never gets here: studio.js stops it in the browser. Nothing is awaited before <see cref="Expanded" /> is read, and the row's own handler, which the
+    /// click reaches next, focuses the row.
     /// </summary>
-    private async Task OpenFromSummaryAsync()
-    {
-        if (Expanded || !IsContainer || ChildCount == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            if (await JsRuntime.InvokeAsync<bool>("martenStudio.json.hasSelection"))
-            {
-                return;
-            }
-        }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-            // No browser to ask (prerendering): there is no selection to protect.
-        }
-
-        await OnToggle.InvokeAsync(NodeId);
-    }
+    private Task OpenFromSummaryAsync() =>
+        Expanded || !IsContainer || ChildCount == 0 ? Task.CompletedTask : OnToggle.InvokeAsync(NodeId);
 
     private Task ToggleStringAsync() => OnToggleString.InvokeAsync(NodeId);
 

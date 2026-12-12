@@ -922,16 +922,24 @@
         }
     };
 
-    window.martenStudio.json = window.martenStudio.json || {
-        /*
-         * Whether the reader has text selected, so that the click which ended a drag over a collapsed row's preview selects and does not also open
-         * the row. A click that selects nothing is a click.
-         */
-        hasSelection: function () {
-            const selection = window.getSelection && window.getSelection();
-            return !!selection && !selection.isCollapsed;
-        },
+    /*
+     * A click on the summary of a collapsed JSON row (its preview and its count) opens the row - unless it ended a drag that selected text, which is
+     * a copy. The decision is made here, in the capture phase, and not by a question put to the server: the click that ends such a drag is stopped
+     * before Blazor's listener hears it, so the server never sees it, and two quick clicks cannot both be answered from a stale state.
+     */
+    document.addEventListener("click", function (event) {
+        const target = event.target;
+        if (!target || !target.closest || !target.closest(".ms-json-summary-click")) {
+            return;
+        }
 
+        const selection = window.getSelection && window.getSelection();
+        if (selection && !selection.isCollapsed) {
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    window.martenStudio.json = window.martenStudio.json || {
         /*
          * Opens the shared copy menu from the keyboard. A mouse press goes through the row button's
          * `popovertarget` and never reaches this.
