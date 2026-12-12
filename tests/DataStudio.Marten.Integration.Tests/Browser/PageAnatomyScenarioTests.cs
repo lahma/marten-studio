@@ -305,6 +305,9 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
             await studio.Page.Locator(".ms-query-run").First.ClickAsync();
             await studio.Page.Locator(".ms-query-linq-events .ms-event-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            // The region's cap is written by the workbench script after the cards are drawn: measure once it is.
+            await studio.Page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
             JsonElement after = await studio.Page.EvaluateAsync<JsonElement>(FilterRow);
             after.GetProperty("documentHeight").GetInt32().Should().BeLessThanOrEqualTo(after.GetProperty("windowHeight").GetInt32(), "the document does not scroll with a result in");
 
