@@ -19546,3 +19546,9 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-xs) var(--ms-space-sm);
     min-width: 0;
 }
+
+/* The tabs of Sessions stand directly under the status line (the earlier rule's top margin made room for the stat cards it used to follow) and the
+   content follows at the page's own gap, so the sessions start on the first screen. */
+.ms-mon-tabs {
+    margin: 0;
+}
