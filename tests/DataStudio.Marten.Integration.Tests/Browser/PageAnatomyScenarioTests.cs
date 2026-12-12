@@ -1643,12 +1643,17 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private const int LinqFirstScreen = 11;
 
     /// <summary>
-    /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, a drag over a preview that selects text does not, and the focused look of a row is
-    /// drawn while its viewer holds focus and not otherwise. The events of one circuit run in order, so the drag over row 2 is proved not to have opened it
-    /// by row 2 still being closed once the click on row 3 has been answered.
+    /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, the click that ends a drag over a preview while text is selected does not, and the
+    /// focused look of a row is drawn while its viewer holds focus and not otherwise. The events of one circuit run in order, so that click on row 2 is proved
+    /// not to have opened it by row 2 still being closed once the click on row 3 has been answered.
     /// </summary>
+    /// <remarks>
+    /// The selection is made by script and the click that ends a drag is dispatched, not made with the mouse: whether a mouse drag selects text is the
+    /// platform's input stack (it did on Windows and selected nothing on the Linux runner), and what the studio owns is the guard, which reads only whether
+    /// the selection is collapsed when the click arrives.
+    /// </remarks>
     [BrowserFact]
-    public async Task A_click_on_a_collapsed_rows_preview_opens_it_a_drag_that_selects_text_does_not_and_only_the_focused_viewer_shows_its_row()
+    public async Task A_click_on_a_collapsed_rows_preview_opens_it_a_click_while_text_is_selected_does_not_and_only_the_focused_viewer_shows_its_row()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-row-click", fixture.Root, "admin", async studio =>
         {
@@ -1665,20 +1670,18 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             ILocator row3 = rows.Nth(2);
             (await row2.Locator(".ms-json-peek").EvaluateAsync<string>("e => getComputedStyle(e.closest('.ms-json-summary')).cursor")).Should().Be("pointer");
 
-            // Drag over row 2's preview: text is selected, and the click that ends the drag is stopped before the server hears it.
-            LocatorBoundingBoxResult? box = await row2.Locator(".ms-json-peek").BoundingBoxAsync();
-            box.Should().NotBeNull();
-            await page.Mouse.MoveAsync(box!.X + 20, box.Y + box.Height / 2);
-            await page.Mouse.DownAsync();
-            await page.Mouse.MoveAsync(box.X + 220, box.Y + box.Height / 2);
-            await page.Mouse.UpAsync();
-            (await page.EvaluateAsync<string>("() => window.getSelection().toString()")).Should().NotBeEmpty("the drag selected text");
+            // Row 2's preview text is selected, and the click a drag over it ends with arrives: the guard stops it before the server hears it.
+            ILocator peek2 = row2.Locator(".ms-json-peek");
+            await peek2.EvaluateAsync("e => { const r = document.createRange(); r.selectNodeContents(e); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }");
+            (await page.EvaluateAsync<string>("() => window.getSelection().toString()")).Should().NotBeEmpty("the preview's text is selected");
+            await peek2.DispatchEventAsync("click");
+            (await page.EvaluateAsync<string>("() => window.getSelection().toString()")).Should().NotBeEmpty("the stopped click leaves the selection as it was");
 
             // A click on row 3's preview (it collapses the selection first, so it is a plain click) opens row 3; the events run in order,
             // so when row 3 is open the drag over row 2 has been answered, and row 2 is still closed.
             await row3.Locator(".ms-json-peek").ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 }, Timeout = 30_000 });
             await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr')[2].querySelector('[role=treeitem]').getAttribute('aria-expanded') === 'true'", null, Wait);
-            (await row2.Locator("[role=treeitem]").First.GetAttributeAsync("aria-expanded")).Should().Be("false", "the drag over row 2 did not open it");
+            (await row2.Locator("[role=treeitem]").First.GetAttributeAsync("aria-expanded")).Should().Be("false", "the click while text was selected did not open row 2");
             (await row2.Locator("[role=treeitem]").CountAsync()).Should().Be(1);
             ILocator root3 = row3.Locator("[role=treeitem]").First;
             (await root3.Locator(".ms-json-peek").CountAsync()).Should().Be(0, "the open root draws its brace, not its preview");
