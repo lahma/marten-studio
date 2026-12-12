@@ -248,4 +248,98 @@ public class ReplicationPageTests
             return Task.FromResult(Size ?? new TablespaceSize(tablespace, 1 << 20, null));
         }
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A: the page's anatomy (D55)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_shells_header_leads_the_page_the_lead_is_its_About_and_the_replicas_and_slots_are_the_main_content()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View(names: true, [ReplicationViewTests.Standby()]));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-repl-section").Should().HaveCount(7));
+
+        page.FindAll(".ms-page-head").Should().ContainSingle();
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("Replication");
+
+        IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue();
+        about.TextContent.Should().Contain("What the server's replication and write-ahead log are doing: slots, standbys and their lag, the archiver, WAL volume,")
+            .And.Contain("It changes nothing.");
+        page.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/replication");
+        page.FindAll(".ms-repl-lead").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull();
+
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector("#ms-repl-slots").Should().NotBeNull("the slots are in the main content");
+        main.QuerySelector("#ms-repl-standbys").Should().NotBeNull("the replicas are in the main content");
+        main.QuerySelector("#ms-repl-archiver").Should().BeNull("the archiver is below it");
+    }
+
+    [Fact]
+    public async Task The_status_line_is_one_fact_line_of_numbers_that_link_nowhere()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View(names: true, [ReplicationViewTests.Standby()]));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        string line = page.Find(".ms-fact-line").TextContent;
+        line.Should().Contain("slots").And.Contain("standbys streaming").And.Contain("this server is").And.Contain("archiving");
+        page.FindAll(".ms-fact-line a, .ms-stat-tile").Should().BeEmpty();
+        page.FindAll("dl.ms-repl-stats").Should().BeEmpty("the stat cards are the fact line now");
+    }
+
+    [Fact]
+    public async Task The_notes_about_one_table_are_hints_beside_its_heading_and_the_measure_buttons_name_theirs()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View(names: true, [ReplicationViewTests.Standby()]));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-repl-section").Should().HaveCount(7));
+
+        page.FindAll(".ms-hint").Should().HaveCount(2, "the I/O table's note and the tablespaces' note");
+        page.Find("#ms-repl-measure-note").TextContent.Should().Contain("A size is read only when asked, one tablespace at a time");
+        page.FindAll(".ms-repl-tablespaces button").Should().OnlyContain(static x => x.GetAttribute("aria-describedby") == "ms-repl-measure-note");
+        page.FindAll("p.ms-repl-note").Select(static x => x.TextContent).Should().NotContain(static x => x.Contains("A size is read only when asked"));
+        page.Find("#ms-repl-io").Closest(".ms-mon-heading").Should().NotBeNull("the heading's own name never holds its hint's");
+    }
+
+    [Fact]
+    public async Task The_gate_notice_and_a_withheld_name_stay_visible_outside_any_fold()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View(names: false, [ReplicationViewTests.Standby()]));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-repl-gate").Should().ContainSingle());
+
+        page.Find(".ms-repl-gate").Closest("details, .ms-about").Should().BeNull();
+        page.Find(".ms-repl-gate").TextContent.Should().Contain("did not allow ViewDatabaseActivity");
+
+        (PostgresComponentContext off, _) = await ContextAsync(View(names: false), capabilities: false);
+        await using PostgresComponentContext ownedOff = off;
+
+        var disabled = off.Render<ReplicationPage>();
+        disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().ContainSingle());
+        disabled.Find(".ms-capability-disabled").Closest("details, .ms-about").Should().BeNull();
+        disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.ViewDatabaseActivity");
+    }
+
+    [Fact]
+    public async Task A_refusal_draws_no_main_content_and_stays_visible()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(ReplicationView.Refused(ReplicationRefusal.StorePolicy, "Your account may not see this database's replication."));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-repl-refusal").Should().ContainSingle());
+
+        page.Find(".ms-repl-refusal").Closest("details, .ms-about").Should().BeNull();
+        page.FindAll("[data-ms-main]").Should().BeEmpty();
+    }
 }

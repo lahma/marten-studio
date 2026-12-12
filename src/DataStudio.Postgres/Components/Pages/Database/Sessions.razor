@@ -55,18 +55,18 @@
         <span>Sessions</span>
     </nav>
 
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Sessions</h1>
-        <div class="ms-sessions-actions">
+    <PageHeader Title="Sessions" AboutKey="postgres/sessions">
+        <Actions>
             <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-        </div>
-    </div>
-
-    <p class="ms-sessions-lead">
-        Who is connected to this database right now, what they are waiting for and what is locked - read when this page
-        opens, once per <code>HealthInterval</code> while it stays open, and on Refresh. It changes nothing: there is no
-        cancel and no terminate here.
-    </p>
+        </Actions>
+        <About>
+            <p class="ms-sessions-lead">
+                Who is connected to this database right now, what they are waiting for and what is locked - read when this page
+                opens, once per <code>HealthInterval</code> while it stays open, and on Refresh. It changes nothing: there is no
+                cancel and no terminate here.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && summary is null))
     {
@@ -95,60 +95,43 @@
     }
     else
     {
-        <dl class="ms-sessions-stats">
-            <div class="ms-sessions-stat">
-                <dt>Sessions</dt>
-                <dd>@SessionText.Number(summary.SessionCount)</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Waiting for a lock</dt>
-                <dd class="@(summary.Waiting > 0 ? "ms-sessions-stat-alert" : null)">@SessionText.Number(summary.Waiting)</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Longest transaction</dt>
-                <dd>@(summary.LongestTransaction is { } longest ? SessionText.Duration(longest) : "none open")</dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>Prepared transactions</dt>
-                <dd class="@(summary.PreparedCount > 0 ? "ms-sessions-stat-alert" : null)">
-                    @SessionText.Number(summary.PreparedCount)
-                    @if (summary.OldestPrepared is { } oldest)
-                    {
-                        <span class="ms-sessions-stat-note">oldest @SessionText.Duration(oldest)</span>
-                    }
-                </dd>
-            </div>
-            <div class="ms-sessions-stat">
-                <dt>This process's pool</dt>
-                <dd>@PoolText(summary.Pool)</dd>
-            </div>
-        </dl>
-
-        @if (summary.ByState.Count > 0)
+        @if (summary.Waiting > 0 || summary.PreparedCount > 0)
         {
-            <p class="ms-sessions-states">
-                @foreach (KeyValuePair<string, int> state in summary.ByState)
+            @* The two numbers that matter, each a link to the rows it counts; a quiet count is a fact of the line below. *@
+            <StatLinks Label="Sessions that need attention">
+                @if (summary.Waiting > 0)
                 {
-                    <span class="ms-sessions-state" @key="state.Key">@state.Key <strong>@SessionText.Number(state.Value)</strong></span>
+                    <StatLink Href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope, SessionLinks.BlockingView)"
+                              Value="@SessionText.Number(summary.Waiting)" Label="waiting for a lock" Tone="warning" />
                 }
-            </p>
+
+                @if (summary.PreparedCount > 0)
+                {
+                    <StatLink Href="@(SessionLinks.ToSessions(Descriptor, State.ActiveScope) + "#ms-sessions-prepared")"
+                              Value="@SessionText.Number(summary.PreparedCount)"
+                              Label="@("prepared transactions" + (summary.OldestPrepared is { } oldest ? ", oldest " + SessionText.Duration(oldest) : string.Empty))"
+                              Tone="warning" />
+                }
+            </StatLinks>
         }
 
-        @foreach (string caveat in summary.Caveats)
-        {
-            <p class="ms-sessions-caveat" @key="caveat"><strong>How sure:</strong> @caveat</p>
-        }
-
-        @DetailsNotice(summary.Details)
-
-        @if (details is { Refusal: not DatabaseRefusal.None } refused)
-        {
-            <div class="ms-alert ms-alert-warning ms-sessions-refusal" role="status">
-                <div class="ms-alert-content">
-                    <p>@refused.Reason</p>
-                </div>
-            </div>
-        }
+        <FactLine Label="Sessions of this database at a glance">
+            <Fact Value="@SessionText.Number(summary.SessionCount)" Label="sessions" />
+            @foreach (KeyValuePair<string, int> state in summary.ByState)
+            {
+                <Fact @key="state.Key" Value="@SessionText.Number(state.Value)" Label="@state.Key" />
+            }
+            @if (summary.Waiting == 0)
+            {
+                <Fact Value="0" Label="waiting for a lock" />
+            }
+            @if (summary.PreparedCount == 0)
+            {
+                <Fact Value="0" Label="prepared transactions" />
+            }
+            <Fact LabelFirst="true" Label="longest transaction" Value="@(summary.LongestTransaction is { } longest ? SessionText.Duration(longest) : "none open")" />
+            <Fact LabelFirst="true" Label="this process's pool" Value="@PoolFact(summary.Pool)" Title="@PoolText(summary.Pool)" />
+        </FactLine>
 
         <nav class="ms-tabs ms-sessions-tabs" aria-label="Sections of Sessions">
             <a class="@(BlockingTab || HoldersTab ? "ms-tab" : "ms-tab ms-tab-active")"
@@ -172,90 +155,39 @@
             </a>
         </nav>
 
+        @foreach (string caveat in summary.Caveats)
+        {
+            <p class="ms-sessions-caveat" @key="caveat"><strong>How sure:</strong> @caveat</p>
+        }
+
+        @DetailsNotice(summary.Details)
+
+        @if (details is { Refusal: not DatabaseRefusal.None } refused)
+        {
+            <div class="ms-alert ms-alert-warning ms-sessions-refusal" role="status">
+                <div class="ms-alert-content">
+                    <p>@refused.Reason</p>
+                </div>
+            </div>
+        }
+
         @if (BlockingTab)
         {
-            <SessionsBlocking SummaryModel="summary" DetailsModel="details" ShowDetails="ShowDetails" />
+            <div data-ms-main>
+                <SessionsBlocking SummaryModel="summary" DetailsModel="details" ShowDetails="ShowDetails" />
+            </div>
         }
         else if (HoldersTab)
         {
-            <SessionsHolders SummaryModel="summary" DetailsModel="details" ShowDetails="ShowDetails" />
+            <div data-ms-main>
+                <SessionsHolders SummaryModel="summary" DetailsModel="details" ShowDetails="ShowDetails" />
+            </div>
         }
         else
         {
-            @if (summary.Connections is { } database)
-            {
-                @* Issue #8 G9: one aggregate over every session the role may see, never the capped list below. The database's
-                   row and the server's budget are database-wide; an application's name is another program's, so the named rows
-                   are the details' and are drawn only past the ViewDatabaseActivity gate. *@
-                <section class="ms-sessions-section ms-sessions-apps" aria-labelledby="ms-sessions-apps">
-                    <h2 class="ms-sessions-heading" id="ms-sessions-apps">By application</h2>
-
-                    @if (summary.Budget is { } budget)
-                    {
-                        <p class="ms-sessions-budget">
-                            @SessionText.Count(budget.ServerConnections, "client session") on the whole server, of
-                            <code>max_connections</code> @SessionText.Number(budget.MaxConnections), @SessionText.Number(budget.Reserved) of
-                            them reserved (<code>superuser_reserved_connections</code>, and <code>reserved_connections</code> from
-                            PostgreSQL 16).
-                        </p>
-                    }
-
-                    <TableScroll Label="This database's sessions by application">
-                        <table class="ms-table ms-sessions-table ms-sessions-apps-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Application</th>
-                                    <th scope="col">Sessions</th>
-                                    <th scope="col">Active</th>
-                                    <th scope="col">Idle</th>
-                                    <th scope="col">Idle in transaction</th>
-                                    <th scope="col">Waiting on a lock</th>
-                                    <th scope="col">State not visible</th>
-                                    <th scope="col">Oldest transaction</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (ShowDetails)
-                                {
-                                    @foreach (SessionApplicationCounts application in details!.Applications)
-                                    {
-                                        <tr @key="@("app:" + application.Application)">
-                                            <td>@(string.IsNullOrEmpty(application.Application) ? "(none set)" : application.Application)</td>
-                                            @ApplicationCells(application)
-                                        </tr>
-                                    }
-                                }
-                                <tr @key="@("total")" class="ms-sessions-apps-total">
-                                    <th scope="row">This database</th>
-                                    @ApplicationCells(database)
-                                </tr>
-                            </tbody>
-                        </table>
-                    </TableScroll>
-
-                    @if (!ShowDetails && summary.ApplicationCount > 0)
-                    {
-                        <p class="ms-muted ms-sessions-apps-note">
-                            @SessionText.Count(summary.ApplicationCount, "application") connected. Their names are details, shown with
-                            session details.
-                        </p>
-                    }
-                    else if (ShowDetails && details!.ApplicationCount > details.Applications.Count)
-                    {
-                        <p class="ms-sessions-caveat"><strong>How sure:</strong> Only the @SessionText.Number(details.Applications.Count) applications with the most sessions, of @SessionText.Number(details.ApplicationCount), are listed; the total counts them all.</p>
-                    }
-
-                    @if (summary.Budget is { AllSessionsVisible: false })
-                    {
-                        <p class="ms-sessions-caveat">
-                            <strong>How sure:</strong> the studio's Postgres role is not a member of pg_read_all_stats, so other roles'
-                            sessions are counted in "State not visible" and in no state; the totals count every session.
-                        </p>
-                    }
-                </section>
-            }
-
-            <section class="ms-sessions-section" aria-labelledby="ms-sessions-list">
+            @* The sessions are the page: the first thing under the status line. The locks, the prepared transactions and the
+               by-application counts follow them. *@
+            <section class="ms-sessions-section" aria-labelledby="ms-sessions-list" data-ms-main>
                 <h2 class="ms-sessions-heading" id="ms-sessions-list">Sessions</h2>
 
                 @if (summary.Sessions.Count == 0)
@@ -472,6 +404,79 @@
                     </p>
                 }
             </section>
+
+            @if (summary.Connections is { } database)
+            {
+                @* Issue #8 G9: one aggregate over every session the role may see, never the capped list below. The database's
+                   row and the server's budget are database-wide; an application's name is another program's, so the named rows
+                   are the details' and are drawn only past the ViewDatabaseActivity gate. *@
+                <section class="ms-sessions-section ms-sessions-apps" aria-labelledby="ms-sessions-apps">
+                    <h2 class="ms-sessions-heading" id="ms-sessions-apps">By application</h2>
+
+                    @if (summary.Budget is { } budget)
+                    {
+                        <p class="ms-sessions-budget">
+                            @SessionText.Count(budget.ServerConnections, "client session") on the whole server, of
+                            <code>max_connections</code> @SessionText.Number(budget.MaxConnections), @SessionText.Number(budget.Reserved) of
+                            them reserved (<code>superuser_reserved_connections</code>, and <code>reserved_connections</code> from
+                            PostgreSQL 16).
+                        </p>
+                    }
+
+                    <TableScroll Label="This database's sessions by application">
+                        <table class="ms-table ms-sessions-table ms-sessions-apps-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Application</th>
+                                    <th scope="col">Sessions</th>
+                                    <th scope="col">Active</th>
+                                    <th scope="col">Idle</th>
+                                    <th scope="col">Idle in transaction</th>
+                                    <th scope="col">Waiting on a lock</th>
+                                    <th scope="col">State not visible</th>
+                                    <th scope="col">Oldest transaction</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (ShowDetails)
+                                {
+                                    @foreach (SessionApplicationCounts application in details!.Applications)
+                                    {
+                                        <tr @key="@("app:" + application.Application)">
+                                            <td>@(string.IsNullOrEmpty(application.Application) ? "(none set)" : application.Application)</td>
+                                            @ApplicationCells(application)
+                                        </tr>
+                                    }
+                                }
+                                <tr @key="@("total")" class="ms-sessions-apps-total">
+                                    <th scope="row">This database</th>
+                                    @ApplicationCells(database)
+                                </tr>
+                            </tbody>
+                        </table>
+                    </TableScroll>
+
+                    @if (!ShowDetails && summary.ApplicationCount > 0)
+                    {
+                        <p class="ms-muted ms-sessions-apps-note">
+                            @SessionText.Count(summary.ApplicationCount, "application") connected. Their names are details, shown with
+                            session details.
+                        </p>
+                    }
+                    else if (ShowDetails && details!.ApplicationCount > details.Applications.Count)
+                    {
+                        <p class="ms-sessions-caveat"><strong>How sure:</strong> Only the @SessionText.Number(details.Applications.Count) applications with the most sessions, of @SessionText.Number(details.ApplicationCount), are listed; the total counts them all.</p>
+                    }
+
+                    @if (summary.Budget is { AllSessionsVisible: false })
+                    {
+                        <p class="ms-sessions-caveat">
+                            <strong>How sure:</strong> the studio's Postgres role is not a member of pg_read_all_stats, so other roles'
+                            sessions are counted in "State not visible" and in no state; the totals count every session.
+                        </p>
+                    }
+                </section>
+            }
         }
 
         @foreach (HealthStatement statement in summary.Statements)
@@ -704,6 +709,20 @@
 
     private static string Wait(string? type, string? wait) =>
         type is null ? "–" : wait is null ? type : type + ": " + wait;
+
+    /// <summary>
+    /// The pool as a fact of the status line, which never wraps inside one fact: the short form of <see cref="PoolText" />, whose full
+    /// sentence is the fact's tooltip.
+    /// </summary>
+    private static string PoolFact(SessionPoolSummary? pool) => pool switch
+    {
+        null => "not read",
+        { Pooling: false } => "no pool",
+        { Ambiguous: true } => "not told apart",
+        { Matched: false } => "not matched",
+        { Used: { } used, Max: { } max } => used + " of " + max + " in use",
+        _ => "not read",
+    };
 
     private static string PoolText(SessionPoolSummary? pool) => pool switch
     {

@@ -384,7 +384,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
     [
         ("postgres", ".ms-pg-overview-server"),
         ("postgres/database", ".ms-db-rail-schemas .ms-db-rail-name"),
-        ("postgres/database/sessions", ".ms-sessions-stats"),
+        ("postgres/database/sessions", ".ms-fact-line"),
         ("postgres/database/connection", "#conn-settings tbody tr"),
         ("postgres/relationships", ".ms-graph-toolbar, .ms-graph-bar, .ms-alert"),
         ("postgres/health", ".ms-health-checks"),

@@ -164,7 +164,7 @@ public class SessionsBlockingPageTests
                 .Which.GetAttribute("aria-label").Should().Be("Copy the statement that ends pid 5151's session");
 
             page.FindAll("button").Where(static x => !x.ClassList.Contains("ms-copy-button")).Select(static x => x.TextContent.Trim())
-                .Should().Equal(["Refresh"], "the studio never cancels or terminates another session (K2): the statements are copied, never run");
+                .Should().Equal(["Refresh", "About this page"], "the studio never cancels or terminates another session (K2): the statements are copied, never run");
         }
         finally
         {
