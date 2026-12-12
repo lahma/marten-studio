@@ -11,7 +11,7 @@
     }
     else
     {
-        <a class="ms-fact-link" href="@Href">@Body</a>
+        <a class="ms-fact-link" href="@Href" @onclick="OnClick">@Body</a>
     }
 </li>
 
@@ -31,6 +31,15 @@
     /// <summary>Where the fact leads; when set, value and label are one link.</summary>
     [Parameter]
     public string? Href { get; set; }
+
+    /// <summary>
+    /// What a click on the link does besides following it, for a page that has to act on its own address (open and focus a row that the
+    /// address's fragment names, which the browser does not tell the page about when only the fragment changes). It is the anchor's
+    /// <c>@onclick</c>, and the <see cref="Href" /> stays, so a new tab or a copied link still works. Without an <see cref="Href" /> there is no
+    /// link and it is ignored.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
 
     /// <summary>Draws the label before the value ("high water #71").</summary>
     [Parameter]

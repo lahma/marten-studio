@@ -148,6 +148,13 @@ internal sealed record HealthCheckStatus(
 
     /// <summary>The host's reason for accepting the check, when <see cref="AcceptedCount" /> is above zero; else <see langword="null" />.</summary>
     public string? AcceptedReason { get; init; }
+
+    /// <summary>
+    /// For an <see cref="HealthCheckOutcome.Unavailable" /> row, which kind of expected state it is (<see cref="HealthCheckProblem.UnavailableReason" />),
+    /// so the Health page can tell "the host chose this" from "it ran out of time" without parsing a sentence. <see langword="null" /> for any other
+    /// outcome, and for a row the visitor is short of the gate of: what such a check did is not theirs to be told.
+    /// </summary>
+    public HealthUnavailableReason? UnavailableReason { get; init; }
 }
 
 /// <summary>

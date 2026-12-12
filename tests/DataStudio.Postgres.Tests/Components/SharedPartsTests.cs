@@ -30,6 +30,54 @@ public class SharedPartsTests
     };
 
     [Fact]
+    public void A_linked_facts_click_runs_its_callback_and_the_href_stays()
+    {
+        using BunitContext context = new();
+        int clicks = 0;
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "1")
+            .Add(x => x.Label, "critical")
+            .Add(x => x.Href, "health#finding-d01")
+            .Add(x => x.OnClick, EventCallback.Factory.Create(this, () => clicks++)));
+
+        IElement link = fact.Find("a.ms-fact-link");
+        link.GetAttribute("href").Should().Be("health#finding-d01", "a new tab and a copied link still work");
+
+        link.Click();
+
+        clicks.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_fact_with_no_href_is_not_a_link_whatever_its_callback()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "1")
+            .Add(x => x.Label, "critical")
+            .Add(x => x.OnClick, EventCallback.Factory.Create(this, () => { })));
+
+        fact.FindAll("a").Should().BeEmpty();
+        fact.Find("li.ms-fact").TextContent.Should().Contain("1").And.Contain("critical");
+    }
+
+    [Fact]
+    public void A_linked_fact_with_no_callback_is_a_plain_link()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "1")
+            .Add(x => x.Label, "critical")
+            .Add(x => x.Href, "health#finding-d01"));
+
+        fact.Find("a.ms-fact-link").GetAttribute("href").Should().Be("health#finding-d01");
+        fact.Find("a.ms-fact-link").Attributes.Select(static x => x.Name).Should().NotContain(static x => x.Contains("onclick", StringComparison.Ordinal), "no handler is registered for a link that asked for none");
+    }
+
+    [Fact]
     public void A_fact_line_is_a_named_list_with_one_item_a_fact_value_first()
     {
         using BunitContext context = new();
