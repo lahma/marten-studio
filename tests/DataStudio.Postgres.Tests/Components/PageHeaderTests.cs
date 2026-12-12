@@ -90,6 +90,26 @@ public class PageHeaderTests
     }
 
     [Fact]
+    public void A_re_render_with_another_AboutKey_gives_another_panel_and_the_new_keys_toggle()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> header = context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "Plan")
+            .Add(x => x.About, Text("x"))
+            .Add(x => x.AboutKey, "a/one"));
+        header.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:a/one");
+        header.Find(".ms-about").Id.Should().Be("ms-about-a-one");
+
+        header.Render(parameters => parameters.Add(x => x.AboutKey, "a/two"));
+
+        header.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:a/two");
+        header.Find("button.ms-about-toggle").GetAttribute("aria-controls").Should().Be("ms-about-a-two");
+        header.Find(".ms-about").Id.Should().Be("ms-about-a-two");
+        header.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
+    }
+
+    [Fact]
     public void An_About_without_a_key_throws()
     {
         using BunitContext context = new();

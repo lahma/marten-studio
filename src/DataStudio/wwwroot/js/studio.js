@@ -1752,6 +1752,13 @@
                     panel.setAttribute("hidden", "");
                 }
             }
+
+            // A region that appears or goes moves a workbench's result: ask for the measure now, so the frame requested from this click runs
+            // before that frame's paint and the result is not drawn one frame too tall.
+            const workbench = window.martenStudio.workbench;
+            if (workbench && typeof workbench.refresh === "function") {
+                workbench.refresh();
+            }
         }
 
         function applyWithin(root, state) {
@@ -1782,22 +1789,22 @@
             document.addEventListener("click", function (event) {
                 const target = event.target;
                 const toggle = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("[data-ms-toggle]") : null;
-                if (!toggle) {
+                if (toggle) {
+                    const open = toggle.getAttribute("aria-expanded") !== "true";
+                    setToggle(toggle, open);
+                    store(toggle.getAttribute("data-ms-toggle"), open);
                     return;
                 }
 
-                const open = toggle.getAttribute("aria-expanded") !== "true";
-                setToggle(toggle, open);
-                store(toggle.getAttribute("data-ms-toggle"), open);
-            });
-
-            // `toggle` does not bubble, so this listens in the capture phase: one listener for every <details> on the page.
-            document.addEventListener("toggle", function (event) {
-                const target = event.target;
-                if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("details[data-ms-remember]")) {
-                    store("details:" + target.getAttribute("data-ms-remember"), target.open);
+                // What the visitor did, not what the server drew: the browser fires `toggle` for a <details open> that is merely parsed or
+                // inserted, so the fold is stored from the click on its summary (a keyboard activation is a click too), which comes before
+                // the element flips.
+                const summary = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("summary") : null;
+                const fold = summary ? summary.parentElement : null;
+                if (fold && typeof fold.matches === "function" && fold.matches("details[data-ms-remember]")) {
+                    store("details:" + fold.getAttribute("data-ms-remember"), !fold.open);
                 }
-            }, true);
+            });
 
             if (typeof window.MutationObserver === "function" && document.body) {
                 // The pass runs in the observer's own microtask, before the browser paints the batch, so a remembered panel is
@@ -1884,15 +1891,17 @@
                     observe(part);
                 }
 
-                const top = Math.round(result.getBoundingClientRect().top + window.scrollY) + "px";
+                const top = Math.ceil(result.getBoundingClientRect().top + window.scrollY) + "px";
                 if (result.style.getPropertyValue(property) !== top) {
                     result.style.setProperty(property, top);
                 }
             }
 
-            const content = document.querySelector(".ms-content");
-            present.add(content);
-            observe(content);
+            // A banner above the content moves the result without resizing anything else observed, so .ms-main is watched as well.
+            for (const outer of [document.querySelector(".ms-main"), document.querySelector(".ms-content")]) {
+                present.add(outer);
+                observe(outer);
+            }
 
             for (const element of Array.from(observed)) {
                 if (!present.has(element)) {

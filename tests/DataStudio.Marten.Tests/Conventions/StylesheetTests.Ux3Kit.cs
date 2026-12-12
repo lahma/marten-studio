@@ -59,6 +59,9 @@ public partial class StylesheetTests
         media.Should().Contain("--ms-workbench-fill");
         media.Should().Contain("max-height: max(16rem, var(--ms-workbench-fill))");
         media.Should().Contain("position: sticky");
+        media.Should().Contain(".ms-workbench-result > .ms-table-scroll > .ms-table").And.Contain(".ms-workbench-scroll .ms-table");
+        media.Should().NotContain(".ms-workbench-result .ms-table thead", "only the regions that really scroll are scoped");
+        media.Should().Contain("border-radius: var(--ms-radius-lg)", "the scrolling box clips its own rounded corners");
         media.Should().Contain("var(--ms-workbench-top, 20rem)");
 
         string outside = section.Replace(media, string.Empty, StringComparison.Ordinal);

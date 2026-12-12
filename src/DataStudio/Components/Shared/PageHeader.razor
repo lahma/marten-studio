@@ -17,7 +17,7 @@
         @Actions
         @if (About is not null)
         {
-            <button type="button" class="ms-btn ms-btn-sm ms-about-toggle" aria-expanded="false"
+            <button type="button" @key="AboutKey" class="ms-btn ms-btn-sm ms-about-toggle" aria-expanded="false"
                     aria-controls="@AboutId" data-ms-toggle="about:@AboutKey">@AboutLabel</button>
         }
     </div>
@@ -28,7 +28,7 @@
 }
 @if (About is not null)
 {
-    <div id="@AboutId" class="ms-about" role="region" aria-label="@AboutLabel" hidden>@About</div>
+    <div @key="AboutKey" id="@AboutId" class="ms-about" role="region" aria-label="@AboutLabel" hidden>@About</div>
 }
 
 @code {

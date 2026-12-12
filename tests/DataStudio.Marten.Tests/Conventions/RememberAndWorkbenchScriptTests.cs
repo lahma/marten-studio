@@ -36,6 +36,16 @@ public class RememberAndWorkbenchScriptTests
     }
 
     [Fact]
+    public void Remember_stores_what_the_visitor_did_on_a_fold_and_not_what_the_server_drew()
+    {
+        string remember = Module("window.martenStudio.remember = window.martenStudio.remember ||");
+
+        remember.Should().NotContain("addEventListener(\"toggle\"", "the browser fires toggle for a <details open> that is merely parsed or inserted");
+        remember.Should().Contain("closest(\"summary\")").And.Contain("!fold.open");
+        remember.Should().Contain("workbench.refresh()", "a region that appears moves a workbench's result");
+    }
+
+    [Fact]
     public void Remember_is_bounded()
     {
         Module("window.martenStudio.remember = window.martenStudio.remember ||").Should().Contain("const limit = 200;");
@@ -52,5 +62,7 @@ public class RememberAndWorkbenchScriptTests
         workbench.Should().Contain("!== top", "the property is written only when its value changed");
         workbench.Should().NotContain("DotNet").And.NotContain("invokeMethod");
         workbench.Should().Contain("refresh");
+        workbench.Should().Contain("Math.ceil(").And.NotContain("Math.round(");
+        workbench.Should().Contain("\".ms-main\"").And.Contain("\".ms-content\"");
     }
 }
