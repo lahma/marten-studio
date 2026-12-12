@@ -24,8 +24,8 @@ internal static class KafkaTailText
     /// <summary>The line that says a paused tail jumped to now and reads again from the end, for a screen reader: the records produced while it was paused were skipped.</summary>
     public const string JumpedToNowLine = "Live tail jumped to now.";
 
-    /// <summary>The quiet line first in the result zone when the topics or the search text no longer say what the rows on screen were read with.</summary>
-    public const string PendingChange = "The rows below are of the earlier tail.";
+    /// <summary>The quiet note in the bar's status zone, beside the status element, while the topics or the search text no longer say what the rows on screen were read with: never in the result zone, where it would move every row.</summary>
+    public const string PendingChange = "Rows of the earlier tail";
 
     /// <summary>What the search syntax's help says before its fields: a tail takes the text Search takes.</summary>
     public const string SyntaxLead = "A tail takes the same text as Search.";

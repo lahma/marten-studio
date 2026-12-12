@@ -733,7 +733,7 @@ public class KafkaRelatedWorkbenchTests
         page.WaitForAssertion(() => Pending(page).Should().NotBeNull("the output of a run that failed is the earlier search's too, although it has no result"));
     }
 
-    private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");
+    private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending");
 
     [Fact]
     public async Task A_result_whose_topics_or_window_were_changed_says_it_is_of_the_earlier_search_first_in_the_result_and_not_before_a_first_run()
@@ -758,7 +758,11 @@ public class KafkaRelatedWorkbenchTests
         IElement line = Pending(page)!;
         line.TextContent.Should().Be(KafkaSearchText.PendingChange);
         line.Closest("details").Should().BeNull("outside every disclosure");
-        Zone(page, "result").Children[0].Should().BeSameAs(line, "first in the result zone");
+        line.GetAttribute("role").Should().Be("note");
+        line.Closest("[role=status]").Should().BeNull("the note is not in the status element, so it is not announced as a status");
+        line.Closest("[aria-live]").Should().BeNull("it appears and goes with the visitor's own typing and is not a live region");
+        line.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it stands right after the status element, before the allowance");
+        Zone(page, "result").QuerySelector(".ms-k-pending").Should().BeNull("nothing of it is in the result zone, where it would move every row");
 
         await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = true });
         page.WaitForAssertion(() => Pending(page).Should().BeNull("the topics put back"));
@@ -791,7 +795,7 @@ public class KafkaRelatedWorkbenchTests
     }
 
     [Fact]
-    public async Task A_refusal_stands_before_the_pending_change_line_and_both_before_the_caveats_and_the_timeline()
+    public async Task A_refusal_stands_before_the_caveats_and_the_timeline_and_the_pending_note_stays_in_the_bar()
     {
         await using KafkaSearchRig rig = new(engine: o =>
         {
@@ -818,7 +822,8 @@ public class KafkaRelatedWorkbenchTests
 
         IElement result = Zone(page, "result");
         result.Children[0].ClassList.Should().Contain("ms-k-note-warning", "the refusal of the start first");
-        result.Children[1].ClassList.Should().Contain("ms-k-pending", "then the pending-change line");
-        result.Children[2].ClassList.Should().Contain("ms-k-caveats");
+        result.Children[1].ClassList.Should().Contain("ms-k-caveats", "then the caveats");
+        result.QuerySelector(".ms-k-pending").Should().BeNull();
+        Pending(page).Should().NotBeNull("the form still differs from the result on screen");
     }
 }

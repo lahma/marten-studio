@@ -233,6 +233,7 @@
                                 CanExport="@(shownRun is { } exportable && CanExport(exportable.Input.Cluster))"
                                 ShowRate="true"
                                 Allowance="@allowance"
+                                PendingNote="@(HasPendingChange ? KafkaSearchText.PendingChange : null)"
                                 Estimate="@(planned is { Plan.IsValid: true } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
             </Status>
             <Tools>
@@ -279,12 +280,6 @@
                 @if (refusal is not null)
                 {
                     <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
-                }
-
-                @if (HasPendingChange)
-                {
-                    @* The scope or the text above is no longer what this result was read with: said in words, after a refusal of the visitor's latest action and outside every disclosure. *@
-                    <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
                 }
 
                 @if (progress is not null && ProgressFirst)

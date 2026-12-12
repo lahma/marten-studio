@@ -410,7 +410,7 @@ public class KafkaTailWorkbenchTests
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench, "the same workbench across a start, a pause, a resume and an end");
     }
 
-    private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");
+    private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending");
 
     private static IElement Box(IRenderedComponent<KafkaTailPage> page, string topic) =>
         page.FindAll("label.ms-k-topic-option").Single(x => x.TextContent.Trim() == topic).QuerySelector("input")!;
@@ -440,7 +440,11 @@ public class KafkaTailWorkbenchTests
         IElement line = Pending(page)!;
         line.TextContent.Should().Be(KafkaTailText.PendingChange);
         line.Closest("details").Should().BeNull("outside every disclosure");
-        Zone(page, "result").Children[0].Should().BeSameAs(line, "first in the result zone");
+        line.GetAttribute("role").Should().Be("note");
+        line.Closest("[role=status]").Should().BeNull("the note is not in the status element, so it is not announced as a status");
+        line.Closest("[aria-live]").Should().BeNull("it appears and goes with the visitor's own typing and is not a live region");
+        line.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it stands right after the status element, before the live line and the allowance");
+        Zone(page, "result").QuerySelector(".ms-k-pending").Should().BeNull("nothing of it is in the result zone, where it would move every row");
 
         await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = false });
         Pending(page).Should().BeNull("the topics put back");
@@ -502,7 +506,7 @@ public class KafkaTailWorkbenchTests
     }
 
     [Fact]
-    public async Task A_refused_start_stands_before_the_pending_change_line()
+    public async Task A_refused_start_stands_first_in_the_result_and_the_pending_note_stays_in_the_bar()
     {
         await using KafkaSearchRig rig = Rig();
         Seed(rig);
@@ -528,6 +532,7 @@ public class KafkaTailWorkbenchTests
 
         IElement result = Zone(page, "result");
         result.Children[0].GetAttribute("role").Should().Be("alert", "the refusal is the newest outcome of the visitor's own action");
-        result.Children[1].ClassList.Should().Contain("ms-k-pending");
+        result.QuerySelector(".ms-k-pending").Should().BeNull();
+        Pending(page).Should().NotBeNull("the form still differs from the rows on screen");
     }
 }

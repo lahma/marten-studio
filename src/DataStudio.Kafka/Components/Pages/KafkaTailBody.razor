@@ -185,6 +185,12 @@
                             }
                         }
                     </span>
+                    @if (HasPendingChange)
+                    {
+                        @* The topics or the text above are no longer what these rows were read with: one short note beside the status element, outside it and outside the result zone,
+                           where a line would move every row for a keystroke. *@
+                        <span class="ms-chip ms-k-pending" role="note">@KafkaTailText.PendingChange</span>
+                    }
                     @if (session is not null && running)
                     {
                         <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
@@ -211,12 +217,6 @@
                 @if (refusal is not null)
                 {
                     <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
-                }
-
-                @if (HasPendingChange)
-                {
-                    @* The topics or the text above are no longer what these rows were read with: said in words, after a refusal of the visitor's latest action and outside every disclosure. *@
-                    <p class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</p>
                 }
 
                 @if (session is { } tail)

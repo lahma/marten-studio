@@ -11,7 +11,7 @@ Live tail resumed.
 Live tail jumped to now.
 
 [PendingChange]
-The rows below are of the earlier tail.
+Rows of the earlier tail
 
 [SyntaxLead]
 A tail takes the same text as Search.

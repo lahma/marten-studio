@@ -18501,9 +18501,24 @@ dialog.ms-modal::backdrop {
     white-space: nowrap;
 }
 
-/* The line that says the result on screen is of the earlier search or tail: quiet, first in the result zone, and close above what follows. */
+/* The note that says the result on screen is of the earlier search or tail (UX3-KAFKA-ROWS 3/4): a quiet chip in the bar's status zone, in the tone of a state that asks
+   for attention without being an error, and never in the result zone: a line there moved every row for a keystroke. */
 .ms-k-workbench .ms-k-pending {
-    margin: 0 0 var(--ms-space-sm);
+    flex: none;
+    margin: 0;
+    border-color: var(--ms-color-warning);
+    background: var(--ms-color-warning-bg);
+    color: var(--ms-color-text);
+}
+
+/* While the note stands, the allowance line that follows it gives way instead of wrapping to a line of its own: the bar keeps its height, so the keystroke that makes the note
+   appear (or go) moves no row. Cut by an ellipsis, with its whole text in its title. */
+.ms-k-workbench .ms-k-pending ~ .ms-k-allowance {
+    flex: 1 1 6rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .ms-k-workbench .ms-k-tail-waiting {

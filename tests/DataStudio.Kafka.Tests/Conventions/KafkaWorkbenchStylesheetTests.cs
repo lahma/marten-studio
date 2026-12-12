@@ -211,4 +211,23 @@ public partial class KafkaWorkbenchStylesheetTests
         Declarations(".ms-k-workbench .ms-k-matches .ms-k-cell-actions .ms-k-action").Should().Contain("min-height: 24px").And.Contain("padding-block: 2px");
         Declarations(".ms-k-workbench .ms-k-matches .ms-k-match-fields > td").Should().Contain("padding-top: 0");
     }
+
+    [Fact]
+    public void The_pending_note_is_a_quiet_chip_of_the_bar_in_the_attention_tone_and_takes_no_room_below_it()
+    {
+        string note = Declarations(".ms-k-workbench .ms-k-pending");
+
+        note.Should().Contain("flex: none").And.Contain("margin: 0", "it adds no gap under itself: it is in the bar, not above the rows");
+        note.Should().Contain("border-color: var(--ms-color-warning)").And.Contain("background: var(--ms-color-warning-bg)");
+        note.Should().NotContain("margin: 0 0", "the old line's gap under it is gone with the line");
+    }
+
+    [Fact]
+    public void While_the_pending_note_stands_the_allowance_after_it_gives_way_in_one_line_so_the_bar_keeps_its_height()
+    {
+        string rules = Declarations(".ms-k-workbench .ms-k-pending ~ .ms-k-allowance");
+
+        rules.Should().Contain("flex: 1 1 6rem").And.Contain("min-width: 0").And.Contain("text-overflow: ellipsis").And.Contain("white-space: nowrap");
+        Declarations(".ms-k-workbench .ms-k-allowance").Should().NotContain("nowrap", "the allowance wraps as it did wherever the note is not there");
+    }
 }

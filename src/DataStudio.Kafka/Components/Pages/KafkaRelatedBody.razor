@@ -186,19 +186,14 @@
                                     ContinuedAfter="@continuedAfter"
                                     EarlierMatches="@earlierMatches"
                                     Allowance="@allowance"
+                                    PendingNote="@(HasPendingChange ? KafkaSearchText.PendingChange : null)"
                                     Estimate="@(planned is { } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
                 </Status>
                 <Result>
-                    @* The result zone reads: a refused start, the pending-change line, the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress. *@
+                    @* The result zone reads: a refused start, the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress. *@
                     @if (refusal is not null)
                     {
                         <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
-                    }
-
-                    @if (HasPendingChange)
-                    {
-                        @* The topics or the window above are no longer what this result was read with: said in words, outside every disclosure. *@
-                        <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
                     }
 
                     @if (progress is not null && ProgressFirst)

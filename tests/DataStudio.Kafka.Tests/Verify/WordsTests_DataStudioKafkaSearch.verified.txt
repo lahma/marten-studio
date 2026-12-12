@@ -8,7 +8,7 @@ Ignore the host's record index
 No topic selected
 
 [PendingChange]
-The result below is of the earlier search.
+Result of the earlier search
 
 [ScopeLabel]
 Scope
