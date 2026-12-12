@@ -1,6 +1,7 @@
 using Bunit;
 
 using DataStudio.StoreKit.Components.Pages.Events;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
@@ -274,6 +275,42 @@ public class StreamStepperTests
 
         page.Find("a.ms-time-travel-step").GetAttribute("href").Should()
             .Contain("marten/events/streams/step?id=" + StreamId).And.Contain("agg=" + Aggregate).And.Contain("v=2");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // UX3-DETAIL-STORE (D55): the detail shape
+    // ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_header_is_the_streams_identity_with_its_way_back_and_the_stepper_is_the_main_content()
+    {
+        using StudioComponentContext context = await ArrangedAsync();
+
+        IRenderedComponent<StreamStepper> page = Render(context, "&agg=" + Aggregate + "&v=2");
+
+        page.Find("h1").TextContent.Should().Be("Step through a stream " + StreamId, "a visitor moving by headings hears which stream it is: the name, a space, then the id");
+        page.FindAll("h1 button").Should().BeEmpty("the copy button is beside the title, not in the heading");
+        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(StreamId);
+        page.Find(".ms-detail-crumb-here").TextContent.Should().Be("Step through a stream");
+        page.Find(".ms-page-identity").TextContent.Should().Contain("version 3");
+        page.Find(".ms-page-head-actions a.ms-btn").TextContent.Should().Be("Back to the stream");
+        page.Find(".ms-page-head-actions a.ms-btn").GetAttribute("href").Should().Contain("events/streams/s?id=" + StreamId);
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-stepper-panes").Should().NotBeNull();
+    }
+
+    /// <summary>What the page explained at its foot is its About now, word for word.</summary>
+    [Fact]
+    public async Task What_the_page_explained_at_its_foot_is_its_About()
+    {
+        using StudioComponentContext context = await ArrangedAsync();
+
+        IRenderedComponent<StreamStepper> page = Render(context, "&agg=" + Aggregate + "&v=2");
+
+        string about = page.Find(".ms-about").TextContent;
+        about.Should().Contain("Each step is the aggregate as " + MartenStoreText.Instance.OwnAggregator + " folds this stream's events up to it");
+        about.Should().Contain("as your code wrote it.");
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("closed until asked for");
+        page.FindAll(".ms-stepper-main > p.ms-stepper-note").Should().NotContain(static x => x.TextContent.Contains("Each step is the aggregate", StringComparison.Ordinal));
     }
 
     /// <summary>The window every test steps: three events, the third one's fold threw and a dead letter names it.</summary>

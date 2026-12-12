@@ -408,24 +408,24 @@ public class DocumentDetailPageTests
 
     /// <summary>
     /// Nine equal-weight buttons, three of them copies and two of them repeated in the viewer's own
-    /// toolbar sixty pixels below, is not a header anybody reads. Six controls: Open in Query, Download,
-    /// the copy menu, the previous/next pair, Edit and Delete.
+    /// toolbar sixty pixels below, is not a header anybody reads. Five controls (UX3-DETAIL-STORE): Open in Query, the copy menu,
+    /// the previous/next pair, Edit and "More actions", which holds Delete. Download is the viewer's own, on the thing it downloads.
     /// </summary>
     [Fact]
-    public void The_header_carries_six_controls_and_a_stream_link_is_the_seventh()
+    public void The_header_carries_five_controls_and_a_stream_link_is_the_sixth()
     {
         using var context = new DocumentsComponentContext();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
 
         Controls(Render(context)).Should().Equal(
-            "Open in Query", "Download", "Copy", "◂▸", "Edit", "Delete");
+            "Open in Query", "Copy", "◂▸", "Edit", "More actions");
 
         using var withStream = new DocumentsComponentContext();
         withStream.Data.Detail = DocumentDetailResult.Ok(Detail());
         withStream.Data.StreamExists = true;
 
         Controls(Render(withStream)).Should().Equal(
-            "Open in Query", "View stream", "Download", "Copy", "◂▸", "Edit", "Delete");
+            "Open in Query", "View stream", "Copy", "◂▸", "Edit", "More actions");
     }
 
     /// <summary>
@@ -433,6 +433,55 @@ public class DocumentDetailPageTests
     /// glyphs were text - a screen reader read "black left-pointing triangle" - and they inherited the
     /// button's font, which rendered them at a different weight in every browser.
     /// </summary>
+    // ------------------------------------------------------------------------------------------------
+    // UX3-DETAIL-STORE (D55): the detail shape
+    // ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_title_is_the_documents_identity_and_its_facts_are_one_line()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var page = Render(context);
+
+        page.Find("h1").TextContent.Should().Be("Document " + Id, "a visitor moving by headings hears which document it is: the name, a space, then the id");
+        page.FindAll("h1 button").Should().BeEmpty("the copy button is beside the title, not in the heading");
+        page.FindAll(".ms-detail-crumb > a").Select(static x => x.TextContent).Should().Equal("Documents", "customer");
+        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Id);
+        string line = page.Find(".ms-page-identity").TextContent;
+        line.Should().Contain("customer").And.Contain("last modified");
+    }
+
+    /// <summary>
+    /// The page's Download duplicated the viewer's own - both download the stored JSON under the same file name - so the viewer's, which is on the thing it
+    /// downloads, is the one that stays.
+    /// </summary>
+    [Fact]
+    public void Download_is_the_viewers_and_the_header_has_none()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var page = Render(context);
+
+        page.FindAll(".ms-page-head-actions button, .ms-page-head-actions a")
+            .Select(static x => x.TextContent.Trim()).Should().NotContain("Download");
+        page.Find("[data-ms-main]").TextContent.Should().Contain("Download", "the JSON viewer's own toolbar");
+    }
+
+    [Fact]
+    public void The_documents_json_is_the_main_content_and_its_metadata_stays_beside_it()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var page = Render(context);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-doc-detail-json");
+        page.Find(".ms-doc-detail-split .ms-doc-meta").Should().NotBeNull();
+    }
+
     [Fact]
     public void The_previous_and_next_buttons_are_named_rather_than_drawn_as_text()
     {

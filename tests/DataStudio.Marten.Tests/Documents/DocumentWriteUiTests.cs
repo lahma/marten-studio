@@ -113,9 +113,7 @@ public class DocumentWriteUiTests
         edit!.HasAttribute("disabled").Should().BeTrue();
         edit.GetAttribute("title").Should().Be("Requires MartenOptions.Capabilities.EditDocuments");
 
-        var delete = Action(page, ".ms-doc-delete-btn");
-        delete!.HasAttribute("disabled").Should().BeTrue();
-        delete.GetAttribute("title").Should().Be("Requires MartenOptions.Capabilities.DeleteDocuments");
+        Action(page, "#ms-doc-more-item-0 .ms-menu-item-detail")!.TextContent.Should().Be("Requires MartenOptions.Capabilities.DeleteDocuments");
     }
 
     [Fact]
@@ -128,7 +126,7 @@ public class DocumentWriteUiTests
         var page = Render(context);
 
         Action(page, ".ms-doc-edit-btn")!.HasAttribute("disabled").Should().BeFalse();
-        Action(page, ".ms-doc-delete-btn")!.HasAttribute("disabled").Should().BeFalse();
+        Action(page, "#ms-doc-more-item-0 .ms-menu-item-detail")!.TextContent.Should().NotContain("Requires");
     }
 
     [Fact]
@@ -171,7 +169,7 @@ public class DocumentWriteUiTests
         var page = Render(context);
 
         Action(page, ".ms-doc-undelete-btn").Should().NotBeNull();
-        Action(page, ".ms-doc-delete-btn").Should().BeNull("it is already deleted");
+        Action(page, "#ms-doc-more-item-0").Should().BeNull("it is already deleted");
         page.Find(".ms-doc-deleted-banner").TextContent.Should().Contain("soft-deleted");
     }
 
@@ -184,7 +182,7 @@ public class DocumentWriteUiTests
 
         var page = Render(context);
 
-        Action(page, ".ms-doc-delete-btn")!.TextContent.Trim().Should().Be("Delete");
+        Action(page, "#ms-doc-more-item-0 .ms-menu-item-label")!.TextContent.Trim().Should().Be("Delete…");
     }
 
     // --------------------------------------------------------------------------------------------
@@ -511,7 +509,7 @@ public class DocumentWriteUiTests
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
 
         var page = Render(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
 
         page.Find(".ms-confirm-label").TextContent.Should().Contain(Id);
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("can be undeleted");
@@ -527,7 +525,7 @@ public class DocumentWriteUiTests
         context.Data.Detail = DocumentDetailResult.Ok(Detail(softDelete: false));
 
         var page = Render(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
 
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("There is no undo");
     }
@@ -541,7 +539,7 @@ public class DocumentWriteUiTests
         context.Writes.Delete = DeleteResult.SoftDeleted("customer", Id);
 
         var page = Render(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
         page.Find(".ms-confirm-input").Input(Id);
         page.Find(".ms-confirm-actions button").Click();
 
@@ -558,7 +556,7 @@ public class DocumentWriteUiTests
         context.Writes.Delete = DeleteResult.Refused("customer", Id, "The row is locked by another transaction.");
 
         var page = Render(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
         page.Find(".ms-confirm-input").Input(Id);
         page.Find(".ms-confirm-actions button").Click();
 

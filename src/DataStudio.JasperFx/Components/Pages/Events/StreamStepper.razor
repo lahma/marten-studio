@@ -17,15 +17,34 @@
 
 <PageTitle>Step through a stream</PageTitle>
 
-<div class="ms-page ms-stepper">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Step through a stream</h1>
-        @if (!string.IsNullOrWhiteSpace(Id))
-        {
-            <a class="ms-button" href="@StreamHref">Back to the stream</a>
-        }
-        <a class="ms-button" href="@StreamsHref">All streams</a>
-    </div>
+@* UX3-DETAIL-STORE (D55, the detail shape): the header is the stream's identity (the breadcrumb, the id with its copy button, what the page says about the
+   stream) with its way back, the stepper is the main content, and what the page explained at its foot is its About, word for word. *@
+
+<div class="ms-page ms-detail-page ms-stepper">
+    <PageHeader Title="Step through a stream" Identity="@IdentityLine" Actions="@ActionsFragment" AboutKey="store/stepper">
+        <TitleDetail>@(stream is { Exists: true } ? stream.Id : null)</TitleDetail>
+        <TitleContent>
+            <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
+                <a href="@StreamsHref">Streams</a>
+                @if (stream is { Exists: true })
+                {
+                    <span aria-hidden="true">/</span>
+                    <CopyBadge Value="@stream.Id" />
+                }
+                <span aria-hidden="true">/</span>
+                <span class="ms-detail-crumb-here">Step through a stream</span>
+            </nav>
+        </TitleContent>
+        <About>
+            <p>
+                Each step is the aggregate as @Settings.StoreText.OwnAggregator folds this stream's events up to it, serialized with this
+                store's own serializer. The events are read without creating or migrating any table, nothing is written and no
+                projection is run, but the projection's own <code>Create</code>, <code>Apply</code>, <code>ShouldDelete</code>
+                and <code>Evolve</code> methods run here, as they do for time travel - one that loads other documents does so
+                through the session it is handed, as your code wrote it.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (string.IsNullOrWhiteSpace(Id))
     {
@@ -57,263 +76,241 @@
     }
     else
     {
-        <div class="ms-stream-header">
-            <CopyBadge Value="@stream.Id" />
-            @if (!string.IsNullOrEmpty(stream.AggregateType))
-            {
-                <EventTypeChip Name="@stream.AggregateType" />
-            }
-            <span class="ms-event-flag">version @stream.Version.ToString(CultureInfo.InvariantCulture)</span>
-            @if (stream.IsArchived)
-            {
-                <span class="ms-event-flag ms-event-flag-archived">archived</span>
-            }
-            @if (!string.IsNullOrEmpty(stream.TenantId))
-            {
-                <span class="ms-event-flag">tenant @stream.TenantId</span>
-            }
-        </div>
+        <div class="ms-stepper-main" data-ms-main>
+            <div class="ms-stepper-controls">
+                <div class="ms-form-group">
+                    <label class="ms-form-label" for="ms-stepper-type">Aggregate type</label>
+                    <select id="ms-stepper-type" class="ms-select" value="@SelectedAggregate" @onchange="OnTypeChangedAsync">
+                        <option value="">Pick an aggregate type</option>
+                        @foreach (AggregateTypeCandidate candidate in candidates)
+                        {
+                            <option value="@candidate.FullName" @key="candidate.FullName">@Label(candidate)</option>
+                        }
+                    </select>
+                </div>
+            </div>
 
-        <div class="ms-stepper-controls">
-            <div class="ms-form-group">
-                <label class="ms-form-label" for="ms-stepper-type">Aggregate type</label>
-                <select id="ms-stepper-type" class="ms-select" value="@SelectedAggregate" @onchange="OnTypeChangedAsync">
-                    <option value="">Pick an aggregate type</option>
-                    @foreach (AggregateTypeCandidate candidate in candidates)
+            @if (ProjectionNote is { } projectionNote)
+            {
+                <p class="ms-stepper-note" role="note">@projectionNote</p>
+            }
+
+            @if (candidates.Count == 0)
+            {
+                <p class="ms-stepper-note">
+                    This store registers no single-stream projection whose identity matches its streams, and it knows no
+                    document type that could stand in for one. There is nothing to step this stream into.
+                </p>
+            }
+            else if (string.IsNullOrEmpty(SelectedAggregate))
+            {
+                <p class="ms-stepper-note">Pick the aggregate type to fold this stream into, and step through it one event at a time.</p>
+            }
+            else
+            {
+                <nav class="ms-stepper-nav" aria-label="Move between steps">
+                    <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(1)">First</button>
+                    <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(PreviousVersion)">Previous</button>
+                    <span class="ms-stepper-position" aria-live="polite">
+                        @(Selected is { } at ? "version " + at.Version.ToString(CultureInfo.InvariantCulture) : "no step")
+                        of @stream.Version.ToString(CultureInfo.InvariantCulture)
+                    </span>
+                    <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(NextVersion)">Next</button>
+                    <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(stream.Version)">Last</button>
+
+                    <span class="ms-stepper-jump">
+                        <label class="ms-form-label" for="ms-stepper-version">Version</label>
+                        <input id="ms-stepper-version"
+                               class="ms-input ms-stepper-version"
+                               type="number"
+                               min="1"
+                               max="@stream.Version.ToString(CultureInfo.InvariantCulture)"
+                               value="@versionText"
+                               @onchange="OnVersionTextChanged" />
+                        <button type="button" class="ms-button" @onclick="JumpAsync">Go</button>
+                    </span>
+                </nav>
+
+                <div class="ms-stepper-search">
+                    <label class="ms-form-label" for="ms-stepper-path">Next change of</label>
+                    <input id="ms-stepper-path"
+                           class="ms-input ms-stepper-path"
+                           type="text"
+                           placeholder="total, items[0].sku, $.status"
+                           @bind:get="pathText"
+                           @bind:event="oninput"
+                           @bind:set="OnPathChanged" />
+                    <button type="button"
+                            class="ms-button"
+                            disabled="@(searching || string.IsNullOrWhiteSpace(pathText) || window is null)"
+                            @onclick="FindNextChangeAsync">
+                        @(searching ? "Searching..." : "Find next change")
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(searchMessage))
+                {
+                    <p class="ms-stepper-note ms-stepper-search-result" role="status">@searchMessage</p>
+                }
+
+                @if (windowLoading)
+                {
+                    <LoadingSpinner />
+                }
+                else if (window?.Error is { } windowError)
+                {
+                    <ErrorAlert Message="@windowError.Display" OnRetry="@(windowError.CanRetry ? EventCallback.Factory.Create(this, ReloadWindowAsync) : default)" />
+                }
+                else if (window?.Missing is { } missing)
+                {
+                    <p class="ms-stepper-note ms-stepper-missing">@MissingText(missing)</p>
+                }
+                else if (window is not null)
+                {
+                    @if (window.Mode == AggregateStepMode.FromTheStart && window.ModeReason is { } reason)
                     {
-                        <option value="@candidate.FullName" @key="candidate.FullName">@Label(candidate)</option>
+                        <p class="ms-stepper-note ms-stepper-mode" role="note">@reason</p>
                     }
-                </select>
-            </div>
-        </div>
 
-        @if (ProjectionNote is { } projectionNote)
-        {
-            <p class="ms-stepper-note" role="note">@projectionNote</p>
-        }
+                    @if (FoldsOnlyTheTenant)
+                    {
+                        <p class="ms-stepper-note" role="note">
+                            @Settings.StoreText.StepperTenantNote
+                        </p>
+                    }
 
-        @if (candidates.Count == 0)
-        {
-            <p class="ms-stepper-note">
-                This store registers no single-stream projection whose identity matches its streams, and it knows no
-                document type that could stand in for one. There is nothing to step this stream into.
-            </p>
-        }
-        else if (string.IsNullOrEmpty(SelectedAggregate))
-        {
-            <p class="ms-stepper-note">Pick the aggregate type to fold this stream into, and step through it one event at a time.</p>
-        }
-        else
-        {
-            <nav class="ms-stepper-nav" aria-label="Move between steps">
-                <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(1)">First</button>
-                <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(PreviousVersion)">Previous</button>
-                <span class="ms-stepper-position" aria-live="polite">
-                    @(Selected is { } at ? "version " + at.Version.ToString(CultureInfo.InvariantCulture) : "no step")
-                    of @stream.Version.ToString(CultureInfo.InvariantCulture)
-                </span>
-                <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(NextVersion)">Next</button>
-                <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(stream.Version)">Last</button>
+                    @if (window.StoppedAt is { } stoppedAt && RequestedVersion > stoppedAt)
+                    {
+                        <p class="ms-stepper-note ms-stepper-stopped" role="status">@StoppedText(stoppedAt)</p>
+                    }
 
-                <span class="ms-stepper-jump">
-                    <label class="ms-form-label" for="ms-stepper-version">Version</label>
-                    <input id="ms-stepper-version"
-                           class="ms-input ms-stepper-version"
-                           type="number"
-                           min="1"
-                           max="@stream.Version.ToString(CultureInfo.InvariantCulture)"
-                           value="@versionText"
-                           @onchange="OnVersionTextChanged" />
-                    <button type="button" class="ms-button" @onclick="JumpAsync">Go</button>
-                </span>
-            </nav>
-
-            <div class="ms-stepper-search">
-                <label class="ms-form-label" for="ms-stepper-path">Next change of</label>
-                <input id="ms-stepper-path"
-                       class="ms-input ms-stepper-path"
-                       type="text"
-                       placeholder="total, items[0].sku, $.status"
-                       @bind:get="pathText"
-                       @bind:event="oninput"
-                       @bind:set="OnPathChanged" />
-                <button type="button"
-                        class="ms-button"
-                        disabled="@(searching || string.IsNullOrWhiteSpace(pathText) || window is null)"
-                        @onclick="FindNextChangeAsync">
-                    @(searching ? "Searching..." : "Find next change")
-                </button>
-            </div>
-
-            @if (!string.IsNullOrWhiteSpace(searchMessage))
-            {
-                <p class="ms-stepper-note ms-stepper-search-result" role="status">@searchMessage</p>
-            }
-
-            @if (windowLoading)
-            {
-                <LoadingSpinner />
-            }
-            else if (window?.Error is { } windowError)
-            {
-                <ErrorAlert Message="@windowError.Display" OnRetry="@(windowError.CanRetry ? EventCallback.Factory.Create(this, ReloadWindowAsync) : default)" />
-            }
-            else if (window?.Missing is { } missing)
-            {
-                <p class="ms-stepper-note ms-stepper-missing">@MissingText(missing)</p>
-            }
-            else if (window is not null)
-            {
-                @if (window.Mode == AggregateStepMode.FromTheStart && window.ModeReason is { } reason)
-                {
-                    <p class="ms-stepper-note ms-stepper-mode" role="note">@reason</p>
-                }
-
-                @if (FoldsOnlyTheTenant)
-                {
-                    <p class="ms-stepper-note" role="note">
-                        @Settings.StoreText.StepperTenantNote
-                    </p>
-                }
-
-                @if (window.StoppedAt is { } stoppedAt && RequestedVersion > stoppedAt)
-                {
-                    <p class="ms-stepper-note ms-stepper-stopped" role="status">@StoppedText(stoppedAt)</p>
-                }
-
-                @if (window.Refusal is { } refusal)
-                {
-                    <div class="ms-alert ms-alert-warning ms-stepper-refusal" role="status">
-                        <p>@refusal</p>
-                        @if (window.RefusedAt is { } refusedAt)
-                        {
-                            <p class="ms-stepper-note">The step that could not be folded is version @refusedAt.ToString(CultureInfo.InvariantCulture).</p>
-                        }
-                    </div>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(window.DeadLetterNote))
-                {
-                    <p class="ms-stepper-note" role="status">@window.DeadLetterNote</p>
-                }
-
-                <div class="ms-stepper-panes">
-                    <ol class="ms-stepper-steps" aria-label="Events in this window">
-                        @foreach (AggregateStep item in window.Steps)
-                        {
-                            <li class="ms-stepper-steps-item" @key="(item.TenantId, item.Sequence)">
-                                <a class="@StepClass(item)"
-                                   href="@Href(item.Version)"
-                                   aria-current="@(ReferenceEquals(item, Selected) ? "step" : null)">
-                                    <span class="ms-stepper-step-version">v@(item.Version.ToString(CultureInfo.InvariantCulture))</span>
-                                    <span class="ms-stepper-step-type">@item.EventTypeName</span>
-                                    <span class="ms-stepper-step-meta">@StepSummary(item)</span>
-                                    @if (item.Failure is not null)
-                                    {
-                                        <span class="ms-stepper-marker ms-stepper-marker-failure">threw</span>
-                                    }
-                                    @if (item.DeadLetters.Count > 0)
-                                    {
-                                        <span class="ms-stepper-marker ms-stepper-marker-dead">dead letter</span>
-                                    }
-                                </a>
-                            </li>
-                        }
-                    </ol>
-
-                    <section class="ms-stepper-step" aria-label="The selected step">
-                        @if (Selected is { } step)
-                        {
-                            <EventCard Sequence="step.Sequence"
-                                       Version="step.Version"
-                                       EventType="@step.EventTypeName"
-                                       DotNetType="@step.DotNetTypeName"
-                                       Timestamp="step.Timestamp"
-                                       StreamId="@Id"
-                                       ShowStream="false"
-                                       Json="@step.EventJson"
-                                       Metadata="@Metadata(step)"
-                                       TypeHref="@TypeHref(step.EventTypeName)" />
-
-                            @if (step.Failure is { } failure)
+                    @if (window.Refusal is { } refusal)
+                    {
+                        <div class="ms-alert ms-alert-warning ms-stepper-refusal" role="status">
+                            <p>@refusal</p>
+                            @if (window.RefusedAt is { } refusedAt)
                             {
-                                <div class="ms-alert ms-alert-error ms-stepper-failure" role="alert">
-                                    <p>Applying this event threw <code>@failure.ExceptionType</code>: @failure.Message</p>
-                                    <p>
-                                        @Settings.StoreText.StepperStopsHere
-                                    </p>
-                                </div>
+                                <p class="ms-stepper-note">The step that could not be folded is version @refusedAt.ToString(CultureInfo.InvariantCulture).</p>
                             }
+                        </div>
+                    }
 
-                            @if (step.DeadLetters.Count > 0)
+                    @if (!string.IsNullOrWhiteSpace(window.DeadLetterNote))
+                    {
+                        <p class="ms-stepper-note" role="status">@window.DeadLetterNote</p>
+                    }
+
+                    <div class="ms-stepper-panes">
+                        <ol class="ms-stepper-steps" aria-label="Events in this window">
+                            @foreach (AggregateStep item in window.Steps)
                             {
-                                <div class="ms-stepper-dead-letters">
-                                    <h2 class="ms-section-title">Dead letters that name this event</h2>
-                                    <ul class="ms-stepper-dead-letter-list">
-                                        @foreach (StepDeadLetter letter in step.DeadLetters)
+                                <li class="ms-stepper-steps-item" @key="(item.TenantId, item.Sequence)">
+                                    <a class="@StepClass(item)"
+                                       href="@Href(item.Version)"
+                                       aria-current="@(ReferenceEquals(item, Selected) ? "step" : null)">
+                                        <span class="ms-stepper-step-version">v@(item.Version.ToString(CultureInfo.InvariantCulture))</span>
+                                        <span class="ms-stepper-step-type">@item.EventTypeName</span>
+                                        <span class="ms-stepper-step-meta">@StepSummary(item)</span>
+                                        @if (item.Failure is not null)
                                         {
-                                            <li class="ms-stepper-dead-letter" @key="letter.Id">
-                                                <span>
-                                                    <code>@letter.ProjectionName</code> (shard <code>@letter.ShardName</code>) recorded
-                                                    <code>@letter.ExceptionType</code>: @letter.ExceptionMessage
-                                                </span>
-                                                <a class="ms-button ms-btn-sm" href="@DeadLettersHref(step)">Open in dead letters</a>
-                                            </li>
+                                            <span class="ms-stepper-marker ms-stepper-marker-failure">threw</span>
                                         }
-                                    </ul>
-                                </div>
+                                        @if (item.DeadLetters.Count > 0)
+                                        {
+                                            <span class="ms-stepper-marker ms-stepper-marker-dead">dead letter</span>
+                                        }
+                                    </a>
+                                </li>
                             }
+                        </ol>
 
-                            <h2 class="ms-section-title">@(step.Failure is null ? "The aggregate after this event" : "The aggregate before this event")</h2>
-                            @if (StateShown(step) is { } state)
+                        <section class="ms-stepper-step" aria-label="The selected step">
+                            @if (Selected is { } step)
                             {
-                                <div class="ms-stepper-state">
-                                    <JsonView Json="@state"
-                                              Label="@($"{window.TypeName} at version {step.Version.ToString(CultureInfo.InvariantCulture)}")"
-                                              AutoExpandDepth="2"
-                                              ShowSearch="false"
-                                              DownloadFileName="@($"{window.TypeName}-v{step.Version.ToString(CultureInfo.InvariantCulture)}.json")"
-                                              @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
-                                </div>
+                                <EventCard Sequence="step.Sequence"
+                                           Version="step.Version"
+                                           EventType="@step.EventTypeName"
+                                           DotNetType="@step.DotNetTypeName"
+                                           Timestamp="step.Timestamp"
+                                           StreamId="@Id"
+                                           ShowStream="false"
+                                           Json="@step.EventJson"
+                                           Metadata="@Metadata(step)"
+                                           TypeHref="@TypeHref(step.EventTypeName)" />
+
+                                @if (step.Failure is { } failure)
+                                {
+                                    <div class="ms-alert ms-alert-error ms-stepper-failure" role="alert">
+                                        <p>Applying this event threw <code>@failure.ExceptionType</code>: @failure.Message</p>
+                                        <p>
+                                            @Settings.StoreText.StepperStopsHere
+                                        </p>
+                                    </div>
+                                }
+
+                                @if (step.DeadLetters.Count > 0)
+                                {
+                                    <div class="ms-stepper-dead-letters">
+                                        <h2 class="ms-section-title">Dead letters that name this event</h2>
+                                        <ul class="ms-stepper-dead-letter-list">
+                                            @foreach (StepDeadLetter letter in step.DeadLetters)
+                                            {
+                                                <li class="ms-stepper-dead-letter" @key="letter.Id">
+                                                    <span>
+                                                        <code>@letter.ProjectionName</code> (shard <code>@letter.ShardName</code>) recorded
+                                                        <code>@letter.ExceptionType</code>: @letter.ExceptionMessage
+                                                    </span>
+                                                    <a class="ms-button ms-btn-sm" href="@DeadLettersHref(step)">Open in dead letters</a>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+
+                                <h2 class="ms-section-title">@(step.Failure is null ? "The aggregate after this event" : "The aggregate before this event")</h2>
+                                @if (StateShown(step) is { } state)
+                                {
+                                    <div class="ms-stepper-state">
+                                        <JsonView Json="@state"
+                                                  Label="@($"{window.TypeName} at version {step.Version.ToString(CultureInfo.InvariantCulture)}")"
+                                                  AutoExpandDepth="2"
+                                                  ShowSearch="false"
+                                                  DownloadFileName="@($"{window.TypeName}-v{step.Version.ToString(CultureInfo.InvariantCulture)}.json")"
+                                                  @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="ms-stepper-note ms-stepper-no-aggregate">@NoAggregateText(step)</p>
+                                }
+
+                                @if (step.Failure is null)
+                                {
+                                    <h2 class="ms-section-title">What this event changed</h2>
+                                    <div class="ms-stepper-diff">
+                                        @if (Before(step) is { } before && step.StateJson is { } after)
+                                        {
+                                            <JsonDiff Before="@before"
+                                                      After="@after"
+                                                      EmptyText="This event changed nothing in the aggregate." />
+                                        }
+                                        else
+                                        {
+                                            <p class="ms-stepper-note">@ChangeText(step)</p>
+                                        }
+                                    </div>
+                                }
                             }
                             else
                             {
-                                <p class="ms-stepper-note ms-stepper-no-aggregate">@NoAggregateText(step)</p>
+                                <p class="ms-stepper-note">This window has no step to show.</p>
                             }
+                        </section>
+                    </div>
+                }
 
-                            @if (step.Failure is null)
-                            {
-                                <h2 class="ms-section-title">What this event changed</h2>
-                                <div class="ms-stepper-diff">
-                                    @if (Before(step) is { } before && step.StateJson is { } after)
-                                    {
-                                        <JsonDiff Before="@before"
-                                                  After="@after"
-                                                  EmptyText="This event changed nothing in the aggregate." />
-                                    }
-                                    else
-                                    {
-                                        <p class="ms-stepper-note">@ChangeText(step)</p>
-                                    }
-                                </div>
-                            }
-                        }
-                        else
-                        {
-                            <p class="ms-stepper-note">This window has no step to show.</p>
-                        }
-                    </section>
-                </div>
             }
-
-            <p class="ms-stepper-note">
-                Each step is the aggregate as @Settings.StoreText.OwnAggregator folds this stream's events up to it, serialized with this
-                store's own serializer. The events are read without creating or migrating any table, nothing is written and no
-                projection is run, but the projection's own <code>Create</code>, <code>Apply</code>, <code>ShouldDelete</code>
-                and <code>Evolve</code> methods run here, as they do for time travel - one that loads other documents does so
-                through the session it is handed, as your code wrote it.
-            </p>
-        }
+        </div>
     }
 </div>
 
@@ -464,6 +461,29 @@
     /// </summary>
     private bool FoldsOnlyTheTenant =>
         shape is { EventsConjoined: false, HasTenantId: true } && !string.IsNullOrEmpty(State.ActiveScope?.TenantId);
+
+    /// <summary>The identity line (D55): what the page says about the stream - its aggregate type, version and tenant. The id is the breadcrumb's.</summary>
+    private RenderFragment? IdentityLine => stream is not { Exists: true } read
+        ? null
+        : @<text>
+            @if (!string.IsNullOrEmpty(read.AggregateType))
+            {
+                <EventTypeChip Name="@read.AggregateType" />
+            }
+            <span class="ms-event-flag">version @read.Version.ToString(CultureInfo.InvariantCulture)</span>
+            @if (read.IsArchived)
+            {
+                <span class="ms-event-flag ms-event-flag-archived">archived</span>
+            }
+            @if (!string.IsNullOrEmpty(read.TenantId))
+            {
+                <span class="ms-event-flag">tenant @read.TenantId</span>
+            }
+        </text>;
+
+    private RenderFragment? ActionsFragment => string.IsNullOrWhiteSpace(Id)
+        ? null
+        : @<a class="ms-btn ms-btn-sm" href="@StreamHref">Back to the stream</a>;
 
     private string StreamsHref => EventLinks.To(EventLinks.StreamsRoute, State.ActiveScope);
 

@@ -1,6 +1,7 @@
 using Bunit;
 
 using DataStudio.StoreKit.Components.Pages.Events;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
@@ -288,7 +289,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-capability-disabled").TextContent.Should()
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should()
             .Contain("MartenOptions.Capabilities.ArchiveStreams");
         page.FindAll("button.ms-button-danger").Should().BeEmpty();
     }
@@ -306,7 +307,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        await page.Find("button.ms-button-danger").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
 
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("Type");
         page.Find(".ms-confirm-actions button.ms-button-danger").IsBlocked().Should().BeTrue();
@@ -330,7 +331,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        await page.Find("button.ms-button-danger").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
         await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
 
@@ -346,8 +347,104 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.FindAll("button.ms-button-danger").Should().BeEmpty();
-        page.Markup.Should().Contain("already archived");
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("This stream is already archived.");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // UX3-DETAIL-STORE (D55): the detail shape
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>The title is the stream's identity: the breadcrumb back to the list, and the id with its copy button. The h1 stays for a screen reader.</summary>
+    [Fact]
+    public async Task The_title_is_the_streams_identity_with_a_way_back_to_the_list()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.StreamStates[StreamId] = Stream(tenantId: "acme");
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.Find("h1").TextContent.Should().Be("Stream " + StreamId, "a visitor moving by headings hears which stream it is: the name, a space, then the id");
+        page.FindAll("h1 button").Should().BeEmpty("the copy button is beside the title, not in the heading");
+        page.Find(".ms-detail-crumb a").TextContent.Should().Be("Streams");
+        page.Find(".ms-detail-crumb a").GetAttribute("href").Should().Contain("/events/streams");
+        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(StreamId);
+    }
+
+    /// <summary>What the page says about the stream is one line under the title, and none of it is said twice.</summary>
+    [Fact]
+    public async Task The_identity_line_says_the_type_the_version_the_tenant_and_when_once()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.StreamStates[StreamId] = Stream(tenantId: "acme");
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        string line = page.Find(".ms-page-identity").TextContent;
+        line.Should().Contain("Order").And.Contain("version 3").And.Contain("tenant acme").And.Contain("created").And.Contain("last event");
+        page.FindAll(".ms-kv").Should().BeEmpty("the created and last-event rows are the identity line's now");
+        page.FindAll(".ms-stream-header").Should().BeEmpty();
+    }
+
+    /// <summary>Archive and Compact are the menu's, not sections of the page: no standing paragraph and no button of their own stands on it.</summary>
+    [Fact]
+    public async Task Archive_and_compact_are_items_of_the_more_actions_menu_and_not_sections()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.StreamStates[StreamId] = Stream();
+        context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId, version: 3);
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.Find(".ms-stream-more .ms-btn").TextContent.Trim().Should().Be("More actions");
+        page.FindAll(".ms-stream-more .ms-menu-item-label").Select(static x => x.TextContent.Trim()).Should().Equal("Archive…", "Compact…");
+        page.FindAll(".ms-page > .ms-section").Should().BeEmpty();
+        page.FindAll("button.ms-button-danger").Should().BeEmpty("the danger style belongs to the button that confirms, in its dialog");
+        page.Find(".ms-page-head-actions a.ms-btn").TextContent.Should().Be("Open in feed");
+    }
+
+    /// <summary>The sentence that stood on the page about archiving is the dialog's now, by its words member.</summary>
+    [Fact]
+    public async Task The_archive_dialog_carries_the_note_that_stood_on_the_page()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.StreamStates[StreamId] = Stream();
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+        page.Markup.Should().NotContain(MartenStoreText.Instance.ArchiveNote, "the page itself no longer says it");
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+
+        page.Find(".ms-confirm-dialog .ms-stream-archive-note").TextContent.Should().Be(MartenStoreText.Instance.ArchiveNote);
+    }
+
+    /// <summary>The timeline is the main content, and the time-travel panel stays at its side.</summary>
+    [Fact]
+    public async Task The_timeline_is_the_main_content_and_the_time_travel_panel_stays_beside_it()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.StreamStates[StreamId] = Stream();
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-stream-timeline-pane");
+        page.Find("[data-ms-main] .ms-section-title").TextContent.Should().Be("Timeline");
+        page.Find(".ms-stream-panes .ms-time-travel").Should().NotBeNull();
+    }
+
+    /// <summary>An archived stream says so in one alert under the identity line, and an item that cannot be used says why.</summary>
+    [Fact]
+    public async Task An_archived_stream_is_one_alert_and_its_archive_item_says_why()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.StreamStates[StreamId] = Stream(archived: true);
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.Find(".ms-stream-archived").TextContent.Should().Contain("This stream is archived.").And.Contain(MartenStoreText.Instance.ArchivedStreamNote);
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("This stream is already archived.");
     }
 
     private static StreamState Stream(bool archived = false, string? tenantId = null) =>

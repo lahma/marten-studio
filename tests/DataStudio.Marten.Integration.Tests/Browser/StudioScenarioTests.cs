@@ -232,14 +232,17 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
             (await refusal.InnerTextAsync()).Should().NotBeNullOrWhiteSpace(
                 "the refusal is said out loud, not only in a tooltip a touch screen never shows");
 
-            ILocator delete = studio.Page.Locator(".ms-doc-delete-btn, .ms-doc-undelete-btn");
+            // Delete is an item of More actions (UX3-DETAIL-STORE): drawn, and its second line says why a viewer cannot use it.
+            ILocator delete = studio.Page.Locator("#ms-doc-more-item-0 .ms-menu-item-detail, .ms-doc-undelete-btn");
             (await delete.CountAsync()).Should().BeGreaterThan(0, "the control is rendered so the refusal can be read");
-            foreach (ILocator button in await delete.AllAsync())
+            foreach (ILocator control in await delete.AllAsync())
             {
-                (await button.IsDisabledAsync()).Should().BeTrue("no delete a viewer can press may exist");
+                string text = (await control.TextContentAsync()) ?? string.Empty;
+                (text.Contains("may not delete", StringComparison.Ordinal) || await control.IsDisabledAsync())
+                    .Should().BeTrue("no delete a viewer can press may exist");
             }
 
-            (await studio.Page.Locator(".ms-doc-write-actions button:not([disabled])").CountAsync())
+            (await studio.Page.Locator(".ms-doc-write-actions > button:not([disabled])").CountAsync())
                 .Should().Be(0, "every write control on this page is refused for this visitor");
 
             studio.AssertClean("opening a document as a viewer");

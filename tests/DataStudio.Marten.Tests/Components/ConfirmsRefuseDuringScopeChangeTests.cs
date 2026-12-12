@@ -160,7 +160,7 @@ public class ConfirmsRefuseDuringScopeChangeTests
         context.Navigate("studio/marten/events/streams/s?id=" + StreamId);
 
         IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
-        await page.Find("button.ms-button-danger").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
 
         Task? move = moving ? await gate.BeginMoveAsync(context, page) : null;
@@ -188,7 +188,7 @@ public class ConfirmsRefuseDuringScopeChangeTests
         context.Navigate("studio/marten/events/streams/s?id=" + StreamId);
 
         IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
-        await page.Find(".ms-stream-compact-button").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-1").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
 
         Task? move = moving ? await gate.BeginMoveAsync(context, page) : null;

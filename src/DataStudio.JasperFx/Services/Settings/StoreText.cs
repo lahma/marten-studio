@@ -245,8 +245,11 @@ internal abstract class StoreText
     /// <summary>What Stream detail says an archived stream still is.</summary>
     public abstract string ArchivedStreamNote { get; }
 
-    /// <summary>The note beside the Archive button.</summary>
+    /// <summary>The note about archiving, said in the dialog that confirms it.</summary>
     public abstract string ArchiveNote { get; }
+
+    /// <summary>The label of the menu a detail page's rare and destructive actions are in (D55): it is true of every store module.</summary>
+    public virtual string MoreActions => "More actions";
 
     /// <summary>The archive confirmation.</summary>
     public abstract string ArchiveMessage(string id);

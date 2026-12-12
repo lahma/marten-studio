@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using DataStudio.Sample.Marten.Domain;
+
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
@@ -1772,11 +1774,13 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         """
         () => {
             const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+            const doc = document.documentElement;
             return {
                 mainTop: mains.length === 0 ? -1 : mains[0].getBoundingClientRect().top,
-                documentHeight: document.documentElement.scrollHeight,
+                documentHeight: doc.scrollHeight,
                 visibleMains: mains.length,
                 title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
+                identityBottom: (document.querySelector('.ms-page-identity') ?? document.querySelector('.ms-page-head')).getBoundingClientRect().bottom,
             };
         }
         """;
@@ -1841,6 +1845,118 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.AssertNoSidewaysScrollAsync("the Row page at 390 px");
 
             studio.AssertClean("the Row page as a detail");
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // UX3-DETAIL-STORE (D55): the detail shape - the Stream, Time travel and Document pages
+    // ------------------------------------------------------------------------------------------------
+
+    private static async Task<(double MainTop, double DocHeight)> MeasureDetailAsync(StudioPage studio, string name)
+    {
+        JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(MeasureDetail);
+        double top = m.GetProperty("mainTop").GetDouble();
+        double height = m.GetProperty("documentHeight").GetDouble();
+        Record($"{name}: main content top {top:0.#} px, identity line bottom {m.GetProperty("identityBottom").GetDouble():0.#} px, document height {height:0.#} px, visible main contents {m.GetProperty("visibleMains").GetInt32()}");
+        m.GetProperty("visibleMains").GetInt32().Should().Be(1, name + ": one main content");
+        return (top, height);
+    }
+
+    [BrowserFact]
+    public async Task The_stream_page_starts_its_timeline_under_one_identity_line()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-stream", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.TypedOrderStreamId(1)));
+            await page.Locator(".ms-stream-timeline-pane .ms-event-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            (double top, _) = await MeasureDetailAsync(studio, "stream (was 654)");
+            top.Should().BeLessThanOrEqualTo(300, "the timeline starts within 300 px of the top (the packet aims at 200)");
+
+            // The title is the stream's identity: the breadcrumb and the id with its copy button, and the h1 is read and not drawn.
+            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
+            (await page.Locator("h1").EvaluateAsync<double>("e => e.getBoundingClientRect().width")).Should().BeLessThanOrEqualTo(2, "the h1 is for a screen reader");
+            (await page.Locator("#ms-stream-more-button").CountAsync()).Should().Be(1);
+
+            // The menu opens over the page and holds the two writes; the page keeps no section of them.
+            await page.Locator("#ms-stream-more-button").ClickAsync();
+            await page.Locator("#ms-stream-more-item-0").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.Locator(".ms-stream-more .ms-menu-item-label").AllInnerTextsAsync()).Select(static x => x.Trim()).Should().Equal("Archive…", "Compact…");
+            await page.Keyboard.PressAsync("Escape");
+
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the stream page at 390 px");
+
+            studio.AssertClean("opening the stream page");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_time_travel_page_starts_its_stepper_under_one_identity_line()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-stepper", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+
+            // A typed order stream, an aggregate type to step it into, and then the stepper through the panel's own link.
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.TypedOrderStreamId(1)));
+            await page.Locator("#ms-time-travel-type").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator("#ms-time-travel-type").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+            await studio.WaitForLocationAsync("location.search.includes('agg=')");
+            await page.Locator("a.ms-time-travel-step").ClickAsync();
+            await studio.WaitForLocationAsync("location.pathname.endsWith('/events/streams/step')");
+            await page.Locator(".ms-stepper-steps-item").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            (double top, _) = await MeasureDetailAsync(studio, "stepper");
+            top.Should().BeLessThanOrEqualTo(300, "the stepper starts within 300 px of the top");
+
+            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
+            (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue("the explanations are closed until asked for");
+            await page.Locator(".ms-about-toggle").ClickAsync();
+            (await page.Locator(".ms-about").InnerTextAsync()).Should().Contain("Each step is the aggregate as");
+
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the stepper at 390 px");
+
+            studio.AssertClean("opening the stepper");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_document_page_starts_its_json_under_one_identity_line_and_downloads_from_the_viewer()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-document", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents/customer/doc?id=" + SampleDataSeeder.CustomerId(1)));
+            await page.Locator(".ms-doc-detail-json .ms-json").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            (double top, _) = await MeasureDetailAsync(studio, "document");
+            top.Should().BeLessThanOrEqualTo(300, "the document starts within 300 px of the top");
+
+            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
+
+            // One Download, the viewer's: none in the header.
+            (await page.Locator(".ms-page-head-actions").GetByText("Download").CountAsync()).Should().Be(0);
+            (await page.Locator("[data-ms-main]").GetByText("Download").CountAsync()).Should().BeGreaterThan(0, "the viewer's own toolbar");
+
+            // Delete is an item of the menu, and opens the dialog that confirms it.
+            await page.Locator("#ms-doc-more-button").ClickAsync();
+            await page.Locator("#ms-doc-more-item-0").ClickAsync();
+            await page.Locator("dialog.ms-confirm-overlay").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-confirm-actions button", new PageLocatorOptions { HasTextString = "Cancel" }).ClickAsync();
+
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the document page at 390 px");
+
+            studio.AssertClean("opening the document page");
         });
     }
 }

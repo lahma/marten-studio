@@ -150,7 +150,7 @@ public class ConfirmsHoldToTheirScopeTests
         context.Navigate("studio/marten/documents/customer/doc?id=" + id);
 
         IRenderedComponent<DetailPage> page = context.Render<DetailPage>(parameters => parameters.Add(x => x.Alias, "customer"));
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is open");
 
         await MoveScopeAsync(context, page);
