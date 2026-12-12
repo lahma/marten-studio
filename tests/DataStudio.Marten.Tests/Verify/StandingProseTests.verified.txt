@@ -21,7 +21,7 @@ src/DataStudio.Database/Components/Pages/Query/ResultGrid.razor: 2
 src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: 2
 src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 1
 src/DataStudio.Database/Components/Pages/Relationships/NeighbourhoodGraph.razor: 2
-src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 8
+src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 5
 src/DataStudio.Database/Components/Shared/CapabilityDisabled.razor: 4
 src/DataStudio.Database/Components/Shared/SqlDisclosure.razor: 1
 src/DataStudio.Database/Components/Shared/SqlText.razor: 2
@@ -88,7 +88,7 @@ src/DataStudio.Postgres/Components/Pages/Database/ConnectionContributedSections.
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionGlanceLine.razor: 1
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionNotVisible.razor: 1
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionObservedSection.razor: 2
-src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor: 4
+src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor: 3
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionSettingsTable.razor: 1
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionWorthALook.razor: 5
 src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor: 14
@@ -119,7 +119,7 @@ src/DataStudio.Postgres/Components/Pages/Statements/StatementsIndexAdvisor.razor
 src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor: 8
 src/DataStudio.Postgres/Components/Shared/AcceptedChecksList.razor: 1
 src/DataStudio.Postgres/Components/Shared/ServerAnswer.razor: 1
-src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor: 9
+src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor: 6
 src/DataStudio.Sqlite/Components/Pages/SqliteOverview.razor: 3
 src/DataStudio.Sqlite/Components/Pages/SqliteStoragePage.razor: 11
 src/DataStudio/Components/Json/JsonDiff.razor: 2
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 646
+total: 639

@@ -2269,4 +2269,130 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the store overview at 375 px");
         });
     }
+
+    /// <summary>
+    /// UX3-CONNECTION: the Connection page leads with its report: the main content is the closed "Worth a look" rows and then the settings, and it starts within 300 px of the
+    /// top of the window at 1440x900 (only the identity line stands above it; the settings section itself starts lower, which is recorded). The page has one visible main content,
+    /// a closed row opens in place, and at 390 px the document does not scroll sideways and no fact of the identity line is clipped.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_connection_page_leads_with_its_report_within_300_px_and_does_not_scroll_sideways_or_clip_a_fact_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-connection", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection"));
+            await page.Locator("#conn-settings tbody tr").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator("#conn-observed dt").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureDetail);
+            double top = m.GetProperty("mainTop").GetDouble();
+            int rows = await page.Locator("#conn-worth details.ms-finding-row").CountAsync();
+            Record($"connection page (1440x900): main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}, worth-a-look rows {rows}");
+
+            string tops = await page.EvaluateAsync<string>(
+                "() => ['.ms-db-breadcrumb', '.ms-page-head', '.ms-page-identity', '#conn-worth', '#conn-worth > h2', '#conn-worth > details', '#conn-worth > p', '#conn-worth > .ms-collapsible', '.ms-conn-unreadable', '#conn-settings', '#conn-settings .ms-conn-toolbar', '#conn-settings .ms-conn-group']"
+                + ".map(q => [...document.querySelectorAll(q)].map(e => q + ' ' + Math.round(e.getBoundingClientRect().top) + '+' + Math.round(e.getBoundingClientRect().height)).join(' | ')).filter(x => x).join('; ')");
+            Record("connection page layout: " + tops);
+
+            m.GetProperty("title").GetString().Should().Be("Connection");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the report starts on the first screen");
+
+            // A row opens in place, with what it holds, and the page stays where it is. The sample has findings to open: a sample with none would make this a test of nothing.
+            rows.Should().BeGreaterThan(0, "the sample's connection has things worth a look");
+            ILocator first = page.Locator("#conn-worth > details.ms-finding-row").First;
+            (await first.GetAttributeAsync("open")).Should().BeNull("a finding is one closed line");
+            await first.Locator("summary").ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#conn-worth > details.ms-finding-row').open", null, Wait);
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Connection page at 390 px");
+            await AssertNoFactClippedAsync(page, "the Connection page at 390 px");
+
+            studio.AssertClean("the Connection page as a report");
+        });
+    }
+
+    /// <summary>The identity line's facts at a narrow width: no fact is wider than its own box, and no value ends past the right edge of its line.</summary>
+    private static async Task AssertNoFactClippedAsync(IPage page, string where)
+    {
+        JsonElement r = await page.EvaluateAsync<JsonElement>(
+            """
+            () => {
+                const facts = [...document.querySelectorAll('.ms-fact')];
+                const clipped = facts.filter(f => f.scrollWidth > f.clientWidth + 1).map(f => f.textContent.trim());
+                const past = facts.filter(f => {
+                    const line = f.closest('.ms-fact-line').getBoundingClientRect();
+                    const value = f.querySelector('.ms-fact-value').getBoundingClientRect();
+                    return value.right > line.right + 1;
+                }).map(f => f.textContent.trim());
+                return { count: facts.length, clipped, past };
+            }
+            """);
+
+        r.GetProperty("count").GetInt32().Should().BeGreaterThan(0, where + " has facts to measure");
+        r.GetProperty("clipped").GetArrayLength().Should().Be(0, where + ": no fact is clipped, but " + r.GetProperty("clipped"));
+        r.GetProperty("past").GetArrayLength().Should().Be(0, where + ": no value ends past its line, but " + r.GetProperty("past"));
+    }
+
+    /// <summary>
+    /// UX3-CONNECTION fixes: an address that names a note card of the Connection page opens the closed "Good to know" fold and the card, and brings the card into the window.
+    /// </summary>
+    [BrowserFact]
+    public async Task An_address_naming_a_note_card_opens_the_fold_and_the_card_and_scrolls_to_it()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-connection-note", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection"));
+            await page.Locator("#conn-settings tbody tr").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            ILocator note = page.Locator("#conn-worth > .ms-collapsible details.ms-finding-row").First;
+            string id = (await note.GetAttributeAsync("id"))!;
+            id.Should().StartWith("conn-card-", "the sample has a note card in the fold");
+            (await page.Locator("#conn-worth > .ms-collapsible").GetAttributeAsync("open")).Should().BeNull("the fold starts closed");
+
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection#" + id));
+            await page.WaitForFunctionAsync(
+                "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && f.open && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
+                id,
+                Wait);
+
+            studio.AssertClean("an address that names a note card");
+        });
+    }
+
+    /// <summary>
+    /// UX3-CONNECTION: Relationships leads with its diagram. With the page's explanations in its About, the diagram starts within 300 px of the top of the window at 1440x900, the
+    /// page has one visible main content, and the document does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_relationships_page_leads_with_its_diagram_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-relationships", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/relationships"));
+            await page.Locator("[data-ms-main] .ms-graph").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureDetail);
+            double top = m.GetProperty("mainTop").GetDouble();
+            Record($"relationships page (1440x900): main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
+
+            m.GetProperty("title").GetString().Should().Be("Relationships");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the diagram starts on the first screen");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Relationships page at 390 px");
+
+            studio.AssertClean("the Relationships page");
+        });
+    }
 }
