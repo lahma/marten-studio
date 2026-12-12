@@ -18,7 +18,7 @@ using Serilog;
 /// and <c>DataStudioMartenLatest</c>. This file only reads them, so bumping either one is an edit to
 /// that file and to nothing in <c>build/</c> or <c>.github/</c>. The <c>marten-latest</c> workflow sets
 /// <c>MARTEN_VERSION: latest</c>, which Fallout binds to <see cref="MartenVersion"/>; every other
-/// workflow, and every local run that does not ask, gets the floor.
+/// workflow, and every local run that does not ask, gets the floor. A test project that no moved version reaches is skipped there (Build.Switches.cs).
 /// </para>
 /// <para>
 /// The resolved version is passed as <c>-p:DataStudioMartenVersion=</c> to Restore, Compile and Test

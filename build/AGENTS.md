@@ -86,6 +86,7 @@ it would fail to compile (`GitHubActionsAttribute.Env`). Move to a new stable re
 .\build.ps1 Test --shard kafka-wire        # ... only that shard's projects and filter (the table: build/Build.Shards.cs; CI runs one job per shard)
 .\build.ps1 TestPlan                       # print what every shard runs (--shard limits it to one), and run nothing
 .\build.ps1 Test --playwright              # ... and install Chromium first (D19)
+.\build.ps1 Test --marten-version latest --skip-floor-identical   # ... and skip every test project no moved version reaches (what marten-latest.yml runs)
 .\build.ps1 Test --marten-version latest   # ... at the latest-tested Marten instead of the floor
 .\build.ps1 Test --npgsql-version latest   # ... and then the Postgres module's projects at the latest-tested Npgsql
 .\build.ps1 Test --confluent-version latest   # ... and the Kafka module at the latest-tested Confluent.Kafka
@@ -120,7 +121,7 @@ The Confluent driver's Confluent.Kafka follows it with `--confluent-version` (`D
 that `DataStudio.Kafka.Core`), and `Publish` pushes the fourteen in that order (the store kit after the Postgres module and before Marten, the Fisher module after the SQLite module). Package validation compares each package with the last release
 (`PackageValidationBaselineVersion`, moved in the pull request that lands a release's CHANGELOG section). The
 build needs at least one commit. To bump the latest-tested Marten, change `DataStudioMartenLatest`, run the suites
-with `--marten-version latest` and fix or record every difference, in a pull request of its own. A project that sets
+with `--marten-version latest` and fix or record every difference, in a pull request of its own, with the regenerated `marten-latest.yml` (a Marten that moves off its floor adds the Marten jobs, `--skip-floor-identical`). A project that sets
 `DataStudioPostgresPinsNpgsql` goes into `data-studio-postgres.slnf` in the same pull request. Full text:
 [build-and-release.md](../docs/maintainers/build-and-release.md#build).
 

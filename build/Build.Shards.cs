@@ -92,14 +92,23 @@ partial class Build
 
     /// <summary>
     /// What a run executes, in table order: for a shard, its entries with their filters; for no shard (<see langword="null"/>), every
-    /// project once with no filter. Each entry is in the whole-solution pass, and also in the Npgsql pass when that pass exists
+    /// project once with no filter. An entry is in the whole-solution pass (<see cref="WholePassNeeded"/>: always, unless
+    /// <paramref name="skipFloorIdentical"/> and no moved switch reaches the project), and also in the Npgsql pass when that pass exists
     /// (<paramref name="npgsqlTestProjects"/> is not <see langword="null"/>) and the project is one of its test projects.
     /// </summary>
-    /// <remarks>The one place that decides this. Pure: it reads the table and its arguments, and nothing else.</remarks>
+    /// <remarks>
+    /// The one place that decides this, for a run and for the workflow generator. Pure: it reads the table and its arguments, and nothing else.
+    /// With <paramref name="skipFloorIdentical"/> off it is what CI-SHARD-1 computed.
+    /// </remarks>
+    /// <param name="reach">The names of the switches (<see cref="VersionSwitches"/>) that reach a test project in the whole-solution pass.</param>
+    /// <param name="moved">The names of the switches moved off their floor.</param>
     internal static IReadOnlyList<TestPlanEntry> ComputeTestPlan(
         IReadOnlyList<TestShard> table,
         string shard,
-        IReadOnlyCollection<string> npgsqlTestProjects)
+        IReadOnlyCollection<string> npgsqlTestProjects,
+        bool skipFloorIdentical,
+        Func<string, IReadOnlySet<string>> reach,
+        IReadOnlySet<string> moved)
     {
         var selected = shard == null ? table : [table.Single(x => x.Name == shard)];
         var plan = new List<TestPlanEntry>();
@@ -116,7 +125,10 @@ partial class Build
                     continue;
                 }
 
-                plan.Add(new TestPlanEntry(shard, entry.Project, filter, TestPass.Solution));
+                if (WholePassNeeded(entry.Project, skipFloorIdentical, reach, moved))
+                {
+                    plan.Add(new TestPlanEntry(shard, entry.Project, filter, TestPass.Solution));
+                }
 
                 if (npgsqlTestProjects?.Contains(entry.Project) == true)
                 {
@@ -127,6 +139,13 @@ partial class Build
 
         return plan;
     }
+
+    /// <summary>
+    /// Whether a test project's whole-solution pass is in the plan: always, unless the run skips what is floor-identical and none of the switches that
+    /// reach the project is moved (its packages are then the floor run's, which <c>build.yml</c> has run).
+    /// </summary>
+    internal static bool WholePassNeeded(string project, bool skipFloorIdentical, Func<string, IReadOnlySet<string>> reach, IReadOnlySet<string> moved) =>
+        !skipFloorIdentical || reach(project).Any(moved.Contains);
 
     /// <summary>
     /// The VSTest filter of one entry: <see langword="null"/> for a project that is whole; <c>FullyQualifiedName~ns.</c> for a namespace
@@ -249,6 +268,20 @@ partial class Build
                 $"--shard '{Shard}' is not a shard. The shards are: {string.Join(", ", TestShards.Select(x => x.Name))}.");
         }
 
+        // Never a green run that ran nothing: with --skip-floor-identical, a plan with nothing in it is refused here, before anything is restored.
+        if (SkipFloorIdentical)
+        {
+            Assert.True(RunPlan.Count > 0,
+                $"--skip-floor-identical leaves nothing to run for {(Shard == null ? "this run (every shard)" : $"shard '{Shard}'")}: nothing differs from the floor run " +
+                $"(build.yml) at the versions asked for ({string.Join(", ", ResolvedSwitchVersions.Select(x => $"{x.Key} {x.Value.Resolved}{(x.Value.Resolved == x.Value.Floor ? " = floor" : " moved")}"))}). " +
+                "The workflow generator emits no job for such a shard; drop the flag, or ask for a version off its floor.");
+
+            foreach (var (project, reason) in FloorIdenticalSkips(Shard))
+            {
+                Log.Information("Skipped {Project}: {Reason}", project, reason);
+            }
+        }
+
         Log.Information("Shard {Shard}: {Projects}", Shard ?? "(none: every test project, no filter)",
             string.Join(", ", RunPlan.Where(x => x.Pass == TestPass.Solution).Select(x => x.Project)));
     }
@@ -256,16 +289,20 @@ partial class Build
     IReadOnlyList<TestPlanEntry> runPlan;
 
     /// <summary>What this run executes (<see cref="ComputeTestPlan"/> with this run's <c>--shard</c> and Npgsql pass), computed once.</summary>
-    IReadOnlyList<TestPlanEntry> RunPlan => runPlan ??= ComputeTestPlan(TestShards, Shard, NpgsqlPassTestProjectNames());
+    IReadOnlyList<TestPlanEntry> RunPlan => runPlan ??=
+        ComputeTestPlan(TestShards, Shard, NpgsqlPassTestProjectNames(), SkipFloorIdentical, ReachOfProject, MovedSwitches);
 
     /// <summary>The whole-solution pass's entry for <paramref name="project"/>, or <see langword="null"/> when this run does not run it.</summary>
     TestPlanEntry SolutionEntryOf(string project) =>
         RunPlan.FirstOrDefault(x => x.Pass == TestPass.Solution && x.Project == project);
 
-    /// <summary>The first project of <paramref name="plan"/> that references Microsoft.Playwright, <c>DataStudio.Marten.Integration.Tests</c> first when the plan holds it.</summary>
+    /// <summary>
+    /// The first project of <paramref name="plan"/>, in either pass, that references Microsoft.Playwright, <c>DataStudio.Marten.Integration.Tests</c> first when the plan holds it.
+    /// Either pass: a Postgres shard of the latest leg has only Npgsql-pass entries, and its browser tests still need Chromium.
+    /// </summary>
     Project PlaywrightProjectOf(IEnumerable<TestPlanEntry> plan)
     {
-        var names = plan.Where(x => x.Pass == TestPass.Solution).Select(x => x.Project).Distinct().ToList();
+        var names = plan.Select(x => x.Project).Distinct().ToList();
         var projects = names
             .Select(name => Solution.GetAllProjects(name).FirstOrDefault(x => x.Name == name))
             .Where(x => x != null && x.HasPackageReference("Microsoft.Playwright"))
@@ -332,13 +369,18 @@ partial class Build
 
             foreach (var name in names)
             {
-                var plan = ComputeTestPlan(TestShards, name, NpgsqlPassTestProjectNames());
+                var plan = ComputeTestPlan(TestShards, name, NpgsqlPassTestProjectNames(), SkipFloorIdentical, ReachOfProject, MovedSwitches);
                 var chromium = PlaywrightProjectOf(plan) != null ? "chromium" : "no chromium";
 
                 foreach (var entry in plan)
                 {
                     Log.Information("{Shard,-15} {Project,-42} {Filter} | {Pass} | {Chromium}",
                         entry.Shard, entry.Project, entry.Filter ?? "all", entry.Pass == TestPass.Solution ? "solution" : $"npgsql {ResolvedNpgsqlVersion}", chromium);
+                }
+
+                foreach (var (project, reason) in FloorIdenticalSkips(name))
+                {
+                    Log.Information("{Shard,-15} {Project,-42} SKIPPED | {Reason}", name, project, reason);
                 }
             }
         });

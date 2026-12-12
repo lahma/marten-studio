@@ -38,7 +38,7 @@ dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataS
 ```
 
 **The suites run at two Marten versions** (both 10.0.0-rc.6 until the next latest-tested bump): the floor (`build.yml`) and
-the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` shard by shard with `MARTEN_VERSION: latest`). A
+the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` shard by shard with `MARTEN_VERSION: latest`, and runs a test project only where a version it moved reaches it, `--skip-floor-identical`: while the latest-tested Marten equals the floor no Marten suite runs there, and the Marten jobs come back with the bump). A
 change is green only when both are. A fix for a behavioural difference between them must hold at both ends; one that
 needs a member only the newer side has is run-time light-up behind a probe, unless the floor itself moves to that
 version (allowed since the user's 2026-11-02 policy; *Package budget changes* 2026-11-03). `PublicApiTest` must pass at

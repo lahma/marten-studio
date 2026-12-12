@@ -16,7 +16,7 @@ using Serilog;
 /// <see cref="ExactVersion"/>, Build.Marten.cs's), so bumping either one is an edit to that file and to nothing in
 /// <c>build/</c> or <c>.github/</c>. The <c>marten-latest</c> workflow sets <c>DEKAF_VERSION: latest</c>, which
 /// Fallout binds to <see cref="DekafVersion"/>; every other workflow, and every local run that does not ask, gets
-/// the floor.
+/// the floor. A test project that no moved version reaches is skipped there (Build.Switches.cs).
 /// </para>
 /// <para>
 /// Unlike Confluent's, the central rows are <em>conditional</em> (<c>DataStudioKafkaDekafDriver</c>, set by the driver project alone: an unconditional

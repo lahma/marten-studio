@@ -9,12 +9,14 @@ using Fallout.Common.CI.GitHubActions.Configuration;
 using Fallout.Common.Execution;
 
 /// <summary>
-/// A <c>[GitHubActions]</c> workflow with one job per shard of the table in <c>Build.Shards.cs</c>, side by side, each running
+/// A <c>[GitHubActions]</c> workflow with one job per shard of the table in <c>Build.Shards.cs</c> that has something to run, side by side, each running
 /// <c>dotnet fallout Test --shard &lt;name&gt;</c>.
 /// </summary>
 /// <remarks>
 /// The shard names come from <see cref="Build.TestShards"/> and from nowhere else, so a shard added to the table is a job in the next
-/// generated workflow. Every job is the base attribute's job (its steps are fresh on every <c>GetJobs</c> call) with three
+/// generated workflow. A shard has something to run when its plan, for this workflow's own <c>Env</c> (the versions it asks for and
+/// <c>SKIP_FLOOR_IDENTICAL</c>) and <c>Directory.Packages.props</c>, is not empty (<see cref="Build.ShardsWithWork"/>: the same <c>ComputeTestPlan</c> a run uses),
+/// so a workflow without the flag has all of them and one with it only those a moved version reaches. Every job is the base attribute's job (its steps are fresh on every <c>GetJobs</c> call) with three
 /// changes: its name, which is both its id and its <c>name:</c>; the run step's target, <c>Test --shard &lt;name&gt;</c>; and its artifact's
 /// name, <c>test-results-&lt;name&gt;</c>, because upload-artifact refuses two artifacts of one name in a run. The workflow-level
 /// triggers, concurrency, permissions, cache step and <c>env:</c> are the base's and are the same in every job.
@@ -36,7 +38,11 @@ public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
 
         var image = configuration.Jobs[0].Image;
 
-        configuration.Jobs = global::Build.TestShards.Select(shard =>
+        var shards = global::Build.ShardsWithWork(Build.RootDirectory, Env);
+
+        Assert.True(shards.Count > 0, "A sharded workflow needs at least one shard with something to run: this one's Env leaves every shard nothing to do.");
+
+        configuration.Jobs = shards.Select(shard =>
         {
             var job = GetJobs(image, relevantTargets);
 

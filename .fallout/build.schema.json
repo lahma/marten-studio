@@ -158,6 +158,10 @@
           "type": "string",
           "description": "Run only this shard of the test projects (see TestPlan for the table, build/Build.Shards.cs): its projects, each with the shard's filter. Without it Test runs all ten projects with no filter. CI runs one job per shard"
         },
+        "SkipFloorIdentical": {
+          "type": "boolean",
+          "description": "Skip every test project whose packages are, at the versions this run asked for, the floor run's, because build.yml has run it: a project is run only where a version moved off its floor reaches it (build/Build.Switches.cs). Fails when that leaves nothing to run. (env: SKIP_FLOOR_IDENTICAL)"
+        },
         "Solution": {
           "type": "string",
           "description": "Path to a solution file that is automatically loaded"

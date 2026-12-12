@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
@@ -247,12 +249,13 @@ public class WorkflowGenerationTests
     }
 
     /// <summary>
-    /// The latest-Marten leg is build.yml's run with one difference that matters: it asks Fallout for the
-    /// latest-tested Marten. If the env line went missing it would silently test the floor a second time,
-    /// which is a green check that proves nothing.
+    /// The latest leg is build.yml's run with one difference that matters: it asks Fallout for the latest-tested Marten (and
+    /// the other three latest versions). If the env line went missing it would silently test the floor a second time, which is a
+    /// green check that proves nothing. It runs only the shards a moved version reaches (<c>SKIP_FLOOR_IDENTICAL</c>), which the
+    /// tests below pin against <c>Directory.Packages.props</c>; <c>build.yml</c> and <c>publish.yml</c> never ask for that skip.
     /// </summary>
     [Fact]
-    public void The_marten_latest_workflow_runs_both_suites_at_the_latest_tested_marten()
+    public void The_marten_latest_workflow_asks_for_the_latest_tested_marten_and_skips_what_the_floor_run_has_run()
     {
         var latest = ReadWorkflow("marten-latest.yml");
         var lines = ReadWorkflowLines("marten-latest.yml");
@@ -266,7 +269,10 @@ public class WorkflowGenerationTests
         latest.Should().Contain("pull_request:");
         latest.Should().Contain("- main");
 
-        // Test runs both suites, one job per shard (Test depends on Browsers, which installs Chromium on CI for the
+        latest.Should().Contain($"{SkipVariable}: true",
+            "without it the leg re-runs every test project, whether or not a version it moved reaches it");
+
+        // Test runs one job per shard (Test depends on Browsers, which installs Chromium on CI for the
         // shards that hold a browser suite), and nothing on this leg packs or publishes: Pack refuses any Marten but
         // the floor in any case.
         ShardRunProblem(lines).Should().BeNull();
@@ -276,21 +282,73 @@ public class WorkflowGenerationTests
     /// The shards of the table in <c>build/Build.Shards.cs</c>, pinned here: moving the table is a reviewed change, and a shard
     /// that left a workflow is a part of the suite no job runs.
     /// </summary>
+    private const string SkipVariable = "SKIP_FLOOR_IDENTICAL";
+
     private static readonly string[] Shards =
         ["fast", "marten-health", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
 
     /// <summary>
-    /// Both CI workflows run the test projects as one job per shard, and every shard of the table is a job in each. A workflow
-    /// that kept a plain <c>dotnet fallout Test</c> would run all ten projects in one job again, and one that lost a shard would be
-    /// green with part of the suite never run.
+    /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table: a workflow that kept a
+    /// plain <c>dotnet fallout Test</c> would run all ten projects in one job again, and one that lost a shard would be green with part of the
+    /// suite never run. <c>marten-latest.yml</c> has some of them (the ones a moved version reaches, pinned below), never one the table lacks.
+    /// </summary>
+    [Fact]
+    public void The_floor_workflow_has_every_shard_of_the_table_and_the_latest_workflow_some_of_them()
+    {
+        ShardRunProblem(ReadWorkflowLines("build.yml")).Should().BeNull();
+        ShardsRun(ReadWorkflowLines("build.yml")).Should().BeEquivalentTo(Shards);
+
+        ShardRunProblem(ReadWorkflowLines("marten-latest.yml")).Should().BeNull();
+        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeSubsetOf(Shards);
+    }
+
+    /// <summary>
+    /// The shards <c>marten-latest.yml</c> has follow <c>Directory.Packages.props</c>: a shard is a job there exactly when a version
+    /// its test projects see is off its floor. This is a second, independent statement of what each shard's projects reach (the
+    /// build derives it from the project files, <c>build/Build.Switches.cs</c>), pinned here on purpose: a project reference that changes
+    /// it is a reviewed change to this test. The Marten suites reach Marten, the Postgres suites reach Npgsql in its own pass, the Kafka
+    /// integration suite Marten, Confluent and Dekaf, and the fast shard those four through its projects (the shell's tests reference the
+    /// Confluent driver, the Kafka tests both drivers, the Postgres tests the Npgsql pass). The SQLite switch is not in the workflow's Env.
+    /// </summary>
+    [Fact]
+    public void The_latest_workflow_has_a_shard_exactly_when_a_version_it_moves_reaches_it()
+    {
+        var props = XDocument.Load(Path.Combine(RepositoryRoot.FullPath, "Directory.Packages.props"));
+        bool Moved(string name) =>
+            Property(props, $"DataStudio{name}Floor") != Property(props, $"DataStudio{name}Latest");
+
+        var expected = new List<string>();
+        AddIf(expected, Moved("Marten"), "marten-health", "marten-rest");
+        AddIf(expected, Moved("Npgsql"), "postgres-query", "postgres-rest");
+        AddIf(expected, Moved("Marten") || Moved("Confluent") || Moved("Dekaf"), "kafka-wire", "kafka-rest");
+        AddIf(expected, Moved("Marten") || Moved("Npgsql") || Moved("Confluent") || Moved("Dekaf"), "fast");
+
+        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeEquivalentTo(expected,
+            "marten-latest.yml is generated from Directory.Packages.props (build/ShardedGitHubActionsAttribute.cs): a Latest property " +
+            "off its floor adds its jobs at the next build run, and the regenerated file is committed with the bump");
+    }
+
+    /// <summary>
+    /// Only <c>marten-latest.yml</c> skips what the floor run has run. <c>build.yml</c> is the floor run, and <c>publish.yml</c> tests what it
+    /// packs; either with the flag would leave part of the suite unrun.
     /// </summary>
     [Theory]
     [InlineData("build.yml")]
-    [InlineData("marten-latest.yml")]
-    public void The_ci_workflows_run_one_job_per_shard_of_the_table(string fileName)
+    [InlineData("publish.yml")]
+    public void The_floor_and_publish_workflows_never_skip_floor_identical_projects(string fileName)
     {
-        ShardRunProblem(ReadWorkflowLines(fileName)).Should().BeNull();
-        ShardsRun(ReadWorkflowLines(fileName)).Should().BeEquivalentTo(Shards);
+        ReadWorkflow(fileName).Should().NotContain(SkipVariable);
+    }
+
+    private static string Property(XDocument props, string name) =>
+        props.Descendants().Single(x => x.Name.LocalName == name).Value.Trim();
+
+    private static void AddIf(List<string> list, bool condition, params string[] shards)
+    {
+        if (condition)
+        {
+            list.AddRange(shards);
+        }
     }
 
     /// <summary>
@@ -304,12 +362,13 @@ public class WorkflowGenerationTests
     {
         var jobs = JobsOf(ReadWorkflowLines(fileName));
 
-        jobs.Should().HaveCount(Shards.Length);
+        jobs.Should().NotBeEmpty();
+        jobs.Should().HaveCount(ShardsRun(ReadWorkflowLines(fileName)).Length);
         JobProblems(jobs).Should().BeEmpty();
     }
 
     /// <summary>
-    /// Anti-vacuity for the two checks above: a good job passes; a job whose id is not its shard, whose artifact is shared, whose
+    /// Anti-vacuity for the shard checks above: a good job passes; a job whose id is not its shard, whose artifact is shared, whose
     /// timeout is missing or whose run line is not sharded is found; two jobs of one shard are found; so is a file with no run line.
     /// </summary>
     [Fact]
