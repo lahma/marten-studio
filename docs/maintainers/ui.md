@@ -170,6 +170,14 @@ less both distances (never under 16rem), makes it `position: relative` (a visual
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
 flows. The parts a later shape needs are built with the first page that draws them.
 
+**A collapsed JSON node says what is in it.** In every viewer of the studio a container drawn collapsed shows one
+line: a preview of its direct members, then its count (`JsonPreview`, beside `JsonModel`). The preview is built from
+what the model already displays, so it shows nothing the open tree would not: at most 160 characters, a key cut at
+48 and a string or a number at 32, a nested container as `{…}` or `[…]` only, each key and string in a bidi isolate.
+It is `aria-hidden` (a screen reader hears the key, the count and the expanded state), is cut by the row's edge, and
+its class is `ms-json-peek`: `ms-json-preview` is the Documents list's own capped viewer. It is what lets rows of
+documents start collapsed, as the Query page's where and LINQ modes do.
+
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
 where it stands instead, and the browser remembers it: a button with `data-ms-toggle="<key>"` and `aria-controls`
