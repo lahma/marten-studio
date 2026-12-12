@@ -74,7 +74,7 @@ public class ServerPageTests
         page.FindAll("section[aria-label]").Select(static x => x.GetAttribute("aria-label"))
             .Should().Equal("Server", "Settings", "Extensions", "Security posture");
 
-        page.Find(".ms-s2-facts").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("self-hosted");
+        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("self-hosted");
         page.Find(".ms-s2-grants").TextContent.Should().Contain("pg_read_all_stats");
         page.Find(".ms-s2-reading").TextContent.Should().Contain("probe (PostgresOptions.SqlConsoleRole)");
 
@@ -148,5 +148,82 @@ public class ServerPageTests
         page.Find(".ms-s2-refusal").TextContent.Should().Contain("may not see this database's server");
         page.FindAll("section[aria-label]").Should().BeEmpty();
         context.Health.Requests.Should().BeEmpty("a refused visitor's report is not asked for");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A: the page's anatomy (D55)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_shells_header_leads_the_page_the_lead_is_its_About_and_the_settings_are_the_main_content()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View());
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-s2-settings-table").Should().NotBeEmpty());
+
+        page.FindAll(".ms-page-head").Should().ContainSingle();
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("Server");
+
+        var about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue();
+        System.Text.RegularExpressions.Regex.Replace(about.TextContent, @"\s+", " ", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Should()
+            .Contain("What this server is configured to do, what the studio can see of it, and how safely the application and the studio connect to it")
+            .And.Contain("It changes nothing.");
+        page.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/server");
+        page.FindAll(".ms-s2-lead").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull();
+
+        var main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelectorAll("table.ms-s2-settings-table").Should().NotBeEmpty("the settings tables are the main content");
+        main.QuerySelector("table.ms-s2-grants").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_server_facts_are_one_fact_line_and_what_the_studio_can_see_is_a_closed_collapsible()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View());
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("platform self-hosted").And.Contain("data checksums");
+
+        var fold = page.Find("details.ms-collapsible");
+        fold.HasAttribute("open").Should().BeFalse("detail on request");
+        fold.GetAttribute("data-ms-remember").Should().Be("postgres/server/studio-can-see");
+        fold.TextContent.Should().Contain("pg_read_all_stats");
+        fold.QuerySelector(".ms-s2-reading")!.TextContent.Should().Contain("probe (PostgresOptions.SqlConsoleRole)");
+    }
+
+    [Fact]
+    public async Task The_settings_note_is_a_hint_beside_its_heading_not_a_standing_paragraph()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View());
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-s2-settings-table").Should().NotBeEmpty());
+
+        page.Find("#ms-s2-settings-note").TextContent.Should().Contain("Hover a value for where it changes on");
+        page.Find("#ms-s2-settings-note").Closest(".ms-hint").Should().NotBeNull();
+        page.FindAll("p.ms-s2-note").Select(static x => x.TextContent).Should().NotContain(static x => x.Contains("Hover a value"));
+    }
+
+    [Fact]
+    public async Task A_setting_list_that_was_not_read_is_a_notice_outside_any_fold_and_is_still_the_main_content()
+    {
+        ServerPageView view = View() with { Settings = [], SettingsNote = "The settings were not read: pg_settings is not visible to this role." };
+        (PostgresComponentContext context, _) = await ContextAsync(view);
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-s2-settings .ms-s2-unavailable").Should().ContainSingle());
+
+        var notice = page.Find(".ms-s2-settings .ms-s2-unavailable");
+        notice.TextContent.Should().Contain("pg_settings is not visible to this role");
+        notice.Closest("details, .ms-about").Should().BeNull();
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.Contains(notice).Should().BeTrue();
     }
 }

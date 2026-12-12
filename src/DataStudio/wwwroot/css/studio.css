@@ -19534,4 +19534,15 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     align-items: center;
     gap: var(--ms-space-sm);
+
+/* ===== UX3-PG-MONITORS-A: Sessions, Statements, Server and Replication as monitors (D55) ===== */
+
+/* A section's heading and the hint that explains its table stand on one line and wrap together when there is no room: the hint is a sibling of the
+   heading, so the heading's own name (its aria-labelledby) never holds the hint's. */
+.ms-mon-heading {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-sm);
+    min-width: 0;
 }

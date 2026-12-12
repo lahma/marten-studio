@@ -81,7 +81,7 @@ public class SessionsPageTests
         pools.IsListening.Should().BeFalse("a prerender takes no lease on the pool observer");
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         sessions.SummaryRequests.Should().ContainSingle();
         sessions.DetailsRequests.Should().ContainSingle();
@@ -95,7 +95,7 @@ public class SessionsPageTests
         FakeSessionActivityService sessions = fixture.Sessions;
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity");
         sessions.DetailsRequests.Should().BeEmpty("a page whose gate is closed refuses - and audits - nothing");
@@ -212,7 +212,7 @@ public class SessionsPageTests
         var page = context.Render<Sessions>();
         page.WaitForAssertion(() => page.FindAll(".ms-sessions-statement code").Should().NotBeEmpty());
 
-        page.TextOfAll("button").Should().Equal(["Refresh"], "the studio never cancels or terminates another session (plan §9)");
+        page.TextOfAll("button").Should().Equal(["Refresh", "About this page"], "the studio never cancels or terminates another session (plan §9): the header's two buttons are all there is");
         page.Markup.Should().NotContainEquivalentOf("pg_cancel_backend").And.NotContainEquivalentOf("pg_terminate_backend");
     }
 
@@ -224,7 +224,7 @@ public class SessionsPageTests
         SessionPoolObserver pools = fixture.Pools;
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         pools.IsListening.Should().BeTrue("the page shows this process's own pool while it is open");
 
@@ -249,7 +249,7 @@ public class SessionsPageTests
         CancellationToken cancel = Xunit.TestContext.Current.CancellationToken;
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
         pools.IsListening.Should().BeTrue();
 
         using ManualResetEventSlim entered = new();
@@ -298,7 +298,7 @@ public class SessionsPageTests
         context.Options.HealthInterval = TimeSpan.FromMilliseconds(20);
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         CancellationToken read = await fixture.Sessions.HoldNextSummaryAsync().WaitAsync(TimeSpan.FromSeconds(10), cancel);
         read.IsCancellationRequested.Should().BeFalse("the poll is still reading");
@@ -324,7 +324,104 @@ public class SessionsPageTests
         page.WaitForAssertion(() => page.FindAll(".ms-sessions-refusal").Should().ContainSingle());
 
         page.Find(".ms-sessions-refusal").TextContent.Should().Contain("no tenant selected");
-        page.FindAll(".ms-sessions-stats").Should().BeEmpty();
+        page.FindAll(".ms-fact-line").Should().BeEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A: the page's anatomy (D55)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_shells_header_leads_the_page_the_lead_is_its_About_and_the_sessions_come_first()
+    {
+        await using Fixture fixture = await ReadyAsync(Open);
+        fixture.Sessions.Details = FakeSessionActivityService.DetailsFor();
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-sessions-statement code").Should().NotBeEmpty());
+
+        page.FindAll(".ms-page-head").Should().ContainSingle();
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("Sessions");
+
+        var about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
+        System.Text.RegularExpressions.Regex.Replace(about.TextContent, @"\s+", " ", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Should()
+            .Contain("Who is connected to this database right now, what they are waiting for and what is locked - read when this page opens")
+            .And.Contain("there is no cancel and no terminate here.");
+        page.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/sessions");
+        page.FindAll(".ms-sessions-lead").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull("the lead lives only in the About");
+
+        var main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector("table.ms-sessions-table thead")!.TextContent.Should().Contain("pid");
+        main.QuerySelector("#ms-sessions-list").Should().NotBeNull("the sessions are the main content");
+
+        string markup = page.Markup;
+        markup.IndexOf("id=\"ms-sessions-list\"", StringComparison.Ordinal).Should()
+            .BeLessThan(markup.IndexOf("id=\"ms-sessions-locks\"", StringComparison.Ordinal)).And
+            .BeLessThan(markup.IndexOf("id=\"ms-sessions-apps\"", StringComparison.Ordinal), "the by-application counts follow the sessions");
+        markup.IndexOf("class=\"ms-tabs", StringComparison.Ordinal).Should().BeLessThan(markup.IndexOf("id=\"ms-sessions-list\"", StringComparison.Ordinal), "the tabs sit under the status line");
+    }
+
+    [Fact]
+    public async Task What_needs_attention_is_a_tile_that_links_to_its_rows_and_the_rest_is_one_fact_line()
+    {
+        await using Fixture fixture = await ReadyAsync(Closed);
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        var tiles = page.FindAll(".ms-stat-tile");
+        tiles.Should().HaveCount(2, "one session waits for a lock and one prepared transaction waits");
+        tiles[0].TextContent.Should().Contain("waiting for a lock");
+        tiles[0].GetAttribute("href").Should().Contain("view=blocking");
+        tiles[1].TextContent.Should().Contain("prepared transactions, oldest 30 min");
+        tiles[1].GetAttribute("href").Should().EndWith("#ms-sessions-prepared");
+        tiles.Should().OnlyContain(static x => x.ClassList.Contains("ms-stat-tile-warning"), "something is wrong, and each label says what");
+
+        string line = page.Find(".ms-fact-line").TextContent;
+        line.Should().Contain("2 sessions").And.Contain("1 idle in transaction").And.Contain("1 active").And.Contain("longest transaction 12 min").And.Contain("in use");
+        page.Find(".ms-fact-line .ms-fact[title]").GetAttribute("title").Should().Contain("3 of 100 in use");
+        page.FindAll("dl.ms-sessions-stats").Should().BeEmpty("the stat cards are the fact line now");
+
+        fixture.Sessions.Summary = FakeSessionActivityService.SummaryWith(Closed) with { Waiting = 0, PreparedCount = 0, OldestPrepared = null };
+        var quiet = fixture.Context.Render<Sessions>();
+        quiet.WaitForAssertion(() => quiet.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        quiet.FindAll(".ms-stat-tile").Should().BeEmpty("a count that is zero is a fact, not a tile");
+        quiet.Find(".ms-fact-line").TextContent.Should().Contain("0 waiting for a lock").And.Contain("0 prepared transactions");
+    }
+
+    [Fact]
+    public async Task The_notices_that_change_how_to_read_the_page_stay_on_it_outside_any_fold()
+    {
+        await using Fixture fixture = await ReadyAsync(Closed);
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-capability-disabled").Should().ContainSingle());
+
+        foreach (string selector in new[] { ".ms-capability-disabled", ".ms-sessions-gate", ".ms-sessions-apps-note", ".ms-sessions-measured" })
+        {
+            var notice = page.Find(selector);
+            notice.TextContent.Trim().Should().NotBeEmpty(selector);
+            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
+        }
+
+        page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity");
+        page.Find(".ms-sessions-gate").TextContent.Should().Contain("never process ids, roles, client addresses, application names or statements");
+        page.FindAll(".ms-sessions-caveat").Should().NotBeEmpty().And.OnlyContain(static x => x.Closest("details, .ms-about") == null);
+    }
+
+    [Fact]
+    public async Task The_blocking_tab_is_the_main_content_of_its_view()
+    {
+        await using Fixture fixture = await ReadyAsync(Open);
+        fixture.Context.Navigate("studio/postgres/database/sessions?view=blocking");
+
+        var page = fixture.Context.Render<Sessions>();
+        page.WaitForAssertion(() => page.FindAll(".ms-blocking").Should().ContainSingle());
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-blocking").Should().NotBeNull();
+        page.FindAll(".ms-sessions-table thead th").Should().NotContain(static x => x.TextContent == "pid" && x.Closest("#ms-sessions-list") != null);
     }
 }
 

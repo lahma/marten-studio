@@ -41,18 +41,18 @@
 <PageTitle>Replication</PageTitle>
 
 <div class="ms-page ms-repl">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Replication</h1>
-        <div class="ms-repl-actions">
+    <PageHeader Title="Replication" AboutKey="postgres/replication">
+        <Actions>
             <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-        </div>
-    </div>
-
-    <p class="ms-repl-lead">
-        What the server's replication and write-ahead log are doing: slots, standbys and their lag, the archiver, WAL volume,
-        checkpoints, I/O and tablespaces - read when this page opens, once per <code>HealthInterval</code> while it stays open,
-        and on Refresh. It changes nothing.
-    </p>
+        </Actions>
+        <About>
+            <p class="ms-repl-lead">
+                What the server's replication and write-ahead log are doing: slots, standbys and their lag, the archiver, WAL volume,
+                checkpoints, I/O and tablespaces - read when this page opens, once per <code>HealthInterval</code> while it stays open,
+                and on Refresh. It changes nothing.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && view is null))
     {
@@ -79,38 +79,20 @@
     }
     else
     {
-        <dl class="ms-repl-stats">
-            <div class="ms-repl-stat">
-                <dt>Server</dt>
-                <dd>PostgreSQL @view.Server?.Version <span class="ms-repl-stat-note">@view.Server?.Platform.Name</span></dd>
-            </div>
-            <div class="ms-repl-stat">
-                <dt>This server is</dt>
-                <dd>@RoleText(view.Role.Value)</dd>
-            </div>
-            <div class="ms-repl-stat">
-                <dt>Slots</dt>
-                <dd>@(view.Slots.Value is { } slotCount ? SessionText.Number(slotCount.Total) : "–")</dd>
-            </div>
+        <FactLine Label="Replication at a glance">
+            <Fact LabelFirst="true" Label="@(view.Server?.Platform.Name ?? "PostgreSQL")" Value="@(view.Server?.Version ?? "not read")" />
+            <Fact LabelFirst="true" Label="this server is" Value="@RoleText(view.Role.Value)" />
+            <Fact Value="@(view.Slots.Value is { } slotCount ? SessionText.Number(slotCount.Total) : "–")" Label="slots" />
             @if (view.AuroraReplicas is { } auroraCount)
             {
-                <div class="ms-repl-stat">
-                    <dt>Aurora readers</dt>
-                    <dd>@(auroraCount.Value is { } instances ? SessionText.Number(instances.Readers.Count) : "–")</dd>
-                </div>
+                <Fact Value="@(auroraCount.Value is { } instances ? SessionText.Number(instances.Readers.Count) : "–")" Label="Aurora readers" />
             }
             else
             {
-                <div class="ms-repl-stat">
-                    <dt>Standbys streaming</dt>
-                    <dd>@(view.Standbys.Value is { } standbyCount ? SessionText.Number(standbyCount.Total) : "–")</dd>
-                </div>
+                <Fact Value="@(view.Standbys.Value is { } standbyCount ? SessionText.Number(standbyCount.Total) : "–")" Label="standbys streaming" />
             }
-            <div class="ms-repl-stat">
-                <dt>Archiving</dt>
-                <dd>@ArchivingText(view.Archiver)</dd>
-            </div>
-        </dl>
+            <Fact LabelFirst="true" Label="archiving" Value="@ArchivingText(view.Archiver)" />
+        </FactLine>
 
         @if (view.ReadsAs is { } readsAs)
         {
@@ -151,6 +133,8 @@
             }
         }
 
+        @* The replicas and the slots are the page: one main content around both, which is there whether or not there is a row to draw. *@
+        <div data-ms-main>
         @* ---- Slots ---------------------------------------------------------------------------------------- *@
         <section class="ms-repl-section" aria-labelledby="ms-repl-slots">
             <h2 class="ms-repl-heading" id="ms-repl-slots">Slots</h2>
@@ -303,6 +287,8 @@
             }
         </section>
 
+        </div>
+
         @* ---- Archiver ------------------------------------------------------------------------------------- *@
         <section class="ms-repl-section" aria-labelledby="ms-repl-archiver">
             <h2 class="ms-repl-heading" id="ms-repl-archiver">Archiver</h2>
@@ -420,17 +406,22 @@
 
         @* ---- I/O ------------------------------------------------------------------------------------------ *@
         <section class="ms-repl-section" aria-labelledby="ms-repl-io">
-            <h2 class="ms-repl-heading" id="ms-repl-io">I/O by backend type</h2>
+            <div class="ms-mon-heading">
+                <h2 class="ms-repl-heading" id="ms-repl-io">I/O by backend type</h2>
+                @if (view.Io.Value is { } ioNote)
+                {
+                    <InfoHint Label="About this table">
+                        <code>pg_stat_io</code>, summed by backend type and object since the statistics were reset.
+                        @(ioNote.BytesFromOpBytes ? "Bytes are operations times op_bytes (PostgreSQL 16 and 17)." : "Bytes are PostgreSQL 18's own byte counters; WAL is its own object.")
+                    </InfoHint>
+                }
+            </div>
             @if (view.Io.Value is not { } io)
             {
                 @Unavailable(view.Io.Note)
             }
             else
             {
-                <p class="ms-repl-note">
-                    <code>pg_stat_io</code>, summed by backend type and object since the statistics were reset.
-                    @(io.BytesFromOpBytes ? "Bytes are operations times op_bytes (PostgreSQL 16 and 17)." : "Bytes are PostgreSQL 18's own byte counters; WAL is its own object.")
-                </p>
                 <TableScroll Label="I/O by backend type">
                     <table class="ms-table ms-repl-table ms-repl-io">
                         <thead>
@@ -471,7 +462,16 @@
 
         @* ---- Tablespaces ---------------------------------------------------------------------------------- *@
         <section class="ms-repl-section" aria-labelledby="ms-repl-tablespaces">
-            <h2 class="ms-repl-heading" id="ms-repl-tablespaces">Tablespaces</h2>
+            <div class="ms-mon-heading">
+                <h2 class="ms-repl-heading" id="ms-repl-tablespaces">Tablespaces</h2>
+                @if (view.Tablespaces.Value is not null)
+                {
+                    <InfoHint Label="About measuring a tablespace" NoteId="ms-repl-measure-note">
+                        A size is read only when asked, one tablespace at a time: <code>pg_tablespace_size</code> walks the whole
+                        directory, and a role without <code>CREATE</code> on it or <code>pg_read_all_stats</code> may not read it.
+                    </InfoHint>
+                }
+            </div>
             @if (view.Tablespaces.Value is not { } tablespaces)
             {
                 @Unavailable(view.Tablespaces.Note)
@@ -496,7 +496,7 @@
                                     <td class="ms-mono">@(string.IsNullOrEmpty(tablespace.Location) ? "the data directory" : tablespace.Location)</td>
                                     <td>@(tablespace.ThisDatabase ? "yes" : "no")</td>
                                     <td>
-                                        <button type="button" class="ms-button ms-btn-sm" disabled="@(measuring is not null)"
+                                        <button type="button" class="ms-button ms-btn-sm" disabled="@(measuring is not null)" aria-describedby="ms-repl-measure-note"
                                                 @onclick="() => MeasureAsync(tablespace.Name)">
                                             @(measuring == tablespace.Name ? "Measuring…" : "Measure")
                                         </button>
@@ -506,10 +506,6 @@
                         </tbody>
                     </table>
                 </TableScroll>
-                <p class="ms-repl-note">
-                    A size is read only when asked, one tablespace at a time: <code>pg_tablespace_size</code> walks the whole
-                    directory, and a role without <code>CREATE</code> on it or <code>pg_read_all_stats</code> may not read it.
-                </p>
                 @if (measured is { } size)
                 {
                     <p class="ms-repl-measured" role="status">

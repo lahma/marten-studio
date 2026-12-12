@@ -32,7 +32,7 @@ internal static class HealthBrowser
 
     /// <summary>Database › Sessions' Refresh.</summary>
     public static ILocator SessionsRefresh(IPage page) =>
-        page.Locator(".ms-sessions-actions button", new PageLocatorOptions { HasTextString = "Refresh" });
+        page.Locator(".ms-page-head-actions button", new PageLocatorOptions { HasTextString = "Refresh" });
 
     /// <summary>
     /// Turns a demo switch on from the sample's landing page, and waits until its panel says it is on - failing with

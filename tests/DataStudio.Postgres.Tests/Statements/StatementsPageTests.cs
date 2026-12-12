@@ -164,7 +164,7 @@ public class StatementsPageTests
         page.WaitForAssertion(() => service.Polls.Should().HaveCountGreaterThanOrEqualTo(2), TimeSpan.FromSeconds(10));
         service.Reads.Should().ContainSingle("only the load read; every interval since only looked");
 
-        await page.InvokeAsync(() => page.Find(".ms-stmts-actions button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-head-actions button").Click());
         page.WaitForAssertion(() => service.Reads.Should().HaveCount(2, "Refresh is a read, as the load is"));
     }
 
@@ -575,5 +575,76 @@ public class StatementsPageTests
         page.Find(".ms-advisor-run").Click();
 
         page.WaitForAssertion(() => page.Find(".ms-advisor").TextContent.Should().Contain("the advisor failed"));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A: the page's anatomy (D55)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_shells_header_leads_the_page_and_the_lead_is_its_About_word_for_word()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(Shown(ThreeStatements()));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<StatementsPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stmts-table tbody tr").Should().HaveCount(3));
+
+        page.FindAll(".ms-page-head").Should().ContainSingle();
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("Statements");
+
+        IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
+        about.TextContent.Should().Contain("Where this database's time goes, statement by statement: what pg_stat_statements counts for")
+            .And.Contain("over the window the statement checks watched, and the text of each statement as you may read it.");
+        page.Find("button.ms-about-toggle").GetAttribute("aria-controls").Should().Be(about.Id);
+        page.Find("button.ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/statements");
+        page.FindAll(".ms-stmts-lead").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull("the lead lives only in the About");
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-stmts-table").Should().NotBeNull("the statements are the main content");
+        page.FindAll(".ms-page-head-actions button").Select(static x => x.TextContent.Trim()).Should().Contain("Refresh").And.Contain("Mark");
+    }
+
+    [Fact]
+    public async Task The_notices_that_change_how_to_read_the_table_stay_on_the_page_outside_any_fold()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(Shown(ThreeStatements()));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<StatementsPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stmts-table tbody tr").Should().HaveCount(3));
+
+        foreach (string selector in new[] { ".ms-stmts-window", ".ms-stmts-caveat", ".ms-stmts-studio" })
+        {
+            IElement notice = page.Find(selector);
+            notice.TextContent.Trim().Should().NotBeEmpty(selector);
+            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
+        }
+    }
+
+    [Fact]
+    public async Task A_capability_that_is_off_and_an_extension_that_is_not_loaded_are_notices_outside_any_fold()
+    {
+        (PostgresComponentContext off, _) = await ContextAsync(
+            StatementsView.Refused(DatabaseRefusal.CapabilityOff, PostgresText.Instance.StatementsCapabilityDenial));
+        await using PostgresComponentContext ownedOff = off;
+
+        var disabled = off.Render<StatementsPage>();
+        disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().ContainSingle());
+        disabled.Find(".ms-capability-disabled").Closest("details, .ms-about").Should().BeNull();
+        disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.ViewDatabaseActivity");
+        disabled.FindAll("[data-ms-main]").Should().BeEmpty("a page that shows no statement has no main content");
+
+        StatementFacts facts = StatementFacts.Build(
+            "default", "default", Now,
+            new StatementReadOutcome(StatementReadState.NotPreloaded, Pg17, null) { Platform = DataStudio.Postgres.Services.Health.PostgresPlatform.SelfHosted },
+            null, DataStudio.Database.Services.Health.HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
+        (PostgresComponentContext unloaded, _) = await ContextAsync(Shown(facts));
+        await using PostgresComponentContext ownedUnloaded = unloaded;
+
+        var page = unloaded.Render<StatementsPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stmts-status").Should().ContainSingle());
+        page.Find(".ms-stmts-status").Closest("details, .ms-about").Should().BeNull("how to enable the extension is an empty state's notice");
+        page.Find(".ms-stmts-status").TextContent.Should().Contain("its library is not loaded");
     }
 }

@@ -99,7 +99,7 @@ public class StudioLiveUpdatesLifetimeTests
         var watch = context.JSInterop.Setup<bool>(Watch, static _ => true);
 
         var page = context.Render<Sessions>();
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         // The first read has finished and the page's OnAfterRenderAsync is waiting for the watch call: leave the page now.
         page.WaitForAssertion(() => context.JSInterop.Invocations[Watch].Should().ContainSingle());

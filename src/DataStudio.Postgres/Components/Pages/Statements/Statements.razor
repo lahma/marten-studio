@@ -60,9 +60,8 @@
 <PageTitle>Statements</PageTitle>
 
 <div class="ms-page ms-stmts">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Statements</h1>
-        <div class="ms-stmts-actions">
+    <PageHeader Title="Statements" AboutKey="postgres/statements">
+        <Actions>
             <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
             @if (view is { Refusal: DatabaseRefusal.None })
             {
@@ -70,13 +69,14 @@
                 <a class="ms-button ms-advisor-open" href="@StatementLinks.ToAdvisor(Descriptor, State.ActiveScope)" aria-current="@(Advising ? "true" : null)">Index advisor</a>
             }
             <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(markEnded is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
-        </div>
-    </div>
-
-    <p class="ms-stmts-lead">
-        Where this database's time goes, statement by statement: what pg_stat_statements counts for @Settings.Text.SourcePossessive own
-        role, over the window the statement checks watched, and the text of each statement as you may read it.
-    </p>
+        </Actions>
+        <About>
+            <p class="ms-stmts-lead">
+                Where this database's time goes, statement by statement: what pg_stat_statements counts for @Settings.Text.SourcePossessive own
+                role, over the window the statement checks watched, and the text of each statement as you may read it.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && view is null))
     {
@@ -190,6 +190,7 @@
             <p class="ms-stmts-withheld" role="note">@withheld</p>
         }
 
+        <div data-ms-main>
         @if (view.Rows.Count == 0)
         {
             <p class="ms-muted">No statement is in the window yet.</p>
@@ -331,6 +332,7 @@
                 </table>
             </TableScroll>
         }
+        </div>
 
         <p class="ms-stmts-caveat">@view.Caveat</p>
 

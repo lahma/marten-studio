@@ -200,7 +200,7 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
 
                 // Database › Sessions as admin: the summary, and the details that name the session.
                 await admin.GoAsync(host.StudioUrl("postgres/database/sessions"));
-                await admin.Page.Locator(".ms-sessions-stats").WaitForAsync();
+                await admin.Page.Locator(".ms-fact-line").WaitForAsync();
 
                 ILocator named = admin.Page.Locator(".ms-sessions-table td", new PageLocatorOptions { HasTextString = IdleSessionName });
                 await UntilShownAsync(named, SessionsRefresh(admin.Page), NextSweep, "the idle session in admin's session details");
@@ -212,7 +212,7 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
                 await BrowserScenario.RunAsync(fixture.Browser, "health-sessions-viewer", host, "viewer", async viewer =>
                 {
                     await viewer.GoAsync(host.StudioUrl("postgres/database/sessions"));
-                    await viewer.Page.Locator(".ms-sessions-stats").WaitForAsync();
+                    await viewer.Page.Locator(".ms-fact-line").WaitForAsync();
 
                     ILocator idle = viewer.Page.Locator(".ms-sessions-table td", new PageLocatorOptions { HasTextString = "idle in transaction" });
                     await UntilShownAsync(idle, SessionsRefresh(viewer.Page), NextSweep, "an idle-in-transaction row in viewer's session summary");

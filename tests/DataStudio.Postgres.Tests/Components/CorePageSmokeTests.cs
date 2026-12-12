@@ -252,7 +252,7 @@ public class CorePageSmokeTests
 
         var page = context.Render<Sessions>();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-sessions-stats").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
         page.Find(".ms-page-title").TextContent.Should().Be("Sessions");
     }
 

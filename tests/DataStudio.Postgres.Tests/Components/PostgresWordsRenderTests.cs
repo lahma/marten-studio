@@ -85,7 +85,7 @@ public class PostgresWordsRenderTests
             "overview" => Rendered(context.Render<StudioHome>(), ".ms-page-title"),
             "query" => Rendered(context.Render<QueryPage>(), ".ms-page-title"),
             "database" => RenderDatabase(context),
-            "sessions" => Rendered(context.Render<Sessions>(), ".ms-sessions-stats"),
+            "sessions" => Rendered(context.Render<Sessions>(), ".ms-fact-line"),
             "health" => Rendered(context.Render<HealthPage>(), ".ms-health-lead"),
             "storage" => Rendered(context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>(), ".ms-storage-withheld"),
             _ => Rendered(context.Render<Activity>(), ".ms-page-title"),
