@@ -59,9 +59,13 @@ partial class Build
     internal sealed record TestPlanEntry(string Shard, string Project, string Filter, TestPass Pass);
 
     /// <summary>
-    /// The shard table. Moving it is a reviewed change: <c>WorkflowGenerationTests</c> pins the names, and the generated
-    /// workflows have one job per shard, in this order.
+    /// The shard table. Moving it is a reviewed change: <c>WorkflowGenerationTests</c> compares its names with a list of its own and with
+    /// <c>build.yml</c>'s jobs, and the generated workflows have one job per shard, in this order.
     /// </summary>
+    /// <remarks>
+    /// The Marten suite is three shards because CI measured (pull request 203) that <c>marten-rest</c> was the longest job: its <c>Browser</c> namespace
+    /// disables parallelization, so it ran alone after everything else, for the last third of the job.
+    /// </remarks>
     internal static readonly TestShard[] TestShards =
     [
         new("fast",
@@ -75,6 +79,7 @@ partial class Build
             new("DataStudio.Kafka.Wolverine.Tests"),
         ]),
         new("marten-health", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Health")]),
+        new("marten-browser", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Browser")]),
         new("marten-rest", [new("DataStudio.Marten.Integration.Tests")]),
         new("postgres-query", [new("DataStudio.Postgres.Integration.Tests", "DataStudio.Postgres.Integration.Tests.Query")]),
         new("postgres-rest", [new("DataStudio.Postgres.Integration.Tests")]),
@@ -141,11 +146,12 @@ partial class Build
     }
 
     /// <summary>
-    /// Whether a test project's whole-solution pass is in the plan: always, unless the run skips what is floor-identical and none of the switches that
-    /// reach the project is moved (its packages are then the floor run's, which <c>build.yml</c> has run).
+    /// Whether a test project's whole-solution pass is in the plan: always, unless the run skips what is floor-identical, at least one switch is moved
+    /// and none of the switches that reach the project is (its packages are then the floor run's, which <c>build.yml</c> has run). A run that moves
+    /// nothing is the floor run, and runs everything.
     /// </summary>
     internal static bool WholePassNeeded(string project, bool skipFloorIdentical, Func<string, IReadOnlySet<string>> reach, IReadOnlySet<string> moved) =>
-        !skipFloorIdentical || reach(project).Any(moved.Contains);
+        !skipFloorIdentical || moved.Count == 0 || reach(project).Any(moved.Contains);
 
     /// <summary>
     /// The VSTest filter of one entry: <see langword="null"/> for a project that is whole; <c>FullyQualifiedName~ns.</c> for a namespace
@@ -230,6 +236,16 @@ partial class Build
                 }
             }
 
+            var namespaces = entries.Where(x => !string.IsNullOrWhiteSpace(x.Entry.Namespace)).Select(x => x.Entry.Namespace).Distinct().ToList();
+
+            foreach (var outer in namespaces)
+            {
+                foreach (var inner in namespaces.Where(x => x.StartsWith(outer + ".", StringComparison.Ordinal)))
+                {
+                    problems.Add($"project '{project.Key}' has the namespace '{inner}' inside the namespace '{outer}': both filters would select its tests, so they would run in two shards");
+                }
+            }
+
             foreach (var duplicate in entries.Where(x => x.Entry.Namespace != null).GroupBy(x => x.Entry.Namespace).Where(x => x.Count() > 1))
             {
                 problems.Add($"project '{project.Key}' lists the namespace '{duplicate.Key}' more than once");
@@ -269,7 +285,12 @@ partial class Build
         }
 
         // Never a green run that ran nothing: with --skip-floor-identical, a plan with nothing in it is refused here, before anything is restored.
-        if (SkipFloorIdentical)
+        // A run that moves no version is the floor run, and the flag changes nothing: it is said, and everything runs.
+        if (SkipFloorIdentical && MovedSwitches.Count == 0)
+        {
+            Log.Warning("--skip-floor-identical with every version at its floor: nothing is moved, so this is the floor run and every test project runs");
+        }
+        else if (SkipFloorIdentical)
         {
             Assert.True(RunPlan.Count > 0,
                 $"--skip-floor-identical leaves nothing to run for {(Shard == null ? "this run (every shard)" : $"shard '{Shard}'")}: nothing differs from the floor run " +

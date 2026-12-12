@@ -40,7 +40,7 @@ public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
 
         var shards = global::Build.ShardsWithWork(Build.RootDirectory, Env);
 
-        Assert.True(shards.Count > 0, "A sharded workflow needs at least one shard with something to run: this one's Env leaves every shard nothing to do.");
+        Assert.True(shards.Count > 0, "A sharded workflow needs at least one shard with something to run. This one's Env moves a version off its floor that no test project is reached by (a workflow whose Env moves nothing has every shard), so every shard would be skipped: the run-time plan refuses that too.");
 
         configuration.Jobs = shards.Select(shard =>
         {

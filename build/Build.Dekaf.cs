@@ -63,17 +63,11 @@ partial class Build
 
         var requested = DekafVersion?.Trim();
 
-        ResolvedDekafVersion = requested switch
-        {
-            null or "" => DekafFloor,
-            _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => DekafFloor,
-            _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => DekafLatest,
-            _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException(
+        ResolvedDekafVersion = TryResolveRequestedVersion(requested, DekafFloor, DekafLatest)
+            ?? throw new ArgumentException(
                 $"--dekaf-version '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
                 $"{DekafLatest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
-                "says exactly which Dekaf it tested."),
-        };
+                "says exactly which Dekaf it tested.");
 
         var which = ResolvedDekafVersion == DekafFloor ? "the floor"
             : ResolvedDekafVersion == DekafLatest ? "the latest tested"

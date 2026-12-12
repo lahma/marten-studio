@@ -64,17 +64,11 @@ partial class Build
 
         var requested = ConfluentVersion?.Trim();
 
-        ResolvedConfluentVersion = requested switch
-        {
-            null or "" => ConfluentFloor,
-            _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => ConfluentFloor,
-            _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => ConfluentLatest,
-            _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException(
+        ResolvedConfluentVersion = TryResolveRequestedVersion(requested, ConfluentFloor, ConfluentLatest)
+            ?? throw new ArgumentException(
                 $"--confluent-version '{requested}' is neither 'floor', 'latest' nor an exact version such as " +
                 $"{ConfluentLatest}. A range or a wildcard is not accepted: the point of the parameter is that a run " +
-                "says exactly which Confluent.Kafka it tested."),
-        };
+                "says exactly which Confluent.Kafka it tested.");
 
         var which = ResolvedConfluentVersion == ConfluentFloor ? "the floor"
             : ResolvedConfluentVersion == ConfluentLatest ? "the latest tested"

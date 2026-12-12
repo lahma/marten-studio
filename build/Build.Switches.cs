@@ -16,7 +16,7 @@ using Fallout.Common.IO;
 /// <para>
 /// <b>Why.</b> <c>marten-latest.yml</c> runs the suites at the newest versions CI knows, but a test project sees other packages there only
 /// if one of the switches that run moved reaches it. A project no moved switch reaches would run at the very packages <c>build.yml</c> ran it at,
-/// so with <c>--skip-floor-identical</c> (<see cref="SkipFloorIdentical"/>) the plan leaves it out (<see cref="ComputeTestPlan"/>, in
+/// so with <c>--skip-floor-identical</c> (<see cref="SkipFloorIdentical"/>, which applies only when some switch is moved: a run that moves nothing is the floor run) the plan leaves it out (<see cref="ComputeTestPlan"/>, in
 /// Build.Shards.cs: the one function the run and the workflow generator share).
 /// </para>
 /// <para>
@@ -45,7 +45,7 @@ partial class Build
     internal const string SkipFloorIdenticalVariable = "SKIP_FLOOR_IDENTICAL";
 
     [Parameter("Skip every test project whose packages are, at the versions this run asked for, the floor run's, because build.yml has run it: " +
-               "a project is run only where a version moved off its floor reaches it (build/Build.Switches.cs). Fails when that leaves nothing to run. " +
+               "a project is run only where a version moved off its floor reaches it (build/Build.Switches.cs). Fails when that leaves nothing to run; ignored, with a warning, when no version is moved. " +
                "(env: SKIP_FLOOR_IDENTICAL)")]
     readonly bool SkipFloorIdentical;
 
@@ -107,8 +107,12 @@ partial class Build
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>The version a switch asks for: its floor when nothing is asked, <c>latest</c> the latest property, or an exact version. Pure.</summary>
-    internal static string ResolveRequestedVersion(VersionSwitch version, string requested, string floor, string latest)
+    /// <summary>
+    /// The one place that turns what a switch was asked for into a version: its floor when nothing is asked (or <c>floor</c>), the latest property for
+    /// <c>latest</c>, an exact version as itself, and <see langword="null"/> for anything else (a range, a wildcard, a misspelling). It chooses no words: each
+    /// caller says what was invalid in its own message (<c>--marten-version</c> and its siblings, and the workflow generator, which names the <c>Env</c> entry). Pure.
+    /// </summary>
+    internal static string TryResolveRequestedVersion(string requested, string floor, string latest)
     {
         requested = requested?.Trim();
 
@@ -118,7 +122,7 @@ partial class Build
             _ when requested.Equals("floor", StringComparison.OrdinalIgnoreCase) => floor,
             _ when requested.Equals("latest", StringComparison.OrdinalIgnoreCase) => latest,
             _ when ExactVersion.IsMatch(requested) => requested,
-            _ => throw new ArgumentException($"{version.EnvVariable} '{requested}' is neither 'floor', 'latest' nor an exact version"),
+            _ => null,
         };
     }
 
@@ -157,7 +161,11 @@ partial class Build
             var latest = ReadPackagesProperty(props, version.LatestProperty);
             variables.TryGetValue(version.EnvVariable, out var requested);
 
-            if (ResolveRequestedVersion(version, requested, floor, latest) != floor)
+            var resolved = TryResolveRequestedVersion(requested, floor, latest)
+                ?? throw new ArgumentException(
+                    $"The Env entry '{version.EnvVariable}: {requested}' of this workflow is neither 'floor', 'latest' nor an exact version such as {latest}.");
+
+            if (resolved != floor)
             {
                 moved.Add(version.Name);
             }

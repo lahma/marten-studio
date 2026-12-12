@@ -8,9 +8,9 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 2. **Never hand-edit `.github/workflows/*.yml`.** All four — `build.yml`, `marten-latest.yml`, `publish.yml`,
    `release.yml` — are generated from the `[GitHubActions]` attributes in `build/Build.CI.GitHubActions.cs` (`build.yml` and `marten-latest.yml`
-   through `[ShardedGitHubActions]`, one job per shard), and any build run overwrites them. Change the attribute and re-run the build (`dotnet fallout --generate-configuration
-   GitHubActions_publish --host GitHubActions` regenerates just one); a run whose generated output differs *aborts*, so
-   run it again and commit the regenerated YAML. Full text: hard rule 2.
+   through `[ShardedGitHubActions]`, one job per shard), and a local build run overwrites them. Change the attribute and run the build (`dotnet fallout --generate-configuration
+   GitHubActions_publish --host GitHubActions` regenerates just one), then commit the regenerated YAML: a local run only warns that the files
+   changed and goes on, and CI regenerates nothing, so only `WorkflowGenerationTests` fails a workflow that is stale. Full text: hard rule 2.
 
 8. **`.gitignore` must never contain a bare `build` rule.** The Fallout orchestrator lives in `build/`, and a stock
    Visual Studio .gitignore silently untracks the whole thing. Full text: hard rule 8.
@@ -86,7 +86,7 @@ it would fail to compile (`GitHubActionsAttribute.Env`). Move to a new stable re
 .\build.ps1 Test --shard kafka-wire        # ... only that shard's projects and filter (the table: build/Build.Shards.cs; CI runs one job per shard)
 .\build.ps1 TestPlan                       # print what every shard runs (--shard limits it to one), and run nothing
 .\build.ps1 Test --playwright              # ... and install Chromium first (D19)
-.\build.ps1 Test --marten-version latest --skip-floor-identical   # ... and skip every test project no moved version reaches (what marten-latest.yml runs)
+.\build.ps1 Test --marten-version latest --npgsql-version latest --confluent-version latest --dekaf-version latest --skip-floor-identical   # what marten-latest.yml runs: only the test projects a moved version reaches
 .\build.ps1 Test --marten-version latest   # ... at the latest-tested Marten instead of the floor
 .\build.ps1 Test --npgsql-version latest   # ... and then the Postgres module's projects at the latest-tested Npgsql
 .\build.ps1 Test --confluent-version latest   # ... and the Kafka module at the latest-tested Confluent.Kafka
