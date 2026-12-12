@@ -10,7 +10,7 @@
 
 <div class="ms-page-header ms-page-head">
     <div class="ms-page-head-title">
-        <h1 class="ms-page-title">@Title</h1>
+        <h1 class="ms-page-title">@(Title)@if (TitleDetail is not null) {<text>@(" ")</text><span class="ms-page-title-detail">@TitleDetail</span>}</h1>
         @TitleContent
     </div>
     <div class="ms-page-head-actions">
@@ -35,6 +35,13 @@
     /// <summary>The page's title, drawn as its <c>h1</c>.</summary>
     [Parameter]
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What a detail page's title says after its name, inside the <c>h1</c>: the row's key, the stream's or the document's id, so a
+    /// visitor moving by headings hears which one it is.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? TitleDetail { get; set; }
 
     /// <summary>What is drawn beside the title: a page's mode tabs.</summary>
     [Parameter]

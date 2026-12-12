@@ -504,7 +504,7 @@
     /// </summary>
     private RenderFragment RenderHeader(DatabaseRelationSummary relation, DatabaseObjectDetail found) => __builder =>
     {
-        <PageHeader Title="@relation.Name" AboutKey="database.object" About="AboutOf(relation, found)">
+        <PageHeader Title="@relation.Name" AboutKey="database/object" About="AboutOf(relation)">
             <Actions>
                 @if (mayRunSql && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
                 {
@@ -543,11 +543,12 @@
 
     /// <summary>
     /// What the Definition tab used to say above its body, as the page's About: the notes about a stored definition (a table's statement,
-    /// what a view's reads run). Null when the object has no stored definition, which leaves the page without an About.
+    /// what a view's reads run). Null on any other tab, and when the object has no stored definition, which leaves the page without an About.
     /// </summary>
-    private RenderFragment? AboutOf(DatabaseRelationSummary relation, DatabaseObjectDetail found)
+    private RenderFragment? AboutOf(DatabaseRelationSummary relation)
     {
-        if (!HasStoredDefinition(relation.Kind) || relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.View))
+        if (ActiveTab != DatabaseObjectTab.Definition
+            || !HasStoredDefinition(relation.Kind) || relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.View))
         {
             return null;
         }

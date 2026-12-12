@@ -46,7 +46,7 @@ public class RowDetailPageTests
 
         page.Find(".ms-row-detail-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
         page.FindAll(".ms-db-breadcrumb a").Select(static x => x.TextContent).Should().Equal(["Database", "quartz", "qrtz_triggers"]);
-        page.FindAll(".ms-db-breadcrumb .ms-row-detail-key").Should().BeEmpty("the key is the title's, and the breadcrumb no longer repeats it (D55 rule 3)");
+        page.Find(".ms-db-breadcrumb").TextContent.Should().NotContain("trigger-00", "the key is the title's, and the breadcrumb no longer repeats it (D55 rule 3)");
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class RowDetailPageTests
 
         var page = Render(context, TriggerRow);
 
-        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("qrtz_triggers");
-        page.Find(".ms-page-head .ms-row-detail-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("qrtz_triggers (QuartzScheduler, trigger-00, DEFAULT)", "the h1 says which row it is: the table, a space, the key");
+        page.Find(".ms-page-head h1 .ms-row-detail-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
         page.Find(".ms-page-identity .ms-copy-badge-value").TextContent.Trim().Should().Be("quartz.qrtz_triggers");
         page.FindAll(".ms-page-head-actions .ms-db-copy-menu-button").Should().ContainSingle().Which.TextContent.Should().Contain("Copy");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-row-detail-values");

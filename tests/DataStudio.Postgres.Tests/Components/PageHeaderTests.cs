@@ -37,6 +37,24 @@ public class PageHeaderTests
     }
 
     [Fact]
+    public void A_title_detail_is_drawn_inside_the_h1_after_the_title_with_a_space_and_nothing_is_drawn_when_it_is_unset()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<PageHeader> with = context.Render<PageHeader>(parameters => parameters
+            .Add(x => x.Title, "orders")
+            .Add(x => x.TitleDetail, Text("<span class=\"key\">(a, b)</span>")));
+
+        with.Find("h1.ms-page-title").TextContent.Should().Be("orders (a, b)", "a heading says which one it is: the title, a space, the detail");
+        with.Find("h1.ms-page-title > .ms-page-title-detail > .key").TextContent.Should().Be("(a, b)");
+
+        IRenderedComponent<PageHeader> without = context.Render<PageHeader>(parameters => parameters.Add(x => x.Title, "orders"));
+
+        without.FindAll(".ms-page-title-detail").Should().BeEmpty();
+        without.Find("h1.ms-page-title").TextContent.Should().Be("orders");
+    }
+
+    [Fact]
     public void Without_an_About_there_is_no_toggle_and_no_panel_and_no_identity_line()
     {
         using BunitContext context = new();
