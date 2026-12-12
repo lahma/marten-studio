@@ -97,7 +97,7 @@ public class KafkaTailWorkbenchTests
         Buttons(page).Should().Equal("Start");
         Primary(page).Should().Equal("Start");
         Zone(page, "status").TextContent.Trim().Should().StartWith("Hourly allowance left");
-        Zone(page, "status").QuerySelector("[role=status]").Should().BeNull("nothing to say yet");
+        Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle("the status element is in the bar from the start, so that what it comes to say is announced").Which.TextContent.Trim().Should().BeEmpty("nothing to say yet");
         Zone(page, "tools").Children.Should().BeEmpty();
         Zone(page, "result").Children.Should().BeEmpty();
         Zone(page, "result").HasAttribute("data-ms-main").Should().BeTrue();
@@ -123,10 +123,12 @@ public class KafkaTailWorkbenchTests
             WaitUntilLive(page);
 
             IElement status = Zone(page, "status").QuerySelector("[role=status]")!;
-            status.QuerySelector(".ms-k-tail-line")!.TextContent.Should().StartWith("Live: reading orders from the end");
-            status.QuerySelector(".ms-k-tail-line")!.GetAttribute("aria-live").Should().Be("off", "the tick is not announced every second");
-            status.QuerySelector(".ms-k-tail-chips")!.GetAttribute("aria-live").Should().Be("off", "nor is a chip");
             status.QuerySelector(".ms-sr-only")!.TextContent.Should().Be(KafkaTailText.StartedLine, "said once, to a screen reader");
+            status.QuerySelector(".ms-k-tail-line, .ms-k-tail-chips").Should().BeNull("the live line and its chips stand beside the status element, outside it");
+            IElement line = Zone(page, "status").QuerySelector(".ms-k-tail-line")!;
+            line.TextContent.Should().StartWith("Live: reading orders from the end");
+            line.GetAttribute("aria-live").Should().Be("off", "the tick is not announced every second");
+            Zone(page, "status").QuerySelector(".ms-k-tail-chips")!.GetAttribute("aria-live").Should().Be("off", "nor is a chip");
             Zone(page, "status").QuerySelectorAll("[role=status]").Should().HaveCount(1);
             Zone(page, "status").QuerySelector(".ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left");
 
@@ -158,9 +160,9 @@ public class KafkaTailWorkbenchTests
         page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
         await PauseAsync(page, start);
 
-        IElement paused = Zone(page, "status").QuerySelector(".ms-k-tail-paused[role=status]")!;
+        IElement paused = Zone(page, "status").QuerySelector("[role=status] .ms-k-tail-paused")!;
         paused.TextContent.Trim().Should().Be("Paused: you paused it. 1 record shown.");
-        paused.QuerySelector(".ms-k-status-stop").Should().NotBeNull();
+        paused.ClassList.Should().Contain("ms-k-status-stop");
         Zone(page, "status").QuerySelector(".ms-k-allowance").Should().NotBeNull();
         Buttons(page).Should().Equal("Resume", "Jump to now", "Start", "Stop");
         Primary(page).Should().Equal(["Resume"], "Start replaces the tail on screen, so it is neutral while a tail waits to go on");
@@ -340,5 +342,84 @@ public class KafkaTailWorkbenchTests
 
         await ClickAsync(other, "Stop");
         await holder.Bounded();
+    }
+
+    private static IElement RunStatus(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
+
+    [Fact]
+    public async Task One_status_element_stands_in_the_bar_before_through_and_after_a_tail_and_holds_only_the_sentence_of_the_state()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+
+        Task start = ClickAsync(page, "Start");
+        WaitUntilLive(page);
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.StartedLine);
+        RunStatus(page).QuerySelector(".ms-k-tail-line, .ms-k-tail-chips, .ms-k-allowance").Should().BeNull("the live line, its chips and the allowance stand beside it");
+
+        await PauseAsync(page, start);
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().StartWith("Paused: you paused it.");
+        page.FindAll(".ms-k-tail-line").Should().BeEmpty("a paused tail has no live line");
+
+        Task resume = ClickAsync(page, "Resume");
+        page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("on from where it paused"), Wait);
+        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.StartedLine);
+
+        await ClickAsync(page, "Stop");
+        await resume.Bounded();
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().Be("Stopped by you.");
+    }
+
+    private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");
+
+    private static IElement Box(IRenderedComponent<KafkaTailPage> page, string topic) =>
+        page.FindAll("label.ms-k-topic-option").Single(x => x.TextContent.Trim() == topic).QuerySelector("input")!;
+
+    [Fact]
+    public async Task Rows_whose_topics_or_search_text_were_changed_after_the_tail_say_they_are_of_the_earlier_tail_until_the_input_is_put_back_or_a_new_tail_starts()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = true });
+        await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = false });
+        Pending(page).Should().BeNull("no tail yet");
+
+        Task start = ClickAsync(page, "Start");
+        WaitUntilLive(page);
+        rig.Produce("orders", 0, 10, "n1", "x");
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Should().HaveCount(1), Wait);
+        Pending(page).Should().BeNull("a running tail holds its form");
+        await ClickAsync(page, "Stop");
+        await start.Bounded();
+        Pending(page).Should().BeNull("the form is what the tail was started with");
+
+        await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = true });
+        IElement line = Pending(page)!;
+        line.TextContent.Should().Be(KafkaTailText.PendingChange);
+        line.Closest("details").Should().BeNull("outside every disclosure");
+        Zone(page, "result").Children[0].Should().BeSameAs(line, "first in the result zone");
+
+        await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = false });
+        Pending(page).Should().BeNull("the topics put back");
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k2'" });
+        Pending(page).Should().NotBeNull("an edited predicate is a change, drawn although a keystroke renders nothing else");
+
+        Task second = ClickAsync(page, "Start");
+        WaitUntilLive(page);
+        Pending(page).Should().BeNull("a new tail is started with the form as it is");
+        await ClickAsync(page, "Stop");
+        await second.Bounded();
+        Pending(page).Should().BeNull();
     }
 }

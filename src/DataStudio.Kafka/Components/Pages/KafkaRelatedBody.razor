@@ -206,6 +206,23 @@
                     }
                 </Actions>
                 <Status>
+                    @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
+                       The live numbers, the facts and the allowance stand beside it, so that nothing is announced four times a second. *@
+                    <span class="ms-k-status" id="ms-run-status" role="status">
+                        @if (running)
+                        {
+                            <span class="ms-sr-only">@KafkaSearchText.StartedLine</span>
+                        }
+                        else if (result is not null && shownRun is { } ran)
+                        {
+                            <span class="ms-k-status-stop">@KafkaSearchText.Stop(result, ran.Plan.Limits)</span>
+                            @if (continuedAfter is { } previous)
+                            {
+                                <span class="ms-muted">@KafkaText.ContinuedAfter(previous)</span>
+                                <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(earlierMatches, result.Matches, canExport: false)</span>
+                            }
+                        }
+                    </span>
                     @if (running && progress is not null)
                     {
                         @* While a search runs: the five numbers the tiles had, in the same order, on one line. *@
@@ -217,16 +234,8 @@
                             <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
                         </span>
                     }
-                    else if (result is not null && shownRun is { } ran)
+                    else if (result is not null && shownRun is not null)
                     {
-                        <span class="ms-k-status" role="status">
-                            <span class="ms-k-status-stop">@KafkaSearchText.Stop(result, ran.Plan.Limits)</span>
-                            @if (continuedAfter is { } previous)
-                            {
-                                <span class="ms-muted">@KafkaText.ContinuedAfter(previous)</span>
-                                <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(earlierMatches, result.Matches, canExport: false)</span>
-                            }
-                        </span>
                         @if (progress is not null)
                         {
                             @* The numbers the live line showed, frozen: what the sentence above already says is not said twice (KafkaSearchText.StopSays). *@
@@ -265,6 +274,12 @@
                     }
                 </Status>
                 <Result>
+                    @if (HasPendingChange)
+                    {
+                        @* The topics or the window above are no longer what this result was read with: said in words, first, outside every disclosure. *@
+                        <div class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</div>
+                    }
+
                     @if (refusal is not null)
                     {
                         <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
@@ -715,6 +730,19 @@
 
     private static DateTimeOffset Truncate(DateTimeOffset value) => new(value.UtcTicks - (value.UtcTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
 
+    /// <summary>What the form says now, as the run on screen is compared with it: the topics, the window and the isolation (the keys are the page's own and never change).</summary>
+    private string FormKey() =>
+        string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), fromUtc.UtcTicks, toUtc.UtcTicks, includeUncommitted);
+
+    /// <summary>The form as the run on screen was read with it; set when that run starts.</summary>
+    private string? shownFormKey;
+
+    /// <summary>The form key of the search being planned, held until it starts, as <see cref="pendingContinuation" /> is.</summary>
+    private string? pendingFormKey;
+
+    /// <summary>Whether a result is on screen and the form no longer says what it was read with.</summary>
+    private bool HasPendingChange => result is not null && shownRun is not null && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
+
     private KafkaRelatedInput InputFor(KafkaClusterEntry active) =>
         new(
             active,
@@ -852,6 +880,7 @@
             return;
         }
 
+        pendingFormKey = FormKey();
         await PlanAndStartAsync(InputFor(active) with { SearchAllPartitions = false });
     }
 
@@ -865,6 +894,7 @@
         // The same cluster, topics, window, keys and per-topic searches as the run on screen; the cursor stays in memory and never enters the address.
         long records = result.Records;
         long earlier = earlierMatches + result.Matches;
+        pendingFormKey = shownFormKey;
         await PlanAndStartAsync(shownRun.Input with { ContinueFrom = result.Cursor }, records, earlier);
     }
 
@@ -971,6 +1001,7 @@
             matches.Clear();
             matchedBy.Clear();
             shownRun = toStart;
+            shownFormKey = pendingFormKey;
             duplicates = [];
             result = null;
             progress = null;
@@ -1024,6 +1055,12 @@
             {
                 await startedRun.DisposeAsync();
             }
+        }
+
+        // A run that ended with no final batch (the engine's batcher died) says so: the page never looks as if nothing had happened.
+        if (result is null && !disposed && refusal is null)
+        {
+            refusal = KafkaText.SearchFailed;
         }
 
         if (!disposed)
@@ -1252,10 +1289,10 @@
     private IReadOnlyList<KafkaRelatedLane> RunLanes => shownRun?.Lanes ?? lanes;
 
     private IReadOnlyList<KafkaTimelineLane> DrawnLanes() =>
-        KafkaRelatedView.Lanes(RunLanes, matches, result, running, planned is not null || shownRun is not null, anchor?.Topic);
+        KafkaRelatedView.Lanes(RunLanes, matches, result, running, shownRun is not null, anchor?.Topic);
 
     private KafkaTimelineModel Strip() =>
-        KafkaRelatedView.Strip(DrawnLanes(), matches, shownRun?.Input.From ?? planned?.Input.From ?? fromUtc, shownRun?.Input.To ?? planned?.Input.To ?? toUtc, anchor, searched: planned is not null || shownRun is not null);
+        KafkaRelatedView.Strip(DrawnLanes(), matches, shownRun?.Input.From ?? planned?.Input.From ?? fromUtc, shownRun?.Input.To ?? planned?.Input.To ?? toUtc, anchor, searched: shownRun is not null);
 
     private bool IsAnchor(KafkaMatch match) =>
         anchor is not null && string.Equals(KafkaRelatedView.RowKey(anchor), KafkaRelatedView.RowKey(match), StringComparison.Ordinal);

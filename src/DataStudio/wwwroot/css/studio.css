@@ -18454,6 +18454,16 @@ dialog.ms-modal::backdrop {
     overflow-wrap: anywhere;
 }
 
+/* The status element is always in the bar, so a screen reader announces what it comes to say; while it holds nothing to see (empty, or a sentence only a screen
+   reader reads) it takes no room: its negative margin takes back the gap the bar puts after it. */
+.ms-k-workbench .ms-k-status {
+    margin-right: calc(-1 * var(--ms-space-sm));
+}
+
+.ms-k-workbench .ms-k-status:has(.ms-k-status-stop) {
+    margin-right: 0;
+}
+
 .ms-k-workbench .ms-k-allowance,
 .ms-k-workbench .ms-k-estimate {
     margin: 0;
@@ -18521,11 +18531,16 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* The live tail's bar and result (UX3-KAFKA-TAIL, in this section: it is the last of the file). The live line and its chips stand in the bar's status as one
-   flowing row, and what waits for records stands close under the bar. */
-.ms-k-workbench .ms-k-status > .ms-k-tail-line,
-.ms-k-workbench .ms-k-status > .ms-k-tail-chips {
+/* The live tail's bar and result (UX3-KAFKA-TAIL, in this section: it is the last of the file). The live line and its chips stand in the bar's status zone, beside
+   the status element, as one flowing row, and what waits for records stands close under the bar. */
+.ms-k-workbench .ms-k-tail-line,
+.ms-k-workbench .ms-k-tail-chips {
     min-width: 0;
+}
+
+/* The line that says the result on screen is of the earlier search or tail: quiet, first in the result zone, and close above what follows. */
+.ms-k-workbench .ms-k-pending {
+    margin: 0 0 var(--ms-space-sm);
 }
 
 .ms-k-workbench .ms-k-tail-waiting {

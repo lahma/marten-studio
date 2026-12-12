@@ -487,7 +487,7 @@ public class KafkaSearchPageTests
 
         for (int guard = 0; guard < 12; guard++)
         {
-            page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+            page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
             string[] rows = Rows(page);
             rows.Intersect(seen).Should().BeEmpty("a continued scan never shows a record of an earlier one again");
             seen.AddRange(rows);

@@ -27,6 +27,12 @@ internal static class KafkaSearchText
     /// <summary>The label before the scope's one line.</summary>
     public const string ScopeLabel = "Scope";
 
+    /// <summary>The line that says a search started, for a screen reader: the status element holds it while the run reads.</summary>
+    public const string StartedLine = "Search started.";
+
+    /// <summary>The quiet line first in the result zone when the scope or the search text no longer says what the result on screen was read with.</summary>
+    public const string PendingChange = "The result below is of the earlier search.";
+
     /// <summary>The scope's summary when no topic is selected.</summary>
     public const string NoTopicSelected = "No topic selected";
 

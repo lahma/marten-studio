@@ -4,11 +4,17 @@ Ignore the host's record index
 [NoTopicSelected]
 No topic selected
 
+[PendingChange]
+The result below is of the earlier search.
+
 [ScopeLabel]
 Scope
 
 [SearchWholeWindow]
 Search the whole window
+
+[StartedLine]
+Search started.
 
 [CanContinue(Completed)]
 false
