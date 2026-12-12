@@ -18525,12 +18525,14 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* The tail's bar does not change height while a tail reads (UX3-KAFKA polish): the bar's status zone holds one row that does not wrap. The running live sentence is one
-   line, cut by an ellipsis where the row ends (its whole text is its title and its content); the chips stand after it on the same line and are cut by the row's edge,
-   never wrapped. A sentence that says WHY (a pause, an end) is never cut: the bar does not move once the tail has stopped, so that sentence may take a second line. */
+/* The tail's bar does not change height while a tail reads (UX3-KAFKA polish): the status element and the live line are one row that does not wrap, and the allowance line
+   is not in it but beside it in the bar's zone, which wraps: the row asks for 24rem, and the allowance drops to a second line where there is not room for both. The running live
+   sentence is one line, cut by an ellipsis where the row ends (its whole text is its title and its content); the chips stand after it on the same line and are cut by the row's
+   edge, never wrapped. A sentence that says WHY (a pause, an end) is never cut and is alone in its row (the live line exists only while a tail reads, and then the status holds
+   only a line for a screen reader), so it takes the whole row and wraps inside it. */
 .ms-k-workbench .ms-k-tail-bar {
     display: flex;
-    flex: 1 1 0;
+    flex: 1 1 24rem;
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--ms-space-sm);
@@ -18543,24 +18545,9 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* A tail that has stopped does not move: its bar wraps, the sentence that says why takes the row (and at least 16rem of it) and the allowance line, which a profiled cluster
-   makes about 440 px long, drops below it instead of squeezing the sentence to nothing. */
-.ms-k-workbench .ms-k-tail-bar-stopped {
-    flex-wrap: wrap;
-}
-
-.ms-k-workbench .ms-k-tail-bar-stopped > .ms-k-status {
-    flex: 1 1 16rem;
-}
-
 .ms-k-workbench .ms-k-tail-bar .ms-k-status-stop {
     min-width: 0;
     overflow-wrap: anywhere;
-}
-
-.ms-k-workbench .ms-k-tail-bar > .ms-k-allowance {
-    flex: none;
-    white-space: nowrap;
 }
 
 .ms-k-workbench .ms-k-tail-live {

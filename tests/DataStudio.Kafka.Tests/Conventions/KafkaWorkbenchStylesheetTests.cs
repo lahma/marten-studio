@@ -144,11 +144,12 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
-    public void A_tail_that_has_stopped_wraps_its_bar_and_the_sentence_that_says_why_takes_the_row_with_the_allowance_below_it()
+    public void The_tails_row_asks_for_room_and_the_allowance_line_is_not_held_in_one_line_beside_it()
     {
-        Declarations(".ms-k-workbench .ms-k-tail-bar-stopped").Should().Contain("flex-wrap: wrap");
-        Declarations(".ms-k-workbench .ms-k-tail-bar-stopped > .ms-k-status").Should().Contain("flex: 1 1 16rem");
-        Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex-wrap: nowrap", "the running bar keeps its one line");
+        Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex: 1 1 24rem").And.Contain("flex-wrap: nowrap");
+        Selectors().Should().NotContain(static x => x.Contains("ms-k-tail-bar-stopped", StringComparison.Ordinal), "a stopped tail's sentence is alone in its row, so it needs no rule of its own");
+        Selectors().Should().NotContain(".ms-k-workbench .ms-k-tail-bar > .ms-k-allowance", "the allowance is beside the row and may wrap inside itself");
+        Declarations(".ms-k-workbench .ms-k-allowance").Should().NotContain("nowrap").And.NotContain("flex: none");
     }
 
     [Fact]

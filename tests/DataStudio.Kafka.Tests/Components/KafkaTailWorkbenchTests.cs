@@ -349,7 +349,17 @@ public class KafkaTailWorkbenchTests
         await holder.Bounded();
     }
 
-    private static IElement Bar(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").Children.Single();
+    private static IElement Bar(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelector(".ms-k-tail-bar")!;
+
+    /// <summary>The allowance line stands beside the one-line row in the status zone, which wraps, and never inside the row; asserted in every state.</summary>
+    private static void AllowanceBesideTheRow(IRenderedComponent<KafkaTailPage> page)
+    {
+        IElement zone = Zone(page, "status");
+
+        zone.Children.Select(static x => x.ClassList.Contains("ms-k-tail-bar") ? "row" : x.ClassList.Contains("ms-k-allowance") ? "allowance" : x.TagName).Should().Equal(["row", "allowance"], "the zone holds the row and then the allowance line");
+        Bar(page).QuerySelector(".ms-k-allowance").Should().BeNull("the allowance is not in the one-line row");
+        zone.QuerySelector(":scope > .ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left");
+    }
 
     private static IElement RunStatus(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
 
@@ -364,7 +374,7 @@ public class KafkaTailWorkbenchTests
         RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
         Workbench workbench = page.FindComponent<Workbench>().Instance;
-        Bar(page).ClassList.Should().Contain("ms-k-tail-bar").And.NotContain("ms-k-tail-bar-stopped", "before a tail the bar is one line");
+        AllowanceBesideTheRow(page);
 
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
@@ -373,10 +383,12 @@ public class KafkaTailWorkbenchTests
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "a line only a screen reader reads takes no room either");
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
         RunStatus(page).QuerySelector(".ms-k-tail-line, .ms-k-tail-chips, .ms-k-allowance").Should().BeNull("the live line, its chips and the allowance stand beside it");
-        Bar(page).ClassList.Should().NotContain("ms-k-tail-bar-stopped", "while a tail reads the bar is one line that never changes height");
+        AllowanceBesideTheRow(page);
 
         await PauseAsync(page, start);
-        Bar(page).ClassList.Should().Contain("ms-k-tail-bar-stopped", "a paused tail draws the sentence that says why, and its bar wraps so that the sentence takes the row");
+        AllowanceBesideTheRow(page);
+        Bar(page).QuerySelector(".ms-k-status-stop")!.TextContent.Should().StartWith("Paused:", "the sentence that says why is alone in the row with the status element");
+        Bar(page).QuerySelector(".ms-k-tail-live").Should().BeNull("a stopped tail has no live line to share the row");
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().StartWith("Paused: you paused it.");
         RunStatus(page).ClassList.Should().NotContain("ms-k-status-quiet", "it draws a sentence to see");
@@ -386,14 +398,15 @@ public class KafkaTailWorkbenchTests
         Task resume = ClickAsync(page, "Resume");
         page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("on from where it paused"), Wait);
         RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.ResumedLine, "a tail that reads again after a pause says it resumed, not that it started");
-        Bar(page).ClassList.Should().NotContain("ms-k-tail-bar-stopped", "a tail that reads again is one line again");
+        AllowanceBesideTheRow(page);
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
 
         await ClickAsync(page, "Stop");
         await resume.Bounded();
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().Be("Stopped by you.");
-        Bar(page).ClassList.Should().Contain("ms-k-tail-bar-stopped", "an ended tail draws its sentence too");
+        AllowanceBesideTheRow(page);
+        Bar(page).QuerySelector(".ms-k-tail-live").Should().BeNull();
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench, "the same workbench across a start, a pause, a resume and an end");
     }
 
@@ -450,21 +463,20 @@ public class KafkaTailWorkbenchTests
         Seed(rig);
         IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
 
-        Zone(page, "status").Children.Should().ContainSingle().Which.ClassList.Should().Contain("ms-k-tail-bar", "the zone holds one row, before a tail too");
+        AllowanceBesideTheRow(page);
 
         Task start = ClickAsync(page, "Start");
 
         try
         {
             WaitUntilLive(page);
-            IElement bar = Zone(page, "status").Children.Single();
-            bar.ClassList.Should().Contain("ms-k-tail-bar");
+            AllowanceBesideTheRow(page);
+            IElement bar = Bar(page);
             IElement live = bar.QuerySelector(".ms-k-tail-live")!;
             IElement line = live.QuerySelector(":scope > .ms-k-tail-line")!;
             line.GetAttribute("title").Should().Be(line.TextContent, "the whole sentence is the title and the element's own content");
             line.TextContent.Should().StartWith("Live: reading orders from the end");
             line.NextElementSibling!.ClassList.Should().Contain("ms-k-tail-chips", "the chips stand after the sentence, in the same row");
-            bar.QuerySelector(".ms-k-allowance").Should().NotBeNull();
             live.Closest("[role=status]").Should().BeNull("the live line is outside the announced element");
         }
         finally
@@ -473,7 +485,7 @@ public class KafkaTailWorkbenchTests
             await start.Bounded();
         }
 
-        Zone(page, "status").Children.Should().ContainSingle().Which.ClassList.Should().Contain("ms-k-tail-bar", "and after it");
+        AllowanceBesideTheRow(page);
         page.FindAll(".ms-k-tail-live").Should().BeEmpty();
         Zone(page, "status").QuerySelector(".ms-k-status-stop")!.HasAttribute("title").Should().BeFalse("the sentence of an end is visible whole: a title would only repeat it");
     }

@@ -163,9 +163,9 @@
             <Status>
                 @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
                    The live line and its chips stand beside it, outside it, so that the tick and the batches are not announced. *@
-                @* While a tail reads the bar is one line that never changes height. Once it has stopped (a sentence that says why is drawn) the bar wraps, so that the sentence takes the
-                   row and the allowance line, which a profiled cluster makes long, drops below it. *@
-                <div class="@(StatusQuiet ? "ms-k-tail-bar" : "ms-k-tail-bar ms-k-tail-bar-stopped")">
+                @* The bar is one row that does not wrap: the status element, then the live line and its chips while a tail reads. The allowance line, which a profiled cluster makes about
+                   440 px long, is not in it: it stands beside the row in the zone, which wraps, and drops to a second line where there is not room for both. *@
+                <div class="ms-k-tail-bar">
                     <span class="@(StatusQuiet ? "ms-k-status ms-k-status-quiet" : "ms-k-status")" id="ms-run-status" role="status">
                         @if (session is { } shown)
                         {
@@ -189,8 +189,8 @@
                     {
                         <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
                     }
-                    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
                 </div>
+                <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
             </Status>
             <Tools>
                 @if (session is { } exporting && !running && !starting && exporting.Ring.Count > 0)
