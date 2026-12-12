@@ -1,0 +1,262 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Database.Services.Query;
+using DataStudio.Postgres.Components.Pages.Query;
+using DataStudio.Postgres.Services.Query;
+using DataStudio.Postgres.Tests.Statements;
+
+namespace DataStudio.Postgres.Tests.Components;
+
+/// <summary>
+/// UX3-PLAN: the Plan page as a workbench (D55). One input with two tabs, the mode, the options and the timeout in one row, one bar
+/// (the primary button, what the run did and what to read it by, Before and After), then the plan. The words are the page's own, moved:
+/// the lead into the About, the note and the timeout's sentence into hints; what changes how the screen is read stays visible.
+/// </summary>
+public class PlanWorkbenchTests
+{
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+
+    private static async Task<PostgresComponentContext> ReadyAsync(bool runSql = true)
+    {
+        PostgresComponentContext context = new();
+
+        if (runSql)
+        {
+            context.WithAllCapabilities();
+        }
+
+        return await context.ReadyAsync();
+    }
+
+    private static PlanRunResult Ran(IReadOnlyList<string>? leftOut = null) => new()
+    {
+        PlanJson = PlanFixtures.Get("analyzed-join"),
+        Duration = TimeSpan.FromMilliseconds(12),
+        Options = "analyze, buffers, format json",
+        ServerMajor = 16,
+        LeftOut = leftOut ?? [],
+    };
+
+    private static async Task PasteAsync(PostgresComponentContext context, IRenderedComponent<PlanPage> page, string text)
+    {
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+
+        PlanPaste paste = page.FindComponent<PlanPaste>().Instance;
+        page.Find(".ms-plan-paste-draw").Click();
+        await page.InvokeAsync(() => paste.BeginPaste());
+        await page.InvokeAsync(() => paste.PasteChunk(text));
+        sending.SetResult(text.Length);
+    }
+
+    [Fact]
+    public async Task With_the_console_on_the_page_is_one_input_one_bar_and_the_result_which_is_the_main_content()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        IElement bench = page.Find(".ms-workbench.ms-plan-workbench");
+        bench.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-workbench-", StringComparison.Ordinal)))
+            .Should().Equal("ms-workbench-input", "ms-workbench-bar", "ms-workbench-result");
+        bench.QuerySelector(".ms-workbench-result")!.HasAttribute("data-ms-main").Should().BeTrue();
+
+        IElement input = bench.QuerySelector(".ms-workbench-input")!;
+        input.QuerySelector("#ms-plan-sql")!.GetAttribute("rows").Should().Be("6");
+        input.QuerySelectorAll(".ms-plan-modes, .ms-plan-options, .ms-plan-timeout, #ms-plan-paste").Should().HaveCount(4, "the statement, the choices and the paste box are one input");
+        page.FindAll(".ms-query-editor-toolbar, .ms-query-editor-status, .ms-query-note, .ms-plan-timeout-note, .ms-plan-page > .ms-plan-paste").Should().BeEmpty();
+
+        // The choices stand in one row under the editor, in the order the page always had.
+        input.QuerySelector(".ms-plan-choices")!.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-plan-", StringComparison.Ordinal)))
+            .Should().Equal("ms-plan-modes", "ms-plan-options", "ms-plan-timeout");
+    }
+
+    [Fact]
+    public async Task The_options_row_keeps_every_fieldset_legend_id_and_label()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll(".ms-plan-modes legend, .ms-plan-options legend").Select(static x => x.TextContent).Should().Equal("Plan", "Options");
+        page.FindAll(".ms-plan-mode").Select(static x => x.TextContent.Trim()).Should().Equal("Explain", "Explain analyze", "Generic plan");
+        page.FindAll(".ms-plan-option input").Select(static x => x.Id).Should().Equal(
+            "ms-plan-option-buffers", "ms-plan-option-timing", "ms-plan-option-verbose", "ms-plan-option-settings", "ms-plan-option-wal", "ms-plan-option-memory", "ms-plan-option-serialize");
+        page.Find("label.ms-plan-timeout-label").GetAttribute("for").Should().Be("ms-plan-timeout");
+        page.Find("label.ms-plan-timeout-label").TextContent.Should().Be("Statement timeout for this run");
+        page.Find("#ms-plan-timeout").Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task The_bar_has_one_primary_button_whose_label_follows_the_mode_and_cancel_is_neutral_while_it_runs()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.PlanGate = new TaskCompletionSource();
+        context.SqlConsole.NextPlan = Ran();
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll(".ms-plan-workbench .ms-btn-primary").Should().ContainSingle("one primary button per view");
+        page.Find(".ms-workbench-actions .ms-btn-primary").TextContent.Trim().Should().Be("Explain");
+
+        page.FindAll("input[name=ms-plan-mode]")[1].Change(true);
+        page.Find(".ms-workbench-actions .ms-btn-primary").TextContent.Trim().Should().Be("Explain analyze");
+
+        page.Find("#ms-plan-sql").Change("select 1");
+        Task running = page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-actions .ms-query-cancel").GetAttribute("title").Should().Be("Cancel (Esc)"), Wait);
+        page.Find(".ms-query-cancel").ClassList.Should().NotContain("ms-btn-danger").And.NotContain("ms-btn-primary");
+        page.FindAll(".ms-workbench-actions .ms-query-run").Should().BeEmpty();
+        page.Find(".ms-workbench-status .ms-query-running").TextContent.Should().Contain("Running…");
+
+        context.SqlConsole.PlanGate.SetResult();
+        await running;
+    }
+
+    [Fact]
+    public async Task The_lead_is_the_headers_about_word_for_word_and_it_is_closed()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until the visitor asks for it");
+        page.Find(".ms-about-toggle").GetAttribute("aria-expanded").Should().Be("false");
+        page.Find(".ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/plan");
+        about.QuerySelector(".ms-plan-page-lead")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+            """
+            Write a statement and see how Postgres plans it - as a tree, as a table of every node, with where the time went and what to
+            change. Explain plans it and runs nothing; Explain analyze runs it, in the same read-only transaction and under the same
+            statement timeout as the SQL console, and rolls back. Or paste a plan Postgres printed elsewhere, as JSON or as text.
+            """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        page.FindAll(".ms-page-header ~ .ms-plan-page-lead, .ms-plan-page > .ms-plan-page-lead").Should().BeEmpty("the lead is not standing text any more");
+    }
+
+    [Fact]
+    public async Task The_note_and_the_timeouts_sentence_are_hints_word_for_word_and_the_note_has_a_read_only_name()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        IElement noteButton = page.Find(".ms-workbench-status .ms-hint-button-text");
+        noteButton.GetAttribute("aria-label").Should().Be("About the read-only transaction").And.Contain(noteButton.QuerySelector(".ms-hint-text")!.TextContent, "WCAG 2.5.3: the name holds the visible text");
+        noteButton.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("read-only");
+        string note = noteButton.ParentElement!.QuerySelector(".ms-hint-popover")!.TextContent;
+        string.Join(' ', note.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Should().Be(
+            "One statement, inside BEGIN; SET TRANSACTION READ ONLY with a statement timeout, always rolled back: a write is refused, and Explain analyze "
+            + "of one is never run. The statement is sent as typed, behind the EXPLAIN that asks for its plan, and every run is audited as a SQL console run.");
+
+        IElement timeoutButton = page.Find(".ms-plan-timeout .ms-hint-button");
+        timeoutButton.GetAttribute("aria-label").Should().Be("About the timeout");
+        timeoutButton.QuerySelector(".ms-hint-text").Should().BeNull("an icon-only hint");
+        string.Join(' ', timeoutButton.ParentElement!.QuerySelector(".ms-hint-popover")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Should().Be(
+            "At most the host's own, 30 s: a larger number is held to it. Empty is the host's.");
+    }
+
+    [Fact]
+    public async Task The_input_has_two_tabs_the_statement_first_and_a_drawn_pasted_plan_survives_a_tab_switch()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll("[role=tablist] [role=tab]").Select(static x => x.TextContent.Trim()).Should().Equal("Statement", "Paste a plan");
+        page.Find("#ms-plan-tab-statement").GetAttribute("aria-selected").Should().Be("true");
+        page.Find("#ms-plan-panel-statement").HasAttribute("hidden").Should().BeFalse();
+        page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeTrue("the paste box is hidden, never removed: its text stays while the other tab is open");
+        page.Find("#ms-plan-panel-paste").GetAttribute("aria-labelledby").Should().Be("ms-plan-tab-paste");
+
+        page.Find("#ms-plan-tab-paste").Click();
+        page.Find("#ms-plan-tab-paste").GetAttribute("aria-selected").Should().Be("true");
+        page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
+        page.Find("#ms-plan-panel-statement").HasAttribute("hidden").Should().BeTrue();
+        page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().BeEmpty("on the paste tab the box's own button draws the plan, and nothing else is primary");
+
+        await PasteAsync(context, page, PlanFixtures.Get("analyzed-join"));
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find("#ms-plan-tab-statement").Click();
+
+        page.Find("#ms-plan-tab-statement").GetAttribute("aria-selected").Should().Be("true");
+        page.FindAll(".ms-plan-tree").Should().ContainSingle("a pasted plan that was drawn stays drawn");
+        page.Find(".ms-workbench-actions .ms-btn-primary").TextContent.Trim().Should().Be("Explain");
+        context.SqlConsole.Plans.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task With_the_console_off_only_the_paste_box_is_the_input_and_no_tablist_is_drawn()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(runSql: false);
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll("[role=tablist], [role=tab]").Should().BeEmpty();
+        page.FindAll(".ms-workbench-input #ms-plan-paste").Should().ContainSingle();
+        page.Find("#ms-plan-panel-paste").HasAttribute("hidden").Should().BeFalse();
+        page.Find("#ms-plan-panel-paste").HasAttribute("role").Should().BeFalse("a lone box is not a tab's panel");
+        page.FindAll(".ms-workbench-actions button, .ms-hint").Should().BeEmpty("nothing of the console is drawn");
+        page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Planning a statement is not available here.");
+        page.Find(".ms-plan-paste-only").TextContent.Should().Be(PlanPage.PasteOnlyNote);
+        page.Find(".ms-about .ms-plan-page-lead").TextContent.Should().Contain("plan Postgres printed");
+    }
+
+    [Fact]
+    public async Task What_changes_how_the_screen_is_read_stays_visible_without_opening_anything()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran(["MEMORY"]);
+
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        // The findings from the text, before any run: a strip under the editor, in the input.
+        page.Find("#ms-plan-sql").Change("select id\nfrom orders\nwhere customer_id not in (select id from blocked)");
+        IElement lint = page.Find(".ms-workbench-input .ms-plan-lint");
+        lint.TextContent.Should().Contain("From the statement text, not the plan");
+        lint.QuerySelectorAll(".ms-plan-insight").Should().NotBeEmpty();
+
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle(), Wait);
+
+        page.Find(".ms-workbench-status .ms-plan-left-out").TextContent.Should().Contain("Left out on this server (PostgreSQL 16)").And.Contain("MEMORY");
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned in 12 ms; nothing ran.");
+
+        // The error is the first thing in the result zone, and the editor is described by it.
+        context.SqlConsole.NextPlan = PlanRunResult.Refused(new SqlRejection("DisallowedStatement", "The console only runs select.", "delete", 0), 0);
+        page.Find("#ms-plan-sql").Change("delete from t");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-query-error"), Wait);
+        string? errorId = page.Find(".ms-workbench-result .ms-query-error").Id;
+        errorId.Should().NotBeNullOrEmpty();
+        page.Find("#ms-plan-sql").GetAttribute("aria-describedby").Should().Contain(errorId!);
+    }
+
+    [Fact]
+    public async Task A_paste_error_and_an_unreadable_plan_come_first_in_the_result()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        await PasteAsync(context, page, "[\"not a plan\"]");
+
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").FirstElementChild!.ClassList.Should().Contain("ms-plan-paste-unreadable"), Wait);
+    }
+
+    [Fact]
+    public async Task Before_and_After_are_the_bars_tools()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        context.SqlConsole.NextPlan = Ran();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+
+        page.FindAll(".ms-plan-pin").Should().BeEmpty();
+
+        page.Find("#ms-plan-sql").Change("select 1");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
+        page.WaitForAssertion(() => page.FindAll(".ms-workbench-tools .ms-plan-pin .ms-plan-keep").Should().ContainSingle(), Wait);
+        page.Find(".ms-plan-keep").ClassList.Should().NotContain("ms-btn-primary");
+    }
+}

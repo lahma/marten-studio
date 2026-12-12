@@ -239,7 +239,7 @@ public class PlanPageTests
         page.FindAll(".ms-plan-option").Select(static x => x.TextContent.Trim()).Should().Equal("BUFFERS", "TIMING", "VERBOSE", "SETTINGS", "WAL", "MEMORY", "SERIALIZE");
         page.Find(".ms-query-run").TextContent.Trim().Should().Be("Explain");
         page.FindAll("#ms-plan-paste").Should().ContainSingle();
-        page.FindAll(".ms-query-editor-hint kbd").Select(static x => x.TextContent).Should().Equal("Ctrl", "Enter", "Esc");
+        page.FindAll(".ms-query-editor-hint, .ms-query-kbd").Should().BeEmpty("UX3-PLAN: the keyboard hint is gone; the bar's buttons carry the chord in a title");
         page.FindAll(".ms-btn").Should().NotContain(static x => x.TextContent.Contains("Save", StringComparison.Ordinal), "the Plan page has no saved queries");
         context.SqlConsole.Plans.Should().BeEmpty();
     }
@@ -469,7 +469,7 @@ public class PlanPageTests
         strip["JIT"].Should().BeEmpty("Postgres printed no JIT, and a blank is a blank");
 
         page.FindAll(".ms-plan-node").Should().HaveCount(5);
-        page.Find(".ms-query-editor-ok").TextContent.Should().Be("Planned in 12 ms; nothing ran.");
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned in 12 ms; nothing ran.");
         page.Find(".ms-plan-caption").TextContent.Should().Contain("Planned with EXPLAIN (ANALYZE, BUFFERS)");
         page.Find(".ms-plan-summary").TextContent.Should().Contain("EXPLAIN ANALYZE").And.Contain("5 nodes");
         page.Find(".ms-plan-settings summary").TextContent.Should().Contain("2 planner settings differ");

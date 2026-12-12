@@ -308,6 +308,92 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>The Plan page's geometry: where the bar ends, where the drawn plan starts (in the window and in the document), how many main contents are visible and the About's box.</summary>
+    private const string MeasurePlan =
+        """
+        () => {
+            const bar = document.querySelector('.ms-plan-workbench .ms-workbench-bar').getBoundingClientRect();
+            const plan = document.querySelector('.ms-plan-workbench .ms-plan-result').getBoundingClientRect();
+            const input = document.querySelector('.ms-plan-workbench .ms-workbench-input').getBoundingClientRect();
+            const about = document.querySelector('.ms-about');
+            return {
+                barBottom: bar.bottom,
+                planTop: plan.top,
+                planDocumentTop: plan.top + window.scrollY,
+                gap: plan.top - bar.bottom,
+                inputHeight: input.height,
+                aboutHeight: about.checkVisibility() ? about.getBoundingClientRect().height : 0,
+                visibleMains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
+            };
+        }
+        """;
+
+    private static async Task<JsonElement> RunPlanAsync(StudioPage studio)
+    {
+        IPage page = studio.Page;
+        await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await page.Locator(".ms-query-run").First.ClickAsync();
+        await page.Locator(".ms-plan-workbench .ms-plan-tree").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        return await page.EvaluateAsync<JsonElement>(MeasurePlan);
+    }
+
+    [BrowserFact]
+    public async Task The_plan_page_is_a_workbench_whose_plan_touches_its_bar_and_whose_about_opens_pushes_it_down_and_is_remembered()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-plan", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            string address = fixture.Root.StudioUrl("postgres/plan?sql=" + Uri.EscapeDataString("select id from studio_sample.mt_doc_customer where id is not null"));
+
+            await studio.GoAsync(address);
+            await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.EvaluateAsync("() => window.localStorage.removeItem('ms_open')");
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+
+            // The About is closed until asked for.
+            (await page.Locator(".ms-about").IsVisibleAsync()).Should().BeFalse("the lead is the About's, closed by default");
+            (await page.Locator(".ms-about-toggle").GetAttributeAsync("aria-expanded")).Should().Be("false");
+
+            JsonElement closed = await RunPlanAsync(studio);
+            double gap = closed.GetProperty("gap").GetDouble();
+            double top = closed.GetProperty("planDocumentTop").GetDouble();
+            Record($"plan: bar bottom {closed.GetProperty("barBottom").GetDouble():0.#} px, plan top {closed.GetProperty("planTop").GetDouble():0.#} px in the window and {top:0.#} px in the document, gap {gap:0.#} px, the input is {closed.GetProperty("inputHeight").GetDouble():0.#} px tall");
+
+            gap.Should().BeLessThanOrEqualTo(48, "the drawn plan touches the bar");
+            top.Should().BeLessThanOrEqualTo(450, "the plan starts on the first screen: the input is six editor rows and one options row");
+            closed.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+
+            // Opening the About moves the plan down by the About's height, and the browser remembers it across a reload.
+            await page.Locator(".ms-about-toggle").ClickAsync();
+            await page.Locator(".ms-about").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            JsonElement open = await page.EvaluateAsync<JsonElement>(MeasurePlan);
+            double aboutHeight = open.GetProperty("aboutHeight").GetDouble();
+            double moved = open.GetProperty("planTop").GetDouble() - closed.GetProperty("planTop").GetDouble();
+            Record($"plan: the About is {aboutHeight:0.#} px tall and the plan moved down {moved:0.#} px");
+            aboutHeight.Should().BeGreaterThan(0);
+            moved.Should().BeInRange(aboutHeight - 1, aboutHeight + 40, "the plan moves down by the About's height (and the page's gap)");
+
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-about') !== null && document.querySelector('.ms-about').checkVisibility()", null, Wait);
+            (await page.Locator(".ms-about-toggle").GetAttributeAsync("aria-expanded")).Should().Be("true");
+
+            JsonElement reopened = await RunPlanAsync(studio);
+            reopened.GetProperty("planTop").GetDouble().Should().BeApproximately(open.GetProperty("planTop").GetDouble(), 2, "after the reload the About is still open and the plan stands where it did");
+
+            // The pasted plan survives a switch of tab.
+            await page.Locator("#ms-plan-tab-paste").ClickAsync();
+            await page.Locator("#ms-plan-paste").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.Locator("#ms-plan-sql").IsVisibleAsync()).Should().BeFalse();
+            await page.Locator("#ms-plan-tab-statement").ClickAsync();
+            await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.Locator(".ms-plan-workbench .ms-plan-tree").CountAsync()).Should().Be(1, "the plan stays drawn");
+
+            studio.AssertClean("the Plan page as a workbench");
+        });
+    }
+
     [BrowserFact]
     public async Task The_results_distance_from_the_top_is_the_measured_one_at_rest_and_after_switching_modes_and_does_not_flicker()
     {
