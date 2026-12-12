@@ -125,3 +125,186 @@ StopSays(KafkaScanResult result)
 WindowLine(DateTimeOffset from, DateTimeOffset to, TimeZoneInfo preference)
 ZoneLabel(TimeZoneInfo zone, DateTimeOffset at)
 ZoneLabel(TimeZoneInfo zone, DateTimeOffset at, String region)
+
+[Stop(Completed)]
+Read every offset in the window: 1,234 records, 4.8 MiB, 7 matches.
+
+[Stop(MatchLimit)]
+Stopped at 500 matches, the most a search keeps here. Continue reads on from where it stopped.
+
+[Stop(ByteBudget)]
+Stopped after reading 4.8 MiB, this search's budget. Continue reads on from where it stopped.
+
+[Stop(RecordBudget)]
+Stopped after 1,234 records, this search's budget. Continue reads on from where it stopped.
+
+[Stop(OwnerBudget)]
+Stopped: you have read your hourly allowance. Continue reads on from where it stopped, once the allowance frees up.
+
+[Stop(Deadline)]
+Stopped after 2 min, the longest a search runs. Continue reads on from where it stopped.
+
+[Stop(Cancelled)]
+Stopped by you. Continue reads on from where it stopped.
+
+[Stop(CallerGone)]
+The search stopped.
+
+[Stop(Shutdown)]
+Stopped: the application is shutting down.
+
+[Stop(NotAuthorized)]
+Nothing was read: every partition refused READ.
+
+[Stop(Unavailable)]
+Stopped: the cluster stopped answering.
+
+[Stop(Failed)]
+The search failed. The application's log has the reason.
+
+[Stop(Paused)]
+The search stopped.
+
+[Stop(Completed, no match)]
+No match in the 1,234 records read from 1 partition.
+
+[Stop(Completed, narrowed)]
+Read every offset in the ranges the host's record index named (5 offsets): 1,234 records, 4.8 MiB, 7 matches. The rest of the window was not read.
+
+[Stop(Completed, narrowed, no match)]
+No match in the 1,234 records read from the 2 ranges the host's record index named. The rest of the window was not read.
+
+[Stop(Completed, every kind of caveat)]
+No match in the 1,234 records read from the 2 ranges the host's record index named. The rest of the window was not read.
+
+[StopSays(Completed)]
+Records, Bytes, Matches
+
+[StopSays(MatchLimit)]
+Matches
+
+[StopSays(ByteBudget)]
+Bytes
+
+[StopSays(RecordBudget)]
+Records
+
+[StopSays(OwnerBudget)]
+None
+
+[StopSays(Deadline)]
+Elapsed
+
+[StopSays(Cancelled)]
+None
+
+[StopSays(CallerGone)]
+None
+
+[StopSays(Shutdown)]
+None
+
+[StopSays(NotAuthorized)]
+Records, Bytes, Matches
+
+[StopSays(Unavailable)]
+None
+
+[StopSays(Failed)]
+None
+
+[StopSays(Paused)]
+None
+
+[StopSays(Completed, no match)]
+Records, Matches
+
+[StopSays(Completed, narrowed)]
+Records, Bytes, Matches
+
+[StopSays(Completed, narrowed, no match)]
+Records, Matches
+
+[StopSays(Completed, every kind of caveat)]
+Records, Matches
+
+[Caveats(Completed)]
+(none)
+
+[Caveats(MatchLimit)]
+(none)
+
+[Caveats(ByteBudget)]
+(none)
+
+[Caveats(RecordBudget)]
+(none)
+
+[Caveats(OwnerBudget)]
+(none)
+
+[Caveats(Deadline)]
+(none)
+
+[Caveats(Cancelled)]
+(none)
+
+[Caveats(CallerGone)]
+(none)
+
+[Caveats(Shutdown)]
+(none)
+
+[Caveats(NotAuthorized)]
+(none)
+
+[Caveats(Unavailable)]
+(none)
+
+[Caveats(Failed)]
+(none)
+
+[Caveats(Paused)]
+(none)
+
+[Caveats(Completed, no match)]
+(none)
+
+[Caveats(Completed, narrowed)]
+- Read only where the host's record index pointed (5 of 40 offsets); other matches in the window were not looked for.
+
+[Caveats(Completed, narrowed, no match)]
+- Read only where the host's record index pointed (5 of 40 offsets); other matches in the window were not looked for.
+
+[Caveats(Completed, every kind of caveat)]
+- Read only where the host's record index pointed (5 of 40 offsets); other matches in the window were not looked for.
+- 2 offsets of orders/3 (2–4) were removed by retention while the search read them.
+- 5 records had a key that could not be read as text
+- 3 records were read past the window's edges and left out by their own timestamp.
+- 2 records had no timestamp and were left out.
+- orders/0: stopped before its end
+- orders/1: READ refused
+- orders/2: made no progress
+- orders/3: offsets were deleted
+- Not allowed: secret.
+- 1 consumer could not use its group (expected without a group ACL; nothing was affected).
+- Compacted topic: a time-window search can miss superseded keys and sees tombstones
+- Includes uncommitted records: a record may belong to a transaction that is later aborted
+
+[IsMissingTopicNote(a configuration that could not be read: not found)]
+true
+
+[IsMissingTopicNote(a compacted topic)]
+false
+
+[ScopeSummary(["orders"], "<window>", false, false)]
+orders · <window> · committed records only
+
+[ScopeSummary(["shipping", "payments", "orders"], "<window>", false, false)]
+orders, payments, shipping · <window> · committed records only
+
+[ScopeSummary(["shipping", "payments", "orders", "billing"], "<window>", false, false)]
+billing, orders, payments and 1 more · <window> · committed records only
+
+[ScopeSummary(["shipping", "payments", "orders", "billing", "audit"], "<window>", false, false)]
+audit, billing, orders and 2 more · <window> · committed records only

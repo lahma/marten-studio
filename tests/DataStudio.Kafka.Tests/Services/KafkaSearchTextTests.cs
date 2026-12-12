@@ -270,14 +270,14 @@ public class KafkaSearchTextTests
         KafkaSearchText.ScopeSummary(["orders"], "w", true, true).Should().Be("orders · w · including uncommitted records · record index ignored");
     }
 
-    private static KafkaScanResult Finished(KafkaScanStopReason reason, long matches, KafkaIndexNarrowing? index) =>
+    private static KafkaScanResult Finished(KafkaScanStopReason reason, long matches, KafkaIndexNarrowing? index, long records = 1_234, long bytes = 5_000_000) =>
         new(
             Guid.Empty,
             reason,
             TimeSpan.FromSeconds(3),
             [],
-            1_234,
-            5_000_000,
+            records,
+            bytes,
             matches,
             0,
             0,
@@ -296,7 +296,8 @@ public class KafkaSearchTextTests
 
     /// <summary>
     /// The facts line after a run says only what the stop sentence does not, so <see cref="KafkaSearchText.StopSays" /> must be exactly what <see cref="KafkaSearchText.Stop" />
-    /// says: for every stop reason, with and without matches, narrowed by the host's index or not, a count is in the sentence if and only if the switch says so.
+    /// says: for every stop reason, with and without matches, narrowed by the host's index or not, a count is in the sentence if and only if the switch says so. A sentence
+    /// that says there is no match says the match count; "Nothing was read" says all three counts (they are none); the deadline's says how long the scan ran.
     /// </summary>
     [Fact]
     public void The_stop_switch_says_a_count_if_and_only_if_the_sentence_does()
@@ -311,25 +312,53 @@ public class KafkaSearchTextTests
             {
                 foreach (KafkaIndexNarrowing? index in new KafkaIndexNarrowing?[] { null, narrowed })
                 {
-                    // A match-limit run always has the limit's matches: its sentence says that number.
-                    if (reason == KafkaScanStopReason.MatchLimit && matches == 0)
+                    // A match-limit run always has the limit's matches: its sentence says that number. A scan that read nothing found nothing.
+                    if ((reason == KafkaScanStopReason.MatchLimit && matches == 0) || (reason == KafkaScanStopReason.NotAuthorized && matches > 0))
                     {
                         continue;
                     }
 
-                    KafkaScanResult result = Finished(reason, matches, index);
+                    bool nothingRead = reason == KafkaScanStopReason.NotAuthorized;
+                    KafkaScanResult result = nothingRead ? Finished(reason, 0, index, records: 0, bytes: 0) : Finished(reason, matches, index);
                     string sentence = KafkaSearchText.Stop(result, limits);
                     KafkaStopCounts said = KafkaSearchText.StopSays(result);
                     string label = reason + (matches > 0 ? " with matches" : " without") + (index is null ? string.Empty : " narrowed");
+                    bool none = sentence.StartsWith("Nothing was read", StringComparison.Ordinal);
+                    bool noMatch = sentence.StartsWith("No match in", StringComparison.Ordinal);
 
-                    sentence.Contains(KafkaDisplay.Number(result.Records), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Records), "records: " + label);
-                    sentence.Contains(KafkaDisplay.Bytes(result.Bytes), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Bytes), "bytes: " + label);
-                    sentence.Contains(KafkaDisplay.Count(result.Matches, "match", "matches"), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Matches), "matches: " + label);
+                    (sentence.Contains(KafkaDisplay.Number(result.Records), StringComparison.Ordinal) && !nothingRead || none).Should().Be(said.HasFlag(KafkaStopCounts.Records), "records: " + label);
+                    (sentence.Contains(KafkaDisplay.Bytes(result.Bytes), StringComparison.Ordinal) && !nothingRead || none).Should().Be(said.HasFlag(KafkaStopCounts.Bytes), "bytes: " + label);
+                    (sentence.Contains(KafkaDisplay.Count(result.Matches, "match", "matches"), StringComparison.Ordinal) && result.Matches > 0 || noMatch || none).Should().Be(said.HasFlag(KafkaStopCounts.Matches), "matches: " + label);
+                    sentence.Contains(DataStudio.Kafka.Core.Windows.WindowNote.Span(limits.MaxScanDuration), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Elapsed), "elapsed: " + label);
                     walked++;
                 }
             }
         }
 
         walked.Should().BeGreaterThan(20, "every stop reason was walked");
+    }
+
+    /// <summary>The result's own sentences come before the window's notes, which repeat the plan: a strip that scrolls shows the decisive sentences first.</summary>
+    [Fact]
+    public void The_caveats_put_the_results_own_sentences_before_the_windows_notes()
+    {
+        KafkaScanResult result = Finished(KafkaScanStopReason.Completed, 0, null) with
+        {
+            Notes = [new DataStudio.Kafka.Core.Windows.WindowNote.CompactedTopic("orders"), new DataStudio.Kafka.Core.Windows.WindowNote.IncludesUncommitted()],
+            Gaps = [new KafkaScanGap("orders", 0, 0, 10, 10)],
+            TopicRefusals = [new KafkaTopicRefusal("secret", "Not allowed: secret.")],
+            OutsideWindow = 3,
+            GroupRefusals = 1,
+            Partitions = [new KafkaPartitionResult("orders", 1, 0, 10, 4, PartitionEndState.NotReached, 4, 40, 0, 0, 0)],
+        };
+
+        IReadOnlyList<string> caveats = KafkaSearchText.Caveats(result);
+        string[] notes = [.. result.Notes.Select(static x => x.Text)];
+        int firstNote = caveats.Select((text, at) => (text, at)).Where(x => notes.Contains(x.text)).Min(static x => x.at);
+
+        caveats.Count.Should().BeGreaterThan(notes.Length + 3);
+        caveats.Skip(firstNote).Should().Equal(notes, "the notes are the last sentences, in their own order");
+        caveats.Take(firstNote).Should().Contain(["Not allowed: secret.", "orders/1: stopped before its end"]);
+        caveats.Take(firstNote).Should().NotContain(notes);
     }
 }

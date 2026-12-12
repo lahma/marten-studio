@@ -454,6 +454,103 @@ public class KafkaSearchWorkbenchTests
         alert.PreviousElementSibling!.ClassList.Should().Contain("ms-k-scope", "directly under the fold");
     }
 
+    [Fact]
+    public async Task While_a_search_runs_every_note_of_its_plan_stays_visible_in_the_input_zone()
+    {
+        ScriptedReader reader = new();
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Compacted(rig);
+        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0, key: "k1")));
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll("table.ms-k-matches tbody tr.ms-table-row").Should().HaveCount(1));
+            page.FindAll(".ms-k-live").Should().HaveCount(1, "the search is still running");
+            Zone(page, "input").QuerySelector(".ms-k-plan-notes")!.TextContent.Should().Contain("Compacted topic", "a streamed match from a compacted topic is read with the note beside it");
+            Zone(page, "result").QuerySelector(".ms-k-plan-notes").Should().BeNull();
+        }
+        finally
+        {
+            reader.Unblock();
+            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await click.Bounded();
+        }
+    }
+
+    [Fact]
+    public async Task After_a_run_the_strip_keeps_only_the_notes_no_caveat_says()
+    {
+        FakeRecordIndex index = new() { Answer = static (_, _) => throw new InvalidOperationException("EXC") };
+        await using KafkaSearchRig rig = new(engine: o => o.UseRecordIndex(_ => index, nameof(FakeRecordIndex)));
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        await SearchAsync(page);
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
+        page.Find(".ms-k-caveats").TextContent.Should().Contain("Compacted topic");
+        IElement strip = page.Find(".ms-workbench-input .ms-k-plan-notes");
+        strip.TextContent.Should().Contain("The host's record index did not answer; the whole window is read.", "no caveat repeats it");
+        strip.TextContent.Should().NotContain("Compacted topic", "the result's caveats say that one");
+    }
+
+    [Fact]
+    public async Task A_failed_run_still_says_every_note_of_its_plan_exactly_once()
+    {
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : throw new InvalidOperationException("the reader cannot open")));
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        await SearchAsync(page);
+
+        page.WaitForAssertion(() => Zone(page, "status").TextContent.Should().Contain("The search failed."));
+
+        // The engine ends such a run with a result whose caveats carry the plan's notes; a run that ended with no result at all draws them in the strip (the state of
+        // the running test above). Either way the note is on the page, once.
+        string text = Zone(page, "input").TextContent + Zone(page, "result").TextContent;
+        System.Text.RegularExpressions.Regex.Count(text, "Compacted topic", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1);
+        Zone(page, "result").QuerySelector(".ms-k-plan-notes").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_before_you_search_strip_is_a_scroll_region_with_a_name()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Limits.ConfirmAboveRecords = 1);
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+
+        IElement strip = page.Find(".ms-k-plan-notes");
+        strip.GetAttribute("tabindex").Should().Be("0");
+        strip.GetAttribute("aria-label").Should().Be(strip.QuerySelector("h2")!.TextContent, "its own heading names it");
+    }
+
+    [Fact]
+    public async Task A_keystroke_in_the_predicate_skips_its_own_render_and_never_the_next_one_that_is_not_an_event()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "&topic=orders");
+        IRenderedComponent<KafkaSearchBody> body = page.FindComponent<KafkaSearchBody>();
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k9'" });
+        page.Find("textarea.ms-k-predicate").GetAttribute("value").Should().NotBe("key = 'k9'", "the keystroke's own render is skipped: the browser already shows the text");
+
+        body.Render();
+
+        page.Find("textarea.ms-k-predicate").GetAttribute("value").Should().Be("key = 'k9'", "a render that is not an event is never swallowed");
+    }
+
     private static void Compacted(KafkaSearchRig rig)
     {
         rig.Cluster.CreateTopic("orders", 1, new Dictionary<string, string> { ["cleanup.policy"] = "compact" });

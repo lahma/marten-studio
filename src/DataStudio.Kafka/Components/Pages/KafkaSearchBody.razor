@@ -244,11 +244,11 @@
                         }
                     </div>
 
-                    @* What the plan about to be run says (a narrowing stays visible: D55 rule 4). Not drawn while the result on screen is this plan's own run: its caveats
-                       say what the run did. A new or refused plan shows its notes here, never in the result zone of the run before it. *@
-                    @if (planned is { Plan.IsValid: true } noted && !ReferenceEquals(shownRun, noted) && PlanNotes(noted) is { Count: > 0 } planNotes)
+                    @* What the plan says (a narrowing stays visible: D55 rule 4): every note while it waits, runs, fails or is refused, and after its run only the notes
+                       the result's own caveats do not say. Never in the result zone of the run before it. *@
+                    @if (planned is { Plan.IsValid: true } noted && PlanNotes(noted) is { Count: > 0 } planNotes)
                     {
-                        <section class="ms-k-plan-notes" aria-label="Before you search">
+                        <section class="ms-k-plan-notes" aria-label="Before you search" tabindex="0">
                             <h2 class="ms-section-title">Before you search</h2>
                             <ul>
                                 @foreach (string note in planNotes)
@@ -337,7 +337,10 @@
                             {
                                 <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
                             }
-                            <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
+                            @if (!said.HasFlag(KafkaStopCounts.Elapsed))
+                            {
+                                <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
+                            }
                             <span>MiB/s <strong>@((progress.BytesPerSecond / 1_048_576d).ToString("0.0", CultureInfo.InvariantCulture))</strong></span>
                         </span>
                     }
@@ -1005,19 +1008,29 @@
         return KafkaSearchText.WindowLine(from, to, PreferenceZone());
     }
 
-    /// <summary>Set by an input event whose only effect is the text in the box: the browser already shows it, so the whole page is not rendered again for each keystroke.</summary>
-    private bool skipNextRender;
+    /// <summary>
+    /// Set by the keystroke handler during its own event, and read and cleared by <see cref="IHandleEvent.HandleEventAsync" /> before that event returns: the
+    /// browser already shows the text, so the whole page is not rendered again for each keystroke. It never outlives its event, so it can swallow no other render.
+    /// </summary>
+    private bool skipRender;
 
     /// <summary>
-    /// The component's own event dispatch, which is <c>ComponentBase</c>'s with one addition: the flag that skips the render of a keystroke is cleared before
-    /// every event. A flag is consumed by the render of the event that set it; when that render was folded into one already queued, the flag would survive and
-    /// swallow the next event's render - a window preset or a topic that is pressed and shows nothing, in the scope's summary or anywhere else.
+    /// The component's own event dispatch, which is <c>ComponentBase</c>'s with one exception: an event whose handler asked to skip, and finished, does not render.
+    /// Everything else is as the base does it - a render after the handler, another after an awaited one, a quiet return on cancellation and a fault that propagates.
     /// </summary>
     Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
     {
-        skipNextRender = false;
+        skipRender = false;
 
         Task task = callback.InvokeAsync(arg);
+        bool skip = skipRender;
+        skipRender = false;
+
+        if (skip && task.Status == TaskStatus.RanToCompletion)
+        {
+            return Task.CompletedTask;
+        }
+
         bool shouldAwait = task.Status is not (TaskStatus.RanToCompletion or TaskStatus.Canceled);
 
         StateHasChanged();
@@ -1039,21 +1052,10 @@
         StateHasChanged();
     }
 
-    protected override bool ShouldRender()
-    {
-        if (skipNextRender)
-        {
-            skipNextRender = false;
-            return false;
-        }
-
-        return true;
-    }
-
     private void OnPredicateInput(string? value)
     {
         predicate = value ?? string.Empty;
-        skipNextRender = true;
+        skipRender = true;
     }
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
@@ -1488,15 +1490,23 @@
               + $"which counts against your hourly allowance ({(allowance is { } left ? KafkaDisplay.Bytes(left.Left) : "—")} left) and may cost money on a managed cluster.";
 
     /// <summary>
-    /// What the plan about to be run says: every note is one line, and none is left out. A result's own caveats say what its run did, so the page draws these
-    /// only while the result on screen is not this plan's.
+    /// What the plan says, one line a note. All of them in every state but one: when the result on screen is this plan's own run, a note its caveats already
+    /// say is left out (they say what the run did), and a note they do not say stays - the host's record index not answering, for one.
     /// </summary>
-    private static IReadOnlyList<string> PlanNotes(KafkaSearchPlanned shown)
+    private IReadOnlyList<string> PlanNotes(KafkaSearchPlanned shown)
     {
         IEnumerable<string> notes = shown.Plan.Notes.Select(static x => x.Text);
 
         // What the host's record index did to this plan (AGENTS.md D48), said before the search reads anything.
-        return [.. (shown.Plan.Index is { } index ? notes.Append(index.Note) : notes).Distinct(StringComparer.Ordinal)];
+        notes = (shown.Plan.Index is { } index ? notes.Append(index.Note) : notes).Distinct(StringComparer.Ordinal);
+
+        if (result is not null && ReferenceEquals(shownRun, shown))
+        {
+            HashSet<string> said = new(KafkaSearchText.Caveats(result), StringComparer.Ordinal);
+            notes = notes.Where(x => !said.Contains(x));
+        }
+
+        return [.. notes];
     }
 
     private static string EstimateText(KafkaSearchPlanned shown)
