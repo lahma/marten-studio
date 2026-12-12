@@ -72,6 +72,23 @@ public class KafkaDiscoveredFactsTests
     }
 
     [Fact]
+    public async Task The_lead_of_the_discovered_section_is_the_pages_About_and_the_section_follows_the_partitions_table()
+    {
+        await using KafkaCatalogRig rig = Rig();
+        rig.Topic("orders", 1, 3);
+
+        IRenderedComponent<KafkaTopicPage> page = await OpenTopicAsync(rig, "orders", "wolverine");
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-discovered").Should().ContainSingle());
+        page.Find(".ms-page-head-actions button.ms-about-toggle").GetAttribute("aria-expanded").Should().Be("false");
+        AngleSharp.Dom.IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("closed until asked for");
+        about.TextContent.Trim().Should().Be(KafkaText.DiscoveredLead);
+        page.Find(".ms-k-discovered").TextContent.Should().NotContain(KafkaText.DiscoveredLead, "the words moved, they are not drawn twice");
+        page.Markup.IndexOf("ms-k-partitions", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("ms-k-discovered\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_topic_the_host_declared_and_no_source_found_draws_no_discovered_section()
     {
         await using KafkaCatalogRig rig = new(engine: static o => o.Topic("orders", static t => t.Description("Orders")));

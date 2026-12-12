@@ -20,7 +20,7 @@
    broker call. Every field the broker may refuse is drawn as a value: a narrow key still sees the rest of the page, with one notice per distinct
    refusal rather than one per cell. *@
 
-<div class="ms-page ms-k-topic">
+<div class="ms-page ms-k-topic ms-k-detail-page">
     <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
         <a href="@TopicsHref">Topics</a>
         <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
@@ -46,29 +46,124 @@
         KafkaTopicConfigView? config = overview.Config.IsAvailable ? overview.Config.Value : null;
         int openTransactions = overview.Partitions.Count(static x => x.OpenTransaction == true);
 
-        <div class="ms-page-header">
-            <h1 class="ms-page-title"><BreakableName Value="@overview.Name" /></h1>
-        </div>
-
-        <div class="ms-k-topic-chips">
+        @* The header is the topic's identity: its name as the title, the chips and the facts the five stat cards drew as one line, the actions on the topic, and
+           the lead of the discovered section in the About (D55). *@
+        RenderFragment identity = @<text>
             <span class="ms-chip">@(found.Declared ? "Declared" : "Not declared")</span>
             @if (overview.IsInternal)
             {
                 <span class="ms-chip">Internal</span>
             }
             <span class="ms-chip">Keys: @KafkaDisplay.KeyFormat(found.KeyFormat, found.KeyFormatDeclared)</span>
-        </div>
+            @if (State.ActiveCluster is { } cluster)
+            {
+                <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Cluster</span> <span class="ms-k-detail-fact-value">@cluster.Label</span></span>
+            }
+            <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Partitions</span> <span class="ms-k-detail-fact-value">@KafkaDisplay.Number(overview.Partitions.Count)</span></span>
+            <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Offset span</span> <span class="ms-k-detail-fact-value">@(overview.OffsetSpan is { } span ? KafkaDisplay.Span(span) : "—")</span></span>
+            <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Offsets per second</span> <span class="ms-k-detail-fact-value">@(overview.OffsetsPerSecond is { } rate ? "~" + rate.ToString("0.##", CultureInfo.InvariantCulture) + "/s" : "measuring…")</span></span>
+            <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Retention</span> <span class="ms-k-detail-fact-value">@RetentionText(config)</span></span>
+            <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Timestamp type</span> <span class="ms-k-detail-fact-value">@(config?.TimestampType ?? "—")</span></span>
+        </text>;
+
+        RenderFragment actions = @<text>
+            @if (Capabilities.IsEnabled(KafkaCapability.SearchRecords))
+            {
+                <a class="ms-btn ms-btn-sm ms-btn-primary" href="@SearchHref(overview.Name)">Search this topic</a>
+                @if (TailOffered)
+                {
+                    <a class="ms-btn ms-btn-sm" href="@TailHref(overview.Name)">Live tail</a>
+                }
+            }
+        </text>;
+
+        RenderFragment? about = null;
+        if (found.Discovered is not null)
+        {
+            about = @<p class="ms-muted">@KafkaText.DiscoveredLead</p>;
+        }
+
+        <PageHeader Title="@overview.Name" Identity="@identity" Actions="@actions" About="@about" AboutKey="kafka.topic" />
 
         @if (!string.IsNullOrWhiteSpace(found.Description))
         {
             <p class="ms-k-topic-description">@found.Description</p>
         }
 
+        @if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
+        {
+            <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching this topic" />
+        }
+
+        @if (config is { IsCompacted: true })
+        {
+            <p class="ms-k-note ms-k-note-warning" role="note">@(new WindowNote.CompactedTopic(overview.Name).Text)</p>
+        }
+
+        @if (config is { RemoteStorageEnabled: true })
+        {
+            <p class="ms-k-note ms-k-note-warning" role="note">@(new WindowNote.TieredStorage(overview.Name).Text)</p>
+        }
+
+        @if (openTransactions > 0)
+        {
+            <p class="ms-k-note ms-k-note-warning" role="note">@KafkaText.OpenTransaction(openTransactions)</p>
+        }
+
+        @foreach (string notice in PartitionNotices(overview))
+        {
+            <p class="ms-k-note" role="note">@notice</p>
+        }
+
+        <section class="ms-k-detail-main" data-ms-main aria-label="Partitions">
+            <h2 class="ms-section-title">Partitions</h2>
+            <TableScroll Label="Partitions">
+                <table class="ms-table ms-k-partitions">
+                    <thead>
+                        <tr>
+                            <th>Partition</th>
+                            <th>Leader</th>
+                            <th>Replicas</th>
+                            <th>In sync</th>
+                            <th>Low</th>
+                            <th>High</th>
+                            <th>LSO</th>
+                            <th title="@KafkaDisplay.OffsetSpanTitle">Span</th>
+                            <th>First record</th>
+                            <th title="The record with the highest timestamp, which is not always the last record">Highest timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (KafkaPartitionOverview partition in overview.Partitions)
+                        {
+                            <tr class="ms-table-row" @key="partition.Partition">
+                                <td class="ms-table-cell">@partition.Partition</td>
+                                <td class="ms-table-cell">@(partition.Leader < 0 ? "none" : partition.Leader.ToString(CultureInfo.InvariantCulture))</td>
+                                <td class="ms-table-cell">@string.Join(", ", partition.Replicas)</td>
+                                <td class="ms-table-cell">
+                                    @string.Join(", ", partition.InSyncReplicas)
+                                    @if (partition.InSyncReplicas.Count < partition.Replicas.Count)
+                                    {
+                                        <span class="ms-chip ms-chip-warning ms-k-under-replicated">under-replicated</span>
+                                    }
+                                </td>
+                                <td class="ms-table-cell">@OffsetText(partition.LowWatermark)</td>
+                                <td class="ms-table-cell">@OffsetText(partition.HighWatermark)</td>
+                                <td class="ms-table-cell">@LsoText(partition)</td>
+                                <td class="ms-table-cell ms-k-span">@(partition.OffsetSpan is { } partitionSpan ? KafkaDisplay.Span(partitionSpan) : "—")</td>
+                                <td class="ms-table-cell">@TimestampText(partition.FirstTimestamp)</td>
+                                <td class="ms-table-cell">@TimestampText(partition.HighestTimestamp)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+        </section>
+
         @if (found.Discovered is { } discovered)
         {
             <section class="ms-k-discovered" aria-label="@KafkaText.DiscoveredHeading(discovered.Source)">
                 <h2 class="ms-section-title">@KafkaText.DiscoveredHeading(discovered.Source)</h2>
-                <p class="ms-muted">@KafkaText.DiscoveredLead</p>
                 <dl class="ms-k-discovered-facts">
                     <dt>Role</dt><dd>@KafkaText.DiscoveredRole(discovered.Role)</dd>
                     @if (discovered.MessageTypes.Count > 0)
@@ -95,77 +190,6 @@
                 </dl>
             </section>
         }
-
-        @if (config is { IsCompacted: true })
-        {
-            <p class="ms-k-note ms-k-note-warning" role="note">@(new WindowNote.CompactedTopic(overview.Name).Text)</p>
-        }
-
-        @if (config is { RemoteStorageEnabled: true })
-        {
-            <p class="ms-k-note ms-k-note-warning" role="note">@(new WindowNote.TieredStorage(overview.Name).Text)</p>
-        }
-
-        @if (openTransactions > 0)
-        {
-            <p class="ms-k-note ms-k-note-warning" role="note">@KafkaText.OpenTransaction(openTransactions)</p>
-        }
-
-        <div class="ms-stat-grid ms-k-stats">
-            <StatCard Title="Partitions" Value="@KafkaDisplay.Number(overview.Partitions.Count)" />
-            <StatCard Title="Offset span" Value="@(overview.OffsetSpan is { } span ? KafkaDisplay.Span(span) : "—")" />
-            <StatCard Title="Offsets per second" Value="@(overview.OffsetsPerSecond is { } rate ? "~" + rate.ToString("0.##", CultureInfo.InvariantCulture) + "/s" : "measuring…")" />
-            <StatCard Title="Retention" Value="@RetentionText(config)" />
-            <StatCard Title="Timestamp type" Value="@(config?.TimestampType ?? "—")" />
-        </div>
-
-        @foreach (string notice in PartitionNotices(overview))
-        {
-            <p class="ms-k-note" role="note">@notice</p>
-        }
-
-        <h2 class="ms-section-title">Partitions</h2>
-        <TableScroll Label="Partitions">
-            <table class="ms-table ms-k-partitions">
-                <thead>
-                    <tr>
-                        <th>Partition</th>
-                        <th>Leader</th>
-                        <th>Replicas</th>
-                        <th>In sync</th>
-                        <th>Low</th>
-                        <th>High</th>
-                        <th>LSO</th>
-                        <th title="@KafkaDisplay.OffsetSpanTitle">Span</th>
-                        <th>First record</th>
-                        <th title="The record with the highest timestamp, which is not always the last record">Highest timestamp</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (KafkaPartitionOverview partition in overview.Partitions)
-                    {
-                        <tr class="ms-table-row" @key="partition.Partition">
-                            <td class="ms-table-cell">@partition.Partition</td>
-                            <td class="ms-table-cell">@(partition.Leader < 0 ? "none" : partition.Leader.ToString(CultureInfo.InvariantCulture))</td>
-                            <td class="ms-table-cell">@string.Join(", ", partition.Replicas)</td>
-                            <td class="ms-table-cell">
-                                @string.Join(", ", partition.InSyncReplicas)
-                                @if (partition.InSyncReplicas.Count < partition.Replicas.Count)
-                                {
-                                    <span class="ms-chip ms-chip-warning ms-k-under-replicated">under-replicated</span>
-                                }
-                            </td>
-                            <td class="ms-table-cell">@OffsetText(partition.LowWatermark)</td>
-                            <td class="ms-table-cell">@OffsetText(partition.HighWatermark)</td>
-                            <td class="ms-table-cell">@LsoText(partition)</td>
-                            <td class="ms-table-cell ms-k-span">@(partition.OffsetSpan is { } partitionSpan ? KafkaDisplay.Span(partitionSpan) : "—")</td>
-                            <td class="ms-table-cell">@TimestampText(partition.FirstTimestamp)</td>
-                            <td class="ms-table-cell">@TimestampText(partition.HighestTimestamp)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </TableScroll>
 
         <h2 class="ms-section-title">Configuration</h2>
         @if (config is not null)
@@ -296,28 +320,10 @@
                 </details>
             }
         }
-
-        <h2 class="ms-section-title">Search this topic</h2>
-        @if (Capabilities.IsEnabled(KafkaCapability.SearchRecords))
-        {
-            <p>
-                <a class="ms-button" href="@SearchHref(overview.Name)">Search this topic</a>
-                @if (TailOffered)
-                {
-                    <a class="ms-button" href="@TailHref(overview.Name)">Live tail</a>
-                }
-            </p>
-        }
-        else
-        {
-            <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching this topic" />
-        }
     }
     else if (result is KafkaTopicPageResult.Withheld withheld)
     {
-        <div class="ms-page-header">
-            <h1 class="ms-page-title"><BreakableName Value="@topicName" /></h1>
-        </div>
+        <PageHeader Title="@(topicName ?? "Topic")" />
         <p class="ms-k-note" role="note">@withheld.Text</p>
     }
     else

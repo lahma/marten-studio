@@ -85,7 +85,8 @@ public class KafkaZoneChangeTests
         // The browser's zone, UTC+14: the record's own time and its neighbours'.
         layout.WaitForAssertion(() => layout.FindAll("table.ms-k-neighbours tbody tr").Should().HaveCount(11), Wait);
         string Marked() => layout.Find("table.ms-k-neighbours tbody tr[aria-current='true']").TextContent;
-        string Detail() => layout.Find(".ms-k-record-detail").TextContent;
+        // The record's own time is the header's identity line since the record page became a detail page (D55); its facts list no longer draws it again.
+        string Detail() => layout.Find(".ms-page-identity").TextContent;
         layout.WaitForAssertion(() => Marked().Should().Contain(Spelt(At(10), Browser)), Wait);
         Detail().Should().Contain(Spelt(At(10), Browser));
         int calls = rig.BrokerCalls;

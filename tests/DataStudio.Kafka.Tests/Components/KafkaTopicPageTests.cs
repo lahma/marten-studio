@@ -326,7 +326,7 @@ public class KafkaTopicPageTests
         rig.Topic("orders", 1, 10);
 
         IRenderedComponent<KafkaTopicPage> first = await OpenAsync(rig, "orders");
-        first.WaitForAssertion(() => first.FindAll(".ms-stat-card").Should().HaveCount(5));
+        first.WaitForAssertion(() => first.FindAll(".ms-page-identity .ms-k-detail-fact").Should().HaveCount(6));
         StatValue(first, "Offsets per second").Should().Be("measuring…");
 
         rig.Clock.Advance(TimeSpan.FromSeconds(20));
@@ -341,7 +341,7 @@ public class KafkaTopicPageTests
     }
 
     [Fact]
-    public async Task The_stat_cards_show_partitions_retention_and_timestamp_type()
+    public async Task The_header_facts_show_partitions_retention_and_timestamp_type()
     {
         await using KafkaCatalogRig rig = new();
         rig.Topic("orders", 3, new Dictionary<string, string> { ["retention.ms"] = "604800000", ["retention.bytes"] = "1073741824", ["message.timestamp.type"] = "LogAppendTime" }, 1, 1, 1);
@@ -353,6 +353,62 @@ public class KafkaTopicPageTests
         StatValue(page, "Timestamp type").Should().Be("LogAppendTime");
     }
 
+    // ---- UX3-DETAIL-KAFKA: the topic page is a detail page (D55) ----
+
+    [Fact]
+    public async Task The_header_is_the_topics_identity_and_its_actions_are_on_the_topic()
+    {
+        await using KafkaCatalogRig rig = new(studio: o =>
+        {
+            o.Capabilities = KafkaCapabilities.All();
+            o.CapabilityAuthorizationPolicy = "kafka-search";
+        });
+        rig.Topic("orders", 2, 1, 1);
+
+        IRenderedComponent<KafkaTopicPage> page = await OpenAsync(rig, "orders");
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-partitions tbody tr").Should().HaveCount(2));
+        page.Find("h1.ms-page-title").TextContent.Should().Be("orders");
+        page.Find(".ms-page-identity").TextContent.Should().Contain("Not declared").And.Contain("Partitions").And.Contain("Retention");
+        page.FindAll(".ms-page-identity .ms-k-detail-fact-label").Select(static x => x.TextContent).Should().Contain("Cluster");
+        page.FindAll(".ms-stat-card").Should().BeEmpty("a number that links nowhere is a fact of the identity line, not a tile");
+
+        AngleSharp.Dom.IElement actions = page.Find(".ms-page-head-actions");
+        actions.QuerySelector("a[href*='kafka/search']")!.TextContent.Should().Be("Search this topic");
+        actions.QuerySelector("a[href*='kafka/tail']")!.TextContent.Should().Be("Live tail");
+        page.Markup.Should().NotContain("ms-k-topic-chips");
+    }
+
+    [Fact]
+    public async Task The_partitions_table_is_the_main_content_and_the_rest_follows_it()
+    {
+        await using KafkaCatalogRig rig = new();
+        rig.Topic("orders", 2, 1, 1);
+
+        IRenderedComponent<KafkaTopicPage> page = await OpenAsync(rig, "orders");
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main] table.ms-k-partitions").Should().HaveCount(1));
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        string markup = page.Markup;
+        markup.IndexOf("ms-k-partitions", StringComparison.Ordinal).Should().BeLessThan(markup.IndexOf("Consumer groups", StringComparison.Ordinal));
+        markup.IndexOf("ms-k-partitions", StringComparison.Ordinal).Should().BeLessThan(markup.IndexOf("ms-k-config", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_notices_that_change_how_to_read_the_table_stay_visible_above_it()
+    {
+        await using KafkaCatalogRig rig = new();
+        rig.Topic("state", 1, new Dictionary<string, string> { ["cleanup.policy"] = "compact" }, 3);
+
+        IRenderedComponent<KafkaTopicPage> page = await OpenAsync(rig, "state");
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-partitions").Should().HaveCount(1));
+        Notes(page).Should().Contain("Compacted topic: a time-window search can miss superseded keys and sees tombstones");
+        page.Find(".ms-capability-disabled").TextContent.Should().Contain("Searching this topic is not available here.", "the property a host sets is named on Cluster settings");
+        page.Markup.IndexOf("ms-k-note-warning", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("ms-k-partitions", StringComparison.Ordinal));
+        page.FindAll(".ms-page-head-actions a[href*='kafka/search']").Should().BeEmpty();
+    }
+
     private static string StatValue(IRenderedComponent<KafkaTopicPage> page, string title) =>
-        page.FindAll(".ms-stat-card").Single(x => x.QuerySelector(".ms-stat-card-title")!.TextContent == title).QuerySelector(".ms-stat-card-value")!.TextContent.Trim();
+        page.FindAll(".ms-page-identity .ms-k-detail-fact").Single(x => x.QuerySelector(".ms-k-detail-fact-label")!.TextContent == title).QuerySelector(".ms-k-detail-fact-value")!.TextContent.Trim();
 }

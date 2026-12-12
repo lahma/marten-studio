@@ -3,44 +3,52 @@
 @using DataStudio.Kafka.Core.Scanning
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
-@inject ToastService Toasts
-@inject IJSRuntime JsRuntime
 
 @* One record as a definition list and two tables (D-UI decision 14), drawn from an in-memory KafkaMatch: every field in it was masked inside the
    engine before it got here (D40), so this component can only show what is safe. It reads nothing and records no audit entry itself: the scan's entry
-   covers the matches it read, and the handler that shows a value records that view (9605, ReadPayloads). *@
+   covers the matches it read, and the handler that shows a value records that view (9605, ReadPayloads).
+
+   On the record page (OnRecordPage) the header and the page's main content draw what is the record's own: its position, time and key are the title and the
+   identity line, the value is the page's main content and the actions are the header's, so this draws the rest - the facts, the headers, the CloudEvents
+   attributes and the trace - and shows nothing twice (D55). *@
 
 @if (match is not null)
 {
     <div class="ms-k-record-detail" data-ms-k-record="@(match.Topic + "/" + match.Partition + "/" + match.Offset)">
         <dl class="ms-k-record-meta">
-            <dt>Topic</dt><dd>@match.Topic</dd>
-            <dt>Partition</dt><dd>@match.Partition</dd>
-            <dt>Offset</dt><dd>@KafkaDisplay.Number(match.Offset)</dd>
-            <dt>Timestamp</dt>
-            @if (match.HasTimestamp)
+            @if (!OnRecordPage)
             {
-                <dd title="@match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)">
-                    @Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") (@match.TimestampType)
-                </dd>
-            }
-            else
-            {
-                <dd>@KafkaText.TimestampNotAvailable</dd>
+                <dt>Topic</dt><dd>@match.Topic</dd>
+                <dt>Partition</dt><dd>@match.Partition</dd>
+                <dt>Offset</dt><dd>@KafkaDisplay.Number(match.Offset)</dd>
+                <dt>Timestamp</dt>
+                @if (match.HasTimestamp)
+                {
+                    <dd title="@match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)">
+                        @Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") (@match.TimestampType)
+                    </dd>
+                }
+                else
+                {
+                    <dd>@KafkaText.TimestampNotAvailable</dd>
+                }
             }
             @if (match.LeaderEpoch is { } epoch)
             {
                 <dt>Leader epoch</dt><dd>@epoch</dd>
             }
-            <dt>Key</dt>
-            <dd>
-                <span class="@KeyClass()">@KafkaMatchView.KeyDisplay(match.Key)</span>
-                @if (match.Key.Truncated)
-                {
-                    <span class="ms-muted"> (cut)</span>
-                }
-                <span class="ms-muted"> · @match.KeyFormat</span>
-            </dd>
+            @if (!OnRecordPage)
+            {
+                <dt>Key</dt>
+                <dd>
+                    <span class="@KeyClass()">@KafkaMatchView.KeyDisplay(match.Key)</span>
+                    @if (match.Key.Truncated)
+                    {
+                        <span class="ms-muted"> (cut)</span>
+                    }
+                    <span class="ms-muted"> · @match.KeyFormat</span>
+                </dd>
+            }
             <dt>Value</dt>
             <dd>
                 @if (match.ValueKind == KafkaValueKind.Tombstone)
@@ -136,24 +144,22 @@
             <p class="ms-k-trace">trace <code>@trace.TraceId</code> · span <code>@trace.SpanId</code></p>
         }
 
-        <KafkaRecordLinks Model="@match" Cluster="@Cluster" />
+        @if (!OnRecordPage)
+        {
+            <KafkaRecordLinks Model="@match" Cluster="@Cluster" />
+        }
+
         <KafkaExternalLinks Model="@match" />
 
-        <h3 class="ms-section-title">Value</h3>
-        <KafkaRecordValue Model="@match" Access="@Access" OnRecordPage="@OnRecordPage" RecordHref="@PermalinkHref()" />
+        @if (!OnRecordPage)
+        {
+            <h3 class="ms-section-title">Value</h3>
+            <KafkaRecordValue Model="@match" Access="@Access" OnRecordPage="@OnRecordPage" RecordHref="@PermalinkHref()" />
 
-        <div class="ms-k-record-actions">
-            <MenuButton ElementId="@elementId"
-                        WrapperClass="ms-k-copy-menu"
-                        ButtonClass="ms-btn ms-btn-sm"
-                        PopoverClass="ms-k-copy-popover"
-                        Text="Copy as"
-                        Title="Copy a search for this record, or a kcat command that reads it"
-                        Label="@($"Copy as, for {match.Topic} {match.Partition}/{match.Offset}")"
-                        Items="items" />
-            <a class="ms-btn ms-btn-sm ms-k-permalink" href="@PermalinkHref()">Permalink</a>
-            <a class="ms-btn ms-btn-sm ms-k-related-link" href="@RelatedHref()">Related records</a>
-        </div>
+            <div class="ms-k-record-actions">
+                <KafkaRecordActions Model="@match" Cluster="@Cluster" Kcat="@Kcat" Access="@Access" />
+            </div>
+        }
 
         @if (KafkaMatchView.HasLiteralTooLong(match))
         {
@@ -163,12 +169,7 @@
 }
 
 @code {
-    private static int nextId;
-
-    private readonly string elementId = "ms-k-copy-" + Interlocked.Increment(ref nextId).ToString(CultureInfo.InvariantCulture);
-
     private KafkaMatch? match;
-    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> items = [];
 
     /// <summary>The record, as a <c>KafkaMatch</c>. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
     [Parameter]
@@ -186,71 +187,18 @@
     [Parameter]
     public object? Access { get; set; }
 
-    /// <summary>Whether this is the record page, which reads a value whole up to the decode limit.</summary>
+    /// <summary>Whether this is the record page, which reads a value whole up to the decode limit and draws the facts alone: its header and its main content draw the rest.</summary>
     [Parameter]
     public bool OnRecordPage { get; set; }
 
     protected override void OnParametersSet()
     {
         match = Model as KafkaMatch;
-        items = match is null ? [] : BuildItems(match);
-    }
-
-    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> BuildItems(KafkaMatch record)
-    {
-        List<(string Label, string? Detail, Func<Task> OnSelect)> list = [];
-
-        if (KafkaMatchView.KeyPredicate(record) is { } key)
-        {
-            list.Add(("Predicate for this key", key, () => CopyAsync(key, "predicate")));
-        }
-
-        // Only a value the visitor was shown, and only a text one: an exact match on a whole JSON text depends on its spacing.
-        if (Access is KafkaValueAccess.Granted && KafkaMatchView.ValuePredicate(record) is { } value)
-        {
-            list.Add(("Predicate for this value", value, () => CopyAsync(value, "predicate")));
-        }
-
-        foreach (KafkaChip chip in KafkaMatchView.Chips(record))
-        {
-            string predicate = chip.Predicate;
-            list.Add(("Predicate for " + chip.Display, predicate, () => CopyAsync(predicate, "predicate")));
-        }
-
-        if (Kcat is { Length: > 0 } command)
-        {
-            list.Add(("kcat command", "reads this record; add your own credentials", () => CopyAsync(command, "kcat command")));
-        }
-
-        return list;
-    }
-
-    private async Task CopyAsync(string text, string what)
-    {
-        try
-        {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
-
-            await (copied ? Toasts.Success("Copied the " + what + ".") : Toasts.Error("This browser refused the clipboard."));
-        }
-        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
-        {
-            await Toasts.Error("This browser refused the clipboard.");
-        }
     }
 
     private string PermalinkHref() =>
         KafkaAddress.Href(
             KafkaAddress.RecordRoute,
-            Cluster,
-            (KafkaAddress.TopicParameter, match!.Topic),
-            (KafkaAddress.PartitionParameter, match.Partition.ToString(CultureInfo.InvariantCulture)),
-            (KafkaAddress.OffsetParameter, match.Offset.ToString(CultureInfo.InvariantCulture)));
-
-    /// <summary>Related records around this record: a link, so that opening it is a page of its own and runs nothing until the visitor presses its button.</summary>
-    private string RelatedHref() =>
-        KafkaAddress.Href(
-            KafkaAddress.RelatedRoute,
             Cluster,
             (KafkaAddress.TopicParameter, match!.Topic),
             (KafkaAddress.PartitionParameter, match.Partition.ToString(CultureInfo.InvariantCulture)),

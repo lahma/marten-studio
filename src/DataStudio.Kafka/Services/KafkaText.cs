@@ -180,6 +180,9 @@ internal static class KafkaText
     /// <summary>The record page for a link whose partition, offset or topic is not valid.</summary>
     public const string RecordLinkInvalid = "This record link is not valid.";
 
+    /// <summary>The name of the button beside the record page's title, which copies the record's link.</summary>
+    public const string CopyRecordLink = "Copy the link to this record";
+
     // ------------------------------------------------------------------------------------------------
     // Values, compare and pruning (UI-C, D-PAYLOAD decisions 1, 4, 5 and 7)
     // ------------------------------------------------------------------------------------------------

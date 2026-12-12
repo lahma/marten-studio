@@ -70,7 +70,7 @@ public class KafkaRecordPageTests
         page.FindAll("table.ms-k-neighbours tbody tr").Select(static x => x.QuerySelector("a")!.TextContent).Should().Equal("5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15");
         page.Find("table.ms-k-neighbours tbody tr a").GetAttribute("href").Should().Contain("kafka/record").And.Contain("offset=5");
         page.Markup.Should().Contain("Search around this record");
-        page.Find("a.ms-button").GetAttribute("href").Should().Contain("kafka/search").And.Contain("topic=orders").And.Contain("from=2026-11-08T11%3A55%3A10Z");
+        page.Find("a.ms-k-detail-around").GetAttribute("href").Should().Contain("kafka/search").And.Contain("topic=orders").And.Contain("from=2026-11-08T11%3A55%3A10Z");
     }
 
     [Theory]
@@ -178,5 +178,77 @@ public class KafkaRecordPageTests
         page.WaitForAssertion(() => page.FindAll("table.ms-k-neighbours tbody tr").Should().HaveCount(3));
         page.Markup.Should().Contain(KafkaText.TimestampNotAvailable).And.NotContain("1970");
         page.Markup.Should().NotContain("Search around this record", "a window cannot be built around a time the record does not have");
+    }
+
+    // ---- UX3-DETAIL-KAFKA: the record page is a detail page (D55) ----
+
+    [Fact]
+    public async Task The_header_is_the_records_identity_with_its_time_and_key_in_one_line_and_a_copy_of_its_link()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig, "orders", 20);
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=10");
+
+        page.WaitForAssertion(() => page.FindAll(".ms-page-identity .ms-k-detail-fact").Should().HaveCount(2));
+        page.Find("h1.ms-page-title").TextContent.Should().Be("orders · partition 0 · offset 10");
+        page.Find(".ms-page-head-title button.ms-copy-button").GetAttribute("aria-label").Should().Be("Copy the link to this record");
+        string[] labels = [.. page.FindAll(".ms-page-identity .ms-k-detail-fact-label").Select(static x => x.TextContent)];
+        labels.Should().Equal("Timestamp", "Key");
+        page.Find(".ms-page-identity").TextContent.Should().Contain("k10");
+
+        // Nothing is shown twice: the facts list no longer draws the position, the time or the key the header says.
+        string[] terms = [.. page.FindAll(".ms-k-record-meta dt").Select(static x => x.TextContent)];
+        terms.Should().NotContain(["Topic", "Partition", "Offset", "Timestamp", "Key"]);
+        page.FindAll("a.ms-k-permalink").Should().BeEmpty("the page is that address");
+    }
+
+    [Fact]
+    public async Task The_actions_are_in_the_header_and_the_value_is_the_main_content()
+    {
+        await using KafkaSearchRig rig = new(studio: o => o.Capabilities.ExportRecords = true, payloads: true);
+        Seed(rig, "orders", 20);
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=10");
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main] .ms-k-value").Should().HaveCount(1));
+        AngleSharp.Dom.IElement actions = page.Find(".ms-page-head-actions");
+        actions.QuerySelector("a.ms-k-related-link")!.TextContent.Should().Be("Related records");
+        actions.QuerySelector("a.ms-k-related-link")!.GetAttribute("href").Should().Contain("kafka/related").And.Contain("offset=10");
+        actions.QuerySelector(".ms-k-copy-menu")!.TextContent.Should().Contain("Copy as");
+        actions.QuerySelector(".ms-k-export")!.TextContent.Should().Contain("Export");
+        actions.QuerySelector("a.ms-k-detail-around")!.TextContent.Should().Be("Search around this record");
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        page.Find("[data-ms-main]").TextContent.Should().Contain("v10", "the record's value is what the page is for");
+        page.Find(".ms-k-detail-side .ms-k-record-detail").Should().NotBeNull("the facts are at the side of the value");
+        page.Find(".ms-k-detail-side").TextContent.Should().Contain("correlation-id").And.NotContain("v10");
+        page.FindAll(".ms-k-record-actions").Should().BeEmpty("the header draws the actions, the facts do not draw them again");
+    }
+
+    [Fact]
+    public async Task A_value_the_visitor_may_not_read_stays_a_visible_notice_in_the_main_content()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig, "orders", 3);
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=1");
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main] .ms-capability-disabled").Should().HaveCount(1));
+        page.Find("[data-ms-main] .ms-capability-disabled").TextContent.Should().Contain("Reading values is not available here.");
+    }
+
+    [Fact]
+    public async Task A_status_that_is_not_a_record_keeps_its_note_and_draws_no_identity_line_or_actions()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig, "orders", 3);
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=99");
+
+        page.WaitForAssertion(() => page.Find(".ms-k-note").TextContent.Should().Contain("Offset 99 has not been written yet"));
+        page.Find("h1.ms-page-title").TextContent.Should().Be("orders · partition 0 · offset 99");
+        page.FindAll(".ms-page-identity").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.FindAll(".ms-page-head-actions a.ms-k-related-link").Should().BeEmpty();
     }
 }
