@@ -136,12 +136,14 @@ internal static class KafkaSearchText
         return result.StopReason switch
         {
             KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } && result.Matches > 0 => KafkaStopCounts.Records | KafkaStopCounts.Bytes | KafkaStopCounts.Matches,
-            KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } => KafkaStopCounts.Records,
+            KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } => KafkaStopCounts.Records | KafkaStopCounts.Matches,
             KafkaScanStopReason.Completed when result.Matches > 0 => KafkaStopCounts.Records | KafkaStopCounts.Bytes | KafkaStopCounts.Matches,
-            KafkaScanStopReason.Completed => KafkaStopCounts.Records,
+            KafkaScanStopReason.Completed => KafkaStopCounts.Records | KafkaStopCounts.Matches,
             KafkaScanStopReason.MatchLimit => KafkaStopCounts.Matches,
             KafkaScanStopReason.ByteBudget => KafkaStopCounts.Bytes,
             KafkaScanStopReason.RecordBudget => KafkaStopCounts.Records,
+            KafkaScanStopReason.Deadline => KafkaStopCounts.Elapsed,
+            KafkaScanStopReason.NotAuthorized => KafkaStopCounts.Records | KafkaStopCounts.Bytes | KafkaStopCounts.Matches,
             _ => KafkaStopCounts.None,
         };
     }
@@ -264,7 +266,8 @@ internal static class KafkaSearchText
     };
 
     /// <summary>
-    /// "What this result does not cover" (D-UI decision 13): every sentence that could make a negative untrue, in the order the design lists them.
+    /// "What this result does not cover" (D-UI decision 13): every sentence that could make a negative untrue. The result's own sentences come first, the
+    /// window's notes (which the plan said already) last.
     /// Empty only when nothing was left out - and a "no match" is never drawn without this list beside it.
     /// </summary>
     /// <param name="result">The finished scan.</param>
@@ -275,11 +278,6 @@ internal static class KafkaSearchText
 
         CultureInfo c = CultureInfo.InvariantCulture;
         List<string> caveats = [];
-
-        foreach (WindowNote note in result.Notes.Where(note => !(leaveOutMissingTopics && IsMissingTopicNote(note))))
-        {
-            Add(caveats, note.Text);
-        }
 
         // What a pruned search did not read: a "no match" is only about the partitions the key maps to (D-PAYLOAD decision 7.6).
         foreach (string sentence in result.PruningSentences)
@@ -329,6 +327,12 @@ internal static class KafkaSearchText
             Add(caveats, string.Create(c, $"{KafkaDisplay.Count(result.GroupRefusals, "consumer")} could not use {KafkaDisplay.Agree(result.GroupRefusals, "its", "their")} group (expected without a group ACL; nothing was affected)."));
         }
 
+        // The window's own notes come last: they repeat what the plan said before the run, and a strip that scrolls shows the sentences that are about this run first.
+        foreach (WindowNote note in result.Notes.Where(note => !(leaveOutMissingTopics && IsMissingTopicNote(note))))
+        {
+            Add(caveats, note.Text);
+        }
+
         return caveats;
 
         static void Add(List<string> into, string sentence)
@@ -362,6 +366,9 @@ internal enum KafkaStopCounts
     /// <summary>The number of bytes read.</summary>
     Bytes = 2,
 
-    /// <summary>The number of matches.</summary>
+    /// <summary>The number of matches, or that there is none.</summary>
     Matches = 4,
+
+    /// <summary>How long it ran.</summary>
+    Elapsed = 8,
 }

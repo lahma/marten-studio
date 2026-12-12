@@ -88,7 +88,7 @@ public class KafkaSearchIndexPageTests
         page.WaitForAssertion(() => page.Find(".ms-k-status-stop").TextContent.Should().Be("No match in the 2 records read from the 1 range the host's record index named. The rest of the window was not read."));
         Buttons(page).Select(static x => x.TextContent).Should().Contain(WholeWindow);
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets); other matches in the window were not looked for.");
-        page.FindAll(".ms-k-plan-notes").Should().BeEmpty("the plan's notes are drawn until its run is on screen; then the run's own caveats, above, say what it did");
+        page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain("The host's record index narrowed this search to 1 range (2 of 30 offsets of the window).", "no caveat says that sentence, so it stays beside the result");
         Rows(page).Should().BeEmpty();
     }
 
@@ -176,6 +176,7 @@ public class KafkaSearchIndexPageTests
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 7"));
         Buttons(page).Select(static x => x.TextContent).Should().NotContain(WholeWindow);
         page.Markup.Should().NotContain("EXC");
+        page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain("The host's record index did not answer; the whole window is read.", "no caveat repeats it, so it is still there after its run");
     }
 
     [Fact]
