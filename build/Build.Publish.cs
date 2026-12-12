@@ -5,6 +5,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Xml.Linq;
 
+using DataStudio.Ci;
+using static DataStudio.Ci.VersionSwitches;
+
 using Fallout.Common;
 using Fallout.Common.CI.GitHubActions;
 using Fallout.Common.IO;

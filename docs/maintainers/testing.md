@@ -90,7 +90,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
      the Postgres module, the engine and the shell one package up; `KafkaCoreVersionGuardTests` and `KafkaWolverineVersionGuardTests` for the Kafka three);
      `HealthCodesTests` (hard rule 7's codes table); `PublicApiShapeTests` and `DiagnosticsApiIsNotServedTests` (D31); `NpgsqlVersionTests`,
      `MartenVersionTests` and `PostgresSolutionFilterTests` (*Build*); `PackReadinessTests` (one version for every package, no label); `VersionFallbackTests`;
-     `WorkflowGenerationTests`; and `ReleasePushOrderTests` (*Release engineering*).
+     `WorkflowGenerationTests` (each CI workflow's jobs against the generator's own answer), `TestShardPlanTests` (the shard plan's functions on synthetic tables) and `VersionSwitchReachTests` (the version reach, pinned and checked against each test project's restore graph); and `ReleasePushOrderTests` (*Release engineering*).
    - **Others**: `ReadmeSnippetTests` holds both READMEs to their samples: `README.md` to `samples/DataStudio.Sample.Marten/Program.cs` and
      `src/DataStudio.Postgres/README.md` to `samples/DataStudio.Sample.Postgres/Program.cs`. `NoUnboundedGateAwaitTests` holds every awaited gate to a bound. A
      singleton cache never resolves a scoped, authorization-bearing service: it is handed the scope the caller resolved

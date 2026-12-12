@@ -33,6 +33,14 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 
+  <!-- The pure part of the CI plan (which test projects and which tests a CI job runs, and which version switches reach which test project) is
+       compiled into this assembly from the build project's sources, because build/_build.csproj is an executable that no test project may reference.
+       The two files use nothing of Fallout or Serilog; TestShardPlanTests tests them, and the workflow and reach tests read them. -->
+  <ItemGroup>
+    <Compile Include="../../build/TestShards.cs" Link="Ci/TestShards.cs" />
+    <Compile Include="../../build/VersionSwitches.cs" Link="Ci/VersionSwitches.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
     <ProjectReference Include="../../analyzers/DataStudio.Analyzers/DataStudio.Analyzers.csproj" />

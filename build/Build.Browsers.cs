@@ -1,5 +1,7 @@
 using System.Linq;
 
+using DataStudio.Ci;
+
 using Fallout.Common;
 using Fallout.Common.CI.GitHubActions;
 using Fallout.Common.IO;
@@ -34,7 +36,7 @@ partial class Build
     /// silently does nothing is the same failure the skip/throw rule above exists to prevent, one layer
     /// up. `--playwright` is still what turns the install on when the invoked target is `Test`.
     ///
-    /// A fourth condition, from CI-SHARD-1: only a run whose plan (Build.Shards.cs) holds a project that references
+    /// A fourth condition, from CI-SHARD-1: only a run whose plan (TestShards.cs) holds a project that references
     /// Microsoft.Playwright installs Chromium. Without `--shard` the plan is every test project, so that is always true; a Kafka
     /// shard has no browser test and does not pay for the install. Asking for `Browsers` by name with a shard that has no such
     /// project therefore installs nothing, and says so as a skipped target.
@@ -99,7 +101,7 @@ partial class Build
     ///
     /// The two actions around it are CI-SHARD-1's. Before: the TRX files this run will write are deleted, so a file an earlier run
     /// left cannot pass for this run's. After: every project of the whole-solution pass must have written a TRX with a result in it,
-    /// because `dotnet test --filter` exits 0 when no test matches (Build.Shards.cs). A run that failed never reaches the second.
+    /// because `dotnet test --filter` exits 0 when no test matches (the guard is in Build.Shards.cs). A run that failed never reaches the second.
     /// </remarks>
     Target ITest.Test => _ => _
         .DependsOn(Browsers)

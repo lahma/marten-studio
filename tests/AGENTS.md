@@ -21,7 +21,7 @@ message names the exact command that would install them. Full text: [testing.md]
 ```powershell
 .\build.ps1 Test                                          # everything, through the orchestrator
 .\build.ps1 Test --marten-version latest                  # everything, at the latest-tested Marten
-.\build.ps1 Test --shard kafka-wire                       # one CI shard alone: its projects and filter (the table: build/Build.Shards.cs)
+.\build.ps1 Test --shard kafka-wire                       # one CI shard alone: its projects and filter (the table: build/TestShards.cs)
 .\build.ps1 TestPlan                                      # what every shard runs, without running it
 dotnet test tests\DataStudio.Marten.Tests                       # a fast suite alone
 $env:MARTENSTUDIO_PG_REUSE='false'                         # a container of this run's own; see PostgresFixture

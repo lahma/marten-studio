@@ -1,6 +1,9 @@
 using System;
 using System.Xml.Linq;
 
+using DataStudio.Ci;
+using static DataStudio.Ci.VersionSwitches;
+
 using Fallout.Common;
 
 using Serilog;
@@ -12,7 +15,7 @@ using Serilog;
 /// <remarks>
 /// <para>
 /// Both versions live in <c>Directory.Packages.props</c> and nowhere else: <c>DataStudioSqliteFloor</c> and <c>DataStudioSqliteLatest</c>. This file only reads them (with
-/// <see cref="ReadPackagesProperty"/> and <see cref="ExactVersion"/>, Build.Marten.cs's), so bumping either one is an edit to that file and to nothing in <c>build/</c> or <c>.github/</c>.
+/// <see cref="VersionSwitches.ReadPackagesProperty"/> and <see cref="VersionSwitches.ExactVersion"/>, in VersionSwitches.cs), so bumping either one is an edit to that file and to nothing in <c>build/</c> or <c>.github/</c>.
 /// The central row is <em>conditional</em> (<c>DataStudioSqlitePinsSqlite</c>, set by the module, its tests and its sample host alone), so the property reaches no other project; it is
 /// passed to Restore, Compile and Test <em>always</em>, the floor included, so that an environment variable of that name (MSBuild reads every environment variable as a property)
 /// cannot quietly change what a Fallout run tests; Restore needs it as much as Compile does, because Compile runs <c>--no-restore</c>. No workflow asks for the latest yet: the
