@@ -332,7 +332,7 @@ public class RelationshipsTablesPageTests
             "a table with no key is listed too - in the schema chosen, when one is");
 
         IElement diagramOrPanel = page.Find(".ms-graph, .ms-graph-toomany");
-        diagramOrPanel.NextElementSibling!.ClassList.Should().Contain("ms-graph-isolated", "the chips are right under the picture, above the table");
+        diagramOrPanel.ParentElement!.NextElementSibling!.ClassList.Should().Contain("ms-graph-isolated", "the chips are right under the picture, above the table");
     }
 
     [Fact]
@@ -373,13 +373,59 @@ public class RelationshipsTablesPageTests
 
         var page = context.Render<RelationshipsPage>();
 
-        page.Find(".ms-page-header").QuerySelectorAll("button").Should().BeEmpty("the header is the title alone");
+        page.Find(".ms-page-header").QuerySelectorAll("button").Select(static x => x.TextContent.Trim()).Should().Equal(["About this page"], "the header is the title and the About toggle alone");
 
         IElement bar = page.Find(".ms-graph-bar");
         bar.QuerySelector(".ms-graph-legend").Should().NotBeNull();
         bar.QuerySelector(".ms-graph-readat")!.TextContent.Should().StartWith("Read ");
         bar.QuerySelectorAll("button").Single().TextContent.Trim().Should().Be("Refresh");
-        bar.NextElementSibling!.ClassList.Should().Contain("ms-graph", "the bar is the diagram's own top edge");
+        bar.NextElementSibling!.HasAttribute("data-ms-main").Should().BeTrue("the diagram is the page's main content");
+        bar.NextElementSibling!.FirstElementChild!.ClassList.Should().Contain("ms-graph", "the bar is the diagram's own top edge");
+    }
+
+    // ----------------------------------------------------------------------------------------------
+    // Page anatomy (D55): the picture is the main content, and the page's explanations are its About
+    // ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_pages_explanations_are_its_about_and_stand_nowhere_else()
+    {
+        using var context = NewContext(out _);
+
+        var page = context.Render<RelationshipsPage>();
+
+        IElement about = page.Find("#ms-about-database-relationships");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
+        about.TextContent.Should().Contain("Every foreign key between this store's document types").And.Contain("nothing on this screen writes anything");
+        page.FindAll(".ms-rel-page .ms-schema-note").Where(static x => x.Closest(".ms-about") == null)
+            .Should().BeEmpty("no explanation of the page stands as text; the empty state's and the notes' sentences are their own");
+    }
+
+    [Fact]
+    public void The_diagram_is_the_one_main_content_and_the_picker_stands_above_it()
+    {
+        using var context = NewContext(out _);
+
+        var page = context.Render<RelationshipsPage>();
+
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector(".ms-graph").Should().NotBeNull();
+        page.Find(".ms-graph-toolbar").CompareDocumentPosition(main).HasFlag(AngleSharp.Dom.DocumentPositions.Following).Should().BeTrue("the picker is above the picture");
+    }
+
+    [Fact]
+    public void A_notice_about_a_partial_picture_is_a_visible_line_outside_the_about()
+    {
+        using var context = NewContext(out FakeRelationshipDataService relationships);
+        relationships.Graph = FakeRelationshipDataService.Sample() with
+        {
+            TablesUnavailable = "The catalog could not be read: 57014 canceling statement due to statement timeout",
+        };
+
+        var page = context.Render<RelationshipsPage>();
+
+        IElement notice = page.Find(".ms-graph-withheld");
+        notice.Closest("details, .ms-about").Should().BeNull("a partial result is said, one line, where the picture is");
     }
 
     private static IElement ViewButton(IRenderedComponent<RelationshipsPage> page, string label) =>

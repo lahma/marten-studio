@@ -117,7 +117,7 @@ public sealed class ConnectionCompareTests
         await context.ReadyAsync();
 
         IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-conn-strip").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         page.FindAll("h2.ms-section-title").Select(static x => x.TextContent.Trim().Split('\n')[0].Trim())
             .Should().ContainInOrder("Settings", "Compare a connection string", "What the server saw");

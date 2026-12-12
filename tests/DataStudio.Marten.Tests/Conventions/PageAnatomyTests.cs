@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 22;
+    private const int NotYetCeiling = 19;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -42,7 +42,6 @@ public class PageAnatomyTests
     private static readonly string[] NotYetConverted =
     [
         "src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor",
-        "src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor",
         "src/DataStudio.Fisher/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor",
@@ -52,14 +51,12 @@ public class PageAnatomyTests
         "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor",
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
-        "src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor",
         "src/DataStudio.Postgres/Components/Pages/Maintenance/Maintenance.razor",
         "src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor",
         "src/DataStudio.Postgres/Components/Pages/Server/Server.razor",
         "src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor",
         "src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor",
-        "src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor",
         "src/DataStudio.Sqlite/Components/Pages/SqliteStoragePage.razor",
         "src/DataStudio/Components/Pages/Activity.razor",
         "src/DataStudio/Components/Pages/Front.razor",
@@ -93,6 +90,9 @@ public class PageAnatomyTests
         // The database kit's home draws the module's overview: the Postgres module's here, and the SQLite module's (SqliteOverview.razor) marks the same way.
         ["src/DataStudio.Database/Components/Pages/StudioHome.razor"] = ("src/DataStudio.Postgres/Components/Pages/PostgresOverview.razor", MainMarker),
         ["src/DataStudio.JasperFx/Components/Pages/Overview.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Overview.razor", MainMarker),
+        ["src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor"] = ("src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor", "data-ms-main"),
+        ["src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor", "data-ms-main"),
+        ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor", "data-ms-main"),
     };
 
     [Fact]

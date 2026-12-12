@@ -261,12 +261,12 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
 
             await studio.GoAsync(fixture.Host.StudioUrl("postgres/database/connection"));
-            await page.Locator(".ms-conn-strip").WaitForAsync();
+            await page.Locator(".ms-fact-line").WaitForAsync();
             await page.Locator("#conn-settings tbody tr").First.WaitForAsync();
             await page.Locator("#conn-observed dt").First.WaitForAsync();
 
             (await page.Locator("h1.ms-page-title").InnerTextAsync()).Trim().Should().Be("Connection");
-            (await page.Locator(".ms-conn-fact dt").AllTextContentsAsync()).Should().Contain(["Server", "Database", "Role", "TLS", "Pool", "Npgsql", "Platform"]);
+            (await page.Locator(".ms-fact-line .ms-fact-label").AllTextContentsAsync()).Should().Contain(["Server", "Database", "Role", "TLS", "Pool", "Npgsql", "Platform"]);
             (await page.Locator("#conn-worth").CountAsync()).Should().Be(1);
             (await page.Locator("#conn-settings-title").TextContentAsync())!.Trim().Should().Be("Settings");
 
@@ -284,7 +284,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator("button.ms-conn-toggle[aria-pressed='false']").WaitForAsync();
 
             // A fact links to its row: the link scrolls the page to it and the studio stays on this page.
-            await page.Locator(".ms-conn-fact a", new PageLocatorOptions { HasTextString = "max" }).ClickAsync();
+            await page.Locator(".ms-fact-line a", new PageLocatorOptions { HasTextString = "max" }).ClickAsync();
             await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("postgres/database/connection.*#conn-row-maximum-pool-size$"));
             page.Url.Should().Contain("postgres/database/connection").And.EndWith("#conn-row-maximum-pool-size");
 
@@ -323,7 +323,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
             // A tenant database has its own connection; the page reads it the same way.
             await studio.GoAsync(fixture.Host.StudioUrl("postgres/database/connection?store=tenants&db=tenant_a"));
             await page.Locator("#conn-observed dt").First.WaitForAsync();
-            (await page.Locator(".ms-conn-fact dd").AllTextContentsAsync()).Should().Contain(static x => x.Contains("tenant_a", StringComparison.Ordinal));
+            (await page.Locator(".ms-fact-line .ms-fact-value").AllTextContentsAsync()).Should().Contain(static x => x.Contains("tenant_a", StringComparison.Ordinal));
 
             studio.AssertClean("opening Database › Connection as admin");
         });
@@ -386,7 +386,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
         ("postgres/database", ".ms-db-rail-schemas .ms-db-rail-name"),
         ("postgres/database/sessions", ".ms-sessions-stats"),
         ("postgres/database/connection", "#conn-settings tbody tr"),
-        ("postgres/relationships", ".ms-graph-toolbar, .ms-schema-note, .ms-alert"),
+        ("postgres/relationships", ".ms-graph-toolbar, .ms-graph-bar, .ms-alert"),
         ("postgres/health", ".ms-health-checks"),
         ("postgres/query", "#ms-query-sql"),
         ("postgres/plan", "#ms-plan-sql"),

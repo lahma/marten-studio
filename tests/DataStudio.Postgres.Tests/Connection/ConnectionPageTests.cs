@@ -44,7 +44,7 @@ public sealed class ConnectionPageTests
     private static IRenderedComponent<ConnectionPage> Open(PostgresComponentContext context)
     {
         IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-conn-strip").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
         return page;
     }
 
@@ -62,10 +62,11 @@ public sealed class ConnectionPageTests
         page.FindAll("h2.ms-section-title").Select(static x => x.TextContent.Trim().Split('\n')[0].Trim())
             .Should().Equal("Worth a look", "Settings", "Compare a connection string", "What the server saw", "This application's sessions", "Not visible from here");
 
-        page.FindAll(".ms-conn-fact").Select(static x => x.QuerySelector("dt")!.TextContent)
+        page.FindAll(".ms-fact-line .ms-fact .ms-fact-label").Select(static x => x.TextContent)
             .Should().Equal("Server", "Database", "Role", "TLS", "Pool", "Npgsql", "Platform");
-        page.Find(".ms-conn-fact-warn").TextContent.Should().Contain("encrypted, not verified", "the words carry the meaning, the edge only repeats it");
-        page.FindAll(".ms-conn-fact a").Should().OnlyContain(static x => x.GetAttribute("href")!.Contains('#'), "each fact links to its detail");
+        page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "TLS").TextContent
+            .Should().Contain("encrypted, not verified", "the words carry the meaning, there is no colour to repeat it");
+        page.FindAll(".ms-fact-line a").Should().OnlyContain(static x => x.GetAttribute("href")!.Contains('#'), "each fact links to its detail");
         page.Markup.Should().Contain("Read ").And.Contain("Show SQL for what the server saw");
     }
 
@@ -89,7 +90,7 @@ public sealed class ConnectionPageTests
         ScrollInvocations(context)[0].Arguments.Should().Equal([id, "start"]);
 
         await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
-        page.WaitForAssertion(() => page.FindAll(".ms-conn-strip").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         ScrollInvocations(context).Should().ContainSingle("a read that redraws the page does not scroll the visitor back");
     }
@@ -105,7 +106,7 @@ public sealed class ConnectionPageTests
 
         IRenderedComponent<ConnectionPage> page = Open(context);
         await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
-        page.WaitForAssertion(() => page.FindAll(".ms-conn-strip").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         ScrollInvocations(context).Should().BeEmpty("only an id the page itself draws (conn-…) goes to the script");
     }
@@ -119,7 +120,7 @@ public sealed class ConnectionPageTests
         await using PostgresComponentContext context = await ContextAsync(DefaultView());
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        foreach (IElement link in page.FindAll(".ms-conn-fact a"))
+        foreach (IElement link in page.FindAll(".ms-fact-line a"))
         {
             string id = Uri.UnescapeDataString(link.GetAttribute("href")![(link.GetAttribute("href")!.IndexOf('#', StringComparison.Ordinal) + 1)..]);
             page.FindAll("#" + id).Should().NotBeEmpty("the fact " + link.TextContent + " links to #" + id);
@@ -155,14 +156,14 @@ public sealed class ConnectionPageTests
         await using PostgresComponentContext context = await ContextAsync(DefaultView(report: report));
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        IElement card = page.Find("article#conn-card-finding-s11");
-        card.GetAttribute("aria-labelledby").Should().Be("conn-card-finding-s11-title");
-        card.QuerySelector("h3")!.TextContent.Should().Be("The server's certificate is not verified");
-        card.QuerySelector(".ms-health-severity")!.TextContent.Should().Be("Warning");
-        card.QuerySelector(".ms-health-code")!.TextContent.Should().Be("S11");
+        IElement card = page.Find("details#conn-card-finding-s11");
+        card.HasAttribute("open").Should().BeFalse("a finding is one line, and opens in place");
+        card.QuerySelector(".ms-finding-summary")!.TextContent.Should().Be("The server's certificate is not verified");
+        card.QuerySelector(".ms-finding-severity")!.TextContent.Should().Be("Warning", "the severity is a word, not colour alone");
+        card.QuerySelector(".ms-finding-code")!.TextContent.Should().Be("S11");
         card.QuerySelector(".ms-health-remedy-code")!.TextContent.Should().Be("opts.Something = true;");
         card.QuerySelector(".ms-health-link a")!.GetAttribute("href").Should().Contain("health").And.EndWith("#finding-s11");
-        card.ClassList.Should().Contain("ms-health-finding-warning");
+        card.ClassList.Should().Contain("ms-finding-warning");
         page.Find(".ms-conn-worth .ms-tab-count").TextContent.Should().StartWith("1 finding", "the finding says what the page's own certificate hint would, so the hint is left out");
         page.FindAll("#conn-card-hint-tls").Should().BeEmpty();
     }
@@ -173,8 +174,8 @@ public sealed class ConnectionPageTests
         await using PostgresComponentContext context = await ContextAsync(DefaultView());
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        IElement card = page.Find("article#conn-card-hint-tls");
-        card.QuerySelector(".ms-conn-kind")!.TextContent.Should().Be("Hint", "a badge with text, not colour alone");
+        IElement card = page.Find("details#conn-card-hint-tls");
+        card.QuerySelector(".ms-finding-severity")!.TextContent.Should().Be("Hint", "a word, not colour alone");
         card.QuerySelectorAll(".ms-health-remedy-title").Select(static x => x.TextContent).Should().Equal("Connection string", "NpgsqlDataSourceBuilder");
 
         string[] shown = [.. card.QuerySelectorAll(".ms-health-remedy-code").Select(static x => x.TextContent)];
@@ -210,9 +211,11 @@ public sealed class ConnectionPageTests
         IRenderedComponent<ConnectionPage> page = Open(context);
 
         page.Find(".ms-conn-nothing").TextContent.Should().Be("Nothing to change.");
-        page.Find("#conn-notes-title").TextContent.Should().Be("Good to know");
-        page.FindAll(".ms-conn-card-note").Select(static x => x.QuerySelector(".ms-conn-kind")!.TextContent).Should().OnlyContain(static x => x == "Note");
-        page.FindAll(".ms-conn-card-note").Select(static x => x.Id).Should().Contain("conn-card-hint-local");
+        IElement folded = page.Find("details.ms-collapsible[data-ms-remember='postgres/connection/notes']");
+        folded.QuerySelector(".ms-collapsible-title")!.TextContent.Should().Be("Good to know");
+        folded.HasAttribute("open").Should().BeFalse("context that is not advice is detail on request");
+        folded.QuerySelectorAll("details.ms-finding-row").Select(static x => x.QuerySelector(".ms-finding-severity")!.TextContent).Should().OnlyContain(static x => x == "Note");
+        folded.QuerySelectorAll("details.ms-finding-row").Select(static x => x.Id).Should().Contain("conn-card-hint-local");
         page.FindAll("#conn-card-hint-enlist").Should().BeEmpty("that note is for the all-settings view");
     }
 
@@ -286,7 +289,7 @@ public sealed class ConnectionPageTests
 
         page.WaitForAssertion(() => page.FindAll("tr#conn-row-connection-pruning-interval").Should().ContainSingle());
         page.Find("button.ms-conn-toggle").GetAttribute("aria-pressed").Should().Be("false");
-        page.Find("#conn-card-hint-enlist").QuerySelector(".ms-conn-kind")!.TextContent.Should().Be("Note", "the ambient-transaction note belongs to this view");
+        page.Find("#conn-card-hint-enlist").QuerySelector(".ms-finding-severity")!.TextContent.Should().Be("Note", "the ambient-transaction note belongs to this view");
 
         context.JSInterop.Invocations.Should().Contain(static x => x.Identifier == "martenStudio.prefs.set"
             && x.Arguments.Count == 2 && (string?) x.Arguments[0] == "ms_conn_only_differs" && (string?) x.Arguments[1] == "0");
@@ -348,7 +351,7 @@ public sealed class ConnectionPageTests
         IRenderedComponent<ConnectionPage> page = Open(context);
 
         page.Find("#conn-observed .ms-conn-unavailable").TextContent.Should().Contain("28P01");
-        page.FindAll(".ms-conn-fact").Single(static x => x.QuerySelector("dt")!.TextContent == "TLS").TextContent.Should().Contain("not read");
+        page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "TLS").TextContent.Should().Contain("not read");
         page.FindAll("#conn-settings").Should().ContainSingle();
     }
 
@@ -555,15 +558,14 @@ public sealed class ConnectionPageTests
     }
 
     [Fact]
-    public async Task The_tls_tile_for_a_loopback_host_behind_a_container_network_is_amber_and_says_so()
+    public async Task The_tls_fact_for_a_loopback_host_behind_a_container_network_says_so_in_words()
     {
         ConnectionPageView view = View(Facts("Host=localhost;Port=5432;Database=app;Username=svc", Observed(ssl: false, clientAddress: "172.17.0.1")));
         await using PostgresComponentContext context = await ContextAsync(view);
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        IElement tile = page.FindAll(".ms-conn-fact").Single(static x => x.QuerySelector("dt")!.TextContent == "TLS");
-        tile.ClassList.Should().Contain("ms-conn-fact-warn");
-        tile.QuerySelector("dd")!.TextContent.Trim().Should().Be("not encrypted · the server sees a TCP peer (likely a container network)");
+        IElement tile = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "TLS");
+        tile.QuerySelector(".ms-fact-value")!.TextContent.Trim().Should().Be("not encrypted · the server sees a TCP peer (likely a container network)", "the words carry the warning: a fact has no tone");
         page.Markup.Should().NotContain("172.17.0.1", "the address is never printed");
     }
 
@@ -651,7 +653,7 @@ public sealed class ConnectionPageTests
         await using PostgresComponentContext context = await ContextAsync(DefaultView());
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        Normalize(page.Find(".ms-conn-lead").TextContent).Should().Contain("Refresh shows the latest read; the server is asked at most once per health interval.");
+        Normalize(page.Find("#ms-about-postgres-connection .ms-conn-lead").TextContent).Should().Contain("Refresh shows the latest read; the server is asked at most once per health interval.");
     }
 
     [Fact]
@@ -660,8 +662,8 @@ public sealed class ConnectionPageTests
         await using PostgresComponentContext context = await ContextAsync(View(Facts(Policy, Observed(ssl: false, gssEncrypted: true))));
         IRenderedComponent<ConnectionPage> page = Open(context);
 
-        page.FindAll(".ms-conn-fact dt").Select(static x => x.TextContent).Should().Contain("Encryption").And.NotContain("TLS");
-        page.FindAll(".ms-conn-fact").Single(static x => x.QuerySelector("dt")!.TextContent == "Encryption").TextContent.Should().Contain("GSSAPI");
+        page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent).Should().Contain("Encryption").And.NotContain("TLS");
+        page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "Encryption").TextContent.Should().Contain("GSSAPI");
     }
 
     [Fact]
@@ -690,7 +692,7 @@ public sealed class ConnectionPageTests
 
         page.Find(".ms-conn-refusal").TextContent.Should().Contain("may not see how this application connects");
         page.FindAll(".ms-section").Should().BeEmpty();
-        page.FindAll(".ms-conn-strip").Should().BeEmpty();
+        page.FindAll(".ms-fact-line").Should().BeEmpty();
         context.Connection.ApplicationRequests.Should().BeEmpty("a refused visitor is asked nothing further");
     }
 
@@ -837,6 +839,177 @@ public sealed class ConnectionPageTests
 
         overview.WaitForAssertion(() => overview.FindAll(".ms-overview-connection").Should().ContainSingle());
         Normalize(overview.Find(".ms-overview-connection").TextContent).Should().Contain("TLS verified (VerifyFull)");
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // Page anatomy (D55): a report, whose settings are its main content
+    // -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_header_is_the_shells_and_the_lead_is_its_about_word_for_word()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Connection");
+        IElement about = page.Find("#ms-about-postgres-connection");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
+        Normalize(about.TextContent).Should().Be(
+            "How this application connects to this database: what its Npgsql settings are and where each value came from, what the server saw, and what is worth changing. "
+            + "A password is only ever shown as set or not set. Refresh shows the latest read; the server is asked at most once per health interval. It changes nothing.");
+        page.FindAll(".ms-conn-lead").Should().OnlyContain(static x => x.Closest(".ms-about") != null, "the lead stands nowhere but in the About");
+        page.FindAll(".ms-page-head .ms-conn-actions button").Select(static x => x.TextContent.Trim()).Should().Equal("Refresh");
+    }
+
+    [Fact]
+    public async Task The_facts_are_the_identity_line_under_the_title()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find(".ms-page-identity .ms-fact-line").GetAttribute("aria-label").Should().Be("Connection at a glance");
+        page.FindAll(".ms-fact-line .ms-fact").Should().HaveCount(7);
+        page.FindAll(".ms-fact-line .ms-fact a").Should().OnlyContain(static x => x.GetAttribute("href")!.Contains("#conn-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_report_is_the_one_main_content_and_holds_what_is_worth_a_look_and_the_settings()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector("#conn-worth").Should().NotBeNull();
+        main.QuerySelector("#conn-settings").Should().NotBeNull();
+        main.PreviousElementSibling!.ClassList.Should().Contain("ms-about", "the closed About is the last thing the header draws, and nothing is between it and the report");
+        main.PreviousElementSibling!.PreviousElementSibling!.ClassList.Should().Contain("ms-page-identity", "nothing but the identity line stands above the report");
+    }
+
+    [Fact]
+    public async Task A_settings_explanation_is_a_hint_beside_its_name_and_a_judged_row_keeps_its_sentence_on_the_row()
+    {
+        ConnectionSettings settings = NpgsqlSettingsReader.Read("Host=db.example;Database=app", new ConnectionReadContext
+        {
+            Environment = new FakeEnvironment(("PGAPPNAME", "app")),
+            NpgsqlMajor = 9,
+        });
+        ConnectionFacts facts = Facts("Host=db.example;Database=app", Observed()) with { Settings = settings };
+        await using PostgresComponentContext context = await ContextAsync(View(facts));
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        // The judged row (an environment variable this Npgsql ignores): the sentence is on the row, one line, not in a popover.
+        IElement judged = page.Find("tr#conn-row-application-name");
+        IElement sentence = judged.QuerySelector("td .ms-conn-row-note")!;
+        sentence.TextContent.Should().Contain("PGAPPNAME is set, but Npgsql 9 does not read it");
+        sentence.Closest("details, .ms-about, [popover]").Should().BeNull("a judgement stays visible");
+
+        // A row that only explains itself: the sentence is its name's hint.
+        IElement[] hinted = [.. page.FindAll("#conn-settings tbody tr").Where(static x => x.QuerySelector("th .ms-hint") != null).Cast<IElement>()];
+        hinted.Should().NotBeEmpty("a setting with an explanation has a hint beside its name");
+
+        foreach (IElement row in hinted)
+        {
+            IElement th = row.QuerySelector("th")!;
+            string note = th.QuerySelector("[popover]")!.Id!;
+            note.Should().Be(row.Id + "-note");
+            th.GetAttribute("aria-describedby").Should().Be(note, "the row's name keeps its explanation as its description");
+            row.QuerySelector("td .ms-conn-row-note")?.TextContent.Should().NotBe(th.QuerySelector("[popover]")!.TextContent, "nothing is said twice");
+        }
+    }
+
+    [Fact]
+    public async Task The_toggles_note_is_its_hint_and_the_toggle_names_it()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find("button.ms-conn-toggle").GetAttribute("aria-describedby").Should().Be("conn-toggle-note");
+        page.Find("#conn-toggle-note").TextContent.Should().Contain("Showing what the connection string or the environment sets");
+        page.FindAll("#conn-settings .ms-conn-toolbar-note").Should().BeEmpty("the note is a hint, not standing text");
+    }
+
+    [Fact]
+    public async Task Every_notice_the_page_keeps_is_one_visible_line_outside_the_about_and_any_fold()
+    {
+        // Findings withheld, muted and accepted, and the empty state.
+        HealthReport report = Report(2, "They need Capabilities.ViewDatabaseActivity.", Finding("S11", HealthSeverity.Warning, "The server's certificate is not verified", accepted: true));
+        await using PostgresComponentContext context = await ContextAsync(DefaultView(report: report));
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        string[] kept = [".ms-conn-nothing", ".ms-conn-withheld"];
+
+        foreach (string selector in kept)
+        {
+            IElement notice = page.Find(selector);
+            notice.TextContent.Should().NotBeNullOrWhiteSpace(selector);
+            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice that changes how to read the page, so it is not folded");
+        }
+
+        IElement accepted = page.FindAll(".ms-conn-worth .ms-conn-note").Single(static x => x.TextContent.Contains("accepted by the host", StringComparison.Ordinal));
+        accepted.Closest("details, .ms-about").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_muted_finding_is_said_in_a_visible_line()
+    {
+        HealthReport report = Report(0, null, Finding("S11", HealthSeverity.Warning, "The server's certificate is not verified"));
+        await using PostgresComponentContext context = await ContextAsync(DefaultView(report: report));
+        await context.Services.GetRequiredService<HealthMutes>().SetAsync(context.JSInterop.JSRuntime, report.Findings[0].MuteKey, true, Xunit.TestContext.Current.CancellationToken);
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        IElement line = page.FindAll(".ms-conn-worth .ms-conn-note").Single(static x => x.TextContent.Contains("muted in this browser", StringComparison.Ordinal));
+        line.Closest("details, .ms-about").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_setting_that_could_not_be_read_and_a_refusal_are_visible_notices()
+    {
+        await using PostgresComponentContext unreadable = await ContextAsync(View(Facts("Host=db.example;Maximum Pool Size=not-a-number", Observed())));
+        IRenderedComponent<ConnectionPage> page = Open(unreadable);
+        page.Find(".ms-conn-unreadable").Closest("details, .ms-about").Should().BeNull("the notice that the settings are not listed is not folded");
+
+        ConnectionPageView refused = ConnectionPageView.Refused(ConnectionRefusal.StorePolicy, "Your account may not see how this application connects.");
+        await using PostgresComponentContext denied = await ContextAsync(refused);
+        IRenderedComponent<ConnectionPage> refusedPage = denied.Render<ConnectionPage>();
+        refusedPage.WaitForAssertion(() => refusedPage.FindAll(".ms-conn-refusal").Should().ContainSingle());
+        refusedPage.Find(".ms-conn-refusal").Closest("details, .ms-about").Should().BeNull();
+        refusedPage.FindAll("[data-ms-main]").Should().BeEmpty("a refused visitor sees no content to lead with");
+    }
+
+    [Fact]
+    public async Task A_closed_gate_is_a_visible_line_that_names_the_property()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView(GateClosed));
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        IElement notice = page.Find("#conn-sessions .ms-capability-disabled");
+        notice.TextContent.Should().Contain("Capabilities.ViewDatabaseActivity");
+        notice.Closest("details, .ms-about").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Worth_a_look_is_one_closed_row_a_finding_and_the_notes_are_folded()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        IElement[] rows = [.. page.FindAll("#conn-worth > details.ms-finding-row")];
+        rows.Should().NotBeEmpty();
+        rows.Should().OnlyContain(static x => !x.HasAttribute("open"), "a finding is a line until it is asked for");
+        rows.Should().OnlyContain(static x => !string.IsNullOrWhiteSpace(x.QuerySelector(".ms-finding-severity")!.TextContent), "the severity is a word");
+
+        page.FindAll("#conn-worth > details.ms-finding-row .ms-conn-card").Should().NotBeEmpty("what the row holds is inside it");
+        page.FindAll("#conn-worth > .ms-collapsible").Should().OnlyContain(static x => !x.HasAttribute("open"));
+    }
+
+    [Fact]
+    public async Task An_address_that_names_a_card_opens_its_row()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        context.Navigate("studio/postgres/database/connection#conn-card-hint-tls");
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find("details#conn-card-hint-tls").HasAttribute("open").Should().BeTrue("a visitor who arrived by a link finds the row open");
     }
 
     private static string Normalize(string text) => string.Join(' ', text.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));

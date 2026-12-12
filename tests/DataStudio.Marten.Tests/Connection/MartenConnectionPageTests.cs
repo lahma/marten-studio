@@ -44,7 +44,7 @@ public class MartenConnectionPageTests
         await context.ReadyAsync();
 
         IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-conn-strip").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         AngleSharp.Dom.IElement section = page.Find("#conn-marten");
         section.QuerySelector("h2")!.TextContent.Should().Be("How Marten uses this connection");

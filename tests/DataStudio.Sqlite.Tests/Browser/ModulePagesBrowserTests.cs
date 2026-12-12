@@ -217,4 +217,36 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             studio.AssertClean("the SQLite overview at 375 px");
         });
     }
+
+    /// <summary>
+    /// UX3-CONNECTION (D55): Connection leads with the connection string's settings. At 1440x900 the settings, the page's one main content, start within 300 px of the top of the
+    /// window, and the document does not scroll sideways at 390 px. The numbers are written to the test output.
+    /// </summary>
+    [BrowserFact]
+    public async Task Connection_leads_with_its_settings_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await AdminAsync("connection-anatomy", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await OpenAsync(studio, "database/connection");
+            await VisibleAsync(page.Locator("[data-ms-main] table"));
+
+            System.Text.Json.JsonElement m = await page.EvaluateAsync<System.Text.Json.JsonElement>(
+                "() => { const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()); return { top: mains.length === 0 ? -1 : mains[0].getBoundingClientRect().top, height: document.documentElement.scrollHeight, mains: mains.length }; }");
+            double top = m.GetProperty("top").GetDouble();
+            string measurements = Path.Combine(AppContext.BaseDirectory, "browser-measurements", "page-anatomy.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(measurements)!);
+            File.AppendAllText(measurements, $"sqlite connection page (1440x900): main content top {top:0.#} px, document height {m.GetProperty("height").GetDouble():0.#} px, visible mains {m.GetProperty("mains").GetInt32()}" + Environment.NewLine);
+
+            m.GetProperty("mains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the settings start on the first screen");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, new PageWaitForFunctionOptions { Timeout = Timeout });
+            (await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")).Should().BeTrue("the document does not scroll sideways at 390 px");
+
+            studio.AssertClean("the Connection page as a report");
+        });
+    }
 }

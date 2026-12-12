@@ -47,9 +47,9 @@ public class ConnectionPageTests
 
         page.WaitForElement("#conn-library", Wait);
 
-        page.FindAll(".ms-conn-fact dt").Select(static x => x.TextContent).Should().Equal("Database", "SQLite", "Journal", "Opened as");
-        page.Find(".ms-conn-fact a").TextContent.Should().Be(path);
-        page.FindAll(".ms-conn-fact dd a").Select(static x => x.TextContent).Should().Contain(["WAL", "ReadWriteCreate"]);
+        page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent).Should().Equal("Database", "SQLite", "Journal", "Opened as");
+        page.Find(".ms-fact-line .ms-fact-value").TextContent.Should().Be(path);
+        page.FindAll(".ms-fact-line .ms-fact-value").Select(static x => x.TextContent).Should().Contain(["WAL", "ReadWriteCreate"]);
 
         page.Find("[data-keyword='Foreign Keys'] .ms-conn-value").TextContent.Should().Be("True");
         page.Find("[data-keyword='Mode'] .ms-conn-value").TextContent.Should().Be("not set");
@@ -89,7 +89,7 @@ public class ConnectionPageTests
 
         page.WaitForElement("#conn-file", Wait);
 
-        page.Find(".ms-conn-fact:nth-child(3) a").TextContent.Should().Be("rollback journal");
+        page.Find(".ms-fact-line .ms-fact:nth-child(3) .ms-fact-value").TextContent.Should().Be("rollback journal");
         page.Find("#conn-file").TextContent.Should().Contain("each application connection chooses delete, truncate, persist, memory or off for itself");
     }
 
@@ -141,7 +141,7 @@ public class ConnectionPageTests
     }
 
     [Fact]
-    public async Task A_library_older_than_3_50_2_gets_the_cve_notice_and_a_warning_tone()
+    public async Task A_library_older_than_3_50_2_gets_the_cve_notice_which_stays_visible()
     {
         SqliteConnectionFacts facts = PageFacts.Connection(version: "3.50.1");
         SqliteConnectionRead read = PageFacts.ConnectionRead(
@@ -156,11 +156,11 @@ public class ConnectionPageTests
         page.WaitForElement("[data-notice='old-library']", Wait);
 
         page.Find("[data-notice='old-library']").TextContent.Should().Contain("SQLite 3.50.1 is older than 3.50.2").And.Contain("CVE-2025-6965");
-        page.Find(".ms-conn-fact:nth-child(2)").ClassList.Should().Contain("ms-conn-fact-warn");
+        page.Find("[data-notice='old-library']").Closest("details, .ms-about").Should().BeNull("the notice that changes how the version is read is one line on the page, not folded");
     }
 
     [Fact]
-    public async Task A_current_library_has_no_notice_and_an_ok_tone()
+    public async Task A_current_library_has_no_notice()
     {
         (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(
             new FakeConnectionReader(PageFacts.ConnectionRead(PageFacts.Connection(version: "3.50.2"), PageFacts.Description("Data Source=host.db"))));
@@ -169,7 +169,7 @@ public class ConnectionPageTests
         page.WaitForElement("#conn-library", Wait);
 
         page.FindAll(".ms-conn-notice").Should().BeEmpty();
-        page.Find(".ms-conn-fact:nth-child(2)").ClassList.Should().Contain("ms-conn-fact-ok");
+        page.Find(".ms-fact-line .ms-fact:nth-child(2) .ms-fact-value").TextContent.Should().Be("3.50.2");
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class ConnectionPageTests
 
         page.WaitForElement("[data-notice='shared-memory']", Wait);
 
-        page.Find(".ms-conn-fact a").TextContent.Should().Be("shared memory database cache");
+        page.Find(".ms-fact-line .ms-fact-value").TextContent.Should().Be("shared memory database cache");
         page.Find("[data-notice='shared-memory']").TextContent.Should().Contain("SQLITE_LOCKED").And.Contain("shared cache");
     }
 
@@ -266,5 +266,113 @@ public class ConnectionPageTests
 
         await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
         page.WaitForAssertion(() => reader.Reads.Should().Be(2), Wait);
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // Page anatomy (D55): a report, whose settings are its main content
+    // -------------------------------------------------------------------------------------------------
+
+    private static string Collapse(string text) => string.Join(' ', text.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+
+    [Fact]
+    public async Task The_lead_is_the_about_of_the_shells_header_and_stands_nowhere_else()
+    {
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(
+            new FakeConnectionReader(PageFacts.ConnectionRead(description: PageFacts.Description("Data Source=host.db"))));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("#conn-string", Wait);
+
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Should().Be("Connection");
+        AngleSharp.Dom.IElement about = page.Find("#ms-about-sqlite-connection");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
+        Collapse(about.TextContent).Should().Be(SqliteWords.ConnectionLead);
+        page.FindAll(".ms-conn-lead").Should().OnlyContain(static x => x.Closest(".ms-about") != null);
+        page.FindAll(".ms-page-head .ms-conn-actions button").Select(static x => x.TextContent.Trim()).Should().Equal("Refresh");
+    }
+
+    [Fact]
+    public async Task The_connection_strings_settings_are_the_one_main_content()
+    {
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(
+            new FakeConnectionReader(PageFacts.ConnectionRead(description: PageFacts.Description("Data Source=host.db"))));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("#conn-string", Wait);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.Id.Should().Be("conn-string");
+    }
+
+    [Fact]
+    public async Task A_sections_explanation_is_a_hint_beside_its_title_and_the_two_long_notes_are_folded()
+    {
+        SqliteConnectionRead read = PageFacts.ConnectionRead(
+            description: PageFacts.Description("Data Source=file:app.db?mode=ro&key=hunter2"));
+
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(new FakeConnectionReader(read));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement(".ms-sqlite-uri-parameters", Wait);
+
+        Collapse(page.Find("h3.ms-conn-subtitle .ms-hint [popover]").TextContent).Should().Be(SqliteWords.UriParametersNote);
+        Collapse(page.Find("#conn-library-title .ms-hint [popover]").TextContent).Should().Be(SqliteWords.CompileOptionsNote);
+        page.FindAll(".ms-conn-section > p.ms-muted").Should().BeEmpty("no explanation stands as text");
+
+        foreach (string id in new[] { "#conn-opens", "#conn-per-connection" })
+        {
+            AngleSharp.Dom.IElement fold = page.Find(id + " details.ms-collapsible");
+            fold.HasAttribute("open").Should().BeFalse(id + " is detail on request");
+            fold.GetAttribute("data-ms-remember").Should().StartWith("sqlite/connection/");
+        }
+    }
+
+    [Fact]
+    public async Task The_notices_the_page_keeps_are_visible_lines_outside_the_about_and_any_fold()
+    {
+        SqliteConnectionRead read = PageFacts.ConnectionRead(
+            PageFacts.Connection(version: "3.50.1"),
+            PageFacts.Description("Data Source=cache;Mode=Memory;Cache=Shared"),
+            notices: SqliteConnectionNotices.For("3.50.1", sharedMemory: true, "30").ToArray()) with { Failure = "The database could not be read: x" };
+
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(new FakeConnectionReader(read));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("[data-notice='shared-memory']", Wait);
+
+        foreach (string selector in new[] { "[data-notice='old-library']", "[data-notice='shared-memory']", ".ms-conn-unreadable" })
+        {
+            AngleSharp.Dom.IElement notice = page.Find(selector);
+            notice.TextContent.Should().NotBeNullOrWhiteSpace(selector);
+            notice.Closest("details, .ms-about").Should().BeNull(selector + " changes how the page is read, so it is not folded");
+        }
+    }
+
+    [Fact]
+    public async Task A_connection_string_the_provider_cannot_read_is_a_visible_line_in_the_main_content()
+    {
+        SqliteConnectionRead read = PageFacts.ConnectionRead(description: null);
+
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(new FakeConnectionReader(read));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("#conn-string", Wait);
+
+        AngleSharp.Dom.IElement line = page.Find("#conn-string p");
+        line.TextContent.Should().Be(SqliteWords.ConnectionStringUnreadable);
+        line.Closest("details, .ms-about").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_refusal_is_a_visible_line_and_there_is_no_main_content()
+    {
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(
+            new FakeConnectionReader(SqliteConnectionRead.Refused(SqliteWords.ConnectionNotAuthorized, DateTimeOffset.UnixEpoch)));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement(".ms-conn-refusal", Wait);
+
+        page.Find(".ms-conn-refusal").Closest("details, .ms-about").Should().BeNull();
+        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.FindAll(".ms-fact-line").Should().BeEmpty("there is nothing to describe");
     }
 }
