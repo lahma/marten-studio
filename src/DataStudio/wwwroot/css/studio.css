@@ -5483,10 +5483,6 @@ a.ms-event-chip:focus-visible {
     margin-bottom: var(--ms-space-sm);
 }
 
-.ms-query-type {
-    min-width: 220px;
-}
-
 .ms-query-note {
     font-size: var(--ms-font-size-xs);
     margin: var(--ms-space-xs) 0 var(--ms-space-md);
@@ -5785,7 +5781,8 @@ a.ms-event-chip:focus-visible {
 
 .ms-query-example-title {
     color: var(--ms-color-text-secondary);
-    flex: 0 0 14rem;
+    flex: 0 1 14rem;
+    min-width: 0;
     font-size: var(--ms-font-size-xs);
 }
 
@@ -10685,11 +10682,11 @@ a.ms-schema-health-mark:focus-visible {
    Wider than that, where both have room, the row is unchanged.
 
    What is narrow is the box, not the viewport - the sidebar alone changes
-   how much of the viewport the box gets - so the place a refusal is
-   drawn is a named query container: a workbench's result zone (UX3-QUERY
-   names it). It does not move for it: it is a block box as wide as its
-   parent already, and the inline-size containment only stops a long excerpt
-   from widening anything above it. The JSON editor's parse error (.ms-editor-error) and the
+   how much of the viewport the box gets - so a refusal is drawn in a named
+   query container: the result zone of the workbench that holds it (UX3-QUERY
+   and UX3-PLAN declare it for theirs). The zone does not move for it: it is
+   a block box as wide as its parent already, and the inline-size containment
+   only stops a long excerpt from widening anything above it. The JSON editor's parse error (.ms-editor-error) and the
    database browser's filter errors (.ms-row-filter-error) already put their
    excerpt on a full-width line of its own at every width; the JSON editor's
    caret line is built the same way as the query's, so it shares the tab rule
@@ -18723,15 +18720,12 @@ dialog.ms-modal::backdrop {
     max-width: 100%;
 }
 
-/* The type select keeps a floor of 220px where there is room, never wider than the column, and is capped by it, whatever its longest option. */
-.ms-query-type {
-    min-width: min(220px, 100%);
-    max-width: 100%;
-}
-
-.ms-query-filter-group > .ms-query-type {
-    min-width: 0;
-    flex: 0 1 min(220px, 100%);
+/* The type select is as wide as its longest option and shrinks to the column, as any select of a group does; where there is room (from 640px)
+   it keeps a floor of 220px. */
+@media (min-width: 640px) {
+    .ms-query-filter-group > .ms-query-type {
+        min-width: 220px;
+    }
 }
 
 /* ===== UX3-PLAN: the Plan page as a workbench (D55) ===== */
@@ -18868,4 +18862,10 @@ dialog.ms-modal::backdrop {
 /* The paste box's button and its "What can be pasted" hint stand on one line. */
 .ms-plan-workbench .ms-plan-paste-actions {
     align-items: center;
+}
+
+/* The result zone is the query container the narrow-screen refusal rule (UX-8) looks for, as the Query page's workbenches' is: the Plan page's
+   refusal sits in it, and at 40rem or less its excerpt goes under the message instead of being squeezed beside it. */
+.ms-plan-workbench > .ms-workbench-result {
+    container: ms-query-status / inline-size;
 }

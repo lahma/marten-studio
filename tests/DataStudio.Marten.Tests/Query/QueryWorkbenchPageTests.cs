@@ -227,4 +227,21 @@ public class QueryWorkbenchPageTests
         page.WaitForAssertion(() => page.FindAll("#ms-query-save-name").Should().ContainSingle());
         context.JSInterop.Invocations["martenStudio.remember.show"].Should().ContainSingle().Which.Arguments.Should().Equal("query-saved");
     }
+
+    /// <summary>The bar's Run is wired to the editor's click method, which reads the box from the browser first (jzpn).</summary>
+    [Fact]
+    public async Task The_where_modes_Run_runs_the_clause_the_box_holds_and_not_the_copy_the_server_held()
+    {
+        var service = new FakeQueryService().WithType("person");
+        using StudioComponentContext context = CreateContext(service);
+
+        var page = context.Render<QueryPage>();
+        context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("data ->> 'Name' = 'Ada'");
+        page.Find("#ms-query-where").Change("data ->> 'Name' = 'Bo'");
+
+        await page.InvokeAsync(() => page.Find(".ms-workbench-actions .ms-query-run").Click());
+
+        page.WaitForAssertion(() => service.MartenRequests.Should().ContainSingle());
+        service.MartenRequests[0].WhereClause.Should().Be("data ->> 'Name' = 'Ada'");
+    }
 }

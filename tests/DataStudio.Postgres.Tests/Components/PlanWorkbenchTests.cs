@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Components.Pages.Query;
 using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Services.Query;
@@ -369,5 +370,40 @@ public class PlanWorkbenchTests
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-workbench-tools .ms-plan-pin .ms-plan-keep").Should().ContainSingle(), Wait);
         page.Find(".ms-plan-keep").ClassList.Should().NotContain("ms-btn-primary");
+    }
+
+    /// <summary>The bar's primary button is wired to the editor's click method, which reads the box from the browser first (jzpn).</summary>
+    [Fact]
+    public async Task The_bars_primary_button_plans_the_text_the_box_holds_and_not_the_copy_the_server_held()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+        context.JSInterop.Setup<string?>("martenStudio.query.readValue", _ => true).SetResult("select 11");
+        page.Find("#ms-plan-sql").Change("select 22");
+
+        await page.InvokeAsync(() => page.Find(".ms-workbench-actions .ms-query-run").Click());
+
+        page.WaitForAssertion(() => context.SqlConsole.Plans.Should().ContainSingle(), Wait);
+        context.SqlConsole.Plans[0].Request.Statement.Should().Be("select 11");
+    }
+
+    /// <summary>
+    /// Ctrl+S in the Plan page's box reaches the editor's save callback, which the page does not give: the chord does nothing, whatever
+    /// the editor's old <c>ShowSave</c> said (nothing ever read it).
+    /// </summary>
+    [Fact]
+    public async Task Ctrl_S_in_the_statement_box_does_nothing_because_the_page_offers_no_save()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        IRenderedComponent<PlanPage> page = context.Render<PlanPage>();
+        page.Find("#ms-plan-sql").Change("select 22");
+        QueryEditor editor = page.FindComponent<QueryEditor>().Instance;
+
+        await page.InvokeAsync(() => editor.SaveAsync("select 33"));
+
+        context.SqlConsole.Plans.Should().BeEmpty("saving is not planning");
+        context.SqlConsole.Runs.Should().BeEmpty();
+        page.Find("#ms-plan-sql").GetAttribute("value").Should().Be("select 33", "the chord only takes the live text");
+        page.FindAll(".ms-query-save, #ms-query-save-name").Should().BeEmpty("the page has no Save");
     }
 }

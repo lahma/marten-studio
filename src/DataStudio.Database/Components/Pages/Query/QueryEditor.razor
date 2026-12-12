@@ -99,17 +99,9 @@
     [Parameter]
     public bool Running { get; set; }
 
-    /// <summary>How long the running query has been going. Not read by the editor (the host's bar says it); kept because every host sets it.</summary>
-    [Parameter]
-    public long ElapsedMilliseconds { get; set; }
-
     /// <summary>Whether Run is available at all - false while the page has nothing to run against.</summary>
     [Parameter]
     public bool Disabled { get; set; }
-
-    /// <summary>Not read by the editor (the host's bar draws Save, and Ctrl+S raises <see cref="OnSave" />); kept because the Plan page sets it.</summary>
-    [Parameter]
-    public bool ShowSave { get; set; } = true;
 
     /// <summary>The accessible name of the textarea.</summary>
     [Parameter]

@@ -124,8 +124,22 @@ public partial class StylesheetTests
         Declaration(".ms-query-filter-group", "max-width", section).Should().Be("100%");
         Declaration(".ms-query-filter-group > .ms-form-label", "flex", section).Should().Be("none");
         Declaration(".ms-query-filter-group > .ms-select", "min-width", section).Should().Be("0", "the select shrinks to what is left of the group");
-        Declaration(".ms-query-type", "min-width", section).Should().Be("min(220px, 100%)");
-        Declaration(".ms-query-type", "max-width", section).Should().Be("100%");
+        Declaration(".ms-query-filter-group > .ms-select", "flex", section).Should().Be("0 1 auto", "a select is as wide as its longest option and shrinks to the column");
+        Declaration(".ms-query-filter-group > .ms-select", "max-width", section).Should().Be("100%");
+
+        // The type select keeps a floor of 220px only where there is room, and has no rule of its own that caps it.
+        string wide = MediaBlock("min-width: 640px", ".ms-query-filter-group > .ms-query-type");
+        wide.Should().Contain("min-width: 220px");
+        System.Text.RegularExpressions.Regex.IsMatch(Css.Value, @"(^|\n)\.ms-query-type\s*\{", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Should().BeFalse("the old floor and the cap of the type select are gone: a select of a group is as wide as its longest option");
+    }
+
+    /// <summary>The examples panel's titles shrink with the column: a fixed 14rem basis was wider than the column at 320 px.</summary>
+    [Fact]
+    public void An_example_title_may_shrink_with_the_column()
+    {
+        Declaration(".ms-query-example-title", "flex").Should().Be("0 1 14rem");
+        Declaration(".ms-query-example-title", "min-width").Should().Be("0");
     }
 
     [Theory]
