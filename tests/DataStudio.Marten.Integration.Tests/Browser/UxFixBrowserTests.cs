@@ -188,6 +188,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await editor.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await editor.ClickAsync();
             await page.Keyboard.TypeAsync("select 1", new KeyboardTypeOptions { Delay = 20 });
+            await studio.WaitForEditorChordAsync(".ms-query-editor-input");
             await page.Keyboard.PressAsync("Control+Enter");
             await page.Keyboard.TypeAsync(" as one", new KeyboardTypeOptions { Delay = 40 });
 
@@ -234,6 +235,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await editor.ClickAsync();
             await page.Keyboard.PressAsync("Control+A");
             await page.Keyboard.TypeAsync("select 22 as second_statement");
+            await studio.WaitForEditorChordAsync(".ms-query-editor-input");
             await page.Keyboard.PressAsync("Control+Enter");
             await page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-query-grid-name')].some(x => x.textContent.trim() === 'second_statement')", null, Wait);
 

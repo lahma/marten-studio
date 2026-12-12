@@ -66,7 +66,13 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
                 "postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("Version > 0") + "&orderby=" + Uri.EscapeDataString("NoSuchMember desc")));
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            ILocator order = studio.Page.Locator("div[id^='ms-query-linq-order-error'] .ms-query-caret");
+            // The ordering's alert, found as a screen reader finds it: through the box's own aria-describedby.
+            await studio.Page.WaitForFunctionAsync(
+                "() => (document.querySelector('#ms-query-linq-orderby')?.getAttribute('aria-describedby') ?? '') !== ''",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 30_000 });
+            string describedBy = (await studio.Page.Locator("#ms-query-linq-orderby").GetAttributeAsync("aria-describedby"))!;
+            ILocator order = studio.Page.Locator("#" + describedBy + " .ms-query-caret");
             await order.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await order.BoundingBoxAsync())!.Width.Should().BeGreaterThanOrEqualTo(ExcerptFloor, "the Order-by's excerpt is not squeezed by its message");
 
@@ -103,6 +109,7 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.Page.Locator("#ms-query-linq-where").FillAsync("Version > 0");
             await studio.Page.Locator("#ms-query-linq-orderby").FillAsync("Sequence");
+            await studio.WaitForRunFieldChordAsync("#ms-query-linq-orderby");
             await studio.Page.Locator("#ms-query-linq-orderby").PressAsync("Control+Enter");
 
             // The saved-and-recent panel is closed until the header's Saved button opens it (D55); the browser remembers it open from here on.

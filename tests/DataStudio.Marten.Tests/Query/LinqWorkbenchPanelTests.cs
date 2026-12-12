@@ -304,11 +304,13 @@ public class LinqWorkbenchPanelTests
         await panel.Find(".ms-query-run").ClickAsync(new());
 
         var zone = panel.Find(".ms-workbench-result");
-        var alert = zone.QuerySelector("div[id^='ms-query-linq-order-error']")!;
+        string describedBy = panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby")!;
+        var alert = zone.QuerySelector("#" + describedBy)!;
+        alert.Should().NotBeNull("the box's aria-describedby names an element of the result zone");
         alert.ClassList.Should().Contain("ms-query-error");
         alert.TextContent.Should().Contain("The ordering names 'Nope'.");
         alert.QuerySelector(".ms-query-caret")!.TextContent.Should().Contain("Name, Nope").And.Contain("^", "the caret points into the ordering text");
-        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().Be(alert.Id);
+        alert.Id.Should().Be(describedBy);
         panel.Find(".ms-workbench-input").QuerySelector(".ms-query-error").Should().BeNull("no refusal is drawn among the controls");
 
         panel.Find("#ms-query-linq-orderby").Input("Name");
@@ -326,10 +328,12 @@ public class LinqWorkbenchPanelTests
         var panel = context.Render<LinqQueryPanel>();
         panel.Find("#ms-query-linq-orderby").Change("Nope");
         panel.Find(".ms-query-run").Click();
-        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().ContainSingle();
+        string describing = panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby")!;
+        panel.FindAll("#" + describing).Should().ContainSingle();
 
         panel.Find("#ms-query-linq-orderby").Input("Nop");
-        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().BeEmpty();
+        panel.FindAll("#" + describing).Should().BeEmpty();
+        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull();
 
         context.JSInterop.Invocations["martenStudio.query.enhanceRunField"].Should().ContainSingle(
             "the refusal came and went without the input being built again, so its chord was registered once");

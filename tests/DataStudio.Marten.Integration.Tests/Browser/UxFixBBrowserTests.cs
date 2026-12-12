@@ -84,6 +84,7 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
 
             // Ctrl+Enter from the Order-by box runs the query, with the text the box holds.
             await studio.Page.Locator("#ms-query-linq-orderby").FillAsync("Sequence");
+            await studio.WaitForRunFieldChordAsync("#ms-query-linq-orderby");
             await studio.Page.Locator("#ms-query-linq-orderby").PressAsync("Control+Enter");
 
             await studio.Page.WaitForFunctionAsync("() => window.location.search.includes('orderby=Sequence')", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
@@ -118,6 +119,7 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
             // The predicate lost focus on the way to the Order-by box: nothing was written to the address yet.
             studio.Page.Url.Should().NotContain("predicate=", "an edited box keeps its draft; the address follows the Run");
 
+            await studio.WaitForRunFieldChordAsync("#ms-query-linq-orderby");
             await studio.Page.Locator("#ms-query-linq-orderby").PressAsync("Control+Enter");
 
             await studio.Page.WaitForFunctionAsync(
@@ -175,6 +177,7 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
                 new PageWaitForFunctionOptions { Timeout = 30_000 });
 
             await studio.Page.Locator("#ms-query-linq-orderby").FillAsync("Sequence");
+            await studio.WaitForRunFieldChordAsync("#ms-query-linq-orderby");
             await studio.Page.Locator("#ms-query-linq-orderby").PressAsync("Control+Enter");
             await studio.Page.WaitForFunctionAsync(
                 "() => { const s = document.querySelector('.ms-query-linq-events .ms-event-card-seq'); return s !== null && s.textContent.trim() === '#1'; }",

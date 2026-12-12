@@ -209,6 +209,15 @@ public class LinqQueryPanelTests
         linq.Requests.Should().ContainSingle().Which.Where.Should().Be("Name == System.IO.File.ReadAllText(\"x\")");
     }
 
+    /// <summary>The ordering's alert, found as a screen reader finds it: through the box's own <c>aria-describedby</c>.</summary>
+    private static AngleSharp.Dom.IElement OrderAlert(IRenderedComponent<LinqQueryPanel> panel)
+    {
+        string? id = panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby");
+        id.Should().NotBeNullOrEmpty("the box says which element describes it while it is refused");
+
+        return panel.Find("#" + id);
+    }
+
     [Fact]
     public void An_ordering_refusal_lands_under_the_ordering_box()
     {
@@ -222,7 +231,7 @@ public class LinqQueryPanelTests
         panel.Find("#ms-query-linq-orderby").Change("Nope");
         panel.Find(".ms-query-run").Click();
 
-        panel.Find("div[id^='ms-query-linq-order-error']").TextContent.Should().Contain("Nope");
+        OrderAlert(panel).TextContent.Should().Contain("Nope");
         linq.Requests[0].OrderBy.Should().Be("Nope");
     }
 
@@ -266,11 +275,12 @@ public class LinqQueryPanelTests
         var panel = context.Render<LinqQueryPanel>();
         panel.Find("#ms-query-linq-orderby").Change("Nope");
         panel.Find(".ms-query-run").Click();
-        panel.Find("div[id^='ms-query-linq-order-error']").TextContent.Should().Contain("Nope");
+        OrderAlert(panel).TextContent.Should().Contain("Nope");
 
         panel.Find("#ms-query-linq-orderby").Input("Nop");
 
-        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().BeEmpty();
+        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull("the refusal is gone, and so is the link to it");
+        panel.FindAll(".ms-workbench-result .ms-query-error").Should().BeEmpty();
     }
 
     [Fact]
