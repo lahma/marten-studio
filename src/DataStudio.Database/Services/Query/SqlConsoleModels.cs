@@ -80,6 +80,12 @@ internal sealed class SqlConsoleSession
     /// <summary>Where in <see cref="Text" /> the error is, zero-based, or <c>-1</c> for no caret.</summary>
     public int ErrorPosition { get; set; } = -1;
 
+    /// <summary>
+    /// Whether <see cref="Error" /> is a refusal of the statement itself - the guard's, or the database's - which marks the editor's box, and not a
+    /// failure that is not about the text (a capability, an authorization, the connection).
+    /// </summary>
+    public bool ErrorIsStatement { get; set; }
+
     /// <summary>The status line under the editor: the row count and time, or "Cancelled.".</summary>
     public string? Status { get; set; }
 

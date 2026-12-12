@@ -1415,6 +1415,11 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                 countInside: count.left >= row.left && count.right <= row.right + 0.5 && count.width > 0,
                 tableRowHeight: rows[0].getBoundingClientRect().height,
                 idWidth: rows[0].querySelector('.ms-query-row-id').getBoundingClientRect().width,
+                rowBackground: getComputedStyle(first).backgroundColor,
+                cellBackground: getComputedStyle(rows[0].querySelector('.ms-query-row-document')).backgroundColor,
+                rowBar: getComputedStyle(first).borderLeftColor,
+                rowHasFocusClass: first.classList.contains('ms-json-row-focused'),
+                documentWithFocus: document.querySelector('.ms-json-tree:focus-within') !== null,
                 previewWidth: preview ? preview.getBoundingClientRect().width : -1,
                 documentCellWidth: rows[0].querySelector('.ms-query-row-document').getBoundingClientRect().width,
             };
@@ -1437,12 +1442,20 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         Record($"{label} collapsed: rows wholly in the window at 1440x900 {wholly}, json rows in the first document {e.GetProperty("jsonRows").GetInt32()}, "
             + $"table row {e.GetProperty("tableRowHeight").GetDouble():0.#} px, json row {rowHeight:0.#} px (line {e.GetProperty("lineHeight").GetDouble():0.#}), preview {previewHeight:0.#} px, "
             + $"id column {e.GetProperty("idWidth").GetDouble():0.#} px, document column {e.GetProperty("documentCellWidth").GetDouble():0.#} px, preview width {e.GetProperty("previewWidth").GetDouble():0.#} px, "
+            + $"row fill {e.GetProperty("rowBackground").GetString()}, "
             + $"preview cut {e.GetProperty("previewCut").GetBoolean()}, preview: {e.GetProperty("previewText").GetString()}");
 
         wholly.Should().BeGreaterThanOrEqualTo(atLeast, "the first screen holds that many collapsed documents");
         e.GetProperty("documentScrolls").GetBoolean().Should().BeFalse("the document does not scroll: the result's region does");
         e.GetProperty("jsonRows").GetInt32().Should().Be(1, "a document starts collapsed: one JSON row");
         previewHeight.Should().BePositive("the first row has a preview");
+
+        // Nothing is focused: the row that holds the roving tabindex is not drawn as selected (its fill is the cell's, its bar is not drawn).
+        e.GetProperty("documentWithFocus").GetBoolean().Should().BeFalse("no tree has focus");
+        e.GetProperty("rowHasFocusClass").GetBoolean().Should().BeTrue("the first row still holds the roving tabindex, which is what used to paint it");
+        string rowFill = e.GetProperty("rowBackground").GetString()!;
+        (rowFill == "rgba(0, 0, 0, 0)" || rowFill == e.GetProperty("cellBackground").GetString()).Should().BeTrue($"the row has no focused fill: {rowFill} against the cell's {e.GetProperty("cellBackground").GetString()}");
+        e.GetProperty("rowBar").GetString().Should().BeOneOf("rgba(0, 0, 0, 0)", "transparent");
         rowHeight.Should().BeLessThanOrEqualTo(e.GetProperty("lineHeight").GetDouble() + 1, "the preview is one line: the JSON row is one line high");
         previewHeight.Should().BeLessThanOrEqualTo(rowHeight, "the preview is one line");
         e.GetProperty("countInside").GetBoolean().Should().BeTrue("the count stands inside the row, after the preview");
@@ -1464,10 +1477,10 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await AssertCollapsedRowsAsync(studio, "linq", "postgres/query?mode=linq&type=customer", "#ms-query-linq-where", "table.ms-query-linq-rows tbody tr", LinqFirstScreen));
     }
 
-    /// <summary>Measured 10 of each at 1440x900 (before UX3-JSON-PREVIEW: 3 whole or in part).</summary>
-    private const int WhereFirstScreen = 9;
+    /// <summary>Measured 12 of each at 1440x900 (UX3-QUERY-ROWS; 10 before its boxes were two rows tall, 3 whole or in part before UX3-JSON-PREVIEW).</summary>
+    private const int WhereFirstScreen = 11;
 
-    private const int LinqFirstScreen = 9;
+    private const int LinqFirstScreen = 11;
 
     /// <summary>
     /// UX3-QUERY-ROWS: a click on a collapsed row's preview opens it, and a drag over the preview that selects text does not. The events of one circuit run
@@ -1507,6 +1520,68 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             (await row.Locator("[role=treeitem]").CountAsync()).Should().BeGreaterThan(1);
 
             studio.AssertClean("opening a collapsed row by a click");
+        });
+    }
+
+    /// <summary>
+    /// UX3-QUERY-ROWS: the result's tab strip stays inside the content box at every narrow width, in LINQ mode (where it was cut on the left, under
+    /// the rail), the where mode and the SQL console.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_result_tab_strip_stays_inside_the_content_box_at_narrow_widths_in_every_mode()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-tab-strip-narrow", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            (string Name, string Url, string Input)[] modes =
+            [
+                ("where", "postgres/query?mode=marten&type=customer", "#ms-query-where"),
+                ("linq", "postgres/query?mode=linq&type=customer", "#ms-query-linq-where"),
+                ("console", "postgres/query?mode=sql&sql=" + Uri.EscapeDataString(Statement), "#ms-query-sql"),
+            ];
+
+            foreach ((string name, string url, string input) in modes)
+            {
+                await page.SetViewportSizeAsync(1440, 900);
+                await studio.GoAsync(fixture.Root.StudioUrl(url));
+                await page.Locator(input).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+                await page.Locator(".ms-query-run").First.ClickAsync();
+                await page.Locator(".ms-workbench-tools .ms-query-tabs").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+                foreach (int width in NarrowWidths)
+                {
+                    await page.SetViewportSizeAsync(width, 900);
+                    await page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
+
+                    JsonElement e = await page.EvaluateAsync<JsonElement>(
+                        """
+                        () => {
+                            const content = document.querySelector('.ms-content');
+                            const column = content.getBoundingClientRect();
+                            const style = getComputedStyle(content);
+                            const boxLeft = column.left + content.clientLeft + parseFloat(style.paddingLeft);
+                            const boxRight = column.left + content.clientLeft + content.clientWidth - parseFloat(style.paddingRight);
+                            const strip = document.querySelector('.ms-workbench-tools .ms-query-tabs').getBoundingClientRect();
+                            const tabs = [...document.querySelectorAll('.ms-workbench-tools .ms-query-tab')].map(t => t.getBoundingClientRect());
+                            return {
+                                boxLeft, boxRight, left: strip.left, right: strip.right,
+                                tabLeft: Math.min(...tabs.map(t => t.left)), tabRight: Math.max(...tabs.map(t => t.right)),
+                            };
+                        }
+                        """);
+                    double boxLeft = e.GetProperty("boxLeft").GetDouble(), boxRight = e.GetProperty("boxRight").GetDouble();
+                    double left = e.GetProperty("left").GetDouble(), right = e.GetProperty("right").GetDouble();
+                    double tabLeft = e.GetProperty("tabLeft").GetDouble(), tabRight = e.GetProperty("tabRight").GetDouble();
+                    Record($"{name} tab strip at {width} px: strip [{left:0.#},{right:0.#}], tabs [{tabLeft:0.#},{tabRight:0.#}], content box [{boxLeft:0.#},{boxRight:0.#}]");
+
+                    left.Should().BeGreaterThanOrEqualTo(boxLeft - 0.5, $"{name}: the tab strip starts inside the content box at {width} px");
+                    right.Should().BeLessThanOrEqualTo(boxRight + 0.5, $"{name}: the tab strip ends inside the content box at {width} px");
+                    tabLeft.Should().BeGreaterThanOrEqualTo(boxLeft - 0.5, $"{name}: every tab starts inside the content box at {width} px");
+                    tabRight.Should().BeLessThanOrEqualTo(boxRight + 0.5, $"{name}: every tab ends inside the content box at {width} px");
+                }
+            }
+
+            studio.AssertClean("the result's tab strip at narrow widths");
         });
     }
 }

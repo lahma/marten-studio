@@ -18919,3 +18919,20 @@ dialog.ms-modal::backdrop {
 .ms-json-root-gap {
     margin-right: var(--ms-space-xs);
 }
+
+/* A box whose own text was refused is drawn with the danger border while the refusal is on screen (aria-invalid says the same to a screen reader). The
+   editor's border is on its wrapper; the Order by input is a field. */
+.ms-query-editor-refused {
+    border-color: var(--ms-color-danger);
+}
+
+.ms-input-refused,
+.ms-input-refused:focus {
+    border-color: var(--ms-color-danger);
+}
+
+/* The result's tab strip wraps in the bar's tools zone: unwrapped it was wider than a narrow column (325 px in 286) and, flush right, started under the rail. */
+.ms-workbench-tools .ms-query-tabs {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}

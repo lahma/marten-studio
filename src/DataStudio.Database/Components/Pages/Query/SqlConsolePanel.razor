@@ -67,6 +67,7 @@
                              OnInput="OnTextInput"
                              Running="running"
                              ErrorMessage="@Current.Error"
+                             Refused="Current.ErrorIsStatement"
                              ErrorPosition="Current.ErrorPosition"
                              OnRun="RunAsync"
                              OnExplain="@ExplainCallback"
@@ -356,6 +357,7 @@
     {
         Current.Error = null;
         Current.ErrorPosition = -1;
+        Current.ErrorIsStatement = false;
         return Task.CompletedTask;
     }
 
@@ -416,6 +418,7 @@
 
         session.Error = null;
         session.ErrorPosition = -1;
+        session.ErrorIsStatement = false;
         session.Status = null;
 
         await OnChanged.InvokeAsync();
@@ -437,10 +440,12 @@
             {
                 session.Error = rejection.Message;
                 session.ErrorPosition = rejection.Position;
+                session.ErrorIsStatement = true;
             }
             else if (result.Error is { } error)
             {
                 session.Error = Describe(error);
+                session.ErrorIsStatement = true;
 
                 // The caret convention is zero-based, in the statement as typed; the engine knows how its own position counts, and what an
                 // Explain button put in front of the statement.

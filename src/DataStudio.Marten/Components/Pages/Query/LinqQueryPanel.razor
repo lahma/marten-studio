@@ -130,7 +130,8 @@
                         <label class="ms-form-label" for="ms-query-linq-orderby">Order by</label>
                         <input @ref="orderByInput"
                                id="ms-query-linq-orderby"
-                               class="ms-input ms-input-mono ms-query-linq-orderby"
+                               class="@(orderError is { Length: > 0 } ? "ms-input ms-input-mono ms-query-linq-orderby ms-input-refused" : "ms-input ms-input-mono ms-query-linq-orderby")"
+                               aria-invalid="@(orderError is { Length: > 0 } ? "true" : null)"
                                type="text"
                                spellcheck="false"
                                autocomplete="off"
@@ -149,13 +150,14 @@
                              EditorId="ms-query-linq-where"
                              Label="LINQ predicate"
                              Placeholder="@(eventsTarget ? EventsWherePlaceholder : WherePlaceholder)"
-                             Rows="6"
+                             Rows="2"
                              Value="@where"
                              ValueChanged="OnWhereChangedAsync"
                              OnInput="OnWhereInputAsync"
                              Running="running"
                              Disabled="@(!eventsTarget && status.Types.Count == 0)"
                              ErrorMessage="@whereError"
+                             Refused="@(whereError is { Length: > 0 })"
                              ErrorPosition="whereErrorPosition"
                              OnRun="RunAsync"
                              OnCancel="CancelAsync"
@@ -453,6 +455,7 @@
                                                             <JsonView Json="@json"
                                                                       Label="Document"
                                                                       AutoExpandDepth="0"
+                                                                      PeekOmit="@LeaveOutId(row.Id)"
                                                                       ShowSearch="false"
                                                                       ShowToolbar="false"
                                                                       DownloadFileName="document.json"
@@ -566,6 +569,13 @@
     private ElementReference orderByInput;
     private DotNetObjectReference<LinqQueryPanel>? orderByReference;
     private LinqModeStatus? orderByRegisteredFor;
+
+    /// <summary>
+    /// The document's own preview leaves out the member whose text is the row's id, which the ID column says (the id member is not always called
+    /// <c>Id</c>, so it is the value that is compared). The open tree still shows it.
+    /// </summary>
+    private static Func<string, string, bool> LeaveOutId(string id) =>
+        string.IsNullOrEmpty(id) ? static (_, _) => false : (_, text) => string.Equals(text, id, StringComparison.Ordinal);
 
     private string? whereError;
     private int whereErrorPosition = -1;
@@ -1268,10 +1278,10 @@
         (scan.Index is { } index ? " using " + index : string.Empty);
 
     private static string Range(LinqQueryResult current) =>
-        current.Rows.Count == 0
+        current.RowCount == 0
             ? "No rows"
             : "Rows " + (current.Offset + 1).ToString("N0", CultureInfo.InvariantCulture) + "–" +
-              (current.Offset + current.Rows.Count).ToString("N0", CultureInfo.InvariantCulture) +
+              (current.Offset + current.RowCount).ToString("N0", CultureInfo.InvariantCulture) +
               (current.HasMore ? ", more follow" : string.Empty);
 
     /// <summary>The chips beside the row count: which tenant, and what happened to soft-deleted rows. Each text is unique.</summary>

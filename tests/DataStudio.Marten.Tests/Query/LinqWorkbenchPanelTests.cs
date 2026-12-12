@@ -92,7 +92,7 @@ public class LinqWorkbenchPanelTests
 
         var editor = bench.QuerySelector(":scope > .ms-workbench-input")!;
         editor.QuerySelector(".ms-query-toolbar #ms-query-linq-type").Should().NotBeNull();
-        editor.QuerySelector("textarea#ms-query-linq-where")!.GetAttribute("rows").Should().Be("6");
+        editor.QuerySelector("textarea#ms-query-linq-where")!.GetAttribute("rows").Should().Be("2");
         editor.QuerySelector(".ms-query-toolbar #ms-query-linq-orderby").Should().NotBeNull("the ordering stands on the filter row, beside the selects");
         editor.QuerySelector(".ms-query-linq-order").Should().BeNull("the box is no longer a block of its own under the editor");
         editor.QuerySelector("details.ms-query-linq-reference").Should().NotBeNull();

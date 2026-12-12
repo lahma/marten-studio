@@ -59,8 +59,11 @@ public partial class StylesheetTests
         string section = Ux3QueryRowsSection();
         string earlier = BeforeUx3QueryRows();
 
-        var classes = Regex.Matches(section, @"\.(?<name>ms-[A-Za-z0-9_-]+)", RegexOptions.None, TimeSpan.FromSeconds(5))
-            .Select(static m => m.Groups["name"].Value)
+        // A class on its own is a declaration of it, which must be new; one used in a selector scoped by a combinator (".ms-workbench-tools .ms-query-tabs")
+        // is a rule for that place, as an appended section is for.
+        var classes = AllSelectors(section)
+            .Where(static selector => selector.Length > 0 && !Regex.IsMatch(selector, @"[\s>+~]", RegexOptions.None, TimeSpan.FromSeconds(5)))
+            .SelectMany(static selector => Regex.Matches(selector, @"\.(?<name>ms-[A-Za-z0-9_-]+)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["name"].Value))
             .Distinct()
             .ToList();
         classes.Should().NotBeEmpty();
@@ -94,4 +97,15 @@ public partial class StylesheetTests
         Declaration(".ms-json-summary-click", "cursor", Ux3QueryRowsSection()).Should().Be("pointer");
         Declaration(".ms-json-root-gap", "margin-right", Ux3QueryRowsSection()).Should().Be("var(--ms-space-xs)");
     }
+
+    [Fact]
+    public void A_refused_box_is_drawn_with_the_danger_token_and_the_result_tab_strip_wraps()
+    {
+        string section = Ux3QueryRowsSection();
+
+        Declaration(".ms-query-editor-refused", "border-color", section).Should().Be("var(--ms-color-danger)");
+        Declaration(".ms-input-refused", "border-color", section).Should().Be("var(--ms-color-danger)");
+        Declaration(".ms-workbench-tools .ms-query-tabs", "flex-wrap", section).Should().Be("wrap");
+    }
 }
+
