@@ -365,4 +365,192 @@ public class KafkaRelatedWorkbenchTests
         page.Find(".ms-k-keys").TextContent.Should().Contain(KafkaText.RelatedNoKeys);
         page.FindAll(".ms-workbench, .ms-k-scope, .ms-k-search-actions").Should().BeEmpty("there is nothing to run");
     }
+
+    private static IElement Box(IRenderedComponent<KafkaRelatedPage> page, string topic) =>
+        page.FindAll("label.ms-k-topic-option").Single(x => x.QuerySelector("span")!.TextContent == topic).QuerySelector("input")!;
+
+    private static string[] Lanes(IRenderedComponent<KafkaRelatedPage> page) =>
+        [.. page.FindAll(".ms-k-lane-head strong").Select(static x => x.TextContent.Trim()).Order(StringComparer.Ordinal)];
+
+    private static Action<KafkaEngineOptions> DeclareThree => o =>
+    {
+        Declare(o);
+        o.Topic("orders.audit", _ => { });
+    };
+
+    private static void SeedThree(KafkaSearchRig rig)
+    {
+        Seed(rig);
+        rig.Topic("orders.audit");
+    }
+
+    private static string? MoreTopicsLine(IRenderedComponent<KafkaRelatedPage> page) =>
+        page.FindAll(".ms-k-note").FirstOrDefault(static x => x.TextContent.Contains("not searched; choose the topics to search.", StringComparison.Ordinal))?.TextContent;
+
+    [Fact]
+    public async Task After_a_run_a_topic_the_visitor_ticks_is_not_a_lane_and_is_never_said_to_have_been_read()
+    {
+        await using KafkaSearchRig rig = new(engine: DeclareThree);
+        SeedThree(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0&topics=orders.in,orders.out" + Window);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+
+        await Box(page, "orders.audit").ChangeAsync(new ChangeEventArgs { Value = true });
+
+        page.WaitForAssertion(() => Box(page, "orders.audit").HasAttribute("checked").Should().BeTrue());
+        Lanes(page).Should().Equal("orders.in", "orders.out");
+        Zone(page, "result").TextContent.Should().NotContain("orders.audit", "the result zone is the run on screen's: a topic it never read has no lane, and no state");
+        page.Find(".ms-k-strip-summary").TextContent.Should().Be("2 records on 2 topics from 12:00:10 to 12:00:20 UTC", "the strip is the run's too");
+        Zone(page, "status").TextContent.Should().Contain("Read every offset in the window");
+    }
+
+    [Fact]
+    public async Task After_a_run_a_topic_the_visitor_unticks_keeps_its_lane_and_its_rows()
+    {
+        await using KafkaSearchRig rig = new(engine: Declare);
+        Seed(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-related-matches tbody tr.ms-table-row").Should().HaveCount(2));
+
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
+
+        page.WaitForAssertion(() => Box(page, "orders.out").HasAttribute("checked").Should().BeFalse());
+        Lanes(page).Should().Equal("orders.in", "orders.out");
+        page.FindAll("table.ms-k-related-matches tbody tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[1].TextContent.Trim()).Should().Equal("orders.in", "orders.out");
+        page.Find(".ms-k-lane:has(a[href*='orders.out']) .ms-k-lane-state").TextContent.Should().Be("read");
+        Zone(page, "status").TextContent.Should().Contain("Read every offset in the window");
+    }
+
+    [Fact]
+    public async Task Continue_after_unticking_a_topic_continues_the_run_on_screen_and_not_the_new_selection()
+    {
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            Declare(o);
+            o.Limits.MaxMatches = 1;
+        });
+        Seed(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().ContainSingle());
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
+        page.WaitForAssertion(() => Box(page, "orders.out").HasAttribute("checked").Should().BeFalse());
+
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
+
+        page.WaitForAssertion(() => rig.Ring.Count(static x => x.Action == "SearchRecords").Should().BeGreaterThanOrEqualTo(2));
+        rig.Ring.Where(static x => x.Action == "SearchRecords").Should().OnlyContain(
+            static x => x.Message!.Contains("orders.in, orders.out: ", StringComparison.Ordinal),
+            "the audit text names the topics of the request the service received: the run on screen's, both times");
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Continued after"));
+        Lanes(page).Should().Equal("orders.in", "orders.out");
+    }
+
+    [Fact]
+    public async Task With_more_than_twenty_readable_topics_the_left_out_line_is_visible_before_during_and_after_a_run_and_outside_every_disclosure()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        bool armed = false;
+        await using KafkaSearchRig rig = new(
+            engine: o =>
+            {
+                for (int i = 0; i < 21; i++)
+                {
+                    o.Topic("t" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), _ => { });
+                }
+            },
+            wrap: wire => new ScriptedWire(wire, options => armed && Interlocked.Increment(ref opened) > 1 ? reader : wire.OpenReader(options)));
+
+        for (int i = 0; i < 21; i++)
+        {
+            rig.Topic("t" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        rig.Produce("t00", 0, 10, "k", "v", ("correlation-id", "c-1"));
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=t00&partition=0&offset=0" + Window);
+        page.WaitForAssertion(() => MoreTopicsLine(page).Should().Be("1 more declared topic was not searched; choose the topics to search."));
+
+        void Visible()
+        {
+            IElement line = page.FindAll(".ms-k-note").Single(static x => x.TextContent.Contains("not searched; choose the topics", StringComparison.Ordinal));
+            line.Closest("details").Should().BeNull("a topic left out without being asked is said where it is read, never inside a disclosure");
+            line.Closest(".ms-workbench-input").Should().NotBeNull();
+        }
+
+        Visible();
+        armed = true;
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            Visible();
+        }
+        finally
+        {
+            reader.Unblock();
+            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        Visible();
+        Regex.Count(page.Markup, "not searched; choose the topics", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "said once, not again in the disclosure");
+    }
+
+    [Fact]
+    public async Task A_link_that_names_two_of_five_topics_says_three_were_left_out_and_unticking_never_raises_the_count()
+    {
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                o.Topic("t" + i, _ => { });
+            }
+        });
+
+        for (int i = 0; i < 5; i++)
+        {
+            rig.Topic("t" + i);
+        }
+
+        rig.Produce("t0", 0, 10, "k", "v", ("correlation-id", "c-1"));
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=t0&partition=0&offset=0&topics=t0,t1" + Window);
+        page.WaitForAssertion(() => MoreTopicsLine(page).Should().Be("3 more declared topics were not searched; choose the topics to search."));
+
+        await Box(page, "t1").ChangeAsync(new ChangeEventArgs { Value = false });
+        page.WaitForAssertion(() => Box(page, "t1").HasAttribute("checked").Should().BeFalse());
+        MoreTopicsLine(page).Should().Be("3 more declared topics were not searched; choose the topics to search.", "a topic the visitor unticks is their own choice and is not counted");
+
+        await Box(page, "t2").ChangeAsync(new ChangeEventArgs { Value = true });
+        page.WaitForAssertion(() => MoreTopicsLine(page).Should().Be("2 more declared topics were not searched; choose the topics to search.", "one they tick is no longer left out"));
+
+        await Box(page, "t3").ChangeAsync(new ChangeEventArgs { Value = true });
+        await Box(page, "t4").ChangeAsync(new ChangeEventArgs { Value = true });
+        page.WaitForAssertion(() => MoreTopicsLine(page).Should().BeNull("nothing is left out any more"));
+    }
+
+    [Fact]
+    public async Task The_not_found_lines_come_first_in_the_strip_before_the_plans_notes()
+    {
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            Declare(o);
+            o.Topic("orders.gone", _ => { });
+            o.Limits.ConfirmAboveRecords = 1;
+        });
+        Seed(rig, compacted: true);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+
+        IElement strip = Zone(page, "input").QuerySelector(".ms-k-plan-notes")!;
+        strip.Children.Select(static x => x.TagName + (x.ClassList.Contains("ms-k-not-found") ? ".ms-k-not-found" : string.Empty)).Should().Equal("H2", "UL.ms-k-not-found", "UL");
+        strip.Children[2].TextContent.Should().Contain("Compacted topic");
+    }
 }

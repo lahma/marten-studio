@@ -93,10 +93,6 @@
                                     <fieldset class="ms-k-topics" disabled="@busy">
                                         <legend>Topics</legend>
                                         <p class="ms-muted">@KafkaText.RelatedScope</p>
-                                        @if (hiddenTopics > 0)
-                                        {
-                                            <p class="ms-k-note" role="note">@KafkaText.RelatedMoreTopics(hiddenTopics)</p>
-                                        }
                                         <div class="ms-k-topic-list">
                                             @foreach (string name in readable)
                                             {
@@ -144,6 +140,13 @@
                             </div>
                         </details>
 
+                        @* What the page left out of the scope by itself (the readable declared topics past the default 20, or the ones a link does not name) is said where it is
+                           read while the scope is folded, and never inside a disclosure: no caveat can say it, the engine knows only the topics that were selected. *@
+                        @if (LeftOutCount > 0)
+                        {
+                            <p class="ms-k-note" role="note">@KafkaText.RelatedMoreTopics(LeftOutCount)</p>
+                        }
+
                         @* A scope field's own validation alert stands outside the fold: it is read while the scope is folded. *@
                         @if (windowProblem is not null)
                         {
@@ -156,15 +159,6 @@
                         {
                             <section class="ms-k-plan-notes" aria-label="Before you search" tabindex="0">
                                 <h2 class="ms-section-title">Before you search</h2>
-                                @if (planNotes.Count > 0)
-                                {
-                                    <ul>
-                                        @foreach (string note in planNotes)
-                                        {
-                                            <li>@note</li>
-                                        }
-                                    </ul>
-                                }
                                 @* One "Not found" line per topic that does not exist on the cluster (#77): the name in <code>, never in backticks, and the topic is not counted
                                    under "Topics searched". The same sentence is left out of the notes and caveats, which would repeat it. *@
                                 @if (missing.Count > 0)
@@ -173,6 +167,15 @@
                                         @foreach (string name in missing)
                                         {
                                             <li @key="name">Not found: topic <code>@name</code></li>
+                                        }
+                                    </ul>
+                                }
+                                @if (planNotes.Count > 0)
+                                {
+                                    <ul>
+                                        @foreach (string note in planNotes)
+                                        {
+                                            <li>@note</li>
                                         }
                                     </ul>
                                 }
@@ -286,7 +289,7 @@
                         </section>
                     }
 
-                    @if (lanes.Count > 0)
+                    @if (RunLanes.Count > 0)
                     {
                         <KafkaTimelineStrip Model="@Strip()" />
 
@@ -295,7 +298,7 @@
                             <ul class="ms-k-lanes">
                                 @foreach (KafkaTimelineLane lane in DrawnLanes())
                                 {
-                                    KafkaRelatedLane? prepared = lanes.FirstOrDefault(x => string.Equals(x.Topic.Value, lane.Topic, StringComparison.Ordinal));
+                                    KafkaRelatedLane? prepared = RunLanes.FirstOrDefault(x => string.Equals(x.Topic.Value, lane.Topic, StringComparison.Ordinal));
                                     <li class="ms-k-lane" @key="lane.Topic">
                                         <div class="ms-k-lane-head">
                                             <strong><a href="@TopicHref(lane.Topic)">@lane.Topic</a></strong>
@@ -432,7 +435,10 @@
     private DateTimeOffset? addressFrom;
     private DateTimeOffset? addressTo;
     private int presetMinutes;
-    private int hiddenTopics;
+
+    /// <summary>The readable declared topics the page itself left unselected when it loaded (past the default 20, or not named by the link): never one the visitor unticked.</summary>
+    private readonly HashSet<string> leftOut = new(StringComparer.Ordinal);
+
     private ElementReference scopeBox;
     private long? continuedAfter;
     private long? pendingContinuation;
@@ -458,6 +464,9 @@
 
     // The confirmation dialog counts: while it waits, nothing else may plan or continue and replace the plan it is about to start.
     private bool busy => planning || running || confirmOpen;
+
+    /// <summary>How many of the topics the page left out are still unselected: one the visitor ticks is no longer left out.</summary>
+    private int LeftOutCount => leftOut.Count(name => !selected.Contains(name, StringComparer.Ordinal));
 
     private bool CanSearch => !busy && selected.Count > 0 && windowProblem is null && lanes.Any(static x => x.IsScanned);
 
@@ -597,7 +606,8 @@
             // The default set is the first 20 of the readable declared topics; a set the address names is checked as a whole when it is planned.
             selected.Clear();
             selected.AddRange(addressTopics.Count > 0 ? addressTopics : readable.Take(KafkaText.MaxSearchTopics));
-            hiddenTopics = addressTopics.Count > 0 ? 0 : Math.Max(0, readable.Count - selected.Count);
+            leftOut.Clear();
+            leftOut.UnionWith(readable.Where(name => !selected.Contains(name, StringComparer.Ordinal)));
             allowance = await Search.AllowanceAsync(State.ActiveCluster);
 
             await RefreshLanesAsync();
@@ -763,7 +773,6 @@
             selected.Remove(name);
         }
 
-        hiddenTopics = Math.Max(0, readable.Count - selected.Count);
         planned = null;
 
         try
@@ -1236,11 +1245,17 @@
     // The timeline
     // ------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The lanes the result zone draws: the run on screen's own once there is one (its rows, its stop sentence and its caveats are about those topics, and a topic
+    /// the visitor ticks afterwards was never read), else the ones prepared for the selection.
+    /// </summary>
+    private IReadOnlyList<KafkaRelatedLane> RunLanes => shownRun?.Lanes ?? lanes;
+
     private IReadOnlyList<KafkaTimelineLane> DrawnLanes() =>
-        KafkaRelatedView.Lanes(lanes, matches, result, running, planned is not null, anchor?.Topic);
+        KafkaRelatedView.Lanes(RunLanes, matches, result, running, planned is not null || shownRun is not null, anchor?.Topic);
 
     private KafkaTimelineModel Strip() =>
-        KafkaRelatedView.Strip(DrawnLanes(), matches, planned?.Input.From ?? fromUtc, planned?.Input.To ?? toUtc, anchor, searched: planned is not null);
+        KafkaRelatedView.Strip(DrawnLanes(), matches, shownRun?.Input.From ?? planned?.Input.From ?? fromUtc, shownRun?.Input.To ?? planned?.Input.To ?? toUtc, anchor, searched: planned is not null || shownRun is not null);
 
     private bool IsAnchor(KafkaMatch match) =>
         anchor is not null && string.Equals(KafkaRelatedView.RowKey(anchor), KafkaRelatedView.RowKey(match), StringComparison.Ordinal);
