@@ -113,17 +113,31 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
-    public void The_caveats_strip_is_three_lines_tall_and_scrolls_inside_and_its_lines_flow()
+    public void The_caveats_list_is_capped_at_three_line_heights_and_scrolls_inside_so_no_line_is_cut_and_its_lines_flow()
     {
         string section = Section();
-        string strip = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats") && m.Groups[2].Value.Contains("max-height", StringComparison.Ordinal)).Groups[2].Value;
 
-        strip.Should().Contain("max-height: 4.5rem").And.Contain("overflow-y: auto");
+        Declarations(".ms-k-workbench .ms-k-caveats ul").Should().Contain("max-height: 3lh", "the LIST is three whole lines tall, not the box at a rem value that includes its padding").And.Contain("overflow-y: auto");
+        Declarations(".ms-k-workbench .ms-k-caveats").Should().NotContain("max-height", "the box has no height of its own: its padding is outside the scrolling list");
         Declarations(".ms-k-workbench .ms-k-plan-notes").Should().Contain("max-height: 9rem", "what a plan says before a run keeps its own height");
 
-        string list = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats ul")).Groups[2].Value;
+        string list = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats ul") && m.Groups[2].Value.Contains("display", StringComparison.Ordinal)).Groups[2].Value;
 
         list.Should().Contain("display: flex").And.Contain("flex-flow: row wrap");
+    }
+
+    [Fact]
+    public void The_caveats_strip_has_two_tones_the_warning_one_and_a_quiet_panel_for_general_notes()
+    {
+        Declarations(".ms-k-workbench .ms-k-caveats").Should().Contain("overflow: visible");
+
+        string quiet = Declarations(".ms-k-workbench .ms-k-caveats.ms-k-caveats-quiet");
+        quiet.Should().Contain("border-color: var(--ms-color-border)").And.Contain("background: var(--ms-color-surface)");
+        quiet.Should().NotContain("warning", "a quiet panel has none of the warning colours");
+        Declarations(".ms-k-workbench .ms-k-caveats.ms-k-caveats-quiet h2").Should().Contain("font-weight: var(--ms-font-weight-normal)");
+
+        string warning = Block().Matches(Section()).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats") && m.Groups[2].Value.Contains("border", StringComparison.Ordinal)).Groups[2].Value;
+        warning.Should().Contain("border: 1px solid var(--ms-color-warning)").And.Contain("background: var(--ms-color-warning-bg)");
     }
 
     private static string Declarations(string selector) =>

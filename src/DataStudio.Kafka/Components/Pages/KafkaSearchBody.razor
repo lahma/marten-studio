@@ -293,7 +293,8 @@
                 }
 
                 @* Always visible, directly above the matches (D38): a negative is said only of what was read. *@
-                <KafkaCaveatsStrip Caveats="@RunCaveats()" />
+                @{ KafkaCaveatList runCaveats = RunCaveats(); }
+                <KafkaCaveatsStrip Caveats="@runCaveats.Sentences" Warnings="@runCaveats.Warnings" />
 
                 @if (matches.Count > 0)
                 {
@@ -1241,7 +1242,7 @@
     }
 
     /// <summary>The caveats of the run on screen, none while there is no run on screen.</summary>
-    private IReadOnlyList<string> RunCaveats() => result is not null && shownRun is not null ? KafkaSearchText.Caveats(result) : [];
+    private KafkaCaveatList RunCaveats() => result is not null && shownRun is not null ? KafkaSearchText.CaveatsOf(result) : KafkaCaveatList.Empty;
 
     // ------------------------------------------------------------------------------------------------
     // The results

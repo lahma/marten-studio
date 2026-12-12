@@ -18386,14 +18386,19 @@ dialog.ms-modal::backdrop {
     overflow-y: auto;
 }
 
-/* What a plan says before a run may take about six lines; what a result does not cover is three lines tall at most and scrolls inside (its heading counts the
-   sentences when there are more than three), so that the rows it stands over are never pushed a screen down. */
+/* What a plan says before a run may take about six lines; what a result does not cover shows three whole lines at most and scrolls inside (its heading counts the
+   sentences when there are more than three), so that the rows it stands over are never pushed a screen down. The LIST is capped at three line heights, not the box at a
+   rem value that includes its padding (UX3-KAFKA-ROWS 2/4): the fourth line is never drawn half at the box's bottom edge. */
 .ms-k-workbench .ms-k-plan-notes {
     max-height: 9rem;
 }
 
 .ms-k-workbench .ms-k-caveats {
-    max-height: 4.5rem;
+    overflow: visible;
+}
+
+.ms-k-workbench .ms-k-caveats ul {
+    max-height: 3lh;
     overflow-y: auto;
 }
 
@@ -18691,6 +18696,18 @@ dialog.ms-modal::backdrop {
 
 .ms-k-workbench .ms-k-matches .ms-k-cell-actions .ms-k-related-link {
     margin-left: var(--ms-space-xs);
+}
+
+/* Two weights (UX3-KAFKA-ROWS 2/4, D55: weight follows importance): the strip keeps the warning colours only when one of its sentences says that something inside what was asked
+   was not read or could not be judged; a strip of general notes only is the same box as a quiet panel, with the plain surface and border and a heading that is not bold. */
+.ms-k-workbench .ms-k-caveats.ms-k-caveats-quiet {
+    border-color: var(--ms-color-border);
+    background: var(--ms-color-surface);
+}
+
+.ms-k-workbench .ms-k-caveats.ms-k-caveats-quiet h2 {
+    font-weight: var(--ms-font-weight-normal);
+    color: var(--ms-color-text-secondary);
 }
 
 /* ===== UX3-LINQ: LINQ mode as a workbench (D55) ===== */
