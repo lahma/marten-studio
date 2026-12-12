@@ -19420,6 +19420,16 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
+/* A notice stands one line above the main content, on the page's own 16 px gap: its paragraph margin made it 32 px and pushed a compacted topic's table below 300 px. */
+.ms-k-detail-page > .ms-k-note {
+    margin-bottom: 0;
+}
+
+/* The host's description of a topic is the last item of the identity line: the paragraph's own margin would make the line taller. */
+.ms-page-identity .ms-k-topic-description {
+    margin: 0;
+}
+
 /* The link to a search around the record is a button in the header's row, as the permalink is in a search's detail: no underline. */
 .ms-k-detail-around {
     text-decoration: none;
