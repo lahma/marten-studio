@@ -78,13 +78,10 @@
         {
             @* Context that is not advice is detail on request: folded, and the browser remembers whether the visitor opened it. *@
             <Collapsible Title="Good to know" RememberKey="postgres/connection/notes">
-                <Summary>@(notes.Count == 1 ? "1 note" : notes.Count + " notes")</Summary>
-                <ChildContent>
-                    @foreach (ConnectionCard card in notes)
-                    {
-                        @CardView(card)
-                    }
-                </ChildContent>
+                @foreach (ConnectionCard card in notes)
+                {
+                    @CardView(card)
+                }
             </Collapsible>
         }
     </section>

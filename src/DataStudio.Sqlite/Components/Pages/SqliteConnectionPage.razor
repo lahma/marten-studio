@@ -374,8 +374,6 @@
         _ => description.Path,
     };
 
-    private static bool VersionIsOld(SqliteConnectionFacts facts) => SqliteLibrary.IsBelowCve20256965Fix(facts.SqliteVersion);
-
     private static bool IsWal(SqliteConnectionFacts facts) => string.Equals(facts.JournalMode, "wal", StringComparison.OrdinalIgnoreCase);
 
     private static string JournalWord(SqliteConnectionFacts facts) => IsWal(facts) ? "WAL" : "rollback journal";

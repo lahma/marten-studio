@@ -247,7 +247,8 @@
     }
 
     /// <summary>
-    /// Once the page is drawn, scrolls to the element the address's fragment names. It runs after the render the read causes, because
+    /// Once the page is drawn, reveals the element the address's fragment names: every <c>details</c> around it opens (a note card sits in the closed
+    /// "Good to know" fold) and the page scrolls to it, through the script the Health page's finding links use. It runs after the render the read causes, because
     /// a browser looks for the fragment when the document arrives, before the circuit has read anything, and finds nothing; and it
     /// runs once, so a poll that redraws the page does not scroll the visitor back. Only an id the address names goes to the script,
     /// which looks it up by id and does nothing else with it; an element that is not drawn (a filtered row) is left.
@@ -263,7 +264,7 @@
 
         try
         {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.scroll.intoView", lifetime.Token, id, "start");
+            await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", lifetime.Token, id);
         }
         catch (OperationCanceledException)
         {
