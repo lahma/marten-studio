@@ -517,15 +517,13 @@
 
     private RenderFragment RenderRecent() =>
         @<div class="ms-doc-collection">
-            @* The sentence under the title is the page's explanation: its About (D55), word for word. *@
-            <PageHeader Title="Recent" AboutKey="store/documents-recent">
-                <About>
-                    <p>
-                        The most recently written documents across every collection that keeps
-                        <code>@Settings.StoreText.LastModifiedColumn</code>.
-                    </p>
-                </About>
-            </PageHeader>
+            <PageHeader Title="Recent" />
+
+            @* A collection that keeps no last-modified column is absent from this list, so the sentence says what the list covers: a scope, which D55 keeps visible. *@
+            <p class="ms-muted ms-doc-recent-scope">
+                The most recently written documents across every collection that keeps
+                <code>@Settings.StoreText.LastModifiedColumn</code>.
+            </p>
 
             @if (loading)
             {

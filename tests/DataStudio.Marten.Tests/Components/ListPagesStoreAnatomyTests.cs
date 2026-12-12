@@ -220,7 +220,7 @@ public class ListPagesStoreAnatomyTests
     }
 
     [Fact]
-    public void Recent_keeps_its_sentence_in_an_about_word_for_word_and_marks_its_table()
+    public void Recent_keeps_the_sentence_that_says_what_it_covers_visible_word_for_word_and_marks_its_table()
     {
         using DocumentsComponentContext context = new();
         context.Data.Rail = FakeDocuments.Rail();
@@ -230,9 +230,13 @@ public class ListPagesStoreAnatomyTests
             context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>(parameters => parameters.Add(x => x.Alias, CollectionAliases.Recent));
 
         page.Find(".ms-doc-collection > .ms-page-header h1.ms-page-title").TextContent.Should().Be("Recent");
-        page.Find(".ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:store/documents-recent");
-        page.Find(".ms-about").TextContent.Should().Contain("The most recently written documents across every collection that keeps");
-        page.FindAll(".ms-page-header .ms-doc-subtitle").Should().BeEmpty("the sentence is the About's now");
+        page.FindAll(".ms-about-toggle, .ms-about").Should().BeEmpty("the one sentence of this view says what it covers, so there is nothing left to put in an About");
+
+        IElement scope = page.Find(".ms-doc-collection > p.ms-doc-recent-scope");
+        scope.TextContent.Split(Array.Empty<char>(), StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+            "The most recently written documents across every collection that keeps mt_last_modified.".Split(' '),
+            "the sentence is word for word what it was");
+        NotFolded(scope, "the scope sentence");
 
         MainContentHolds(page, "table.ms-doc-table");
     }
