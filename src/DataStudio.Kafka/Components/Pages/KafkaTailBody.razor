@@ -185,22 +185,13 @@
                             }
                         }
                     </span>
-                    @* The topics or the text above are no longer what these rows were read with: one short note beside the status element, outside it and outside the result zone, where a
-                       line would move every row for a keystroke. Its place is always reserved: hidden and not exposed to assistive technology while the form is what the rows were read with. *@
-                    @if (HasPendingChange)
-                    {
-                        <span class="ms-chip ms-k-pending" role="note">@KafkaTailText.PendingChange</span>
-                    }
-                    else
-                    {
-                        <span class="ms-chip ms-k-pending ms-k-pending-idle" aria-hidden="true">@KafkaTailText.PendingChange</span>
-                    }
                     @if (session is not null && running)
                     {
                         <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
                     }
                 </div>
-                <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
+                @* The note that says the form differs from the rows on screen shares one cell with the allowance line, outside the one-line row: a paused sentence cannot gain a line on a keystroke. *@
+                <KafkaStatusAside Pending="@HasPendingChange" Note="@KafkaTailText.PendingChange" Allowance="@KafkaSearchText.AllowanceLine(allowance)" />
             </Status>
             <Tools>
                 @if (session is { } exporting && !running && !starting && exporting.Ring.Count > 0)

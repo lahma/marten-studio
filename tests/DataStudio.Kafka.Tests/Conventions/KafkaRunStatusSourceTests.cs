@@ -76,7 +76,7 @@ public partial class KafkaRunStatusSourceTests
         string after = inner[(row.Length + "</div>".Length)..].TrimStart();
 
         row.Should().NotContain("ms-k-allowance", "the allowance is not in the one-line row");
-        after.Should().StartWith("<span class=\"ms-muted ms-k-allowance\">", "it stands beside the row, in the zone that wraps");
+        after.Should().StartWith("<KafkaStatusAside ", "the allowance line and the pending note share one cell beside the row, in the zone that wraps");
 
         inner.Should().StartWith("<span class=\"@(StatusQuiet ?", "which holds the status element first");
         Tag(inner, 0).Should().Contain("id=\"ms-run-status\" role=\"status\"").And.NotContain("@key", "a key would let Blazor replace the element");

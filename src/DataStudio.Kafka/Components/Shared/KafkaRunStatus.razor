@@ -21,17 +21,6 @@
         }
     }
 </span>
-@* The note's place is always reserved, so that the keystroke that makes it appear moves nothing and cuts nothing: while the form says what the result on screen was read with it
-   is drawn hidden and not exposed to assistive technology (no role); when the form differs it is visible with role="note". Beside the status element, never inside it (it is not
-   announced: it comes and goes with the visitor's own typing) and never in the result zone, where its line would move every row. *@
-@if (PendingShown)
-{
-    <span class="ms-chip ms-k-pending" role="note">@PendingNote</span>
-}
-else
-{
-    <span class="ms-chip ms-k-pending ms-k-pending-idle" aria-hidden="true">@PendingNote</span>
-}
 @if (Running && Live is { } live)
 {
     @* While a search runs: the numbers the tiles had, in the same order, on one line. *@
@@ -80,11 +69,11 @@ else if (Finished is { } result && Limit is { } limits)
             </span>
         }
     }
-    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(Left)</span>
+    <KafkaStatusAside Pending="@PendingShown" Note="@PendingNote" Allowance="@KafkaSearchText.AllowanceLine(Left)" />
 }
 else
 {
-    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(Left)</span>
+    <KafkaStatusAside Pending="@PendingShown" Note="@PendingNote" Allowance="@KafkaSearchText.AllowanceLine(Left)" />
     @if (Estimate is not null)
     {
         <span class="ms-k-estimate">@Estimate</span>
@@ -128,11 +117,11 @@ else
     [Parameter]
     public object? Allowance { get; set; }
 
-    /// <summary>The note that says the form differs from what the result on screen was read with, drawn after the status element and before the allowance; its place is reserved whether it shows or not.</summary>
+    /// <summary>The note that says the form differs from what the result on screen was read with: it shares one cell with the allowance line (<c>KafkaStatusAside</c>), so it reserves nothing of its own.</summary>
     [Parameter]
     public string? PendingNote { get; set; }
 
-    /// <summary>Whether the form differs from what the result on screen was read with: the note is visible and has its role then, and is hidden otherwise.</summary>
+    /// <summary>Whether the form differs from what the result on screen was read with: the note is visible and has its role then, and the allowance line is hidden; otherwise the other way round.</summary>
     [Parameter]
     public bool PendingShown { get; set; }
 

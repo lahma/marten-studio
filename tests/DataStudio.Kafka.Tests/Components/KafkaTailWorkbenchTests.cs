@@ -356,9 +356,9 @@ public class KafkaTailWorkbenchTests
     {
         IElement zone = Zone(page, "status");
 
-        zone.Children.Select(static x => x.ClassList.Contains("ms-k-tail-bar") ? "row" : x.ClassList.Contains("ms-k-allowance") ? "allowance" : x.TagName).Should().Equal(["row", "allowance"], "the zone holds the row and then the allowance line");
-        Bar(page).QuerySelector(".ms-k-allowance").Should().BeNull("the allowance is not in the one-line row");
-        zone.QuerySelector(":scope > .ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left");
+        zone.Children.Select(static x => x.ClassList.Contains("ms-k-tail-bar") ? "row" : x.ClassList.Contains("ms-k-aside") ? "aside" : x.TagName).Should().Equal(["row", "aside"], "the zone holds the row and then the cell of the allowance line and the pending note");
+        Bar(page).QuerySelector(".ms-k-allowance, .ms-k-pending").Should().BeNull("neither the allowance nor the note is in the one-line row");
+        zone.QuerySelector(":scope > .ms-k-aside > .ms-k-allowance:not(.ms-k-allowance-idle)")!.TextContent.Should().StartWith("Hourly allowance left");
     }
 
     private static IElement RunStatus(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
@@ -441,7 +441,11 @@ public class KafkaTailWorkbenchTests
         IElement place = NotePlace(page)!;
         place.GetAttribute("aria-hidden").Should().Be("true", "the reserved place is not exposed to assistive technology");
         place.HasAttribute("role").Should().BeFalse();
-        place.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it holds its place right after the status element");
+        IElement cell = place.ParentElement!;
+        cell.ClassList.Should().Contain("ms-k-aside", "the note shares one cell with the allowance line, so it reserves nothing of its own");
+        place.NextElementSibling!.ClassList.Should().Contain("ms-k-allowance").And.NotContain("ms-k-allowance-idle", "the allowance shows while the form is what the result was read with");
+        place.NextElementSibling.HasAttribute("aria-hidden").Should().BeFalse();
+        cell.PreviousElementSibling!.ClassList.Should().Contain("ms-k-tail-bar", "the cell stands beside the one-line row, outside it: a paused sentence cannot gain a line on a keystroke");
 
         await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = true });
         IElement line = Pending(page)!;
@@ -450,7 +454,12 @@ public class KafkaTailWorkbenchTests
         line.GetAttribute("role").Should().Be("note");
         line.Closest("[role=status]").Should().BeNull("the note is not in the status element, so it is not announced as a status");
         line.Closest("[aria-live]").Should().BeNull("it appears and goes with the visitor's own typing and is not a live region");
-        line.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it stands right after the status element, before the live line and the allowance");
+        IElement shownCell = line.ParentElement!;
+        shownCell.ClassList.Should().Contain("ms-k-aside");
+        line.NextElementSibling!.ClassList.Should().Contain("ms-k-allowance").And.Contain("ms-k-allowance-idle", "while the note shows the allowance is hidden, in the same cell");
+        line.NextElementSibling.GetAttribute("aria-hidden").Should().Be("true", "and not exposed to assistive technology");
+        shownCell.PreviousElementSibling!.ClassList.Should().Contain("ms-k-tail-bar", "the cell stands beside the one-line row, outside it");
+        line.Closest("[role=status]").Should().BeNull();
         Zone(page, "result").QuerySelector(".ms-k-pending").Should().BeNull("nothing of it is in the result zone, where it would move every row");
 
         await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = false });

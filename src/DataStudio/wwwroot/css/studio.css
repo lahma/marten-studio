@@ -18507,17 +18507,32 @@ dialog.ms-modal::backdrop {
 }
 
 /* The note that says the result on screen is of the earlier search or tail (UX3-KAFKA-ROWS 3/4): a quiet chip in the bar's status zone, in the info tone (the warning colours are
-   for something that was not read), and never in the result zone: a line there moved every row for a keystroke. Its place in the bar is always reserved: while the form is what
-   the result was read with the chip is drawn hidden, so that the keystroke that shows it moves nothing and cuts nothing. */
+   for something that was not read), and never in the result zone: a line there moved every row for a keystroke. It shares ONE grid cell with the allowance line: both stand in the
+   cell's one area, so the cell is as wide as the wider of the two, and which of them shows is a matter of visibility, so that the keystroke that shows the note moves nothing and
+   cuts nothing, and the bar reserves nothing the allowance did not already take. */
+.ms-k-workbench .ms-k-aside {
+    display: grid;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-aside > * {
+    grid-area: 1 / 1;
+}
+
 .ms-k-workbench .ms-k-pending {
-    flex: none;
-    margin: 0;
+    align-self: center;
+    justify-self: start;
+    /* The chip is a little taller than the allowance's line: its vertical margins are negative by the difference, so that the cell is exactly as tall as the allowance line was and a bar
+       of two lines is no taller than it was. */
+    margin: -3px 0;
     border-color: var(--ms-color-info);
     background: var(--ms-color-info-bg);
     color: var(--ms-color-info);
 }
 
-.ms-k-workbench .ms-k-pending-idle {
+.ms-k-workbench .ms-k-pending-idle,
+.ms-k-workbench .ms-k-allowance-idle {
     visibility: hidden;
 }
 

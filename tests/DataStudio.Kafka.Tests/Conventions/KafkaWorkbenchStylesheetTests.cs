@@ -214,15 +214,19 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
-    public void The_pending_note_is_a_quiet_info_chip_of_the_bar_whose_place_is_reserved_when_it_is_idle()
+    public void The_pending_note_is_a_quiet_info_chip_that_shares_one_grid_cell_with_the_allowance_line()
     {
         string note = Declarations(".ms-k-workbench .ms-k-pending");
 
-        note.Should().Contain("flex: none").And.Contain("margin: 0", "it adds no gap under itself: it is in the bar, not above the rows");
+        note.Should().Contain("margin: -3px 0", "the chip does not make the cell taller than the allowance line");
         note.Should().Contain("border-color: var(--ms-color-info)").And.Contain("background: var(--ms-color-info-bg)").And.Contain("color: var(--ms-color-info)");
         note.Should().NotContain("warning", "the warning colours are for something that was not read");
-        Declarations(".ms-k-workbench .ms-k-pending-idle").Should().Contain("visibility: hidden", "an idle note keeps its room and shows nothing");
-        Selectors().Should().NotContain(static x => x.Contains("~ .ms-k-allowance", StringComparison.Ordinal), "the allowance line beside the note is not cut: the note's place is already there");
+
+        Declarations(".ms-k-workbench .ms-k-aside").Should().Contain("display: grid").And.Contain("min-width: 0");
+        Declarations(".ms-k-workbench .ms-k-aside > *").Should().Contain("grid-area: 1 / 1", "the note and the allowance stand in one area: the cell is as wide as the wider, and nothing extra is reserved");
+        Declarations(".ms-k-workbench .ms-k-pending-idle").Should().Contain("visibility: hidden");
+        Declarations(".ms-k-workbench .ms-k-allowance-idle").Should().Contain("visibility: hidden", "the one that does not show keeps its room and shows nothing");
+        Selectors().Should().NotContain(static x => x.Contains("~ .ms-k-allowance", StringComparison.Ordinal), "the allowance line beside the note is not cut");
         Declarations(".ms-k-workbench .ms-k-allowance").Should().NotContain("nowrap");
     }
 

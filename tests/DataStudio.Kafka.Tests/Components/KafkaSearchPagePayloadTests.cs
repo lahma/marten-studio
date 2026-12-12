@@ -207,6 +207,36 @@ public class KafkaSearchPagePayloadTests
     }
 
     [Fact]
+    public async Task An_open_records_detail_is_drawn_again_as_refused_when_a_compare_asks_the_gate_again_and_is_refused()
+    {
+        await using KafkaSearchRig rig = new(payloads: true);
+        rig.Topic("orders");
+        for (int n = 0; n < 3; n++)
+        {
+            rig.Produce("orders", 0, n, "k" + n, "{\"secret\":\"VALUE-SENTINEL-" + n + "\"}");
+        }
+
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "orders");
+        await SearchForAsync(page, "key ^= 'k'");
+        page.WaitForAssertion(() => Rows(page).Should().HaveCount(3));
+
+        // Open the first record while the value-view gate allows: its value is on screen.
+        await page.FindAll("table.ms-k-matches tbody.ms-k-match")[0].QuerySelector("button[aria-expanded]")!.ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.Find(".ms-k-match-detail .ms-k-value").TextContent.Should().Contain("VALUE-SENTINEL-0"));
+
+        // The host's policy now refuses values; comparing the first and the second record asks the gate again for both.
+        rig.Studio.Authorization.AllowKafka(static r => r.Capability != "ReadPayloads");
+        await page.FindAll("table.ms-k-matches tbody.ms-k-match")[0].QuerySelector("input[type=checkbox]")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        await page.FindAll("table.ms-k-matches tbody.ms-k-match")[1].QuerySelector("input[type=checkbox]")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        await page.Find(".ms-k-compare-bar button").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-compare").Should().HaveCount(1));
+
+        // The record that is still open says it is refused: the row is drawn again although nothing the row shows by itself has changed.
+        page.WaitForAssertion(() => page.Find(".ms-k-match-detail .ms-k-value").TextContent.Trim().Should().Be("The value of this record is not available to you."));
+        page.Markup.Should().NotContain("VALUE-SENTINEL-0");
+    }
+
+    [Fact]
     public async Task A_value_check_that_is_cancelled_while_the_page_lives_shows_no_value()
     {
         await using KafkaSearchRig rig = new(payloads: true);

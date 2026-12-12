@@ -186,7 +186,7 @@
     public EventCallback<object?> OnChip { get; set; }
 
     /// <summary>
-    /// A record is drawn again only when what it shows changed: the record itself, what the page says about it (the cells it has, its addresses, the Matched by text, the anchor, whether
+    /// A closed record is drawn again only when what it shows changed: the record itself, what the page says about it (the cells it has, its addresses, the Matched by text, the anchor, whether
     /// it is open, checked, or may not be checked) and the visitor's time zone. The callbacks and the Details fragment are new objects on every render of the page and say nothing new,
     /// so without this every row of a live tail (up to 200) would be drawn again for each batch, four times a second.
     /// </summary>
@@ -194,7 +194,9 @@
     {
         var key = CurrentKey();
 
-        if (ReferenceEquals(renderedValue, Value) && key.Equals(renderedKey))
+        // An open record always draws: its Details fragment holds what the key cannot (the value's access, the kcat line, the cluster), and a refusal of the value-view gate that
+        // arrives while it is open (a compare asks again) must redraw the detail as refused. The saving is in the closed rows, up to 200 in a tail.
+        if (!Expanded && ReferenceEquals(renderedValue, Value) && key.Equals(renderedKey))
         {
             return false;
         }
