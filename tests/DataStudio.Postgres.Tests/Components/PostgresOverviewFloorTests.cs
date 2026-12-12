@@ -27,8 +27,21 @@ public class PostgresOverviewFloorTests
         var page = context.Render<StudioHome>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-facts").Should().ContainSingle());
-        page.FindAll(".ms-pg-overview-facts .ms-kv-row")
-            .Single(static x => x.QuerySelector(".ms-kv-key")!.TextContent == "Version")
-            .QuerySelector(".ms-kv-value")!.TextContent.Should().Be(line);
+
+        // The version stands in the line of facts at the top; a server below the floor says so as well, in the Server section, because that changes how to read it.
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "PostgreSQL")
+            .QuerySelector(".ms-fact-value")!.TextContent.Should().Be(version);
+
+        var versionRows = page.FindAll(".ms-pg-overview-facts .ms-kv-row")
+            .Where(static x => x.QuerySelector(".ms-kv-key")!.TextContent == "Version").ToList();
+
+        if (line.Contains("below", StringComparison.Ordinal))
+        {
+            versionRows.Should().ContainSingle().Which.QuerySelector(".ms-kv-value")!.TextContent.Should().Be(line);
+        }
+        else
+        {
+            versionRows.Should().BeEmpty("the version is said once, in the line of facts");
+        }
     }
 }

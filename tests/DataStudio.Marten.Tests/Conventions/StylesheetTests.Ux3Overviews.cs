@@ -85,4 +85,39 @@ public partial class StylesheetTests
         css.Should().NotContain(".ms-stat-link");
         css.Should().NotContain(".ms-overview-tiles");
     }
+
+    /// <summary>
+    /// The first draft restyled the heading of a section with a hint beside it as a small grey upper-case title over a rule, which made the main content's own heading the
+    /// quietest on the page. The wrapper is layout only: it declares no font, colour, border or padding, and the heading keeps <c>.ms-section-title</c>'s size and case.
+    /// </summary>
+    [Fact]
+    public void The_heading_wrapper_is_layout_only_and_the_heading_keeps_the_section_titles_size_and_case()
+    {
+        string section = Ux3OverviewsSection();
+
+        List<string> rules = [.. Regex.Matches(section, @"(?<selector>[^{}]+)\{(?<body>[^}]*)\}", RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Where(static m => m.Groups["selector"].Value.Contains(".ms-ovw-region-head", StringComparison.Ordinal))
+            .Select(static m => m.Groups["body"].Value)];
+        rules.Should().NotBeEmpty();
+
+        string declared = string.Join(' ', rules);
+        foreach (string property in new[] { "font-size", "font-weight", "font-family", "text-transform", "letter-spacing", "color", "border", "border-bottom", "padding", "padding-bottom", "background" })
+        {
+            Regex.IsMatch(declared, @"(?<![-\w])" + Regex.Escape(property) + @"\s*:", RegexOptions.None, TimeSpan.FromSeconds(5))
+                .Should().BeFalse($"the wrapper and its heading declare no '{property}': the heading is drawn as .ms-section-title draws it");
+        }
+
+        // And that is the title the markup puts there: the heading is a .ms-section-title, which is not a direct child of its section and so is spared `.ms-section > h2`'s small caps.
+        string kit = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "Components", "Pages", "Overview.razor"));
+        string postgres = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres", "Components", "Pages", "PostgresOverview.razor"));
+        Regex.IsMatch(kit, @"ms-ovw-region-head"">\s*<h2 class=""ms-section-title""", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue();
+        Regex.IsMatch(postgres, @"ms-ovw-region-head"">\s*<h2 class=""ms-section-title""", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue();
+    }
+
+    /// <summary>The hint's note is no longer a class of its own: its text size and margins were the only thing that made it unlike every other hint.</summary>
+    [Fact]
+    public void The_streams_note_has_no_rule_of_its_own()
+    {
+        Css.Value.Should().NotContain(".ms-overview-streams-note");
+    }
 }

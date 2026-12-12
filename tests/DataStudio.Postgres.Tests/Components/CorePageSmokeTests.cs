@@ -85,14 +85,15 @@ public class CorePageSmokeTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-facts").Should().ContainSingle());
         page.Find(".ms-page-title").TextContent.Should().Be("Overview");
-        page.Find(".ms-pg-overview-facts").TextContent.Should().Contain("PostgreSQL 17.4").And.Contain("self-hosted");
+        page.Find(".ms-pg-overview-facts").TextContent.Should().Contain("self-hosted");
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "PostgreSQL").TextContent.Should().Contain("17.4");
 
         // D55: what needs attention is a tile that links to its list, and every other number is a fact on one line.
         string[] tiles = [.. page.FindAll(".ms-stat-tile-label").Select(static x => x.TextContent)];
         tiles.Should().Equal("Connections", "Health");
 
         string[] facts = [.. page.FindAll(".ms-fact-label").Select(static x => x.TextContent)];
-        facts.Should().Equal("PostgreSQL", "databases", "schemas", "tables", "estimated size");
+        facts.Should().Equal("PostgreSQL", "database", "schemas", "not shown to you", "tables", "estimated size");
 
         page.FindAll(".ms-pg-overview-table tbody tr").Should().NotBeEmpty("the fake catalog has tables with estimates");
         page.Find(".ms-pg-overview-connections").TextContent.Should().Contain("idle").And.Contain("2 sessions");

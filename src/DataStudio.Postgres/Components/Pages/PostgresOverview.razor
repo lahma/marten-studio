@@ -67,9 +67,15 @@
 
         <FactLine Label="At a glance">
             <Fact Value="@ServerValue" Label="PostgreSQL" LabelFirst="true" />
-            <Fact Value="@DatabaseCount" Label="databases" />
-            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)" Value="@SchemaValue" Label="schemas" />
-            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@CountValue(static x => x.Tables)" Label="tables" />
+            <Fact Value="@DatabaseCount" Label="@Noun(State.AvailableDatabases.Count, "database", "databases")" />
+            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)" Value="@SchemaValue" Label="@Noun(SchemaTotal, "schema", "schemas")" />
+            @* Schemas the visitor is not shown are counted and never named, and the number says so beside the one it narrows, not three screens below it. *@
+            @if (overview is { Refusal: DatabaseRefusal.None, Access.WithheldSchemaCount: > 0 } withheld)
+            {
+                <Fact Value="@withheld.Access.WithheldSchemaCount.ToString("N0", CultureInfo.InvariantCulture)" Label="not shown to you" />
+            }
+
+            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@CountValue(static x => x.Tables)" Label="@Noun(overview is { Truncated: false } ? TableTotal : null, "table", "tables")" />
             <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@SizeValue" Label="estimated size" />
         </FactLine>
 
@@ -102,7 +108,7 @@
             else
             {
                 <TableScroll Label="Largest tables">
-                    <table class="ms-table ms-pg-overview-table">
+                    <table class="ms-table ms-pg-overview-table" aria-describedby="ms-pg-overview-estimate-note">
                         <thead>
                             <tr>
                                 <th scope="col">Table</th>
@@ -228,10 +234,14 @@
             else if (server.Facts is { } facts)
             {
                 <dl class="ms-kv ms-pg-overview-facts">
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">Version</dt>
-                        <dd class="ms-kv-value">@VersionLine(facts)</dd>
-                    </div>
+                    @* The version stands in the line at the top; a server below the supported floor says so here as well, because that changes how to read it. *@
+                    @if (PostgresFeatures.IsBelowFloor(facts.VersionNumber))
+                    {
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Version</dt>
+                            <dd class="ms-kv-value">@VersionLine(facts)</dd>
+                        </div>
+                    }
                     <div class="ms-kv-row">
                         <dt class="ms-kv-key">Platform</dt>
                         <dd class="ms-kv-value">@facts.Platform.Name</dd>
@@ -240,19 +250,6 @@
                         <dt class="ms-kv-key">Database</dt>
                         <dd class="ms-kv-value ms-mono">@State.ActiveScope.DatabaseId</dd>
                     </div>
-                    @if (overview is { Refusal: DatabaseRefusal.None } read)
-                    {
-                        <div class="ms-kv-row">
-                            <dt class="ms-kv-key">Schemas</dt>
-                            <dd class="ms-kv-value">
-                                @Count(read.Schemas.Count, "schema") shown
-                                @if (read.Access.WithheldSchemaCount > 0)
-                                {
-                                    <text>; @Count(read.Access.WithheldSchemaCount, "other") not shown to you</text>
-                                }
-                            </dd>
-                        </div>
-                    }
                 </dl>
 
                 @* Which instance answered and its capacity (issue #8 A1, A8): the Health report's, through the database-wide gate. *@
@@ -338,11 +335,18 @@
             ? []
             : [.. tables.Items.OfType<DatabaseRelationSummary>().OrderByDescending(static x => x.SizeBytes).ThenBy(static x => x.Name, StringComparer.Ordinal).Take(LargestTableCount)];
 
-    private string ServerValue => server?.Facts is { } facts ? facts.MajorName : started ? "unknown" : "...";
+    private string ServerValue => server?.Facts is { } facts ? facts.Version : started ? "unknown" : "...";
 
     /// <summary>"PostgreSQL 17.4", and for a server below the supported floor "PostgreSQL 14.24, below the supported floor (15)".</summary>
     private static string VersionLine(PostgresServerFacts facts) =>
         "PostgreSQL " + facts.Version + (PostgresFeatures.IsBelowFloor(facts.VersionNumber) ? ", " + PostgresFeatures.BelowFloor : string.Empty);
+
+    /// <summary>The noun for a count: the singular for exactly one, the plural otherwise (an unknown count included).</summary>
+    private static string Noun(long? count, string singular, string plural) => count == 1 ? singular : plural;
+
+    private int? SchemaTotal => overview is { Refusal: DatabaseRefusal.None } read ? read.Schemas.Count : null;
+
+    private int? TableTotal => overview is { Refusal: DatabaseRefusal.None } read ? read.Schemas.Sum(static x => x.Tables) : null;
 
     private string DatabaseCount => State.AvailableDatabases.Count.ToString("N0", CultureInfo.InvariantCulture);
 

@@ -75,7 +75,7 @@
                 <StatLink Href="@Link(EventLinks.DeadLettersRoute)" Value="@DeadLetterValue" Label="Dead letters" Tone="@DeadLetterTone" />
             }
 
-            <StatLink Href="@Link(ProjectionsRoute)" Value="@MaxLagValue" Label="Max projection lag" Tone="@MaxLagTone" />
+            <StatLink Href="@Link(ProjectionsRoute)" Value="@MaxLagValue" Label="@MaxLagLabel" Tone="@MaxLagTone" />
 
             @* The daemon is a fact below; it is a tile only while it needs looking at (stopped, paused, unknown). *@
             @if (DaemonNeedsAttention)
@@ -92,8 +92,8 @@
 
         @* The other numbers, on one line; the ones that have a list to go to are links. The store's own (its databases, document types, event types and server) stand here too, from the card read below. *@
         <FactLine Label="At a glance">
-            <Fact Href="@Link(EventLinks.StreamsRoute)" Value="@counts.Streams.Display" Label="streams" />
-            <Fact Href="@Link(EventLinks.FeedRoute)" Value="@counts.Events.Display" Label="events" />
+            <Fact Href="@Link(EventLinks.StreamsRoute)" Value="@counts.Streams.Display" Label="@Noun(ExactCount(counts.Streams), "stream", "streams")" />
+            <Fact Href="@Link(EventLinks.FeedRoute)" Value="@counts.Events.Display" Label="@Noun(ExactCount(counts.Events), "event", "events")" />
             <Fact Href="@Link(ProjectionsRoute)" Value="@HighWaterMarkValue" Label="high-water mark" LabelFirst="true" />
             @if (!DaemonNeedsAttention)
             {
@@ -102,9 +102,9 @@
 
             @if (ActiveStore is { } glance)
             {
-                <Fact Value="@glance.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="databases" />
-                <Fact Value="@glance.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="document types" />
-                <Fact Value="@(glance.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="event types" />
+                <Fact Value="@glance.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="@Noun(glance.Databases.Count, "database", "databases")" />
+                <Fact Value="@glance.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="@Noun(glance.DocumentTypeCount, "document type", "document types")" />
+                <Fact Value="@(glance.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="@Noun(glance.Events?.KnownEventTypeCount, "event type", "event types")" />
                 <Fact Value="@(glance.ServerVersion ?? "unknown")" Label="@Settings.StoreText.ServerLabel" LabelFirst="true" />
             }
         </FactLine>
@@ -112,13 +112,17 @@
         @if (countsRegion.Error is { Length: > 0 } countsError)
         {
             @* The numbers above already say "unknown"; this says why, and offers the retry. Everything
-               below is gated on the same answer, so a failure here is the one that has to be legible. *@
-            <ErrorAlert Message="@($"Data Studio could not read this database's event tables: {countsError}")"
-                        OnRetry="RefreshAsync" />
+               below is gated on the same answer, so a failure here is the one that has to be legible. It is the page's main content while it stands (D55: one main). *@
+            <div data-ms-main>
+                <ErrorAlert Message="@($"Data Studio could not read this database's event tables: {countsError}")"
+                            OnRetry="RefreshAsync" />
+            </div>
         }
         else if (counts.Error is { } countsReadError)
         {
-            <ErrorAlert Message="@countsReadError.Display" OnRetry="RefreshAsync" />
+            <div data-ms-main>
+                <ErrorAlert Message="@countsReadError.Display" OnRetry="RefreshAsync" />
+            </div>
         }
         else if (!counts.TablesExist)
         {
@@ -143,7 +147,7 @@
            ------------------------------------------------------------------------------------------ *@
         @if (counts.TablesExist)
         {
-            <section class="ms-section ms-overview-region ms-overview-projections" data-ms-main>
+            <section class="ms-section ms-overview-region ms-overview-projections" data-ms-main="@(CountsFailed ? null : string.Empty)">
                 <h2 class="ms-section-title">Projection health</h2>
 
                 @if (projectionsRegion.Error is { Length: > 0 } projectionError)
@@ -323,7 +327,7 @@
                     <h2 class="ms-section-title">@recentStreams.Heading</h2>
                     @* A note about this one list, on request (D55 rule 4), word for word. *@
                     <InfoHint Label="@("About the order of " + recentStreams.Heading.ToLowerInvariant())" NoteId="ms-overview-streams-order-note">
-                        <span class="ms-overview-streams-note">@Settings.StoreText.StreamOrderExplanation(recentStreams.TimestampTracksAppends, recentStreams.AppendMode.ToString())</span>
+                        <span>@Settings.StoreText.StreamOrderExplanation(recentStreams.TimestampTracksAppends, recentStreams.AppendMode.ToString())</span>
                     </InfoHint>
                 </div>
 
@@ -341,7 +345,7 @@
                 }
                 else
                 {
-                    <ul class="ms-overview-list">
+                    <ul class="ms-overview-list" aria-describedby="ms-overview-streams-order-note">
                         @foreach (StreamRow stream in recentStreams.Rows)
                         {
                             <li class="ms-overview-list-item" @key="stream.Id">
@@ -409,9 +413,9 @@
                     @if (!ReferenceEquals(store, ActiveStore))
                     {
                         <FactLine Label="@(store.DisplayName + " at a glance")">
-                            <Fact Value="@store.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="databases" />
-                            <Fact Value="@store.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="document types" />
-                            <Fact Value="@(store.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="event types" />
+                            <Fact Value="@store.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="@Noun(store.Databases.Count, "database", "databases")" />
+                            <Fact Value="@store.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="@Noun(store.DocumentTypeCount, "document type", "document types")" />
+                            <Fact Value="@(store.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="@Noun(store.Events?.KnownEventTypeCount, "event type", "event types")" />
                             <Fact Value="@(store.ServerVersion ?? "unknown")" Label="@Settings.StoreText.ServerLabel" LabelFirst="true" />
                         </FactLine>
                     }
@@ -553,6 +557,9 @@
         new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Unknown", [], false, null, "Nothing has been read yet."),
         null);
 
+    /// <summary>Whether the read of the event store's counts failed, in either way a read fails: the error notice is then the page's main content, and the projection table is not.</summary>
+    private bool CountsFailed => countsRegion.Error is { Length: > 0 } || counts.Error is not null;
+
     private string? WorstShardName => projections.MaxLag > 0 ? projections.WorstShardName : null;
 
     private IEnumerable<ShardProgress> VisibleShards => projections.Progress.Take(MaxShardsShown);
@@ -621,6 +628,20 @@
             LagSeverity.Warning => "warning",
             _ => string.Empty,
         };
+
+    /// <summary>The lag tile's label: a tone is colour only, so when the tile is toned its label says so in a word.</summary>
+    private string MaxLagLabel => MaxLagTone switch
+    {
+        "danger" => "Max projection lag, critical",
+        "warning" => "Max projection lag, warning",
+        _ => "Max projection lag",
+    };
+
+    /// <summary>The noun for a count: the singular for exactly one, the plural otherwise (an unknown count included).</summary>
+    private static string Noun(long? count, string singular, string plural) => count == 1 ? singular : plural;
+
+    /// <summary>The number an exact count says, or <see langword="null" /> for an estimate or a count that could not be read: "~1 stream" is still an estimate, and says "streams".</summary>
+    private static long? ExactCount(EventStoreCount count) => count.IsEstimate ? null : count.Value;
 
     /// <summary>Whether the daemon is a tile of what needs attention: it is neither running, nor somebody else's, nor not hosted here - it is unknown, paused or stopped.</summary>
     private bool DaemonNeedsAttention => DaemonValue is not (External or NotHostedHere or "running");

@@ -26,7 +26,7 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.FactValue("databases").Should().Be("1");
+        page.FactValue("database").Should().Be("1");
         page.FactValue("document types").Should().Be("7");
         page.FactValue("event types").Should().Be("4");
         page.FactValue("PostgreSQL").Should().Be("17.2");
@@ -154,7 +154,7 @@ public class OverviewTests
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("28P01");
         page.FindAll("section").Should().HaveCount(2, "the healthy store is still drawn");
-        page.FactValue("databases").Should().Be("1");
+        page.FactValue("database").Should().Be("1");
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class OverviewTests
         {
             context.StoreInfo.Loads.Should().Be(2);
             page.FindAll(".ms-error-alert").Should().BeEmpty();
-            page.FactValue("databases").Should().Be("1");
+            page.FactValue("database").Should().Be("1");
         });
     }
 
@@ -387,13 +387,13 @@ public class OverviewTests
         var page = context.Render<Overview>();
 
         page.FactValue("high-water mark").Should().Be("unknown");
-        page.StatLinkValue("Max projection lag").Should().Be("unknown");
+        page.StatLinkValue("Max projection lag, warning").Should().Be("unknown");
         page.StatLinkValue("Daemon").Should().Be("unknown");
 
         page.FactValue("streams").Should().Be("~1,200");
         page.StatLinkValue("Dead letters").Should().Be("0");
         page.StatLinkTone("Dead letters").Should().BeEmpty("a count that is fine has no tone");
-        page.FactValue("databases").Should().Be("1", "the store sections load on their own");
+        page.FactValue("database").Should().Be("1", "the store sections load on their own");
 
         page.Find(".ms-overview-projections .ms-error-alert").TextContent.Should().Contain("progression table is gone");
     }
@@ -414,7 +414,7 @@ public class OverviewTests
         page.FactValue("streams").Should().Be("unknown");
         page.FactValue("events").Should().Be("unknown");
         page.Find(".ms-overview .ms-error-alert").TextContent.Should().Contain("[42P01]");
-        page.FactValue("databases").Should().Be("1");
+        page.FactValue("database").Should().Be("1");
     }
 
     [Fact]
@@ -598,7 +598,7 @@ public class OverviewTests
         var page = context.Render<Overview>();
 
         page.Find(".ms-overview-streams .ms-section-title").TextContent.Trim().Should().Be("Newest streams");
-        page.Find(".ms-overview-streams-note").TextContent.Should().Contain("never updates that column");
+        page.Find("#ms-overview-streams-order-note").TextContent.Should().Contain("never updates that column");
     }
 
     [Fact]
@@ -611,7 +611,7 @@ public class OverviewTests
         var page = context.Render<Overview>();
 
         page.Find(".ms-overview-streams .ms-section-title").TextContent.Trim().Should().Be("Recently active streams");
-        page.Find(".ms-overview-streams-note").TextContent.Should().Contain("updates on every append");
+        page.Find("#ms-overview-streams-order-note").TextContent.Should().Contain("updates on every append");
     }
 
     // -----------------------------------------------------------------------------------------------

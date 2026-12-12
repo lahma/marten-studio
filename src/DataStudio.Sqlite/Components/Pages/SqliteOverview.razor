@@ -31,10 +31,10 @@
         @if (read?.Facts is { } objects)
         {
             <FactLine Label="At a glance">
-                <Fact Href="@Browser(DatabaseObjectCategory.Tables)" Value="@Number(objects.Tables)" Label="tables" />
-                <Fact Href="@Browser(DatabaseObjectCategory.Views)" Value="@Number(objects.Views)" Label="views" />
-                <Fact Value="@Number(objects.Indexes)" Label="indexes" />
-                <Fact Href="@Browser(DatabaseObjectCategory.Triggers)" Value="@Number(objects.Triggers)" Label="triggers" />
+                <Fact Href="@Browser(DatabaseObjectCategory.Tables)" Value="@Number(objects.Tables)" Label="@Noun(objects.Tables, "table", "tables")" />
+                <Fact Href="@Browser(DatabaseObjectCategory.Views)" Value="@Number(objects.Views)" Label="@Noun(objects.Views, "view", "views")" />
+                <Fact Value="@Number(objects.Indexes)" Label="@Noun(objects.Indexes, "index", "indexes")" />
+                <Fact Href="@Browser(DatabaseObjectCategory.Triggers)" Value="@Number(objects.Triggers)" Label="@Noun(objects.Triggers, "trigger", "triggers")" />
             </FactLine>
             @if (objects.SqliteTables > 0)
             {
@@ -213,6 +213,9 @@
     }
 
     private string Browser(DatabaseObjectCategory kind) => DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: kind);
+
+    /// <summary>The noun for a count: the singular for exactly one.</summary>
+    private static string Noun(long count, string singular, string plural) => count == 1 ? singular : plural;
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

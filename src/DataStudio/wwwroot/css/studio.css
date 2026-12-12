@@ -6173,12 +6173,6 @@ a.ms-event-chip:focus-visible {
     gap: var(--ms-space-lg);
 }
 
-.ms-overview-streams-note {
-    margin-top: calc(-1 * var(--ms-space-xs));
-    margin-bottom: var(--ms-space-sm);
-    font-size: var(--ms-font-size-xs);
-}
-
 .ms-overview-list {
     list-style: none;
     margin: 0;
@@ -19494,24 +19488,18 @@ dialog.ms-modal::backdrop {
     margin-bottom: 0;
 }
 
-/* A section's heading with the hint of the one note about its list or table beside it: the heading of a section (a small, quiet title over a rule), with the hint after the title. */
+/* A section's heading with the hint of the one note about its list or table beside it. The wrapper is layout only: the heading keeps `.ms-section-title`'s size, weight and case,
+   which is what the main content's heading has everywhere else. */
 .ms-ovw-region-head {
     display: flex;
-    flex-flow: row wrap;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     gap: var(--ms-space-xs);
     margin: 0 0 var(--ms-space-md);
-    padding-bottom: var(--ms-space-sm);
-    border-bottom: 1px solid var(--ms-color-border);
 }
 
 .ms-ovw-region-head > h2 {
     margin: 0;
-    font-size: var(--ms-font-size-sm);
-    font-weight: var(--ms-font-weight-semibold);
-    color: var(--ms-color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 /* What a store was configured with, and how it connects, are their own pages: one line of links. */
