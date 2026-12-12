@@ -163,53 +163,52 @@ internal static class KafkaTailText
     /// only when nothing was left out.
     /// </summary>
     /// <param name="session">The tail session.</param>
-    public static IReadOnlyList<string> Caveats(KafkaTailSession session)
+    public static IReadOnlyList<string> Caveats(KafkaTailSession session) => CaveatsOf(session).Sentences;
+
+    /// <summary>
+    /// The same sentences as <see cref="Caveats" />, in the same order, with how many of them say that something inside what was asked was not read or could not be judged
+    /// (UX3-KAFKA-ROWS 2/4): the strip keeps its warning tone only when there is one.
+    /// </summary>
+    /// <param name="session">The tail session.</param>
+    internal static KafkaCaveatList CaveatsOf(KafkaTailSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
         CultureInfo c = CultureInfo.InvariantCulture;
-        List<string> caveats = [];
+        KafkaCaveatBuilder caveats = new();
 
         // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): what retention removed, what was refused and what
         // jumping to now skipped. Then the per-record counts, then the plan's own notes.
         foreach (KafkaScanGap gap in session.Gaps)
         {
-            Add(caveats, GapSentence(gap));
+            caveats.Add(KafkaCaveatKind.RetentionGap, GapSentence(gap));
         }
 
         foreach (string refusal in session.TopicRefusals)
         {
-            Add(caveats, refusal);
+            caveats.Add(KafkaCaveatKind.TopicRefusal, refusal);
         }
 
         if (session.Jumps > 0)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(session.JumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(session.JumpedOffsets, "was", "were")} skipped by jumping to now."));
+            caveats.Add(KafkaCaveatKind.SkippedByJump, string.Create(c, $"{KafkaDisplay.Count(session.JumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(session.JumpedOffsets, "was", "were")} skipped by jumping to now."));
         }
 
         foreach (KeyValuePair<KafkaUnknownReason, long> pair in session.UndecidableByReason.Where(static x => x.Value > 0))
         {
-            Add(caveats, KafkaEngineText.UndecidableRecords(pair.Value, pair.Key));
+            caveats.Add(KafkaCaveatKind.Undecidable, KafkaEngineText.UndecidableRecords(pair.Value, pair.Key));
         }
 
         if (session.NoTimestamp > 0)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(session.NoTimestamp, "record")} had no timestamp; a tail judges {KafkaDisplay.Agree(session.NoTimestamp, "it", "them")} all the same."));
+            caveats.Add(KafkaCaveatKind.NoTimestamp, string.Create(c, $"{KafkaDisplay.Count(session.NoTimestamp, "record")} had no timestamp; a tail judges {KafkaDisplay.Agree(session.NoTimestamp, "it", "them")} all the same."));
         }
 
         foreach (string note in session.Notes)
         {
-            Add(caveats, note);
+            caveats.Add(session.NoteKind(note), note);
         }
 
-        return caveats;
-
-        static void Add(List<string> into, string sentence)
-        {
-            if (!into.Contains(sentence, StringComparer.Ordinal))
-            {
-                into.Add(sentence);
-            }
-        }
+        return caveats.Build();
     }
 }

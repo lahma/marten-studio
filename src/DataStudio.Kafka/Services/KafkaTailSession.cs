@@ -2,6 +2,7 @@ using System.Globalization;
 
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
+using DataStudio.Kafka.Core.Windows;
 
 namespace DataStudio.Kafka.Services;
 
@@ -61,6 +62,7 @@ internal sealed class KafkaTailSession : IAsyncDisposable
     private readonly List<KafkaMatch> ring = [];
     private readonly List<KafkaScanGap> gaps = [];
     private readonly List<string> notes = [];
+    private readonly Dictionary<string, KafkaCaveatKind> noteKinds = new(StringComparer.Ordinal);
     private readonly Dictionary<KafkaUnknownReason, long> undecidableByReason = [];
     private readonly HashSet<string> topicRefusals = new(StringComparer.Ordinal);
     private readonly int capacity;
@@ -187,7 +189,7 @@ internal sealed class KafkaTailSession : IAsyncDisposable
         Segments++;
         Plan = plan;
         liveProgress = null;
-        AddNotes(plan.Notes.Select(static x => x.Text));
+        AddNotes(plan.Notes);
 
         foreach (KafkaScanGap gap in plan.Gaps)
         {
@@ -269,7 +271,7 @@ internal sealed class KafkaTailSession : IAsyncDisposable
             UnavailableSegments++;
         }
 
-        AddNotes(result.Notes.Select(static x => x.Text));
+        AddNotes(result.Notes);
 
         foreach (KafkaScanGap gap in result.Gaps)
         {
@@ -318,16 +320,22 @@ internal sealed class KafkaTailSession : IAsyncDisposable
         }
     }
 
-    private void AddNotes(IEnumerable<string> texts)
+    private void AddNotes(IEnumerable<WindowNote> windowNotes)
     {
-        foreach (string text in texts)
+        foreach (WindowNote note in windowNotes)
         {
+            string text = note.Text;
             if (!notes.Contains(text, StringComparer.Ordinal))
             {
                 notes.Add(text);
+                noteKinds[text] = KafkaCaveatTone.KindOf(note);
             }
         }
     }
+
+    /// <summary>What a note of <see cref="Notes" /> says, for the tone of the caveats strip (UX3-KAFKA-ROWS 2/4).</summary>
+    /// <param name="text">The note's sentence.</param>
+    internal KafkaCaveatKind NoteKind(string text) => noteKinds.GetValueOrDefault(text, KafkaCaveatKind.GeneralNote);
 
     private void AddGap(KafkaScanGap gap)
     {

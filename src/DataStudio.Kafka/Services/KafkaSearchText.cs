@@ -328,23 +328,31 @@ internal static class KafkaSearchText
     /// </summary>
     /// <param name="result">The finished scan.</param>
     /// <param name="leaveOutMissingTopics">Leaves out the sentences that only say a topic does not exist, for a page that draws one "Not found" line per topic (#77).</param>
-    public static IReadOnlyList<string> Caveats(KafkaScanResult result, bool leaveOutMissingTopics = false)
+    public static IReadOnlyList<string> Caveats(KafkaScanResult result, bool leaveOutMissingTopics = false) => CaveatsOf(result, leaveOutMissingTopics).Sentences;
+
+    /// <summary>
+    /// The same sentences as <see cref="Caveats" />, in the same order, with how many of them say that something inside what was asked was not read or could not be judged
+    /// (UX3-KAFKA-ROWS 2/4): the strip keeps its warning tone only when there is one.
+    /// </summary>
+    /// <param name="result">The finished scan.</param>
+    /// <param name="leaveOutMissingTopics">Leaves out the sentences that only say a topic does not exist.</param>
+    internal static KafkaCaveatList CaveatsOf(KafkaScanResult result, bool leaveOutMissingTopics = false)
     {
         ArgumentNullException.ThrowIfNull(result);
 
         CultureInfo c = CultureInfo.InvariantCulture;
-        List<string> caveats = [];
+        KafkaCaveatBuilder caveats = new();
 
         // What a pruned search did not read: a "no match" is only about the partitions the key maps to (D-PAYLOAD decision 7.6).
         foreach (string sentence in result.PruningSentences)
         {
-            Add(caveats, sentence);
+            caveats.Add(KafkaCaveatKind.PrunedPartitions, sentence);
         }
 
         // What a search narrowed by the host's record index did not read, beside its matches and its negatives alike (AGENTS.md D48).
         if (result.Index?.Caveat is { } narrowed)
         {
-            Add(caveats, narrowed);
+            caveats.Add(KafkaCaveatKind.RecordIndex, narrowed);
         }
 
         // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): the partitions that were not read to their end,
@@ -352,54 +360,46 @@ internal static class KafkaSearchText
         foreach (KafkaPartitionResult partition in result.Partitions.Where(static x =>
                      x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.NotReached))
         {
-            Add(caveats, $"{partition.Topic}/{partition.Partition}: {State(partition.State, partition.Records)}");
+            caveats.Add(KafkaCaveatKind.PartitionNotRead, $"{partition.Topic}/{partition.Partition}: {State(partition.State, partition.Records)}");
         }
 
         foreach (KafkaScanGap gap in result.Gaps)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(gap.Lost, "offset")} of {gap.Topic}/{gap.Partition} ({gap.FromOffset}–{gap.ToOffset}) {KafkaDisplay.Agree(gap.Lost, "was", "were")} removed by retention while the search read them."));
+            caveats.Add(KafkaCaveatKind.RetentionGap, string.Create(c, $"{KafkaDisplay.Count(gap.Lost, "offset")} of {gap.Topic}/{gap.Partition} ({gap.FromOffset}–{gap.ToOffset}) {KafkaDisplay.Agree(gap.Lost, "was", "were")} removed by retention while the search read them."));
         }
 
         foreach (KafkaTopicRefusal refusal in result.TopicRefusals.Where(refusal => !(leaveOutMissingTopics && refusal.Missing)))
         {
-            Add(caveats, refusal.Text);
+            caveats.Add(KafkaCaveatKind.TopicRefusal, refusal.Text);
         }
 
         foreach (string sentence in result.UndecidableSentences)
         {
-            Add(caveats, sentence);
+            caveats.Add(KafkaCaveatKind.Undecidable, sentence);
         }
 
         if (result.OutsideWindow > 0)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(result.OutsideWindow, "record")} {KafkaDisplay.Agree(result.OutsideWindow, "was", "were")} read past the window's edges and left out by their own timestamp."));
+            caveats.Add(KafkaCaveatKind.OutsideWindow, string.Create(c, $"{KafkaDisplay.Count(result.OutsideWindow, "record")} {KafkaDisplay.Agree(result.OutsideWindow, "was", "were")} read past the window's edges and left out by their own timestamp."));
         }
 
         if (result.NoTimestamp > 0)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(result.NoTimestamp, "record")} had no timestamp and {KafkaDisplay.Agree(result.NoTimestamp, "was", "were")} left out."));
+            caveats.Add(KafkaCaveatKind.NoTimestamp, string.Create(c, $"{KafkaDisplay.Count(result.NoTimestamp, "record")} had no timestamp and {KafkaDisplay.Agree(result.NoTimestamp, "was", "were")} left out."));
         }
 
         if (result.GroupRefusals > 0)
         {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(result.GroupRefusals, "consumer")} could not use {KafkaDisplay.Agree(result.GroupRefusals, "its", "their")} group (expected without a group ACL; nothing was affected)."));
+            caveats.Add(KafkaCaveatKind.GroupRefusal, string.Create(c, $"{KafkaDisplay.Count(result.GroupRefusals, "consumer")} could not use {KafkaDisplay.Agree(result.GroupRefusals, "its", "their")} group (expected without a group ACL; nothing was affected)."));
         }
 
         // The window's own notes come last: they repeat what the plan said before the run, and a strip that scrolls shows the sentences that are about this run first.
         foreach (WindowNote note in result.Notes.Where(note => !(leaveOutMissingTopics && IsMissingTopicNote(note))))
         {
-            Add(caveats, note.Text);
+            caveats.Add(KafkaCaveatTone.KindOf(note), note.Text);
         }
 
-        return caveats;
-
-        static void Add(List<string> into, string sentence)
-        {
-            if (!into.Contains(sentence, StringComparer.Ordinal))
-            {
-                into.Add(sentence);
-            }
-        }
+        return caveats.Build();
     }
 
     /// <summary>

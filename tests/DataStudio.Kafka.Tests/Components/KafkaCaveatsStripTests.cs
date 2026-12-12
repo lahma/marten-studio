@@ -56,4 +56,29 @@ public class KafkaCaveatsStripTests
 
         Render(context, 0).FindAll("section").Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(1, false)]
+    [InlineData(5, false)]
+    [InlineData(0, true)]
+    public void The_strip_keeps_its_warning_tone_unless_it_is_told_none_of_its_sentences_is_one(int? warnings, bool quiet)
+    {
+        using BunitContext context = new();
+        IRenderedComponent<KafkaCaveatsStrip> strip = context.Render<KafkaCaveatsStrip>(parameters =>
+        {
+            parameters.Add(static p => p.Caveats, ["A note.", "Another note."]);
+
+            if (warnings is { } count)
+            {
+                parameters.Add(static p => p.Warnings, count);
+            }
+        });
+
+        strip.Find("section").ClassList.Contains("ms-k-caveats-quiet").Should().Be(quiet);
+        strip.Find("section").ClassList.Should().Contain("ms-k-caveats");
+        strip.Find("section").GetAttribute("tabindex").Should().Be("0", "the heading, the focus and the label are the same in both tones");
+        strip.Find("h2").TextContent.Should().Be("What this result does not cover");
+        strip.FindAll("li").Should().HaveCount(2);
+    }
 }

@@ -21,7 +21,8 @@
     <p class="ms-k-note" role="note">@KafkaTailText.Faster(Session.Skipped, Session.Plan.Limits.TailCapacity)</p>
 }
 
-<KafkaCaveatsStrip Title="@KafkaTailText.CaveatsTitle" Caveats="@KafkaTailText.Caveats(Session)" />
+@{ KafkaCaveatList tailCaveats = KafkaTailText.CaveatsOf(Session); }
+<KafkaCaveatsStrip Title="@KafkaTailText.CaveatsTitle" Caveats="@tailCaveats.Sentences" Warnings="@tailCaveats.Warnings" />
 
 @if (Session.Ring.Count > 0)
 {
