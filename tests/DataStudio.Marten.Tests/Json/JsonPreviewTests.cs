@@ -8,7 +8,14 @@ namespace DataStudio.Marten.Tests.Json;
 /// </summary>
 public class JsonPreviewTests
 {
-    private static string? Preview(string json, int nodeId = 0) => JsonPreview.Build(JsonModelBuilder.Build(json), nodeId);
+    private const char Open = '\u2068';
+
+    private const char Close = '\u2069';
+
+    /// <summary>The preview as a reader sees it, without the isolate controls that wrap each key and string.</summary>
+    private static string? Preview(string json, int nodeId = 0) => PreviewText.Plain(JsonPreview.Build(JsonModelBuilder.Build(json), nodeId));
+
+    private static string? Raw(string json) => JsonPreview.Build(JsonModelBuilder.Build(json), 0);
 
     [Fact]
     public void An_object_shows_its_members_with_unquoted_keys_and_quoted_strings()
@@ -109,7 +116,7 @@ public class JsonPreviewTests
         var model = JsonModelBuilder.Build("[" + string.Join(",", Enumerable.Range(0, 10_000).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]");
         model.HasNodes.Should().BeTrue("a ten-thousand-element array is a tree, not raw text");
 
-        var preview = JsonPreview.Build(model, 0, out var read)!;
+        var preview = PreviewText.Plain(JsonPreview.Build(model, 0, out var read))!;
 
         read.Should().BeLessThan(80, "the budget is 160 characters, not ten thousand items");
         read.Should().BeGreaterThan(10);
@@ -132,4 +139,61 @@ public class JsonPreviewTests
         // The builder does not know about number arrays: it is the viewer that declines to ask for one (JsonViewPreviewTests).
         Preview("[0.5,0.25,0.125]").Should().Be("[ 0.5, 0.25, 0.125 ]");
     }
+
+    [Fact]
+    public void A_number_is_cut_like_a_string_so_a_huge_literal_cannot_break_the_bound()
+    {
+        var digits = new string('7', 5_000);
+
+        var preview = Preview("{\"n\":" + digits + ",\"b\":1}")!;
+
+        preview.Should().Be("{ n: " + new string('7', 32) + "…, b: 1 }");
+        preview.Length.Should().BeLessThan(JsonPreview.Budget);
+        Preview("[" + digits + "]").Should().Be("[ " + new string('7', 32) + "… ]");
+    }
+
+    [Fact]
+    public void A_key_and_a_string_are_each_wrapped_in_an_isolate()
+    {
+        Raw("""{"a":"b","n":1}""").Should().Be($"{{ {Open}a{Close}: {Open}\"b\"{Close}, {Open}n{Close}: 1 }}");
+    }
+
+    [Fact]
+    public void A_right_to_left_override_in_a_key_or_a_string_stays_inside_its_isolate()
+    {
+        const string rlo = "\u202E";
+        var raw = Raw("{\"k" + rlo + "ey\":\"v" + rlo + "al\",\"after\":1}")!;
+
+        // Each override sits between an opening and a closing isolate, and what follows the member's closing isolate is outside it.
+        var firstClose = raw.IndexOf(Close);
+        raw.IndexOf(rlo, StringComparison.Ordinal).Should().BeGreaterThan(raw.IndexOf(Open)).And.BeLessThan(firstClose);
+        var valueOpen = raw.IndexOf(Open, firstClose);
+        var secondRlo = raw.IndexOf(rlo, firstClose, StringComparison.Ordinal);
+        secondRlo.Should().BeGreaterThan(valueOpen);
+        var valueClose = raw.IndexOf(Close, valueOpen);
+        secondRlo.Should().BeLessThan(valueClose);
+
+        var afterValue = raw[(valueClose + 1)..];
+        afterValue.Should().NotContain(rlo, "nothing after the member's closing isolate carries an override");
+        afterValue.Should().StartWith($", {Open}after{Close}: 1 }}");
+        raw.Count(static c => c == Open).Should().Be(raw.Count(static c => c == Close));
+    }
+
+    [Fact]
+    public void A_stored_isolate_control_cannot_close_the_wrapper_early()
+    {
+        var raw = Raw("{\"k\":\"x\u2069\u202Ey\u2068z\"}")!;
+
+        raw.Count(static c => c == Open).Should().Be(2, "one for the key, one for the string: none came from the text");
+        raw.Count(static c => c == Close).Should().Be(2);
+        PreviewText.Plain(raw).Should().Be("{ k: \"x\u202Eyz\" }");
+    }
+}
+
+/// <summary>The isolate controls the preview wraps each key and string in, taken out for a comparison of what is said.</summary>
+internal static class PreviewText
+{
+    public static string PeekText(this AngleSharp.Dom.IElement peek) => Plain(peek.TextContent)!;
+
+    public static string? Plain(string? preview) => preview?.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal);
 }

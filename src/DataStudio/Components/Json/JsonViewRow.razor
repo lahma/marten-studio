@@ -64,7 +64,7 @@
         <span class="ms-json-colon" aria-hidden="true">:</span>
     }
 
-    <span class="ms-json-value">
+    <span class="@ValueClass">
         @if (IsContainer)
         {
             @if (Expanded)
@@ -84,21 +84,21 @@
             }
             else
             {
-                <span class="ms-json-summary">
-                    @if (Preview is { Length: > 0 } preview)
+                <span class="@SummaryClass">
+                    @if (Peeking)
                     {
                         @* aria-hidden: a screen reader hears the key, the count and aria-expanded, not a hundred and sixty characters of punctuation. *@
-                        <span class="ms-json-brace ms-json-preview" aria-hidden="true">@preview</span>
+                        <span class="ms-json-brace ms-json-peek" aria-hidden="true">@Preview</span>
                     }
                     else
                     {
                         <span class="ms-json-brace">@(IsArray ? "[…]" : "{…}")</span>
                     }
-                    <span class="ms-json-count">@ChildCount @CountNoun</span>
+                    <span class="@CountClass">@ChildCount @CountNoun</span>
                 </span>
                 @if (MatchBadge > 0)
                 {
-                    <span class="ms-json-badge" title="@MatchBadge matching nodes are hidden here">@MatchBadge</span>
+                    <span class="@BadgeClass" title="@MatchBadge matching nodes are hidden here">@MatchBadge</span>
                 }
             }
         }
@@ -271,6 +271,17 @@
     /// <summary>Raised with the node id when a long string is expanded or collapsed.</summary>
     [Parameter]
     public EventCallback<int> OnToggleString { get; set; }
+
+    /// <summary>Whether this row draws the one-line preview of its members in place of <c>{…}</c> (a collapsed container with children, not a number array).</summary>
+    private bool Peeking => IsContainer && !Expanded && Preview is { Length: > 0 } && !(IsArray && NumberPreview is { Length: > 0 });
+
+    private string ValueClass => Peeking ? "ms-json-value ms-json-value-peek" : "ms-json-value";
+
+    private string SummaryClass => Peeking ? "ms-json-summary ms-json-summary-peek" : "ms-json-summary";
+
+    private string CountClass => Peeking ? "ms-json-count ms-json-count-peek" : "ms-json-count";
+
+    private string BadgeClass => Peeking ? "ms-json-badge ms-json-badge-peek" : "ms-json-badge";
 
     private string RootClass => Focused ? "ms-json-row ms-json-row-focused" : "ms-json-row";
 

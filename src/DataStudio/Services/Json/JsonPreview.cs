@@ -65,7 +65,7 @@ internal static class JsonPreview
 
             if (!isArray)
             {
-                text.Append(Cut(child.Key ?? string.Empty, KeyLimit)).Append(": ");
+                text.Append(Isolated(Cut(child.Key ?? string.Empty, KeyLimit))).Append(": ");
             }
 
             AppendValue(text, child);
@@ -92,12 +92,46 @@ internal static class JsonPreview
                 text.Append(child.ChildCount == 0 ? "[]" : "[…]");
                 break;
             case JsonValueKind.String:
-                text.Append('"').Append(Cut(child.Display, StringLimit)).Append('"');
+                text.Append(Isolated("\"" + Cut(child.Display, StringLimit) + "\""));
                 break;
             default:
-                text.Append(child.Display);
+                // A number is cut as a string is: a five-thousand-digit literal is valid JSON and would break the bound.
+                text.Append(Cut(child.Display, StringLimit));
                 break;
         }
+    }
+
+    /// <summary>First strong isolate, which opens a bidirectional run of its own.</summary>
+    private const char FirstStrongIsolate = '\u2068';
+
+    /// <summary>Pop directional isolate, which closes it.</summary>
+    private const char PopIsolate = '\u2069';
+
+    /// <summary>
+    /// A key or a string wrapped in an isolate, so a right-to-left override inside it reverses nothing after it: the preview is one text run,
+    /// where the expanded tree draws each key and value as an element of its own. The isolating controls (U+2066 to U+2069) are dropped from
+    /// the text first, or a stored <c>U+2069</c> would close the isolate early and let the rest of the member out.
+    /// </summary>
+    private static string Isolated(string text) =>
+        FirstStrongIsolate + StripIsolates(text) + PopIsolate;
+
+    private static string StripIsolates(string text)
+    {
+        if (text.AsSpan().IndexOfAnyInRange('\u2066', '\u2069') < 0)
+        {
+            return text;
+        }
+
+        var kept = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            if (c is < '\u2066' or > '\u2069')
+            {
+                kept.Append(c);
+            }
+        }
+
+        return kept.ToString();
     }
 
     private static string Cut(string value, int limit) =>

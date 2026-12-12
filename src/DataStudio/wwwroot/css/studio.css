@@ -5718,7 +5718,7 @@ a.ms-event-chip:focus-visible {
 }
 
 .ms-query-row-id {
-    width: 18rem;
+    width: 20rem;
     vertical-align: top;
     word-break: break-all;
 }
@@ -18873,35 +18873,36 @@ dialog.ms-modal::backdrop {
 /* ===== UX3-JSON-PREVIEW: a collapsed JSON node says what is in it (D55) ===== */
 
 /* A collapsed container draws the start of its members in place of "{…}": one line, cut by the row's edge, with its count after it that never shrinks.
-   The preview is aria-hidden; the key, the count and aria-expanded are what a screen reader hears. */
-.ms-json-value:has(> .ms-json-summary > .ms-json-preview) {
+   The row marks the value, the summary, the preview, the count and the badge itself (a class each, no :has()), so no rule here asks the browser to
+   look down a tree of hundreds of rows. The preview is aria-hidden; the key, the count and aria-expanded are what a screen reader hears. */
+.ms-json-value-peek {
     display: flex;
     align-items: baseline;
 }
 
-.ms-json-summary:has(> .ms-json-preview) {
+.ms-json-summary-peek {
     display: flex;
     flex: 0 1 auto;
     min-width: 0;
     align-items: baseline;
 }
 
-.ms-json-preview {
+.ms-json-peek {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: var(--ms-json-brace);
 }
 
-.ms-json-summary:has(> .ms-json-preview) > .ms-json-count,
-.ms-json-value:has(> .ms-json-summary > .ms-json-preview) > .ms-json-badge {
+.ms-json-count-peek,
+.ms-json-badge-peek {
     flex: none;
     white-space: nowrap;
 }
 
-/* LINQ mode's rows, as the where mode's: a fixed layout, so the id column keeps its width and the one-line preview is cut by the document column's edge (a preview is as wide as its text, and an automatic layout gave it the room of the id). */
+/* LINQ mode's rows, as the where mode's, on a fixed layout, where the column widths come from the header row: the id header carries the id column's
+   width (ms-query-row-id) and the document column, and the one-line preview in it, takes the rest. */
 .ms-query-linq-rows {
     table-layout: fixed;
     width: 100%;

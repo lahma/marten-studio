@@ -1401,7 +1401,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             const rows = [...document.querySelectorAll(rowsSelector)];
             const first = rows[0].querySelector('.ms-json-row');
             const row = first.getBoundingClientRect();
-            const preview = first.querySelector('.ms-json-preview');
+            const preview = first.querySelector('.ms-json-peek');
             const count = first.querySelector('.ms-json-count').getBoundingClientRect();
             return {
                 wholly: rows.filter(r => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; }).length,
@@ -1414,6 +1414,9 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                 previewCut: preview ? preview.scrollWidth > preview.clientWidth : false,
                 countInside: count.left >= row.left && count.right <= row.right + 0.5 && count.width > 0,
                 tableRowHeight: rows[0].getBoundingClientRect().height,
+                idWidth: rows[0].querySelector('.ms-query-row-id').getBoundingClientRect().width,
+                previewWidth: preview ? preview.getBoundingClientRect().width : -1,
+                documentCellWidth: rows[0].querySelector('.ms-query-row-document').getBoundingClientRect().width,
             };
         }
         """;
@@ -1433,6 +1436,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         double previewHeight = e.GetProperty("previewHeight").GetDouble();
         Record($"{label} collapsed: rows wholly in the window at 1440x900 {wholly}, json rows in the first document {e.GetProperty("jsonRows").GetInt32()}, "
             + $"table row {e.GetProperty("tableRowHeight").GetDouble():0.#} px, json row {rowHeight:0.#} px (line {e.GetProperty("lineHeight").GetDouble():0.#}), preview {previewHeight:0.#} px, "
+            + $"id column {e.GetProperty("idWidth").GetDouble():0.#} px, document column {e.GetProperty("documentCellWidth").GetDouble():0.#} px, preview width {e.GetProperty("previewWidth").GetDouble():0.#} px, "
             + $"preview cut {e.GetProperty("previewCut").GetBoolean()}, preview: {e.GetProperty("previewText").GetString()}");
 
         wholly.Should().BeGreaterThanOrEqualTo(atLeast, "the first screen holds that many collapsed documents");
