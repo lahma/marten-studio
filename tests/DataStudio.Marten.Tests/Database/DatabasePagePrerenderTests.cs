@@ -84,7 +84,7 @@ public class DatabasePagePrerenderTests
 
         var page = context.Render<RowDetail>();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-row-detail-header").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().NotBeEmpty());
         context.TableRows.RowsAsked.Should().ContainSingle("opening a row is audited, and it was opened once");
     }
 
@@ -104,7 +104,7 @@ public class DatabasePagePrerenderTests
 
         var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers", "columns");
 
-        page.FindAll(".ms-db-object-header").Should().ContainSingle();
+        page.FindAll(".ms-page-head").Should().ContainSingle();
         context.DatabaseObjects.ObjectsAsked.Should().ContainSingle("the circuit reads the object once");
     }
 
@@ -134,7 +134,7 @@ public class DatabasePagePrerenderTests
         await real.PrerenderAsync<ObjectDetail>(context);
         real.Circuit();
         var detail = context.Render<ObjectDetail>();
-        detail.WaitForAssertion(() => detail.FindAll(".ms-db-object-header, .ms-empty, .ms-error-alert").Should().NotBeEmpty());
+        detail.WaitForAssertion(() => detail.FindAll(".ms-page-head, .ms-empty, .ms-error-alert").Should().NotBeEmpty());
 
         real.Refusals.Should().BeEmpty("using a page whose gate is closed is not a refusal of anything");
         real.Ring.GetLatest().Should().BeEmpty();

@@ -49,7 +49,7 @@ internal static class DatabasePageData
             + (tab is null ? string.Empty : "&tab=" + tab));
 
         var page = context.Render<DataStudio.Database.Components.Pages.Database.ObjectDetail>();
-        page.WaitForAssertion(() => page.FindAll(".ms-db-object-header, .ms-empty, .ms-error-alert").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head, .ms-empty, .ms-error-alert").Should().NotBeEmpty());
         return page;
     }
 

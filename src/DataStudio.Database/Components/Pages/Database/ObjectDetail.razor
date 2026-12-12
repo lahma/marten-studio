@@ -33,7 +33,7 @@
 
 <PageTitle>@(Name is { Length: > 0 } name ? name + " — Database" : "Database")</PageTitle>
 
-<div class="ms-page ms-doc-page ms-db-page">
+<div class="ms-page ms-doc-page ms-db-page ms-db-object-detail">
     <div class="ms-doc-layout ms-db-layout">
         <div class="ms-doc-rail">
             <DatabaseRail Overview="overview"
@@ -97,7 +97,7 @@
                     }
                 </nav>
 
-                <div class="ms-db-object-tab" @key="@(ActiveTab + "\u001f" + relation.Schema + "\u001f" + relation.Name)">
+                <div class="ms-db-object-tab" data-ms-main @key="@(ActiveTab + "\u001f" + relation.Schema + "\u001f" + relation.Name)">
                     @switch (ActiveTab)
                     {
                         case DatabaseObjectTab.Rows:
@@ -498,47 +498,72 @@
     // Rendering
     // ------------------------------------------------------------------------------------------------
 
-    private RenderFragment RenderHeader(DatabaseRelationSummary relation, DatabaseObjectDetail found) =>
-        @<div class="ms-db-object-header">
-            <div class="ms-page-header ms-db-object-heading">
-                <h1 class="ms-page-title ms-db-object-title">
-                    <span class="ms-db-object-name">@relation.Name</span>
-                </h1>
-
-                <div class="ms-db-object-actions">
-                    @if (mayRunSql && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
-                    {
-                        <a class="ms-btn ms-btn-sm" href="@queryHref" title="Open the SQL console with a SELECT of this relation written into it">Open in Query</a>
-                    }
-
-                    <MenuButton WrapperClass="ms-db-copy-menu"
-                                ButtonClass="ms-btn ms-btn-sm ms-db-copy-menu-button"
-                                PopoverClass="ms-db-copy-popover"
-                                ElementId="ms-db-copy-menu"
-                                Text="Copy"
-                                Title="Copy this relation's name, or a SELECT of it"
-                                Label="@($"Copy from {DatabaseLinks.QualifiedName(relation.Schema, relation.Name)}")"
-                                Items="CopyItems(relation)" />
-                </div>
-            </div>
-
-            <div class="ms-db-object-meta">
-                <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
-                <span class="ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
-                <DatabaseOwnerBadge Model="relation.Ownership" />
-                <DatabaseRelationBadges Model="relation" />
-                <span class="ms-db-object-fact" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@RowsFact(relation)</span>
-                @if (DatabasePresentation.Size(relation) is not "—" and var size)
+    /// <summary>
+    /// The header: the title is the object's name, its identity line is what it is and where it lives (the kind, the copyable
+    /// qualified name, the owner, the lint badges, the rows and the size) as one line, and the page's own explanations are its About.
+    /// </summary>
+    private RenderFragment RenderHeader(DatabaseRelationSummary relation, DatabaseObjectDetail found) => __builder =>
+    {
+        <PageHeader Title="@relation.Name" AboutKey="database.object" About="AboutOf(relation, found)">
+            <Actions>
+                @if (mayRunSql && DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, relation.Schema, relation.Name) is { } queryHref)
                 {
-                    <span class="ms-db-object-fact" title="@Settings.Text.EstimatedSizeTitle">@size</span>
+                    <a class="ms-btn ms-btn-sm" href="@queryHref" title="Open the SQL console with a SELECT of this relation written into it">Open in Query</a>
                 }
-            </div>
 
-            @if (relation.Comment is { Length: > 0 } comment)
+                <MenuButton WrapperClass="ms-db-copy-menu"
+                            ButtonClass="ms-btn ms-btn-sm ms-db-copy-menu-button"
+                            PopoverClass="ms-db-copy-popover"
+                            ElementId="ms-db-copy-menu"
+                            Text="Copy"
+                            Title="Copy this relation's name, or a SELECT of it"
+                            Label="@($"Copy from {DatabaseLinks.QualifiedName(relation.Schema, relation.Name)}")"
+                            Items="CopyItems(relation)" />
+            </Actions>
+            <Identity>
+                <div class="ms-db-object-meta">
+                    <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
+                    <span class="ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
+                    <DatabaseOwnerBadge Model="relation.Ownership" />
+                    <DatabaseRelationBadges Model="relation" />
+                    <span class="ms-db-object-fact" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@RowsFact(relation)</span>
+                    @if (DatabasePresentation.Size(relation) is not "—" and var size)
+                    {
+                        <span class="ms-db-object-fact" title="@Settings.Text.EstimatedSizeTitle">@size</span>
+                    }
+                </div>
+            </Identity>
+        </PageHeader>
+
+        @if (relation.Comment is { Length: > 0 } comment)
+        {
+            <p class="ms-db-object-comment">@comment</p>
+        }
+    };
+
+    /// <summary>
+    /// What the Definition tab used to say above its body, as the page's About: the notes about a stored definition (a table's statement,
+    /// what a view's reads run). Null when the object has no stored definition, which leaves the page without an About.
+    /// </summary>
+    private RenderFragment? AboutOf(DatabaseRelationSummary relation, DatabaseObjectDetail found)
+    {
+        if (!HasStoredDefinition(relation.Kind) || relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.View))
+        {
+            return null;
+        }
+
+        return __builder =>
+        {
+            if (relation.Kind == DatabaseObjectKind.Table)
             {
-                <p class="ms-db-object-comment">@comment</p>
+                <p class="ms-muted ms-db-view-note">The statement this table was created with, as the database keeps it.</p>
             }
-        </div>;
+            else
+            {
+                <p class="ms-muted ms-db-view-note">A view keeps no rows: every read of it runs @(relation.DefinitionAvailable ? "this query" : "its query").</p>
+            }
+        };
+    }
 
     /// <summary>The estimate as a phrase that stands on its own in the header: "~1,204 rows", "rows not analyzed".</summary>
     private static string RowsFact(DatabaseRelationSummary relation) => DatabasePresentation.Rows(relation) switch
@@ -632,16 +657,6 @@
             }
             else
             {
-                @if (relation.Kind == DatabaseObjectKind.Table)
-                {
-                    <p class="ms-muted ms-db-view-note">The statement this table was created with, as the database keeps it.</p>
-                }
-
-                @if (relation.Kind == DatabaseObjectKind.View)
-                {
-                    <p class="ms-muted ms-db-view-note">A view keeps no rows: every read of it runs @(relation.DefinitionAvailable ? "this query" : "its query").</p>
-                }
-
                 @if (relation.DefinitionAvailable)
                 {
                     <DatabaseDefinitionBody Model="definition"

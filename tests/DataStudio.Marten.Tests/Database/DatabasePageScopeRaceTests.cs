@@ -59,7 +59,7 @@ public class DatabasePageScopeRaceTests
 
         gate.SetResult();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-db-object-header").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().ContainSingle());
         context.DatabaseObjects.ObjectsAsked.Should().ContainSingle("the object is read once, for the address's database");
         context.DatabaseObjects.Scopes.Should().OnlyContain(static x => x.DatabaseId == "db-b");
     }
@@ -96,7 +96,7 @@ public class DatabasePageScopeRaceTests
 
         gate.SetResult();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-row-detail-header").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().NotBeEmpty());
         context.TableRows.RowsAsked.Should().ContainSingle();
         context.TableRows.Scopes.Should().OnlyContain(static x => x.DatabaseId == "db-b");
     }

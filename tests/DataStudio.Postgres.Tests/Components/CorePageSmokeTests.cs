@@ -198,7 +198,7 @@ public class CorePageSmokeTests
 
         var page = context.Render<ObjectDetail>();
 
-        page.WaitForAssertion(() => page.Find(".ms-db-object-title").TextContent.Should().Contain("orders"));
+        page.WaitForAssertion(() => page.Find(".ms-page-head .ms-page-title").TextContent.Should().Contain("orders"));
     }
 
     [Fact]

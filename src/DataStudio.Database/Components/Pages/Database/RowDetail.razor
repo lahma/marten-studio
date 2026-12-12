@@ -46,8 +46,6 @@
             <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, schema, DatabaseObjectCategory.Tables)">@schema</a>
             <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
             <a href="@BackHref">@table</a>
-            <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
-            <span class="ms-mono ms-row-breadcrumb-key" title="@RowPresentation.KeyTitle(key, Engine)">@RowPresentation.KeyTuple(key, Engine)</span>
         }
     </nav>
 
@@ -349,13 +347,12 @@
     {
         IReadOnlyList<KeyValuePair<string, string>> shown = row.Key is { Count: > 0 } read ? RowPresentation.KeyPairs(read, row.RowKey) : key;
 
-        <div class="ms-page-header ms-row-detail-header">
-            <h1 class="ms-page-title ms-row-detail-title">
-                <span class="ms-db-object-name">@row.Name</span>
+        @* The title is the row's identity: the table's name, then its key (the breadcrumb above names the way to the table and no longer repeats the key). The facts are one line under it. *@
+        <PageHeader Title="@(row.Name ?? Name ?? string.Empty)">
+            <TitleContent>
                 <span class="ms-row-detail-key ms-mono" title="@RowPresentation.KeyTitle(shown, Engine)">@RowPresentation.KeyTuple(shown, Engine)</span>
-            </h1>
-
-            <div class="ms-row-detail-actions">
+            </TitleContent>
+            <Actions>
                 <span class="ms-doc-detail-nav">
                     <a class="ms-btn ms-btn-sm ms-btn-icon @(previousKey is null ? "ms-btn-disabled" : null)"
                        href="@(previousKey is null ? "#" : NeighbourHref(previousKey))"
@@ -384,25 +381,26 @@
                             Title="Copy this row as JSON, its key, or a WHERE clause that finds it"
                             Label="@($"Copy from row {RowPresentation.KeyTuple(shown, Engine)}")"
                             Items="CopyItems(row, shown)" />
-            </div>
-        </div>
-
-        @if (row.LocatorNote is { Length: > 0 } locatorNote)
-        {
-            <p class="ms-muted ms-row-locator-note">This table has no key, so this row is named by its @Engine.LocatorName. @locatorNote</p>
-        }
-
-        <div class="ms-db-object-meta ms-row-detail-meta">
-            <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
-            @if (row.Ownership is { } ownership)
-            {
-                <DatabaseOwnerBadge Model="ownership" />
-            }
-            @if (row.RowKey is { } rowKey)
-            {
-                <span class="ms-db-object-fact" title="@rowKey.IndexName">key: @(rowKey.Source == DatabaseRowKeySource.PrimaryKey ? "primary key" : "unique index") (@string.Join(", ", rowKey.Columns))</span>
-            }
-        </div>
+            </Actions>
+            <Identity>
+                <div class="ms-db-object-meta ms-row-detail-meta">
+                    <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
+                    @if (row.Ownership is { } ownership)
+                    {
+                        <DatabaseOwnerBadge Model="ownership" />
+                    }
+                    @if (row.RowKey is { } rowKey)
+                    {
+                        <span class="ms-db-object-fact" title="@rowKey.IndexName">key: @(rowKey.Source == DatabaseRowKeySource.PrimaryKey ? "primary key" : "unique index") (@string.Join(", ", rowKey.Columns))</span>
+                    }
+                    @* How the row is named changes how to read its key, so it stays on screen, as one more fact of the identity line. *@
+                    @if (row.LocatorNote is { Length: > 0 } locatorNote)
+                    {
+                        <span class="ms-muted ms-row-locator-note">This table has no key, so this row is named by its @Engine.LocatorName. @locatorNote</span>
+                    }
+                </div>
+            </Identity>
+        </PageHeader>
 
         @if (row.RowSecurity)
         {
@@ -410,7 +408,7 @@
         }
 
         <div class="ms-split ms-row-detail-split">
-            <div class="ms-split-pane ms-row-detail-values">
+            <div class="ms-split-pane ms-row-detail-values" data-ms-main>
                 <div class="ms-kv ms-row-kv" role="list" aria-label="@($"Every column of {row.Name}")">
                     @for (int index = 0; index < row.Columns.Count; index++)
                     {

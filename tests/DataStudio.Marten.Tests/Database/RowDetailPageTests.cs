@@ -46,7 +46,25 @@ public class RowDetailPageTests
 
         page.Find(".ms-row-detail-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
         page.FindAll(".ms-db-breadcrumb a").Select(static x => x.TextContent).Should().Equal(["Database", "quartz", "qrtz_triggers"]);
-        page.Find(".ms-row-breadcrumb-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
+        page.FindAll(".ms-db-breadcrumb .ms-row-detail-key").Should().BeEmpty("the key is the title's, and the breadcrumb no longer repeats it (D55 rule 3)");
+    }
+
+    [Fact]
+    public async Task The_row_leads_with_its_values_and_the_header_holds_its_identity_and_actions()
+    {
+        await using var context = await RowUiData.ContextAsync();
+
+        var page = Render(context, TriggerRow);
+
+        page.Find(".ms-page-head .ms-page-title").TextContent.Should().Be("qrtz_triggers");
+        page.Find(".ms-page-head .ms-row-detail-key").TextContent.Should().Be("(QuartzScheduler, trigger-00, DEFAULT)");
+        page.Find(".ms-page-identity .ms-copy-badge-value").TextContent.Trim().Should().Be("quartz.qrtz_triggers");
+        page.FindAll(".ms-page-head-actions .ms-db-copy-menu-button").Should().ContainSingle().Which.TextContent.Should().Contain("Copy");
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-row-detail-values");
+        page.Find("[data-ms-main] .ms-row-kv").Should().NotBeNull("the row's values are the main content");
+
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("the page has no explanation of its own: there is nothing for an About");
+        page.FindAll("p.ms-muted").Should().BeEmpty("no standing paragraph of explanation stands on the row page");
     }
 
     [Fact]
@@ -199,11 +217,11 @@ public class RowDetailPageTests
         var page = Render(context,
             "studio/postgres/database/row?schema=quartz&name=qrtz_triggers&key.sched_name=QuartzScheduler&key.trigger_name=trigger-01&key.trigger_group=reports" + from);
 
-        IReadOnlyList<IElement> arrows = page.FindAll(".ms-row-detail-actions .ms-doc-detail-nav a");
+        IReadOnlyList<IElement> arrows = page.FindAll(".ms-page-head-actions .ms-doc-detail-nav a");
         arrows[0].GetAttribute("href").Should().Contain("key.trigger_name=trigger-00").And.Contain("from=");
         arrows[1].GetAttribute("href").Should().Contain("key.trigger_name=trigger-02");
 
-        page.FindAll(".ms-row-detail-actions a").Single(static x => x.TextContent == "Back to the rows")
+        page.FindAll(".ms-page-head-actions a").Single(static x => x.TextContent == "Back to the rows")
             .GetAttribute("href").Should().Be("postgres/database/object?schema=quartz&name=qrtz_triggers&tab=rows");
     }
 
@@ -214,7 +232,7 @@ public class RowDetailPageTests
 
         var page = Render(context, TriggerRow + "&from=javascript%3Aalert(1)");
 
-        string back = page.FindAll(".ms-row-detail-actions a").Single(static x => x.TextContent == "Back to the rows").GetAttribute("href")!;
+        string back = page.FindAll(".ms-page-head-actions a").Single(static x => x.TextContent == "Back to the rows").GetAttribute("href")!;
         back.Should().StartWith("postgres/database/object?schema=quartz&name=qrtz_triggers&tab=rows");
         page.Markup.Should().NotContain("javascript:");
     }
@@ -315,7 +333,7 @@ public class RowDetailPageTests
         context.Navigate(url);
 
         var page = context.Render<DetailPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-row-detail-header, .ms-empty, .ms-error-alert, .ms-row-state").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head, .ms-empty, .ms-error-alert, .ms-row-state").Should().NotBeEmpty());
         return page;
     }
 

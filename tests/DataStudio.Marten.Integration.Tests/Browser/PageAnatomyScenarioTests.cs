@@ -1766,4 +1766,81 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the result's tab strip at narrow widths");
         });
     }
+
+    /// <summary>What a detail page looks like now, in px: where its one main content starts, how tall the document is, and how many main contents are visible.</summary>
+    private const string MeasureDetail =
+        """
+        () => {
+            const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+            return {
+                mainTop: mains.length === 0 ? -1 : mains[0].getBoundingClientRect().top,
+                documentHeight: document.documentElement.scrollHeight,
+                visibleMains: mains.length,
+                title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
+            };
+        }
+        """;
+
+    /// <summary>
+    /// UX3-DETAIL-DB: the Table page (a table of the sample's Quartz schema) leads with its tab. The tab, its one main content, starts within 300 px of the top of the
+    /// window at 1440x900, the page has one visible main content, and the document does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_table_page_leads_with_its_tab_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-table", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/object?schema=quartz&name=qrtz_triggers"));
+            await page.Locator(".ms-page-head .ms-page-title").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-row-grid tbody tr.ms-row-item").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureDetail);
+            double top = m.GetProperty("mainTop").GetDouble();
+            Record($"table page (qrtz_triggers, 1440x900): main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
+
+            m.GetProperty("title").GetString().Should().Be("qrtz_triggers");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the tab starts on the first screen");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Table page at 390 px");
+
+            studio.AssertClean("the Table page as a detail");
+        });
+    }
+
+    /// <summary>
+    /// UX3-DETAIL-DB: the Row page leads with the row's values: they start within 300 px of the top of the window at 1440x900, one main content is visible, and the document
+    /// does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_row_page_leads_with_its_values_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-row", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/object?schema=quartz&name=qrtz_triggers"));
+            await page.Locator(".ms-row-grid tbody a.ms-row-open-link").First.ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
+            await page.WaitForURLAsync(static url => url.Contains("/database/row", StringComparison.Ordinal));
+            await page.Locator("[data-ms-main] .ms-row-kv .ms-row-kv-row").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureDetail);
+            double top = m.GetProperty("mainTop").GetDouble();
+            Record($"row page (qrtz_triggers, 1440x900): main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
+
+            m.GetProperty("title").GetString().Should().Be("qrtz_triggers");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the values start on the first screen");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Row page at 390 px");
+
+            studio.AssertClean("the Row page as a detail");
+        });
+    }
 }
