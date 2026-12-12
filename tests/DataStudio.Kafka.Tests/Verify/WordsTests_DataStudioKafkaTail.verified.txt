@@ -7,6 +7,12 @@ Live tail started.
 [PendingChange]
 The rows below are of the earlier tail.
 
+[SyntaxLead]
+A tail takes the same text as Search.
+
+[CaveatsTitle]
+What this tail does not cover
+
 [PausedLine(You)]
 Paused: you paused it. 5 records shown.
 

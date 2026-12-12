@@ -74,37 +74,7 @@
                     @* The scope: the topics and the isolation, always rendered open and never changed by Blazor. A tail that really starts folds it (scope.FoldAsync), the
                        visitor reopens it by its summary, and a pause or a resume leaves it as it is. A tail has no window. *@
                     <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, null, includeUncommitted, false)">
-                        <fieldset class="ms-k-topics" disabled="@busy">
-                            <legend>Topics</legend>
-                            <div class="ms-k-topics-header">
-                                <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
-                                <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
-                            </div>
-                            @if (VisibleTopics().ToList() is { Count: > 0 } shownTopics)
-                            {
-                                <div class="ms-k-topic-list">
-                                    @foreach (string name in shownTopics)
-                                    {
-                                        bool isSelected = selected.Contains(name);
-                                        <label class="ms-k-topic-option" @key="name">
-                                            <input type="checkbox"
-                                                   checked="@isSelected"
-                                                   disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
-                                                   @onchange="e => ToggleTopic(name, e.Value is true)" />
-                                            <span>@name</span>
-                                        </label>
-                                    }
-                                </div>
-                                @if (hiddenTopics > 0)
-                                {
-                                    <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
-                                }
-                            }
-                            else
-                            {
-                                <p class="ms-muted">No topic to follow@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
-                            }
-                        </fieldset>
+                        <KafkaTopicPicker Names="@topicNames" Selected="@selected" Verb="follow" Disabled="@busy" OnToggle="ToggleTopic" />
 
                         <label class="ms-k-isolation">
                             <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
@@ -129,46 +99,10 @@
                                   @onkeydown="OnPredicateKeyAsync"></textarea>
                     </div>
 
-                    @if (errors.Count > 0)
-                    {
-                        <ul class="ms-k-predicate-errors" aria-live="polite">
-                            @foreach (PredicateError problem in errors)
-                            {
-                                <li>@problem.Shown</li>
-                            }
-                        </ul>
-                        <pre class="ms-k-predicate-marks" aria-hidden="true">@MarkedText()</pre>
-                    }
+                    <KafkaPredicateErrors Errors="@errors" Text="@(planned?.Input.PredicateText ?? predicate)" />
 
                     <div class="ms-k-disclosures">
-                        <details class="ms-k-syntax">
-                            <summary>Search syntax</summary>
-                            <p>
-                                A tail takes the same text as Search. Fields: <code>key</code>, <code>header.&lt;name&gt;</code>, <code>ce.&lt;attribute&gt;</code> and <code>any</code>.
-                                Operators: <code>=</code>, <code>in (…)</code>, <code>^=</code> (starts with), <code>~</code> (contains), <code>is null</code>, <code>is not null</code>.
-                                Combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses.
-                            </p>
-                            <ul class="ms-k-syntax-examples">
-                                @foreach (string example in KafkaSearchBody.SyntaxExamples)
-                                {
-                                    <li><code>@example</code></li>
-                                }
-                            </ul>
-                            @if (Capabilities.IsEnabled(KafkaCapability.ReadPayloads))
-                            {
-                                <p>@KafkaText.SearchSyntaxValues</p>
-                                <ul class="ms-k-syntax-examples">
-                                    @foreach (string example in KafkaSearchBody.ValueSyntaxExamples)
-                                    {
-                                        <li><code>@example</code></li>
-                                    }
-                                </ul>
-                            }
-                            else
-                            {
-                                <p class="ms-muted">@KafkaText.SearchSyntaxNeedsReadPayloads</p>
-                            }
-                        </details>
+                        <KafkaSyntaxHelp Lead="@KafkaTailText.SyntaxLead" ReadPayloads="@Capabilities.IsEnabled(KafkaCapability.ReadPayloads)" />
 
                         @if (planned is { Plan.IsValid: true } shownPlan && session is null)
                         {
@@ -249,7 +183,7 @@
                 {
                     <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
                 }
-                <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
+                <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(allowance)</span>
             </Status>
             <Tools>
                 @if (session is { } exporting && !running && !starting && exporting.Ring.Count > 0)
@@ -294,8 +228,6 @@
 </div>
 
 @code {
-    private const int MaxListedTopics = 200;
-
     private readonly CancellationTokenSource lifetime = new();
     private readonly List<string> selected = [];
 
@@ -333,10 +265,8 @@
     private string? refusal;
     private string? topicsRefusal;
     private string? lastWritten;
-    private string topicFilter = string.Empty;
     private string predicate = string.Empty;
     private int droppedFromLink;
-    private int hiddenTopics;
     private bool includeUncommitted;
     private bool loadingTopics = true;
     private bool starting;
@@ -543,23 +473,10 @@
     // The form
     // ------------------------------------------------------------------------------------------------
 
-    private IEnumerable<string> VisibleTopics()
+    private void ToggleTopic((string Name, bool On) toggle)
     {
-        List<string> matching = [.. topicNames.Where(name => string.IsNullOrWhiteSpace(topicFilter) || name.Contains(topicFilter.Trim(), StringComparison.OrdinalIgnoreCase))];
-        hiddenTopics = Math.Max(0, matching.Count - MaxListedTopics);
+        (string name, bool on) = toggle;
 
-        // A selected topic stays visible, whatever the filter says.
-        return selected.Union(matching.Take(MaxListedTopics), StringComparer.Ordinal).Where(topicNames.Contains).OrderBy(static x => x, StringComparer.Ordinal).Take(MaxListedTopics + KafkaText.MaxSearchTopics);
-    }
-
-    private Task OnTopicFilterAsync(string text)
-    {
-        topicFilter = text;
-        return InvokeAsync(StateHasChanged);
-    }
-
-    private void ToggleTopic(string name, bool on)
-    {
         if (on && !selected.Contains(name, StringComparer.Ordinal) && selected.Count < KafkaText.MaxSearchTopics)
         {
             selected.Add(name);
@@ -621,33 +538,6 @@
             predicate = "(" + predicate.Trim() + ") and " + chip.Predicate;
         }
     }
-
-    /// <summary>The visitor's own text with each error's range in <c>&lt;mark&gt;</c>: it is echoed on their own screen and sent nowhere.</summary>
-    private RenderFragment MarkedText() => builder =>
-    {
-        string text = planned?.Input.PredicateText ?? predicate;
-        int position = 0;
-        int sequence = 0;
-
-        foreach (PredicateError problem in errors.OrderBy(static x => x.Start))
-        {
-            int start = Math.Clamp(problem.Start, position, text.Length);
-            int end = Math.Clamp(problem.Start + Math.Max(1, problem.Length), start, text.Length);
-
-            builder.AddContent(sequence++, text[position..start]);
-
-            if (end > start)
-            {
-                builder.OpenElement(sequence++, "mark");
-                builder.AddContent(sequence++, text[start..end]);
-                builder.CloseElement();
-            }
-
-            position = end;
-        }
-
-        builder.AddContent(sequence, text[position..]);
-    };
 
     // ------------------------------------------------------------------------------------------------
     // Starting, reading, pausing and resuming
@@ -1264,30 +1154,9 @@
         return (caughtUp, behind);
     }
 
-    /// <summary>
-    /// What the plan says, one line a note. All of them in every state but one: when the tail on screen is this plan's own run, a note its caveats already say is left
-    /// out (they say what the tail did), and every note it does not say stays.
-    /// </summary>
-    private IReadOnlyList<string> PlanNotes(KafkaTailPlanned shown)
-    {
-        IEnumerable<string> notes = shown.Plan.Notes.Select(static x => x.Text).Distinct(StringComparer.Ordinal);
-
-        if (session is { } tail && ReferenceEquals(shownRun, shown))
-        {
-            HashSet<string> said = new(KafkaTailText.Caveats(tail), StringComparer.Ordinal);
-            notes = notes.Where(x => !said.Contains(x));
-        }
-
-        return [.. notes];
-    }
-
-    /// <summary>The allowance line of the form: the process's allowance, or - when a profile gave this cluster a lower one of its own - that one, naming the profile.</summary>
-    private string AllowanceLine() => allowance switch
-    {
-        null => "Hourly allowance left: —",
-        { ClusterProfile: { } profile } own => KafkaText.ClusterAllowance(own.Left, own.PerHour, profile),
-        { } process => "Hourly allowance left: " + KafkaDisplay.Bytes(process.Left),
-    };
+    /// <summary>What the plan says, one line a note (<see cref="KafkaPlanNoteFilter" />): the tail's own caveats say some of them once the tail on screen is this plan's own.</summary>
+    private IReadOnlyList<string> PlanNotes(KafkaTailPlanned shown) =>
+        KafkaPlanNoteFilter.Left(shown.Plan.Notes.Select(static x => x.Text), session is { } tail && ReferenceEquals(shownRun, shown) ? KafkaTailText.Caveats(tail) : null);
 
     /// <summary>
     /// Writes the cluster and topics to the query string and <see cref="KafkaScanPlan.AuditText" /> to the fragment, so the link reopens the same form and a

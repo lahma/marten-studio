@@ -1,0 +1,82 @@
+@* The topics a search or a live tail reads (D55): a filter box, the count of what is ticked, the topics as checkboxes (a ticked one stays visible whatever the filter
+   says, and at most MaxSearchTopics can be ticked) and how many more match the filter than are listed. The page owns the selection and is told of each tick; the
+   filter is this part's own, so typing in it draws this part and not the page. Search and the live tail draw it the same way; Related records chooses among the
+   topics of its keys, with no filter, and keeps its own. *@
+
+<fieldset class="ms-k-topics" disabled="@Disabled">
+    <legend>Topics</legend>
+    <div class="ms-k-topics-header">
+        <KafkaFilterBox Placeholder="Filter topics" Value="@filter" OnFilterChanged="OnFilterAsync" />
+        <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(Selected.Count)</span>
+    </div>
+    @if (Visible(out int hidden) is { Count: > 0 } shown)
+    {
+        <div class="ms-k-topic-list">
+            @foreach (string name in shown)
+            {
+                bool isSelected = Selected.Contains(name);
+                <label class="ms-k-topic-option" @key="name">
+                    <input type="checkbox"
+                           checked="@isSelected"
+                           disabled="@(!isSelected && Selected.Count >= KafkaText.MaxSearchTopics)"
+                           @onchange="e => OnToggle.InvokeAsync((name, e.Value is true))" />
+                    <span>@name</span>
+                </label>
+            }
+        </div>
+        @if (hidden > 0)
+        {
+            <p class="ms-muted">@KafkaDisplay.Count(hidden, "more topic matches", "more topics match"); narrow the filter.</p>
+        }
+    }
+    else
+    {
+        <p class="ms-muted">@EmptySentence()</p>
+    }
+</fieldset>
+
+@code {
+    private const int MaxListedTopics = 200;
+
+    private string filter = string.Empty;
+
+    /// <summary>The topics the visitor may read.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<string> Names { get; set; } = [];
+
+    /// <summary>The ticked topics: the page's own list, read at each render.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<string> Selected { get; set; } = [];
+
+    /// <summary>The verb of the sentence for no topic: <c>search</c> or <c>follow</c> (<c>No topic to search.</c>).</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Verb { get; set; } = string.Empty;
+
+    /// <summary>Whether the page is busy: the topics cannot change while a run reads or a plan waits.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Raised with a topic's name and whether it is now ticked; the page changes its selection.</summary>
+    [Parameter]
+    public EventCallback<(string Name, bool On)> OnToggle { get; set; }
+
+    private Task OnFilterAsync(string text)
+    {
+        filter = text;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The topics to list (a selected topic stays visible, whatever the filter says) and how many that match the filter are left out.</summary>
+    private List<string> Visible(out int hidden)
+    {
+        List<string> matching = [.. Names.Where(name => string.IsNullOrWhiteSpace(filter) || name.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase))];
+        hidden = Math.Max(0, matching.Count - MaxListedTopics);
+
+        return [.. Selected.Union(matching.Take(MaxListedTopics), StringComparer.Ordinal).Where(Names.Contains).OrderBy(static x => x, StringComparer.Ordinal).Take(MaxListedTopics + KafkaText.MaxSearchTopics)];
+    }
+
+    private string EmptySentence() => "No topic to " + Verb + (string.IsNullOrWhiteSpace(filter) ? "." : " matches the filter.");
+}

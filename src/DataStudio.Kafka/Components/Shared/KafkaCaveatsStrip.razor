@@ -1,0 +1,27 @@
+@* What a result does not cover, always visible directly above the rows (D38): a negative is said only of what was read. One compact strip, a label and one line a
+   caveat, in the result zone of a workbench. A scrollable region, so it takes the keyboard's focus. The page decides the sentences; Related records' "Not found"
+   lines are the plan-notes strip's (KafkaPlanNotes), not this one's. *@
+
+@if (Caveats.Count > 0)
+{
+    <section class="ms-k-caveats" aria-label="@Title" tabindex="0">
+        <h2 class="ms-section-title">@Title</h2>
+        <ul>
+            @foreach (string caveat in Caveats)
+            {
+                <li>@caveat</li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The strip's label, which also names the region: what the result on screen does not cover.</summary>
+    [Parameter]
+    public string Title { get; set; } = KafkaSearchText.CaveatsTitle;
+
+    /// <summary>The sentences, in order; none draws nothing.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<string> Caveats { get; set; } = [];
+}

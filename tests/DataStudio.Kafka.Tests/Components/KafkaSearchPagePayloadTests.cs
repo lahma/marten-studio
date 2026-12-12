@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
+using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Tests.Support;
 
@@ -18,7 +19,7 @@ public class KafkaSearchPagePayloadTests
 {
     private static string Window(string topic) => $"&topic={topic}&from=2026-11-08T11%3A00%3A00Z&to=2026-11-08T13%3A00%3A00Z";
 
-    public static TheoryData<string> ValueExamples => new(KafkaSearchBody.ValueSyntaxExamples);
+    public static TheoryData<string> ValueExamples => new(KafkaSyntaxHelp.ValueSyntaxExamples);
 
     [Theory]
     [MemberData(nameof(ValueExamples))]

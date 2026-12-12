@@ -1,3 +1,6 @@
+[CaveatsTitle]
+What this result does not cover
+
 [IgnoreRecordIndex]
 Ignore the host's record index
 
@@ -122,7 +125,9 @@ made no progress
 stopped before its end
 
 [Not snapshotted: parameters that are objects]
+AllowanceLine(KafkaAllowance allowance)
 Caveats(KafkaScanResult result, Boolean leaveOutMissingTopics)
+EstimateText(KafkaScanEstimate estimate)
 IsMissingTopicNote(WindowNote note)
 SkippedLocalTime(String shown, DateTime local, TimeZoneInfo zone)
 State(PartitionEndState state, Int64 recordsRead, String topic, Int32 partition, KafkaIndexNarrowing narrowing)

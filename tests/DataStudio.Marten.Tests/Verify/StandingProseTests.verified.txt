@@ -55,9 +55,9 @@ src/DataStudio.JasperFx/Components/Shapes/EventShapePanel.razor: 6
 src/DataStudio.JasperFx/Components/Shapes/ShapeFindingsTable.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor: 4
 src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor: 8
-src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor: 11
+src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor: 12
-src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor: 11
+src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaTailRows.razor: 2
 src/DataStudio.Kafka/Components/Pages/KafkaTopicBody.razor: 12
 src/DataStudio.Kafka/Components/Pages/KafkaTopicsBody.razor: 2
@@ -69,8 +69,10 @@ src/DataStudio.Kafka/Components/Shared/KafkaRecordCompare.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaRecordDetail.razor: 5
 src/DataStudio.Kafka/Components/Shared/KafkaRecordLinks.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaRecordValue.razor: 2
+src/DataStudio.Kafka/Components/Shared/KafkaSyntaxHelp.razor: 3
 src/DataStudio.Kafka/Components/Shared/KafkaTailStatus.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaTimelineStrip.razor: 1
+src/DataStudio.Kafka/Components/Shared/KafkaTopicPicker.razor: 2
 src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor: 9
 src/DataStudio.Marten/Components/Pages/Query/Query.razor: 1
 src/DataStudio.Marten/Components/Pages/Schema/DdlTab.razor: 1
@@ -132,4 +134,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 677
+total: 672
