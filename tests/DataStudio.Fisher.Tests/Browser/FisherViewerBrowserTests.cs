@@ -62,7 +62,7 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await studio.Page.Locator("#ms-query-sql").FillAsync("select count(*) from fi_doc_customer");
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "may not run SQL");
+            await ShowsAsync(studio.Page.Locator(".ms-workbench-result .ms-query-error"), "may not run SQL");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
 
 

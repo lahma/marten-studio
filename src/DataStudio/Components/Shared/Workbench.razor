@@ -1,12 +1,14 @@
 @*
-    The workbench shape (D55): the input, one bar, then the result, which fills the rest of the window. The bar holds what
+    The workbench shape (D55): the editor, one bar, then the result, which fills the rest of the window. The editor is the
+    first zone: the parameter is Editor (Razor refuses a child element named Input, the void HTML element's name) and the
+    zone's CSS class stays ms-workbench-input, which the browser script measures. The bar holds what
     the run did on the left (Status), the actions that start it (Actions) and the result's tabs and export on the right
     (Tools). An empty zone still draws its div, so the layout does not jump when a status appears. The result is the page's
     main content, so it carries data-ms-main.
 *@
 
 <div class="ms-workbench @Class" data-ms-workbench>
-    <div class="ms-workbench-input">@Input</div>
+    <div class="ms-workbench-input">@Editor</div>
     <div class="ms-workbench-bar">
         <div class="ms-workbench-actions">@Actions</div>
         <div class="ms-workbench-status">@Status</div>
@@ -16,9 +18,12 @@
 </div>
 
 @code {
-    /// <summary>The editor or filter that produces the result.</summary>
+    /// <summary>
+    /// The editor or filter that produces the result. Named for what it is and not "Input": Razor refuses a child-content tag named
+    /// like an HTML void element, so <c>&lt;Input&gt;</c> could never be written inside the component.
+    /// </summary>
     [Parameter]
-    public RenderFragment? Input { get; set; }
+    public RenderFragment? Editor { get; set; }
 
     /// <summary>The buttons that run it, at the bar's left.</summary>
     [Parameter]

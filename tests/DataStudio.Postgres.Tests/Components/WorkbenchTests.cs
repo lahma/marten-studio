@@ -7,19 +7,19 @@ using Microsoft.AspNetCore.Components;
 namespace DataStudio.Postgres.Tests.Components;
 
 /// <summary>
-/// UX3-KIT: the workbench shape (D55): input, one bar, then the result, which is the page's main content.
+/// UX3-KIT: the workbench shape (D55): the editor (the <c>Editor</c> parameter, drawn in the <c>ms-workbench-input</c> zone), one bar, then the result, which is the page's main content.
 /// </summary>
 public class WorkbenchTests
 {
     private static RenderFragment Text(string html) => builder => builder.AddMarkupContent(0, html);
 
     [Fact]
-    public void The_zones_are_drawn_in_order_with_the_bar_between_the_input_and_the_result()
+    public void The_zones_are_drawn_in_order_with_the_bar_between_the_editor_and_the_result()
     {
         using BunitContext context = new();
 
         IRenderedComponent<Workbench> bench = context.Render<Workbench>(parameters => parameters
-            .Add(x => x.Input, Text("<textarea></textarea>"))
+            .Add(x => x.Editor, Text("<textarea></textarea>"))
             .Add(x => x.Actions, Text("<button>Run</button>"))
             .Add(x => x.Status, Text("<span>12 rows</span>"))
             .Add(x => x.Tools, Text("<button>Export</button>"))

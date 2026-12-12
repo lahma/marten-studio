@@ -74,12 +74,12 @@ public sealed class ReadNeverWritesBrowserTests(BrowserSuiteFixture fixture) : S
             await studio.Page.Locator("#ms-query-sql").FillAsync("delete from customers");
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "Refused by the read guard");
+            await ShowsAsync(studio.Page.Locator(".ms-workbench-result .ms-query-error"), "Refused by the read guard");
 
             await studio.Page.Locator("#ms-query-sql").FillAsync("select * from orders");
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
             await studio.Page.Locator(".ms-query-explain").ClickAsync();
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "nothing ran");
+            await ShowsAsync(studio.Page.Locator(".ms-query-status-text"), "nothing ran");
 
             DatabaseFiles after = Fixture.ReadNow();
 

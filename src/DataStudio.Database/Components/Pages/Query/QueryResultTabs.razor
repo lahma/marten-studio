@@ -1,0 +1,59 @@
+@using System.Globalization
+
+@*
+    The result's tabs, in the workbench bar's Tools zone (D55). The host keeps which one is selected and draws the selected
+    panel in the result zone; this draws the tablist, with the classes and ids the details tabs of QueryStats have always had.
+*@
+
+<div class="ms-query-tabs" role="tablist" aria-label="Query details">
+    @foreach (string tab in Tabs)
+    {
+        string current = tab;
+        <button type="button"
+                role="tab"
+                class="ms-query-tab @(string.Equals(Selected, current, StringComparison.Ordinal) ? "ms-query-tab-active" : "")"
+                id="@IdOf(current)"
+                aria-selected="@(string.Equals(Selected, current, StringComparison.Ordinal) ? "true" : "false")"
+                @key="current"
+                @onclick="() => OnSelect.InvokeAsync(current)">
+            @current
+            @if (string.Equals(current, MessagesTab, StringComparison.Ordinal) && MessageCount > 0)
+            {
+                <span class="ms-badge ms-query-tab-count">@MessageCount.ToString(CultureInfo.InvariantCulture)</span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>The tab showing the rows.</summary>
+    public const string ResultsTab = "Results";
+
+    /// <summary>The tab showing the statement that ran.</summary>
+    public const string SqlTab = "SQL";
+
+    /// <summary>The tab showing the plan.</summary>
+    public const string PlanTab = "Plan";
+
+    /// <summary>The tab showing anything the server raised as a notice.</summary>
+    public const string MessagesTab = "Messages";
+
+    /// <summary>The tabs, in order.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Tabs { get; set; } = [];
+
+    /// <summary>The selected tab.</summary>
+    [Parameter]
+    public string Selected { get; set; } = ResultsTab;
+
+    /// <summary>Raised with the tab's name when one is clicked.</summary>
+    [Parameter]
+    public EventCallback<string> OnSelect { get; set; }
+
+    /// <summary>How many notices there are, drawn as a count on the Messages tab.</summary>
+    [Parameter]
+    public int MessageCount { get; set; }
+
+    /// <summary>The element id of a tab: the panel it controls names it in <c>aria-labelledby</c>.</summary>
+    public static string IdOf(string tab) => "ms-query-tab-" + tab.ToLowerInvariant();
+}

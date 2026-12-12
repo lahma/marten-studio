@@ -52,9 +52,9 @@ public class SqlConsoleExplainTests
             new SqlConsoleRequest("select * from t order by id offset 150000 limit 10") { Explain = SqlExplain.Plan });
 
         panel.Find(".ms-query-tab-active").TextContent.Trim().Should().Be(QueryStats.PlanTab, "a plan is what Explain answers");
-        panel.FindAll(".ms-query-grid, .ms-query-export").Should().BeEmpty("the plan replaces the grid's one capped cell of it");
+        panel.FindAll(".ms-query-grid, .ms-query-export-menu").Should().BeEmpty("the plan replaces the grid's one capped cell of it, and there are no rows to export");
         panel.FindAll(".ms-plan-insight-code").Select(static x => x.TextContent).Should().Equal("P06");
-        panel.Find(".ms-query-editor-ok").TextContent.Should().StartWith("Planned in 3 ms").And.EndWith("nothing ran.");
+        panel.Find(".ms-query-status-text").TextContent.Trim().Should().StartWith("Planned in 3 ms").And.EndWith("nothing ran.");
     }
 
     [Fact]
@@ -67,11 +67,11 @@ public class SqlConsoleExplainTests
 
         var panel = context.Render<SqlConsolePanel>();
         panel.Find("#ms-query-sql").Change("select * from t order by c");
-        await panel.InvokeAsync(() => panel.Find(".ms-query-explain-analyze").Click());
+        await panel.InvokeAsync(() => panel.FindAll(".ms-query-more-explain .ms-menu-item").Single(static x => x.TextContent.Contains("Explain analyze", StringComparison.Ordinal)).Click());
 
         panel.WaitForAssertion(() => panel.FindAll(".ms-plan-tree").Should().ContainSingle());
         context.SqlConsole.Runs.Single().Request.Explain.Should().Be(SqlExplain.Analyze);
-        panel.Find(".ms-query-editor-ok").TextContent.Should().Be("Ran under EXPLAIN ANALYZE in 3 ms, and rolled back.");
+        panel.Find(".ms-query-status-text").TextContent.Trim().Should().Be("Ran under EXPLAIN ANALYZE in 3 ms, and rolled back.");
         panel.FindAll(".ms-plan-insight-code").Select(static x => x.TextContent).Should().Equal("P02");
     }
 

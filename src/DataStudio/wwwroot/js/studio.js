@@ -1857,11 +1857,13 @@
         };
     })();
 
-    // A workbench's result fills the rest of the window from 1024 px (the stylesheet's UX3-KIT section), and what is "the rest"
-    // is a measure only the browser has: the height of everything above the result. This keeps `--ms-workbench-top` on each
-    // result, in px from the top of the document, right as the page above it changes (a header About opening, a status line
-    // wrapping, the window resizing). Nothing here talks to .NET. At most one pass a frame, and the property is written only when
-    // its value changed, so a write that moves the layout cannot start another pass.
+    // A workbench's scroll region fills the rest of the window from 1024 px (the stylesheet's UX3-KIT section), and what is "the rest"
+    // is a measure only the browser has: the height of everything above the region. This keeps `--ms-workbench-top` on each scroll
+    // region itself (`.ms-workbench-result > .ms-table-scroll` and `.ms-workbench-scroll`), in px from the top of the document, right as the
+    // page above it changes (a header About opening, a status line wrapping, an error or a notice standing above the grid in the result
+    // zone, the window resizing). Measured on the region and not on the zone: whatever stands above the region inside the zone is above
+    // it too. Nothing here talks to .NET. At most one pass a frame, and the property is written only when its value changed, so a write
+    // that moves the layout cannot start another pass; a region's top does not depend on its own height, so the cap cannot loop.
     window.martenStudio.workbench = window.martenStudio.workbench || (function () {
         const property = "--ms-workbench-top";
         const observed = new Set();
@@ -1886,14 +1888,18 @@
                     continue;
                 }
 
-                for (const part of [bench.querySelector(":scope > .ms-workbench-input"), bench.querySelector(":scope > .ms-workbench-bar")]) {
+                // The editor and the bar move the result when they change size; the zone itself changes size when what is in it does (an
+                // error above the grid, a region drawn or taken away).
+                for (const part of [bench.querySelector(":scope > .ms-workbench-input"), bench.querySelector(":scope > .ms-workbench-bar"), result]) {
                     present.add(part);
                     observe(part);
                 }
 
-                const top = Math.ceil(result.getBoundingClientRect().top + window.scrollY) + "px";
-                if (result.style.getPropertyValue(property) !== top) {
-                    result.style.setProperty(property, top);
+                for (const region of result.querySelectorAll(":scope > .ms-table-scroll, .ms-workbench-scroll")) {
+                    const top = Math.ceil(region.getBoundingClientRect().top + window.scrollY) + "px";
+                    if (region.style.getPropertyValue(property) !== top) {
+                        region.style.setProperty(property, top);
+                    }
                 }
             }
 
@@ -1936,7 +1942,8 @@
                 new window.MutationObserver(function (records) {
                     for (const record of records) {
                         for (const node of record.addedNodes) {
-                            if (node.nodeType === 1 && (node.matches("[data-ms-workbench]") || node.querySelector("[data-ms-workbench]"))) {
+                            // A workbench drawn, or anything drawn inside one (a region of the result among it): measure again.
+                            if (node.nodeType === 1 && (node.matches("[data-ms-workbench]") || node.querySelector("[data-ms-workbench]") || node.closest("[data-ms-workbench]"))) {
                                 schedule();
                                 return;
                             }

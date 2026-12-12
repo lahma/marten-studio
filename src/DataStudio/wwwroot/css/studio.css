@@ -5803,10 +5803,6 @@ a.ms-event-chip:focus-visible {
     vertical-align: top;
 }
 
-.ms-query-export {
-    margin-top: var(--ms-space-md);
-}
-
 /* --------------------------------------------------------------------------
    Examples
    -------------------------------------------------------------------------- */
@@ -18163,8 +18159,7 @@ dialog.ms-modal::backdrop {
     min-height: 2.25rem;
 }
 
-.ms-workbench-actions,
-.ms-workbench-tools {
+.ms-workbench-actions {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -18172,7 +18167,16 @@ dialog.ms-modal::backdrop {
     flex: none;
 }
 
+/* The tools zone shrinks and wraps: .ms-main hides horizontal overflow, so a zone that never gives way cuts its last control off at a narrow width. */
 .ms-workbench-tools {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    justify-content: flex-end;
     margin-left: auto;
 }
 
@@ -18191,16 +18195,14 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* From 1024 px the result fills what is left of the window and scrolls inside itself, its header row held at the top;
+/* From 1024 px the result's scroll region fills what is left of the window and scrolls inside itself, its header row held at the top;
    below that the page flows as it always has. studio.js (martenStudio.workbench) keeps --ms-workbench-top right. */
 @media (min-width: 1024px) {
-    .ms-workbench-result {
-        --ms-workbench-fill: calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg));
-    }
-
+    /* The cap is read on the region itself: studio.js writes --ms-workbench-top on each scroll region, from its own top, so whatever
+       stands above the region inside the result zone (an error, a notice) is already above it. */
     .ms-workbench-result > .ms-table-scroll,
     .ms-workbench-result .ms-workbench-scroll {
-        max-height: max(16rem, var(--ms-workbench-fill));
+        max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)));
         overflow: auto;
         border-radius: var(--ms-radius-lg);
     }
@@ -18219,6 +18221,100 @@ dialog.ms-modal::backdrop {
         z-index: 1;
         background-color: var(--ms-color-surface-alt);
     }
+}
+
+/* ===== UX3-QUERY: the Query page as a workbench (D55) ===== */
+
+/* The SQL console and the where-clause mode: the editor, one bar, then the result, which fills the rest of the window (the UX3-KIT section sizes it).
+   Appended in D26 order; later wins on purpose. */
+
+/* The saved-and-recent panel is closed until the Saved button opens it; the browser script owns `hidden`. */
+.ms-query-side[hidden] {
+    display: none;
+}
+
+.ms-query-saved-toggle[aria-expanded="true"] {
+    background-color: var(--ms-color-surface-hover);
+}
+
+/* The editor, the bar and the result sit close: one bar between the input and what it produced (D55 rule 2), so the result is on the first screen. */
+.ms-query-workbench {
+    gap: var(--ms-space-xs);
+}
+
+/* The editor's filter row (the where mode's document type, rows and deleted) is part of the input: the workbench's gap spaces it. */
+.ms-query-workbench .ms-workbench-input > .ms-query-toolbar {
+    margin-bottom: var(--ms-space-sm);
+}
+
+.ms-query-workbench .ms-workbench-input .ms-query-editor-input {
+    border-radius: var(--ms-radius-md);
+}
+
+/* The bar: what the run did, at the left of its status; the result's tabs and its export at the right. */
+.ms-query-workbench .ms-workbench-status {
+    gap: var(--ms-space-xs) var(--ms-space-sm);
+}
+
+.ms-query-status-text {
+    font-variant-numeric: tabular-nums;
+}
+
+.ms-query-workbench .ms-query-truncated,
+.ms-query-workbench .ms-query-scope-chip {
+    margin-left: 0;
+}
+
+.ms-query-more-explain-button {
+    padding-inline: var(--ms-space-xs);
+}
+
+/* The result's tabs are a segmented control in the bar, not tabs hanging from a rule. */
+.ms-workbench-tools .ms-query-tabs {
+    padding: 0;
+    border-bottom: 0;
+    gap: var(--ms-space-xs);
+}
+
+.ms-workbench-tools .ms-query-tab {
+    border: 1px solid transparent;
+    border-radius: var(--ms-radius-md);
+    margin-bottom: 0;
+    padding: var(--ms-space-xs) var(--ms-space-sm);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-workbench-tools .ms-query-tab-active,
+.ms-workbench-tools .ms-query-tab:hover {
+    background-color: var(--ms-color-surface-alt);
+    border-color: var(--ms-color-border);
+}
+
+/* The result's panel: the details tabs' box with its cap and padding is the workbench's own region now. */
+.ms-query-result-panel {
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+}
+
+.ms-query-result-panel.ms-workbench-scroll {
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    border: 1px solid var(--ms-color-border);
+}
+
+.ms-query-result-panel .ms-query-grid-scroll,
+.ms-query-result-panel > .ms-table-scroll {
+    margin-top: 0;
+}
+
+/* The error is the first thing in the result zone, so the zone is the query container the narrow-screen refusal rule (UX-8) looks for. */
+.ms-query-workbench > .ms-workbench-result {
+    container: ms-query-status / inline-size;
+}
+
+.ms-workbench-result > .ms-query-error,
+.ms-workbench-result > .ms-alert {
+    margin-bottom: var(--ms-space-sm);
 }
 
 /* ===== UX3-KAFKA: the Kafka pages as workbenches (D55) ===== */

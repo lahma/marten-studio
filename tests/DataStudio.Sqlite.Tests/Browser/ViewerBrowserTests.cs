@@ -54,7 +54,7 @@ public sealed class ViewerBrowserTests(BrowserSuiteFixture fixture) : SqliteBrow
             await studio.Page.Locator("#ms-query-sql").BlurAsync();
             await studio.Page.Locator(".ms-query-run").ClickAsync();
 
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "may not run SQL");
+            await ShowsAsync(studio.Page.Locator(".ms-workbench-result .ms-query-error"), "may not run SQL");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
 
             studio.AssertClean("a viewer opening the SQL console");

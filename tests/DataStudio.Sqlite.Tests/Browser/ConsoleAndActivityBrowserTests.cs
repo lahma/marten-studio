@@ -30,7 +30,7 @@ public sealed class ConsoleAndActivityBrowserTests(BrowserSuiteFixture fixture) 
             await studio.Page.Locator(".ms-query-run").ClickAsync();
 
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid tbody tr"), 3);
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "3 rows");
+            await ShowsAsync(studio.Page.Locator(".ms-query-status-text"), "3 rows");
             await ShowsAsync(studio.Page.Locator("table.ms-query-grid"), "ix_orders_customer");
 
             studio.AssertClean("running a select in the SQL console");
@@ -46,7 +46,7 @@ public sealed class ConsoleAndActivityBrowserTests(BrowserSuiteFixture fixture) 
             await TypeAsync(studio, "select * from orders where customer_id = 7");
             await studio.Page.Locator(".ms-query-explain").ClickAsync();
 
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "nothing ran");
+            await ShowsAsync(studio.Page.Locator(".ms-query-status-text"), "nothing ran");
             ILocator tree = studio.Page.Locator(".ms-query-plan-tree");
             await ShowsAsync(tree, "ix_orders_customer");
 
@@ -66,7 +66,7 @@ public sealed class ConsoleAndActivityBrowserTests(BrowserSuiteFixture fixture) 
             await TypeAsync(studio, "insert into customers (id, name, email, country, created_at) values (9999, 'x', 'x@example.test', 'FI', '2026-01-01')");
             await studio.Page.Locator(".ms-query-run").ClickAsync();
 
-            ILocator status = studio.Page.Locator(".ms-query-editor-status");
+            ILocator status = studio.Page.Locator(".ms-workbench-result .ms-query-error");
             await ShowsAsync(status, "Refused by the read guard");
             await ShowsAsync(status, "nothing is written");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
@@ -96,7 +96,7 @@ public sealed class ConsoleAndActivityBrowserTests(BrowserSuiteFixture fixture) 
 
             await TypeAsync(studio, "delete from cache_entries");
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            ILocator status = studio.Page.Locator(".ms-query-editor-status");
+            ILocator status = studio.Page.Locator(".ms-workbench-result .ms-query-error");
             await ShowsAsync(status, "Refused by the read guard");
             await ShowsAsync(status, "nothing is written");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);

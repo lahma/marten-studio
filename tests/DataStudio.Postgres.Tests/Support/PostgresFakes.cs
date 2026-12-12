@@ -146,10 +146,19 @@ internal sealed class FakeSqlConsole : ISqlConsoleService
     /// <summary>What the next run returns, or <see langword="null" /> for an empty result.</summary>
     public SqlConsoleResult? Next { get; set; }
 
-    public Task<SqlConsoleResult> RunSqlAsync(StudioScope scope, SqlConsoleRequest request, CancellationToken cancellationToken = default)
+    /// <summary>A gate a test can hold shut to keep a run in flight; set it, and the run waits (bounded) until it is opened.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    public async Task<SqlConsoleResult> RunSqlAsync(StudioScope scope, SqlConsoleRequest request, CancellationToken cancellationToken = default)
     {
         Runs.Add((scope, request));
-        return Task.FromResult(Next ?? new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], null, null));
+
+        if (Gate is { } gate)
+        {
+            await gate.Task.Bounded();
+        }
+
+        return Next ?? new SqlConsoleResult([], [], false, 500, TimeSpan.Zero, [], null, null);
     }
 
     /// <summary>Every plan the Plan page asked for (X3), with the scope.</summary>

@@ -86,13 +86,13 @@ public sealed class FisherSqliteBrowserTests(BrowserSuiteFixture fixture) : Fish
 
             await TypeAsync(studio, "select * from fi_doc_order where id = 'x'");
             await studio.Page.Locator(".ms-query-explain").ClickAsync();
-            await ShowsAsync(studio.Page.Locator(".ms-query-editor-status"), "nothing ran");
+            await ShowsAsync(studio.Page.Locator(".ms-query-status-text"), "nothing ran");
             await ShowsAsync(studio.Page.Locator(".ms-query-plan-tree"), "fi_doc_order");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);
 
             await TypeAsync(studio, "insert into fi_doc_minimalnote (id, data) values ('x', '{}')");
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            ILocator status = studio.Page.Locator(".ms-query-editor-status");
+            ILocator status = studio.Page.Locator(".ms-workbench-result .ms-query-error");
             await ShowsAsync(status, "Refused by the read guard");
             await ShowsAsync(status, "nothing is written");
             await HasCountAsync(studio.Page.Locator("table.ms-query-grid"), 0);

@@ -13,6 +13,7 @@
 @inject IJSRuntime JsRuntime
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject NavigationManager Navigation
 
 @*
     The SQL console: arbitrary SQL against the whole database, so it is gated on RunSql, resolved with write-policy
@@ -51,102 +52,173 @@
            Said, not enforced: the service refuses regardless (hard rule 5). *@
         <WriteRefusal Refused="@(!mayRunSql)" Capability="@nameof(StudioCapability.RunSql)" />
 
-        @if (State.ActiveScope?.TenantId is { Length: > 0 } sqlTenant)
-        {
-            <p class="ms-muted ms-query-note ms-query-sql-tenant">
-                The console is not limited to <code>@sqlTenant</code>: nothing adds a tenant to a
-                statement you type, so it reads every tenant's rows, and it is authorized for
-                this database as a whole.
-            </p>
-        }
-
-        <QueryEditor EditorId="ms-query-sql"
-                     Label="SQL statement"
-                     Placeholder="select count(*) from …"
-                     Rows="8"
-                     Value="@Current.Text"
-                     ValueChanged="OnTextChangedAsync"
-                     OnInput="OnTextInput"
-                     Running="running"
-                     ElapsedMilliseconds="elapsedMilliseconds"
-                     ErrorMessage="@Current.Error"
-                     ErrorPosition="Current.ErrorPosition"
-                     Status="@Current.Status"
-                     OnRun="RunAsync"
-                     OnExplain="@ExplainCallback"
-                     ExplainTitle="@Settings.Text.ExplainTitle"
-                     OnExplainAnalyze="@ExplainAnalyzeCallback"
-                     OnCancel="CancelAsync"
-                     OnSave="SaveAsync" />
-
-        @* The module's note, in its own words: a span between backticks is drawn as code. *@
-        <p class="ms-muted ms-query-note">
-            @foreach ((string text, bool code) in NoteSegments(Settings.Text.ConsoleNote))
-            {
-                if (code)
+        @* The workbench (D55): the editor, one bar, then the result, which fills the rest of the window. *@
+        <Workbench Class="ms-query-workbench">
+            <Editor>
+                <QueryEditor @ref="editor"
+                             Toolbar="false"
+                             DescribedBy="@statusId"
+                             EditorId="ms-query-sql"
+                             Label="SQL statement"
+                             Placeholder="select count(*) from …"
+                             Rows="6"
+                             Value="@Current.Text"
+                             ValueChanged="OnTextChangedAsync"
+                             OnInput="OnTextInput"
+                             Running="running"
+                             ElapsedMilliseconds="elapsedMilliseconds"
+                             ErrorMessage="@Current.Error"
+                             ErrorPosition="Current.ErrorPosition"
+                             OnRun="RunAsync"
+                             OnExplain="@ExplainCallback"
+                             OnExplainAnalyze="@ExplainAnalyzeCallback"
+                             OnCancel="CancelAsync"
+                             OnSave="SaveAsync" />
+            </Editor>
+            <Actions>
+                @if (running)
                 {
-                    <code>@text</code>
+                    <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
                 }
                 else
                 {
-                    <text>@text</text>
+                    <button type="button" class="ms-btn ms-btn-sm ms-btn-primary ms-query-run" title="Run (Ctrl+Enter)" @onclick="RunClickAsync">Run</button>
+                    @if (Engine.ExplainModes.HasFlag(ConsoleExplainModes.Plan))
+                    {
+                        <button type="button"
+                                class="ms-btn ms-btn-sm ms-query-explain"
+                                title="@Settings.Text.ExplainTitle"
+                                @onclick="ExplainClickAsync">
+                            Explain
+                        </button>
+                    }
+
+                    @if (MoreItems() is { Count: > 0 } moreItems)
+                    {
+                        <MenuButton Items="moreItems"
+                                    Text=""
+                                    Title="More explain options"
+                                    Label="More explain options"
+                                    WrapperClass="ms-menu-button ms-query-more-explain"
+                                    ButtonClass="ms-btn ms-btn-sm ms-query-more-explain-button" />
+                    }
+
+                    <button type="button" class="ms-btn ms-btn-sm ms-query-save" title="Save (Ctrl+S)" @onclick="SaveClickAsync">Save…</button>
                 }
-            }
-        </p>
+            </Actions>
+            <Status>
+                @* One place for what the run did: the editor's aria-describedby names it. *@
+                <span id="@statusId" class="@(running ? "ms-query-running" : "ms-query-status-text")" role="status" aria-live="polite">
+                    @if (running)
+                    {
+                        <text>Running… @elapsedMilliseconds.ToString(CultureInfo.InvariantCulture) ms</text>
+                    }
+                    else if (string.IsNullOrWhiteSpace(Current.Error) && !string.IsNullOrWhiteSpace(Current.Status))
+                    {
+                        <text>@Current.Status</text>
+                    }
+                </span>
+                @if (Current.Result is { Truncated: true } capped)
+                {
+                    <span class="ms-chip ms-chip-warning ms-query-truncated">capped</span>
+                    <InfoHint Label="About the row cap">
+                        stopped at @capped.RowLimit.ToString(CultureInfo.InvariantCulture) rows
+                        - the reader was stopped rather than a <code>limit</code> appended, so the statement is still exactly what you typed.
+                    </InfoHint>
+                }
 
-        @if (!string.IsNullOrWhiteSpace(Current.Text) && Descriptor.PlanLink?.Invoke(Descriptor, State.ActiveScope, Current.Text) is { } planHref)
-        {
-            @* X3: the plan analyzer is a page of its own; this carries the statement there. It only fills the editor. *@
-            <p class="ms-query-note ms-query-open-plan">
-                <a class="ms-btn ms-btn-sm ms-query-open-plan-link"
-                   href="@planHref"
-                   title="Open this statement on the Plan page: its plan drawn as a tree and a table, with what to fix">Open in Plan</a>
-            </p>
-        }
+                @if (State.ActiveScope?.TenantId is { Length: > 0 } sqlTenant)
+                {
+                    @* The scope a result crosses stays visible (D55), and the sentence is one tap away, word for word. *@
+                    <span class="ms-chip ms-chip-warning ms-query-scope-chip ms-query-tenant-chip">all tenants</span>
+                    <InfoHint Label="About the tenant scope">
+                        The console is not limited to <code>@sqlTenant</code>: nothing adds a tenant to a
+                        statement you type, so it reads every tenant's rows, and it is authorized for
+                        this database as a whole.
+                    </InfoHint>
+                }
 
-        @if (Current.Result is { } result)
-        {
-            <QueryStats RowCount="result.Rows.Count"
-                        DurationMilliseconds="result.Duration.TotalMilliseconds"
-                        Truncated="result.Truncated"
-                        Sql="@Current.Text"
-                        Plan="@result.PlanJson"
-                        PlanTree="@result.PlanTree"
-                        PlanStatement="@Current.Planned"
-                        PlanFirst="true"
-                        PlanUnavailable="@(result.PlanUnavailable ?? Settings.Text.ConsoleNoPlan)"
-                        HasNotices="Engine.HasNotices"
-                        Messages="@result.Notices" />
+                @* The module's note, in its own words: a span between backticks is drawn as code. *@
+                <span class="ms-chip ms-query-readonly-chip">read-only</span>
+                <InfoHint Label="About the read-only transaction">
+                    @foreach ((string text, bool code) in NoteSegments(Settings.Text.ConsoleNote))
+                    {
+                        if (code)
+                        {
+                            <code>@text</code>
+                        }
+                        else
+                        {
+                            <text>@text</text>
+                        }
+                    }
+                </InfoHint>
+            </Status>
+            <Tools>
+                @if (Current.Result is { } toolsResult)
+                {
+                    <QueryResultTabs Tabs="Tabs" Selected="@selectedTab" OnSelect="SelectTab" MessageCount="toolsResult.Notices.Count" />
 
-            @if (result.Succeeded && !result.HasPlan)
-            {
-                <div class="ms-query-toolbar ms-query-export">
-                    <button type="button" class="ms-btn ms-btn-sm" @onclick="ExportJsonAsync">Export JSON</button>
-                    <button type="button" class="ms-btn ms-btn-sm" @onclick="ExportCsvAsync">Export CSV</button>
-                </div>
+                    @if (toolsResult.Succeeded && !toolsResult.HasPlan)
+                    {
+                        <MenuButton Items="ExportItems()"
+                                    Text="Export"
+                                    Label="Export"
+                                    WrapperClass="ms-menu-button ms-query-export-menu" />
+                    }
+                }
+            </Tools>
+            <Result>
+                @* The error is this run's result: it comes first. *@
+                <QueryErrorAlert Message="@Current.Error" Text="@Current.Text" Position="Current.ErrorPosition" />
 
-                <ResultGrid Columns="@GridColumns(result)"
-                            Rows="@GridRows(result)"
-                            VectorColumns="@GridVectors(result)"
-                            Truncated="result.Truncated"
-                            RowLimit="result.RowLimit"
-                            EmptyTitle="Nothing to show"
-                            EmptyText="That statement returned no result set." />
-            }
-        }
-        else
-        {
-            <ExamplesPanel Title="Try one of these"
-                           Examples="@Examples"
-                           OnPick="OnExamplePickedAsync" />
-        }
+                @if (Current.Result is { } result)
+                {
+                    <div class="ms-query-tab-panel ms-query-result-panel @(selectedTab == QueryResultTabs.ResultsTab ? "" : "ms-workbench-scroll")"
+                         role="tabpanel"
+                         aria-labelledby="@QueryResultTabs.IdOf(selectedTab)">
+                        @if (selectedTab == QueryResultTabs.PlanTab)
+                        {
+                            <QueryPlanPanel Plan="@result.PlanJson"
+                                            PlanTree="@result.PlanTree"
+                                            PlanStatement="@Current.Planned"
+                                            PlanUnavailable="@(result.PlanUnavailable ?? Settings.Text.ConsoleNoPlan)" />
+                        }
+                        else if (selectedTab == QueryResultTabs.MessagesTab)
+                        {
+                            <QueryMessagesList Messages="@result.Notices" />
+                        }
+                        else if (result.Succeeded)
+                        {
+                            <ResultGrid Columns="@(result.HasPlan ? [] : GridColumns(result))"
+                                        Rows="@(result.HasPlan ? [] : GridRows(result))"
+                                        VectorColumns="@GridVectors(result)"
+                                        Truncated="result.Truncated"
+                                        RowLimit="result.RowLimit"
+                                        Footer="false"
+                                        EmptyTitle="Nothing to show"
+                                        EmptyText="That statement returned no result set." />
+                        }
+                    </div>
+                }
+                else
+                {
+                    <ExamplesPanel Title="Try one of these"
+                                   Examples="@Examples"
+                                   OnPick="OnExamplePickedAsync" />
+                }
+            </Result>
+        </Workbench>
     }
 </div>
 
 @code {
+    private readonly string statusId = "ms-query-status-" + Guid.NewGuid().ToString("N")[..8];
     private readonly CancellationTokenSource lifetime = new();
     private readonly SqlConsoleSession ownSession = new();
 
+    private QueryEditor? editor;
+    private string selectedTab = QueryResultTabs.ResultsTab;
     private CancellationTokenSource? runCts;
     private CancellationTokenSource? tickCts;
     private bool running;
@@ -199,6 +271,9 @@
     {
         State.ScopeChanged += OnScopeChangedAsync;
 
+        // A console that comes back with the plan of an Explain (another mode of the page was open meanwhile) shows that plan.
+        selectedTab = Current.Result is { HasPlan: true } ? QueryResultTabs.PlanTab : QueryResultTabs.ResultsTab;
+
         // Idempotent, and normally already done by the layout. Called here so the panel also works when it is the
         // only thing rendered, which is what a component test and a studio whose whole Query page is this do.
         await State.EnsureInitializedAsync(lifetime.Token);
@@ -220,6 +295,7 @@
     private async Task OnScopeChangedAsync()
     {
         Current.ForgetResult();
+        selectedTab = QueryResultTabs.ResultsTab;
 
         await AskGateAsync();
         await InvokeAsync(StateHasChanged);
@@ -357,6 +433,10 @@
             session.Result = result;
             session.Planned = explain != SqlExplain.None && result.HasPlan ? session.Text : null;
 
+            // After an Explain - or a statement the visitor typed as an EXPLAIN - the plan is the answer, so its tab is the one drawn;
+            // after anything else, the rows are.
+            selectedTab = result.HasPlan ? QueryResultTabs.PlanTab : QueryResultTabs.ResultsTab;
+
             if (result.Rejection is { } rejection)
             {
                 session.Error = rejection.Message;
@@ -493,6 +573,64 @@
             // The circuit went away while the timer was waiting.
         }
     }
+
+    private string[] Tabs => Engine.HasNotices ? ResultTabsWithMessages : ResultTabsWithoutMessages;
+
+    private static readonly string[] ResultTabsWithMessages = [QueryResultTabs.ResultsTab, QueryResultTabs.PlanTab, QueryResultTabs.MessagesTab];
+    private static readonly string[] ResultTabsWithoutMessages = [QueryResultTabs.ResultsTab, QueryResultTabs.PlanTab];
+
+    private Task SelectTab(string tab)
+    {
+        selectedTab = tab;
+        return Task.CompletedTask;
+    }
+
+    // The bar's buttons act on the editor's live text exactly as its own did: each takes the box's value first.
+    private Task RunClickAsync() => editor is null ? Task.CompletedTask : editor.RunClickAsync();
+
+    private Task SaveClickAsync() => editor is null ? Task.CompletedTask : editor.SaveClickAsync();
+
+    private Task ExplainClickAsync() => editor is null ? Task.CompletedTask : editor.ExplainClickAsync();
+
+    private Task ExplainAnalyzeClickAsync() => editor is null ? Task.CompletedTask : editor.ExplainAnalyzeClickAsync();
+
+    /// <summary>
+    /// The menu beside Explain: Explain analyze when the engine has it, and the link to the Plan page when there is one for this
+    /// statement - the same two offers the console always made, offered under the same conditions.
+    /// </summary>
+    private List<(string Label, string? Detail, Func<Task> OnSelect)> MoreItems()
+    {
+        List<(string Label, string? Detail, Func<Task> OnSelect)> items = [];
+
+        if (Engine.ExplainModes.HasFlag(ConsoleExplainModes.Analyze))
+        {
+            items.Add((
+                "Explain analyze",
+                "Runs the statement under EXPLAIN (ANALYZE, BUFFERS), inside the console's read-only transaction and statement timeout, and draws what it did.",
+                ExplainAnalyzeClickAsync));
+        }
+
+        if (!string.IsNullOrWhiteSpace(Current.Text) && Descriptor.PlanLink?.Invoke(Descriptor, State.ActiveScope, Current.Text) is { } planHref)
+        {
+            // X3: the plan analyzer is a page of its own; this carries the statement there. It only fills the editor.
+            items.Add((
+                "Open in Plan",
+                "Open this statement on the Plan page: its plan drawn as a tree and a table, with what to fix",
+                () =>
+                {
+                    Navigation.NavigateTo(planHref);
+                    return Task.CompletedTask;
+                }));
+        }
+
+        return items;
+    }
+
+    private List<(string Label, string? Detail, Func<Task> OnSelect)> ExportItems() =>
+    [
+        ("Export JSON", null, ExportJsonAsync),
+        ("Export CSV", null, ExportCsvAsync),
+    ];
 
     private async Task ExportJsonAsync()
     {
