@@ -355,7 +355,7 @@ public class AcceptedChecksTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-checks").Should().ContainSingle());
-        page.FindAll(".ms-health-finding").Should().BeEmpty("an accepted finding is not drawn as a card that asks for attention");
+        page.FindAll(".ms-finding-row").Should().BeEmpty("an accepted finding is not drawn as a card that asks for attention");
         page.Find(".ms-health-empty .ms-empty-title").TextContent.Trim().Should().Be("Nothing to report");
 
         var accepted = page.Find("tr.ms-table-row.ms-health-check-checked:has(.ms-health-accepted)");

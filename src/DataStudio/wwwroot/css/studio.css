@@ -17698,28 +17698,7 @@ dialog.ms-modal::backdrop {
 }
 
 /* ===== V2-B2-A: the Health page's Critical list (#87) ===== */
-/* One compact region above the areas: each Critical finding the visitor may see, its code and title, linking to its card. */
-.ms-health-critical {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-sm);
-    min-width: 0;
-    padding: var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-left: 4px solid var(--ms-color-danger);
-    border-radius: var(--ms-radius-lg);
-    background: var(--ms-color-surface);
-}
-
-.ms-health-critical-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
+/* The region's own rules moved to UX3-HEALTH (D55): it is one line now. The link and title rules below are still its. */
 .ms-health-critical-link {
     display: flex;
     flex-wrap: wrap;
@@ -19330,6 +19309,45 @@ dialog.ms-modal::backdrop {
 .ms-detail-crumb {
     margin-bottom: 0;
     font-size: var(--ms-font-size-sm);
+
+/* ===== UX3-HEALTH: the Health page is a report of folded rows (D55) ===== */
+
+/* The header's two run buttons each stand with the hint that explains them. */
+.ms-health-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+}
+
+/* The findings are the page's main content: the rows of an area sit close, one line each while folded. */
+.ms-health-findings {
+    min-width: 0;
+}
+
+.ms-health-rows,
+.ms-health-muted-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-xs);
+    min-width: 0;
+}
+
+.ms-health-muted-list {
+    margin-top: var(--ms-space-sm);
+    opacity: 0.8;
+}
+
+/* A finding's address ends in its row's fragment: the row is scrolled to with a margin above it, and marked by the outline the earlier
+   `ms-health-finding-linked` rule draws. */
+.ms-health-rows > details,
+.ms-health-muted-list > details {
+    scroll-margin-top: var(--ms-space-md);
+}
+
+/* What an opened row holds: the explanation, the evidence, the remedy, the actions and Mute, a column as the card was. */
+.ms-health-row-detail {
+    display: flex;
+    flex-direction: column;
     gap: var(--ms-space-sm);
     min-width: 0;
 }
@@ -19487,4 +19505,41 @@ dialog.ms-modal::backdrop {
     flex-direction: row;
     align-items: center;
     gap: var(--ms-space-xs);
+
+/* The heading a FindingRow draws round its subject and summary (HeadingLevel) is there for a screen reader's heading list only: it takes no
+   size, weight or margin of its own and no box, so the row's summary line lays its parts out as without it. */
+.ms-finding-heading {
+    display: contents;
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+/* The Critical line (#87): one line at the top of the findings that names each Critical finding the visitor may see and links its row. It
+   carries the danger edge the row has, wraps between names, and counts nothing. */
+.ms-health-critical-line {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    min-width: 0;
+    padding: var(--ms-space-xs) var(--ms-space-md);
+    border-left: 4px solid var(--ms-color-danger);
+}
+
+.ms-health-critical-label {
+    font-size: var(--ms-font-size-xs);
+    font-weight: var(--ms-font-weight-bold);
+    text-transform: uppercase;
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-health-critical-names {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--ms-space-xs) var(--ms-space-lg);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }

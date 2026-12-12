@@ -338,6 +338,8 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
 
             await studio.GoAsync(fixture.Host.StudioUrl("postgres/health?store=tenants&db=tenant_c"));
 
+            // The status table folds (D55): the scenario opens it.
+            await page.Locator(".ms-health-checks summary").ClickAsync();
             ILocator checkedRows = page.Locator("table.ms-health-check-table tbody tr.ms-health-check-checked");
             await checkedRows.First.WaitForAsync();
             (await checkedRows.CountAsync()).Should().BeGreaterThan(5, "the core checks ran against tenant_c");
@@ -385,7 +387,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
         ("postgres/database/sessions", ".ms-sessions-stats"),
         ("postgres/database/connection", "#conn-settings tbody tr"),
         ("postgres/relationships", ".ms-graph-toolbar, .ms-schema-note, .ms-alert"),
-        ("postgres/health", "table.ms-health-check-table tbody tr"),
+        ("postgres/health", ".ms-health-checks"),
         ("postgres/query", "#ms-query-sql"),
         ("postgres/plan", "#ms-plan-sql"),
         ("activity", "h1.ms-page-title"),

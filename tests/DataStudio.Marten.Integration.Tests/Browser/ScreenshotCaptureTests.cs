@@ -257,15 +257,15 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
                 page.Locator(HealthBrowser.Visible("c04")), HealthBrowser.HealthRefresh(page), HealthBrowser.AfterAMinute,
                 "C04 a minute after the idle-in-transaction switch was turned on");
 
-            await page.Locator(".ms-health-summary-line").First.WaitForAsync();
+            await page.Locator(".ms-health-checks").WaitForAsync();
             await page.WaitForFunctionAsync(
                 """
                 () => {
                   const refresh = [...document.querySelectorAll('.ms-health-actions button')].find(b => b.textContent.trim() === 'Refresh');
                   return refresh !== undefined && !refresh.disabled
                     && document.querySelector('.ms-health .ms-loading-spinner') === null
-                    && document.querySelector('.ms-health-area article[id^="finding-t07"]') !== null
-                    && document.querySelector('.ms-health-area article[id^="finding-c04"]') !== null;
+                    && document.querySelector('.ms-health-area details[id^="finding-t07"]') !== null
+                    && document.querySelector('.ms-health-area details[id^="finding-c04"]') !== null;
                 }
                 """,
                 null,

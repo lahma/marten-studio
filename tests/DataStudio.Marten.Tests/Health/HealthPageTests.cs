@@ -76,13 +76,17 @@ public class HealthPageTests
             FakeHealthService.Finding("K02", HealthSeverity.Info, "Extended tracking is off"));
 
         var page = context.Render<HealthPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-health-finding").Should().HaveCount(3));
+        page.WaitForAssertion(() => page.FindAll(".ms-finding-row").Should().HaveCount(3));
 
         page.TextOfAll(".ms-health-area > .ms-section-title").Should().Equal("Daemon and high water", "Configuration");
 
         IElement pinned = page.Find("#finding-d01");
-        pinned.QuerySelector(".ms-health-severity")!.TextContent.Trim().Should().Be("Critical");
-        pinned.QuerySelector(".ms-health-finding-title")!.TextContent.Trim().Should().Be("The high-water mark is pinned");
+        pinned.TagName.Should().Be("DETAILS", "a finding is a row that opens in place");
+        pinned.HasAttribute("open").Should().BeFalse("an address that did not name it leaves it folded");
+        pinned.QuerySelector(":scope > summary .ms-finding-severity")!.TextContent.Trim().Should().Be("Critical");
+        pinned.QuerySelector(":scope > summary .ms-finding-code")!.TextContent.Trim().Should().Be("D01");
+        pinned.QuerySelector(":scope > summary h3.ms-finding-heading .ms-finding-summary")!.TextContent.Trim().Should().Be("The high-water mark is pinned",
+            "each finding stays a heading, as its card's title was, so a screen reader moves between findings by heading");
         pinned.QuerySelector(".ms-health-evidence dt")!.TextContent.Trim().Should().Be("Setting");
         pinned.QuerySelector(".ms-health-measured")!.TextContent.Should().Contain("2026-10-15 09:00:00", "in the visitor's time zone, UTC in the test");
         pinned.QuerySelector(".ms-sql-disclosure code")!.TextContent.Should().Contain("@schema");
@@ -121,18 +125,18 @@ public class HealthPageTests
         context.Health.WithFindings(FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
 
         var page = context.Render<HealthPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-health-finding").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
 
         page.Find(".ms-health-mute").Click();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-health-finding").Should().BeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().BeEmpty());
         page.Find(".ms-health-muted summary").TextContent.Should().Contain("1 finding muted in this browser");
         page.Find(".ms-health-empty .ms-empty-description").TextContent.Should().Contain("muted in this browser");
 
         context.JSInterop.Invocations.Should().Contain(static x => x.Identifier == "martenStudio.health.setMuted");
 
         page.Find(".ms-health-muted .ms-health-mute").Click();
-        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-health-finding").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
     }
 
     /// <summary>Blocked storage: the page is correct without it - nothing is remembered, nothing breaks.</summary>
@@ -145,11 +149,11 @@ public class HealthPageTests
         context.Health.WithFindings(FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
 
         var page = context.Render<HealthPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-health-finding").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
 
         page.Find(".ms-health-mute").Click();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-health-finding").Should().BeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().BeEmpty());
         page.FindAll(".ms-error-alert").Should().BeEmpty("a mute the browser could not keep is still a mute for this tab");
     }
 
@@ -161,7 +165,8 @@ public class HealthPageTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.Find(".ms-health-deeper").HasAttribute("disabled").Should().BeTrue());
-        page.Find(".ms-health-deeper-note").TextContent.Should().Contain("no such check yet");
+        page.Find("#ms-health-deeper-note").TextContent.Should().Contain("no such check yet");
+        page.Find(".ms-health-deeper").GetAttribute("aria-describedby").Should().Be("ms-health-deeper-note", "the button keeps the note as its description");
     }
 
     [Fact]

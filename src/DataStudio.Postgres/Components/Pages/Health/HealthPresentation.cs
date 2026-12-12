@@ -17,6 +17,16 @@ internal static class HealthPresentation
         _ => "Info",
     };
 
+    /// <summary>What a count of one severity counts, in the header's status: "critical", "warning" or "warnings", "info".</summary>
+    /// <param name="severity">The severity.</param>
+    /// <param name="count">How many findings of it.</param>
+    public static string SeverityNoun(HealthSeverity severity, int count) => severity switch
+    {
+        HealthSeverity.Critical => "critical",
+        HealthSeverity.Warning => count == 1 ? "warning" : "warnings",
+        _ => "info",
+    };
+
     /// <summary>The chip class for a severity.</summary>
     public static string ChipClass(HealthSeverity severity) => severity switch
     {

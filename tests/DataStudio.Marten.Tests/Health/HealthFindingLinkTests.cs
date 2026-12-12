@@ -52,6 +52,38 @@ public class HealthFindingLinkTests
         page.FindAll(".ms-health-finding-gone").Should().BeEmpty();
     }
 
+    /// <summary>D55: a finding reached by an address arrives opened, and only that one: the rest of the rows are folded.</summary>
+    [Fact]
+    public async Task The_row_the_fragment_names_arrives_opened_and_the_others_folded()
+    {
+        await using StudioComponentContext context = await ReadyAsync("studio/postgres/health#finding-d01", K01, D01);
+        context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find("#finding-d01").HasAttribute("open").Should().BeTrue(), TimeSpan.FromSeconds(5));
+        page.Find("#finding-k01").HasAttribute("open").Should().BeFalse();
+    }
+
+    /// <summary>The header's counts link to the first finding of a severity: the address changes its fragment on this very page, and the page reveals it.</summary>
+    [Fact]
+    public async Task A_link_to_a_finding_on_this_page_is_revealed_without_a_reload()
+    {
+        await using StudioComponentContext context = await ReadyAsync("studio/postgres/health", K01, D01);
+        context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => page.FindAll("#finding-d01").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+        Reveals(context).Should().BeEmpty();
+
+        string href = page.Find(".ms-fact-link").GetAttribute("href")!;
+        href.Should().EndWith("#finding-d01", "the critical count leads to the first critical finding");
+
+        context.Navigate("studio/postgres/health#finding-d01");
+
+        page.WaitForAssertion(() => Reveals(context).Should().ContainSingle().Which.Arguments.Should().Equal("finding-d01"), TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task A_refresh_after_it_does_not_scroll_the_visitor_back()
     {

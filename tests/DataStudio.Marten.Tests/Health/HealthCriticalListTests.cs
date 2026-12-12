@@ -43,8 +43,10 @@ public class HealthCriticalListTests
 
         var page = context.Render<HealthPage>();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-health-critical").Should().ContainSingle(), TimeSpan.FromSeconds(5));
-        page.Find(".ms-health-critical .ms-section-title").TextContent.Trim().Should().Be("1 critical finding");
+        page.WaitForAssertion(() => page.FindAll(".ms-health-critical-line").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+        page.Find(".ms-health-critical-line .ms-health-critical-label").TextContent.Trim().Should().Be("Critical");
+        page.FindAll(".ms-health-critical-line .ms-section-title").Should().BeEmpty("the line counts nothing: the header's counts do");
+        page.Find(".ms-health-critical-line").TextContent.Should().NotMatchRegex(@"\d+ critical", "no count of its own");
 
         IElement link = page.Find(".ms-health-critical-link");
         link.QuerySelector(".ms-health-code")!.TextContent.Trim().Should().Be("S01");
@@ -52,7 +54,7 @@ public class HealthCriticalListTests
 
         // Above the first area, in the document's order.
         string markup = page.Markup;
-        markup.IndexOf("ms-health-critical\"", StringComparison.Ordinal).Should().BePositive().And
+        markup.IndexOf("ms-health-critical-line\"", StringComparison.Ordinal).Should().BePositive().And
             .BeLessThan(markup.IndexOf("ms-health-area\"", StringComparison.Ordinal),
                 "the region is drawn before any area, so a Critical finding is never reached by scrolling past the Warnings");
     }
@@ -69,7 +71,8 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().HaveCount(2), TimeSpan.FromSeconds(5));
-        page.Find(".ms-health-critical .ms-section-title").TextContent.Trim().Should().Be("2 critical findings");
+        page.FindAll(".ms-health-critical-line .ms-health-critical-link").Should().HaveCount(2);
+        page.Find(".ms-health-critical-line").TextContent.Should().NotMatchRegex(@"\d+ critical", "no count of its own");
         page.TextOfAll(".ms-health-critical-link .ms-health-code").Should().BeEquivalentTo("S01", "D01");
     }
 
@@ -81,7 +84,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-area").Should().NotBeEmpty(), TimeSpan.FromSeconds(5));
-        page.FindAll(".ms-health-critical").Should().BeEmpty();
+        page.FindAll(".ms-health-critical-line").Should().BeEmpty();
     }
 
     [Fact]
@@ -92,7 +95,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-empty").Should().ContainSingle(), TimeSpan.FromSeconds(5));
-        page.FindAll(".ms-health-critical").Should().BeEmpty();
+        page.FindAll(".ms-health-critical-line").Should().BeEmpty();
     }
 
     /// <summary>
@@ -112,7 +115,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.Find(".ms-health-withheld").TextContent.Should().Contain("1 finding not shown to you"), TimeSpan.FromSeconds(5));
-        page.FindAll(".ms-health-critical").Should().BeEmpty("the one Critical finding is withheld, so nothing here could name it");
+        page.FindAll(".ms-health-critical-line").Should().BeEmpty("the one Critical finding is withheld, so nothing here could name it");
         page.Markup.Should().NotContain("S01");
     }
 
@@ -132,9 +135,11 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().ContainSingle(), TimeSpan.FromSeconds(5));
-        page.Find(".ms-health-critical .ms-section-title").TextContent.Trim().Should().Be("1 critical finding");
+        page.Find(".ms-health-critical-line .ms-health-critical-label").TextContent.Trim().Should().Be("Critical");
+        page.FindAll(".ms-health-critical-line .ms-section-title").Should().BeEmpty("the line counts nothing: the header's counts do");
+        page.Find(".ms-health-critical-line").TextContent.Should().NotMatchRegex(@"\d+ critical", "no count of its own");
         page.TextOfAll(".ms-health-critical-link .ms-health-code").Should().Equal("S01");
-        page.Find(".ms-health-critical").TextContent.Should().NotContain("K05").And.NotContain("The console reads as the data source's role");
+        page.Find(".ms-health-critical-line").TextContent.Should().NotContain("K05").And.NotContain("The console reads as the data source's role");
     }
 
     [Fact]
@@ -147,7 +152,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-area").Should().NotBeEmpty(), TimeSpan.FromSeconds(5));
-        page.FindAll(".ms-health-critical").Should().BeEmpty("an accepted Critical finding is not one the page asks attention for");
+        page.FindAll(".ms-health-critical-line").Should().BeEmpty("an accepted Critical finding is not one the page asks attention for");
     }
 
     /// <summary>A finding the visitor muted in this browser is out of every count, the list included, and is kept under "muted in this browser".</summary>
@@ -160,15 +165,15 @@ public class HealthCriticalListTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().ContainSingle(), TimeSpan.FromSeconds(5));
 
-        page.Find(".ms-health-finding-critical .ms-health-mute").Click();
+        page.Find(".ms-finding-critical .ms-health-mute").Click();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-health-critical").Should().BeEmpty("the one Critical finding is muted"), TimeSpan.FromSeconds(5));
+        page.WaitForAssertion(() => page.FindAll(".ms-health-critical-line").Should().BeEmpty("the one Critical finding is muted"), TimeSpan.FromSeconds(5));
         page.Find(".ms-health-muted summary").TextContent.Should().Contain("1 finding muted in this browser");
         page.Find(".ms-health-muted").TextContent.Should().Contain("S01");
     }
 
     [Fact]
-    public async Task Each_links_target_is_a_card_on_the_page_and_is_the_address_of_the_page_with_that_card_as_its_fragment()
+    public async Task Each_links_target_is_a_row_on_the_page_and_is_the_address_of_the_page_with_that_card_as_its_fragment()
     {
         await using StudioComponentContext context = await ReadyAsync(
             Warning("T04"),
@@ -189,15 +194,14 @@ public class HealthCriticalListTests
 
             string id = href[(hash + 1)..];
             IElement card = page.Find("#" + id);
-            card.TagName.Should().Be("ARTICLE");
-            card.GetAttribute("tabindex").Should().Be("-1", "a card can take focus");
-            card.ClassList.Should().Contain("ms-health-finding-critical");
+            card.TagName.Should().Be("DETAILS", "the finding is a row that opens in place");
+            card.ClassList.Should().Contain("ms-finding-critical");
             page.FindAll("#" + id).Should().ContainSingle("an element id is one per page");
         }
     }
 
     [Fact]
-    public async Task Following_a_link_scrolls_to_its_card_and_moves_focus_to_it()
+    public async Task Following_a_link_asks_the_script_to_open_its_row_and_focus_its_summary()
     {
         await using StudioComponentContext context = await ReadyAsync(Warning("T04"), Critical("D01", "The high-water mark is pinned", HealthArea.Daemon));
         context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
@@ -210,7 +214,7 @@ public class HealthCriticalListTests
         page.WaitForAssertion(() =>
         {
             context.JSInterop.Invocations.Where(static x => x.Identifier == Reveal).Should().ContainSingle().Which.Arguments.Should().Equal("finding-d01");
-            context.JSInterop.Invocations.Where(static x => x.Identifier == Focus).Should().ContainSingle("focus lands on the card the link names");
+            context.JSInterop.Invocations.Where(static x => x.Identifier == Focus).Should().BeEmpty("the script that opens the row also focuses its summary: the page has no element to focus itself");
         }, TimeSpan.FromSeconds(5));
     }
 

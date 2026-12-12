@@ -131,6 +131,9 @@ public class PostgresMenuScenarioTests(BrowserSuiteFixture fixture)
 
             // On a long page the rail stays with the window, and so does its credit.
             await studio.GoAsync(fixture.Host.StudioUrl(HealthPath));
+            // The status table folds (D55): open it, so the page is the long one this scenario needs.
+            await page.Locator(".ms-health-checks").WaitForAsync();
+            await page.Locator(".ms-health-checks summary").ClickAsync();
             await page.Locator("table.ms-health-check-table tbody tr").First.WaitForAsync();
             await page.EvaluateAsync("() => window.scrollTo(0, 1500)");
 
@@ -172,6 +175,8 @@ public class PostgresMenuScenarioTests(BrowserSuiteFixture fixture)
     {
         await studio.GoAsync(fixture.Host.StudioUrl(HealthPath));
         await studio.WaitForCircuitAsync();
+        await studio.Page.Locator(".ms-health-checks").WaitForAsync();
+        await studio.Page.Locator(".ms-health-checks summary").ClickAsync();
         await studio.Page.Locator("table.ms-health-check-table tbody tr").First.WaitForAsync();
     }
 
