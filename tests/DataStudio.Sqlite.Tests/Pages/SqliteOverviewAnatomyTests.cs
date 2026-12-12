@@ -78,7 +78,13 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         var facts = page.FindAll(".ms-fact").Select(static x => (Value: x.QuerySelector(".ms-fact-value")!.TextContent.Trim(), Label: x.QuerySelector(".ms-fact-label")!.TextContent.Trim())).ToList();
 
         facts.Should().Contain(static x => x.Value == "1" && x.Label.Length > 0, "the sample database has exactly one of something, which is the case this test is about");
-        facts.Where(static x => x.Value == "1").Should().OnlyContain(static x => !x.Label.EndsWith('s'), "one of something is singular");
-        facts.Where(static x => x.Value != "1").Should().OnlyContain(static x => x.Label.EndsWith('s') || x.Label.EndsWith("ex", StringComparison.Ordinal) || x.Label.EndsWith("es", StringComparison.Ordinal), "any other number is plural");
+        (string Singular, string Plural)[] nouns = [("table", "tables"), ("view", "views"), ("index", "indexes"), ("trigger", "triggers")];
+
+        // The label is exactly the singular for one and exactly the plural for any other number: "2 index" and "1 indexes" both fail.
+        foreach ((string value, string label) in facts)
+        {
+            (string singular, string plural) = nouns.Single(x => x.Singular == label || x.Plural == label);
+            label.Should().Be(value == "1" ? singular : plural, $"a fact of {value} is named in the {(value == "1" ? "singular" : "plural")}");
+        }
     }
 }

@@ -30,6 +30,9 @@ internal sealed class FakeHealthService : IHealthService
     /// <summary>What <see cref="GetReportAsync" /> throws, when a test is about a page that must survive it.</summary>
     public Exception? Failure { get; set; }
 
+    /// <summary>When set, <see cref="GetReportAsync" /> waits for it before answering: a page that has asked and not yet been answered.</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
     /// <summary>Every report request, in order.</summary>
     public IReadOnlyList<HealthReportRequest> Requests => requests;
 
@@ -40,7 +43,19 @@ internal sealed class FakeHealthService : IHealthService
     {
         requests.Add(request);
 
+        if (Hold is { } hold)
+        {
+            return AnswerAfterAsync(hold, cancellationToken);
+        }
+
         return Failure is not null ? Task.FromException<HealthReport>(Failure) : Task.FromResult(Report);
+    }
+
+    private async Task<HealthReport> AnswerAfterAsync(TaskCompletionSource hold, CancellationToken cancellationToken)
+    {
+        await hold.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        return Failure is not null ? throw Failure : Report;
     }
 
     public Task<HealthGlance?> GlanceAsync(StudioScope scope, CancellationToken cancellationToken = default)

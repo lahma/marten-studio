@@ -166,6 +166,37 @@ public class OverviewAnatomyTests
     }
 
     [Fact]
+    public async Task A_health_report_not_yet_read_is_checking_and_has_no_tone_until_it_is_read()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+        context.Health.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().NotBeEmpty());
+        page.StatLinkValue("Health").Should().Be("checking");
+        page.StatLinkTone("Health").Should().BeEmpty("a report that has not come back is not a warning");
+
+        context.Health.Hold.SetResult();
+
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("nothing to report"));
+        page.StatLinkTone("Health").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task When_the_counts_read_throws_the_error_notice_is_the_one_main_content()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+        context.EventData.CountsException = new InvalidOperationException("the events table is gone");
+
+        var page = context.Render<Overview>();
+
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("the events table is gone");
+        page.FindAll(".ms-overview-projections").Should().BeEmpty("no counts, no projection table: the notice is the main content");
+    }
+
+    [Fact]
     public async Task When_the_counts_cannot_be_read_the_error_notice_is_the_one_main_content()
     {
         using StudioComponentContext context = await ScopedAsync();
