@@ -1863,16 +1863,19 @@
     // it changes (a header About opening, a status line wrapping, an error, a notice or a strip standing above the grid in the result
     // zone, the window resizing); and `--ms-workbench-below`, the px from the region's bottom edge to the bottom edge of `.ms-content`
     // (its border box, so the content's bottom padding is in it), which is whatever follows the region (a disclosure, a footer, a pager).
-    // The stylesheet's cap is the window less both, so the document does not scroll as well as the region. Each region is measured by
-    // itself: two capped regions in one workbench can still make the document scroll. Neither measure depends on the region's own height
-    // (the top is what is above it, the distance below is what is after it, and `.ms-content` is as tall as its content), so a cap
-    // that moves the region cannot move what it was computed from. Nothing here talks to .NET.
+    // The stylesheet's cap is the window less both, so the document does not scroll as well as the region. With one region in a
+    // workbench neither measure depends on the region's own height (the top is what is above it, the distance below is what is after
+    // it, and `.ms-content` is as tall as its content), so a cap that moves the region cannot move what it was computed from. With
+    // two or more, the distance below one contains the heights of the regions after it, so a pass walks a workbench's regions from the
+    // last to the first and takes the later regions' heights out of the distance: a region's measures then depend on the regions
+    // before it and never on the ones after it, and the passes settle. The first region takes the window, a later one its floor, and the
+    // document may scroll; that is the accepted outcome. Nothing here talks to .NET.
     // The passes: one a frame at most, and a property is written only when its value changed, so a write that moves the layout cannot
     // start a pass that writes again. A pass is asked for by what the browser reports (a box that resized: the zone, the editor, the
     // bar, the content, the region itself, which resizes when its cap moves under it) and by the DOM (a node drawn or taken away
     // inside a workbench, a region re-created by the renderer). A node drawn runs the pass at once, in the observer's microtask and
-    // before the frame is painted, so a region the renderer re-creates is not painted once with the stylesheet's fallbacks; a pass a
-    // frame has had already waits for the next frame.
+    // before the frame is painted, so a region the renderer re-creates is measured before anything reads it; a pass a frame has had
+    // already waits for the next frame.
     window.martenStudio.workbench = window.martenStudio.workbench || (function () {
         const topProperty = "--ms-workbench-top";
         const belowProperty = "--ms-workbench-below";
@@ -1914,13 +1917,20 @@
                     observe(part);
                 }
 
-                for (const region of result.querySelectorAll(":scope > .ms-table-scroll, .ms-workbench-scroll")) {
+                const regions = Array.from(result.querySelectorAll(":scope > .ms-table-scroll, .ms-workbench-scroll"));
+                for (const region of regions) {
                     // The region itself: it changes size when its cap moves, which is how a change above it that the zone's size does not show
                     // (the region taking back what a block above gave up) still asks for a pass.
                     present.add(region);
                     observe(region);
+                }
 
-                    // A region that is not drawn (a hidden panel) has no position to measure; its next pass is its size changing.
+                // From the last region to the first, so that what a region is measured against never contains a height that depends on it:
+                // the distance below a region has the heights of the drawn regions after it taken out. A region that is not drawn (a hidden
+                // panel) has no position to measure; its next pass is its size changing.
+                let later = 0;
+                for (let index = regions.length - 1; index >= 0; index--) {
+                    const region = regions[index];
                     if (region.getClientRects().length === 0) {
                         continue;
                     }
@@ -1928,8 +1938,10 @@
                     const box = region.getBoundingClientRect();
                     write(region, topProperty, Math.ceil(box.top + window.scrollY));
                     if (contentBottom !== null) {
-                        write(region, belowProperty, Math.max(0, Math.ceil(contentBottom - box.bottom)));
+                        write(region, belowProperty, Math.max(0, Math.ceil(contentBottom - box.bottom - later)));
                     }
+
+                    later += box.height;
                 }
             }
 
@@ -2001,11 +2013,14 @@
                 new window.MutationObserver(function (records) {
                     let drawn = false;
                     let moved = false;
-                    for (const record of records) {
+                    scan: for (const record of records) {
                         for (const node of record.addedNodes) {
-                            // A workbench drawn, or anything drawn inside one (a region of the result among it): measure again.
-                            if (node.nodeType === 1 && (node.matches("[data-ms-workbench]") || node.querySelector("[data-ms-workbench]") || node.closest("[data-ms-workbench]"))) {
+                            // A workbench drawn, or anything drawn inside one (a region of the result among it): measure again. The way up is
+                            // asked first (it is a short walk and covers the node itself), the subtree only for a node outside every workbench,
+                            // and the first match ends the scan.
+                            if (node.nodeType === 1 && (node.closest("[data-ms-workbench]") !== null || node.querySelector("[data-ms-workbench]") !== null)) {
                                 drawn = true;
+                                break scan;
                             }
                         }
 

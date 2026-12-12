@@ -63,6 +63,8 @@ public class RememberAndWorkbenchScriptTests
         workbench.Should().Contain("observe(region)", "the region resizes when its cap moves, which asks for a pass");
         workbench.Should().Contain("cancelAnimationFrame", "a pass run at once takes the place of the one waiting for the frame");
         workbench.Should().Contain("passedThisFrame", "a frame has one pass at most");
+        workbench.Should().Contain("index = regions.length - 1; index >= 0; index--", "regions are measured from the last to the first, so a region never depends on the ones after it");
+        workbench.Should().Contain("contentBottom - box.bottom - later", "the heights of the regions after a region are taken out of the room below it");
         workbench.Should().Contain(".ms-workbench-scroll").And.Contain(":scope > .ms-table-scroll");
         workbench.Should().Contain("closest(\"[data-ms-workbench]\")", "a node drawn inside a workbench asks for a new measure");
         workbench.Should().Contain("data-ms-workbench");

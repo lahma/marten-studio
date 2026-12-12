@@ -18199,8 +18199,10 @@ dialog.ms-modal::backdrop {
     /* The cap is read on the region itself: studio.js writes --ms-workbench-top on each scroll region, from its own top, so whatever
        stands above the region inside the result zone (an error, a notice) is already above it, and --ms-workbench-below, the distance
        from the region's bottom edge to the content's, so whatever follows it (a disclosure, a pager, the footer) is left room too and
-       the document does not scroll as well. Each region is measured by itself: two capped regions in one workbench can still make the
-       document scroll. Before the first measure the bottom gap is one step of the spacing scale. */
+       the document does not scroll as well. With two capped regions in one workbench the script takes the heights of the regions after
+       a region out of the room it leaves below it, so a region depends on the ones before it and never the reverse and the measures
+       settle: the first takes the window, a later one its 16rem floor, and the document may scroll, which is accepted. Before the first
+       measure the bottom gap is one step of the spacing scale. */
     .ms-workbench-result > .ms-table-scroll,
     .ms-workbench-result .ms-workbench-scroll {
         max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-workbench-below, var(--ms-space-lg))));
