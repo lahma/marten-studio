@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using Microsoft.JSInterop;
@@ -65,23 +67,62 @@ public class HealthFindingLinkTests
         page.Find("#finding-k01").HasAttribute("open").Should().BeFalse();
     }
 
-    /// <summary>The header's counts link to the first finding of a severity: the address changes its fragment on this very page, and the page reveals it.</summary>
+    /// <summary>
+    /// The header's counts link to the first finding of a severity. In a browser a click on a link that only adds a fragment to the current address
+    /// raises no <c>LocationChanged</c> (it scrolls and returns), so the page cannot learn of it from the address: the link carries its own click,
+    /// which asks the script to open the row and focus its summary, as the Critical line's does.
+    /// </summary>
     [Fact]
-    public async Task A_link_to_a_finding_on_this_page_is_revealed_without_a_reload()
+    public async Task Clicking_a_count_in_the_header_asks_the_script_to_open_and_focus_its_row_and_keeps_its_address()
     {
         await using StudioComponentContext context = await ReadyAsync("studio/postgres/health", K01, D01);
         context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
 
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => page.FindAll("#finding-d01").Should().ContainSingle(), TimeSpan.FromSeconds(5));
-        Reveals(context).Should().BeEmpty();
+        Reveals(context).Should().BeEmpty("nothing named a finding");
 
-        string href = page.Find(".ms-fact-link").GetAttribute("href")!;
-        href.Should().EndWith("#finding-d01", "the critical count leads to the first critical finding");
+        IElement link = page.Find(".ms-page-head .ms-fact-link");
+        link.GetAttribute("href").Should().EndWith("#finding-d01", "the critical count leads to the first critical finding, and a new tab still works");
 
-        context.Navigate("studio/postgres/health#finding-d01");
+        link.Click();
 
         page.WaitForAssertion(() => Reveals(context).Should().ContainSingle().Which.Arguments.Should().Equal("finding-d01"), TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>
+    /// A scope change rewrites the address with the same fragment (<c>?db=b#finding-x</c>): the page reads the fragment once, on its first
+    /// render, so it neither reveals that anchor in the other database nor says a finding it never held is gone.
+    /// </summary>
+    [Fact]
+    public async Task A_change_of_address_after_the_first_render_reveals_nothing_and_says_nothing()
+    {
+        await using StudioComponentContext context = await ReadyAsync("studio/postgres/health#finding-d01", K01, D01);
+        context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => Reveals(context).Should().ContainSingle(), TimeSpan.FromSeconds(5));
+
+        context.Navigate("studio/postgres/health?db=other#finding-s02-elsewhere");
+
+        await page.InvokeAsync(static () => Task.CompletedTask);
+        Reveals(context).Should().ContainSingle("the address is dealt with once");
+        page.FindAll(".ms-health-finding-gone").Should().BeEmpty();
+    }
+
+    /// <summary>The notices of an address that named a finding the report does not hold or the host accepted belong to the reveal that made them.</summary>
+    [Fact]
+    public async Task A_new_reveal_clears_what_the_last_one_said()
+    {
+        await using StudioComponentContext context = await ReadyAsync("studio/postgres/health#finding-c08-temp-files", K01, D01);
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => page.Find(".ms-health-finding-gone").TextContent.Trim().Should().Be(Gone), TimeSpan.FromSeconds(5));
+
+        context.JSInterop.Setup<bool>(Reveal, "finding-d01").SetResult(true);
+        page.Find(".ms-page-head .ms-fact-link").Click();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-health-finding-gone").Should().BeEmpty("a click on a row that is there is a new reveal"), TimeSpan.FromSeconds(5));
     }
 
     [Fact]

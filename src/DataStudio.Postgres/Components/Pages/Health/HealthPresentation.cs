@@ -82,6 +82,22 @@ internal static class HealthPresentation
     /// <param name="reason">The host's reason, as configured.</param>
     public static string AcceptedReasonText(string? reason) => string.IsNullOrWhiteSpace(reason) ? string.Empty : ": " + reason;
 
+    /// <summary>
+    /// Whether a check that could not run leaves the page's findings possibly short: it failed, or it ran out of time (a statement timeout, a lock
+    /// wait, its own budget) or of the sweep's. What the host chose (no extension, a missing privilege) and the studio's own pool share are not
+    /// this: they are stable states the status table lists, and a row the visitor is short of the gate of is not theirs to be told about.
+    /// </summary>
+    /// <param name="check">The check's status row.</param>
+    public static bool CouldNotRun(HealthCheckStatus check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+
+        return check.BelowGate is null
+            && (check.Outcome == HealthCheckOutcome.Failed
+                || (check.Outcome == HealthCheckOutcome.Unavailable
+                    && check.UnavailableReason is HealthUnavailableReason.TimedOut or HealthUnavailableReason.SweepBudget));
+    }
+
     /// <summary>A cost tier, in words.</summary>
     public static string TierLabel(HealthCostTier tier) => tier switch
     {

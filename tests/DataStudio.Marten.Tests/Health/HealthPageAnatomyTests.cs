@@ -199,7 +199,10 @@ public class HealthPageAnatomyTests
             [
                 new HealthCheckStatus("K01", "AutoCreate in Production", HealthArea.Configuration, HealthCostTier.InProcess, HealthCheckOutcome.Checked, 1, null, null, null, "https://example.invalid/k01", []),
                 new HealthCheckStatus("T07", "Dead rows", HealthArea.Tables, HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "It could not read pg_stat_user_tables.", null, "https://example.invalid/t07", []),
-                new HealthCheckStatus("T08", "Bloat", HealthArea.Tables, HealthCostTier.Catalog, HealthCheckOutcome.Failed, 0, null, "It timed out.", null, "https://example.invalid/t08", []),
+                new HealthCheckStatus("T08", "Bloat", HealthArea.Tables, HealthCostTier.Catalog, HealthCheckOutcome.Unavailable, 0, null, "It ran out of time.", "57014", "https://example.invalid/t08", [])
+                {
+                    UnavailableReason = HealthUnavailableReason.TimedOut,
+                },
             ],
         };
 

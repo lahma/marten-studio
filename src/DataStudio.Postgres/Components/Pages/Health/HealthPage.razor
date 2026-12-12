@@ -37,7 +37,8 @@
                         <Fact @key="severity"
                               Value="@count.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                               Label="@HealthPresentation.SeverityNoun(severity, count)"
-                              Href="@(first is null ? null : HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, first))" />
+                              Href="@(first is null ? null : HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, first))"
+                              OnClick="@(() => first is null ? Task.CompletedTask : ShowFindingAsync(first.Anchor))" />
                     }
                     @if (VisibleFindings.Count == 0)
                     {
@@ -226,17 +227,17 @@
             @* The address named a finding the host accepted (issue #35): it draws no card, and its check's row says why. *@
             <div class="ms-alert ms-alert-info ms-health-finding-accepted" role="status">
                 <div class="ms-alert-content">
-                    <p>This application accepted @acceptedCode's finding: its row under What was checked says why.</p>
+                    <p>This application accepted @acceptedCode's finding: its row under What was checked, below, says why.</p>
                 </div>
             </div>
         }
 
-        @if (report.Checks.Where(static x => x.Outcome == HealthCheckOutcome.Failed).Select(static x => x.Code).ToList() is { Count: > 0 } failedChecks)
+        @if (report.Checks.Where(HealthPresentation.CouldNotRun).Select(static x => x.Code).ToList() is { Count: > 0 } failedChecks)
         {
             @* A check that could not run means a finding may be missing: said as one line, and the table under What was checked says why. *@
             <div class="ms-alert ms-alert-warning ms-health-checks-failed" role="status">
                 <div class="ms-alert-content">
-                    <p>@HealthPresentation.Count(failedChecks.Count, "check") could not run: @string.Join(", ", failedChecks). The list under What was checked says why.</p>
+                    <p>@HealthPresentation.Count(failedChecks.Count, "check") could not run: @string.Join(", ", failedChecks). What was checked, below, says why.</p>
                 </div>
             </div>
         }
@@ -467,30 +468,6 @@
         // Nothing is read here: this runs during prerendering too, and the sweep waits for the circuit.
         State.ScopeChanged += OnScopeChangedAsync;
         Mutes.Changed += OnMutesChangedAsync;
-        Navigation.LocationChanged += OnLocationChanged;
-    }
-
-    /// <summary>
-    /// A link to a finding on this very page (a count in the header, a pasted address): the address changes its fragment and nothing else, so the
-    /// finding it names is revealed the way the first address's is. A handler that only hands the work to the renderer, never an async void.
-    /// </summary>
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
-    {
-        if (disposed || FindingFragment(e.Location) is not { } fragment)
-        {
-            return;
-        }
-
-        _ = InvokeAsync(async () =>
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            linkedFinding = fragment;
-            await RevealLinkedFindingAsync();
-        });
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -576,6 +553,10 @@
 
         linkedFinding = null;
 
+        // A new reveal starts with nothing said about the last one.
+        linkedFindingGone = false;
+        linkedFindingAccepted = null;
+
         // Only an id the report holds goes to the script, which looks it up by id and does nothing else with it.
         HealthReportFinding? match = shown.Findings.FirstOrDefault(x => string.Equals(x.Anchor, id, StringComparison.Ordinal));
 
@@ -629,6 +610,10 @@
             return;
         }
 
+        // A reveal of a row the visitor chose is a new one: what the address said before is not true of it.
+        linkedFindingGone = false;
+        linkedFindingAccepted = null;
+
         try
         {
             // The script opens the row and moves focus to its summary, so a keyboard visitor lands where the link said.
@@ -662,6 +647,8 @@
         }
 
         report = null;
+        linkedFindingGone = false;
+        linkedFindingAccepted = null;
 
         // A result is about the database it was read in: another scope shows none of it.
         actionResults.Clear();
@@ -1106,7 +1093,6 @@
 
         State.ScopeChanged -= OnScopeChangedAsync;
         Mutes.Changed -= OnMutesChangedAsync;
-        Navigation.LocationChanged -= OnLocationChanged;
 
         try
         {

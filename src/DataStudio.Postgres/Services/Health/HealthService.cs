@@ -986,6 +986,7 @@ internal sealed class HealthService : IHealthService
             {
                 AcceptedCount = acceptedCount,
                 AcceptedReason = acceptedCount > 0 ? ofCheck.First(static x => x.Accepted).AcceptedReason : null,
+                UnavailableReason = result.Outcome == HealthCheckOutcome.Unavailable ? result.Problem?.UnavailableReason : null,
             });
         }
 
