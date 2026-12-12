@@ -18222,10 +18222,13 @@ dialog.ms-modal::backdrop {
    below that the page flows as it always has. studio.js (martenStudio.workbench) keeps --ms-workbench-top right. */
 @media (min-width: 1024px) {
     /* The cap is read on the region itself: studio.js writes --ms-workbench-top on each scroll region, from its own top, so whatever
-       stands above the region inside the result zone (an error, a notice) is already above it. */
+       stands above the region inside the result zone (an error, a notice) is already above it, and --ms-workbench-below, the distance
+       from the region's bottom edge to the content's, so whatever follows it (a disclosure, a pager, the footer) is left room too and
+       the document does not scroll as well. Each region is measured by itself: two capped regions in one workbench can still make the
+       document scroll. Before the first measure the bottom gap is one step of the spacing scale. */
     .ms-workbench-result > .ms-table-scroll,
     .ms-workbench-result .ms-workbench-scroll {
-        max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)));
+        max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-workbench-below, var(--ms-space-lg))));
         overflow: auto;
         /* The region is the containing block of what is positioned inside it (the JSON viewer's visually hidden live text is absolute), so
            that nothing in it reaches past the region and makes the document scroll as well. */

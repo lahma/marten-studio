@@ -724,4 +724,131 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private sealed record MeasureResult(double EditorBottom, double RegionTop, double Gap, int RowsInside, int RowCount, int VisibleMains);
 
     private sealed record LastRowResult(double LastBottom, double InnerHeight, double RegionTop, double HeadTop, double HeadBottom, double LastTop, double Scrolled);
+
+    /// <summary>
+    /// UX3-KIT-2: what the region's two measures say, and whether the page agrees with them. The region's top is the one measured, rounded up; what
+    /// follows it is the distance from its bottom edge to the content's bottom edge; and the document does not scroll as well as the region.
+    /// </summary>
+    private const string RegionSettled =
+        """
+        () => {
+            const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+            const content = document.querySelector('.ms-content').getBoundingClientRect();
+            const box = region.getBoundingClientRect();
+            return parseFloat(region.style.getPropertyValue('--ms-workbench-top')) === Math.ceil(box.top + window.scrollY)
+                && parseFloat(region.style.getPropertyValue('--ms-workbench-below')) === Math.ceil(content.bottom - box.bottom)
+                && document.documentElement.scrollHeight <= window.innerHeight;
+        }
+        """;
+
+    private const string RegionBottom = "() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().bottom";
+
+    [BrowserFact]
+    public async Task What_follows_the_region_is_left_room_and_the_region_takes_it_back_when_it_goes()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-room-below", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            double before = await page.EvaluateAsync<double>(RegionBottom);
+
+            // A block after the workbench, inside the content (a disclosure opening, a pager): the region gives up its height for it.
+            await page.EvaluateAsync(
+                """
+                () => {
+                    const block = document.createElement('div');
+                    block.id = 'ms-probe-below';
+                    block.style.height = '60px';
+                    document.querySelector('.ms-content').appendChild(block);
+                }
+                """);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            double during = await page.EvaluateAsync<double>(RegionBottom);
+            Record($"60 px block after the workbench: region bottom {before:0.#} -> {during:0.#} px of {await page.EvaluateAsync<int>("() => window.innerHeight")}");
+            (await page.EvaluateAsync<double>("() => window.innerHeight") - during).Should().BeGreaterThanOrEqualTo(60, "the room below the region holds the block, so the document does not scroll");
+
+            // And it takes the height back when the block goes.
+            await page.EvaluateAsync("() => document.getElementById('ms-probe-below').remove()");
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            (await page.EvaluateAsync<double>(RegionBottom)).Should().BeInRange(before - 1, before + 1, "the region grows back to what it was");
+
+            // No loop: once settled, a measure that is right writes nothing, over sixty frames.
+            int writes = await page.EvaluateAsync<int>(
+                """
+                () => new Promise(resolve => {
+                    const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    let writes = 0;
+                    const watcher = new MutationObserver(records => { writes += records.length; });
+                    watcher.observe(region, { attributes: true, attributeFilter: ['style'] });
+                    let frames = 0;
+                    const tick = () => { if (++frames >= 60) { watcher.disconnect(); resolve(writes); } else { requestAnimationFrame(tick); } };
+                    requestAnimationFrame(tick);
+                })
+                """);
+            writes.Should().Be(0, "the properties are written only when their value changed, so the passes stop");
+
+            studio.AssertClean("a block after the result region");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_block_inserted_before_the_region_moves_its_top_in_one_pass()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-sibling-above", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            double top = await page.EvaluateAsync<double>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().top + window.scrollY");
+
+            // A new sibling in front of the region, not an existing one resizing: the region's own box did not change, the node added did.
+            await page.EvaluateAsync(
+                """
+                () => {
+                    const block = document.createElement('div');
+                    block.id = 'ms-probe-sibling';
+                    block.style.height = '40px';
+                    document.querySelector('.ms-workbench-result .ms-workbench-scroll').before(block);
+                }
+                """);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+
+            double moved = await page.EvaluateAsync<double>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect().top + window.scrollY");
+            moved.Should().BeGreaterThanOrEqualTo(top + 39, "the block stands above the region");
+            (await page.EvaluateAsync<string>("() => document.querySelector('.ms-workbench-result .ms-workbench-scroll').style.getPropertyValue('--ms-workbench-top')"))
+                .Should().Be(Math.Ceiling(moved) + "px");
+
+            await page.EvaluateAsync("() => document.getElementById('ms-probe-sibling').remove()");
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+
+            studio.AssertClean("a block inserted before the result region");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_region_the_renderer_re_creates_gets_both_measures()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-region-recreated", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+
+            // A new element, as a renderer that draws the region again would leave it: no style of its own.
+            await page.EvaluateAsync(
+                """
+                () => {
+                    const old = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    const fresh = old.cloneNode(true);
+                    fresh.removeAttribute('style');
+                    old.replaceWith(fresh);
+                }
+                """);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+
+            // RegionSettled reads the element now in the document, which has no style of its own until a pass wrote both properties on it.
+            studio.AssertClean("a region drawn again");
+        });
+    }
 }
