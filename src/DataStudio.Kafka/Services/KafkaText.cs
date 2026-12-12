@@ -183,6 +183,9 @@ internal static class KafkaText
     /// <summary>The name of the button beside the record page's title, which copies the record's link.</summary>
     public const string CopyRecordLink = "Copy the link to this record";
 
+    /// <summary>The accessible name of the topic page's line of facts (partitions, offsets, retention).</summary>
+    public const string TopicFactsLabel = "Facts of this topic";
+
     // ------------------------------------------------------------------------------------------------
     // Values, compare and pruning (UI-C, D-PAYLOAD decisions 1, 4, 5 and 7)
     // ------------------------------------------------------------------------------------------------
