@@ -114,6 +114,22 @@
                             <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
                         </select>
                     }
+
+                    @* The ordering stands on the filter row, beside the selects (D55 rule 1). Its refusal is drawn in the result zone, as the predicate's is.
+                       The input is never inside a conditional: its Ctrl+Enter chord is registered once against this element. *@
+                    <label class="ms-form-label" for="ms-query-linq-orderby">Order by</label>
+                    <input @ref="orderByInput"
+                           id="ms-query-linq-orderby"
+                           class="ms-input ms-input-mono ms-query-linq-orderby"
+                           type="text"
+                           spellcheck="false"
+                           autocomplete="off"
+                           placeholder="@OrderByPlaceholder"
+                           @bind:get="orderBy"
+                           @bind:event="onchange"
+                           @bind:set="OnOrderByChangedAsync"
+                           aria-describedby="@(orderError is { Length: > 0 } ? orderErrorId : null)"
+                           @oninput="OrderByInputHandler" />
                 </div>
 
                 <QueryEditor @ref="linqEditor"
@@ -135,35 +151,6 @@
                              OnRun="RunAsync"
                              OnCancel="CancelAsync"
                              OnSave="SaveAsync" />
-
-                <div class="ms-query-linq-order">
-                    <label class="ms-form-label" for="ms-query-linq-orderby">Order by</label>
-                    <input @ref="orderByInput"
-                           id="ms-query-linq-orderby"
-                           class="ms-input ms-input-mono ms-query-linq-orderby"
-                           type="text"
-                           spellcheck="false"
-                           autocomplete="off"
-                           placeholder="@OrderByPlaceholder"
-                           @bind:get="orderBy"
-                           @bind:event="onchange"
-                           @bind:set="OnOrderByChangedAsync"
-                           aria-describedby="ms-query-linq-orderby-status"
-                           @oninput="OrderByInputHandler" />
-                    <div id="ms-query-linq-orderby-status" class="ms-query-linq-order-status" role="status" aria-live="polite">
-                        @if (orderError is { Length: > 0 })
-                        {
-                            <div class="ms-alert ms-alert-error ms-query-error ms-query-linq-order-error" role="alert">
-                                <div class="ms-query-error-message">@orderError</div>
-                                @if (Caret(orderBy, orderErrorPosition) is { } caret)
-                                {
-                                    <pre class="ms-code ms-query-caret"><code>@caret.Source
-@caret.Line</code></pre>
-                                }
-                            </div>
-                        }
-                    </div>
-                </div>
 
                 @if (MembersOf(status) is { } reference)
                 {
@@ -295,6 +282,7 @@
             <Result>
                 @* The error is this run's result: it comes first. *@
                 <QueryErrorAlert Id="@whereErrorId" Message="@whereError" Text="@where" Position="whereErrorPosition" />
+                <QueryErrorAlert Id="@orderErrorId" Message="@orderError" Text="@orderBy" Position="orderErrorPosition" />
 
                 @if (generalError is { Length: > 0 })
                 {
@@ -519,6 +507,7 @@
 
     private readonly string runStatusId = "ms-query-linq-status-" + Guid.NewGuid().ToString("N")[..8];
     private readonly string whereErrorId = "ms-query-linq-error-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string orderErrorId = "ms-query-linq-order-error-" + Guid.NewGuid().ToString("N")[..8];
 
     private static readonly string[] BaseTabs = [QueryResultTabs.ResultsTab, QueryResultTabs.SqlTab, QueryResultTabs.PlanTab, QueryResultTabs.MessagesTab];
     private static readonly string[] AdviceTabs = [QueryResultTabs.ResultsTab, QueryResultTabs.SqlTab, QueryResultTabs.PlanTab, QueryResultTabs.AdviceTab, QueryResultTabs.MessagesTab];
@@ -1494,17 +1483,5 @@
         }
 
         return metadata;
-    }
-
-    /// <summary>The line an ordering error is on and a caret under it, the way the editor points at a predicate's.</summary>
-    internal static (string Source, string Line)? Caret(string? text, int position)
-    {
-        if (string.IsNullOrEmpty(text) || position < 0 || position > text.Length)
-        {
-            return null;
-        }
-
-        // 1.0-HARD: a long order clause is cut to a window around the caret, so the caret is on screen at any width.
-        return DataStudio.Database.Services.Query.QueryCaret.Window(text, position);
     }
 }

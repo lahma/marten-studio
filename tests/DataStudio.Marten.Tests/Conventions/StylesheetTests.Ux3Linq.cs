@@ -71,12 +71,31 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void The_members_fold_is_a_quiet_line_and_the_advice_tab_drops_its_own_box()
+    public void The_members_fold_is_a_quiet_line()
+    {
+        Declaration(".ms-query-linq-reference > summary", "cursor", Ux3LinqSection()).Should().Be("pointer");
+    }
+
+    /// <summary>The ordering stands on the filter row and takes the rest of it, never less than 16rem.</summary>
+    [Fact]
+    public void The_order_by_input_takes_the_rest_of_the_filter_row_and_never_less_than_sixteen_rem()
     {
         string section = Ux3LinqSection();
 
-        Declaration(".ms-query-linq-reference > summary", "cursor", section).Should().Be("pointer");
-        Declaration(".ms-query-result-panel .ms-query-linq-advice", "border", section).Should().Be("0");
-        Declaration(".ms-query-result-panel .ms-query-linq-advice", "margin", section).Should().Be("0");
+        Declaration(".ms-query-linq-orderby", "flex", section).Should().Be("1 1 16rem");
+        Declaration(".ms-query-linq-orderby", "min-width", section).Should().Be("16rem");
+        Declaration(".ms-query-linq-orderby", "max-width", section).Should().Be("none");
+    }
+
+    /// <summary>D26: a rule that is dead for every user is deleted - the old stacked box of the Order by and of the advice section.</summary>
+    [Fact]
+    public void The_rules_of_the_old_order_by_block_and_the_advice_box_are_gone()
+    {
+        string css = Css.Value;
+
+        foreach (string selector in new[] { ".ms-query-linq-order {", ".ms-query-linq-order-error {", ".ms-query-linq-order-status", ".ms-query-linq-advice {" })
+        {
+            css.Should().NotContain(selector, selector + " has no user since LINQ mode became a workbench");
+        }
     }
 }

@@ -222,7 +222,7 @@ public class LinqQueryPanelTests
         panel.Find("#ms-query-linq-orderby").Change("Nope");
         panel.Find(".ms-query-run").Click();
 
-        panel.Find(".ms-query-linq-order-error").TextContent.Should().Contain("Nope");
+        panel.Find("div[id^='ms-query-linq-order-error']").TextContent.Should().Contain("Nope");
         linq.Requests[0].OrderBy.Should().Be("Nope");
     }
 
@@ -266,11 +266,11 @@ public class LinqQueryPanelTests
         var panel = context.Render<LinqQueryPanel>();
         panel.Find("#ms-query-linq-orderby").Change("Nope");
         panel.Find(".ms-query-run").Click();
-        panel.Find(".ms-query-linq-order-error").TextContent.Should().Contain("Nope");
+        panel.Find("div[id^='ms-query-linq-order-error']").TextContent.Should().Contain("Nope");
 
         panel.Find("#ms-query-linq-orderby").Input("Nop");
 
-        panel.FindAll(".ms-query-linq-order-error").Should().BeEmpty();
+        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().BeEmpty();
     }
 
     [Fact]

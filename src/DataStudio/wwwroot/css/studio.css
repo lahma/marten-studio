@@ -10531,36 +10531,12 @@ a.ms-schema-health-mark:focus-visible {
     margin-bottom: var(--ms-space-md);
 }
 
-.ms-query-linq-order {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    margin-top: var(--ms-space-sm);
-}
-
-.ms-query-linq-orderby {
-    width: 100%;
-    max-width: 640px;
-}
-
-.ms-query-linq-order-error {
-    margin-top: var(--ms-space-xs);
-}
-
 .ms-query-linq-members {
     margin-bottom: 0;
 }
 
 .ms-query-linq-error {
     margin-bottom: var(--ms-space-md);
-}
-
-.ms-query-linq-advice {
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface-alt);
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    margin: var(--ms-space-md) 0;
 }
 
 .ms-query-linq-advice-title {
@@ -10788,8 +10764,7 @@ a.ms-schema-health-mark:focus-visible {
    below. (The filter strip turns tabs into spaces before it draws.)
    ========================================================================== */
 
-.ms-query-editor-status,
-.ms-query-linq-order-status {
+.ms-query-editor-status {
     container: ms-query-status / inline-size;
 }
 
@@ -18697,18 +18672,18 @@ dialog.ms-modal::backdrop {
     padding-left: var(--ms-space-lg);
 }
 
+/* The ordering stands on the filter row with the selects: its input takes the rest of the row, never less than 16rem, and the row wraps
+   when the window is too narrow for both. */
+.ms-query-linq-orderby {
+    flex: 1 1 16rem;
+    min-width: 16rem;
+    width: auto;
+    max-width: none;
+}
+
 /* The notes' hint is one text button in the bar; its note is a phrase, so it wraps in the popover as prose. */
 .ms-query-linq-workbench .ms-workbench-status .ms-hint-button-text {
     white-space: nowrap;
-}
-
-/* The advice is a tab of the result now: the tab's own panel is the box, so the section drops the box it drew for itself. */
-.ms-query-result-panel .ms-query-linq-advice {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    padding: 0;
-    margin: 0;
 }
 
 /* The pager stands under the rows' region, so the region leaves room for it and the page itself does not scroll. */

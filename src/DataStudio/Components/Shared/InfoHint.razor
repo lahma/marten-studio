@@ -38,6 +38,7 @@
     /// Optional visible text: when set, the button shows it followed by the icon, as one quiet text button in the colour of the text
     /// around it (a status zone's <c>read-only</c>), and <see cref="Label" /> stays its accessible name. Without it the button is the
     /// icon alone.
+    /// <see cref="Text" /> is a literal of the page, because a <see cref="Label" /> that does not contain it throws at render.
     /// </summary>
     [Parameter]
     public string? Text { get; set; }
