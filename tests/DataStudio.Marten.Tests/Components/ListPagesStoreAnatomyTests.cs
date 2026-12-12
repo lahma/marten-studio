@@ -24,6 +24,10 @@ public class ListPagesStoreAnatomyTests
         where T : Microsoft.AspNetCore.Components.IComponent =>
         page.Find(".ms-page > .ms-page-header");
 
+    /// <summary>A notice that changes how to read the page is visible as it stands: not in a disclosure, not hidden, not in a popover or an About.</summary>
+    private static void NotFolded(IElement notice, string what) =>
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(what + " stays visible, and is not folded away");
+
     private static void MainContentHolds<T>(IRenderedComponent<T> page, string selector)
         where T : Microsoft.AspNetCore.Components.IComponent
     {
@@ -127,6 +131,7 @@ public class ListPagesStoreAnatomyTests
 
         IElement follow = page.Find(".ms-follow-bar");
         follow.QuerySelector(".ms-follow-state")!.TextContent.Trim().Should().NotBeEmpty("the live state stays visible as one line");
+        NotFolded(follow, "the follow line");
         follow.CompareDocumentPosition(timeline).Should().HaveFlag(DocumentPositions.Following, "the follow line is above the rows it describes");
     }
 
@@ -159,6 +164,12 @@ public class ListPagesStoreAnatomyTests
         IElement notes = page.Find(".ms-tenants-notes");
         notes.QuerySelectorAll("p.ms-muted").Select(static x => x.ClassList.First(c => c.StartsWith("ms-tenants-", StringComparison.Ordinal)))
             .Should().Equal("ms-tenants-policy", "ms-tenants-events-shared", "ms-tenants-untenanted-uncounted");
+        NotFolded(notes, "the notes");
+        foreach (IElement note in notes.QuerySelectorAll("p.ms-muted"))
+        {
+            NotFolded(note, "the note " + note.ClassList.First(c => c.StartsWith("ms-tenants-", StringComparison.Ordinal)));
+        }
+
         page.FindAll(".ms-about").Should().BeEmpty("every note of this page changes how to read the table, so none is moved into an About");
 
         MainContentHolds(page, "table.ms-tenants-table");
