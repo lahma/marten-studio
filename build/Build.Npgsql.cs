@@ -5,6 +5,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Xml.Linq;
 
+using DataStudio.Ci;
+using static DataStudio.Ci.VersionSwitches;
+
 using Fallout.Common;
 using Fallout.Common.CI.GitHubActions;
 using Fallout.Common.IO;
@@ -161,7 +164,7 @@ partial class Build
                 .SetProperty(NpgsqlVersionProperty, ResolvedNpgsqlVersion)
                 .SetProperty(ExtensionsVersionProperty, ExtensionsLatest));
 
-            // CI-SHARD-1: with --shard, only the test projects of that shard (Build.Shards.cs), each with the shard's filter.
+            // CI-SHARD-1: with --shard, only the test projects of that shard (TestShards.cs), each with the shard's filter.
             var testProjects = projects.Where(x => x.Name.EndsWith(".Tests", StringComparison.Ordinal)).ToList();
             var passEntries = RunPlan.Where(x => x.Pass == TestPass.Npgsql).ToList();
             testProjects = testProjects.Where(x => passEntries.Any(y => y.Project == x.Name)).ToList();
@@ -208,10 +211,10 @@ partial class Build
 
     /// <summary>
     /// The test projects of <c>data-studio-postgres.slnf</c> by name, when this run has an Npgsql pass; <see langword="null"/> when it has none.
-    /// What <see cref="ComputeTestPlan"/> reads to put a project in the pass.
+    /// What <see cref="TestShards.ComputeTestPlan"/> reads to put a project in the pass.
     /// </summary>
     IReadOnlyCollection<string> NpgsqlPassTestProjectNames() =>
-        ResolvedNpgsqlVersion == NpgsqlFloor ? null : PostgresFilterTestProjectNames(RootDirectory);
+        ResolvedNpgsqlVersion == NpgsqlFloor ? null : PostgresFilterTestProjectNames(RootDirectory.ToString());
 
     /// <summary>
     /// The projects <c>data-studio-postgres.slnf</c> lists, as the solution knows them. A path the solution does not have

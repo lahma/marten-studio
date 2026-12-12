@@ -6,7 +6,7 @@ using Fallout.Components;
 // publish.yml and release.yml below: all four of this repository's workflows are generated, and none
 // of them is hand-written.
 //
-// One Linux job per shard, side by side (ShardedGitHubActionsAttribute; the table is Build.Shards.cs, and each job runs
+// One Linux job per shard, side by side (ShardedGitHubActionsAttribute; the table is TestShards.cs, and each job runs
 // `dotnet fallout Test --shard <name>`). FetchDepth = 0 because the changelog-driven version and GitRepository want the full
 // history. Test pulls in Browsers (Build.Browsers.cs), which installs Chromium on CI for the shards that hold a browser
 // suite, so the browser suite really runs on every push and pull request rather than skipping itself into a green tick.
@@ -60,7 +60,7 @@ using Fallout.Components;
 //
 // A workflow of its own rather than more jobs in build.yml: a separate check makes "red at the latest Marten" and "red at the
 // floor" two different answers on a pull request. SKIP_FLOOR_IDENTICAL: true makes it run only what differs from build.yml: a
-// test project runs here only where a version moved off its floor reaches it (Build.Switches.cs derives the reach from the project
+// test project runs here only where a version moved off its floor reaches it (VersionSwitches.cs derives the reach from the project
 // files), and a shard with nothing to run has no job. Which jobs this file has is therefore generated from Directory.Packages.props:
 // while DataStudioMartenLatest equals DataStudioMartenFloor there is no Marten job, and a bump of a Latest property that moves it
 // off its floor adds the jobs at the next build run (hard rule 2: commit the regenerated file with the bump; a local run only warns

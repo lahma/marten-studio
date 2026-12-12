@@ -83,7 +83,7 @@ it would fail to compile (`GitHubActionsAttribute.Env`). Move to a new stable re
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, install browsers if asked, run all ten test projects
-.\build.ps1 Test --shard kafka-wire        # ... only that shard's projects and filter (the table: build/Build.Shards.cs; CI runs one job per shard)
+.\build.ps1 Test --shard kafka-wire        # ... only that shard's projects and filter (the table: build/TestShards.cs; CI runs one job per shard)
 .\build.ps1 TestPlan                       # print what every shard runs (--shard limits it to one), and run nothing
 .\build.ps1 Test --playwright              # ... and install Chromium first (D19)
 .\build.ps1 Test --marten-version latest --npgsql-version latest --confluent-version latest --dekaf-version latest --skip-floor-identical   # what marten-latest.yml runs: only the test projects a moved version reaches

@@ -156,11 +156,11 @@
         },
         "Shard": {
           "type": "string",
-          "description": "Run only this shard of the test projects (see TestPlan for the table, build/Build.Shards.cs): its projects, each with the shard's filter. Without it Test runs all ten projects with no filter. CI runs one job per shard"
+          "description": "Run only this shard of the test projects (see TestPlan for the table, build/TestShards.cs): its projects, each with the shard's filter. Without it Test runs all ten projects with no filter. CI runs one job per shard"
         },
         "SkipFloorIdentical": {
           "type": "boolean",
-          "description": "Skip every test project whose packages are, at the versions this run asked for, the floor run's, because build.yml has run it: a project is run only where a version moved off its floor reaches it (build/Build.Switches.cs). Fails when that leaves nothing to run; ignored, with a warning, when no version is moved. (env: SKIP_FLOOR_IDENTICAL)"
+          "description": "Skip every test project whose packages are, at the versions this run asked for, the floor run's, because build.yml has run it: a project is run only where a version moved off its floor reaches it (build/VersionSwitches.cs). Fails when that leaves nothing to run; ignored, with a warning, when no version is moved. (env: SKIP_FLOOR_IDENTICAL)"
         },
         "Solution": {
           "type": "string",

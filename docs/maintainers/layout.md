@@ -18,8 +18,11 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Shards.cs                        The table of CI shards, --shard, the one test plan, TestPlan and the nothing-matched guard
-  Build.Switches.cs                      The five version switches as one table, the derived reach of each, --skip-floor-identical and the shards a workflow has
+  Build.Shards.cs                        --shard, the plan of this run, the start-up checks, the nothing-matched guard and the TestPlan target
+  Build.Switches.cs                      --skip-floor-identical, which switches this run moved and what it logs for a skipped project
+  TestShards.cs                          The table of CI shards and the pure functions over it (plan, filters, validation); also compiled into DataStudio.Marten.Tests
+  VersionSwitches.cs                     The five version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
+  GlobalUsings.cs                        The four implicit usings the two shared files above leave unwritten
   ShardedGitHubActionsAttribute.cs       A [GitHubActions] workflow with one job per shard (build.yml, marten-latest.yml)
   Build.Publish.cs                       Pack (the fourteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)

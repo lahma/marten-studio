@@ -3,6 +3,9 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
+using DataStudio.Ci;
+using static DataStudio.Ci.VersionSwitches;
+
 using Fallout.Common;
 using Fallout.Common.IO;
 
@@ -18,7 +21,7 @@ using Serilog;
 /// and <c>DataStudioMartenLatest</c>. This file only reads them, so bumping either one is an edit to
 /// that file and to nothing in <c>build/</c> or <c>.github/</c>. The <c>marten-latest</c> workflow sets
 /// <c>MARTEN_VERSION: latest</c>, which Fallout binds to <see cref="MartenVersion"/>; every other
-/// workflow, and every local run that does not ask, gets the floor. A test project that no moved version reaches is skipped there (Build.Switches.cs).
+/// workflow, and every local run that does not ask, gets the floor. A test project that no moved version reaches is skipped there (VersionSwitches.cs).
 /// </para>
 /// <para>
 /// The resolved version is passed as <c>-p:DataStudioMartenVersion=</c> to Restore, Compile and Test
@@ -55,9 +58,6 @@ partial class Build
 
     /// <summary>The exact Marten version this run restores, compiles and tests against.</summary>
     string ResolvedMartenVersion { get; set; }
-
-    /// <summary>A NuGet version without ranges or wildcards: <c>9.54.2</c>, <c>9.52.0-rc.1</c>.</summary>
-    static readonly Regex ExactVersion = new(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Reads the two versions out of <c>Directory.Packages.props</c> and settles which one this run uses.
@@ -99,27 +99,5 @@ partial class Build
             $"'Marten [{ResolvedMartenVersion}, 11.0.0)' and raise every host's floor. Run Pack without --marten-version " +
             "(and without MARTEN_VERSION in the environment), or raise the floor deliberately and record why in " +
             "docs/maintainers/package-budget-changes.md.");
-    }
-
-    static string ReadPackagesProperty(XDocument props, string name)
-    {
-        // Directory.Packages.props declares no xmlns, but match on the local name so that adding the
-        // legacy MSBuild namespace one day does not make every property "missing".
-        var values = props.Descendants()
-            .Where(x => x.Name.LocalName == name)
-            .Select(x => x.Value.Trim())
-            .ToList();
-
-        Assert.True(values.Count == 1,
-            $"Directory.Packages.props must define {name} exactly once; found {values.Count}");
-
-        var value = values[0];
-
-        Assert.True(ExactVersion.IsMatch(value),
-            $"{name} in Directory.Packages.props is '{value}', which is not an exact version. The Marten and the " +
-            "Npgsql versions are all pinned exactly, never floating: a red main caused by an upstream release would " +
-            "be nobody's pull request's fault.");
-
-        return value;
     }
 }

@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+using DataStudio.Ci;
 
 namespace DataStudio.Marten.Tests.Conventions;
 
@@ -278,29 +278,26 @@ public class WorkflowGenerationTests
         ShardRunProblem(lines).Should().BeNull();
     }
 
-    /// <summary>
-    /// The shards of the table in <c>build/Build.Shards.cs</c>, pinned here: moving the table is a reviewed change, and a shard
-    /// that left a workflow is a part of the suite no job runs.
-    /// </summary>
     private const string SkipVariable = "SKIP_FLOOR_IDENTICAL";
 
-    /// <summary>The switches marten-latest.yml's <c>Env</c> sets to latest (Sqlite is not one of them).</summary>
-    private static readonly string[] SwitchesInLatestEnv = ["Marten", "Npgsql", "Confluent", "Dekaf"];
-
+    /// <summary>
+    /// The shards of the table in <c>build/TestShards.cs</c>, pinned here: moving the table is a reviewed change, and a shard
+    /// that left a workflow is a part of the suite no job runs.
+    /// </summary>
     private static readonly string[] Shards =
         ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
 
     /// <summary>
     /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table, in its order: the table
-    /// (<c>build/Build.Shards.cs</c>, read as text), the list pinned in this test and <c>build.yml</c>'s job ids must be equal. This is the only guard
+    /// (<c>TestShards.Table</c>), the list pinned in this test and <c>build.yml</c>'s job ids must be equal. This and the next test are the only guard
     /// against a stale workflow: Fallout regenerates the YAML on a local run and goes on, and on a server build regenerates nothing, so a shard added to
     /// the table without the regenerated <c>build.yml</c> would run nowhere, because the rest filter already excludes its namespace, and stay green.
-    /// <c>marten-latest.yml</c> has some of them (the ones a moved version reaches, pinned below), never one the table lacks.
+    /// <c>marten-latest.yml</c> has some of them, never one the table lacks.
     /// </summary>
     [Fact]
     public void The_floor_workflow_has_every_shard_of_the_table_in_its_order_and_the_latest_workflow_some_of_them()
     {
-        var table = ShardNamesOf(File.ReadAllText(Path.Combine(RepositoryRoot.FullPath, "build", "Build.Shards.cs")));
+        var table = TestShards.Table.Select(x => x.Name).ToList();
 
         table.Should().Equal(Shards, "the table moved: pin the new list in this test, which is the reviewed change");
         JobsOf(ReadWorkflowLines("build.yml")).Select(x => x.Id).Should().Equal(table,
@@ -314,72 +311,123 @@ public class WorkflowGenerationTests
     }
 
     /// <summary>
-    /// Anti-vacuity for the table parser: it finds the names of the shards (not the projects inside them) in a sample, in order, and finds
-    /// none in text without the initializer.
+    /// Each CI workflow's jobs are exactly the generator's own answer for that workflow: the shards <c>VersionSwitches.ShardsWithWork</c> returns for the
+    /// workflow's <c>env:</c> entries and the repository's <c>Directory.Packages.props</c>, project files and shard table, in table order. A workflow left stale by a
+    /// table edit or by a bump of a <c>Latest</c> property (which adds the Marten jobs to <c>marten-latest.yml</c> while it moves Marten off its floor) fails here with both
+    /// lists. The independent statement of what each shard's projects reach is <see cref="VersionSwitchReachTests"/>' pinned table, once.
     /// </summary>
-    [Fact]
-    public void The_table_parser_finds_the_shard_names_and_only_them()
+    [Theory]
+    [InlineData("build.yml")]
+    [InlineData("marten-latest.yml")]
+    public void Each_ci_workflow_has_exactly_the_jobs_the_generator_would_emit_for_it(string fileName)
     {
-        const string Sample = """
-            partial class Build
-            {
-                internal static readonly TestShard[] TestShards =
-                [
-                    new("fast",
-                    [
-                        new("DataStudio.Tests"),
-                        new("DataStudio.Marten.Tests"),
-                    ]),
-                    new("marten-health", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Health")]),
-                    new("marten-rest", [new("DataStudio.Marten.Integration.Tests")]),
-                ];
+        var lines = ReadWorkflowLines(fileName);
+        var env = EnvEntriesOf(lines);
+        var expected = VersionSwitches.ShardsWithWork(RepositoryRoot.FullPath, env).Select(x => x.Name).ToList();
 
-                static readonly Regex ShardName = new("^[a-z]");
-            }
-            """;
-
-        ShardNamesOf(Sample).Should().Equal("fast", "marten-health", "marten-rest");
-        ShardNamesOf("partial class Build { }").Should().BeEmpty();
+        expected.Should().NotBeEmpty();
+        JobsOf(lines).Select(x => x.Id).Should().Equal(expected,
+            $"{fileName} is generated (build/ShardedGitHubActionsAttribute.cs) from its env entries [{string.Join("; ", env)}] and Directory.Packages.props: " +
+            "run the build and commit the regenerated file");
     }
 
     /// <summary>
-    /// The shards <c>marten-latest.yml</c> has follow <c>Directory.Packages.props</c>: a shard is a job there exactly when a version
-    /// its test projects see is off its floor, and a workflow whose versions are all at their floors is the floor run, which has every shard. This is
-    /// a second, independent statement of what each shard's projects reach (the build derives it from the project files,
-    /// <c>build/Build.Switches.cs</c>), pinned here on purpose: a project reference that changes it is a reviewed change to this test, and a
-    /// shard this mapping does not name fails the test, so a new shard forces the mapping to say what reaches it. The Marten suites reach Marten,
-    /// the Postgres suites Npgsql in its own pass, the Kafka integration suite Marten, Confluent and Dekaf, and the fast shard those four through its
-    /// projects. The SQLite switch is not in the workflow's Env.
+    /// The generator's answer for a workflow's <c>env:</c> is a shard exactly when a version it moves reaches it: no flag, every shard; the flag and nothing moved, every
+    /// shard (the floor run); a Marten off its floor with the flag, the Marten suites, the Kafka integration suite and the fast shard, and not the Postgres ones; an Npgsql off
+    /// its floor, the Postgres shards and the fast shard (its Postgres tests are in the Npgsql pass). <c>99.0.0</c> is a version no floor equals.
     /// </summary>
     [Fact]
-    public void The_latest_workflow_has_a_shard_exactly_when_a_version_it_moves_reaches_it()
+    public void The_generator_emits_a_job_only_for_a_shard_a_moved_version_reaches()
     {
-        var props = XDocument.Load(Path.Combine(RepositoryRoot.FullPath, "Directory.Packages.props"));
-        var table = ShardNamesOf(File.ReadAllText(Path.Combine(RepositoryRoot.FullPath, "build", "Build.Shards.cs")));
-        var moved = SwitchesInLatestEnv
-            .Where(x => Property(props, $"DataStudio{x}Floor") != Property(props, $"DataStudio{x}Latest"))
-            .ToList();
+        var root = RepositoryRoot.FullPath;
 
-        var reach = new Dictionary<string, string[]>
+        static string[] Names(IEnumerable<TestShard> shards) => [.. shards.Select(x => x.Name)];
+
+        Names(VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 99.0.0"])).Should().Equal(Shards, "without the flag every shard has a job");
+        Names(VersionSwitches.ShardsWithWork(root, [$"{SkipVariable}: true"])).Should().Equal(Shards, "the flag with nothing moved is the floor run");
+        Names(VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: floor", $"{SkipVariable}: true"])).Should().Equal(Shards);
+        Names(VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 99.0.0", $"{SkipVariable}: true"]))
+            .Should().Equal("fast", "marten-health", "marten-browser", "marten-rest", "kafka-wire", "kafka-rest");
+        Names(VersionSwitches.ShardsWithWork(root, ["NPGSQL_VERSION: 99.0.0", $"{SkipVariable}: true"]))
+            .Should().Equal("fast", "postgres-query", "postgres-rest");
+        Names(VersionSwitches.ShardsWithWork(root, ["SQLITE_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast");
+
+        ((Action)(() => VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 10.*"]))).Should().Throw<ArgumentException>().WithMessage("*MARTEN_VERSION: 10.**");
+    }
+
+    /// <summary>
+    /// A bump of <c>DataStudioMartenLatest</c> off its floor adds the Marten jobs to <c>marten-latest.yml</c>, and the checked-in file, generated while it equals the
+    /// floor, is then stale and fails the test above: shown here on a scratch copy of the repository's project files with the property bumped (the real
+    /// <c>Directory.Packages.props</c> is a shared file this test never edits).
+    /// </summary>
+    [Fact]
+    public void A_bump_of_the_latest_marten_adds_the_marten_jobs_and_leaves_the_checked_in_file_stale()
+    {
+        var root = RepositoryRoot.FullPath;
+        var scratch = Path.Combine(Path.GetTempPath(), "marten-studio-bump-tests", Guid.NewGuid().ToString("N"));
+
+        try
         {
-            ["fast"] = ["Marten", "Npgsql", "Confluent", "Dekaf"],
-            ["marten-health"] = ["Marten"],
-            ["marten-browser"] = ["Marten"],
-            ["marten-rest"] = ["Marten"],
-            ["postgres-query"] = ["Npgsql"],
-            ["postgres-rest"] = ["Npgsql"],
-            ["kafka-wire"] = ["Marten", "Confluent", "Dekaf"],
-            ["kafka-rest"] = ["Marten", "Confluent", "Dekaf"],
-        };
+            var sources = new[] { "src", "tests", "samples", "analyzers" };
 
-        reach.Keys.Should().BeEquivalentTo(table,
-            "every shard of the table needs a line here saying which versions reach it, and no line may name a shard the table lacks");
+            foreach (var project in sources.SelectMany(x => Directory.EnumerateFiles(Path.Combine(root, x), "*.csproj", SearchOption.AllDirectories)))
+            {
+                var relative = Path.GetRelativePath(root, project);
 
-        var expected = moved.Count == 0 ? table : table.Where(x => reach[x].Any(moved.Contains)).ToList();
+                if (relative.Split(Path.DirectorySeparatorChar).Contains("obj") || relative.Split(Path.DirectorySeparatorChar).Contains("bin"))
+                {
+                    continue;
+                }
 
-        ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().Equal(expected,
-            "marten-latest.yml is generated from Directory.Packages.props (build/ShardedGitHubActionsAttribute.cs): a Latest property " +
-            "off its floor adds its jobs at the next build run, and the regenerated file is committed with the bump");
+                var target = Path.Combine(scratch, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(project, target);
+            }
+
+            Directory.CreateDirectory(scratch);
+            File.Copy(Path.Combine(root, "data-studio-postgres.slnf"), Path.Combine(scratch, "data-studio-postgres.slnf"));
+
+            var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
+            var latest = System.Text.RegularExpressions.Regex.Match(props, "<DataStudioMartenLatest>([^<]+)</DataStudioMartenLatest>");
+            latest.Success.Should().BeTrue();
+            File.WriteAllText(Path.Combine(scratch, "Directory.Packages.props"), props.Replace(latest.Value, "<DataStudioMartenLatest>99.0.0</DataStudioMartenLatest>"));
+
+            var env = EnvEntriesOf(ReadWorkflowLines("marten-latest.yml"));
+            var bumped = VersionSwitches.ShardsWithWork(scratch, env).Select(x => x.Name).ToList();
+            var checkedIn = JobsOf(ReadWorkflowLines("marten-latest.yml")).Select(x => x.Id).ToList();
+
+            bumped.Should().Contain(["marten-health", "marten-browser", "marten-rest"], "a Marten off its floor reaches the Marten suites");
+            bumped.Should().NotEqual(checkedIn, "the checked-in marten-latest.yml would be stale after the bump, which the test above reports");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>The <c>KEY: value</c> entries of a workflow's top-level <c>env:</c> block, or none.</summary>
+    private static string[] EnvEntriesOf(string[] lines)
+    {
+        var start = Array.FindIndex(lines, x => x.TrimEnd() == "env:");
+
+        return start < 0
+            ? []
+            : [.. lines.Skip(start + 1).TakeWhile(x => x.StartsWith("  ", StringComparison.Ordinal)).Select(x => x.Trim())];
+    }
+
+    /// <summary>Anti-vacuity: the <c>env:</c> reader finds the workflow-level block, ends at the next key, ignores a deeper <c>env:</c> and finds none in a file without one.</summary>
+    [Fact]
+    public void The_env_reader_reads_the_workflow_level_block_only()
+    {
+        string[] withEnv = ["name: x", "env:", "  A: 1", "  B: two", "jobs:", "  j:", "    steps:", "      - run: y", "        env:", "          C: 3"];
+        string[] withoutEnv = ["name: x", "jobs:", "  j:", "    steps:", "      - run: y", "        env:", "          C: 3"];
+
+        EnvEntriesOf(withEnv).Should().Equal("A: 1", "B: two");
+        EnvEntriesOf(withoutEnv).Should().BeEmpty();
+        EnvEntriesOf(ReadWorkflowLines("marten-latest.yml")).Should().Contain($"{SkipVariable}: true", "the reader finds the real file's block");
     }
 
     /// <summary>
@@ -393,28 +441,6 @@ public class WorkflowGenerationTests
     {
         ReadWorkflow(fileName).Should().NotContain(SkipVariable);
     }
-
-    /// <summary>The names of the shards in the <c>TestShards</c> initializer of <c>build/Build.Shards.cs</c>, in order: its <c>new("name",</c> entries one level in.</summary>
-    private static List<string> ShardNamesOf(string source)
-    {
-        var start = source.IndexOf("TestShards =", StringComparison.Ordinal);
-
-        if (start < 0)
-        {
-            return [];
-        }
-
-        var end = source.IndexOf("\n    ];", start, StringComparison.Ordinal);
-        var initializer = end < 0 ? source[start..] : source[start..end];
-
-        return System.Text.RegularExpressions.Regex.Matches(initializer, @"^ {8}new\(""([a-z][a-z0-9-]*)"",", System.Text.RegularExpressions.RegexOptions.Multiline)
-            .Select(x => x.Groups[1].Value)
-            .ToList();
-    }
-
-    private static string Property(XDocument props, string name) =>
-        props.Descendants().Single(x => x.Name.LocalName == name).Value.Trim();
-
 
     /// <summary>
     /// Every job's id is the shard its run line names, its artifact is <c>test-results-&lt;that shard&gt;</c> (upload-artifact refuses two

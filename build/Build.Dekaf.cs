@@ -1,6 +1,9 @@
 using System;
 using System.Xml.Linq;
 
+using DataStudio.Ci;
+using static DataStudio.Ci.VersionSwitches;
+
 using Fallout.Common;
 
 using Serilog;
@@ -12,11 +15,11 @@ using Serilog;
 /// <remarks>
 /// <para>
 /// Both versions live in <c>Directory.Packages.props</c> and nowhere else: <c>DataStudioDekafFloor</c> and
-/// <c>DataStudioDekafLatest</c>. This file only reads them (with <see cref="ReadPackagesProperty"/> and
-/// <see cref="ExactVersion"/>, Build.Marten.cs's), so bumping either one is an edit to that file and to nothing in
+/// <c>DataStudioDekafLatest</c>. This file only reads them (with <see cref="VersionSwitches.ReadPackagesProperty"/> and
+/// <see cref="VersionSwitches.ExactVersion"/>, in VersionSwitches.cs), so bumping either one is an edit to that file and to nothing in
 /// <c>build/</c> or <c>.github/</c>. The <c>marten-latest</c> workflow sets <c>DEKAF_VERSION: latest</c>, which
 /// Fallout binds to <see cref="DekafVersion"/>; every other workflow, and every local run that does not ask, gets
-/// the floor. A test project that no moved version reaches is skipped there (Build.Switches.cs).
+/// the floor. A test project that no moved version reaches is skipped there (VersionSwitches.cs).
 /// </para>
 /// <para>
 /// Unlike Confluent's, the central rows are <em>conditional</em> (<c>DataStudioKafkaDekafDriver</c>, set by the driver project alone: an unconditional
