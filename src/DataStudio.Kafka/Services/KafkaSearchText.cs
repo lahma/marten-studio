@@ -24,6 +24,9 @@ internal static class KafkaSearchText
     /// <param name="name">The index's type name, or <see langword="null" /> when none is registered.</param>
     public static string RecordIndexLine(string? name) => "Record index: " + (name ?? "none");
 
+    /// <summary>The label of the strip of what the result on screen does not cover.</summary>
+    public const string CaveatsTitle = "What this result does not cover";
+
     /// <summary>The label before the scope's one line.</summary>
     public const string ScopeLabel = "Scope";
 
@@ -77,6 +80,29 @@ internal static class KafkaSearchText
         }
 
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The allowance line of the bar: the process's allowance, or - when a profile gave this cluster a lower one of its own - that one, naming the profile
+    /// (D-M5 decision 4.5). Search, the live tail and Related records word it the same way.
+    /// </summary>
+    /// <param name="allowance">The allowance, or <see langword="null" /> before it is read.</param>
+    public static string AllowanceLine(KafkaAllowance? allowance) => allowance switch
+    {
+        null => "Hourly allowance left: —",
+        { ClusterProfile: { } profile } own => KafkaText.ClusterAllowance(own.Left, own.PerHour, profile),
+        { } process => "Hourly allowance left: " + KafkaDisplay.Bytes(process.Left),
+    };
+
+    /// <summary>What a plan says it will read, before the run: the engine's basis, then the offsets, bytes and partitions.</summary>
+    /// <param name="estimate">The plan's estimate.</param>
+    public static string EstimateText(KafkaScanEstimate estimate)
+    {
+        ArgumentNullException.ThrowIfNull(estimate);
+
+        string bytes = estimate.Bytes is { } size ? ", about " + KafkaDisplay.Bytes(size) : string.Empty;
+
+        return $"{estimate.Basis} About {KafkaDisplay.Count(estimate.Offsets, "offset")}{bytes} in {KafkaDisplay.Count(estimate.Partitions, "partition")}.";
     }
 
     /// <summary>The stop reasons after which "Continue" reads on from the cursor.</summary>

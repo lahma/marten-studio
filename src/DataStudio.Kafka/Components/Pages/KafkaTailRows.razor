@@ -21,18 +21,7 @@
     <p class="ms-k-note" role="note">@KafkaTailText.Faster(Session.Skipped, Session.Plan.Limits.TailCapacity)</p>
 }
 
-@if (KafkaTailText.Caveats(Session) is { Count: > 0 } caveats)
-{
-    <section class="ms-k-caveats" aria-label="What this tail does not cover" tabindex="0">
-        <h2 class="ms-section-title">What this tail does not cover</h2>
-        <ul>
-            @foreach (string caveat in caveats)
-            {
-                <li>@caveat</li>
-            }
-        </ul>
-    </section>
-}
+<KafkaCaveatsStrip Title="@KafkaTailText.CaveatsTitle" Caveats="@KafkaTailText.Caveats(Session)" />
 
 @if (Session.Ring.Count > 0)
 {

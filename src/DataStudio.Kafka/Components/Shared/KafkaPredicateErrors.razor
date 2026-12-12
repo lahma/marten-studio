@@ -1,0 +1,54 @@
+@using DataStudio.Kafka.Core.Predicates
+
+@* What is wrong with the search text of a plan: one line for each error, and the visitor's own text with each error's range in <mark>. The text is echoed on their
+   own screen and sent nowhere. Search and the live tail draw it under their predicate box. *@
+
+@if (Problems.Count > 0)
+{
+    <ul class="ms-k-predicate-errors" aria-live="polite">
+        @foreach (PredicateError problem in Problems)
+        {
+            <li>@problem.Shown</li>
+        }
+    </ul>
+    <pre class="ms-k-predicate-marks" aria-hidden="true">@MarkedText()</pre>
+}
+
+@code {
+    /// <summary>The errors of the plan, an <c>IReadOnlyList</c> of <c>PredicateError</c>; none draws nothing. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
+    [Parameter]
+    [EditorRequired]
+    public object? Errors { get; set; }
+
+    private IReadOnlyList<PredicateError> Problems => Errors as IReadOnlyList<PredicateError> ?? [];
+
+    /// <summary>The text the errors' ranges are in.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    private RenderFragment MarkedText() => builder =>
+    {
+        int position = 0;
+        int sequence = 0;
+
+        foreach (PredicateError problem in Problems.OrderBy(static x => x.Start))
+        {
+            int start = Math.Clamp(problem.Start, position, Text.Length);
+            int end = Math.Clamp(problem.Start + Math.Max(1, problem.Length), start, Text.Length);
+
+            builder.AddContent(sequence++, Text[position..start]);
+
+            if (end > start)
+            {
+                builder.OpenElement(sequence++, "mark");
+                builder.AddContent(sequence++, Text[start..end]);
+                builder.CloseElement();
+            }
+
+            position = end;
+        }
+
+        builder.AddContent(sequence, Text[position..]);
+    };
+}

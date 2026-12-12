@@ -1,16 +1,30 @@
 @* What a plan says before its run (D55 rule 4: a narrowing stays visible): one compact strip, a label and one line a note, in the input zone of a workbench. A
-   scrollable region, so it takes the keyboard's focus. The page decides which notes are left to say (a note the run's own caveats say is not said twice). *@
+   scrollable region, so it takes the keyboard's focus. The page decides which notes are left to say (a note the run's own caveats say is not said twice, KafkaPlanNoteFilter).
+   Related records adds one "Not found" line for each topic that does not exist on the cluster (#77), first. *@
 
-@if (Notes.Count > 0)
+@if (Notes.Count > 0 || NotFound.Count > 0)
 {
     <section class="ms-k-plan-notes" aria-label="@Heading" tabindex="0">
         <h2 class="ms-section-title">@Heading</h2>
-        <ul>
-            @foreach (string note in Notes)
-            {
-                <li>@note</li>
-            }
-        </ul>
+        @if (NotFound.Count > 0)
+        {
+            @* The name in <code>, never in backticks, and the topic is not counted among the topics searched. *@
+            <ul class="ms-k-not-found" aria-label="Topics not found">
+                @foreach (string name in NotFound)
+                {
+                    <li @key="name">Not found: topic <code>@name</code></li>
+                }
+            </ul>
+        }
+        @if (Notes.Count > 0)
+        {
+            <ul>
+                @foreach (string note in Notes)
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        }
     </section>
 }
 
@@ -20,8 +34,12 @@
     [EditorRequired]
     public string Heading { get; set; } = string.Empty;
 
-    /// <summary>The notes, in order; none draws nothing.</summary>
+    /// <summary>The notes, in order; none and no topic not found draws nothing.</summary>
     [Parameter]
     [EditorRequired]
     public IReadOnlyList<string> Notes { get; set; } = [];
+
+    /// <summary>The topics that do not exist on the cluster, one line each before the notes.</summary>
+    [Parameter]
+    public IReadOnlyList<string> NotFound { get; set; } = [];
 }

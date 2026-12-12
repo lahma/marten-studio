@@ -1,0 +1,60 @@
+@* The search syntax, closed until asked for: one disclosure for Search and for the live tail, which take the same text. Every example is parsed by a test, so the
+   help cannot drift from the grammar (SearchHelpExamplesTests). *@
+
+<details class="ms-k-syntax">
+    <summary>Search syntax</summary>
+    <p>
+        @Lead Fields: <code>key</code>, <code>header.&lt;name&gt;</code>, <code>ce.&lt;attribute&gt;</code> and <code>any</code>. Operators:
+        <code>=</code>, <code>in (…)</code>, <code>^=</code> (starts with), <code>~</code> (contains), <code>is null</code>, <code>is not null</code>.
+        Combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses.
+    </p>
+    <ul class="ms-k-syntax-examples">
+        @foreach (string example in SyntaxExamples)
+        {
+            <li><code>@example</code></li>
+        }
+    </ul>
+    @if (ReadPayloads)
+    {
+        <p>@KafkaText.SearchSyntaxValues</p>
+        <ul class="ms-k-syntax-examples">
+            @foreach (string example in ValueSyntaxExamples)
+            {
+                <li><code>@example</code></li>
+            }
+        </ul>
+    }
+    else
+    {
+        <p class="ms-muted">@KafkaText.SearchSyntaxNeedsReadPayloads</p>
+    }
+</details>
+
+@code {
+    /// <summary>The examples of the syntax help; <c>SearchHelpExamplesTests</c> parses each, so the help cannot drift from the grammar.</summary>
+    internal static readonly IReadOnlyList<string> SyntaxExamples =
+    [
+        "key = 'order-42'",
+        "header.correlation-id = '7f3c2a'",
+        "ce.type ^= 'Orders.' and not header.tenant-id = 'test'",
+        "header.tenant-id in ('acme', 'globex')",
+        "any ~ 'ORD-2026-'",
+    ];
+
+    /// <summary>The examples of the value syntax, shown with <c>ReadPayloads</c>; <c>SearchHelpExamplesTests</c> parses each one as well.</summary>
+    internal static readonly IReadOnlyList<string> ValueSyntaxExamples =
+    [
+        "value ~ 'refund'",
+        "$.customer.id = 'customer-042'",
+        "$.items[*].sku in ('A-1', 'B-2')",
+        "$.total >= 100",
+    ];
+
+    /// <summary>What the page says before the fields: the live tail says it takes the same text as Search.</summary>
+    [Parameter]
+    public string Lead { get; set; } = string.Empty;
+
+    /// <summary>Whether the visitor may read values (<c>ReadPayloads</c>): the value syntax is shown, else the line that says what turns it on.</summary>
+    [Parameter]
+    public bool ReadPayloads { get; set; }
+}

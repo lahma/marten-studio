@@ -1,4 +1,4 @@
-using DataStudio.Kafka.Components.Pages;
+using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Predicates;
 
 namespace DataStudio.Kafka.Tests.Components;
@@ -6,7 +6,7 @@ namespace DataStudio.Kafka.Tests.Components;
 /// <summary>The syntax help's examples (D-UI decision 12): each one parses, so the help cannot drift from the grammar.</summary>
 public class SearchHelpExamplesTests
 {
-    public static TheoryData<string> Examples => new(KafkaSearchBody.SyntaxExamples);
+    public static TheoryData<string> Examples => new(KafkaSyntaxHelp.SyntaxExamples);
 
     [Theory]
     [MemberData(nameof(Examples))]
@@ -20,6 +20,6 @@ public class SearchHelpExamplesTests
     [Fact]
     public void There_are_five_examples()
     {
-        KafkaSearchBody.SyntaxExamples.Should().HaveCount(5);
+        KafkaSyntaxHelp.SyntaxExamples.Should().HaveCount(5);
     }
 }

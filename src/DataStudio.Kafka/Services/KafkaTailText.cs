@@ -21,6 +21,12 @@ internal static class KafkaTailText
     /// <summary>The quiet line first in the result zone when the topics or the search text no longer say what the rows on screen were read with.</summary>
     public const string PendingChange = "The rows below are of the earlier tail.";
 
+    /// <summary>What the search syntax's help says before its fields: a tail takes the text Search takes.</summary>
+    public const string SyntaxLead = "A tail takes the same text as Search.";
+
+    /// <summary>The label of the strip of what the tail on screen does not cover.</summary>
+    public const string CaveatsTitle = "What this tail does not cover";
+
     /// <summary>The label of the strip that holds what the plan says before the tail starts, or while a refused start leaves the tail on screen as it was.</summary>
     public const string PlanNotesHeading = "Before you start";
 

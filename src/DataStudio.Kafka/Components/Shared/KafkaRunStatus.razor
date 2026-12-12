@@ -1,0 +1,133 @@
+@using System.Globalization
+@using DataStudio.Kafka.Core.Scanning
+
+@* The bar's status of a search run (D55), for the pages that read once to the end: Search and Related records. It draws the Workbench's Status zone's content as
+   siblings: ONE status element that is always in the page, so a screen reader announces what it comes to say, and holds only the sentence of the state; then,
+   beside it and never in it (so that nothing is announced four times a second), the live numbers while the run reads, the facts a finished run adds to its
+   sentence, the allowance line, and the plan's estimate before a run. The live tail's status says other sentences (it pauses) and keeps its own. *@
+
+<span class="ms-k-status" id="ms-run-status" role="status">
+    @if (Running)
+    {
+        <span class="ms-sr-only">@KafkaSearchText.StartedLine</span>
+    }
+    else if (Finished is { } result && Limit is { } limits)
+    {
+        <span class="ms-k-status-stop">@KafkaSearchText.Stop(result, limits)</span>
+        @if (ContinuedAfter is { } previous)
+        {
+            <span class="ms-muted">@KafkaText.ContinuedAfter(previous)</span>
+            <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(EarlierMatches, result.Matches, CanExport)</span>
+        }
+    }
+</span>
+@if (Running && Live is { } live)
+{
+    @* While a search runs: the numbers the tiles had, in the same order, on one line. *@
+    <span class="ms-k-live">
+        <span>Records read <strong>@KafkaDisplay.Number(live.Records)</strong></span>
+        <span>Bytes read <strong>@KafkaDisplay.Bytes(live.Bytes)</strong></span>
+        <span>Matches <strong>@KafkaDisplay.Number(live.Matches)</strong></span>
+        <span>Undecidable <strong>@KafkaDisplay.Number(live.Undecidable)</strong></span>
+        <span>Elapsed <strong>@live.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
+        @if (ShowRate)
+        {
+            <span>MiB/s <strong>@Rate()</strong></span>
+        }
+    </span>
+}
+else if (Finished is { } result && Limit is { } limits)
+{
+    @if (Live is { } progress)
+    {
+        @* The numbers the live line showed, frozen: what the sentence above already says is not said twice (KafkaSearchText.StopSays); the rate, where the page has one, always is. *@
+        KafkaStopCounts said = KafkaSearchText.StopSays(result);
+
+        @if (ShowRate || !said.HasFlag(KafkaStopCounts.Records) || !said.HasFlag(KafkaStopCounts.Bytes) || !said.HasFlag(KafkaStopCounts.Matches) || !said.HasFlag(KafkaStopCounts.Elapsed))
+        {
+            <span class="ms-k-live ms-k-facts">
+                @if (!said.HasFlag(KafkaStopCounts.Records))
+                {
+                    <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
+                }
+                @if (!said.HasFlag(KafkaStopCounts.Bytes))
+                {
+                    <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
+                }
+                @if (!said.HasFlag(KafkaStopCounts.Matches))
+                {
+                    <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
+                }
+                @if (!said.HasFlag(KafkaStopCounts.Elapsed))
+                {
+                    <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
+                }
+                @if (ShowRate)
+                {
+                    <span>MiB/s <strong>@Rate()</strong></span>
+                }
+            </span>
+        }
+    }
+    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(Left)</span>
+}
+else
+{
+    <span class="ms-muted ms-k-allowance">@KafkaSearchText.AllowanceLine(Left)</span>
+    @if (Estimate is not null)
+    {
+        <span class="ms-k-estimate">@Estimate</span>
+    }
+}
+
+@code {
+    /// <summary>Whether a run is reading now: the status element holds the screen-reader line that says it started.</summary>
+    [Parameter]
+    public bool Running { get; set; }
+
+    /// <summary>The finished result of the run on screen, a <c>KafkaScanResult</c>, or <see langword="null" />. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
+    [Parameter]
+    public object? Result { get; set; }
+
+    /// <summary>The limits the run on screen ran under, <c>KafkaScanLimits</c> (its sentence names them); <see langword="null" /> while there is no run on screen, whatever <see cref="Result" /> is.</summary>
+    [Parameter]
+    public object? Limits { get; set; }
+
+    /// <summary>The numbers of the run on screen, a <c>KafkaScanProgress</c>: live while it reads, frozen after it.</summary>
+    [Parameter]
+    public object? Progress { get; set; }
+
+    /// <summary>How many records the run this one continues read, or <see langword="null" /> for a first run.</summary>
+    [Parameter]
+    public long? ContinuedAfter { get; set; }
+
+    /// <summary>How many matches the runs before this one found, cleared from the page by Continue.</summary>
+    [Parameter]
+    public long EarlierMatches { get; set; }
+
+    /// <summary>Whether the page has an Export, which the "continued" line says the earlier matches are not in.</summary>
+    [Parameter]
+    public bool CanExport { get; set; }
+
+    /// <summary>Whether the page says the rate in MiB/s (Search does, Related records does not).</summary>
+    [Parameter]
+    public bool ShowRate { get; set; }
+
+    /// <summary>The allowance the line says, a <c>KafkaAllowance</c>.</summary>
+    [Parameter]
+    public object? Allowance { get; set; }
+
+    /// <summary>What the latest plan says it will read, shown before a run only; <see langword="null" /> when there is no valid plan.</summary>
+    [Parameter]
+    public string? Estimate { get; set; }
+
+    private KafkaScanResult? Finished => Result as KafkaScanResult;
+
+    private KafkaScanLimits? Limit => Limits as KafkaScanLimits;
+
+    private KafkaScanProgress? Live => Progress as KafkaScanProgress;
+
+    private KafkaAllowance? Left => Allowance as KafkaAllowance;
+
+    private string Rate() => (Live!.BytesPerSecond / 1_048_576d).ToString("0.0", CultureInfo.InvariantCulture);
+}

@@ -66,37 +66,7 @@
                        The window box sets windowProblem as it is computed, which has to happen here and not inside the scope's own render, a later one: the alert below reads it. *@
                     @{ string? windowText = WindowText(); }
                     <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)">
-                        <fieldset class="ms-k-topics" disabled="@busy">
-                            <legend>Topics</legend>
-                            <div class="ms-k-topics-header">
-                                <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
-                                <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
-                            </div>
-                            @if (VisibleTopics().ToList() is { Count: > 0 } shown)
-                            {
-                                <div class="ms-k-topic-list">
-                                    @foreach (string name in shown)
-                                    {
-                                        bool isSelected = selected.Contains(name);
-                                        <label class="ms-k-topic-option" @key="name">
-                                            <input type="checkbox"
-                                                   checked="@isSelected"
-                                                   disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
-                                                   @onchange="e => ToggleTopic(name, e.Value is true)" />
-                                            <span>@name</span>
-                                        </label>
-                                    }
-                                </div>
-                                @if (hiddenTopics > 0)
-                                {
-                                    <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
-                                }
-                            }
-                            else
-                            {
-                                <p class="ms-muted">No topic to search@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
-                            }
-                        </fieldset>
+                        <KafkaTopicPicker Names="@topicNames" Selected="@selected" Verb="search" Disabled="@busy" OnToggle="ToggleTopic" />
 
                         <fieldset class="ms-k-window" disabled="@busy">
                             <legend>Window</legend>
@@ -180,46 +150,10 @@
                                   @onkeydown="OnPredicateKeyAsync"></textarea>
                     </div>
 
-                    @if (errors.Count > 0)
-                    {
-                        <ul class="ms-k-predicate-errors" aria-live="polite">
-                            @foreach (PredicateError problem in errors)
-                            {
-                                <li>@problem.Shown</li>
-                            }
-                        </ul>
-                        <pre class="ms-k-predicate-marks" aria-hidden="true">@MarkedText()</pre>
-                    }
+                    <KafkaPredicateErrors Errors="@errors" Text="@(planned?.Input.PredicateText ?? predicate)" />
 
                     <div class="ms-k-disclosures">
-                        <details class="ms-k-syntax">
-                            <summary>Search syntax</summary>
-                            <p>
-                                Fields: <code>key</code>, <code>header.&lt;name&gt;</code>, <code>ce.&lt;attribute&gt;</code> and <code>any</code>. Operators:
-                                <code>=</code>, <code>in (…)</code>, <code>^=</code> (starts with), <code>~</code> (contains), <code>is null</code>, <code>is not null</code>.
-                                Combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses.
-                            </p>
-                            <ul class="ms-k-syntax-examples">
-                                @foreach (string example in SyntaxExamples)
-                                {
-                                    <li><code>@example</code></li>
-                                }
-                            </ul>
-                            @if (Capabilities.IsEnabled(KafkaCapability.ReadPayloads))
-                            {
-                                <p>@KafkaText.SearchSyntaxValues</p>
-                                <ul class="ms-k-syntax-examples">
-                                    @foreach (string example in ValueSyntaxExamples)
-                                    {
-                                        <li><code>@example</code></li>
-                                    }
-                                </ul>
-                            }
-                            else
-                            {
-                                <p class="ms-muted">@KafkaText.SearchSyntaxNeedsReadPayloads</p>
-                            }
-                        </details>
+                        <KafkaSyntaxHelp ReadPayloads="@Capabilities.IsEnabled(KafkaCapability.ReadPayloads)" />
 
                         @if (planned is { Plan.IsValid: true } shownPlan)
                         {
@@ -290,69 +224,16 @@
             <Status>
                 @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
                    The live numbers, the facts and the allowance stand beside it, so that nothing is announced four times a second. *@
-                <span class="ms-k-status" id="ms-run-status" role="status">
-                    @if (running)
-                    {
-                        <span class="ms-sr-only">@KafkaSearchText.StartedLine</span>
-                    }
-                    else if (result is not null && shownRun is { } ran)
-                    {
-                        <span class="ms-k-status-stop">@KafkaSearchText.Stop(result, ran.Plan.Limits)</span>
-                        @if (continuedAfter is { } previous)
-                        {
-                            <span class="ms-muted">@KafkaText.ContinuedAfter(previous)</span>
-                            <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(earlierMatches, result.Matches, CanExport(ran.Input.Cluster))</span>
-                        }
-                    }
-                </span>
-                @if (running && progress is not null)
-                {
-                    @* While a search runs: the same six numbers the tiles had, in the same order, on one line. *@
-                    <span class="ms-k-live">
-                        <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
-                        <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
-                        <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
-                        <span>Undecidable <strong>@KafkaDisplay.Number(progress.Undecidable)</strong></span>
-                        <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
-                        <span>MiB/s <strong>@((progress.BytesPerSecond / 1_048_576d).ToString("0.0", CultureInfo.InvariantCulture))</strong></span>
-                    </span>
-                }
-                else if (result is not null && shownRun is not null)
-                {
-                    @if (progress is not null)
-                    {
-                        @* The numbers the live line showed, frozen: what the sentence above already says is not said twice (KafkaSearchText.StopSays), the time and the rate always are. *@
-                        KafkaStopCounts said = KafkaSearchText.StopSays(result);
-                        <span class="ms-k-live ms-k-facts">
-                            @if (!said.HasFlag(KafkaStopCounts.Records))
-                            {
-                                <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
-                            }
-                            @if (!said.HasFlag(KafkaStopCounts.Bytes))
-                            {
-                                <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
-                            }
-                            @if (!said.HasFlag(KafkaStopCounts.Matches))
-                            {
-                                <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
-                            }
-                            @if (!said.HasFlag(KafkaStopCounts.Elapsed))
-                            {
-                                <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
-                            }
-                            <span>MiB/s <strong>@((progress.BytesPerSecond / 1_048_576d).ToString("0.0", CultureInfo.InvariantCulture))</strong></span>
-                        </span>
-                    }
-                    <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
-                }
-                else
-                {
-                    <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
-                    @if (planned is { Plan.IsValid: true } estimated)
-                    {
-                        <span class="ms-k-estimate">@EstimateText(estimated)</span>
-                    }
-                }
+                <KafkaRunStatus Running="@running"
+                                Result="@result"
+                                Limits="@shownRun?.Plan.Limits"
+                                Progress="@progress"
+                                ContinuedAfter="@continuedAfter"
+                                EarlierMatches="@earlierMatches"
+                                CanExport="@(shownRun is { } exportable && CanExport(exportable.Input.Cluster))"
+                                ShowRate="true"
+                                Allowance="@allowance"
+                                Estimate="@(planned is { Plan.IsValid: true } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
             </Status>
             <Tools>
                 @if (matches.Count > 0)
@@ -405,22 +286,11 @@
 
                 @if (progress is not null && ProgressFirst)
                 {
-                    @ProgressTable(true)
+                    <KafkaProgressByPartition Progress="@progress" Open="true" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                 }
 
-                @if (result is not null && shownRun is not null && KafkaSearchText.Caveats(result) is { Count: > 0 } caveats)
-                {
-                    @* Always visible, directly above the matches (D38): a negative is said only of what was read. *@
-                    <section class="ms-k-caveats" aria-label="What this result does not cover" tabindex="0">
-                        <h2 class="ms-section-title">What this result does not cover</h2>
-                        <ul>
-                            @foreach (string caveat in caveats)
-                            {
-                                <li>@caveat</li>
-                            }
-                        </ul>
-                    </section>
-                }
+                @* Always visible, directly above the matches (D38): a negative is said only of what was read. *@
+                <KafkaCaveatsStrip Caveats="@RunCaveats()" />
 
                 @if (matches.Count > 0)
                 {
@@ -518,7 +388,7 @@
 
                 @if (progress is not null && !ProgressFirst)
                 {
-                    @ProgressTable(false)
+                    <KafkaProgressByPartition Progress="@progress" Open="false" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                 }
             </Result>
         </Workbench>
@@ -554,28 +424,8 @@
         Position,
     }
 
-    /// <summary>The examples of the syntax help; <c>SearchHelpExamplesTests</c> parses each, so the help cannot drift from the grammar.</summary>
-    internal static readonly IReadOnlyList<string> SyntaxExamples =
-    [
-        "key = 'order-42'",
-        "header.correlation-id = '7f3c2a'",
-        "ce.type ^= 'Orders.' and not header.tenant-id = 'test'",
-        "header.tenant-id in ('acme', 'globex')",
-        "any ~ 'ORD-2026-'",
-    ];
-
-    /// <summary>The examples of the value syntax, shown with <c>ReadPayloads</c>; <c>SearchHelpExamplesTests</c> parses each one as well.</summary>
-    internal static readonly IReadOnlyList<string> ValueSyntaxExamples =
-    [
-        "value ~ 'refund'",
-        "$.customer.id = 'customer-042'",
-        "$.items[*].sku in ('A-1', 'B-2')",
-        "$.total >= 100",
-    ];
-
     private static readonly (string Label, int Minutes)[] Presets = [("15 min", 15), ("1 h", 60), ("6 h", 360), ("24 h", 1_440), ("7 days", 10_080)];
 
-    private const int MaxListedTopics = 200;
     private const int PagingThreshold = 1_000;
     private const int PageRows = 200;
     private const string LocalFormat = "yyyy-MM-dd'T'HH:mm";
@@ -605,7 +455,6 @@
     private string? topicsRefusal;
     private string? windowProblem;
     private string? lastWritten;
-    private string topicFilter = string.Empty;
     private string predicate = string.Empty;
     private string absoluteFrom = string.Empty;
     private string absoluteTo = string.Empty;
@@ -617,7 +466,6 @@
     private MatchSort sort = MatchSort.Arrival;
     private int presetMinutes = 60;
     private int droppedFromLink;
-    private int hiddenTopics;
     private int pageNumber = 1;
     private long? continuedAfter;
     private ElementReference predicateBox;
@@ -846,23 +694,10 @@
     // The form
     // ------------------------------------------------------------------------------------------------
 
-    private IEnumerable<string> VisibleTopics()
+    private void ToggleTopic((string Name, bool On) toggle)
     {
-        List<string> matching = [.. topicNames.Where(name => string.IsNullOrWhiteSpace(topicFilter) || name.Contains(topicFilter.Trim(), StringComparison.OrdinalIgnoreCase))];
-        hiddenTopics = Math.Max(0, matching.Count - MaxListedTopics);
+        (string name, bool on) = toggle;
 
-        // A selected topic stays visible, whatever the filter says.
-        return selected.Union(matching.Take(MaxListedTopics), StringComparer.Ordinal).Where(topicNames.Contains).OrderBy(static x => x, StringComparer.Ordinal).Take(MaxListedTopics + KafkaText.MaxSearchTopics);
-    }
-
-    private Task OnTopicFilterAsync(string text)
-    {
-        topicFilter = text;
-        return InvokeAsync(StateHasChanged);
-    }
-
-    private void ToggleTopic(string name, bool on)
-    {
         if (on && !selected.Contains(name, StringComparer.Ordinal) && selected.Count < KafkaText.MaxSearchTopics)
         {
             selected.Add(name);
@@ -1080,33 +915,6 @@
             predicate = "(" + predicate.Trim() + ") and " + chip.Predicate;
         }
     }
-
-    /// <summary>The visitor's own text with each error's range in <c>&lt;mark&gt;</c>: it is echoed on their own screen and sent nowhere.</summary>
-    private RenderFragment MarkedText() => builder =>
-    {
-        string text = planned?.Input.PredicateText ?? predicate;
-        int position = 0;
-        int sequence = 0;
-
-        foreach (PredicateError problem in errors.OrderBy(static x => x.Start))
-        {
-            int start = Math.Clamp(problem.Start, position, text.Length);
-            int end = Math.Clamp(problem.Start + Math.Max(1, problem.Length), start, text.Length);
-
-            builder.AddContent(sequence++, text[position..start]);
-
-            if (end > start)
-            {
-                builder.OpenElement(sequence++, "mark");
-                builder.AddContent(sequence++, text[start..end]);
-                builder.CloseElement();
-            }
-
-            position = end;
-        }
-
-        builder.AddContent(sequence, text[position..]);
-    };
 
     // ------------------------------------------------------------------------------------------------
     // Planning and starting
@@ -1406,17 +1214,6 @@
     }
 
     /// <summary>
-    /// The allowance line of the form: the process's allowance, or - when a profile gave this cluster a lower one of its own - that one, naming the
-    /// profile (D-M5 decision 4.5).
-    /// </summary>
-    private string AllowanceLine() => allowance switch
-    {
-        null => "Hourly allowance left: —",
-        { ClusterProfile: { } profile } own => KafkaText.ClusterAllowance(own.Left, own.PerHour, profile),
-        { } process => "Hourly allowance left: " + KafkaDisplay.Bytes(process.Left),
-    };
-
-    /// <summary>
     /// The window as the folded scope says it: a relative one by its preset's own label, an absolute one as the page words it. Null while the window is not
     /// a valid one; the problem itself is said by the window box, which is what sets <see cref="windowProblem" />.
     /// </summary>
@@ -1436,44 +1233,6 @@
     /// </summary>
     private bool ProgressFirst => running && matches.Count == 0;
 
-    private RenderFragment ProgressTable(bool first) => @<details class="ms-k-progress" open="@first">
-        <summary>Progress by partition</summary>
-        <TableScroll Label="Progress by partition">
-            <table class="ms-table">
-                <thead>
-                    <tr>
-                        <th>Topic</th>
-                        <th>Partition</th>
-                        <th>Of range</th>
-                        <th>Records</th>
-                        <th>Bytes</th>
-                        <th>Matches</th>
-                        <th>Undecidable</th>
-                        <th>State</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (KafkaPartitionProgress partition in progress!.Partitions)
-                    {
-                        <tr class="ms-table-row" @key="@(partition.Topic + "/" + partition.Partition)">
-                            <td class="ms-table-cell">@partition.Topic</td>
-                            <td class="ms-table-cell">@partition.Partition</td>
-                            <td class="ms-table-cell">
-                                <progress max="100" value="@partition.Percent.ToString("0", CultureInfo.InvariantCulture)"></progress>
-                                @partition.Percent.ToString("0", CultureInfo.InvariantCulture)%
-                            </td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Records)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Bytes(partition.Bytes)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Matches)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Undecidable)</td>
-                            <td class="ms-table-cell">@(partition.State is { } state ? KafkaSearchText.State(state, partition.Records, partition.Topic, partition.Partition, result?.Index ?? shownRun?.Plan.Index) : string.Empty)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </TableScroll>
-    </details>;
-
     private string ConfirmTitle() =>
         planned is null ? "Confirm" : $"Read about {KafkaDisplay.Count(planned.Plan.Estimate.Offsets, "offset")}?";
 
@@ -1484,40 +1243,32 @@
               + $"which counts against your hourly allowance ({(allowance is { } left ? KafkaDisplay.Bytes(left.Left) : "—")} left) and may cost money on a managed cluster.";
 
     /// <summary>
-    /// What the plan says, one line a note. All of them in every state but one: when the result on screen is this plan's own run, a note its caveats already
-    /// say is left out (they say what the run did), and a note they do not say stays - the host's record index not answering, for one.
+    /// What the plan says, one line a note (<see cref="KafkaPlanNoteFilter" />): the host's record index's note is one of them (AGENTS.md D48), said before the search reads anything.
     /// </summary>
     private IReadOnlyList<string> PlanNotes(KafkaSearchPlanned shown)
     {
         IEnumerable<string> notes = shown.Plan.Notes.Select(static x => x.Text);
+        notes = shown.Plan.Index is { } index ? notes.Append(index.Note) : notes;
 
-        // What the host's record index did to this plan (AGENTS.md D48), said before the search reads anything.
-        notes = (shown.Plan.Index is { } index ? notes.Append(index.Note) : notes).Distinct(StringComparer.Ordinal);
-
-        if (result is not null && ReferenceEquals(shownRun, shown))
+        if (result is null || !ReferenceEquals(shownRun, shown))
         {
-            HashSet<string> said = new(KafkaSearchText.Caveats(result), StringComparer.Ordinal);
-
-            // The index's note is said by the caveat of the same kind, in other words (the ranges it named, and what was read of them): a run that was narrowed
-            // says it there. A run the index did not answer has no such caveat, and the note stays.
-            if (result.Index?.Caveat is not null && shown.Plan.Index is { } narrowed)
-            {
-                said.Add(narrowed.Note);
-            }
-
-            notes = notes.Where(x => !said.Contains(x));
+            return KafkaPlanNoteFilter.Left(notes, null);
         }
 
-        return [.. notes];
+        List<string> said = [.. KafkaSearchText.Caveats(result)];
+
+        // The index's note is said by the caveat of the same kind, in other words (the ranges it named, and what was read of them): a run that was narrowed
+        // says it there. A run the index did not answer has no such caveat, and the note stays.
+        if (result.Index?.Caveat is not null && shown.Plan.Index is { } narrowed)
+        {
+            said.Add(narrowed.Note);
+        }
+
+        return KafkaPlanNoteFilter.Left(notes, said);
     }
 
-    private static string EstimateText(KafkaSearchPlanned shown)
-    {
-        KafkaScanEstimate estimate = shown.Plan.Estimate;
-        string bytes = estimate.Bytes is { } size ? ", about " + KafkaDisplay.Bytes(size) : string.Empty;
-
-        return $"{estimate.Basis} About {KafkaDisplay.Count(estimate.Offsets, "offset")}{bytes} in {KafkaDisplay.Count(estimate.Partitions, "partition")}.";
-    }
+    /// <summary>The caveats of the run on screen, none while there is no run on screen.</summary>
+    private IReadOnlyList<string> RunCaveats() => result is not null && shownRun is not null ? KafkaSearchText.Caveats(result) : [];
 
     // ------------------------------------------------------------------------------------------------
     // The results

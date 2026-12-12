@@ -13,7 +13,6 @@
 @inject StudioPreferences Preferences
 @inject TimeProvider Time
 @inject ILogger<KafkaRelatedBody> Logger
-@inject IJSRuntime JsRuntime
 
 @* Related records (D42, decision 3 of D-CORR). Like the search page, it never runs a search by itself: opening a link reads the record the visitor asked
    for (the record page's read, with its gates and its audit) and builds each topic's query without the engine; the scan starts only when the visitor
@@ -84,61 +83,58 @@
                     <div class="ms-k-search-form" aria-busy="@(busy ? "true" : "false")">
                         @KeysSection
 
-                        @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (FoldScopeAsync), the visitor reopens it by its summary. *@
-                        <details class="ms-k-scope" open @ref="scopeBox">
-                            <summary><span class="ms-k-scope-label">@KafkaSearchText.ScopeLabel</span> <span class="ms-k-scope-line">@KafkaSearchText.ScopeSummary(TopicsSearchedNames(), ScopeWindow(), includeUncommitted, false)</span></summary>
-                            <div class="ms-k-scope-body">
-                                <details class="ms-k-related-topics">
-                                    <summary>Topics searched (@TopicsSearched())</summary>
-                                    <fieldset class="ms-k-topics" disabled="@busy">
-                                        <legend>Topics</legend>
-                                        <p class="ms-muted">@KafkaText.RelatedScope</p>
-                                        <div class="ms-k-topic-list">
-                                            @foreach (string name in readable)
-                                            {
-                                                bool isSelected = selected.Contains(name);
-                                                <label class="ms-k-topic-option" @key="name">
-                                                    <input type="checkbox"
-                                                           checked="@isSelected"
-                                                           disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
-                                                           @onchange="e => ToggleTopicAsync(name, e.Value is true)" />
-                                                    <span>@name</span>
-                                                </label>
-                                            }
-                                        </div>
-                                    </fieldset>
-                                </details>
-
-                                <fieldset class="ms-k-window" disabled="@busy">
-                                    <legend>Window</legend>
-                                    <div class="ms-k-presets" role="group" aria-label="Window">
-                                        @foreach ((string label, int minutes) in Presets())
+                        @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (scope.FoldAsync), the visitor reopens it by its summary. *@
+                        <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(TopicsSearchedNames(), ScopeWindow(), includeUncommitted, false)">
+                            <details class="ms-k-related-topics">
+                                <summary>Topics searched (@TopicsSearched())</summary>
+                                <fieldset class="ms-k-topics" disabled="@busy">
+                                    <legend>Topics</legend>
+                                    <p class="ms-muted">@KafkaText.RelatedScope</p>
+                                    <div class="ms-k-topic-list">
+                                        @foreach (string name in readable)
                                         {
-                                            <button type="button"
-                                                    class="ms-btn ms-btn-sm"
-                                                    aria-pressed="@(presetMinutes == minutes ? "true" : "false")"
-                                                    @onclick="() => SetPreset(minutes)">@label</button>
+                                            bool isSelected = selected.Contains(name);
+                                            <label class="ms-k-topic-option" @key="name">
+                                                <input type="checkbox"
+                                                       checked="@isSelected"
+                                                       disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
+                                                       @onchange="e => ToggleTopicAsync(name, e.Value is true)" />
+                                                <span>@name</span>
+                                            </label>
                                         }
                                     </div>
-                                    <details class="ms-k-custom-window">
-                                        <summary>Custom window (UTC)</summary>
-                                        @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the
-                                           browser gives, which is read as UTC. *@
-                                        <div class="ms-k-absolute">
-                                            <label>From <input type="@DateTimeLocal" class="ms-input" @bind:get="customFrom" @bind:event="onchange" @bind:set="value => SetCustom(KafkaLocalInput.Minutes(value), customTo)" /></label>
-                                            <label>To <input type="@DateTimeLocal" class="ms-input" @bind:get="customTo" @bind:event="onchange" @bind:set="value => SetCustom(customFrom, KafkaLocalInput.Minutes(value))" /></label>
-                                        </div>
-                                    </details>
-                                    <p class="ms-k-window-text" aria-live="polite">@KafkaSearchText.WindowLine(fromUtc, toUtc, PreferenceZone())</p>
                                 </fieldset>
+                            </details>
 
-                                <label class="ms-k-isolation">
-                                    <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                                    Include uncommitted records
-                                    <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-                                </label>
-                            </div>
-                        </details>
+                            <fieldset class="ms-k-window" disabled="@busy">
+                                <legend>Window</legend>
+                                <div class="ms-k-presets" role="group" aria-label="Window">
+                                    @foreach ((string label, int minutes) in Presets())
+                                    {
+                                        <button type="button"
+                                                class="ms-btn ms-btn-sm"
+                                                aria-pressed="@(presetMinutes == minutes ? "true" : "false")"
+                                                @onclick="() => SetPreset(minutes)">@label</button>
+                                    }
+                                </div>
+                                <details class="ms-k-custom-window">
+                                    <summary>Custom window (UTC)</summary>
+                                    @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the
+                                       browser gives, which is read as UTC. *@
+                                    <div class="ms-k-absolute">
+                                        <label>From <input type="@DateTimeLocal" class="ms-input" @bind:get="customFrom" @bind:event="onchange" @bind:set="value => SetCustom(KafkaLocalInput.Minutes(value), customTo)" /></label>
+                                        <label>To <input type="@DateTimeLocal" class="ms-input" @bind:get="customTo" @bind:event="onchange" @bind:set="value => SetCustom(customFrom, KafkaLocalInput.Minutes(value))" /></label>
+                                    </div>
+                                </details>
+                                <p class="ms-k-window-text" aria-live="polite">@KafkaSearchText.WindowLine(fromUtc, toUtc, PreferenceZone())</p>
+                            </fieldset>
+
+                            <label class="ms-k-isolation">
+                                <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
+                                Include uncommitted records
+                                <span class="ms-muted">@KafkaText.UncommittedHelp</span>
+                            </label>
+                        </KafkaScopeBox>
 
                         @* What the page left out of the scope by itself (the readable declared topics past the default 20, or the ones a link does not name) is said where it is
                            read while the scope is folded, and never inside a disclosure: no caveat can say it, the engine knows only the topics that were selected. *@
@@ -155,32 +151,7 @@
 
                         @* What the plan says and the topics that do not exist (a narrowing stays visible: D55 rule 4): every note while the plan waits, runs, fails or is refused,
                            and after its run only the notes the result's own caveats do not say. A topic that does not exist is always a line of it. *@
-                        @if (PlanNotes() is var planNotes && MissingTopics() is var missing && (planNotes.Count > 0 || missing.Count > 0))
-                        {
-                            <section class="ms-k-plan-notes" aria-label="Before you search" tabindex="0">
-                                <h2 class="ms-section-title">Before you search</h2>
-                                @* One "Not found" line per topic that does not exist on the cluster (#77): the name in <code>, never in backticks, and the topic is not counted
-                                   under "Topics searched". The same sentence is left out of the notes and caveats, which would repeat it. *@
-                                @if (missing.Count > 0)
-                                {
-                                    <ul class="ms-k-not-found" aria-label="Topics not found">
-                                        @foreach (string name in missing)
-                                        {
-                                            <li @key="name">Not found: topic <code>@name</code></li>
-                                        }
-                                    </ul>
-                                }
-                                @if (planNotes.Count > 0)
-                                {
-                                    <ul>
-                                        @foreach (string note in planNotes)
-                                        {
-                                            <li>@note</li>
-                                        }
-                                    </ul>
-                                }
-                            </section>
-                        }
+                        <KafkaPlanNotes Heading="Before you search" Notes="@PlanNotes()" NotFound="@MissingTopics()" />
                     </div>
                 </text>;
 
@@ -208,70 +179,14 @@
                 <Status>
                     @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
                        The live numbers, the facts and the allowance stand beside it, so that nothing is announced four times a second. *@
-                    <span class="ms-k-status" id="ms-run-status" role="status">
-                        @if (running)
-                        {
-                            <span class="ms-sr-only">@KafkaSearchText.StartedLine</span>
-                        }
-                        else if (result is not null && shownRun is { } ran)
-                        {
-                            <span class="ms-k-status-stop">@KafkaSearchText.Stop(result, ran.Plan.Limits)</span>
-                            @if (continuedAfter is { } previous)
-                            {
-                                <span class="ms-muted">@KafkaText.ContinuedAfter(previous)</span>
-                                <span class="ms-muted ms-k-continued-showing">@KafkaText.ContinuedShowing(earlierMatches, result.Matches, canExport: false)</span>
-                            }
-                        }
-                    </span>
-                    @if (running && progress is not null)
-                    {
-                        @* While a search runs: the five numbers the tiles had, in the same order, on one line. *@
-                        <span class="ms-k-live">
-                            <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
-                            <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
-                            <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
-                            <span>Undecidable <strong>@KafkaDisplay.Number(progress.Undecidable)</strong></span>
-                            <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
-                        </span>
-                    }
-                    else if (result is not null && shownRun is not null)
-                    {
-                        @if (progress is not null)
-                        {
-                            @* The numbers the live line showed, frozen: what the sentence above already says is not said twice (KafkaSearchText.StopSays). *@
-                            KafkaStopCounts said = KafkaSearchText.StopSays(result);
-                            @if (!said.HasFlag(KafkaStopCounts.Records) || !said.HasFlag(KafkaStopCounts.Bytes) || !said.HasFlag(KafkaStopCounts.Matches) || !said.HasFlag(KafkaStopCounts.Elapsed))
-                            {
-                                <span class="ms-k-live ms-k-facts">
-                                    @if (!said.HasFlag(KafkaStopCounts.Records))
-                                    {
-                                        <span>Records read <strong>@KafkaDisplay.Number(progress.Records)</strong></span>
-                                    }
-                                    @if (!said.HasFlag(KafkaStopCounts.Bytes))
-                                    {
-                                        <span>Bytes read <strong>@KafkaDisplay.Bytes(progress.Bytes)</strong></span>
-                                    }
-                                    @if (!said.HasFlag(KafkaStopCounts.Matches))
-                                    {
-                                        <span>Matches <strong>@KafkaDisplay.Number(progress.Matches)</strong></span>
-                                    }
-                                    @if (!said.HasFlag(KafkaStopCounts.Elapsed))
-                                    {
-                                        <span>Elapsed <strong>@progress.Elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture)</strong></span>
-                                    }
-                                </span>
-                            }
-                        }
-                        <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
-                    }
-                    else
-                    {
-                        <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
-                        @if (planned is { } estimated)
-                        {
-                            <span class="ms-k-estimate">@EstimateText(estimated)</span>
-                        }
-                    }
+                    <KafkaRunStatus Running="@running"
+                                    Result="@result"
+                                    Limits="@shownRun?.Plan.Limits"
+                                    Progress="@progress"
+                                    ContinuedAfter="@continuedAfter"
+                                    EarlierMatches="@earlierMatches"
+                                    Allowance="@allowance"
+                                    Estimate="@(planned is { } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
                 </Status>
                 <Result>
                     @if (HasPendingChange)
@@ -287,22 +202,11 @@
 
                     @if (progress is not null && ProgressFirst)
                     {
-                        @ProgressTable(true)
+                        <KafkaProgressByPartition Progress="@progress" Open="true" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                     }
 
-                    @if (result is not null && shownRun is not null && KafkaSearchText.Caveats(result, leaveOutMissingTopics: true) is { Count: > 0 } caveats)
-                    {
-                        @* Always visible, directly above the result (D38): a negative is said only of what was read. *@
-                        <section class="ms-k-caveats" aria-label="What this result does not cover" tabindex="0">
-                            <h2 class="ms-section-title">What this result does not cover</h2>
-                            <ul>
-                                @foreach (string caveat in caveats)
-                                {
-                                    <li>@caveat</li>
-                                }
-                            </ul>
-                        </section>
-                    }
+                    @* Always visible, directly above the result (D38): a negative is said only of what was read. *@
+                    <KafkaCaveatsStrip Caveats="@RunCaveats()" />
 
                     @if (RunLanes.Count > 0)
                     {
@@ -383,7 +287,7 @@
 
                     @if (progress is not null && !ProgressFirst)
                     {
-                        @ProgressTable(false)
+                        <KafkaProgressByPartition Progress="@progress" Open="false" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                     }
                 </Result>
             </Workbench>
@@ -454,7 +358,7 @@
     /// <summary>The readable declared topics the page itself left unselected when it loaded (past the default 20, or not named by the link): never one the visitor unticked.</summary>
     private readonly HashSet<string> leftOut = new(StringComparer.Ordinal);
 
-    private ElementReference scopeBox;
+    private KafkaScopeBox? scope;
     private long? continuedAfter;
     private long? pendingContinuation;
 
@@ -1010,7 +914,10 @@
             pendingContinuation = null;
             pendingEarlierMatches = 0;
             await InvokeAsync(StateHasChanged);
-            await FoldScopeAsync();
+            if (scope is not null)
+            {
+                await scope.FoldAsync();
+            }
 
             await foreach (KafkaScanBatch batch in startedRun.ReadBatchesAsync(lifetime.Token))
             {
@@ -1093,26 +1000,18 @@
               + $"which counts against your hourly allowance ({(allowance is { } left ? KafkaDisplay.Bytes(left.Left) : "—")} left) and may cost money on a managed cluster.";
 
     /// <summary>
-    /// What the latest plan says, one line a note (the notes of a missing topic are the page's "Not found" lines instead). All of them in every state but one:
-    /// when the result on screen is this plan's own run, a note its caveats already say is left out (they say what the run did), and a note they do not say stays.
+    /// What the latest plan says, one line a note (<see cref="KafkaPlanNoteFilter" />; the notes of a missing topic are the page's "Not found" lines instead): the result's own
+    /// caveats say some of them once the result on screen is this plan's own run.
     /// </summary>
-    private IReadOnlyList<string> PlanNotes()
-    {
-        if (planned is not { } shown)
-        {
-            return [];
-        }
+    private IReadOnlyList<string> PlanNotes() =>
+        planned is not { } shown
+            ? []
+            : KafkaPlanNoteFilter.Left(
+                shown.Plan.Notes.Where(static x => !KafkaSearchText.IsMissingTopicNote(x)).Select(static x => x.Text),
+                result is not null && ReferenceEquals(shownRun, shown) ? KafkaSearchText.Caveats(result, leaveOutMissingTopics: true) : null);
 
-        IEnumerable<string> notes = shown.Plan.Notes.Where(static x => !KafkaSearchText.IsMissingTopicNote(x)).Select(static x => x.Text).Distinct(StringComparer.Ordinal);
-
-        if (result is not null && ReferenceEquals(shownRun, shown))
-        {
-            HashSet<string> said = new(KafkaSearchText.Caveats(result, leaveOutMissingTopics: true), StringComparer.Ordinal);
-            notes = notes.Where(x => !said.Contains(x));
-        }
-
-        return [.. notes];
-    }
+    /// <summary>The caveats of the run on screen, none while there is no run on screen.</summary>
+    private IReadOnlyList<string> RunCaveats() => result is not null && shownRun is not null ? KafkaSearchText.Caveats(result, leaveOutMissingTopics: true) : [];
 
     /// <summary>The topics the plan (or, after a run, the result) found do not exist on the cluster.</summary>
     private IReadOnlyList<string> MissingTopics()
@@ -1138,17 +1037,6 @@
 
         return [.. selected.Where(name => !missing.Contains(name, StringComparer.Ordinal))];
     }
-
-    /// <summary>
-    /// The allowance line of the bar: the process's allowance, or - when a profile gave this cluster a lower one of its own - that one, naming the profile
-    /// (D-M5 decision 4.5). The Search page words it the same way.
-    /// </summary>
-    private string AllowanceLine() => allowance switch
-    {
-        null => "Hourly allowance left: —",
-        { ClusterProfile: { } profile } own => KafkaText.ClusterAllowance(own.Left, own.PerHour, profile),
-        { } process => "Hourly allowance left: " + KafkaDisplay.Bytes(process.Left),
-    };
 
     /// <summary>
     /// The window as the folded scope says it: a preset by its own label (around the record when the page is around one), a custom one as the page words it.
@@ -1215,68 +1103,6 @@
     /// the last thing of the result, closed.
     /// </summary>
     private bool ProgressFirst => running && matches.Count == 0;
-
-    private RenderFragment ProgressTable(bool first) => @<details class="ms-k-progress" open="@first">
-        <summary>Progress by partition</summary>
-        <TableScroll Label="Progress by partition">
-            <table class="ms-table">
-                <thead>
-                    <tr>
-                        <th>Topic</th>
-                        <th>Partition</th>
-                        <th>Of range</th>
-                        <th>Records</th>
-                        <th>Bytes</th>
-                        <th>Matches</th>
-                        <th>Undecidable</th>
-                        <th>State</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (KafkaPartitionProgress partition in progress!.Partitions)
-                    {
-                        <tr class="ms-table-row" @key="@(partition.Topic + "/" + partition.Partition)">
-                            <td class="ms-table-cell">@partition.Topic</td>
-                            <td class="ms-table-cell">@partition.Partition</td>
-                            <td class="ms-table-cell">
-                                <progress max="100" value="@partition.Percent.ToString("0", CultureInfo.InvariantCulture)"></progress>
-                                @partition.Percent.ToString("0", CultureInfo.InvariantCulture)%
-                            </td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Records)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Bytes(partition.Bytes)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Matches)</td>
-                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Undecidable)</td>
-                            <td class="ms-table-cell">@(partition.State is { } state ? KafkaSearchText.State(state, partition.Records, partition.Topic, partition.Partition, result?.Index ?? shownRun?.Plan.Index) : string.Empty)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </TableScroll>
-    </details>;
-
-    /// <summary>
-    /// Folds the scope when a search really starts, without drawing it again (Blazor never writes the element's open state, so the visitor's reopening
-    /// is theirs). Losing the interop is not a failure.
-    /// </summary>
-    private async Task FoldScopeAsync()
-    {
-        try
-        {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.disclosure.close", new object?[] { scopeBox });
-        }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-            // The circuit went away between the render and the call.
-        }
-    }
-
-    private static string EstimateText(KafkaRelatedPlanned shown)
-    {
-        KafkaScanEstimate estimate = shown.Plan.Estimate;
-        string bytes = estimate.Bytes is { } size ? ", about " + KafkaDisplay.Bytes(size) : string.Empty;
-
-        return $"{estimate.Basis} About {KafkaDisplay.Count(estimate.Offsets, "offset")}{bytes} in {KafkaDisplay.Count(estimate.Partitions, "partition")}.";
-    }
 
     // ------------------------------------------------------------------------------------------------
     // The timeline
