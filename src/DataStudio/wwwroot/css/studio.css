@@ -19309,45 +19309,6 @@ dialog.ms-modal::backdrop {
 .ms-detail-crumb {
     margin-bottom: 0;
     font-size: var(--ms-font-size-sm);
-
-/* ===== UX3-HEALTH: the Health page is a report of folded rows (D55) ===== */
-
-/* The header's two run buttons each stand with the hint that explains them. */
-.ms-health-control {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-}
-
-/* The findings are the page's main content: the rows of an area sit close, one line each while folded. */
-.ms-health-findings {
-    min-width: 0;
-}
-
-.ms-health-rows,
-.ms-health-muted-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    min-width: 0;
-}
-
-.ms-health-muted-list {
-    margin-top: var(--ms-space-sm);
-    opacity: 0.8;
-}
-
-/* A finding's address ends in its row's fragment: the row is scrolled to with a margin above it, and marked by the outline the earlier
-   `ms-health-finding-linked` rule draws. */
-.ms-health-rows > details,
-.ms-health-muted-list > details {
-    scroll-margin-top: var(--ms-space-md);
-}
-
-/* What an opened row holds: the explanation, the evidence, the remedy, the actions and Mute, a column as the card was. */
-.ms-health-row-detail {
-    display: flex;
-    flex-direction: column;
     gap: var(--ms-space-sm);
     min-width: 0;
 }
@@ -19388,6 +19349,7 @@ dialog.ms-modal::backdrop {
 .ms-menu-item-disabled:hover .ms-menu-item-detail,
 .ms-menu-item-disabled:focus-visible .ms-menu-item-detail {
     color: var(--ms-color-text);
+}
 
 /* ===== UX3-DETAIL-KAFKA: the Kafka record and topic pages as detail pages (D55) ===== */
 
@@ -19464,7 +19426,6 @@ dialog.ms-modal::backdrop {
     }
 }
 
-
 /* ===== UX3-LISTS-STORE: the store kit's list pages (D55) ===== */
 
 /* The Tenants page's filter is one row and the Event feed's filters and follow bar are three short lines, so each list starts within 300 px of the top (D55 rule 1).
@@ -19505,6 +19466,49 @@ dialog.ms-modal::backdrop {
     flex-direction: row;
     align-items: center;
     gap: var(--ms-space-xs);
+}
+
+/* ===== UX3-HEALTH: the Health page is a report of folded rows (D55) ===== */
+
+/* The header's two run buttons each stand with the hint that explains them. */
+.ms-health-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+}
+
+/* The findings are the page's main content: the rows of an area sit close, one line each while folded. */
+.ms-health-findings {
+    min-width: 0;
+}
+
+.ms-health-rows,
+.ms-health-muted-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-xs);
+    min-width: 0;
+}
+
+.ms-health-muted-list {
+    margin-top: var(--ms-space-sm);
+    opacity: 0.8;
+}
+
+/* A finding's address ends in its row's fragment: the row is scrolled to with a margin above it, and marked by the outline the earlier
+   `ms-health-finding-linked` rule draws. */
+.ms-health-rows > details,
+.ms-health-muted-list > details {
+    scroll-margin-top: var(--ms-space-md);
+}
+
+/* What an opened row holds: the explanation, the evidence, the remedy, the actions and Mute, a column as the card was. */
+.ms-health-row-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-sm);
+    min-width: 0;
+}
 
 /* The heading a FindingRow draws round its subject and summary (HeadingLevel) is there for a screen reader's heading list only: it takes no
    size, weight or margin of its own and no box, so the row's summary line lays its parts out as without it. */
