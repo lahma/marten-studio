@@ -36,6 +36,10 @@ The tenth preview of 3.0.
   click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
   the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
   looked selected.
+- **Row and Table pages, Postgres, Marten and SQLite modules:** the Row and Table pages are details: the title names the row (its
+  table and its key, in the heading) or the object, one identity line holds its facts, and the row's values or the object's tab
+  follow at once, about 225 px from the top of a 1440×900 window. A view's or a SQLite table's definition note is in the page's About
+  on the Definition tab; a row named by its rowid says so on its identity line.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
