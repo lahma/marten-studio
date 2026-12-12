@@ -276,10 +276,18 @@ internal sealed partial class FakeEventDataService : IEventDataService
         return Task.FromResult(next);
     }
 
+    /// <summary>What <see cref="GetEventStoreCountsAsync" /> throws, for a page whose counts region must survive an exception (the service itself reports failures as a value).</summary>
+    public Exception? CountsException { get; set; }
+
     public async Task<EventStoreCounts> GetEventStoreCountsAsync(
         StudioScope scope,
         CancellationToken cancellationToken = default)
     {
+        if (CountsException is not null)
+        {
+            throw CountsException;
+        }
+
         EventStoreCounts answer = Counts;
 
         // The gate is taken before the signal, so a test that sees the signal knows its gate is the one the read waits on.

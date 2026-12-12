@@ -19488,18 +19488,26 @@ dialog.ms-modal::backdrop {
     margin-bottom: 0;
 }
 
-/* A section's heading with the hint of the one note about its list or table beside it. The wrapper is layout only: the heading keeps `.ms-section-title`'s size, weight and case,
-   which is what the main content's heading has everywhere else. */
+/* A section's heading with the hint of the one note about its list or table beside it. Every heading directly inside a `section.ms-section` is drawn by `.ms-section > h2`
+   (small, upper-case, grey, over a rule); this heading is not a direct child of its section, so the wrapper draws the rule and the heading the same type, and the hint
+   stands after it. The two must stay the properties of `.ms-section > h2`, or the main content's heading is the one that does not match its page. */
 .ms-ovw-region-head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    flex-flow: row wrap;
+    align-items: center;
     gap: var(--ms-space-xs);
     margin: 0 0 var(--ms-space-md);
+    padding-bottom: var(--ms-space-sm);
+    border-bottom: 1px solid var(--ms-color-border);
 }
 
 .ms-ovw-region-head > h2 {
     margin: 0;
+    font-size: var(--ms-font-size-sm);
+    font-weight: var(--ms-font-weight-semibold);
+    color: var(--ms-color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 /* What a store was configured with, and how it connects, are their own pages: one line of links. */

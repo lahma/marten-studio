@@ -418,6 +418,12 @@
     {
         get
         {
+            // Not read yet ("..."): no tone, as Marten's "checking". A read that failed, or a report refused, is a warning.
+            if (health is null && healthError is null)
+            {
+                return "info";
+            }
+
             if (healthError is not null || health is null || health.Refusal != HealthRefusal.None)
             {
                 return "warning";

@@ -137,6 +137,28 @@ public class PostgresOverviewAnatomyTests
     }
 
     [Fact]
+    public async Task A_health_report_not_yet_read_has_no_tone_and_one_that_could_not_be_read_is_a_warning()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().NotBeEmpty());
+        Tile(page, "Health").TextContent.Should().Contain("...");
+        Tile(page, "Health").ClassList.Should().NotContain(["ms-stat-tile-warning", "ms-stat-tile-danger"], "a report that has not come back is not a warning");
+
+        context.Health.Failure = new InvalidOperationException("the sweep could not run");
+        context.Health.Hold.SetResult();
+
+        page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("could not check"));
+        Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
+    }
+
+    private static AngleSharp.Dom.IElement Tile(Bunit.IRenderedComponent<StudioHome> page, string label) =>
+        page.FindAll(".ms-stat-tile").Single(x => x.QuerySelector(".ms-stat-tile-label")!.TextContent.Trim() == label);
+
+    [Fact]
     public async Task The_table_names_the_hints_note_as_its_description()
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
