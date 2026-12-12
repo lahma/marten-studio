@@ -96,6 +96,9 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
             await OpenObjectAsync(studio, "order_totals", "definition");
 
             ILocator content = Content(studio);
+
+            // The note is the page's About, closed until the visitor asks for it.
+            await studio.Page.Locator(".ms-about-toggle").ClickAsync();
             await ShowsAsync(content, "A view keeps no rows");
             await ShowsAsync(content, "CREATE VIEW order_totals AS");
             await ShowsAsync(content, "GROUP BY o.id");

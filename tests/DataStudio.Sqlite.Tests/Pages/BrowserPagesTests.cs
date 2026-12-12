@@ -148,7 +148,7 @@ public sealed class BrowserPagesTests : IDisposable
         IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
 
         page.WaitForAssertion(() => page.Find(".ms-db-definition-tab").TextContent.Should().Contain("CREATE VIEW v_t"), TimeSpan.FromSeconds(10));
-        page.Find(".ms-db-definition-tab").TextContent.Should().Contain("A view keeps no rows");
+        page.Find(".ms-about").TextContent.Should().Contain("A view keeps no rows", "the note about a stored definition is the page's About now");
     }
 
     [Fact]
