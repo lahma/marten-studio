@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using DataStudio.Database.Services.Health;
+using DataStudio.Marten.Tests.Health;
 
 using Bunit;
 
@@ -302,7 +303,7 @@ public class ReplicationPageTests
         var page = context.Render<ReplicationPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-repl-section").Should().HaveCount(7));
 
-        page.FindAll(".ms-hint").Should().HaveCount(2, "the I/O table's note and the tablespaces' note");
+        page.FindAll(".ms-repl-section .ms-hint").Should().HaveCount(2, "the I/O table's note and the tablespaces' note");
         page.Find("#ms-repl-measure-note").TextContent.Should().Contain("A size is read only when asked, one tablespace at a time");
         page.FindAll(".ms-repl-tablespaces button").Should().OnlyContain(static x => x.GetAttribute("aria-describedby") == "ms-repl-measure-note");
         page.FindAll("p.ms-repl-note").Select(static x => x.TextContent).Should().NotContain(static x => x.Contains("A size is read only when asked"));
@@ -318,7 +319,7 @@ public class ReplicationPageTests
         var page = context.Render<ReplicationPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-repl-gate").Should().ContainSingle());
 
-        page.Find(".ms-repl-gate").Closest("details, .ms-about").Should().BeNull();
+        page.Find(".ms-repl-gate").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.Find(".ms-repl-gate").TextContent.Should().Contain("did not allow ViewDatabaseActivity");
 
         (PostgresComponentContext off, _) = await ContextAsync(View(names: false), capabilities: false);
@@ -326,7 +327,7 @@ public class ReplicationPageTests
 
         var disabled = off.Render<ReplicationPage>();
         disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().ContainSingle());
-        disabled.Find(".ms-capability-disabled").Closest("details, .ms-about").Should().BeNull();
+        disabled.Find(".ms-capability-disabled").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.ViewDatabaseActivity");
     }
 
@@ -339,7 +340,70 @@ public class ReplicationPageTests
         var page = context.Render<ReplicationPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-repl-refusal").Should().ContainSingle());
 
-        page.Find(".ms-repl-refusal").Closest("details, .ms-about").Should().BeNull();
+        page.Find(".ms-repl-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll("[data-ms-main]").Should().BeEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // UX3-PG-MONITORS-A fixes
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_version_is_a_number_and_the_platform_a_fact_of_its_own_with_its_phrase_in_a_hint()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync(View(names: true, [ReplicationViewTests.Standby()]));
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        var facts = page.FindAll(".ms-fact-line .ms-fact");
+        var version = facts[0];
+        version.QuerySelector(".ms-fact-label")!.TextContent.Should().Be("PostgreSQL");
+        version.QuerySelector(".ms-fact-value")!.TextContent.Should().NotContain(" ", "the number alone; the full string is its title");
+
+        var platform = facts.Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "platform");
+        platform.QuerySelector(".ms-fact-value")!.TextContent.Should().Be("self-hosted");
+        platform.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("self-hosted (no provider marker found)");
+    }
+
+    [Fact]
+    public async Task The_role_the_page_is_read_as_is_a_fact_with_its_sentence_in_a_hint()
+    {
+        ReplicationView view = View(names: true, [ReplicationViewTests.Standby()]);
+        (PostgresComponentContext context, _) = await ContextAsync(view);
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        page.FindAll("p.ms-repl-note").Select(static x => x.TextContent).Should().NotContain(static x => x.StartsWith("Read as role", StringComparison.Ordinal));
+
+        if (view.ReadsAs is { } readsAs)
+        {
+            var fact = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "read as role");
+            fact.QuerySelector(".ms-fact-value")!.TextContent.Should().Be(readsAs);
+            fact.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("Read as role " + readsAs + ", a member of " + view.MemberOf + ".");
+        }
+    }
+
+    [Fact]
+    public async Task The_advisors_findings_are_tiles_to_their_findings_and_say_their_severity_in_words()
+    {
+        PostgresComponentContext context = new(services => services.AddSingleton<IReplicationService>(new FakeReplicationService(View(names: true, [ReplicationViewTests.Standby()]))));
+        context.WithAllCapabilities();
+        context.Health.WithFindings(FakeHealthService.Finding("R01", HealthSeverity.Critical, "A slot holds more WAL than the server may keep", HealthArea.Replication));
+        await using PostgresComponentContext owned = await context.ReadyAsync();
+
+        var page = owned.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stat-tile").Should().ContainSingle());
+
+        var tile = page.Find(".ms-stat-tile");
+        tile.TextContent.Should().Contain("R01").And.Contain("Critical").And.Contain("A slot holds more WAL than the server may keep");
+        tile.ClassList.Should().Contain("ms-stat-tile-danger");
+        tile.GetAttribute("href")!.ToLowerInvariant().Should().Contain("r01");
+        tile.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+        page.FindAll(".ms-repl-finding").Should().BeEmpty("a finding is a tile now, not an alert box above the page");
+        page.Find(".ms-stat-tiles .ms-hint-popover").TextContent.Should().Contain("From the health advisor's check at");
     }
 }

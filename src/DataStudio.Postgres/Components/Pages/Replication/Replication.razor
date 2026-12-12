@@ -3,6 +3,7 @@
 @using DataStudio.Database.Services.Settings
 @page "/postgres/replication"
 @using System.Globalization
+@using DataStudio.Postgres.Components.Pages.Health
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
 @using DataStudio.Postgres.Services.Database
@@ -80,7 +81,11 @@
     else
     {
         <FactLine Label="Replication at a glance">
-            <Fact LabelFirst="true" Label="@(view.Server?.Platform.Name ?? "PostgreSQL")" Value="@(view.Server?.Version ?? "not read")" />
+            <Fact LabelFirst="true" Label="PostgreSQL" Value="@ServerFactText.VersionNumber(view.Server?.Version)" Title="@view.Server?.Version" />
+            @if (view.Server is { } server)
+            {
+                <HintFact LabelFirst="true" Label="platform" Value="@ServerFactText.Platform(server.Platform)" Note="@ServerFactText.PlatformNote(server.Platform)" HintLabel="About the platform" />
+            }
             <Fact LabelFirst="true" Label="this server is" Value="@RoleText(view.Role.Value)" />
             <Fact Value="@(view.Slots.Value is { } slotCount ? SessionText.Number(slotCount.Total) : "–")" Label="slots" />
             @if (view.AuroraReplicas is { } auroraCount)
@@ -92,29 +97,33 @@
                 <Fact Value="@(view.Standbys.Value is { } standbyCount ? SessionText.Number(standbyCount.Total) : "–")" Label="standbys streaming" />
             }
             <Fact LabelFirst="true" Label="archiving" Value="@ArchivingText(view.Archiver)" />
+            @if (view.ReadsAs is { } readsAs)
+            {
+                <HintFact LabelFirst="true" Label="read as role" Value="@readsAs" Note="@("Read as role " + readsAs + ", a member of " + view.MemberOf + ".")" HintLabel="About the role this page is read as" />
+            }
         </FactLine>
 
-        @if (view.ReadsAs is { } readsAs)
+        @if (findings.Count > 0)
         {
-            <p class="ms-repl-note">Read as role <code>@readsAs</code>, a member of @view.MemberOf.</p>
-        }
+            @* What the health advisor found about replication: a tile for each, to its finding. The severity is in its label, never only in its colour. *@
+            <StatLinks Label="Replication findings of the health advisor">
+                @foreach (HealthReportFinding finding in findings)
+                {
+                    <StatLink @key="finding.MuteKey"
+                              Href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)"
+                              Value="@finding.Code"
+                              Label="@(HealthPresentation.Label(finding.Severity) + ": " + finding.Finding.Title)"
+                              Tone="@(finding.Severity == HealthSeverity.Critical ? "danger" : "warning")" />
+                }
 
-        @foreach (HealthReportFinding finding in findings)
-        {
-            bool critical = finding.Severity == HealthSeverity.Critical;
-
-            <section class="@("ms-alert ms-repl-finding" + (critical ? " ms-alert-error" : " ms-alert-warning"))"
-                     role="@(critical ? "alert" : "status")"
-                     aria-label="@("Health finding " + finding.Code)"
-                     @key="finding.MuteKey">
-                <div class="ms-alert-content">
-                    <p class="ms-repl-finding-title"><code>@finding.Code</code> @finding.Finding.Title</p>
-                    <p class="ms-muted">
-                        From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).
-                        <a href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)">Why, and what to change</a>
-                    </p>
-                </div>
-            </section>
+                <InfoHint Label="About these findings">
+                    @foreach (HealthReportFinding finding in findings)
+                    {
+                        <span @key="finding.MuteKey"><code>@finding.Code</code> From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).<br /></span>
+                    }
+                    Each opens its finding: why, and what to change.
+                </InfoHint>
+            </StatLinks>
         }
 
         @if (!view.NamesShown)

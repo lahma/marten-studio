@@ -1,0 +1,44 @@
+@*
+    One fact of a FactLine whose value has a note that is not a notice (D55 rule 4): the value and its label as a `Fact` draws them, and an
+    InfoHint after them, so the note is one tap or key press away and not a tooltip only. It draws the shell's own fact classes, because a
+    `Fact` cannot hold a hint; the line it stands in is a FactLine's, which says what it is a list of.
+*@
+
+<li class="ms-fact">
+    @if (LabelFirst)
+    {
+        <span class="ms-fact-label">@Label</span>
+        <span class="ms-fact-value">@Value</span>
+    }
+    else
+    {
+        <span class="ms-fact-value">@Value</span>
+        <span class="ms-fact-label">@Label</span>
+    }
+    @if (Note is { Length: > 0 } note)
+    {
+        <InfoHint Label="@HintLabel">@note</InfoHint>
+    }
+</li>
+
+@code {
+    /// <summary>The number or word.</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>What the value is.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Draws the label before the value.</summary>
+    [Parameter]
+    public bool LabelFirst { get; set; }
+
+    /// <summary>The note, as phrasing text; <see langword="null" /> or empty draws no hint.</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>The hint button's accessible name: what the note is about ("About data checksums").</summary>
+    [Parameter]
+    public string HintLabel { get; set; } = "About this value";
+}

@@ -102,21 +102,21 @@
                 @if (summary.Waiting > 0)
                 {
                     <StatLink Href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope, SessionLinks.BlockingView)"
-                              Value="@SessionText.Number(summary.Waiting)" Label="waiting for a lock" Tone="warning" />
+                              Value="@SessionText.Number(summary.Waiting)" Label="@(summary.Waiting == 1 ? "session waiting for a lock" : "sessions waiting for a lock")" Tone="warning" />
                 }
 
                 @if (summary.PreparedCount > 0)
                 {
                     <StatLink Href="@(SessionLinks.ToSessions(Descriptor, State.ActiveScope) + "#ms-sessions-prepared")"
                               Value="@SessionText.Number(summary.PreparedCount)"
-                              Label="@("prepared transactions" + (summary.OldestPrepared is { } oldest ? ", oldest " + SessionText.Duration(oldest) : string.Empty))"
+                              Label="@((summary.PreparedCount == 1 ? "prepared transaction waiting" : "prepared transactions waiting") + (summary.OldestPrepared is { } oldest ? ", oldest " + SessionText.Duration(oldest) : string.Empty))"
                               Tone="warning" />
                 }
             </StatLinks>
         }
 
         <FactLine Label="Sessions of this database at a glance">
-            <Fact Value="@SessionText.Number(summary.SessionCount)" Label="sessions" />
+            <Fact Value="@SessionText.Number(summary.SessionCount)" Label="@(summary.SessionCount == 1 ? "session" : "sessions")" />
             @foreach (KeyValuePair<string, int> state in summary.ByState)
             {
                 <Fact @key="state.Key" Value="@SessionText.Number(state.Value)" Label="@state.Key" />
@@ -130,8 +130,21 @@
                 <Fact Value="0" Label="prepared transactions" />
             }
             <Fact LabelFirst="true" Label="longest transaction" Value="@(summary.LongestTransaction is { } longest ? SessionText.Duration(longest) : "none open")" />
-            <Fact LabelFirst="true" Label="this process's pool" Value="@PoolFact(summary.Pool)" Title="@PoolText(summary.Pool)" />
+            @if (summary.Pool is { Pooling: true, Ambiguous: false, Matched: true, Used: not null, Max: not null })
+            {
+                <Fact LabelFirst="true" Label="this process's pool" Value="@PoolFact(summary.Pool)" />
+            }
+            else
+            {
+                @* A pool that is not a count says why in a sentence, which a fact cannot hold: its hint does. *@
+                <HintFact LabelFirst="true" Label="this process's pool" Value="@PoolFact(summary.Pool)" Note="@PoolText(summary.Pool)" HintLabel="About this process's pool" />
+            }
         </FactLine>
+
+        @if (BlockingTab)
+        {
+            <SessionsBlockingStatus SummaryModel="summary" />
+        }
 
         <nav class="ms-tabs ms-sessions-tabs ms-mon-tabs" aria-label="Sections of Sessions">
             <a class="@(BlockingTab || HoldersTab ? "ms-tab" : "ms-tab ms-tab-active")"
