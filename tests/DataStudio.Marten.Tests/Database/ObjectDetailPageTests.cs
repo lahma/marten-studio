@@ -34,7 +34,7 @@ public class ObjectDetailPageTests
 
         var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
 
-        page.Find(".ms-db-object-name").TextContent.Trim().Should().Be("qrtz_triggers");
+        page.Find(".ms-page-head .ms-page-title").TextContent.Trim().Should().Be("qrtz_triggers");
         page.Find(".ms-db-object-meta .ms-copy-badge-value").TextContent.Trim().Should().Be("quartz.qrtz_triggers");
         page.Find(".ms-db-object-meta .ms-db-badge-kind").TextContent.Trim().Should().Be("table");
         page.Find(".ms-db-object-meta .ms-db-hint").TextContent.Trim().Should().Be("Quartz.NET");
@@ -258,9 +258,49 @@ public class ObjectDetailPageTests
         var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "order_totals", "definition");
 
         page.WaitForAssertion(() => page.Find(".ms-db-definition-tab .ms-sql").TextContent.Should().Contain("GROUP BY o.customer_id"));
-        page.Find(".ms-db-definition-tab").TextContent.Should().Contain("every read of it runs this query");
+        page.Find(".ms-about").TextContent.Should().Contain("A view keeps no rows: every read of it runs this query.", "the note about a stored definition is the page's About now, word for word");
+        page.Find(".ms-db-definition-tab").TextContent.Should().NotContain("every read of it runs", "it is said once");
         context.DatabaseObjects.DefinitionsAsked.Should().ContainSingle()
             .Which.Should().Be(new DatabaseObjectRef(DatabaseObjectKind.View, FakeDatabaseObjects.Legacy, "order_totals"));
+    }
+
+    [Fact]
+    public void The_header_leads_and_the_tab_is_the_main_content()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
+
+        page.Find(".ms-page-head .ms-page-title").TextContent.Trim().Should().Be("qrtz_triggers");
+        page.Find(".ms-page-identity .ms-db-object-meta").Should().NotBeNull("the kind, the name, the owner and the facts are one identity line");
+        page.FindAll(".ms-page-head-actions .ms-db-copy-menu-button").Should().ContainSingle();
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-db-object-tab");
+        page.FindAll(".ms-db-object-tabs").Should().ContainSingle("the tabs stay above the main content, which is the active tab's");
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("a table with no stored definition has no explanation of its own");
+    }
+
+    [Fact]
+    public void A_view_s_note_about_its_definition_is_the_pages_about_and_stays_word_for_word()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "order_totals");
+
+        page.FindAll(".ms-about-toggle").Should().ContainSingle();
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("it is closed until asked for");
+        page.Find(".ms-about").TextContent.Should().Contain("A view keeps no rows: every read of it runs this query.");
+    }
+
+    [Fact]
+    public void A_refused_rows_tab_keeps_its_notice_on_screen_inside_the_main_content()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.StoreSchema, "mt_doc_customer", "rows");
+
+        IElement card = page.Find("[data-ms-main] .ms-db-rows-card");
+        card.GetAttribute("role").Should().Be("note");
+        card.TextContent.Should().Contain("Browsed in Documents, where tenancy, soft delete and the serializer apply");
     }
 
     [Fact]
@@ -439,14 +479,14 @@ public class ObjectDetailPageTests
 
         var off = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
 
-        off.FindAll(".ms-db-object-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
+        off.FindAll(".ms-page-head-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
 
         using var enabled = DatabasePageData.Context();
         enabled.WithAllCapabilities();
 
         var on = DatabasePageData.RenderObject(enabled, "quartz", "qrtz_triggers");
 
-        IElement link = on.FindAll(".ms-db-object-actions a").Single(x => x.TextContent.Trim() == "Open in Query");
+        IElement link = on.FindAll(".ms-page-head-actions a").Single(x => x.TextContent.Trim() == "Open in Query");
         string href = link.GetAttribute("href")!;
 
         href.Should().StartWith("postgres/query?mode=sql&sql=");
@@ -464,7 +504,7 @@ public class ObjectDetailPageTests
 
         var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
 
-        page.FindAll(".ms-db-object-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
+        page.FindAll(".ms-page-head-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
     }
 
     [Fact]
@@ -497,7 +537,7 @@ public class ObjectDetailPageTests
         var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "bad\"name");
 
         page.TextOfAll(".ms-db-copy-popover .ms-menu-item-label").Should().Equal("Copy qualified name");
-        page.FindAll(".ms-db-object-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
+        page.FindAll(".ms-page-head-actions a").Should().NotContain(x => x.TextContent.Trim() == "Open in Query");
     }
 
     [Fact]
@@ -509,7 +549,7 @@ public class ObjectDetailPageTests
 
         IElement panel = page.Find(".ms-db-not-found");
         panel.TextContent.Should().Contain(DatabaseObjectAssembler.NotFound("quartz", "no_such_table"));
-        page.FindAll(".ms-db-object-header, .ms-db-object-tabs").Should().BeEmpty();
+        page.FindAll(".ms-page-head, .ms-db-object-tabs").Should().BeEmpty();
     }
 
     [Fact]
@@ -522,7 +562,7 @@ public class ObjectDetailPageTests
         var page = DatabasePageData.RenderObject(context, "secret", "payroll");
 
         page.Find(".ms-db-not-found").TextContent.Should().Contain(sentence);
-        page.FindAll(".ms-db-object-header, .ms-db-object-tabs, .ms-db-columns").Should().BeEmpty();
+        page.FindAll(".ms-page-head, .ms-db-object-tabs, .ms-db-columns").Should().BeEmpty();
         page.Find(".ms-db-rail").TextContent.Should().NotContain("secret", "the rail lists what the visitor may see, not what the link named");
     }
 
@@ -665,7 +705,7 @@ public class ObjectDetailPageTests
         context.DatabaseObjects.Failure = null;
         page.Find(".ms-error-alert button").Click();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-db-object-header").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head").Should().ContainSingle());
     }
 
     private static string ActiveTab(IRenderedComponent<DetailPage> page) =>

@@ -168,7 +168,7 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
             await studio.AssertNoSidewaysScrollAsync("a qrtz_triggers row's detail page");
 
             // Back on the object page, the Relationships tab: its mini-graph and its table agree.
-            await page.Locator(".ms-row-detail-actions a", new PageLocatorOptions { HasTextString = "Back to the rows" }).ClickAsync();
+            await page.Locator(".ms-page-head-actions a", new PageLocatorOptions { HasTextString = "Back to the rows" }).ClickAsync();
             await page.WaitForURLAsync(static url => url.Contains("/database/object", StringComparison.Ordinal));
             await rows.First.WaitForAsync();
 
@@ -331,7 +331,7 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
             (await StudioPage.ResolvedHrefAsync(parent)).Should().StartWith(root + "postgres/database/object?");
 
             // The object page's Relationships tab: the tab link, and the diagram's node links.
-            await page.Locator(".ms-row-detail-actions a", new PageLocatorOptions { HasTextString = "Back to the rows" }).ClickAsync();
+            await page.Locator(".ms-page-head-actions a", new PageLocatorOptions { HasTextString = "Back to the rows" }).ClickAsync();
             await page.WaitForURLAsync(url => url.StartsWith(root + "postgres/database/object?", StringComparison.Ordinal));
 
             ILocator relationshipsTab = page.Locator(".ms-db-object-tabs a", new PageLocatorOptions { HasTextString = "Relationships" });

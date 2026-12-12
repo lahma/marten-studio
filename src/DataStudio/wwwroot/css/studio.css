@@ -7911,26 +7911,6 @@ a.ms-db-name:hover {
     color: var(--ms-color-text-muted);
 }
 
-.ms-db-object-header {
-    margin-bottom: var(--ms-space-lg);
-}
-
-.ms-db-object-heading {
-    margin-bottom: var(--ms-space-sm);
-}
-
-.ms-db-object-name {
-    font-family: var(--ms-font-mono);
-    overflow-wrap: anywhere;
-}
-
-.ms-db-object-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ms-space-sm);
-}
-
 .ms-db-object-meta {
     display: flex;
     flex-wrap: wrap;
@@ -8123,12 +8103,7 @@ a.ms-db-name:hover {
     margin-bottom: var(--ms-space-sm);
 }
 
-/* On a phone the object header is a column: the name, then its actions, then the facts. */
 @media (max-width: 640px) {
-    .ms-db-object-actions {
-        width: 100%;
-    }
-
     .ms-db-toolbar .ms-db-name-filter {
         flex: 1 1 100%;
     }
@@ -9169,42 +9144,11 @@ a.ms-row-fk-marker:hover {
    Row detail
    -------------------------------------------------------------------------- */
 
-.ms-row-breadcrumb-key {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-row-detail-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-sm);
-}
-
-.ms-row-detail-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--ms-space-sm);
-    min-width: 0;
-}
-
 .ms-row-detail-key {
     font-size: var(--ms-font-size-base);
     font-weight: var(--ms-font-weight-normal);
     color: var(--ms-color-text-secondary);
     overflow-wrap: anywhere;
-}
-
-.ms-row-detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ms-space-xs);
 }
 
 .ms-row-detail-meta {
@@ -19363,4 +19307,40 @@ dialog.ms-modal::backdrop {
 .ms-collapsible-body {
     padding: var(--ms-space-sm) var(--ms-space-md) var(--ms-space-md);
     border-top: 1px solid var(--ms-color-border);
+}
+
+/* ===== UX3-DETAIL-DB: the Row and Table pages as details (D55) ===== */
+
+/* The Row page and the object (table, view) page lead with what they are about: the title is the name, the identity line holds the facts, and the main content (the row's values, the
+   object's tab) follows at once. Appended in D26 order; later wins on purpose. Only these two roots are new classes: the rest is the shell's page header. */
+
+/* The name is the title: set in the mono face the name had as a span, and broken anywhere so a long name never widens the page. */
+.ms-db-object-detail .ms-page-head .ms-page-title,
+.ms-row-detail-page .ms-page-head .ms-page-title {
+    font-family: var(--ms-font-mono);
+    overflow-wrap: anywhere;
+}
+
+/* The facts are one line that wraps, and the line's gap to the content is the page's own. */
+.ms-db-object-detail .ms-page-identity > .ms-db-object-meta,
+.ms-row-detail-page .ms-page-identity > .ms-db-object-meta {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+}
+
+/* The row's key, beside its table's name in the title: quiet, and broken anywhere at a narrow width. */
+.ms-row-detail-page .ms-page-head-title .ms-row-detail-key {
+    min-width: 0;
+}
+
+/* How the row is named, beside the other facts: the sentence wraps instead of widening the line. */
+.ms-row-detail-page .ms-page-identity .ms-row-locator-note {
+    min-width: 0;
+    font-size: var(--ms-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+/* The comment is data of the object: the tabs follow it at the page's own gap, with no extra margin under it. */
+.ms-db-object-detail .ms-db-object-comment {
+    margin-bottom: 0;
 }
