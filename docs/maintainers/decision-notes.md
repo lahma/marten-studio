@@ -584,3 +584,16 @@ projects' own `PackageVersion`, `InformationalVersion` and assembly metadata, th
 build (one `Version` for the seven), the version guard's family-version special case and the tests that computed a Kafka version. 2.0 itself ships first
 as `2.0.0-beta.1`, for the owner to try in real projects, and `2.0.0` follows after feedback: that is a prerelease of the one version, which the CHANGELOG
 header carries and all seven packages take.
+
+## D55 — Page anatomy
+
+Measured on 2026-12-12 in the Marten sample host at 1440×900 (3.0.0-preview.9), after the feedback that the studio
+"looks machine made": on the SQL console 341 px of notes, a stats strip and an export bar stood between the editor
+and the grid, so a 25-row result showed 2 rows, and the statement and its row count were each drawn twice. A stream's
+timeline started at 654 px, below its Archive and Compact sections. The Projections table started at 634 px, Kafka
+search results near 1,490 px, and the Health page was 9,457 px tall. Standing prose: 284 `<p class="ms-muted">`
+paragraphs in 74 components (Health 1,147 words, Connection 825, Statements 331). `StatCard` was used 38 times and
+linked nowhere. The list pages were already right (Streams 274 px, Documents 300, Tables 233), which is why the list
+is the reference shape. The stylesheet's tokens were used consistently (97% of font sizes, 94% of spacing), so the
+values were not the fault: the order of each page was. The plan and its per-page table are
+`.alta/plans/2026-12-12-ux-structure-first.md`.

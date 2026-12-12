@@ -2,7 +2,7 @@
 
 The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the shell, and the UI of every module. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
-**Read first.** UI, CSS, JS, Blazor components and circuits, in any module: [ui.md](../../docs/maintainers/ui.md) (D22-D26, the time zone, dialogs); hard rule 6 (no `async void`) is in the root file and the interop-loss catch of hard rule 15 in [the Marten file](../../src/DataStudio.Marten/AGENTS.md); the shell and the modules, routes, assets, words and logs: [architecture.md](../../docs/maintainers/architecture.md) (D2, D10, D11, D30, D49); the module seam and links between modules: [kafka.md](../../docs/maintainers/kafka.md#d34) (D34, D44); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 3, 6, 15 and 16.
+**Read first.** UI, CSS, JS, Blazor components and circuits, in any module: [ui.md](../../docs/maintainers/ui.md) (D22-D26, D55, the time zone, dialogs); hard rule 6 (no `async void`) is in the root file and the interop-loss catch of hard rule 15 in [the Marten file](../../src/DataStudio.Marten/AGENTS.md); the shell and the modules, routes, assets, words and logs: [architecture.md](../../docs/maintainers/architecture.md) (D2, D10, D11, D30, D49); the module seam and links between modules: [kafka.md](../../docs/maintainers/kafka.md#d34) (D34, D44); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 3, 6, 15 and 16.
 
 ## Hard rules
 
@@ -77,3 +77,12 @@ rows gets no link) and `IStudioRecordSearchLinks` (the Kafka module implements i
 beside the module seam, so neither module references the other (`IStudioLinks`, the database module's own, is in the Postgres module). A masked value never enters a URL, a value travels
 in the fragment, and the destination authorizes again. External links are host templates with no credential, opened with
 `noreferrer`. Full text: [kafka.md](../../docs/maintainers/kafka.md#d44).
+
+**D55 — Page anatomy: every page leads with what the visitor came for.** A page names one main content, marks it
+`data-ms-main` and starts it within 300 px of the top at 1440×900; a result touches the input that produced it, with one
+bar between them at most; an action sits on the thing it acts on and nothing is shown twice; a page's explanations go in
+its `About` and a control's note in an `InfoHint`, word for word, while a notice that changes how to read the screen stays
+visible as one line; one primary button per view, the danger style only on the button that confirms; and every page is one
+of five shapes (list, workbench, detail, monitor, report). There is no setting that hides elements: an optional panel folds
+where it stands and the browser remembers it. Full text, with the shapes' pages and the notices that stay:
+[ui.md](../../docs/maintainers/ui.md#d55).
