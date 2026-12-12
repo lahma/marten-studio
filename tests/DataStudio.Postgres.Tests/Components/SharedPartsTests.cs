@@ -189,6 +189,67 @@ public class SharedPartsTests
         row.Find("details").HasAttribute("id").Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(6)]
+    public void A_heading_level_wraps_the_subject_and_the_summary_in_a_heading_inside_the_summary(int level)
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "warning")
+            .Add(x => x.SeverityLabel, "Warning")
+            .Add(x => x.Code, "T24")
+            .Add(x => x.Subject, "studio_sample.demo_bloat")
+            .Add(x => x.Summary, "Autovacuum is switched off")
+            .Add(x => x.Trailing, Text("<span class=\"chip\">2 tables</span>"))
+            .Add(x => x.HeadingLevel, level));
+
+        IElement summary = row.Find("details > summary");
+        IElement heading = summary.QuerySelector(":scope > h" + level)!;
+        heading.ClassList.Should().Contain("ms-finding-heading");
+        heading.QuerySelector(".ms-finding-subject")!.TextContent.Should().Be("studio_sample.demo_bloat");
+        heading.QuerySelector(".ms-finding-summary")!.TextContent.Should().Be("Autovacuum is switched off");
+
+        summary.QuerySelector(":scope > .ms-finding-severity").Should().NotBeNull("the severity and the code stay outside the heading, as chips of the line");
+        summary.QuerySelector(":scope > code.ms-finding-code").Should().NotBeNull();
+        heading.QuerySelector(".chip, .ms-finding-severity, .ms-finding-code").Should().BeNull();
+        summary.QuerySelector(":scope > .ms-finding-trailing .chip").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Without_a_heading_level_a_finding_row_draws_no_heading()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, "OK")
+            .Add(x => x.Summary, "Fine"));
+
+        row.FindAll(".ms-finding-heading").Should().BeEmpty();
+        row.FindAll("h1, h2, h3, h4, h5, h6").Should().BeEmpty();
+        row.Find("summary > .ms-finding-summary").TextContent.Should().Be("Fine");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(-1)]
+    public void A_heading_level_outside_two_to_six_throws(int level)
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, "OK")
+            .Add(x => x.Summary, "Fine")
+            .Add(x => x.HeadingLevel, level));
+
+        render.Should().Throw<ArgumentException>().Which.Message.Should().Contain("HeadingLevel");
+    }
+
     [Fact]
     public void Open_sets_the_initial_state_of_a_finding_row()
     {
