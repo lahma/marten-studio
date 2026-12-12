@@ -106,7 +106,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, and the last section is `V2-C`, the shell's front page with one tile per module.
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`) and then one `UX3-…` section for each family of pages it converts.
 
 ## D55
 
@@ -144,9 +144,27 @@ and truncated chips, the Kafka module's "What this result does not cover", D38);
 the visitor took; an empty state. A menu item that cannot be used is drawn disabled and says why in its second line,
 never left out.
 
+**The shared parts** are the shell's, in `Components/Shared/`, so every module draws the same thing. `PageHeader` is
+a page's title row with its actions, an optional identity line and the page's `About`; `InfoHint` is the `ⓘ` button
+that opens a control's note in a popover, placed by its own anchor as a menu is; `Workbench` is the workbench shape
+(input, one bar of actions, status and tools, then the result, which it marks `data-ms-main`). From 1024 px a
+workbench's result fills the rest of the window and scrolls inside: `martenStudio.workbench` keeps the result's
+distance from the top of the document in `--ms-workbench-top`, and the stylesheet's `UX3-KIT` section sizes the
+result's scroll region from it and makes its header row sticky. Below 1024 px the page flows. The parts a later shape
+needs are built with the first page that draws them.
+
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
-where it stands instead, and the browser remembers it.
+where it stands instead, and the browser remembers it: a button with `data-ms-toggle="<key>"` and `aria-controls`
+shows and hides its region (a page's `About` is one, under `about:<its key>`), and a `<details data-ms-remember>`
+keeps its own state. The server renders such a region closed and never changes that; `martenStudio.remember` opens
+what this browser's visitor opened, from one `localStorage` item (`ms_open`) and never the cookie that
+`martenStudio.prefs` falls back to, because it is nothing the server needs on every request. A page that must bring
+a panel up itself calls `martenStudio.remember.show(key)`.
+
+**What holds it.** `PageAnatomyTests` lists every page as converted or not yet, a list that only shrinks, and checks
+that a converted page marks its main content. `StandingProseTests` counts the standing paragraphs of every component
+(a `<p>` outside an `About`, an `InfoHint`, a dialog and an empty state) in a baseline that only falls.
 
 ## Menus and the rail
 

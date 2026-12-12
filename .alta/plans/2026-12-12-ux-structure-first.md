@@ -193,7 +193,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 **Phase 0: rules, parts, guards**
 
 - [x] 1. Write "Page anatomy" (D55) into `docs/maintainers/ui.md`: the six rules, the five shapes, and the list of notices that stay visible. Add its rows to `AGENTS.md` and `src/DataStudio/AGENTS.md`.
-- [ ] 2. Build the shared parts phase 1 uses, with bUnit tests: `PageHeader` (which draws `About`), `InfoHint` and `Workbench` with its bar, one appended stylesheet section `UX3-KIT` (D26), and `martenStudio.remember` and `martenStudio.workbench` in `js/studio.js`. `FactLine`, `StatLink`, `FindingRow` and `Collapsible` are built with the first page that uses them, in phases 2 and 3, so that no part ships before something draws it.
+- [x] 2. Build the shared parts phase 1 uses, with bUnit tests: `PageHeader` (which draws `About`), `InfoHint` and `Workbench` with its bar, one appended stylesheet section `UX3-KIT` (D26), and `martenStudio.remember` and `martenStudio.workbench` in `js/studio.js`. `FactLine`, `StatLink`, `FindingRow` and `Collapsible` are built with the first page that uses them, in phases 2 and 3, so that no part ships before something draws it. The Opus review accepted the parts with five follow-ups (an About whose key changes on a live page, a fold that stores what the server drew, table rules that reach too far, script tests that only read text, two gaps in the workbench's measuring); they are the first commit of step 4, whose browser test then exercises the scripts.
 - [x] 3. Add the source-scan guards (see *How it is verified*) with a list of pages not yet converted. Each later step removes its pages from that list. The browser guard starts in step 4, with its first converted page.
 
 **Phase 1: workbenches**
