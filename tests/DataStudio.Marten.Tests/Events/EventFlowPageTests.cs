@@ -320,7 +320,7 @@ public class EventFlowPageTests
             sample with { Sources = [.. sample.Sources.Where(static x => x.Name != "Tracker")] },
             null);
 
-        await page.Find(".ms-graph-actions button").ClickAsync(new());
+        await page.Find(".ms-page-head-actions button:not(.ms-about-toggle)").ClickAsync(new());
 
         context.EventData.EventFlowReads.Should().Be(reads + 1);
         page.FindAll("tr[data-source]").Select(static x => x.GetAttribute("data-source")).Should().Equal("Daily", "Orders");
@@ -345,7 +345,7 @@ public class EventFlowPageTests
             sample with { Sources = [.. sample.Sources.Reverse()], EventTypes = [.. sample.EventTypes.Reverse()] },
             null);
 
-        await page.Find(".ms-graph-actions button").ClickAsync(new());
+        await page.Find(".ms-page-head-actions button:not(.ms-about-toggle)").ClickAsync(new());
 
         Dictionary<string, EventFlowRow> after = Rows(page);
         after.Keys.Should().BeEquivalentTo(before.Keys);
@@ -422,5 +422,37 @@ public class EventFlowPageTests
         page.Find("tr[data-source='Tracker'] a.ms-flow-output-link").GetAttribute("href").Should().Contain("schema=public").And.Contain("name=flow_table");
         page.Find("tr[data-source='Orders'] .ms-flow-writes").TextContent.Should().Contain("(folded live)");
         page.Find("tr[data-source='Tracker'] .ms-flow-writes").TextContent.Should().Contain("(table)");
+    }
+
+    /// <summary>UX3-STORE-REPORTS (D55): the lead is the About, Refresh is the header's action, and the picture and tables are the marked main content.</summary>
+    [Fact]
+    public void The_page_leads_with_a_header_whose_about_holds_the_lead_and_whose_action_is_Refresh()
+    {
+        using StudioComponentContext context = NewContext();
+
+        IRenderedComponent<FlowPage> page = Render(context);
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Event flow");
+        string about = string.Join(' ', page.Find(".ms-about").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        about.Should().Contain("Which projections and subscriptions read each event type of this store")
+            .And.Contain("An aggregate folded live with no registered projection is not drawn.");
+        page.FindAll(".ms-page > p.ms-schema-note").Should().BeEmpty();
+        page.Find(".ms-page-head-actions button:not(.ms-about-toggle)").TextContent.Trim().Should().Be("Refresh");
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        page.Find("[data-ms-main]").QuerySelector("table.ms-flow-table").Should().NotBeNull("the tables are inside the main content");
+    }
+
+    /// <summary>The note on tag types opens beside its heading, with the words it had.</summary>
+    [Fact]
+    public void The_tag_types_note_is_a_hint_beside_its_heading()
+    {
+        using StudioComponentContext context = NewContext();
+
+        IRenderedComponent<FlowPage> page = Render(context);
+
+        foreach (var heading in page.FindAll("h2.ms-section-title").Where(static x => x.TextContent.Contains("Tag types", StringComparison.Ordinal)))
+        {
+            heading.QuerySelector(".ms-hint-popover")!.TextContent.Should().Contain("A DCB tag is attached to each event when it is appended");
+        }
     }
 }

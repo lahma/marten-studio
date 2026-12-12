@@ -19427,3 +19427,12 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-sm);
     margin-bottom: var(--ms-space-sm);
 }
+
+/* ===== UX3-STORE-REPORTS: Configuration, Schema, Dead letters and Event flow are lists and reports (D55) ===== */
+
+/* What an apply says about itself (its outcome, or the service's refusal) stands under the Schema toolbar, on a line of its own: the apply menu is the toolbar's last item, so the
+   alert it raises is a flex item of the same wrapping row and takes the whole row. */
+.ms-schema-apply-outcome {
+    flex: 1 0 100%;
+    margin: 0;
+}

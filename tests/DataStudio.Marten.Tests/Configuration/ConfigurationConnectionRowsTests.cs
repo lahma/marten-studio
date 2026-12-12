@@ -204,7 +204,9 @@ public class ConfigurationConnectionRowsTests
         page.Find("a[href*='database/connection']").GetAttribute("href").Should().Contain("#conn-marten");
 
         // With the module's connection slot the sentence names the page: the link sits between its two clauses (REVIEW-3F nit 2).
-        string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        // The group's note opens beside its title (D55): the hint's panel holds the sentence.
+        var groupHint = page.Find("#config-connections").PreviousElementSibling!.QuerySelector(".ms-hint-popover")!;
+        string sentence = string.Join(' ', groupHint.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
         sentence.Should().Be("What this application told Marten about connecting. Database › Connection explains how each one affects the pool.");
 
         // The explanation is drawn under the member, with the link to the section, and the member column stays a path.
@@ -214,13 +216,17 @@ public class ConfigurationConnectionRowsTests
 
         // The link is on the timeout and logging rows only: the section says nothing more about row-level security.
         page.FindAll("#config-connections .ms-config-row").Where(static row => row.QuerySelector(".ms-config-note a") is not null)
-            .Select(static row => row.QuerySelector(".ms-config-name")!.TextContent)
+            .Select(static row => RowName(row))
             .Should().BeEquivalentTo("Command timeout", "Command timeout in the connection string", "Npgsql logging disabled");
-        page.FindAll("#config-connections .ms-config-row").Single(static row => row.QuerySelector(".ms-config-name")!.TextContent == "Row-level security")
+        page.FindAll("#config-connections .ms-config-row").Single(static row => RowName(row) == "Row-level security")
             .QuerySelector(".ms-config-note")!.TextContent.Should().Contain("never shown here");
         page.FindAll("#config-connections .ms-config-member").Select(static x => x.TextContent)
             .Should().OnlyContain(static member => !member.Contains("wins", StringComparison.Ordinal) && !member.Contains(',', StringComparison.Ordinal));
     }
+
+    /// <summary>A row's name: the text before the hint that holds its note (the note's words are in the hint's panel).</summary>
+    private static string RowName(AngleSharp.Dom.IElement row) =>
+        row.QuerySelector(".ms-config-name")!.FirstChild!.TextContent.Trim();
 
     [Fact]
     public async Task A_store_whose_options_are_not_marten_s_own_shows_no_group_rather_than_an_empty_one()

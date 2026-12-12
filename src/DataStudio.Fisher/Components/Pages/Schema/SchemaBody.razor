@@ -13,7 +13,8 @@
     outlive the scope it was made for, and a result that comes back after the scope moved is dropped, not shown under the new one.
 *@
 
-<div>
+@* UX3-STORE-REPORTS (D55): the body is the page's main content; the apply panel is the toolbar's right end (More actions, with its hint). *@
+<div data-ms-main>
     <div class="ms-schema-toolbar">
         <span class="@("ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
         <button type="button" class="ms-button ms-button-primary" data-action="check" disabled="@busy" @onclick="CheckAsync">Check schema</button>
@@ -26,6 +27,12 @@
                 <span>@progress</span>
             </span>
         }
+        <SchemaApplyPanel FileName="@FileName"
+                          ConfirmationPhrase="@ConfirmationPhrase"
+                          HasSql="@(preview?.HasSql ?? false)"
+                          ObjectCount="@(preview?.ObjectCount ?? 0)"
+                          RuntimeTenant="@check?.File?.RuntimeTenant"
+                          OnApplied="OnAppliedAsync" />
     </div>
 
     @if (error is { Length: > 0 })
@@ -183,13 +190,6 @@
             }
         </section>
     }
-
-    <SchemaApplyPanel FileName="@FileName"
-                      ConfirmationPhrase="@ConfirmationPhrase"
-                      HasSql="@(preview?.HasSql ?? false)"
-                      ObjectCount="@(preview?.ObjectCount ?? 0)"
-                      RuntimeTenant="@check?.File?.RuntimeTenant"
-                      OnApplied="OnAppliedAsync" />
 </div>
 
 @code {

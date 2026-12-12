@@ -301,4 +301,21 @@ public class ConfigurationPageTests
         configuration = fake;
         return context;
     }
+
+    /// <summary>UX3-STORE-REPORTS (D55): the lead is the page's About, word for word, and the settings are the marked main content.</summary>
+    [Fact]
+    public void The_page_leads_with_a_header_whose_about_holds_the_lead_and_the_settings_are_the_main_content()
+    {
+        using var context = NewContext(out _);
+
+        var page = context.Render<ConfigurationPage>();
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Configuration");
+        string about = string.Join(' ', page.Find(".ms-about").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        about.Should().StartWith("Everything below is what this application told Marten, read back out. Data Studio never changes it")
+            .And.Contain("never shows a connection string or a credential");
+        page.FindAll(".ms-page > p.ms-schema-note").Should().BeEmpty("the lead is no standing line");
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        page.Find("[data-ms-main]").QuerySelectorAll(".ms-config-row").Should().NotBeEmpty("the settings are inside the main content");
+    }
 }
