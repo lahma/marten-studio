@@ -2,7 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
+// Also compiled into tests/DataStudio.Marten.Tests (ChangelogVersionOrderTests), whose nullable context and analyzers this port of a
+// Cake file was not written for; the build project has neither, and its GlobalUsings.cs gives both the System namespace.
+#nullable disable
+#pragma warning disable CA1050 // Declare types in namespaces: the build project's types have none
+
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -249,21 +253,77 @@ public class SemVersion : IComparable, IComparable<SemVersion>, IEquatable<SemVe
             return other.IsPreRelease ? 1 : -1;
         }
 
-        switch (StringComparer.InvariantCultureIgnoreCase.Compare(PreRelease, other.PreRelease))
+        int preRelease = ComparePreRelease(PreRelease, other.PreRelease);
+
+        if (preRelease != 0)
         {
-            case 1:
-                return 1;
+            return preRelease;
+        }
 
-            case -1:
-                return -1;
+        return (string.IsNullOrEmpty(Meta) != string.IsNullOrEmpty(other.Meta))
+            ? string.IsNullOrEmpty(Meta) ? 1 : -1
+            : StringComparer.InvariantCultureIgnoreCase.Compare(Meta, other.Meta);
+    }
 
-            default:
+    /// <summary>
+    /// Compares two pre-release labels identifier by identifier, as SemVer 2.0.0 orders them (item 11): identifiers of digits only
+    /// are compared as numbers, a numeric identifier is lower than one with letters, and a label that is the start of another is the
+    /// lower. Deviation from the Cake original, which compared the labels as whole strings: <c>preview.9</c> sorted above
+    /// <c>preview.10</c>, so the build took the ninth preview's section for the version of a CHANGELOG whose top section was the tenth.
+    /// </summary>
+    private static int ComparePreRelease(string left, string right)
+    {
+        if (string.IsNullOrEmpty(left) || string.IsNullOrEmpty(right))
+        {
+            return string.IsNullOrEmpty(left) == string.IsNullOrEmpty(right) ? 0 : string.IsNullOrEmpty(left) ? 1 : -1;
+        }
+
+        string[] leftParts = left.Split('.');
+        string[] rightParts = right.Split('.');
+
+        for (int i = 0; i < leftParts.Length && i < rightParts.Length; i++)
+        {
+            bool leftNumeric = IsNumeric(leftParts[i]);
+            bool rightNumeric = IsNumeric(rightParts[i]);
+
+            int compared = leftNumeric && rightNumeric
+                ? CompareNumeric(leftParts[i], rightParts[i])
+                : leftNumeric ? -1 : rightNumeric ? 1 : string.Compare(leftParts[i], rightParts[i], StringComparison.OrdinalIgnoreCase);
+
+            if (compared != 0)
             {
-                return (string.IsNullOrEmpty(Meta) != string.IsNullOrEmpty(other.Meta))
-                    ? string.IsNullOrEmpty(Meta) ? 1 : -1
-                    : StringComparer.InvariantCultureIgnoreCase.Compare(Meta, other.Meta);
+                return compared < 0 ? -1 : 1;
             }
         }
+
+        return leftParts.Length.CompareTo(rightParts.Length);
+    }
+
+    private static bool IsNumeric(string identifier)
+    {
+        if (identifier.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (char c in identifier)
+        {
+            if (c is < '0' or > '9')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Two runs of digits as numbers of any length: the longer is the greater once leading zeros are gone.</summary>
+    private static int CompareNumeric(string left, string right)
+    {
+        left = left.TrimStart('0');
+        right = right.TrimStart('0');
+
+        return left.Length != right.Length ? left.Length.CompareTo(right.Length) : string.CompareOrdinal(left, right);
     }
 
     /// <summary>
