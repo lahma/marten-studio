@@ -1,3 +1,25 @@
+# 2.0.8
+
+2.0.8 fixes T04's remedy for an index built on one partition (the follow-up of issue #178), the database browser's "Show the rows" link of
+a composite foreign key, Clear on Connection › Compare and a finding's prose at 390 px. No public type or member moves; the seven packages
+are at 2.0.8.
+
+- **Fix, Postgres and Marten modules and the engine:** T04 reads the constraint and the foreign keys of an index built on one partition of
+  a partitioned table. A unique or primary-key constraint added to that partition alone is named, and the finding says
+  `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
+  key referencing the partition directly depends on is never reported: of two unique duplicates on the partition, T04 could name that one,
+  which Postgres refuses to drop (#178, since 2.0.7).
+- **Fix, Postgres and Marten modules, database browser:** a foreign-key cell of a composite key offers no "Show the rows" link when another
+  part of the key on the page is NULL or was cut on the server. The link filtered on the remaining parts and showed more rows than the key
+  names; a composite key with a NULL part references no row (MATCH SIMPLE). A part whose column is not on the page still filters on the
+  parts that are (every release since 0.3.0).
+- **Fix, Postgres and Marten modules:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still
+  on its way to the server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached
+  the server, the cleared text was compared all the same, and its answer appeared under the emptied box.
+- **Fix, Postgres and Marten modules:** a finding's prose on the Health, Server and Connection pages (why it matters, the measured values,
+  the caveat and the remedy's explanation) wraps anywhere, so a long setting or object name no longer makes the page scroll sideways at
+  390 px.
+
 # 2.0.7
 
 2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts and the Documents list's sorts and error text that
