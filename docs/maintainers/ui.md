@@ -142,8 +142,10 @@ status boxes and its rare actions (measured: decision-notes.md, D55). Six rules 
 `CapabilityDisabled`, which name the property a host sets (D4); a scope a result crosses or narrows without being
 asked (the console's "all tenants", a where clause's tenant and deleted chips); a result that is partial (the capped
 and truncated chips, the Kafka module's "What this result does not cover", D38); the outcome or the error of an action
-the visitor took; an empty state. A menu item that cannot be used is drawn disabled and says why in its second line,
-never left out.
+the visitor took; an empty state. A menu item that cannot be used is drawn disabled (`MenuButton.DisabledItems`: it
+stays in the keyboard order and does nothing when chosen) and says why in its second line, never left out. That line is
+the refusal's notice: an action refused in a closed menu needs no standing line of its own, while a refusal of a control
+that is on screen, such as an Edit button, stays a line.
 
 **The shared parts** are the shell's, in `Components/Shared/`, so every module draws the same thing. `PageHeader` is
 a page's title row with its actions, an optional identity line and the page's `About`, and a detail page puts its id
