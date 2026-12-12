@@ -115,21 +115,24 @@
                         </select>
                     }
 
-                    @* The ordering stands on the filter row, beside the selects (D55 rule 1). Its refusal is drawn in the result zone, as the predicate's is.
-                       The input is never inside a conditional: its Ctrl+Enter chord is registered once against this element. *@
-                    <label class="ms-form-label" for="ms-query-linq-orderby">Order by</label>
-                    <input @ref="orderByInput"
-                           id="ms-query-linq-orderby"
-                           class="ms-input ms-input-mono ms-query-linq-orderby"
-                           type="text"
-                           spellcheck="false"
-                           autocomplete="off"
-                           placeholder="@OrderByPlaceholder"
-                           @bind:get="orderBy"
-                           @bind:event="onchange"
-                           @bind:set="OnOrderByChangedAsync"
-                           aria-describedby="@(orderError is { Length: > 0 } ? orderErrorId : null)"
-                           @oninput="OrderByInputHandler" />
+                    @* The ordering stands on the filter row, beside the selects (D55 rule 1), its label and its input in one group that wraps as a unit.
+                       Its refusal is drawn in the result zone, as the predicate's is. The input is never inside a conditional: its Ctrl+Enter chord is
+                       registered once against this element. *@
+                    <div class="ms-query-linq-order-group">
+                        <label class="ms-form-label" for="ms-query-linq-orderby">Order by</label>
+                        <input @ref="orderByInput"
+                               id="ms-query-linq-orderby"
+                               class="ms-input ms-input-mono ms-query-linq-orderby"
+                               type="text"
+                               spellcheck="false"
+                               autocomplete="off"
+                               placeholder="@OrderByPlaceholder"
+                               @bind:get="orderBy"
+                               @bind:event="onchange"
+                               @bind:set="OnOrderByChangedAsync"
+                               aria-describedby="@(orderError is { Length: > 0 } ? orderErrorId : null)"
+                               @oninput="OrderByInputHandler" />
+                    </div>
                 </div>
 
                 <QueryEditor @ref="linqEditor"

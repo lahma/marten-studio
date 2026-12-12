@@ -319,6 +319,24 @@ internal sealed class StudioPage : IAsyncDisposable
             new PageWaitForFunctionOptions { Timeout = 30_000 });
 
     /// <summary>
+    /// Waits until the query editor <paramref name="selector" /> names has its Ctrl+Enter, Esc and Ctrl+S listener: the script marks an
+    /// element it has enhanced with <c>data-ms-query-enhanced</c>. The listener is registered only after the browser has acknowledged the
+    /// render that drew the box and the server's <c>OnAfterRenderAsync</c> has called back, so a chord pressed straight after the page
+    /// drew can find no listener; every test that presses one waits here first.
+    /// </summary>
+    /// <param name="selector">The textarea's selector, such as <c>#ms-query-linq-where</c>.</param>
+    public Task WaitForEditorChordAsync(string selector) =>
+        Page.Locator(selector + "[data-ms-query-enhanced='true']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+
+    /// <summary>
+    /// Waits until the plain input <paramref name="selector" /> names has its Ctrl+Enter listener (<c>enhanceRunField</c>), which the script
+    /// marks with <c>data-ms-run-field-enhanced</c>. The Order by box is one; see <see cref="WaitForEditorChordAsync" /> for why.
+    /// </summary>
+    /// <param name="selector">The input's selector, such as <c>#ms-query-linq-orderby</c>.</param>
+    public Task WaitForRunFieldChordAsync(string selector) =>
+        Page.Locator(selector + "[data-ms-run-field-enhanced='true']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+
+    /// <summary>
     /// Records every <c>history.pushState</c> and <c>history.replaceState</c> the page makes, from the next document on, so a
     /// scenario can say how many addresses a gesture wrote. Call it before <see cref="GoAsync" />.
     /// </summary>

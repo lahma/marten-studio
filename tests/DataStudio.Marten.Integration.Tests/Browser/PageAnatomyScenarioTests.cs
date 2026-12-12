@@ -20,6 +20,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
     private static readonly int[] BarWidths = [1024, 390];
 
+    private static readonly int[] NarrowWidths = [390, 360, 320];
+
     private static readonly int[] Widths = [1440, 1100, 1030];
 
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 30_000 };
@@ -243,34 +245,101 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>
+    /// Where the filter row's parts are at the current width, in px: the selects' top, the ordering group's, its label's and its input's
+    /// boxes, the content column's right edge, and how far the document and the content column scroll sideways.
+    /// </summary>
+    private const string FilterRow =
+        """
+        () => {
+            const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+            const content = document.querySelector('.ms-content');
+            const column = content.getBoundingClientRect();
+            return {
+                type: box('#ms-query-linq-type'),
+                group: box('.ms-query-linq-order-group'),
+                label: box('label[for=ms-query-linq-orderby]'),
+                input: box('#ms-query-linq-orderby'),
+                columnRight: column.left + content.clientLeft + content.clientWidth,
+                columnOverflow: content.scrollWidth - content.clientWidth,
+                documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                documentHeight: document.documentElement.scrollHeight,
+                windowHeight: window.innerHeight,
+                windowWidth: window.innerWidth,
+            };
+        }
+        """;
+
+    private async Task<JsonElement> MeasureFilterRowAsync(StudioPage studio, int width, int height)
+    {
+        await studio.Page.SetViewportSizeAsync(width, height);
+        await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events"));
+        await studio.Page.Locator("#ms-query-linq-orderby").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await studio.WaitForRunFieldChordAsync("#ms-query-linq-orderby");
+
+        JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(FilterRow);
+        double D(string part, string side) => e.GetProperty(part).GetProperty(side).GetDouble();
+        Record($"linq filter row at {width} px: selects top {D("type", "top"):0.#}, group top {D("group", "top"):0.#} left {D("group", "left"):0.#} width {D("group", "width"):0.#}, "
+            + $"label [{D("label", "left"):0.#},{D("label", "right"):0.#}]x[{D("label", "top"):0.#},{D("label", "bottom"):0.#}], "
+            + $"input [{D("input", "left"):0.#},{D("input", "right"):0.#}]x[{D("input", "top"):0.#},{D("input", "bottom"):0.#}] width {D("input", "width"):0.#}, "
+            + $"column right {e.GetProperty("columnRight").GetDouble():0.#}, column overflow {e.GetProperty("columnOverflow").GetInt32()}, document overflow {e.GetProperty("documentOverflow").GetInt32()}");
+
+        return e;
+    }
+
     [BrowserFact]
-    public async Task The_linq_filter_row_may_wrap_at_1024_px_without_the_document_scrolling()
+    public async Task The_linq_filter_row_is_one_line_with_the_order_by_beside_the_selects_at_1024_px_and_the_page_does_not_scroll()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-1024", fixture.Root, "admin", async studio =>
         {
-            await studio.Page.SetViewportSizeAsync(1024, 800);
-            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events"));
-            await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            JsonElement e = await MeasureFilterRowAsync(studio, 1024, 800);
+            double D(string part, string side) => e.GetProperty(part).GetProperty(side).GetDouble();
+
+            // At 1024 px on the events target (Query, Rows and Archived, then the ordering) the row is one line: the ordering's group starts on
+            // the selects' line and its label is beside its input.
+            Math.Abs(D("group", "top") - D("type", "top")).Should().BeLessThanOrEqualTo(8, "at 1024 px the Order by is on the line of the selects");
+            D("label", "right").Should().BeLessThanOrEqualTo(D("input", "left") + 1, "the label stands before its input");
+            D("input", "right").Should().BeLessThanOrEqualTo(e.GetProperty("columnRight").GetDouble() + 0.5);
+            e.GetProperty("columnOverflow").GetInt32().Should().Be(0);
+            e.GetProperty("documentOverflow").GetInt32().Should().Be(0);
+
             await studio.Page.Locator(".ms-query-run").First.ClickAsync();
             await studio.Page.Locator(".ms-query-linq-events .ms-event-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-
-            JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(
-                """
-                () => {
-                    const row = document.querySelector('.ms-query-workbench .ms-query-toolbar').getBoundingClientRect();
-                    const order = document.querySelector('#ms-query-linq-orderby').getBoundingClientRect();
-                    const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect();
-                    return { rowBottom: row.bottom, orderLeft: order.left, orderRight: order.right, orderWidth: order.width, windowWidth: window.innerWidth, regionTop: region.top, document: document.documentElement.scrollHeight, window: window.innerHeight };
-                }
-                """);
-            Record($"linq at 1024: filter row bottom {e.GetProperty("rowBottom").GetDouble():0.#}, order by width {e.GetProperty("orderWidth").GetDouble():0.#}, region top {e.GetProperty("regionTop").GetDouble():0.#}, document {e.GetProperty("document").GetInt32()} of {e.GetProperty("window").GetInt32()}");
-
-            e.GetProperty("orderWidth").GetDouble().Should().BeGreaterThanOrEqualTo(16 * 16 - 1);
-            e.GetProperty("orderRight").GetDouble().Should().BeLessThanOrEqualTo(e.GetProperty("windowWidth").GetDouble() + 0.5, "the Order by input is inside the window, wrapped onto a row of its own if it must");
-            e.GetProperty("document").GetInt32().Should().BeLessThanOrEqualTo(e.GetProperty("window").GetInt32(), "the document does not scroll, the wrapped row included");
-            await studio.AssertNoSidewaysScrollAsync("the LINQ filter row at 1024 px");
+            JsonElement after = await studio.Page.EvaluateAsync<JsonElement>(FilterRow);
+            after.GetProperty("documentHeight").GetInt32().Should().BeLessThanOrEqualTo(after.GetProperty("windowHeight").GetInt32(), "the document does not scroll with a result in");
 
             studio.AssertClean("LINQ mode at 1024 px");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_linq_filter_row_wraps_at_narrow_widths_with_the_order_by_label_on_the_line_of_its_input_and_nothing_scrolls_sideways()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-narrow", fixture.Root, "admin", async studio =>
+        {
+            foreach (int width in NarrowWidths)
+            {
+                JsonElement e = await MeasureFilterRowAsync(studio, width, 800);
+                double D(string part, string side) => e.GetProperty(part).GetProperty(side).GetDouble();
+                string at = " at " + width + " px";
+
+                // The row has wrapped: the ordering's group is on a line below the selects.
+                D("group", "top").Should().BeGreaterThan(D("type", "bottom") - 1, "the ordering has wrapped under the selects" + at);
+
+                // The label's box is on the same line as its input: their vertical ranges overlap, and the label comes first.
+                D("label", "top").Should().BeLessThan(D("input", "bottom"), "the label and the input share a line" + at);
+                D("input", "top").Should().BeLessThan(D("label", "bottom"), "the label is not left at the end of the line above its box" + at);
+                D("label", "right").Should().BeLessThanOrEqualTo(D("input", "left") + 1, "the label comes before its input" + at);
+
+                // The input is inside the content column, which does not scroll sideways, nor does the document.
+                D("input", "right").Should().BeLessThanOrEqualTo(e.GetProperty("columnRight").GetDouble() + 0.5, "the input's right edge is inside the content column's" + at);
+                D("group", "right").Should().BeLessThanOrEqualTo(e.GetProperty("columnRight").GetDouble() + 0.5, "the group is inside the content column" + at);
+                e.GetProperty("columnOverflow").GetInt32().Should().Be(0, "the content column does not scroll sideways" + at);
+                e.GetProperty("documentOverflow").GetInt32().Should().Be(0, "the document does not scroll sideways" + at);
+                await studio.AssertNoSidewaysScrollAsync("the LINQ filter row" + at);
+            }
+
+            studio.AssertClean("LINQ mode at narrow widths");
         });
     }
 

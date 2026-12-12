@@ -78,15 +78,23 @@ public partial class StylesheetTests
         Declaration(".ms-query-linq-reference > summary", "cursor", Ux3LinqSection()).Should().Be("pointer");
     }
 
-    /// <summary>The ordering stands on the filter row and takes the rest of it, never less than 16rem.</summary>
+    /// <summary>
+    /// The ordering's label and input are one group that wraps as a unit: it takes the rest of the filter row, never less than 16rem or the
+    /// whole column where that is narrower (WCAG 1.4.10), and the input fills the group and may shrink inside it.
+    /// </summary>
     [Fact]
-    public void The_order_by_input_takes_the_rest_of_the_filter_row_and_never_less_than_sixteen_rem()
+    public void The_order_by_label_and_input_are_one_group_that_takes_the_rest_of_the_row_and_never_outgrows_the_column()
     {
         string section = Ux3LinqSection();
 
-        Declaration(".ms-query-linq-orderby", "flex", section).Should().Be("1 1 16rem");
-        Declaration(".ms-query-linq-orderby", "min-width", section).Should().Be("16rem");
-        Declaration(".ms-query-linq-orderby", "max-width", section).Should().Be("none");
+        Declaration(".ms-query-linq-order-group", "flex", section).Should().Be("1 1 16rem");
+        Declaration(".ms-query-linq-order-group", "min-width", section).Should().Be("min(16rem, 100%)");
+        Declaration(".ms-query-linq-order-group", "display", section).Should().Be("flex");
+        Declaration(".ms-query-linq-order-group", "flex-flow", section).Should().Be("row nowrap", "the label stays on the line of its input");
+        Declaration(".ms-query-linq-order-group > .ms-query-linq-orderby", "flex", section).Should().Be("1 1 auto");
+        Declaration(".ms-query-linq-order-group > .ms-query-linq-orderby", "min-width", section).Should().Be("0");
+        Declaration(".ms-query-linq-order-group > .ms-query-linq-orderby", "max-width", section).Should().Be("none");
+        section.Should().NotContain("min-width: 16rem;", "no item of the row is a fixed 16rem wide: that is wider than the column below about 360 px");
     }
 
     /// <summary>D26: a rule that is dead for every user is deleted - the old stacked box of the Order by and of the advice section.</summary>

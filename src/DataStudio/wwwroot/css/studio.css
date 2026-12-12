@@ -18674,11 +18674,25 @@ dialog.ms-modal::backdrop {
     padding-left: var(--ms-space-lg);
 }
 
-/* The ordering stands on the filter row with the selects: its input takes the rest of the row, never less than 16rem, and the row wraps
-   when the window is too narrow for both. */
-.ms-query-linq-orderby {
+/* The ordering stands on the filter row with the selects: its label and its input are one group, which takes the rest of the row, never less
+   than 16rem (or the whole column where the column is narrower), and wraps as a unit when the window is too narrow, so the label is never left
+   at the end of a line above its box and the box is never wider than the column (WCAG 1.4.10). */
+.ms-query-linq-order-group {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
     flex: 1 1 16rem;
-    min-width: 16rem;
+    min-width: min(16rem, 100%);
+}
+
+.ms-query-linq-order-group > .ms-form-label {
+    flex: none;
+}
+
+.ms-query-linq-order-group > .ms-query-linq-orderby {
+    flex: 1 1 auto;
+    min-width: 0;
     width: auto;
     max-width: none;
 }
