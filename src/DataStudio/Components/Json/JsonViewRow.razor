@@ -85,7 +85,15 @@
             else
             {
                 <span class="ms-json-summary">
-                    <span class="ms-json-brace">@(IsArray ? "[…]" : "{…}")</span>
+                    @if (Preview is { Length: > 0 } preview)
+                    {
+                        @* aria-hidden: a screen reader hears the key, the count and aria-expanded, not a hundred and sixty characters of punctuation. *@
+                        <span class="ms-json-brace ms-json-preview" aria-hidden="true">@preview</span>
+                    }
+                    else
+                    {
+                        <span class="ms-json-brace">@(IsArray ? "[…]" : "{…}")</span>
+                    }
                     <span class="ms-json-count">@ChildCount @CountNoun</span>
                 </span>
                 @if (MatchBadge > 0)
@@ -200,6 +208,13 @@
     /// </summary>
     [Parameter]
     public string? NumberPreview { get; set; }
+
+    /// <summary>
+    /// For a collapsed container that is not a number array, the one-line preview of its members - <c>{ id: "3f2a…", status:
+    /// "shipped", … }</c> - which it shows in place of <c>{…}</c>; otherwise <see langword="null" />.
+    /// </summary>
+    [Parameter]
+    public string? Preview { get; set; }
 
     /// <summary>Whether the container is currently expanded.</summary>
     [Parameter]

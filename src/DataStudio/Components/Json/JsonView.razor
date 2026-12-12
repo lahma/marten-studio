@@ -108,6 +108,7 @@
                                  IsContainer="node.IsContainer"
                                  IsArray="node.Kind == JsonValueKind.Array"
                                  NumberPreview="@_numberArrays.GetValueOrDefault(row.NodeId)"
+                                 Preview="@PreviewOf(row.NodeId)"
                                  Expanded="_expanded.Contains(row.NodeId)"
                                  SetSize="row.SetSize"
                                  PosInSet="row.PosInSet"
@@ -168,6 +169,9 @@
     /// <summary>The arrays drawn collapsed as numbers - an embedding - by node id, with the start of each (see <see cref="FindNumberArrays" />).</summary>
     private readonly Dictionary<int, string> _numberArrays = [];
     private readonly Dictionary<int, int> _windows = [];
+
+    /// <summary>The one-line previews of collapsed containers, built when a row first draws one (see <see cref="PreviewOf" />).</summary>
+    private readonly Dictionary<int, string> _previews = [];
     private readonly List<JsonRow> _rows = [];
     private readonly string _menuElementId = "ms-json-menu-" + Guid.NewGuid().ToString("N")[..8];
 
@@ -445,6 +449,7 @@
         _expanded.Clear();
         _expandedStrings.Clear();
         _windows.Clear();
+        _previews.Clear();
         ClearSearch();
         _focusedNodeId = _model.HasNodes ? 0 : -1;
         _autoFocusNodeId = -1;
@@ -623,6 +628,28 @@
         node.ChildCount <= LargeContainer
             ? node.ChildCount
             : Math.Min(node.ChildCount, _windows.GetValueOrDefault(node.Id, ChildWindow));
+
+    /// <summary>
+    /// What a collapsed container shows in place of <c>{…}</c>: its first members (<see cref="JsonPreview" />). Built when the
+    /// row is drawn, for a container with children that is collapsed and is not a number array, and kept by node id until the
+    /// model is rebuilt.
+    /// </summary>
+    private string? PreviewOf(int nodeId)
+    {
+        var node = _model.Nodes[nodeId];
+        if (!node.HasChildren || _expanded.Contains(nodeId) || _numberArrays.ContainsKey(nodeId))
+        {
+            return null;
+        }
+
+        if (!_previews.TryGetValue(nodeId, out var preview))
+        {
+            preview = JsonPreview.Build(_model, nodeId) ?? string.Empty;
+            _previews[nodeId] = preview;
+        }
+
+        return preview.Length == 0 ? null : preview;
+    }
 
     private string? LabelOf(int nodeId)
     {

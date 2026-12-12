@@ -157,8 +157,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = "#ms-query-where", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-marten-rows tbody tr" });
             Record($"where: gap between editor and grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, editor bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
 
-            // The documents are shown open one level (a row is several lines), so the count of rows on the first screen is small: what holds
-            // is that the result touches its editor, starts high, scrolls inside itself while the document does not, and shows some rows.
+            // The documents start collapsed (UX3-JSON-PREVIEW measures how many rows the first screen holds): what holds here is that the result touches
+            // its editor, starts high, scrolls inside itself while the document does not, and shows some rows.
             m.Gap.Should().BeLessThanOrEqualTo(48);
             m.RegionTop.Should().BeLessThanOrEqualTo(450, "the result is within 450 px of the top of the window");
             m.VisibleMains.Should().Be(1);
@@ -1390,4 +1390,78 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("a region in a closed disclosure");
         });
     }
+
+    /// <summary>
+    /// UX3-JSON-PREVIEW: the first body row's document, measured: how many rows lie wholly in the window, whether the document scrolls, and the
+    /// first document's JSON row - its height against its line, its preview's height, and whether the count stands inside the row.
+    /// </summary>
+    private const string CollapsedRows =
+        """
+        (rowsSelector) => {
+            const rows = [...document.querySelectorAll(rowsSelector)];
+            const first = rows[0].querySelector('.ms-json-row');
+            const row = first.getBoundingClientRect();
+            const preview = first.querySelector('.ms-json-preview');
+            const count = first.querySelector('.ms-json-count').getBoundingClientRect();
+            return {
+                wholly: rows.filter(r => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; }).length,
+                documentScrolls: document.documentElement.scrollHeight > window.innerHeight,
+                jsonRows: rows[0].querySelectorAll('[role=treeitem]').length,
+                rowHeight: row.height,
+                lineHeight: parseFloat(getComputedStyle(first).lineHeight),
+                previewHeight: preview ? preview.getBoundingClientRect().height : -1,
+                previewText: preview ? preview.textContent : '',
+                previewCut: preview ? preview.scrollWidth > preview.clientWidth : false,
+                countInside: count.left >= row.left && count.right <= row.right + 0.5 && count.width > 0,
+                tableRowHeight: rows[0].getBoundingClientRect().height,
+            };
+        }
+        """;
+
+    private async Task AssertCollapsedRowsAsync(StudioPage studio, string label, string url, string input, string rows, int atLeast)
+    {
+        await studio.Page.SetViewportSizeAsync(1440, 900);
+        await studio.GoAsync(fixture.Root.StudioUrl(url));
+        await studio.Page.Locator(input).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await studio.Page.Locator(".ms-query-run").First.ClickAsync();
+        await studio.Page.WaitForFunctionAsync($"() => document.querySelectorAll('{rows}').length >= 12", null, Wait);
+        await studio.Page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
+
+        JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(CollapsedRows, rows);
+        int wholly = e.GetProperty("wholly").GetInt32();
+        double rowHeight = e.GetProperty("rowHeight").GetDouble();
+        double previewHeight = e.GetProperty("previewHeight").GetDouble();
+        Record($"{label} collapsed: rows wholly in the window at 1440x900 {wholly}, json rows in the first document {e.GetProperty("jsonRows").GetInt32()}, "
+            + $"table row {e.GetProperty("tableRowHeight").GetDouble():0.#} px, json row {rowHeight:0.#} px (line {e.GetProperty("lineHeight").GetDouble():0.#}), preview {previewHeight:0.#} px, "
+            + $"preview cut {e.GetProperty("previewCut").GetBoolean()}, preview: {e.GetProperty("previewText").GetString()}");
+
+        wholly.Should().BeGreaterThanOrEqualTo(atLeast, "the first screen holds that many collapsed documents");
+        e.GetProperty("documentScrolls").GetBoolean().Should().BeFalse("the document does not scroll: the result's region does");
+        e.GetProperty("jsonRows").GetInt32().Should().Be(1, "a document starts collapsed: one JSON row");
+        previewHeight.Should().BePositive("the first row has a preview");
+        rowHeight.Should().BeLessThanOrEqualTo(e.GetProperty("lineHeight").GetDouble() + 1, "the preview is one line: the JSON row is one line high");
+        previewHeight.Should().BeLessThanOrEqualTo(rowHeight, "the preview is one line");
+        e.GetProperty("countInside").GetBoolean().Should().BeTrue("the count stands inside the row, after the preview");
+
+        studio.AssertClean(label + " rows collapsed");
+    }
+
+    [BrowserFact]
+    public async Task The_where_clause_rows_start_collapsed_so_the_first_screen_holds_many_documents()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-where-collapsed", fixture.Root, "admin", async studio =>
+            await AssertCollapsedRowsAsync(studio, "where", "postgres/query?mode=marten&type=customer", "#ms-query-where", "table.ms-query-marten-rows tbody tr", WhereFirstScreen));
+    }
+
+    [BrowserFact]
+    public async Task The_linq_rows_start_collapsed_so_the_first_screen_holds_many_documents()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-collapsed", fixture.Root, "admin", async studio =>
+            await AssertCollapsedRowsAsync(studio, "linq", "postgres/query?mode=linq&type=customer", "#ms-query-linq-where", "table.ms-query-linq-rows tbody tr", LinqFirstScreen));
+    }
+
+    /// <summary>Measured 10 of each at 1440x900 (before UX3-JSON-PREVIEW: 3 whole or in part).</summary>
+    private const int WhereFirstScreen = 9;
+
+    private const int LinqFirstScreen = 9;
 }
