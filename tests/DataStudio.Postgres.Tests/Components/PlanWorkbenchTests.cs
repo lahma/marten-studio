@@ -323,7 +323,7 @@ public class PlanWorkbenchTests
 
             // The box is still described by its note: aria-describedby names the hint's panel, which exists and holds the help text.
             string describedBy = page.Find("#ms-plan-paste").GetAttribute("aria-describedby")!;
-            describedBy.Should().Be("ms-plan-paste-help");
+            describedBy.Should().Be("ms-plan-paste-note");
             IElement panel = page.Find("#" + describedBy);
             panel.ClassList.Should().Contain("ms-hint-popover");
             panel.Id.Should().Be(hint.GetAttribute("popovertarget"));
