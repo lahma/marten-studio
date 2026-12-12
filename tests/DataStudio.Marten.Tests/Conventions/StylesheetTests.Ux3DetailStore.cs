@@ -64,15 +64,45 @@ public partial class StylesheetTests
         }
     }
 
-    /// <summary>A detail page draws its identity in the title zone, so its h1 is for a screen reader and is drawn by nobody.</summary>
-    [Fact]
-    public void The_detail_pages_h1_is_visually_hidden_and_the_page_contains_it()
+    /// <summary>
+    /// A refused menu item is drawn muted and lights as every item does: its label is the secondary text colour, and on hover and focus it takes the full text
+    /// colour, so it is at least 4.5:1 on the popover's surface and on the fill, in both themes. The pairs are the tokens' own values, asserted to still be what
+    /// the stylesheet declares.
+    /// </summary>
+    [Theory]
+    [InlineData("--ms-color-text-secondary: #475569;", "#475569", "#ffffff")]
+    [InlineData("--ms-color-text-secondary: #94a3b8;", "#94a3b8", "#1e293b")]
+    [InlineData("--ms-color-text: #0f172a;", "#0f172a", "#f1f5f9")]
+    [InlineData("--ms-color-text: #f1f5f9;", "#f1f5f9", "#334155")]
+    public void A_refused_menu_item_keeps_the_text_contrast_in_both_themes(string declaration, string foreground, string background)
     {
         string section = Ux3DetailStoreSection();
 
-        Declaration(".ms-detail-page", "position", section).Should().Be("relative", "the hidden text must not lengthen the document");
-        Declaration(".ms-detail-page h1", "position", section).Should().Be("absolute");
-        Declaration(".ms-detail-page h1", "clip", section).Should().Be("rect(0, 0, 0, 0)");
-        Declaration(".ms-detail-page h1", "overflow", section).Should().Be("hidden");
+        Declaration(".ms-menu-item-disabled", "color", section).Should().Be("var(--ms-color-text-secondary)");
+        Declaration(".ms-menu-item-disabled:hover", "color", section).Should().Be("var(--ms-color-text)");
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css")).Should().Contain(declaration, "the pair is the token's own");
+
+        double Luminance(string hex)
+        {
+            double Channel(int offset)
+            {
+                double value = int.Parse(hex.AsSpan(offset, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture) / 255d;
+                return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+            }
+
+            return (0.2126 * Channel(1)) + (0.7152 * Channel(3)) + (0.0722 * Channel(5));
+        }
+
+        double a = Luminance(foreground);
+        double b = Luminance(background);
+        ((Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05)).Should().BeGreaterThanOrEqualTo(4.5, "WCAG AA for normal text");
+    }
+
+    [Fact]
+    public void The_hiding_rule_for_the_h1_is_gone_because_the_h1_is_drawn()
+    {
+        string section = Ux3DetailStoreSection();
+
+        section.Should().NotContain(".ms-detail-page").And.NotContain("clip: rect");
     }
 }

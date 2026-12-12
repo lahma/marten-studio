@@ -124,7 +124,7 @@ public class UnplacedTenantPageTests
         IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
 
         page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("No such stream"));
-        page.FindAll(".ms-detail-crumb .ms-copy-badge").Should().BeEmpty("the stream in the database on screen is not the tenant's");
+        page.FindAll("h1 .ms-detail-id").Should().BeEmpty("the stream in the database on screen is not the tenant's");
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class UnplacedTenantPageTests
 
         IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
 
-        page.WaitForAssertion(() => page.FindAll(".ms-detail-crumb .ms-copy-badge").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll("h1 .ms-detail-id").Should().ContainSingle());
     }
 
     private sealed record Shell(StudioComponentContext Context, ClickableNavigationManager Navigation, IRenderedComponent<StudioRoutes> Routes) : IAsyncDisposable

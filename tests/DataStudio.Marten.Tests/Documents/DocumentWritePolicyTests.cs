@@ -129,6 +129,9 @@ public class DocumentWritePolicyTests
         edit.GetAttribute("title").Should().Contain("may not edit documents here");
 
         page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("may not delete documents here");
+        page.Find("#ms-doc-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
+        page.Find("#ms-doc-more-item-0").Click();
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
 
         page.Find(".ms-doc-write-actions .ms-write-refusal").TextContent
             .Should().Contain("may not edit or delete documents here");
@@ -166,6 +169,7 @@ public class DocumentWritePolicyTests
 
         page.Find(".ms-doc-edit-btn").HasAttribute("disabled").Should().BeFalse();
         page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().Be(WriteActions.DeleteRefusedByPolicy);
+        page.Find("#ms-doc-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
         page.Find(".ms-write-refusal").TextContent.Should().Be(WriteActions.DeleteRefusedByPolicy);
     }
 
@@ -208,6 +212,7 @@ public class DocumentWritePolicyTests
 
         page.Find(".ms-doc-projection-note").TextContent.Should().Contain("Written by its projection").And.Contain(Id);
         page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().NotContain("may not").And.NotContain("Requires");
+        page.Find("#ms-doc-more-item-0").HasAttribute("aria-disabled").Should().BeFalse("Delete stays live (a rebuild recreates the document)");
     }
 
     /// <summary>An ordinary document shows neither the note nor the refusal.</summary>
@@ -291,6 +296,7 @@ public class DocumentWritePolicyTests
 
         page.Find(".ms-doc-edit-btn").HasAttribute("disabled").Should().BeFalse();
         page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().NotContain("may not").And.NotContain("Requires");
+        page.Find("#ms-doc-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 

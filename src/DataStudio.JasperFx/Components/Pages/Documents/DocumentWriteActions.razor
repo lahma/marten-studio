@@ -1,7 +1,6 @@
 @using DataStudio.Database.Services
 @inject StudioCapabilityGuard Capabilities
 @inject IStoreSettings Settings
-@inject ToastService Toasts
 
 @*
     The three controls that change a document: Edit, Delete and Undelete.
@@ -56,7 +55,8 @@
                         Text="@Settings.StoreText.MoreActions"
                         ElementId="ms-doc-more"
                         WrapperClass="ms-menu-button ms-doc-more"
-                        Items="MoreItems()" />
+                        Items="MoreItems()"
+                        DisabledItems="DeleteDisabled" />
         }
 
         @* Said out loud as well as in the buttons' titles: a tooltip does not exist on a touch screen,
@@ -146,8 +146,11 @@
         (
             SoftDeleteType ? "Soft-delete…" : "Delete…",
             DeleteTitle,
-            () => !DeleteAllowed ? Toasts.Info(DeleteTitle) : Busy ? Task.CompletedTask : OnDelete.InvokeAsync()),
+            () => OnDelete.InvokeAsync()),
     ];
+
+    /// <summary>Delete… is refused - drawn, with the reason as its second line, and selecting it does nothing - for a capability that is off, a policy that refuses and a write in flight.</summary>
+    private IReadOnlySet<int>? DeleteDisabled => DeleteAllowed && !Busy ? null : new HashSet<int> { 0 };
 
     private bool EditCapability => Capabilities.IsEnabled(StudioCapability.EditDocuments);
 

@@ -291,7 +291,10 @@ public class StreamDetailTests
 
         page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should()
             .Contain("MartenOptions.Capabilities.ArchiveStreams");
-        page.FindAll("button.ms-button-danger").Should().BeEmpty();
+        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
     }
 
     /// <summary>
@@ -348,6 +351,10 @@ public class StreamDetailTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("This stream is already archived.");
+        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
+
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
+        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -364,10 +371,12 @@ public class StreamDetailTests
         IRenderedComponent<StreamDetail> page = Render(context);
 
         page.Find("h1").TextContent.Should().Be("Stream " + StreamId, "a visitor moving by headings hears which stream it is: the name, a space, then the id");
+        page.Find("h1 .ms-detail-id").TextContent.Should().Be(StreamId);
         page.FindAll("h1 button").Should().BeEmpty("the copy button is beside the title, not in the heading");
+        page.Find(".ms-page-head-title > .ms-copy-button").GetAttribute("aria-label").Should().Be("Copy stream id");
+        page.FindAll(".ms-copy-badge").Should().BeEmpty("the id is said once, in the heading");
         page.Find(".ms-detail-crumb a").TextContent.Should().Be("Streams");
         page.Find(".ms-detail-crumb a").GetAttribute("href").Should().Contain("/events/streams");
-        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(StreamId);
     }
 
     /// <summary>What the page says about the stream is one line under the title, and none of it is said twice.</summary>
@@ -382,7 +391,6 @@ public class StreamDetailTests
         string line = page.Find(".ms-page-identity").TextContent;
         line.Should().Contain("Order").And.Contain("version 3").And.Contain("tenant acme").And.Contain("created").And.Contain("last event");
         page.FindAll(".ms-kv").Should().BeEmpty("the created and last-event rows are the identity line's now");
-        page.FindAll(".ms-stream-header").Should().BeEmpty();
     }
 
     /// <summary>Archive and Compact are the menu's, not sections of the page: no standing paragraph and no button of their own stands on it.</summary>

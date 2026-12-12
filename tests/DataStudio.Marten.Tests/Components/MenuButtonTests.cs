@@ -196,6 +196,71 @@ public class MenuButtonTests
         chosen.Should().Equal("second");
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // UX3-DETAIL-STORE: an item that cannot be used is drawn, says why, and does nothing
+    // ------------------------------------------------------------------------------------------------
+
+    private static IRenderedComponent<MenuButton> RenderRefusing(StudioComponentContext context, List<string> chosen, params int[] disabled) =>
+        context.Render<MenuButton>(parameters => parameters
+            .Add(x => x.ElementId, "test-menu")
+            .Add(x => x.Label, "More")
+            .Add(x => x.Text, "More")
+            .Add(x => x.PopoverClass, "test-popover")
+            .Add(x => x.Items, ThreeItems(chosen))
+            .Add(x => x.DisabledItems, disabled.ToHashSet()));
+
+    [Fact]
+    public void A_refused_item_is_aria_disabled_muted_and_names_no_popover_to_close()
+    {
+        using var context = new StudioComponentContext();
+
+        var menu = RenderRefusing(context, [], 0);
+
+        IElement refused = menu.FindAll(".ms-menu-item")[0];
+        refused.GetAttribute("aria-disabled").Should().Be("true");
+        refused.ClassList.Should().Contain("ms-menu-item-disabled");
+        refused.HasAttribute("disabled").Should().BeFalse("a disabled button leaves the keyboard order; this one is reached and read");
+        refused.HasAttribute("popovertarget").Should().BeFalse("a click, Enter or Space on it must not close the menu");
+        refused.HasAttribute("popovertargetaction").Should().BeFalse();
+        refused.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Be("the first thing", "the reason is its second line");
+
+        IElement usable = menu.FindAll(".ms-menu-item")[2];
+        usable.HasAttribute("aria-disabled").Should().BeFalse();
+        usable.ClassList.Should().NotContain("ms-menu-item-disabled");
+        usable.GetAttribute("popovertarget").Should().Be("test-menu");
+    }
+
+    [Fact]
+    public async Task Selecting_a_refused_item_runs_nothing()
+    {
+        using var context = new StudioComponentContext();
+        List<string> chosen = [];
+
+        var menu = RenderRefusing(context, chosen, 0, 2);
+
+        await menu.FindAll(".ms-menu-item")[0].ClickAsync(new MouseEventArgs());
+        await menu.FindAll(".ms-menu-item")[2].ClickAsync(new MouseEventArgs());
+        chosen.Should().BeEmpty();
+
+        await menu.FindAll(".ms-menu-item")[1].ClickAsync(new MouseEventArgs());
+        chosen.Should().Equal(["second"], "an item that is not refused still runs");
+    }
+
+    /// <summary>The refused item is a native button that stays in the arrow-key order: Enter and Space on it are the platform's click, which does nothing.</summary>
+    [Fact]
+    public async Task A_refused_item_stays_in_the_arrow_key_order_so_a_keyboard_user_hears_why()
+    {
+        using var context = new StudioComponentContext();
+
+        var menu = RenderRefusing(context, [], 1);
+
+        await menu.Find(".test-popover").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        Tabindexes(menu).Should().Equal("-1", "0", "-1");
+        menu.FindAll(".ms-menu-item")[1].TagName.Should().Be("BUTTON");
+        menu.FindAll(".ms-menu-item")[1].GetAttribute("type").Should().Be("button");
+        FocusedIds(context).Should().Equal("test-menu-item-1");
+    }
+
     [Fact]
     public async Task An_item_that_fails_puts_the_failure_on_screen_instead_of_ending_the_circuit()
     {

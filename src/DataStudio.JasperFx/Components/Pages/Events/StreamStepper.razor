@@ -17,22 +17,25 @@
 
 <PageTitle>Step through a stream</PageTitle>
 
-@* UX3-DETAIL-STORE (D55, the detail shape): the header is the stream's identity (the breadcrumb, the id with its copy button, what the page says about the
+@* UX3-DETAIL-STORE (D55, the detail shape): the header is the stream's identity (the h1 with the id, its copy button, what the page says about the
    stream) with its way back, the stepper is the main content, and what the page explained at its foot is its About, word for word. *@
 
-<div class="ms-page ms-detail-page ms-stepper">
+<div class="ms-page ms-stepper">
     <PageHeader Title="Step through a stream" Identity="@IdentityLine" Actions="@ActionsFragment" AboutKey="store/stepper">
-        <TitleDetail>@(stream is { Exists: true } ? stream.Id : null)</TitleDetail>
+        <TitleDetail>
+            @if (stream is { Exists: true })
+            {
+                <span class="ms-mono ms-detail-id">@stream.Id</span>
+            }
+        </TitleDetail>
         <TitleContent>
+            @if (stream is { Exists: true })
+            {
+                <CopyButton Value="@stream.Id" Label="Copy stream id" />
+            }
+
             <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
                 <a href="@StreamsHref">Streams</a>
-                @if (stream is { Exists: true })
-                {
-                    <span aria-hidden="true">/</span>
-                    <CopyBadge Value="@stream.Id" />
-                }
-                <span aria-hidden="true">/</span>
-                <span class="ms-detail-crumb-here">Step through a stream</span>
             </nav>
         </TitleContent>
         <About>

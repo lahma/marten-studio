@@ -1873,11 +1873,13 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator(".ms-stream-timeline-pane .ms-event-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             (double top, _) = await MeasureDetailAsync(studio, "stream (was 654)");
-            top.Should().BeLessThanOrEqualTo(300, "the timeline starts within 300 px of the top (the packet aims at 200)");
+            top.Should().BeLessThanOrEqualTo(200, "the timeline starts within 200 px of the top, the plan's target");
 
-            // The title is the stream's identity: the breadcrumb and the id with its copy button, and the h1 is read and not drawn.
-            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
-            (await page.Locator("h1").EvaluateAsync<double>("e => e.getBoundingClientRect().width")).Should().BeLessThanOrEqualTo(2, "the h1 is for a screen reader");
+            // The title is the stream's identity: the h1 is "Stream" and the id, drawn, with its copy button beside the heading and not in it.
+            (await page.Locator("h1").InnerTextAsync()).Should().Contain("Stream").And.Contain(SampleDataSeeder.TypedOrderStreamId(1).ToString());
+            (await page.Locator("h1").IsVisibleAsync()).Should().BeTrue("the heading is drawn");
+            (await page.Locator(".ms-page-head-title > .ms-copy-button").CountAsync()).Should().Be(1);
+            (await page.Locator("h1 button").CountAsync()).Should().Be(0);
             (await page.Locator("#ms-stream-more-button").CountAsync()).Should().Be(1);
 
             // The menu opens over the page and holds the two writes; the page keeps no section of them.
@@ -1914,7 +1916,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             (double top, _) = await MeasureDetailAsync(studio, "stepper");
             top.Should().BeLessThanOrEqualTo(300, "the stepper starts within 300 px of the top");
 
-            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
+            (await page.Locator("h1").InnerTextAsync()).Should().Contain("Step through a stream").And.Contain(SampleDataSeeder.TypedOrderStreamId(1).ToString());
+            (await page.Locator(".ms-page-head-title > .ms-copy-button").CountAsync()).Should().Be(1);
             (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue("the explanations are closed until asked for");
             await page.Locator(".ms-about-toggle").ClickAsync();
             (await page.Locator(".ms-about").InnerTextAsync()).Should().Contain("Each step is the aggregate as");
@@ -1940,7 +1943,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             (double top, _) = await MeasureDetailAsync(studio, "document");
             top.Should().BeLessThanOrEqualTo(300, "the document starts within 300 px of the top");
 
-            (await page.Locator(".ms-detail-crumb .ms-copy-badge").CountAsync()).Should().Be(1);
+            (await page.Locator("h1").InnerTextAsync()).Should().Contain("Document").And.Contain(SampleDataSeeder.CustomerId(1).ToString());
+            (await page.Locator(".ms-page-head-title .ms-copy-button, .ms-page-head-title .ms-copy-badge").CountAsync()).Should().Be(0, "the Copy menu has Copy id");
 
             // One Download, the viewer's: none in the header.
             (await page.Locator(".ms-page-head-actions").GetByText("Download").CountAsync()).Should().Be(0);
