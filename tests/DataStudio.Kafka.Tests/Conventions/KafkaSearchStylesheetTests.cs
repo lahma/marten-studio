@@ -56,7 +56,6 @@ public partial class KafkaSearchStylesheetTests
     [InlineData(".ms-k-estimate", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-predicate-errors li", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-window-text", "overflow-wrap: anywhere")]
-    [InlineData(".ms-k-copy-note", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-record-address", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-record-detail code", "overflow-wrap: anywhere")]
     [InlineData(".ms-k-syntax-examples code", "overflow-wrap: anywhere")]

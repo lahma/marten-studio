@@ -9,14 +9,22 @@
 
 @if (match is not null)
 {
-    <MenuButton ElementId="@elementId"
-                WrapperClass="ms-k-copy-menu"
-                ButtonClass="ms-btn ms-btn-sm"
-                PopoverClass="ms-k-copy-popover"
-                Text="Copy as"
-                Title="Copy a search for this record, or a kcat command that reads it"
-                Label="@($"Copy as, for {match.Topic} {match.Partition}/{match.Offset}")"
-                Items="items" />
+    @* The group names the note that explains the menu (a literal over the search limit is not offered as a predicate) in aria-describedby: the menu's own
+       button has no such parameter, and a group's description is read when a screen reader enters it. *@
+    <span class="ms-k-detail-copy-group" role="group" aria-label="@($"Copy as, for {match.Topic} {match.Partition}/{match.Offset}")" aria-describedby="@(literalTooLong ? NoteId : null)">
+        <MenuButton ElementId="@elementId"
+                    WrapperClass="ms-k-copy-menu"
+                    ButtonClass="ms-btn ms-btn-sm"
+                    PopoverClass="ms-k-copy-popover"
+                    Text="Copy as"
+                    Title="Copy a search for this record, or a kcat command that reads it"
+                    Label="@($"Copy as, for {match.Topic} {match.Partition}/{match.Offset}")"
+                    Items="items" />
+        @if (literalTooLong)
+        {
+            <InfoHint Label="@KafkaText.CopyLiteralTooLongLabel" NoteId="@NoteId">@KafkaText.CopyLiteralTooLong</InfoHint>
+        }
+    </span>
     @if (ShowPermalink)
     {
         <a class="ms-btn ms-btn-sm ms-k-permalink" href="@PermalinkHref()">Permalink</a>
@@ -30,6 +38,10 @@
     private readonly string elementId = "ms-k-copy-" + Interlocked.Increment(ref nextId).ToString(CultureInfo.InvariantCulture);
 
     private KafkaMatch? match;
+    private bool literalTooLong;
+
+    /// <summary>The note's id, the menu's id and <c>-note</c>, as D55 has it for a control's note.</summary>
+    private string NoteId => elementId + "-note";
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> items = [];
 
     /// <summary>The record, as a <c>KafkaMatch</c>. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
@@ -55,6 +67,7 @@
     protected override void OnParametersSet()
     {
         match = Model as KafkaMatch;
+        literalTooLong = match is not null && KafkaMatchView.HasLiteralTooLong(match);
         items = match is null ? [] : BuildItems(match);
     }
 
