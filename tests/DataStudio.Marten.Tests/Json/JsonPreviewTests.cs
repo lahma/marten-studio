@@ -188,6 +188,40 @@ public class JsonPreviewTests
         raw.Count(static c => c == Close).Should().Be(2);
         PreviewText.Plain(raw).Should().Be("{ k: \"x\u202Eyz\" }");
     }
+
+    /// <summary>
+    /// A paragraph separator ends every isolate and embedding (UAX #9, rule X8), so a separator then an override inside one string would still
+    /// reverse the members after it. The separators are a space in the preview, in a string and in a key.
+    /// </summary>
+    [Theory]
+    [InlineData("\\u2029")]
+    [InlineData("\\u0085")]
+    [InlineData("\\u001C")]
+    [InlineData("\\u001D")]
+    [InlineData("\\u001E")]
+    [InlineData("\\u2028")]
+    [InlineData("\\n")]
+    [InlineData("\\r")]
+    public void A_separator_then_an_override_in_a_string_or_a_key_leaves_no_separator_to_end_the_isolate(string escaped)
+    {
+        const string rlo = "\u202E";
+        var separator = System.Text.Json.JsonSerializer.Deserialize<string>("\"" + escaped + "\"")!;
+
+        foreach (var json in new[]
+        {
+            "{\"a\":\"x" + escaped + rlo + "yz\",\"after\":123}",
+            "{\"k" + escaped + rlo + "ey\":1,\"after\":123}",
+        })
+        {
+            var raw = Raw(json)!;
+
+            raw.Should().NotContain(separator, "the separator would end the isolate and let the override out");
+            raw.Should().Contain(rlo, "the override itself is still shown, confined by its isolate");
+            raw.Count(static c => c == Open).Should().Be(raw.Count(static c => c == Close));
+            raw.Should().EndWith($", {Open}after{Close}: 123 }}");
+            PreviewText.Plain(raw).Should().Match(t => t.Contains("x " + rlo + "yz") || t.Contains("k " + rlo + "ey"), "a space stands where the separator was");
+        }
+    }
 }
 
 /// <summary>The isolate controls the preview wraps each key and string in, taken out for a comparison of what is said.</summary>
