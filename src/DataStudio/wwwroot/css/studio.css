@@ -14029,58 +14029,7 @@ a.ms-schema-health-mark:focus-visible {
     font-weight: var(--ms-font-weight-semibold);
 }
 
-/* The strip: one fact each, as many to a line as fit. The left edge carries the tone; the words carry the meaning. */
-.ms-conn-strip {
-    margin: 0 0 var(--ms-space-lg);
-}
-
-.ms-conn-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-    margin: 0;
-}
-
-.ms-conn-fact {
-    flex: 1 1 11rem;
-    min-width: 0;
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-left: 4px solid var(--ms-color-border-strong);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-}
-
-.ms-conn-fact-ok {
-    border-left-color: var(--ms-color-success);
-}
-
-.ms-conn-fact-warn {
-    border-left-color: var(--ms-color-warning);
-}
-
-.ms-conn-fact dt {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-conn-fact dd {
-    margin: 0;
-    font-weight: var(--ms-font-weight-semibold);
-    overflow-wrap: anywhere;
-}
-
-.ms-conn-fact dd a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.ms-conn-fact dd a:hover,
-.ms-conn-fact dd a:focus-visible {
-    text-decoration: underline;
-}
-
-/* Worth a look: the cards are .ms-health-finding; a note is quieter than a hint. */
+/* Worth a look: one finding-row each (UX3-CONNECTION); a note is quieter than a hint. */
 .ms-conn-nothing {
     margin: 0 0 var(--ms-space-sm);
     font-weight: var(--ms-font-weight-medium);
@@ -14088,11 +14037,6 @@ a.ms-schema-health-mark:focus-visible {
 
 .ms-conn-worth .ms-conn-card {
     margin-bottom: var(--ms-space-md);
-}
-
-.ms-conn-card-note {
-    border-left-color: var(--ms-color-border-strong);
-    background: var(--ms-color-surface-alt);
 }
 
 .ms-conn-kind {
@@ -14312,10 +14256,6 @@ a.ms-schema-health-mark:focus-visible {
     .ms-conn-observed-list,
     .ms-conn-hidden-list {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .ms-conn-fact {
-        flex-basis: 100%;
     }
 }
 
@@ -19516,4 +19456,34 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     gap: var(--ms-space-xs) var(--ms-space-md);
     margin: var(--ms-space-sm) 0 var(--ms-space-md);
+
+/* ===== UX3-CONNECTION: the Connection pages and Relationships (D55) ===== */
+
+/* The Connection pages are reports (D55): the facts are the identity line, "Worth a look" is one closed row a finding, and the settings follow at once. Appended in D26 order, later wins
+   on purpose. The one new class is the pages' root, .ms-conn-report (both Connection pages wear it): the rows, the fact line and the collapsible are the shell's own, so each rule reaches
+   them from that root and re-declares nothing an earlier rule owns. */
+
+/* The identity line is the page's facts, and the gap below it is the page's own. */
+.ms-conn-report .ms-page-identity {
+    margin: 0 0 var(--ms-space-sm);
+}
+
+/* One closed row a finding, with a hairline of air between them; the folded notes sit in the same stack. */
+.ms-conn-report .ms-conn-worth .ms-finding-row,
+.ms-conn-report .ms-conn-worth .ms-collapsible {
+    margin: 0 0 var(--ms-space-xs);
+}
+
+/* What a finding holds, in its opened row: the card's own paragraphs, with no extra margin under the last. */
+.ms-conn-report .ms-conn-worth .ms-conn-card > :last-child {
+    margin-bottom: 0;
+}
+
+/* A hint beside a setting's name or a section's title sits on the text's line, a space away from it, and keeps the heading's weight off its button. */
+.ms-conn-report .ms-conn-keyword .ms-hint,
+.ms-conn-report .ms-conn-subtitle .ms-hint,
+.ms-conn-report .ms-conn-section .ms-section-title .ms-hint {
+    margin-left: var(--ms-space-xs);
+    font-weight: var(--ms-font-weight-normal);
+    vertical-align: middle;
 }

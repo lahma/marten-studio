@@ -41,25 +41,28 @@
 
 <PageTitle>Connection</PageTitle>
 
-<div class="ms-page ms-conn">
+<div class="ms-page ms-conn ms-conn-report">
     <nav class="ms-db-breadcrumb ms-sessions-back" aria-label="Breadcrumb">
         <a href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)">Database</a>
         <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
         <span>Connection</span>
     </nav>
 
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Connection</h1>
-        <div class="ms-conn-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-        </div>
-    </div>
-
-    <p class="ms-conn-lead">
-        How this application connects to this database: what its Npgsql settings are and where each value came from, what the server
-        saw, and what is worth changing. A password is only ever shown as set or not set. Refresh shows the latest read; the server is
-        asked at most once per health interval. It changes nothing.
-    </p>
+    @* The lead is the page's About (D55); the strip of facts is its identity line, drawn once there is something to say about. *@
+    <PageHeader Title="Connection" AboutKey="postgres/connection" Identity="@IdentityLine">
+        <Actions>
+            <div class="ms-conn-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-conn-lead">
+                How this application connects to this database: what its Npgsql settings are and where each value came from, what the server
+                saw, and what is worth changing. A password is only ever shown as set or not set. Refresh shows the latest read; the server is
+                asked at most once per health interval. It changes nothing.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && view is null))
     {
@@ -87,8 +90,6 @@
     }
     else
     {
-        <ConnectionHeaderStrip Model="view" />
-
         @if (!view.Readable)
         {
             <div class="ms-alert ms-alert-warning ms-conn-unreadable" role="status">
@@ -101,12 +102,15 @@
             </div>
         }
 
-        <ConnectionWorthALook Model="view" ShowAllNotes="@(!onlyDiffers)" />
+        @* The report is the page's main content (D55): what is worth a look as one closed row each, then every setting, in one element that starts under the identity line. *@
+        <div data-ms-main>
+            <ConnectionWorthALook Model="view" ShowAllNotes="@(!onlyDiffers)" OpenId="@linkedAnchor" />
 
-        @if (view.Readable)
-        {
-            <ConnectionSettingsTable Model="view" OnlyDiffersChanged="OnOnlyDiffersChangedAsync" />
-        }
+            @if (view.Readable)
+            {
+                <ConnectionSettingsTable Model="view" OnlyDiffersChanged="OnOnlyDiffersChangedAsync" />
+            }
+        </div>
 
         @* 1.1-PASTE: a candidate connection string, compared with the one above. It keeps nothing of what is pasted. *@
         <ConnectionCompare />
@@ -142,6 +146,12 @@
     private SessionPoolLease? lease;
 
     private ConnectionPageView? view;
+
+    /// <summary>The page's strip of facts, drawn in the header's identity line when the page has a read to describe, and nothing otherwise.</summary>
+    private RenderFragment? IdentityLine =>
+        interactive && !(loading && view is null) && error is not { Length: > 0 } && view is { Refusal: ConnectionRefusal.None } shown
+            ? __builder => { __builder.OpenComponent<ConnectionHeaderStrip>(0); __builder.AddComponentParameter(1, nameof(ConnectionHeaderStrip.Model), shown); __builder.CloseComponent(); }
+            : null;
     private ConnectionApplicationsView? apps;
     private string? appsFailure;
     private string? error;

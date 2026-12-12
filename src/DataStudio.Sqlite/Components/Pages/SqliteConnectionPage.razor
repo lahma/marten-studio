@@ -20,15 +20,18 @@
 
 <PageTitle>Connection</PageTitle>
 
-<div class="ms-page ms-conn ms-sqlite-conn">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Connection</h1>
-        <div class="ms-conn-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
-        </div>
-    </div>
-
-    <p class="ms-conn-lead">@SqliteWords.ConnectionLead</p>
+<div class="ms-page ms-conn ms-conn-report ms-sqlite-conn">
+    @* The lead is the page's About (D55); the facts are its identity line, drawn once there is a read to describe. *@
+    <PageHeader Title="Connection" AboutKey="sqlite/connection" Identity="@IdentityLine">
+        <Actions>
+            <div class="ms-conn-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-conn-lead">@SqliteWords.ConnectionLead</p>
+        </About>
+    </PageHeader>
 
     @if (!started || (busy && read is null))
     {
@@ -58,33 +61,6 @@
         SqliteConnectionDescription? description = read.Description;
         SqliteConnectionFacts? facts = read.Facts;
 
-        <section class="ms-conn-strip" aria-label="Connection at a glance">
-            <dl class="ms-conn-facts">
-                <div class="ms-conn-fact ms-conn-fact-ok">
-                    <dt>Database</dt>
-                    <dd><a href="@Anchor("conn-string")">@DatabaseLine(description, read.Name)</a></dd>
-                </div>
-                @if (facts is not null)
-                {
-                    <div class="@("ms-conn-fact ms-conn-fact-" + (VersionIsOld(facts) ? "warn" : "ok"))">
-                        <dt>SQLite</dt>
-                        <dd><a href="@Anchor("conn-library")">@facts.SqliteVersion</a></dd>
-                    </div>
-                    <div class="ms-conn-fact ms-conn-fact-ok">
-                        <dt>Journal</dt>
-                        <dd><a href="@Anchor("conn-file")">@JournalWord(facts)</a></dd>
-                    </div>
-                }
-                @if (description is not null)
-                {
-                    <div class="ms-conn-fact ms-conn-fact-ok">
-                        <dt>Opened as</dt>
-                        <dd><a href="@Anchor("conn-string")">@description.Mode</a></dd>
-                    </div>
-                }
-            </dl>
-        </section>
-
         @foreach (SqliteNotice notice in read.Notices)
         {
             <div class="ms-alert ms-alert-warning ms-conn-notice" role="status" data-notice="@notice.Id" @key="notice.Id">
@@ -99,7 +75,7 @@
             <p class="ms-muted ms-conn-unreadable">@failure</p>
         }
 
-        <section class="ms-section ms-conn-section" id="conn-string" aria-labelledby="conn-string-title">
+        <section class="ms-section ms-conn-section" id="conn-string" aria-labelledby="conn-string-title" data-ms-main>
             <h2 class="ms-section-title" id="conn-string-title">The application's connection string</h2>
 
             @if (description is null)
@@ -132,8 +108,10 @@
 
                 @if (description.IsUri)
                 {
-                    <h3 class="ms-conn-subtitle">The data source is a URI</h3>
-                    <p class="ms-muted">@SqliteWords.UriParametersNote</p>
+                    <h3 class="ms-conn-subtitle">
+                        The data source is a URI
+                        <InfoHint Label="About the URI's parameters">@SqliteWords.UriParametersNote</InfoHint>
+                    </h3>
 
                     @if (description.UriParameters.Count > 0)
                     {
@@ -161,17 +139,19 @@
             }
         </section>
 
-        <section class="ms-section ms-conn-section" id="conn-opens" aria-labelledby="conn-opens-title">
-            <h2 class="ms-section-title" id="conn-opens-title">How Data Studio opens it</h2>
-            <ul class="ms-conn-observed-list">
-                <li class="ms-conn-observed-row">@SqliteWords.OpensOwnConnection</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensReadOnly</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensNotPooled</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensBusyTimeout</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensQueryOnly</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensValueLimit</li>
-                <li class="ms-conn-observed-row">@SqliteWords.OpensWithinTimeout(Seconds)</li>
-            </ul>
+        <section class="ms-section ms-conn-section" id="conn-opens" aria-label="How Data Studio opens it">
+            @* How Data Studio reads the file is detail on request: the title is the Collapsible's, and the browser remembers whether it was opened. *@
+            <Collapsible Title="How Data Studio opens it" RememberKey="sqlite/connection/opens">
+                <ul class="ms-conn-observed-list">
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensOwnConnection</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensReadOnly</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensNotPooled</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensBusyTimeout</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensQueryOnly</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensValueLimit</li>
+                    <li class="ms-conn-observed-row">@SqliteWords.OpensWithinTimeout(Seconds)</li>
+                </ul>
+            </Collapsible>
         </section>
 
         @if (facts is not null)
@@ -207,16 +187,19 @@
             </section>
         }
 
-        <section class="ms-section ms-conn-section" id="conn-per-connection" aria-labelledby="conn-per-connection-title">
-            <h2 class="ms-section-title" id="conn-per-connection-title">Settings of each connection</h2>
-            <p class="ms-muted">@SqliteWords.PerConnectionSettings</p>
+        <section class="ms-section ms-conn-section" id="conn-per-connection" aria-label="Settings of each connection">
+            <Collapsible Title="Settings of each connection" RememberKey="sqlite/connection/per-connection">
+                <p>@SqliteWords.PerConnectionSettings</p>
+            </Collapsible>
         </section>
 
         @if (facts is not null)
         {
             <section class="ms-section ms-conn-section" id="conn-library" aria-labelledby="conn-library-title">
-                <h2 class="ms-section-title" id="conn-library-title">The SQLite library</h2>
-                <p class="ms-muted">@SqliteWords.CompileOptionsNote</p>
+                <h2 class="ms-section-title" id="conn-library-title">
+                    The SQLite library
+                    <InfoHint Label="About the SQLite library">@SqliteWords.CompileOptionsNote</InfoHint>
+                </h2>
                 <dl class="ms-kv ms-sqlite-library">
                     <div class="ms-kv-row">
                         <dt class="ms-kv-key">sqlite_version()</dt>
@@ -270,6 +253,30 @@
     private bool disposed;
     private SqliteConnectionRead? read;
     private string? error;
+
+    /// <summary>The page's facts, drawn in the header's identity line once there is a read to describe.</summary>
+    private RenderFragment? IdentityLine => started && !(busy && read is null) && error is not { Length: > 0 } && State.ActiveScope is not null && read is { Refusal: null or { Length: 0 } } shown
+        ? Facts(shown)
+        : null;
+
+    private RenderFragment Facts(SqliteConnectionRead shown) => __builder =>
+    {
+        SqliteConnectionDescription? description = shown.Description;
+        SqliteConnectionFacts? facts = shown.Facts;
+
+        <FactLine Label="Connection at a glance">
+            <Fact LabelFirst="true" Label="Database" Value="@DatabaseLine(description, shown.Name)" Href="@Anchor("conn-string")" />
+            @if (facts is not null)
+            {
+                <Fact LabelFirst="true" Label="SQLite" Value="@facts.SqliteVersion" Href="@Anchor("conn-library")" />
+                <Fact LabelFirst="true" Label="Journal" Value="@JournalWord(facts)" Href="@Anchor("conn-file")" />
+            }
+            @if (description is not null)
+            {
+                <Fact LabelFirst="true" Label="Opened as" Value="@description.Mode" Href="@Anchor("conn-string")" />
+            }
+        </FactLine>
+    };
 
     private string Seconds => SqliteReadConnection.Seconds(Settings.QueryTimeout);
 

@@ -7,30 +7,28 @@
 @inject StudioState State
 
 @*
-    The Connection page's strip of facts (NP3): one line an admin reads first - the server and database, the role, whether the
+    The Connection page's identity line (NP3, D55): one line an admin reads first - the server and database, the role, whether the
     connection is encrypted and whether the server's certificate is checked, the pool, the Npgsql loaded, and the platform or
-    pooler in front. Each fact is a link to the row or section below that explains it. It wraps on a phone: the strip is a
-    list, never a table.
+    pooler in front. Each fact is a link to the row or section below that explains it. It wraps on a phone: the line is a list,
+    never a table.
 
-    The tone of a fact is a border colour and nothing else - the fact's words carry the meaning ("encrypted, not verified"),
-    so nothing here is told by colour alone.
+    A fact's tone is not drawn: its words carry the meaning ("encrypted, not verified"), and what the page judges is a row of
+    "Worth a look" with its severity in a word.
 *@
 
 @if (Model is ConnectionPageView view)
 {
-    <section class="ms-conn-strip" aria-label="Connection at a glance">
-        <dl class="ms-conn-facts">
-            @foreach (ConnectionFact fact in view.Header)
-            {
-                <div class="@("ms-conn-fact ms-conn-fact-" + fact.Tone)" @key="fact.Label">
-                    <dt>@fact.Label</dt>
-                    <dd>
-                        <a href="@ConnectionLinks.To(Descriptor, State.ActiveScope, fact.Anchor)" title="@(fact.Label == view.Tls.Label ? view.Tls.Detail : "Show the detail below")">@fact.Value</a>
-                    </dd>
-                </div>
-            }
-        </dl>
-    </section>
+    <FactLine Label="Connection at a glance">
+        @foreach (ConnectionFact fact in view.Header)
+        {
+            <Fact @key="fact.Label"
+                  LabelFirst="true"
+                  Label="@fact.Label"
+                  Value="@fact.Value"
+                  Href="@ConnectionLinks.To(Descriptor, State.ActiveScope, fact.Anchor)"
+                  Title="@(fact.Label == view.Tls.Label ? view.Tls.Detail : "Show the detail below")" />
+        }
+    </FactLine>
 }
 
 @code {
