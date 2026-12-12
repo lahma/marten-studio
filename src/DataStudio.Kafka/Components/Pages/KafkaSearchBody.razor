@@ -233,7 +233,8 @@
                                 CanExport="@(shownRun is { } exportable && CanExport(exportable.Input.Cluster))"
                                 ShowRate="true"
                                 Allowance="@allowance"
-                                PendingNote="@(HasPendingChange ? KafkaSearchText.PendingChange : null)"
+                                PendingNote="@KafkaSearchText.PendingChange"
+                                PendingShown="@HasPendingChange"
                                 Estimate="@(planned is { Plan.IsValid: true } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
             </Status>
             <Tools>

@@ -174,39 +174,70 @@ internal static class KafkaTailText
     {
         ArgumentNullException.ThrowIfNull(session);
 
+        return Compose(
+            session.Gaps,
+            session.TopicRefusals,
+            session.Jumps,
+            session.JumpedOffsets,
+            session.UndecidableByReason,
+            session.NoTimestamp,
+            session.Notes.Select(session.NoteKind),
+            session.Notes);
+    }
+
+    /// <summary>The sentences of a tail's caveats over what a session holds, so that the kind of each is testable without a session.</summary>
+    /// <param name="gaps">Records lost to retention.</param>
+    /// <param name="topicRefusals">The topics a segment could not read.</param>
+    /// <param name="jumps">How many times the visitor jumped to now.</param>
+    /// <param name="jumpedOffsets">The offsets those jumps skipped.</param>
+    /// <param name="undecidable">Records the tail could not decide, by reason.</param>
+    /// <param name="noTimestamp">Records with no timestamp.</param>
+    /// <param name="noteKinds">What each of <paramref name="notes" /> says, in the same order.</param>
+    /// <param name="notes">The plan's and the segments' window notes.</param>
+    internal static KafkaCaveatList Compose(
+        IEnumerable<KafkaScanGap> gaps,
+        IEnumerable<string> topicRefusals,
+        int jumps,
+        long jumpedOffsets,
+        IReadOnlyDictionary<KafkaUnknownReason, long> undecidable,
+        long noTimestamp,
+        IEnumerable<KafkaCaveatKind> noteKinds,
+        IEnumerable<string> notes)
+    {
         CultureInfo c = CultureInfo.InvariantCulture;
         KafkaCaveatBuilder caveats = new();
 
         // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): what retention removed, what was refused and what
         // jumping to now skipped. Then the per-record counts, then the plan's own notes.
-        foreach (KafkaScanGap gap in session.Gaps)
+        foreach (KafkaScanGap gap in gaps)
         {
             caveats.Add(KafkaCaveatKind.RetentionGap, GapSentence(gap));
         }
 
-        foreach (string refusal in session.TopicRefusals)
+        foreach (string refusal in topicRefusals)
         {
             caveats.Add(KafkaCaveatKind.TopicRefusal, refusal);
         }
 
-        if (session.Jumps > 0)
+        if (jumps > 0)
         {
-            caveats.Add(KafkaCaveatKind.SkippedByJump, string.Create(c, $"{KafkaDisplay.Count(session.JumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(session.JumpedOffsets, "was", "were")} skipped by jumping to now."));
+            caveats.Add(KafkaCaveatKind.SkippedByJump, string.Create(c, $"{KafkaDisplay.Count(jumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(jumpedOffsets, "was", "were")} skipped by jumping to now."));
         }
 
-        foreach (KeyValuePair<KafkaUnknownReason, long> pair in session.UndecidableByReason.Where(static x => x.Value > 0))
+        foreach (KeyValuePair<KafkaUnknownReason, long> pair in undecidable.Where(static x => x.Value > 0))
         {
             caveats.Add(KafkaCaveatKind.Undecidable, KafkaEngineText.UndecidableRecords(pair.Value, pair.Key));
         }
 
-        if (session.NoTimestamp > 0)
+        if (noTimestamp > 0)
         {
-            caveats.Add(KafkaCaveatKind.NoTimestamp, string.Create(c, $"{KafkaDisplay.Count(session.NoTimestamp, "record")} had no timestamp; a tail judges {KafkaDisplay.Agree(session.NoTimestamp, "it", "them")} all the same."));
+            // A tail has no window to judge a record against: it judges these all the same, so nothing was left out and the sentence is a note.
+            caveats.Add(KafkaCaveatKind.NoTimestampJudged, string.Create(c, $"{KafkaDisplay.Count(noTimestamp, "record")} had no timestamp; a tail judges {KafkaDisplay.Agree(noTimestamp, "it", "them")} all the same."));
         }
 
-        foreach (string note in session.Notes)
+        foreach ((KafkaCaveatKind kind, string note) in noteKinds.Zip(notes))
         {
-            caveats.Add(session.NoteKind(note), note);
+            caveats.Add(kind, note);
         }
 
         return caveats.Build();

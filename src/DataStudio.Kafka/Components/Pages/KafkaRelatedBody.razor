@@ -186,7 +186,8 @@
                                     ContinuedAfter="@continuedAfter"
                                     EarlierMatches="@earlierMatches"
                                     Allowance="@allowance"
-                                    PendingNote="@(HasPendingChange ? KafkaSearchText.PendingChange : null)"
+                                    PendingNote="@KafkaSearchText.PendingChange"
+                                    PendingShown="@HasPendingChange"
                                     Estimate="@(planned is { } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
                 </Status>
                 <Result>

@@ -1,12 +1,13 @@
 @* What a result does not cover, always visible directly above the rows (D38): a negative is said only of what was read. One compact strip, a label and one line a
-   caveat, in the result zone of a workbench. A scrollable region, so it takes the keyboard's focus. The page decides the sentences; Related records' "Not found"
+   caveat, in the result zone of a workbench. The list is the scroller (three lines tall), so the list is what takes the keyboard's focus and what is named by the heading: a
+   scroller that is not a tab stop cannot be scrolled by keyboard in Safari. The page decides the sentences; Related records' "Not found"
    lines are the plan-notes strip's (KafkaPlanNotes), not this one's. *@
 
 @if (Caveats.Count > 0)
 {
-    <section class="@StripClass()" aria-label="@Heading()" tabindex="0">
-        <h2 class="ms-section-title">@Heading()</h2>
-        <ul>
+    <section class="@StripClass()">
+        <h2 class="ms-section-title" id="@headingId">@Heading()</h2>
+        <ul tabindex="0" aria-labelledby="@headingId">
             @foreach (string caveat in Caveats)
             {
                 <li>@caveat</li>
@@ -18,6 +19,10 @@
 @code {
     /// <summary>The most sentences a strip says without saying how many there are: it is three lines tall and scrolls inside, so a longer list says its length.</summary>
     internal const int CountedAbove = 3;
+
+    private static int next;
+
+    private readonly string headingId = "kafka-caveats-heading-" + Interlocked.Increment(ref next).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private string StripClass() => Warnings is 0 ? "ms-k-caveats ms-k-caveats-quiet" : "ms-k-caveats";
 

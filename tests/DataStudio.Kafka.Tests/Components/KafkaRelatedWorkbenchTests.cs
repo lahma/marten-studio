@@ -93,7 +93,7 @@ public class KafkaRelatedWorkbenchTests
         input.QuerySelector(".ms-k-plan-notes").Should().BeNull("no plan, no missing topic: nothing to say");
 
         Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal("Search related records");
-        Zone(page, "status").TextContent.Trim().Should().StartWith("Hourly allowance left");
+        Zone(page, "status").TextContent.Replace(KafkaSearchText.PendingChange, string.Empty).Trim().Should().StartWith("Hourly allowance left", "the idle note's hidden place says nothing a visitor reads");
         Zone(page, "tools").Children.Should().BeEmpty("the page has neither a sort nor an export");
 
         IElement result = Zone(page, "result");
@@ -733,7 +733,10 @@ public class KafkaRelatedWorkbenchTests
         page.WaitForAssertion(() => Pending(page).Should().NotBeNull("the output of a run that failed is the earlier search's too, although it has no result"));
     }
 
-    private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending");
+    private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending[role=note]");
+
+    /// <summary>The note's reserved place while the form is what the result was read with: drawn, hidden and not exposed to assistive technology.</summary>
+    private static IElement? NotePlace(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending.ms-k-pending-idle");
 
     [Fact]
     public async Task A_result_whose_topics_or_window_were_changed_says_it_is_of_the_earlier_search_first_in_the_result_and_not_before_a_first_run()
@@ -752,6 +755,10 @@ public class KafkaRelatedWorkbenchTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Pending(page).Should().BeNull("the form is what the run was read with");
+        IElement place = NotePlace(page)!;
+        place.GetAttribute("aria-hidden").Should().Be("true", "the reserved place is not exposed to assistive technology");
+        place.HasAttribute("role").Should().BeFalse();
+        place.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it holds its place right after the status element");
 
         await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
         page.WaitForAssertion(() => Pending(page).Should().NotBeNull());

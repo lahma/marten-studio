@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
+using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
@@ -174,6 +175,73 @@ public class KafkaMatchRowsTests
             record.QuerySelector("tr.ms-k-match-fields > td")!.GetAttribute("colspan").Should().Be("7");
             record.QuerySelectorAll("input[type=checkbox]").Should().BeEmpty();
             record.QuerySelector(".ms-k-chip")!.GetAttribute("title").Should().Be("c-9");
+        }
+        finally
+        {
+            await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Stop").ClickAsync(new MouseEventArgs());
+            await start.Bounded();
+        }
+    }
+
+    [Fact]
+    public async Task A_row_is_drawn_again_only_when_what_it_shows_changed()
+    {
+        await using KafkaSearchRig rig = new();
+        IRenderedComponent<KafkaSearchPage> page = await SearchedAsync(rig);
+        IReadOnlyList<IRenderedComponent<KafkaMatchRows>> rows = page.FindComponents<KafkaMatchRows>();
+        rows.Should().HaveCount(3);
+
+        int[] before = [.. rows.Select(static x => x.RenderCount)];
+
+        // Details of the first record: only that row's state changed (the page itself is drawn, with new callbacks and a new Details fragment for every row).
+        await page.FindAll("table.ms-k-matches tbody.ms-k-match")[0].QuerySelector("button[aria-expanded]")!.ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll("tr.ms-k-match-detail").Should().HaveCount(1));
+        int[] afterDetails = [.. page.FindComponents<KafkaMatchRows>().Select(static x => x.RenderCount)];
+
+        afterDetails[0].Should().BeGreaterThan(before[0], "the row that opened is drawn again");
+        afterDetails[1..].Should().Equal(before[1..], "the others show what they showed");
+
+        // One record checked for Compare: its row changes; the others do not (two are not yet chosen, so no box is disabled).
+        await page.FindAll("table.ms-k-matches tbody.ms-k-match")[1].QuerySelector("input[type=checkbox]")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        int[] afterCompare = [.. page.FindComponents<KafkaMatchRows>().Select(static x => x.RenderCount)];
+
+        afterCompare[1].Should().BeGreaterThan(afterDetails[1]);
+        afterCompare[0].Should().Be(afterDetails[0]);
+        afterCompare[2].Should().Be(afterDetails[2]);
+    }
+
+    [Fact]
+    public async Task A_batch_that_adds_one_row_to_the_live_tail_draws_one_row()
+    {
+        await using KafkaSearchRig rig = new(studio: o => o.Capabilities.LiveTail = true, traceCircuit: true);
+        rig.Topic("orders");
+        rig.Produce("orders", 0, 0, "k0", "v0");
+
+        await rig.Studio.Context.ReadyAsync();
+        rig.Studio.Navigation.Simulate("kafka/tail?cluster=test&topics=orders", intercepted: false);
+        IRenderedComponent<KafkaTailPage> page = rig.Studio.Context.Render<KafkaTailPage>();
+        page.WaitForAssertion(() => page.FindAll("textarea.ms-k-predicate").Should().HaveCount(1), Wait);
+
+        Task start = page.FindAll("button").Single(static x => x.TextContent.Trim() == "Start").ClickAsync(new MouseEventArgs());
+
+        try
+        {
+            page.WaitForAssertion(() => page.Find(".ms-k-tail-chip-live").TextContent.Should().Be("1 live"), Wait);
+            rig.Produce("orders", 0, 10, "n1", "x", ("correlation-id", "c-1"));
+            rig.Produce("orders", 0, 11, "n2", "x", ("correlation-id", "c-2"));
+            page.WaitForAssertion(() => page.FindComponents<KafkaMatchRows>().Should().HaveCount(2), Wait);
+
+            int[] before = [.. page.FindComponents<KafkaMatchRows>().Select(static x => x.RenderCount)];
+
+            rig.Produce("orders", 0, 12, "n3", "x", ("correlation-id", "c-3"));
+            page.WaitForAssertion(() => page.FindComponents<KafkaMatchRows>().Should().HaveCount(3), Wait);
+
+            IReadOnlyList<IRenderedComponent<KafkaMatchRows>> after = page.FindComponents<KafkaMatchRows>();
+            after.Should().HaveCount(3);
+
+            // The ring is newest first: the new row is the first one, and the two older rows were not drawn again by the batch that brought it.
+            after[0].RenderCount.Should().Be(1, "the new row is drawn once");
+            after.Skip(1).Select(static x => x.RenderCount).Should().Equal(before, "a batch that adds one row draws one row");
         }
         finally
         {

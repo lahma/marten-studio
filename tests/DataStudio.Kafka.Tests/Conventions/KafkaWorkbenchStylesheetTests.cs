@@ -15,9 +15,6 @@ public partial class KafkaWorkbenchStylesheetTests
 
     private const string Header = "/* ===== " + Title + " ===== */";
 
-    /// <summary>The kit's own classes a rule of the section may name, each only under <c>.ms-k-workbench</c>.</summary>
-    private static readonly string[] KitZones = ["ms-workbench-actions"];
-
     private static string Css => File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
 
     /// <summary>The section's rules, comments removed, read out of the file by its header.</summary>
@@ -62,11 +59,8 @@ public partial class KafkaWorkbenchStylesheetTests
         string[] classes = [.. ClassName().Matches(string.Join(" ", Selectors())).Select(static m => m.Groups[1].Value).Distinct()];
 
         classes.Should().NotBeEmpty();
-        classes.Where(static x => !x.StartsWith("ms-k-", StringComparison.Ordinal) && !KitZones.Contains(x)).Should().BeEmpty("the module re-declares no host or kit class (D26, D34)");
+        classes.Where(static x => !x.StartsWith("ms-k-", StringComparison.Ordinal)).Should().BeEmpty("the module re-declares no host or kit class (D26, D34)");
 
-        // The one exception (UX3-KAFKA-ROWS 4/4): the kit's actions zone has no class of the module's own to take, and its flex: none cut a paused tail's last button off at 390 px.
-        // It is restyled only under the Kafka workbench, so no other page's bar changes.
-        Selectors().Where(static x => KitZones.Any(z => x.Contains("." + z, StringComparison.Ordinal))).Should().OnlyContain(static x => x.StartsWith(".ms-k-workbench ", StringComparison.Ordinal));
         Regex.IsMatch(Section(), "#[0-9a-fA-F]{3,8}\\b", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeFalse("colours come from the tokens (hard rule 3)");
     }
 
@@ -220,29 +214,26 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
-    public void The_pending_note_is_a_quiet_chip_of_the_bar_in_the_attention_tone_and_takes_no_room_below_it()
+    public void The_pending_note_is_a_quiet_info_chip_of_the_bar_whose_place_is_reserved_when_it_is_idle()
     {
         string note = Declarations(".ms-k-workbench .ms-k-pending");
 
         note.Should().Contain("flex: none").And.Contain("margin: 0", "it adds no gap under itself: it is in the bar, not above the rows");
-        note.Should().Contain("border-color: var(--ms-color-warning)").And.Contain("background: var(--ms-color-warning-bg)");
-        note.Should().NotContain("margin: 0 0", "the old line's gap under it is gone with the line");
+        note.Should().Contain("border-color: var(--ms-color-info)").And.Contain("background: var(--ms-color-info-bg)").And.Contain("color: var(--ms-color-info)");
+        note.Should().NotContain("warning", "the warning colours are for something that was not read");
+        Declarations(".ms-k-workbench .ms-k-pending-idle").Should().Contain("visibility: hidden", "an idle note keeps its room and shows nothing");
+        Selectors().Should().NotContain(static x => x.Contains("~ .ms-k-allowance", StringComparison.Ordinal), "the allowance line beside the note is not cut: the note's place is already there");
+        Declarations(".ms-k-workbench .ms-k-allowance").Should().NotContain("nowrap");
     }
 
     [Fact]
-    public void While_the_pending_note_stands_the_allowance_after_it_gives_way_in_one_line_so_the_bar_keeps_its_height()
+    public void The_kits_actions_zone_gives_way_at_a_narrow_width_so_no_button_of_the_bar_is_cut_off_and_the_section_restyles_no_kit_class()
     {
-        string rules = Declarations(".ms-k-workbench .ms-k-pending ~ .ms-k-allowance");
+        string css = Css;
+        string kit = css[css.IndexOf("/* ===== UX3-KIT:", StringComparison.Ordinal)..css.IndexOf("/* ===== UX3-QUERY:", StringComparison.Ordinal)];
+        string rule = Block().Matches(Comment().Replace(kit, string.Empty)).Single(static m => m.Groups[1].Value.Trim() == ".ms-workbench-actions").Groups[2].Value;
 
-        rules.Should().Contain("flex: 1 1 6rem").And.Contain("min-width: 0").And.Contain("text-overflow: ellipsis").And.Contain("white-space: nowrap");
-        Declarations(".ms-k-workbench .ms-k-allowance").Should().NotContain("nowrap", "the allowance wraps as it did wherever the note is not there");
-    }
-
-    [Fact]
-    public void The_bars_actions_may_shrink_and_wrap_on_a_narrow_screen_so_no_button_is_cut_off()
-    {
-        Declarations(".ms-k-workbench .ms-workbench-actions").Should().Contain("flex: 0 1 auto").And.Contain("min-width: 0").And.NotContain("flex: none");
-        Declarations(".ms-k-workbench .ms-workbench-actions > .ms-k-search-actions").Should().Contain("max-width: 100%");
-        Declarations(".ms-k-workbench .ms-k-search-actions").Should().Contain("flex-wrap: wrap", "the buttons of the zone wrap");
+        rule.Should().Contain("flex: 0 1 auto").And.Contain("min-width: 0").And.Contain("flex-wrap: wrap").And.NotContain("flex: none");
+        Selectors().Should().NotContain(static x => x.Contains("ms-workbench-actions", StringComparison.Ordinal), "the Kafka section holds only ms-k- classes: the kit's own rule is the one that gives way");
     }
 }

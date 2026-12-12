@@ -27,14 +27,20 @@ internal enum KafkaCaveatKind
     /// <summary>Records the predicate could not judge.</summary>
     Undecidable,
 
-    /// <summary>Records with no timestamp.</summary>
+    /// <summary>Records with no timestamp that a window could not judge, and so left out.</summary>
     NoTimestamp,
+
+    /// <summary>Records with no timestamp that a tail judged all the same (it has no window): a note, nothing was left out.</summary>
+    NoTimestampJudged,
 
     /// <summary>A partition stopped at the last stable offset.</summary>
     StoppedAtLastStableOffset,
 
     /// <summary>Offsets a tail skipped by jumping to now.</summary>
     SkippedByJump,
+
+    /// <summary>A partition a resumed tail reads from its end (added after the tail started, or recreated or truncated): what was written to it while the tail was paused is never read.</summary>
+    TailReadsFromEnd,
 
     /// <summary>Records read past the window's edges and left out by their own timestamp.</summary>
     OutsideWindow,
@@ -61,12 +67,14 @@ internal static class KafkaCaveatTone
         KafkaCaveatKind.NoTimestamp,
         KafkaCaveatKind.StoppedAtLastStableOffset,
         KafkaCaveatKind.SkippedByJump,
+        KafkaCaveatKind.TailReadsFromEnd,
     ];
 
     /// <summary>The kinds that are notes: a strip that holds only these is drawn in the neutral tone.</summary>
     public static readonly IReadOnlyList<KafkaCaveatKind> Neutral =
     [
         KafkaCaveatKind.OutsideWindow,
+        KafkaCaveatKind.NoTimestampJudged,
         KafkaCaveatKind.GroupRefusal,
         KafkaCaveatKind.GeneralNote,
     ];
@@ -79,8 +87,8 @@ internal static class KafkaCaveatTone
         [typeof(WindowNote.IncludesUncommitted)] = KafkaCaveatKind.GeneralNote,
         [typeof(WindowNote.CreateTimeMargin)] = KafkaCaveatKind.GeneralNote,
         [typeof(WindowNote.PartitionsFixed)] = KafkaCaveatKind.GeneralNote,
-        [typeof(WindowNote.PartitionAddedToTail)] = KafkaCaveatKind.GeneralNote,
-        [typeof(WindowNote.TailPositionPastEnd)] = KafkaCaveatKind.GeneralNote,
+        [typeof(WindowNote.PartitionAddedToTail)] = KafkaCaveatKind.TailReadsFromEnd,
+        [typeof(WindowNote.TailPositionPastEnd)] = KafkaCaveatKind.TailReadsFromEnd,
         [typeof(WindowNote.CompactedTopic)] = KafkaCaveatKind.GeneralNote,
         [typeof(WindowNote.TieredStorage)] = KafkaCaveatKind.GeneralNote,
         [typeof(WindowNote.ConfigNotReadable)] = KafkaCaveatKind.GeneralNote,
