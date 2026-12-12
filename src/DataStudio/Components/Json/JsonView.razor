@@ -312,6 +312,15 @@
     [Parameter]
     public int MaxBytesForRaw { get; set; } = JsonModelOptions.Default.MaxBytesForRaw;
 
+    /// <summary>
+    /// Leaves members out of the preview a collapsed <em>root</em> shows, and out of its budget: it is given a member's name (<see langword="null"/>
+    /// for an array element is the empty string) and its displayed text (a scalar's text; empty for an object or an array, which are never left out), and answers
+    /// whether to leave it out. The count beside the preview still counts every member, a nested container's preview and the open tree are as they were,
+    /// and it is read when a preview is built: a new predicate alone does not rebuild one. Unset, nothing is left out.
+    /// </summary>
+    [Parameter]
+    public Func<string, string, bool>? PeekOmit { get; set; }
+
     /// <summary>How many levels are expanded on first render.</summary>
     [Parameter]
     public int AutoExpandDepth { get; set; } = JsonModelOptions.Default.AutoExpandDepth;
@@ -644,7 +653,10 @@
 
         if (!_previews.TryGetValue(nodeId, out var preview))
         {
-            preview = JsonPreview.Build(_model, nodeId) ?? string.Empty;
+            var omit = nodeId == 0 && PeekOmit is { } leaveOut
+                ? (Func<JsonViewNode, bool>)(child => leaveOut(child.Key ?? string.Empty, child.IsContainer ? string.Empty : child.Display))
+                : null;
+            preview = JsonPreview.Build(_model, nodeId, out _, omit) ?? string.Empty;
             _previews[nodeId] = preview;
         }
 

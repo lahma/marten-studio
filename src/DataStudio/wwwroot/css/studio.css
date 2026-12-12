@@ -2669,7 +2669,7 @@ body {
     background-color: var(--ms-json-row-hover);
 }
 
-.ms-json-row-focused,
+.ms-json-tree:focus-within .ms-json-row-focused,
 .ms-json-row:focus-visible {
     background-color: var(--ms-json-row-focus);
     border-left-color: var(--ms-color-primary);
@@ -18906,4 +18906,16 @@ dialog.ms-modal::backdrop {
 .ms-query-linq-rows {
     table-layout: fixed;
     width: 100%;
+}
+
+/* ===== UX3-QUERY-ROWS: a collapsed row opens by a click, and it does not look selected (D55) ===== */
+
+/* The summary of a collapsed container (its preview and its count) opens it by a click, as the arrow does: it shows a pointer. */
+.ms-json-summary-click {
+    cursor: pointer;
+}
+
+/* The root's "$" stands a little apart from the brace after it: "$ { ... }". */
+.ms-json-root-gap {
+    margin-right: var(--ms-space-xs);
 }

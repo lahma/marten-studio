@@ -62,23 +62,33 @@ public class JsonPreviewTests
     }
 
     [Fact]
-    public void A_string_is_cut_at_32_characters_with_an_ellipsis()
+    public void A_string_is_cut_at_36_characters_with_an_ellipsis()
     {
-        var thirtyTwo = new string('x', 32);
+        var thirtySix = new string('x', 36);
 
-        Preview($$"""{"s":"{{thirtyTwo}}"}""").Should().Be($$"""{ s: "{{thirtyTwo}}" }""", "exactly at the limit is whole");
-        Preview($$"""{"s":"{{thirtyTwo}}y"}""").Should().Be($$"""{ s: "{{thirtyTwo}}…" }""");
+        Preview($$"""{"s":"{{thirtySix}}"}""").Should().Be($$"""{ s: "{{thirtySix}}" }""", "exactly at the limit is whole");
+        Preview($$"""{"s":"{{thirtySix}}y"}""").Should().Be($$"""{ s: "{{thirtySix}}…" }""");
+    }
+
+    [Fact]
+    public void A_guid_is_whole_in_a_preview_and_a_longer_string_is_not()
+    {
+        var guid = "3f2a9c1e-7b4d-4e8a-9c0d-1a2b3c4d5e6f";
+        guid.Length.Should().Be(36);
+
+        Preview($$"""{"Id":"{{guid}}"}""").Should().Be($$"""{ Id: "{{guid}}" }""");
+        Preview($$"""{"Id":"{{guid}}7"}""").Should().Be($$"""{ Id: "{{guid}}…" }""", "a 37-character string is cut");
     }
 
     [Fact]
     public void A_cut_never_splits_a_surrogate_pair()
     {
-        // 31 letters then a 2-char emoji: the cut at 32 falls inside the pair.
-        var text = new string('x', 31) + "\U0001F600" + "tail";
+        // 35 letters then a 2-char emoji: the cut at 36 falls inside the pair.
+        var text = new string('x', 35) + "\U0001F600" + "tail";
 
         var preview = Preview($$"""{"s":"{{text}}"}""")!;
 
-        preview.Should().Contain(new string('x', 31) + "…");
+        preview.Should().Contain(new string('x', 35) + "…");
         preview.Should().NotContain("\U0001F600");
     }
 
@@ -141,15 +151,51 @@ public class JsonPreviewTests
     }
 
     [Fact]
+    public void A_member_the_caller_leaves_out_is_not_printed_and_does_not_count_against_the_budget()
+    {
+        var model = JsonModelBuilder.Build("""{"Id":"42","Name":"Ada","Total":3}""");
+
+        PreviewText.Plain(JsonPreview.Build(model, 0, out var read, static n => n.Key == "Id")).Should().Be("{ Name: \"Ada\", Total: 3 }");
+        read.Should().Be(3);
+    }
+
+    [Fact]
+    public void A_left_out_member_in_the_middle_or_at_the_end_leaves_no_dangling_separator_or_ellipsis()
+    {
+        var model = JsonModelBuilder.Build("""{"a":1,"Id":"42","b":2}""");
+        PreviewText.Plain(JsonPreview.Build(model, 0, out _, static n => n.Key == "Id")).Should().Be("{ a: 1, b: 2 }");
+
+        var tail = string.Join(",", Enumerable.Range(0, 12).Select(i => $"\"member{i}\":\"value number {i} padded\"")) + ",\"Id\":\"42\"";
+        var preview = PreviewText.Plain(JsonPreview.Build(JsonModelBuilder.Build("{" + tail + "}"), 0, out _, static n => n.Key == "Id"))!;
+        preview.Should().NotContain("Id").And.NotContain("42");
+    }
+
+    [Fact]
+    public void A_left_out_member_that_ends_the_budget_exactly_does_not_add_an_ellipsis_for_nothing()
+    {
+        // The fourth member takes the text past 160 characters (the isolates count); only the left-out one remains, so the preview is whole.
+        var members = string.Join(",", Enumerable.Range(0, 4).Select(i => $"\"m{i}\":\"" + new string('x', 30) + "\""));
+        var preview = PreviewText.Plain(JsonPreview.Build(JsonModelBuilder.Build("{" + members + ",\"Id\":\"42\"}"), 0, out _, static n => n.Key == "Id"))!;
+
+        preview.Should().EndWith(" }").And.NotContain("…");
+    }
+
+    [Fact]
+    public void A_container_whose_every_member_is_left_out_is_drawn_as_a_collapsed_container_always_was()
+    {
+        PreviewText.Plain(JsonPreview.Build(JsonModelBuilder.Build("""{"Id":"42"}"""), 0, out _, static _ => true)).Should().Be("{…}");
+    }
+
+    [Fact]
     public void A_number_is_cut_like_a_string_so_a_huge_literal_cannot_break_the_bound()
     {
         var digits = new string('7', 5_000);
 
         var preview = Preview("{\"n\":" + digits + ",\"b\":1}")!;
 
-        preview.Should().Be("{ n: " + new string('7', 32) + "…, b: 1 }");
+        preview.Should().Be("{ n: " + new string('7', 36) + "…, b: 1 }");
         preview.Length.Should().BeLessThan(JsonPreview.Budget);
-        Preview("[" + digits + "]").Should().Be("[ " + new string('7', 32) + "… ]");
+        Preview("[" + digits + "]").Should().Be("[ " + new string('7', 36) + "… ]");
     }
 
     [Fact]

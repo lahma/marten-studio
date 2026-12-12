@@ -924,6 +924,15 @@
 
     window.martenStudio.json = window.martenStudio.json || {
         /*
+         * Whether the reader has text selected, so that the click which ended a drag over a collapsed row's preview selects and does not also open
+         * the row. A click that selects nothing is a click.
+         */
+        hasSelection: function () {
+            const selection = window.getSelection && window.getSelection();
+            return !!selection && !selection.isCollapsed;
+        },
+
+        /*
          * Opens the shared copy menu from the keyboard. A mouse press goes through the row button's
          * `popovertarget` and never reaches this.
          */
