@@ -4,20 +4,24 @@
     The severity is a dot and its word, so colour is never alone.
 *@
 
-<details class="ms-finding-row ms-finding-@Severity" id="@Id" open="@Open">
+<details class="ms-finding-row ms-finding-@Severity" id="@Id" open="@initiallyOpen">
     <summary>
         <span class="ms-finding-severity"><span class="ms-finding-dot" aria-hidden="true"></span>@SeverityLabel</span>
+        @(" ")
         @if (!string.IsNullOrEmpty(Code))
         {
             <code class="ms-finding-code">@Code</code>
+            @(" ")
         }
         @if (!string.IsNullOrEmpty(Subject))
         {
             <span class="ms-finding-subject">@Subject</span>
+            @(" ")
         }
         <span class="ms-finding-summary">@Summary</span>
         @if (Trailing is not null)
         {
+            @(" ")
             <span class="ms-finding-trailing">@Trailing</span>
         }
     </summary>
@@ -25,6 +29,8 @@
 </details>
 
 @code {
+    private bool initiallyOpen;
+
     private static readonly string[] Severities = ["critical", "warning", "info", "ok"];
 
     /// <summary>The row's DOM id, so a link can arrive at it.</summary>
@@ -51,11 +57,14 @@
     [Parameter, EditorRequired]
     public string Summary { get; set; } = string.Empty;
 
-    /// <summary>Whether the row starts open (a visitor who arrived by a link to it); the visitor's own toggle is the browser's.</summary>
+    /// <summary>
+    /// Whether the row starts open (a visitor who arrived by a link to it). It is read once, when the row is first drawn: a later change
+    /// of the value does not open or close the row, because the visitor's own toggle is the browser's.
+    /// </summary>
     [Parameter]
     public bool Open { get; set; }
 
-    /// <summary>Optional chips or counts at the end of the summary line.</summary>
+    /// <summary>Optional chips or counts at the end of the summary line. It stands inside the <c>summary</c>, which is itself a button: no link and no button belongs here.</summary>
     [Parameter]
     public RenderFragment? Trailing { get; set; }
 
@@ -63,8 +72,15 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    protected override void OnInitialized() => initiallyOpen = Open;
+
     protected override void OnParametersSet()
     {
+        if (string.IsNullOrWhiteSpace(SeverityLabel))
+        {
+            throw new ArgumentException("FindingRow: the SeverityLabel is empty, which would leave the severity to colour alone.", nameof(SeverityLabel));
+        }
+
         if (Array.IndexOf(Severities, Severity) < 0)
         {
             throw new ArgumentException("FindingRow: the severity \"" + Severity + "\" is not one of \"critical\", \"warning\", \"info\" and \"ok\".", nameof(Severity));

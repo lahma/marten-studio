@@ -39,12 +39,14 @@ public class SharedPartsTests
             .Add(x => x.ChildContent, Facts(("29", "streams", null, null, false), ("~71", "events", "An estimate", null, false))));
 
         IElement list = line.Find("ul.ms-fact-line");
+        list.GetAttribute("role").Should().Be("list", "Safari drops the list semantics of a ul with no markers");
         list.GetAttribute("aria-label").Should().Be("The store at a glance");
         IReadOnlyList<IElement> items = line.FindAll("ul.ms-fact-line > li.ms-fact");
         items.Should().HaveCount(2);
 
         items[0].FirstElementChild!.ClassList.Should().Contain("ms-fact-value");
         items[0].FirstElementChild!.TextContent.Should().Be("29");
+        items[0].TextContent.Should().Be("29 streams", "a space stands between the parts, so copied text is not \"29streams\"");
         items[0].LastElementChild!.ClassList.Should().Contain("ms-fact-label");
         items[0].LastElementChild!.TextContent.Should().Be("streams");
         items[0].HasAttribute("title").Should().BeFalse();
@@ -108,17 +110,17 @@ public class SharedPartsTests
             .Add(x => x.Label, "Needs attention")
             .Add(x => x.ChildContent, StatLinkTiles([("/a", "3", "projections behind", "warning"), ("/b", "1", "dead letters", "danger"), ("/c", "29", "streams", null)])));
 
-        tiles.Find("nav.ms-stat-links").GetAttribute("aria-label").Should().Be("Needs attention");
-        IReadOnlyList<IElement> links = tiles.FindAll("nav.ms-stat-links > a.ms-stat-link");
+        tiles.Find("nav.ms-stat-tiles").GetAttribute("aria-label").Should().Be("Needs attention");
+        IReadOnlyList<IElement> links = tiles.FindAll("nav.ms-stat-tiles > a.ms-stat-tile");
         links.Should().HaveCount(3);
 
         links[0].GetAttribute("href").Should().Be("/a");
-        links[0].ClassList.Should().Contain("ms-stat-link-warning");
-        links[0].QuerySelector(".ms-stat-link-value")!.TextContent.Should().Be("3");
-        links[0].QuerySelector(".ms-stat-link-label")!.TextContent.Should().Be("projections behind");
-        links[1].ClassList.Should().Contain("ms-stat-link-danger");
+        links[0].ClassList.Should().Contain("ms-stat-tile-warning");
+        links[0].QuerySelector(".ms-stat-tile-value")!.TextContent.Should().Be("3");
+        links[0].QuerySelector(".ms-stat-tile-label")!.TextContent.Should().Be("projections behind");
+        links[1].ClassList.Should().Contain("ms-stat-tile-danger");
 
-        links[2].ClassList.Should().BeEquivalentTo(["ms-stat-link"], "a neutral tile carries no tone class");
+        links[2].ClassList.Should().BeEquivalentTo(["ms-stat-tile"], "a neutral tile carries no tone class");
     }
 
     [Fact]
@@ -202,6 +204,76 @@ public class SharedPartsTests
     }
 
     [Fact]
+    public void Open_is_the_initial_state_only_so_a_later_Open_false_keeps_the_row_open()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "warning")
+            .Add(x => x.SeverityLabel, "Warning")
+            .Add(x => x.Summary, "x")
+            .Add(x => x.Open, true));
+        row.Find("details").HasAttribute("open").Should().BeTrue();
+
+        row.Render(parameters => parameters
+            .Add(x => x.Severity, "warning")
+            .Add(x => x.SeverityLabel, "Warning")
+            .Add(x => x.Summary, "changed")
+            .Add(x => x.Open, false));
+
+        row.Find(".ms-finding-summary").TextContent.Should().Be("changed", "the row did render again");
+        row.Find("details").HasAttribute("open").Should().BeTrue("a page that clears what revealed the row must not close it under the visitor");
+    }
+
+    [Fact]
+    public void A_closed_row_stays_closed_when_Open_becomes_true_later()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, "OK")
+            .Add(x => x.Summary, "x"));
+
+        row.Render(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, "OK")
+            .Add(x => x.Summary, "x")
+            .Add(x => x.Open, true));
+
+        row.Find("details").HasAttribute("open").Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_parts_of_a_summary_are_separated_by_spaces_so_copied_text_reads_in_words()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<FindingRow> row = context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "warning")
+            .Add(x => x.SeverityLabel, "Warning")
+            .Add(x => x.Code, "T24")
+            .Add(x => x.Subject, "public.t")
+            .Add(x => x.Summary, "Off")
+            .Add(x => x.Trailing, Text("<span>2</span>")));
+
+        System.Text.RegularExpressions.Regex.Replace(row.Find("summary").TextContent, @"\s+", " ").Trim().Should().Be("Warning T24 public.t Off 2");
+    }
+
+    [Fact]
+    public void An_empty_SeverityLabel_throws_because_colour_would_be_the_only_severity()
+    {
+        using BunitContext context = new();
+
+        Action render = () => context.Render<FindingRow>(parameters => parameters
+            .Add(x => x.Severity, "ok")
+            .Add(x => x.SeverityLabel, " ")
+            .Add(x => x.Summary, "x"));
+
+        render.Should().Throw<ArgumentException>().WithMessage("*SeverityLabel*");
+    }
+
+    [Fact]
     public void An_unknown_severity_throws()
     {
         using BunitContext context = new();
@@ -246,6 +318,25 @@ public class SharedPartsTests
             .Add(x => x.Title, "Daemon"));
 
         panel.FindAll(".ms-collapsible-summary").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_collapsible_whose_key_changes_in_place_is_a_new_element_so_the_new_keys_stored_state_applies()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Collapsible> panel = context.Render<Collapsible>(parameters => parameters
+            .Add(x => x.RememberKey, "projections.daemon.a")
+            .Add(x => x.Title, "Daemon"));
+        IElement before = panel.Find("details");
+
+        panel.Render(parameters => parameters
+            .Add(x => x.RememberKey, "projections.daemon.b")
+            .Add(x => x.Title, "Daemon"));
+
+        IElement after = panel.Find("details");
+        after.GetAttribute("data-ms-remember").Should().Be("projections.daemon.b");
+        after.Should().NotBeSameAs(before, "@key replaces the element, and the script's observer restores the new key's state on it");
     }
 
     [Theory]

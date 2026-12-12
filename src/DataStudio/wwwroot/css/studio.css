@@ -19082,21 +19082,25 @@ dialog.ms-modal::backdrop {
 
 /* ===== UX3-PARTS: the four shared parts of phases 2 and 3 (D55) ===== */
 
-/* FactLine and Fact: numbers that link nowhere, on one line that wraps between facts and never inside one. A middle dot between facts is drawn here
-   and read by nobody: the alternative text of `content` is empty. */
+/* FactLine and Fact: numbers that link nowhere, on one line that wraps between facts and never inside one. The dot between facts is drawn before
+   every fact, out of the flow and centred in the line's column gap, so a fact at the start of a row has its dot outside the line's padding box,
+   where `overflow: hidden` clips it: a wrapped row never starts with a bullet. The padding and the negative margin leave room for a focus ring. The
+   dot's alternative text is empty, so nobody hears it, and the gap alone keeps the facts apart in a browser without that syntax. */
 .ms-fact-line {
     display: flex;
     flex-flow: row wrap;
     align-items: baseline;
-    gap: var(--ms-space-xs) 0;
-    margin: 0;
-    padding: 0;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    margin: -4px;
+    padding: 4px;
+    overflow: hidden;
     list-style: none;
     font-size: var(--ms-font-size-sm);
     color: var(--ms-color-text-secondary);
 }
 
 .ms-fact {
+    position: relative;
     display: inline-flex;
     align-items: baseline;
     gap: var(--ms-space-xs);
@@ -19104,9 +19108,11 @@ dialog.ms-modal::backdrop {
     max-width: 100%;
 }
 
-.ms-fact + .ms-fact::before {
+.ms-fact::before {
     content: "·" / "";
-    margin: 0 var(--ms-space-sm);
+    position: absolute;
+    left: calc(var(--ms-space-md) / -2);
+    transform: translateX(-50%);
     color: var(--ms-color-text-muted);
 }
 
@@ -19118,8 +19124,14 @@ dialog.ms-modal::backdrop {
     text-decoration: none;
 }
 
-.ms-fact-link:hover .ms-fact-label {
+/* A linked fact is a link: its label is underlined at rest. */
+.ms-fact-link .ms-fact-label {
     text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.ms-fact-link:hover .ms-fact-label {
+    color: var(--ms-color-text);
 }
 
 .ms-fact-link:focus-visible {
@@ -19134,14 +19146,16 @@ dialog.ms-modal::backdrop {
     color: var(--ms-color-text);
 }
 
-/* StatLinks and StatLink: tiles that are links. Only the tone colours a tile: an accent on its left edge and the value. */
-.ms-stat-links {
+/* StatLinks and StatLink: tiles that are links. Only the tone colours a tile, and only its left edge: the value is the text colour in every tone (a warning
+   yellow is not legible as text), the label says what the tone means, and a hover changes the border, never the background, so the label never sits on a
+   hover surface. */
+.ms-stat-tiles {
     display: flex;
     flex-flow: row wrap;
     gap: var(--ms-space-sm);
 }
 
-.ms-stat-link {
+.ms-stat-tile {
     display: flex;
     flex-direction: column;
     gap: var(--ms-space-xs);
@@ -19155,44 +19169,39 @@ dialog.ms-modal::backdrop {
     text-decoration: none;
 }
 
-.ms-stat-link:hover {
-    background-color: var(--ms-color-surface-hover);
+.ms-stat-tile:hover {
+    border-top-color: var(--ms-color-text-secondary);
+    border-right-color: var(--ms-color-text-secondary);
+    border-bottom-color: var(--ms-color-text-secondary);
 }
 
-.ms-stat-link:focus-visible {
+.ms-stat-tile:focus-visible {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 2px;
 }
 
-.ms-stat-link-value {
+.ms-stat-tile-value {
     font-family: var(--ms-font-mono);
     font-size: var(--ms-font-size-2xl);
     font-weight: var(--ms-font-weight-bold);
     line-height: 1.2;
 }
 
-.ms-stat-link-label {
+.ms-stat-tile-label {
     font-size: var(--ms-font-size-sm);
     color: var(--ms-color-text-secondary);
 }
 
-.ms-stat-link-warning {
+.ms-stat-tile-warning {
     border-left-color: var(--ms-color-warning);
 }
 
-.ms-stat-link-warning .ms-stat-link-value {
-    color: var(--ms-color-warning);
-}
-
-.ms-stat-link-danger {
+.ms-stat-tile-danger {
     border-left-color: var(--ms-color-danger);
 }
 
-.ms-stat-link-danger .ms-stat-link-value {
-    color: var(--ms-color-danger);
-}
-
-/* FindingRow: a finding or a setting as one row that opens in place. The summary line wraps; nothing in it is cut with an ellipsis. */
+/* FindingRow: a finding or a setting as one row that opens in place. The summary line wraps; nothing in it is cut with an ellipsis. A flex summary has
+   no native marker in Chromium or Firefox, so the open and closed marker is drawn as the connection page's disclosure draws it. */
 .ms-finding-row {
     border: 1px solid var(--ms-color-border);
     border-left: 4px solid var(--ms-color-border-strong);
@@ -19207,6 +19216,20 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-xs) var(--ms-space-md);
     padding: var(--ms-space-sm) var(--ms-space-md);
     cursor: pointer;
+    list-style: none;
+}
+
+.ms-finding-row > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ms-finding-row > summary::before {
+    content: "▸" / "";
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-finding-row[open] > summary::before {
+    content: "▾" / "";
 }
 
 .ms-finding-row > summary:focus-visible {
@@ -19290,7 +19313,7 @@ dialog.ms-modal::backdrop {
     background-color: var(--ms-color-success);
 }
 
-/* Collapsible: an optional panel that remembers whether it is open (studio.js, martenStudio.remember). */
+/* Collapsible: an optional panel that remembers whether it is open (studio.js, martenStudio.remember), with the same drawn marker. */
 .ms-collapsible {
     border: 1px solid var(--ms-color-border);
     border-radius: var(--ms-radius-md);
@@ -19304,6 +19327,20 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-xs) var(--ms-space-md);
     padding: var(--ms-space-sm) var(--ms-space-md);
     cursor: pointer;
+    list-style: none;
+}
+
+.ms-collapsible > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ms-collapsible > summary::before {
+    content: "▸" / "";
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-collapsible[open] > summary::before {
+    content: "▾" / "";
 }
 
 .ms-collapsible > summary:focus-visible {
