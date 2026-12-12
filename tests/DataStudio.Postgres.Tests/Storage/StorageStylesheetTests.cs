@@ -5,8 +5,7 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Postgres.Tests.Storage;
 
 /// <summary>
-/// W5-CAP's stylesheet section: every rule its own (<c>ms-storage-</c>), tokens only, notes in the secondary text colour, and
-/// one column of tiles on a phone - read through one path the orchestrator points at <c>studio.css</c> when it folds the part
+/// W5-CAP's stylesheet section: every rule its own (<c>ms-storage-</c>), tokens only, notes in the secondary text colour - read through one path the orchestrator points at <c>studio.css</c> when it folds the part
 /// in (W5-index §4, D26).
 /// </summary>
 public partial class StorageStylesheetTests
@@ -68,16 +67,6 @@ public partial class StorageStylesheetTests
 
         bar.Should().BePositive();
         section[bar..section.IndexOf('}', bar)].Should().Contain("var(--ms-storage-share, 0%)");
-    }
-
-    [Fact]
-    public void On_a_phone_the_tiles_are_one_column()
-    {
-        string section = Section();
-        int phone = section.IndexOf("@media (max-width: 640px)", StringComparison.Ordinal);
-
-        phone.Should().BePositive();
-        section[phone..].Should().Contain(".ms-storage-tiles {").And.Contain("grid-template-columns: minmax(0, 1fr);");
     }
 
     [GeneratedRegex("#[0-9a-fA-F]{3,8}\\b")]

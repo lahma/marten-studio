@@ -44,38 +44,58 @@
 <PageTitle>Storage</PageTitle>
 
 <div class="ms-page ms-storage">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Storage</h1>
-        <div class="ms-storage-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-            <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(since?.Ended is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
-        </div>
-    </div>
-
-    <p class="ms-storage-lead">
-        How big this database is, how fast it grows and which tables hold the space - read from the catalog's own estimates,
-        which lock nothing, when this page opens and once per <code>HealthInterval</code> while it stays open.
-    </p>
+    @* The lead and the note on the sizes are the page's About (D55): closed until asked for, word for word. *@
+    <PageHeader Title="Storage" AboutKey="postgres/storage">
+        <Actions>
+            <div class="ms-storage-actions ms-pgmon-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+                <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(since?.Ended is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-storage-lead">
+                How big this database is, how fast it grows and which tables hold the space - read from the catalog's own estimates,
+                which lock nothing, when this page opens and once per <code>HealthInterval</code> while it stays open.
+            </p>
+            <p class="ms-storage-estimates">
+                Sizes are the catalog's page counts, as of each table's last <code>VACUUM</code> or <code>ANALYZE</code>, so they lag
+                the files - TOAST most of all. The exact size of one table is on its page in the database browser, which measures it
+                when you open it.
+                @if (view?.MaintenanceLink is { } maintenance)
+                {
+                    @* W5b-int: Maintenance (W5-V1) landed, so the page points at it, and only while the studio offers it. *@
+                    <span>
+                        What autovacuum makes of the same tables - their dead rows against its triggers, and their bloat, measured when
+                        you ask - is on <a href="@maintenance">Maintenance</a>.
+                    </span>
+                }
+            </p>
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && view is null))
     {
         @* A static render reads nothing: the read waits for the circuit, so a prerender is never a second read. *@
-        <LoadingSpinner />
+        <div data-ms-main>
+            <LoadingSpinner />
+        </div>
     }
     else if (error is { Length: > 0 })
     {
-        <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (view is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a database in the header to see its storage.</p>
         </div>
     }
     else if (view.Refusal != DatabaseRefusal.None)
     {
-        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status">
+        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@view.Reason</p>
             </div>
@@ -98,72 +118,45 @@
             <p class="ms-mark-note ms-muted" role="note">@caveat</p>
         }
 
-        <dl class="ms-storage-tiles">
-            <div class="ms-storage-tile">
-                <dt>Database size</dt>
-                <dd class="ms-storage-tile-value">@(view.DatabaseBytes is { } bytes ? SchemaFormat.Bytes(bytes) : "not measured")</dd>
-                <dd class="ms-storage-tile-note">
-                    @if (view.DatabaseBytesNotRead is { Length: > 0 } notRead)
-                    {
-                        @notRead
-                    }
-                    else
-                    {
-                        @("~" + SchemaFormat.Bytes(view.EstimatedDatabaseBytes) + " by the catalog's page counts")
-                    }
-                    @if (since is { Ended: null, DatabaseChange: { } change } && mark is { } markedNow)
-                    {
-                        <span class="ms-mark-delta">@(" · " + change + " since " + SinceMarkTime.When(Preferences, markedNow.At))</span>
-                    }
-                </dd>
-            </div>
-            <div class="ms-storage-tile">
-                <dt>Growth a day</dt>
-                <dd class="ms-storage-tile-value">@Growth(view.GrowthBytesPerDay)</dd>
-                <dd class="ms-storage-tile-note">@(view.GrowthPending ?? "estimated from the rows inserted and deleted since " + Since(view.Window))</dd>
-            </div>
-            <div class="ms-storage-tile">
-                <dt>Growth a month</dt>
-                <dd class="ms-storage-tile-value">@Growth(view.GrowthBytesPerMonth)</dd>
-                <dd class="ms-storage-tile-note">@(view.GrowthPending ?? "at the current daily rate, thirty days of it")</dd>
-            </div>
-            <div class="ms-storage-tile">
-                <dt>Statistics since</dt>
-                <dd class="ms-storage-tile-value">@Since(view.Window)</dd>
-                <dd class="ms-storage-tile-note">
-                    @if (view.Window is { } window)
-                    {
-                        @("From " + window.BasisText + ": the counters began " + window.ReasonText + ".")
-                    }
-                    else if (view.WindowNotRead is { Length: > 0 } windowNotRead)
-                    {
-                        @("Not available: " + windowNotRead + ".")
-                    }
-                </dd>
-            </div>
-            <div class="ms-storage-tile">
-                <dt>Tables</dt>
-                <dd class="ms-storage-tile-value">@SessionText.Number(view.TableCount)</dd>
-                <dd class="ms-storage-tile-note">@Coverage(view)</dd>
-            </div>
-        </dl>
-
-        <p class="ms-storage-estimates">
-            Sizes are the catalog's page counts, as of each table's last <code>VACUUM</code> or <code>ANALYZE</code>, so they lag
-            the files - TOAST most of all. The exact size of one table is on its page in the database browser, which measures it
-            when you open it.
-            @if (view.MaintenanceLink is { } maintenance)
+        @* The tiles are one line of facts (D55): their notes that explain a number are its tooltip, and the notes that change how to read it are the line under. *@
+        <FactLine Label="This database's storage">
+            <Fact Value="@(view.DatabaseBytes is { } bytes ? SchemaFormat.Bytes(bytes) : "not measured")" Label="database size"
+                  Title="@(view.DatabaseBytesNotRead is { Length: > 0 } ? null : "~" + SchemaFormat.Bytes(view.EstimatedDatabaseBytes) + " by the catalog's page counts")" />
+            @if (since is { Ended: null, DatabaseChange: { } change } && mark is { } markedNow)
             {
-                @* W5b-int: Maintenance (W5-V1) landed, so the page points at it, and only while the studio offers it. *@
-                <span>
-                    What autovacuum makes of the same tables - their dead rows against its triggers, and their bloat, measured when
-                    you ask - is on <a href="@maintenance">Maintenance</a>.
-                </span>
+                <Fact Value="@change" Label="@("since " + SinceMarkTime.When(Preferences, markedNow.At))" />
             }
+            <Fact Value="@Growth(view.GrowthBytesPerDay)" Label="growth a day" LabelFirst="true"
+                  Title="@(view.GrowthPending ?? "estimated from the rows inserted and deleted since " + Since(view.Window))" />
+            <Fact Value="@Growth(view.GrowthBytesPerMonth)" Label="growth a month" LabelFirst="true"
+                  Title="@(view.GrowthPending ?? "at the current daily rate, thirty days of it")" />
+            <Fact Value="@Since(view.Window)" Label="statistics since" LabelFirst="true" />
+            <Fact Value="@SessionText.Number(view.TableCount)" Label="@(view.TableCount == 1 ? "table" : "tables")" />
+        </FactLine>
+
+        @* What changes how the numbers read stays on the page as one line: what was not measured, why growth is missing, where the counters began, what was judged. *@
+        <p class="ms-pgmon-notices" role="note">
+            @if (view.DatabaseBytesNotRead is { Length: > 0 } notRead)
+            {
+                <span class="ms-pgmon-notice" data-notice="size">@notRead</span>
+            }
+            @if (view.GrowthPending is { Length: > 0 } pending)
+            {
+                <span class="ms-pgmon-notice" data-notice="growth">@pending</span>
+            }
+            @if (view.Window is { } window)
+            {
+                <span class="ms-pgmon-notice" data-notice="window">@("From " + window.BasisText + ": the counters began " + window.ReasonText + ".")</span>
+            }
+            else if (view.WindowNotRead is { Length: > 0 } windowNotRead)
+            {
+                <span class="ms-pgmon-notice" data-notice="window">@("Not available: " + windowNotRead + ".")</span>
+            }
+            <span class="ms-pgmon-notice" data-notice="coverage">@Coverage(view)</span>
         </p>
 
         <section class="ms-storage-section" aria-labelledby="ms-storage-largest">
-            <h2 class="ms-storage-heading" id="ms-storage-largest">Largest tables</h2>
+            <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-storage-largest">Largest tables</h2>
 
             @if (view.WithheldReason is { Length: > 0 } withheld)
             {
@@ -172,80 +165,84 @@
 
             @if (view.Tables.Count == 0)
             {
-                <p class="ms-muted">@(view.TablesNotRead ?? "No table here is one the studio judges.")</p>
+                <div data-ms-main>
+                    <p class="ms-muted">@(view.TablesNotRead ?? "No table here is one the studio judges.")</p>
+                </div>
             }
             else
             {
-                <TableScroll Label="The largest tables of this database">
-                    <table class="ms-table ms-storage-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Table</th>
-                                <th scope="col">Owner</th>
-                                <th scope="col" class="ms-storage-number">Total</th>
-                                <th scope="col" class="ms-storage-number">Heap</th>
-                                <th scope="col" class="ms-storage-number">Indexes</th>
-                                <th scope="col" class="ms-storage-number">TOAST</th>
-                                <th scope="col" class="ms-storage-number">Rows</th>
-                                <th scope="col">Share</th>
-                                <th scope="col" class="ms-storage-number" title="@HotTitle(view)">HOT</th>
-                                @if (view.StatsResetPerTableRead)
-                                {
-                                    <th scope="col" class="ms-storage-since" title="When this table's counters were last reset (PostgreSQL 19). pg_stat_reset() sets it for every table. Never reset means no reset time is recorded for the table; a dash means its name is withheld, and so is its reset time.">Stats since</th>
-                                }
-                                @if (Counting is not null)
-                                {
-                                    <th scope="col" class="ms-mark-column" title="The change in each named table's size and its rows written since your mark. A table the page withholds shows a dash.">Since @SinceMarkTime.When(Preferences, mark!.At)</th>
-                                }
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @for (int i = 0; i < view.Tables.Count; i++)
-                            {
-                                StorageTableView row = view.Tables[i];
-                                <tr @key="i" class="@(row.Withheld ? "ms-storage-withheld-row" : null)">
-                                    <td class="ms-mono">
-                                        @if (row is { Link: { } link, Schema: { } schema, Name: { } name })
-                                        {
-                                            <a href="@link">@DatabaseLinks.QualifiedName(schema, name)</a>
-                                        }
-                                        else
-                                        {
-                                            @WithheldNames.Token
-                                        }
-                                    </td>
-                                    <td>@(row.Withheld ? WithheldNames.Token : Owner(row))</td>
-                                    <td class="ms-storage-number">@SchemaFormat.Bytes(row.TotalBytes)</td>
-                                    <td class="ms-storage-number">@SchemaFormat.Bytes(row.HeapBytes)</td>
-                                    <td class="ms-storage-number">@SchemaFormat.Bytes(row.IndexBytes)</td>
-                                    <td class="ms-storage-number">@SchemaFormat.Bytes(row.ToastBytes)</td>
-                                    <td class="ms-storage-number">@(row.EstimatedRows < 0 ? "never analysed" : "~" + SessionText.Number(row.EstimatedRows))</td>
-                                    <td class="ms-storage-share">
-                                        @if (row.ShareOfDatabase is { } share)
-                                        {
-                                            <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
-                                            <span class="ms-storage-share-value">@Percent(share)</span>
-                                        }
-                                        else
-                                        {
-                                            @("–")
-                                        }
-                                    </td>
-                                    <td class="ms-storage-number" title="@NewPageTitle(row)">@(row.HotUpdateRatio is { } hot ? Percent(hot) : "–")</td>
+                <div data-ms-main>
+                    <TableScroll Label="The largest tables of this database">
+                        <table class="ms-table ms-storage-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Table</th>
+                                    <th scope="col">Owner</th>
+                                    <th scope="col" class="ms-storage-number">Total</th>
+                                    <th scope="col" class="ms-storage-number">Heap</th>
+                                    <th scope="col" class="ms-storage-number">Indexes</th>
+                                    <th scope="col" class="ms-storage-number">TOAST</th>
+                                    <th scope="col" class="ms-storage-number">Rows</th>
+                                    <th scope="col">Share</th>
+                                    <th scope="col" class="ms-storage-number" title="@HotTitle(view)">HOT</th>
                                     @if (view.StatsResetPerTableRead)
                                     {
-                                        <td class="ms-storage-since" title="@(!row.Withheld && row.CountersReset is null ? "never reset" : null)">@(row.Withheld ? "–" : row.CountersReset is { } reset ? Preferences.FormatInSelectedTimeZone(reset, "yyyy-MM-dd HH:mm") : "never reset")</td>
+                                        <th scope="col" class="ms-storage-since" title="When this table's counters were last reset (PostgreSQL 19). pg_stat_reset() sets it for every table. Never reset means no reset time is recorded for the table; a dash means its name is withheld, and so is its reset time.">Stats since</th>
                                     }
-                                    @if (Counting is { } counted)
+                                    @if (Counting is not null)
                                     {
-                                        StorageRowSince changed = counted.Rows[i];
-                                        <td class="ms-mark-column" title="@changed.Title">@changed.Text</td>
+                                        <th scope="col" class="ms-mark-column" title="The change in each named table's size and its rows written since your mark. A table the page withholds shows a dash.">Since @SinceMarkTime.When(Preferences, mark!.At)</th>
                                     }
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
-                </TableScroll>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < view.Tables.Count; i++)
+                                {
+                                    StorageTableView row = view.Tables[i];
+                                    <tr @key="i" class="@(row.Withheld ? "ms-storage-withheld-row" : null)">
+                                        <td class="ms-mono">
+                                            @if (row is { Link: { } link, Schema: { } schema, Name: { } name })
+                                            {
+                                                <a href="@link">@DatabaseLinks.QualifiedName(schema, name)</a>
+                                            }
+                                            else
+                                            {
+                                                @WithheldNames.Token
+                                            }
+                                        </td>
+                                        <td>@(row.Withheld ? WithheldNames.Token : Owner(row))</td>
+                                        <td class="ms-storage-number">@SchemaFormat.Bytes(row.TotalBytes)</td>
+                                        <td class="ms-storage-number">@SchemaFormat.Bytes(row.HeapBytes)</td>
+                                        <td class="ms-storage-number">@SchemaFormat.Bytes(row.IndexBytes)</td>
+                                        <td class="ms-storage-number">@SchemaFormat.Bytes(row.ToastBytes)</td>
+                                        <td class="ms-storage-number">@(row.EstimatedRows < 0 ? "never analysed" : "~" + SessionText.Number(row.EstimatedRows))</td>
+                                        <td class="ms-storage-share">
+                                            @if (row.ShareOfDatabase is { } share)
+                                            {
+                                                <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
+                                                <span class="ms-storage-share-value">@Percent(share)</span>
+                                            }
+                                            else
+                                            {
+                                                @("–")
+                                            }
+                                        </td>
+                                        <td class="ms-storage-number" title="@NewPageTitle(row)">@(row.HotUpdateRatio is { } hot ? Percent(hot) : "–")</td>
+                                        @if (view.StatsResetPerTableRead)
+                                        {
+                                            <td class="ms-storage-since" title="@(!row.Withheld && row.CountersReset is null ? "never reset" : null)">@(row.Withheld ? "–" : row.CountersReset is { } reset ? Preferences.FormatInSelectedTimeZone(reset, "yyyy-MM-dd HH:mm") : "never reset")</td>
+                                        }
+                                        @if (Counting is { } counted)
+                                        {
+                                            StorageRowSince changed = counted.Rows[i];
+                                            <td class="ms-mark-column" title="@changed.Title">@changed.Text</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </div>
             }
         </section>
 

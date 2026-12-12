@@ -262,7 +262,7 @@ public class SinceMarkPagesTests
         var rows = page.FindAll(".ms-storage-table tbody tr");
         rows[0].QuerySelector("td.ms-mark-column")!.TextContent.Trim().Should().Be("+12.0 MiB · 2,400 rows written");
         rows[1].QuerySelector("td.ms-mark-column")!.TextContent.Trim().Should().Be("–");
-        page.Find(".ms-storage-tile-note").TextContent.Should().Contain("+34.0 MiB since 2026-10-26 12:00");
+        page.Find(".ms-fact-line").TextContent.Should().Contain("+34.0 MiB since 2026-10-26 12:00");
 
         page.Find(".ms-mark-clear").Click();
 

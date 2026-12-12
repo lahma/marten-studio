@@ -23,33 +23,41 @@
 <PageTitle>Storage</PageTitle>
 
 <div class="ms-page ms-storage ms-sqlite-storage">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Storage</h1>
-        <div class="ms-storage-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
-        </div>
-    </div>
-
-    <p class="ms-storage-lead">@SqliteWords.StorageLead</p>
+    @* The lead and the sentence about free pages are the page's About (D55): closed until asked for, word for word. *@
+    <PageHeader Title="Storage" AboutKey="sqlite/storage" Identity="IdentityLine">
+        <Actions>
+            <div class="ms-storage-actions ms-pgmon-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-storage-lead">@SqliteWords.StorageLead</p>
+            <p class="ms-storage-estimates">@SqliteWords.FreePagesSentence</p>
+        </About>
+    </PageHeader>
 
     @if (!started || (busy && read is null))
     {
-        <LoadingSpinner />
+        <div data-ms-main>
+            <LoadingSpinner />
+        </div>
     }
     else if (error is { Length: > 0 } problem)
     {
-        <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (State.ActiveScope is null || read is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a database in the header to see its storage.</p>
         </div>
     }
     else if (read.Refusal is { Length: > 0 } refusal)
     {
-        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status">
+        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@refusal</p>
             </div>
@@ -58,39 +66,23 @@
     else
     {
         SqliteStorageFacts? facts = read.Facts;
+        bool tablesShown = read.Failure is not { Length: > 0 } && facts is not null;
 
-        <section class="ms-storage-section" aria-labelledby="ms-sqlite-files">
-            <h2 class="ms-storage-heading" id="ms-sqlite-files">The files</h2>
-
-            <dl class="ms-storage-tiles">
+        @* The tiles are lines of facts (D55): a tile's note that explains a number is its tooltip. With no table section below, the files are the page's main content. *@
+        <div data-ms-main="@(tablesShown ? null : "")">
+            <FactLine Label="The files">
                 @if (read.InMemory)
                 {
-                    <div class="ms-storage-tile" data-tile="database">
-                        <dt>Database</dt>
-                        <dd class="ms-storage-tile-value">@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))</dd>
-                        <dd class="ms-storage-tile-note">@SqliteWords.MemoryHasNoFile</dd>
-                    </div>
+                    <Fact Value="@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))" Label="database" Title="@SqliteWords.MemoryHasNoFile" />
                 }
                 else
                 {
-                    <div class="ms-storage-tile" data-tile="database">
-                        <dt>Database file</dt>
-                        <dd class="ms-storage-tile-value">@(read.FileBytes is { } file ? SqlCellFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")</dd>
-                        <dd class="ms-storage-tile-note ms-mono">@(read.DataSource.Length == 0 ? "not named" : read.DataSource)</dd>
-                    </div>
-                    <div class="ms-storage-tile" data-tile="wal">
-                        <dt>Write-ahead log</dt>
-                        <dd class="ms-storage-tile-value">@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")</dd>
-                        <dd class="ms-storage-tile-note">the -wal file beside the database</dd>
-                    </div>
-                    <div class="ms-storage-tile" data-tile="shm">
-                        <dt>Shared memory</dt>
-                        <dd class="ms-storage-tile-value">@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")</dd>
-                        <dd class="ms-storage-tile-note">the -shm file beside the database</dd>
-                    </div>
+                    <Fact Value="@(read.FileBytes is { } file ? SqlCellFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")" Label="database file" />
+                    <Fact Value="@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")" Label="write-ahead log" Title="the -wal file beside the database" />
+                    <Fact Value="@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")" Label="shared memory" Title="the -shm file beside the database" />
                 }
-            </dl>
-        </section>
+            </FactLine>
+        </div>
 
         @if (read.Failure is { Length: > 0 } failure)
         {
@@ -98,112 +90,95 @@
         }
         else if (facts is not null)
         {
-            <section class="ms-storage-section" aria-labelledby="ms-sqlite-pages">
-                <h2 class="ms-storage-heading" id="ms-sqlite-pages">Pages</h2>
-
-                <dl class="ms-storage-tiles">
-                    <div class="ms-storage-tile" data-tile="in-use">
-                        <dt>In use</dt>
-                        <dd class="ms-storage-tile-value">@SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes)</dd>
-                        <dd class="ms-storage-tile-note">@Percent(1 - FreeShare(facts)) of the pages (@Number(facts.PageCount - facts.FreelistCount) of @Number(facts.PageCount))</dd>
-                    </div>
-                    <div class="ms-storage-tile" data-tile="free">
-                        <dt>Free</dt>
-                        <dd class="ms-storage-tile-value">@SqlCellFormat.Bytes(facts.FreeBytes)</dd>
-                        <dd class="ms-storage-tile-note">@Percent(FreeShare(facts)) of the pages (@Number(facts.FreelistCount) on the freelist)</dd>
-                    </div>
-                    <div class="ms-storage-tile" data-tile="page-size">
-                        <dt>Page size</dt>
-                        <dd class="ms-storage-tile-value">@Number(facts.PageSize) bytes</dd>
-                        <dd class="ms-storage-tile-note">@Number(facts.PageCount) pages</dd>
-                    </div>
-                    <div class="ms-storage-tile" data-tile="auto-vacuum">
-                        <dt>auto_vacuum</dt>
-                        <dd class="ms-storage-tile-value">@facts.AutoVacuum</dd>
-                        <dd class="ms-storage-tile-note">SQLite @facts.SqliteVersion</dd>
-                    </div>
-                </dl>
-
-                <p class="ms-storage-estimates">@SqliteWords.FreePagesSentence</p>
-            </section>
+            <FactLine Label="The pages">
+                <Fact Value="@SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes)" Label="in use"
+                      Title="@(Percent(1 - FreeShare(facts)) + " of the pages (" + Number(facts.PageCount - facts.FreelistCount) + " of " + Number(facts.PageCount) + ")")" />
+                <Fact Value="@SqlCellFormat.Bytes(facts.FreeBytes)" Label="free"
+                      Title="@(Percent(FreeShare(facts)) + " of the pages (" + Number(facts.FreelistCount) + " on the freelist)")" />
+                <Fact Value="@(Number(facts.PageSize) + " bytes")" Label="page size" Title="@(Number(facts.PageCount) + " pages")" />
+                <Fact Value="@facts.AutoVacuum" Label="auto_vacuum" LabelFirst="true" Title="@("SQLite " + facts.SqliteVersion)" />
+            </FactLine>
 
             <section class="ms-storage-section" aria-labelledby="ms-sqlite-tables">
-                <h2 class="ms-storage-heading" id="ms-sqlite-tables">Tables</h2>
+                <h2 class="ms-storage-heading ms-pgmon-heading" id="ms-sqlite-tables">Tables</h2>
 
-                @if (!facts.HasDbstat)
-                {
-                    <p class="ms-storage-withheld" role="note" data-note="no-dbstat">@SqliteWords.NoDbstat</p>
-                }
-                else
-                {
-                    <p class="ms-muted">@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)</p>
-                    <div class="ms-storage-actions">
-                        <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure">@(measuring ? "Measuring..." : "Measure tables")</button>
-                    </div>
-
-                    @if (!MeasureAllowed)
+                <div data-ms-main>
+                    @if (!facts.HasDbstat)
                     {
-                        <p class="ms-storage-withheld" role="note" data-note="measure-off">@MeasureOffSentence</p>
+                        <p class="ms-storage-withheld" role="note" data-note="no-dbstat">@SqliteWords.NoDbstat</p>
                     }
-
-                    @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
+                    else
                     {
-                        <p class="ms-storage-withheld" role="note">@sizesRefusal</p>
-                    }
-                    else if (sizes?.Failure is { Length: > 0 } sizesFailure)
-                    {
-                        <p class="ms-storage-withheld" role="note" data-note="measurement-failed">@sizesFailure</p>
-                    }
-                    else if (sizes?.Tables is { } tables)
-                    {
-                        <p class="ms-muted">@SqliteWords.TableSizesCaption</p>
+                        @* The note on measuring is about the button, so it is a hint beside it, which the button names as its description. *@
+                        <div class="ms-pgmon-bar">
+                            <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure" aria-describedby="ms-sqlite-measure-note">@(measuring ? "Measuring..." : "Measure tables")</button>
+                            <InfoHint Label="About measuring the tables" NoteId="ms-sqlite-measure-note">@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)</InfoHint>
+                        </div>
 
-                        <TableScroll Label="The tables of this database">
-                            <table class="ms-table ms-storage-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Table</th>
-                                        <th scope="col" class="ms-storage-number">Own</th>
-                                        <th scope="col" class="ms-storage-number">Indexes</th>
-                                        <th scope="col" class="ms-storage-number">Total</th>
-                                        <th scope="col">Share of the file</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (SqliteTableSize table in tables)
-                                    {
-                                        double share = facts.PageBytes > 0 ? (double) table.TotalBytes / facts.PageBytes : 0;
+                        @if (!MeasureAllowed)
+                        {
+                            <p class="ms-storage-withheld" role="note" data-note="measure-off">@MeasureOffSentence</p>
+                        }
 
-                                        <tr @key="table.Name" class="@(table.IsSqliteOwn || table.IsShadow ? "ms-storage-withheld-row" : null)">
-                                            <th scope="row">
-                                                <span class="ms-mono">@table.Name</span>
-                                                @if (table.IsSqliteOwn)
-                                                {
-                                                    <span class="ms-muted" title="@SqliteWords.SqliteOwnFlagTitle"> · SQLite's own</span>
-                                                }
-                                                @if (table.IsShadow)
-                                                {
-                                                    <span class="ms-muted" title="@SqliteWords.ShadowFlagTitle"> · shadow table</span>
-                                                }
-                                                @if (table.IsVirtual)
-                                                {
-                                                    <span class="ms-muted"> · virtual</span>
-                                                }
-                                            </th>
-                                            <td class="ms-storage-number">@SqlCellFormat.Bytes(table.OwnBytes)</td>
-                                            <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SqlCellFormat.Bytes(table.IndexBytes)</td>
-                                            <td class="ms-storage-number">@SqlCellFormat.Bytes(table.TotalBytes)</td>
-                                            <td class="ms-storage-share">
-                                                <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
-                                                <span class="ms-storage-share-value">@Percent(share)</span>
-                                            </td>
+                        @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
+                        {
+                            <p class="ms-storage-withheld" role="note">@sizesRefusal</p>
+                        }
+                        else if (sizes?.Failure is { Length: > 0 } sizesFailure)
+                        {
+                            <p class="ms-storage-withheld" role="note" data-note="measurement-failed">@sizesFailure</p>
+                        }
+                        else if (sizes?.Tables is { } tables)
+                        {
+                            <p class="ms-muted">@SqliteWords.TableSizesCaption</p>
+
+                            <TableScroll Label="The tables of this database">
+                                <table class="ms-table ms-storage-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Table</th>
+                                            <th scope="col" class="ms-storage-number">Own</th>
+                                            <th scope="col" class="ms-storage-number">Indexes</th>
+                                            <th scope="col" class="ms-storage-number">Total</th>
+                                            <th scope="col">Share of the file</th>
                                         </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </TableScroll>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (SqliteTableSize table in tables)
+                                        {
+                                            double share = facts.PageBytes > 0 ? (double) table.TotalBytes / facts.PageBytes : 0;
+
+                                            <tr @key="table.Name" class="@(table.IsSqliteOwn || table.IsShadow ? "ms-storage-withheld-row" : null)">
+                                                <th scope="row">
+                                                    <span class="ms-mono">@table.Name</span>
+                                                    @if (table.IsSqliteOwn)
+                                                    {
+                                                        <span class="ms-muted" title="@SqliteWords.SqliteOwnFlagTitle"> · SQLite's own</span>
+                                                    }
+                                                    @if (table.IsShadow)
+                                                    {
+                                                        <span class="ms-muted" title="@SqliteWords.ShadowFlagTitle"> · shadow table</span>
+                                                    }
+                                                    @if (table.IsVirtual)
+                                                    {
+                                                        <span class="ms-muted"> · virtual</span>
+                                                    }
+                                                </th>
+                                                <td class="ms-storage-number">@SqlCellFormat.Bytes(table.OwnBytes)</td>
+                                                <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SqlCellFormat.Bytes(table.IndexBytes)</td>
+                                                <td class="ms-storage-number">@SqlCellFormat.Bytes(table.TotalBytes)</td>
+                                                <td class="ms-storage-share">
+                                                    <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
+                                                    <span class="ms-storage-share-value">@Percent(share)</span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </TableScroll>
+                        }
                     }
-                }
+                </div>
             </section>
         }
 
@@ -355,6 +330,18 @@
     private string MeasureOffSentence => Capabilities.ReadOnly
         ? SqliteWords.MeasureReadOnly(Settings.ReadOnlyOption(), Capabilities.EveryCapabilityOff)
         : SqliteWords.MeasureNeedsCapability(Settings.CapabilityOption(StudioCapability.BrowseDatabase));
+
+    /// <summary>Where the database lives, as the page's second line: the file's own path, which no fact has room for. Nothing for a memory database or a read that found none.</summary>
+    private RenderFragment? IdentityLine => read is { Refusal: null, InMemory: false } located
+        ? builder =>
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "ms-mono");
+            builder.AddAttribute(2, "data-note", "source");
+            builder.AddContent(3, located.DataSource.Length == 0 ? "not named" : located.DataSource);
+            builder.CloseElement();
+        }
+        : null;
 
     private static double FreeShare(SqliteStorageFacts facts) => facts.PageCount > 0 ? (double) facts.FreelistCount / facts.PageCount : 0;
 

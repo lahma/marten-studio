@@ -2817,4 +2817,96 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await waiting.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
         }
     }
+
+    /// <summary>
+    /// UX3-PG-MONITORS-B: the facts of a fact line fit the window. At 375 px the right edge of every fact is inside it and the document does not scroll sideways. It does not look at
+    /// the separator dots: they are drawn by the stylesheet, and the shell's stylesheet test (UX3-PARTS) holds the rule that clips a row's first one.
+    /// </summary>
+    private static async Task AssertFactLineFitsAsync(StudioPage studio, string name)
+    {
+        await studio.Page.SetViewportSizeAsync(375, 800);
+        await studio.Page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 375", null, Wait);
+
+        double overflow = await studio.Page.EvaluateAsync<double>(
+            "() => Math.max(0, ...[...document.querySelectorAll('.ms-fact')].map(f => f.getBoundingClientRect().right - document.documentElement.clientWidth))");
+        overflow.Should().BeLessThanOrEqualTo(0.5, name + ": no fact of the line passes the window's right edge at 375 px");
+        await studio.AssertNoSidewaysScrollAsync(name + " at 375 px");
+    }
+
+    /// <summary>
+    /// UX3-PG-MONITORS-B: the Storage page is a monitor. At 1440x900 the largest tables, its one main content, start within 300 px of the top; the sizes are one line of
+    /// facts, the explanations are the About (closed until asked for), and the document does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_storage_page_leads_with_its_table_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-storage", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/storage"));
+            await page.Locator(".ms-storage-table").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            (double top, _) = await MeasureDetailAsync(studio, "storage (was 653)");
+            top.Should().BeLessThanOrEqualTo(300, "the largest tables start within 300 px of the top");
+
+            (await page.Locator("h1").InnerTextAsync()).Should().Be("Storage");
+            (await page.Locator(".ms-fact-line").CountAsync()).Should().Be(1, "the sizes are one line of facts");
+            (await page.Locator(".ms-storage-tile").CountAsync()).Should().Be(0);
+            (await page.Locator(".ms-fact-line .ms-fact-label").AllInnerTextsAsync()).Should().Contain(["database size", "growth a day", "statistics since"]);
+
+            // The coverage sentence is a notice: drawn, and not inside anything closed.
+            (await page.Locator("[data-notice=coverage]").IsVisibleAsync()).Should().BeTrue("what was judged stays on the page");
+
+            (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue("the explanations are closed until asked for");
+            await page.Locator(".ms-about-toggle").ClickAsync();
+            (await page.Locator(".ms-about").InnerTextAsync()).Should().Contain("How big this database is").And.Contain("Sizes are the catalog's page counts");
+
+            await AssertFactLineFitsAsync(studio, "the storage fact line");
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the storage page at 390 px");
+
+            studio.AssertClean("opening the storage page");
+        });
+    }
+
+    /// <summary>
+    /// UX3-PG-MONITORS-B: the Maintenance page is a monitor. At 1440x900 the triggers table, its one main content, starts within 300 px of the top; the status line is one
+    /// line of facts, the workers, the freeze forecast and the vacuum horizon are folded and open on request, and the document does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_maintenance_page_leads_with_its_triggers_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-maintenance", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/maintenance"));
+            await page.Locator(".ms-maint-table").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            (double top, _) = await MeasureDetailAsync(studio, "maintenance (was 403)");
+            top.Should().BeLessThanOrEqualTo(300, "the triggers table starts within 300 px of the top");
+
+            (await page.Locator("h1").InnerTextAsync()).Should().Be("Maintenance");
+            (await page.Locator(".ms-fact-line .ms-fact-label").AllInnerTextsAsync()).Should().Contain(["behind", "due"]);
+
+            // Detail on request: the folded parts are closed, and one opens on a click.
+            (await page.Locator("details.ms-collapsible[open]").CountAsync()).Should().Be(0);
+            (await page.Locator("details.ms-collapsible").CountAsync()).Should().Be(3);
+            await page.Locator("details.ms-maint-workers, .ms-maint-workers details.ms-collapsible").First.Locator("summary").ClickAsync();
+            (await page.Locator(".ms-maint-workers details.ms-collapsible[open]").CountAsync()).Should().Be(1);
+
+            (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue("the explanations are closed until asked for");
+            await page.Locator(".ms-about-toggle").ClickAsync();
+            (await page.Locator(".ms-about").InnerTextAsync()).Should().Contain("What autovacuum makes of each table").And.Contain("Each bar is a counter against twice its trigger");
+
+            await AssertFactLineFitsAsync(studio, "the maintenance fact line");
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the maintenance page at 390 px");
+
+            studio.AssertClean("opening the maintenance page");
+        });
+    }
 }

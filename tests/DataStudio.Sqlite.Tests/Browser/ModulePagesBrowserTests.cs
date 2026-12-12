@@ -11,6 +11,8 @@ namespace DataStudio.Sqlite.Tests.Browser;
 [Collection(SqliteBrowserSuite.Name)]
 public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : SqliteBrowserTests(fixture)
 {
+    private static readonly int[] NarrowWidths = [390, 375];
+
     private static readonly string[] RailEntries = ["Overview", "Tables", "Connection", "Relationships", "Storage", "Activity"];
 
     [BrowserFact]
@@ -90,10 +92,9 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             await OpenAsync(studio, "storage");
 
             ILocator content = Content(studio);
-            await ShowsAsync(content, "The files");
-            await ShowsAsync(content, "Database file");
-            await ShowsAsync(content, "Write-ahead log");
-            await ShowsAsync(content, "Page size");
+            await ShowsAsync(content, "database file");
+            await ShowsAsync(content, "write-ahead log");
+            await ShowsAsync(content, "page size");
 
             // Measuring reads every page of the file, so it is an action the visitor asks for; a SQLite without the dbstat table (the bundle this suite's host runs on is one) says so instead.
             ILocator measure = studio.Page.Locator("[data-action=measure]");
@@ -262,6 +263,48 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             facts.GetProperty("past").GetInt32().Should().Be(0, "no value ends past its line at 390 px");
 
             studio.AssertClean("the Connection page as a report");
+        });
+    }
+
+    /// <summary>
+    /// UX3-PG-MONITORS-B: the Storage page is a monitor. At 1440x900 its one main content, the Tables section with its Measure button, starts within 300 px of the top; the files and
+    /// the pages are two lines of facts, the explanations are the About (closed until asked for), and the document does not scroll sideways at 390 px or at 375 px. The numbers are
+    /// written to the test output rather than asserted tightly: the fonts differ between machines.
+    /// </summary>
+    [BrowserFact]
+    public async Task Storage_leads_with_its_tables_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await AdminAsync("storage-anatomy", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(1440, 900);
+            await OpenAsync(studio, "storage");
+            await VisibleAsync(studio.Page.Locator("[data-ms-main]"));
+
+            double top = await studio.Page.EvaluateAsync<double>("() => document.querySelector('[data-ms-main]').getBoundingClientRect().top");
+            double height = await studio.Page.EvaluateAsync<double>("() => document.documentElement.scrollHeight");
+            string folder = Path.Combine(AppContext.BaseDirectory, "browser-measurements");
+            Directory.CreateDirectory(folder);
+            File.AppendAllText(Path.Combine(folder, "sqlite-storage.txt"), $"SQLite storage: main content top {top:0.#} px, document height {height:0.#} px{Environment.NewLine}");
+            top.Should().BeLessThanOrEqualTo(300, "the tables start within 300 px of the top");
+            (await studio.Page.Locator("[data-ms-main]").CountAsync()).Should().Be(1, "one main content");
+            (await studio.Page.Locator(".ms-fact-line").CountAsync()).Should().Be(2, "the files and the pages are two lines of facts");
+
+            ILocator about = studio.Page.Locator(".ms-about");
+            (await about.IsHiddenAsync()).Should().BeTrue("the explanations are closed until asked for");
+            await studio.Page.Locator(".ms-about-toggle").ClickAsync();
+            await ShowsAsync(about, "Free pages are reused by later writes");
+
+            foreach (int width in NarrowWidths)
+            {
+                await studio.Page.SetViewportSizeAsync(width, 800);
+                await studio.Page.WaitForFunctionAsync("(w) => document.documentElement.clientWidth <= w", width, new PageWaitForFunctionOptions { Timeout = Timeout });
+                (await studio.Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")).Should().BeTrue($"the page does not scroll sideways at {width} px");
+                double overflow = await studio.Page.EvaluateAsync<double>(
+                    "() => Math.max(0, ...[...document.querySelectorAll('.ms-fact')].map(f => f.getBoundingClientRect().right - document.documentElement.clientWidth))");
+                overflow.Should().BeLessThanOrEqualTo(0.5, $"no fact passes the window's right edge at {width} px");
+            }
+
+            studio.AssertClean("reading Storage as a monitor");
         });
     }
 }

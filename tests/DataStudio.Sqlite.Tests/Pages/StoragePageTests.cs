@@ -47,15 +47,16 @@ public class StoragePageTests
 
         IRenderedComponent<SqliteStoragePage> page = context.Render<SqliteStoragePage>();
 
-        page.WaitForElement("[data-tile='in-use']", Wait);
+        page.WaitForAssertion(() => Fact(page, "in use"), Wait);
 
-        page.Find("[data-tile='database'] .ms-storage-tile-note").TextContent.Should().Be(path);
-        page.Find("[data-tile='wal'] .ms-storage-tile-value").TextContent.Should().NotBe("none");
-        page.Find("[data-tile='shm'] .ms-storage-tile-value").TextContent.Should().NotBe("none");
-        page.Find("[data-tile='free'] .ms-storage-tile-note").TextContent.Should().Contain("0.0%").And.Contain("0 on the freelist");
-        page.Find("[data-tile='page-size'] .ms-storage-tile-value").TextContent.Should().EndWith("bytes");
-        page.Find("[data-tile='auto-vacuum'] .ms-storage-tile-value").TextContent.Should().Be("none");
-        page.Find(".ms-storage-estimates").TextContent.Should().Contain("VACUUM").And.Contain("incremental_vacuum");
+        page.Find(".ms-page-identity [data-note='source']").TextContent.Should().Be(path, "the file's path is the page's second line");
+        Value(page, "write-ahead log").Should().NotBe("none");
+        Value(page, "shared memory").Should().NotBe("none");
+        Fact(page, "free").GetAttribute("title").Should().Contain("0.0%").And.Contain("0 on the freelist");
+        Value(page, "page size").Should().EndWith("bytes");
+        Value(page, "auto_vacuum").Should().Be("none");
+        page.Find(".ms-about .ms-storage-estimates").TextContent.Should().Contain("VACUUM").And.Contain("incremental_vacuum");
+        page.Find(".ms-about .ms-storage-lead").TextContent.Should().Be(SqliteWords.StorageLead, "the lead is the About, word for word");
         page.FindAll("button").Select(static x => x.TextContent).Should().NotContain(["VACUUM", "Vacuum"], "the page offers no action but Refresh and, where it can, Measure tables");
     }
 
@@ -123,6 +124,9 @@ public class StoragePageTests
         page.Find("[data-action='measure']").HasAttribute("disabled").Should().BeTrue();
         page.Find("[data-note='measure-off']").TextContent.Should().Be(SqliteWords.MeasureNeedsCapability("SqliteOptions.Capabilities.BrowseDatabase"));
         page.Markup.Should().Contain(SqliteWords.MeasureNote, "the section still says what measuring would do");
+        page.Find("#ms-sqlite-measure-note").TextContent.Should().Be(SqliteWords.MeasureNote, "in the hint beside the button, word for word");
+        page.Find("[data-action='measure']").GetAttribute("aria-describedby").Should().Be("ms-sqlite-measure-note", "the button names the note as its description");
+        page.Find("[data-note='measure-off']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the refusal is a visible line that names the property");
         SqliteWords.MeasureNote.Should().Contain("QueryTimeout").And.Contain("rollback-journal").And.Contain("-wal").And.Contain("Activity");
         reader.Measurements.Should().Be(0);
     }
@@ -169,11 +173,11 @@ public class StoragePageTests
         (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(new FakeStorageReader(read, Sizes()));
         await using SqliteComponentContext _ = context;
 
-        page.WaitForElement("[data-tile='database']", Wait);
+        page.WaitForAssertion(() => Fact(page, "database"), Wait);
 
-        page.Find("[data-tile='database'] .ms-storage-tile-note").TextContent.Should().Contain("no file");
-        page.Find("[data-tile='database'] .ms-storage-tile-value").TextContent.Should().Contain("40");
-        page.FindAll("[data-tile='wal'], [data-tile='shm']").Should().BeEmpty();
+        Fact(page, "database").GetAttribute("title").Should().Contain("no file");
+        Value(page, "database").Should().Contain("40");
+        page.FindAll(".ms-fact").Select(static x => x.QuerySelector(".ms-fact-label")!.TextContent).Should().NotContain(["write-ahead log", "shared memory"]);
     }
 
     [Fact]
@@ -186,7 +190,8 @@ public class StoragePageTests
         page.WaitForElement(".ms-storage-refusal", Wait);
 
         page.Find(".ms-storage-refusal").TextContent.Should().Contain("Your account may not see this database's storage");
-        page.FindAll("[data-tile]").Should().BeEmpty();
+        page.FindAll(".ms-fact-line").Should().BeEmpty();
+        page.Find(".ms-storage-refusal").HasAttribute("data-ms-main").Should().BeTrue("a refusal is the page's main content when there is nothing else");
     }
 
     [Fact]
@@ -211,7 +216,33 @@ public class StoragePageTests
         page.WaitForElement(".ms-storage-unreadable", Wait);
 
         page.Find(".ms-storage-unreadable").TextContent.Should().Be("The database could not be read: x");
-        page.Find("[data-tile='database'] .ms-storage-tile-value").TextContent.Should().Be("not read");
+        Value(page, "database file").Should().Be("not read");
+        page.Find(".ms-fact-line").ParentElement!.HasAttribute("data-ms-main").Should().BeTrue("with no table section below, the files are the main content");
         page.FindAll("[data-action='measure']").Should().BeEmpty("with nothing read, nothing can be measured");
+    }
+
+    /// <summary>One fact of the page's lines, by its label.</summary>
+    private static AngleSharp.Dom.IElement Fact(IRenderedComponent<SqliteStoragePage> page, string label) =>
+        page.FindAll(".ms-fact").Single(x => x.QuerySelector(".ms-fact-label")!.TextContent == label);
+
+    private static string Value(IRenderedComponent<SqliteStoragePage> page, string label) => Fact(page, label).QuerySelector(".ms-fact-value")!.TextContent;
+
+    /// <summary>D55: the header, the About, one main content - the tables - and the files and pages as lines of facts.</summary>
+    [Fact]
+    public async Task The_page_is_a_monitor_with_its_explanations_in_the_About_and_the_tables_as_its_main_content()
+    {
+        (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(new FakeStorageReader(PageFacts.StorageRead(), Sizes()));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("[data-action='measure']", Wait);
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Storage");
+        page.Find(".ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:sqlite/storage");
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
+        page.Find(".ms-about").TextContent.Should().Contain(SqliteWords.StorageLead).And.Contain(SqliteWords.FreePagesSentence);
+        page.FindAll("[data-ms-main]").Should().ContainSingle("one main content in every state");
+        page.Find("[data-ms-main] [data-action='measure']").Should().NotBeNull("the Tables section, with its Measure button, is the main content");
+        page.FindAll(".ms-fact-line").Select(static x => x.GetAttribute("aria-label")).Should().Equal("The files", "The pages");
+        page.FindAll(".ms-storage-tile").Should().BeEmpty();
     }
 }
