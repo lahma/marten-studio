@@ -18239,3 +18239,148 @@ dialog.ms-modal::backdrop {
         background-color: var(--ms-color-surface-alt);
     }
 }
+
+/* ===== UX3-KAFKA: the Kafka pages as workbenches (D55) ===== */
+
+/* The Kafka pages that are workbenches (D55): Search first, then the live tail and Related records. Only ms-k- classes: the kit's own are styled by UX3-KIT.
+   Appended in D26 order; later wins on purpose, and each rule here is scoped to the page it is for, because the pages still to convert use the earlier rules as they were. */
+
+/* The input and the result touch: the form's own bottom gap belongs to the pages that stand a banner under it. */
+.ms-k-workbench .ms-k-search-form {
+    gap: var(--ms-space-sm);
+    margin-bottom: 0;
+}
+
+/* The scope: topics, window and options, folded to one line when a search starts. */
+.ms-k-scope {
+    min-width: 0;
+}
+
+.ms-k-scope > summary {
+    cursor: pointer;
+    color: var(--ms-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.ms-k-scope-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-md);
+    min-width: 0;
+    margin-top: var(--ms-space-sm);
+}
+
+/* Search syntax and How this search runs, side by side and closed; an opened one takes the whole line. */
+.ms-k-disclosures {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: flex-start;
+    gap: var(--ms-space-xs) var(--ms-space-lg);
+    min-width: 0;
+}
+
+.ms-k-disclosures > details {
+    min-width: 0;
+}
+
+.ms-k-disclosures > details[open] {
+    flex: 1 1 100%;
+}
+
+.ms-k-plan-described {
+    margin: var(--ms-space-sm) 0 0;
+    padding-left: var(--ms-space-lg);
+    overflow-wrap: anywhere;
+}
+
+/* The bar: what stands in it keeps to one line where it can. */
+.ms-k-search-actions,
+.ms-k-result-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+}
+
+.ms-k-live {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.ms-k-live strong {
+    font-weight: var(--ms-font-weight-semibold);
+    color: var(--ms-color-text);
+}
+
+.ms-k-status {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    min-width: 0;
+}
+
+.ms-k-status-stop {
+    color: var(--ms-color-text);
+    overflow-wrap: anywhere;
+}
+
+.ms-k-workbench .ms-k-allowance,
+.ms-k-workbench .ms-k-estimate {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ms-k-workbench .ms-k-sort {
+    margin: 0;
+}
+
+.ms-k-workbench .ms-k-compare-bar {
+    margin: 0;
+}
+
+/* What the result does not cover, and what a plan warns of before it runs: one strip above the matches, a label and one tight line a caveat. */
+.ms-k-workbench .ms-k-caveats,
+.ms-k-workbench .ms-k-plan-notes {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--ms-space-md);
+    margin: 0;
+    padding: var(--ms-space-xs) var(--ms-space-md);
+    border: 1px solid var(--ms-color-warning);
+    border-radius: var(--ms-radius-md);
+    background: var(--ms-color-warning-bg);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-k-workbench .ms-k-caveats h2,
+.ms-k-workbench .ms-k-plan-notes h2 {
+    display: inline;
+    flex: none;
+    margin: 0;
+    font-size: inherit;
+    font-weight: var(--ms-font-weight-semibold);
+}
+
+.ms-k-workbench .ms-k-caveats ul,
+.ms-k-workbench .ms-k-plan-notes ul {
+    flex: 1 1 20rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ms-k-workbench .ms-k-caveats li,
+.ms-k-workbench .ms-k-plan-notes li {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The progress table is the last thing of the result, closed, unless nothing matched yet. */
+.ms-k-workbench .ms-k-progress {
+    min-width: 0;
+}

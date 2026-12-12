@@ -245,4 +245,27 @@ public class KafkaSearchTextTests
 
         KafkaSearchText.WindowLine(from, from.AddHours(1), utc).Should().Be("2026-11-11 23:30–2026-11-12 00:30 UTC · 2026-11-11 23:30Z–2026-11-12 00:30Z");
     }
+
+    private static readonly string[] AllTopics = ["orders", "payments", "shipping", "billing", "audit"];
+
+    [Theory]
+    [InlineData(1, "orders")]
+    [InlineData(3, "orders, payments, shipping")]
+    [InlineData(4, "orders, payments, shipping and 1 more")]
+    [InlineData(5, "orders, payments, shipping and 2 more")]
+    public void The_scope_summary_names_the_first_three_topics_and_counts_the_rest(int count, string expected)
+    {
+        string[] topics = [.. AllTopics.Take(count)];
+
+        KafkaSearchText.ScopeSummary(topics, "last 24 h", false, false).Should().Be(expected + " · last 24 h · committed records only");
+    }
+
+    [Fact]
+    public void The_scope_summary_says_the_isolation_always_and_each_option_that_is_on_and_leaves_out_a_window_that_is_not_valid()
+    {
+        KafkaSearchText.ScopeSummary([], null, false, false).Should().Be("No topic selected · committed records only");
+        KafkaSearchText.ScopeSummary(["orders"], KafkaSearchText.RelativeWindow("6 h"), true, false).Should().Be("orders · last 6 h · including uncommitted records");
+        KafkaSearchText.ScopeSummary(["orders"], null, false, true).Should().Be("orders · committed records only · record index ignored");
+        KafkaSearchText.ScopeSummary(["orders"], "w", true, true).Should().Be("orders · w · including uncommitted records · record index ignored");
+    }
 }

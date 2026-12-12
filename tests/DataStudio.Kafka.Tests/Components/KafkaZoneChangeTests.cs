@@ -113,7 +113,7 @@ public class KafkaZoneChangeTests
         string[] Times() => [.. layout.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0].TextContent.Trim())];
         layout.WaitForAssertion(() => Times().Should().HaveCount(3), Wait);
         Times().Should().BeEquivalentTo([Spelt(At(0), Browser), Spelt(At(1), Browser), Spelt(At(2), Browser)]);
-        layout.WaitForAssertion(() => layout.Find(".ms-k-result-banner").TextContent.Should().NotBeEmpty(), Wait);
+        layout.WaitForAssertion(() => layout.Find(".ms-k-status").TextContent.Should().NotBeEmpty(), Wait);
         int calls = rig.BrokerCalls;
 
         string picked = PickAnotherZone(layout, At(0));
