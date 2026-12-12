@@ -215,7 +215,7 @@ Back to the projections
 So many projections, shards and tenants have identities parked that the counts stop at the first of them: a projection may show no badge, or a smaller count, though identities are parked there. Open a projection's parked identities to see its own.
 
 [ParkedIdentitiesIntro]
-Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them. To replay or discard one, use the application's own command line: projections parked, with --replay or --discard.
+Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them. To replay or discard one, use the application's own code or, where the application offers the projections command line, projections parked, with --replay or --discard.
 
 [ParkedIdentitiesNoProjection]
 Name a projection in the address, or use the badge beside it on the projections page.
