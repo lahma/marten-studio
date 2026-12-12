@@ -48,38 +48,171 @@
 <PageTitle>Overview</PageTitle>
 
 <div class="ms-page ms-overview ms-pg-overview">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Overview</h1>
-        <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
-    </div>
+    @* D55: the monitor shape. What needs attention comes first, as links; then the facts; then the main content (the largest tables). The one standing note the page carries, what its
+       row and size numbers are, is a hint beside the table it is about. *@
+    <PageHeader Title="Overview">
+        <Actions>
+            <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
+        </Actions>
+    </PageHeader>
 
     @if (State.ActiveScope is not null)
     {
-        <div class="ms-stat-grid ms-overview-tiles">
-            <StatCard Title="PostgreSQL" Value="@ServerValue" Color="@(server?.Facts is null ? "warning" : "info")" />
-
-            <StatCard Title="Databases" Value="@DatabaseCount" Color="info" />
-
-            <a class="ms-stat-link" href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)">
-                <StatCard Title="Schemas" Value="@SchemaValue" Color="@(overview is { Refusal: DatabaseRefusal.None } ? "info" : "warning")" />
-            </a>
-
-            <a class="ms-stat-link" href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)">
-                <StatCard Title="Tables" Value="@CountValue(static x => x.Tables)" Color="info" />
-            </a>
-
-            <a class="ms-stat-link" href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)">
-                <StatCard Title="Estimated size" Value="@SizeValue" Color="info" />
-            </a>
-
-            <a class="ms-stat-link" href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope)">
-                <StatCard Title="Connections" Value="@ConnectionValue" Color="@(sessions is { Refusal: DatabaseRefusal.None } ? "info" : "warning")" />
-            </a>
-
-            <a class="ms-stat-link ms-overview-health-tile" href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">
-                <StatCard Title="Health" Value="@HealthValue" Color="@HealthColor" />
-            </a>
+        <div class="ms-ovw-attention">
+        <StatLinks Label="Needs attention">
+            <StatLink Href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope)" Value="@ConnectionValue" Label="Connections" Tone="@ConnectionTone" />
+            <StatLink Href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)" Value="@HealthValue" Label="Health" Tone="@HealthTone" />
+        </StatLinks>
         </div>
+
+        <FactLine Label="At a glance">
+            <Fact Value="@ServerValue" Label="PostgreSQL" LabelFirst="true" />
+            <Fact Value="@DatabaseCount" Label="databases" />
+            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope)" Value="@SchemaValue" Label="schemas" />
+            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@CountValue(static x => x.Tables)" Label="tables" />
+            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@SizeValue" Label="estimated size" />
+        </FactLine>
+
+        <section class="ms-section ms-overview-region ms-pg-overview-tables" data-ms-main>
+            <div class="ms-ovw-region-head">
+                <h2 class="ms-section-title">Largest tables</h2>
+                @* A note about this one table, on request (D55 rule 4), word for word. *@
+                <InfoHint Label="About the row and size numbers" NoteId="ms-pg-overview-estimate-note">
+                    <span class="ms-pg-overview-estimate">Postgres' own estimates (<code>reltuples</code>, <code>relpages</code>) as of the table's last
+                    vacuum or analyze: reading them takes no lock and scans nothing.</span>
+                </InfoHint>
+            </div>
+
+            @if (tablesError is { Length: > 0 } tablesProblem)
+            {
+                <ErrorAlert Message="@tablesProblem" OnRetry="RefreshAsync" />
+            }
+            else if (tables is null)
+            {
+                <p class="ms-muted">@(started ? "Reading..." : "Read once the page is interactive.")</p>
+            }
+            else if (tables.Refusal != DatabaseRefusal.None)
+            {
+                <p class="ms-muted">@tables.Reason</p>
+            }
+            else if (LargestTables.Count == 0)
+            {
+                <p class="ms-muted">No table in the schemas this studio shows you.</p>
+            }
+            else
+            {
+                <TableScroll Label="Largest tables">
+                    <table class="ms-table ms-pg-overview-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Table</th>
+                                <th scope="col" class="ms-num">Rows</th>
+                                <th scope="col" class="ms-num">Size</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (DatabaseRelationSummary table in LargestTables)
+                            {
+                                <tr @key="table.Schema + '.' + table.Name">
+                                    <td>
+                                        <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, table.Schema, table.Name)">@DatabaseLinks.QualifiedName(table.Schema, table.Name)</a>
+                                    </td>
+                                    <td class="ms-num">@(table.EstimatedRows is { } rows ? "~" + rows.ToString("N0", CultureInfo.InvariantCulture) : "not analysed")</td>
+                                    <td class="ms-num">~@SqlCellFormat.Bytes(table.SizeBytes ?? 0)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+
+                @* A result that is partial says so, as one line that stays. *@
+                @if (tables.Truncated)
+                {
+                    <p class="ms-muted ms-pg-overview-truncated">Only the first @Count(tables.Items.Count, "table") listed were weighed.</p>
+                }
+            }
+        </section>
+
+        <section class="ms-section ms-overview-region ms-overview-health">
+            <h2 class="ms-section-title">Health</h2>
+
+            @if (healthError is { Length: > 0 } healthProblem)
+            {
+                <ErrorAlert Message="@healthProblem" OnRetry="RefreshAsync" />
+            }
+            else if (health is null)
+            {
+                <p class="ms-muted">@(started ? "Checking..." : "Checked once the page is interactive.")</p>
+            }
+            else if (health.Refusal != HealthRefusal.None)
+            {
+                <p class="ms-muted">@health.Reason</p>
+            }
+            else if (TopFindings.Count == 0)
+            {
+                <p class="ms-muted ms-overview-health-empty">
+                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason) : "Nothing to report.")
+                    <a href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">See what was checked</a>
+                </p>
+            }
+            else
+            {
+                <ul class="ms-overview-list ms-overview-health-list">
+                    @foreach (HealthReportFinding finding in TopFindings)
+                    {
+                        <li class="ms-overview-list-item" @key="finding.MuteKey">
+                            <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
+                            <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)">@finding.Finding.Title</a>
+                        </li>
+                    }
+                </ul>
+
+                @if (health.WithheldCount > 0)
+                {
+                    <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)</p>
+                }
+            }
+        </section>
+
+        <section class="ms-section ms-overview-region ms-pg-overview-connections">
+            <h2 class="ms-section-title">Connections</h2>
+
+            @if (sessionsError is { Length: > 0 } sessionsProblem)
+            {
+                <ErrorAlert Message="@sessionsProblem" OnRetry="RefreshAsync" />
+            }
+            else if (sessions is null)
+            {
+                <p class="ms-muted">@(started ? "Reading..." : "Read once the page is interactive.")</p>
+            }
+            else if (sessions.Refusal != DatabaseRefusal.None)
+            {
+                <p class="ms-muted">@sessions.Reason</p>
+            }
+            else
+            {
+                <ul class="ms-overview-list">
+                    @foreach (KeyValuePair<string, int> state in sessions.ByState)
+                    {
+                        <li class="ms-overview-list-item" @key="state.Key">
+                            <span class="ms-overview-list-name">@state.Key</span>
+                            <span class="ms-muted">@Count(state.Value, "session")</span>
+                        </li>
+                    }
+                </ul>
+
+                <p class="ms-muted">
+                    @Count(sessions.Waiting, "session") waiting for a lock.
+                    <a href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope)">Open Sessions</a>
+                </p>
+            }
+
+            @* 1.1-NP3: one line about how the application connects, a link to Database › Connection; read once interactive. *@
+            @if (started)
+            {
+                <ConnectionGlanceLine Revision="health?.MeasuredAt" />
+            }
+        </section>
 
         <section class="ms-section ms-overview-region ms-pg-overview-server">
             <h2 class="ms-section-title">Server</h2>
@@ -128,143 +261,6 @@
             else
             {
                 <p class="ms-muted">@server.Failure</p>
-            }
-        </section>
-
-        <section class="ms-section ms-overview-region ms-overview-health">
-            <h2 class="ms-section-title">Health</h2>
-
-            @if (healthError is { Length: > 0 } healthProblem)
-            {
-                <ErrorAlert Message="@healthProblem" OnRetry="RefreshAsync" />
-            }
-            else if (health is null)
-            {
-                <p class="ms-muted">@(started ? "Checking..." : "Checked once the page is interactive.")</p>
-            }
-            else if (health.Refusal != HealthRefusal.None)
-            {
-                <p class="ms-muted">@health.Reason</p>
-            }
-            else if (TopFindings.Count == 0)
-            {
-                <p class="ms-muted ms-overview-health-empty">
-                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason) : "Nothing to report.")
-                    <a href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">See what was checked</a>
-                </p>
-            }
-            else
-            {
-                <ul class="ms-overview-list ms-overview-health-list">
-                    @foreach (HealthReportFinding finding in TopFindings)
-                    {
-                        <li class="ms-overview-list-item" @key="finding.MuteKey">
-                            <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                            <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)">@finding.Finding.Title</a>
-                        </li>
-                    }
-                </ul>
-
-                @if (health.WithheldCount > 0)
-                {
-                    <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)</p>
-                }
-            }
-        </section>
-
-        <section class="ms-section ms-overview-region ms-pg-overview-tables">
-            <h2 class="ms-section-title">Largest tables</h2>
-
-            @if (tablesError is { Length: > 0 } tablesProblem)
-            {
-                <ErrorAlert Message="@tablesProblem" OnRetry="RefreshAsync" />
-            }
-            else if (tables is null)
-            {
-                <p class="ms-muted">@(started ? "Reading..." : "Read once the page is interactive.")</p>
-            }
-            else if (tables.Refusal != DatabaseRefusal.None)
-            {
-                <p class="ms-muted">@tables.Reason</p>
-            }
-            else if (LargestTables.Count == 0)
-            {
-                <p class="ms-muted">No table in the schemas this studio shows you.</p>
-            }
-            else
-            {
-                <TableScroll Label="Largest tables">
-                    <table class="ms-table ms-pg-overview-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Table</th>
-                                <th scope="col" class="ms-num">Rows</th>
-                                <th scope="col" class="ms-num">Size</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (DatabaseRelationSummary table in LargestTables)
-                            {
-                                <tr @key="table.Schema + '.' + table.Name">
-                                    <td>
-                                        <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, table.Schema, table.Name)">@DatabaseLinks.QualifiedName(table.Schema, table.Name)</a>
-                                    </td>
-                                    <td class="ms-num">@(table.EstimatedRows is { } rows ? "~" + rows.ToString("N0", CultureInfo.InvariantCulture) : "not analysed")</td>
-                                    <td class="ms-num">~@SqlCellFormat.Bytes(table.SizeBytes ?? 0)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </TableScroll>
-
-                <p class="ms-muted ms-pg-overview-estimate">
-                    Postgres' own estimates (<code>reltuples</code>, <code>relpages</code>) as of the table's last
-                    vacuum or analyze: reading them takes no lock and scans nothing.
-                    @if (tables.Truncated)
-                    {
-                        <text>Only the first @Count(tables.Items.Count, "table") listed were weighed.</text>
-                    }
-                </p>
-            }
-        </section>
-
-        <section class="ms-section ms-overview-region ms-pg-overview-connections">
-            <h2 class="ms-section-title">Connections</h2>
-
-            @if (sessionsError is { Length: > 0 } sessionsProblem)
-            {
-                <ErrorAlert Message="@sessionsProblem" OnRetry="RefreshAsync" />
-            }
-            else if (sessions is null)
-            {
-                <p class="ms-muted">@(started ? "Reading..." : "Read once the page is interactive.")</p>
-            }
-            else if (sessions.Refusal != DatabaseRefusal.None)
-            {
-                <p class="ms-muted">@sessions.Reason</p>
-            }
-            else
-            {
-                <ul class="ms-overview-list">
-                    @foreach (KeyValuePair<string, int> state in sessions.ByState)
-                    {
-                        <li class="ms-overview-list-item" @key="state.Key">
-                            <span class="ms-overview-list-name">@state.Key</span>
-                            <span class="ms-muted">@Count(state.Value, "session")</span>
-                        </li>
-                    }
-                </ul>
-
-                <p class="ms-muted">
-                    @Count(sessions.Waiting, "session") waiting for a lock.
-                    <a href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope)">Open Sessions</a>
-                </p>
-            }
-
-            @* 1.1-NP3: one line about how the application connects, a link to Database › Connection; read once interactive. *@
-            @if (started)
-            {
-                <ConnectionGlanceLine Revision="health?.MeasuredAt" />
             }
         </section>
 
@@ -407,6 +403,12 @@
             return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion") : "nothing to report";
         }
     }
+
+    /// <summary>The Connections tile's tone: none while the number is fine, a warning while it could not be read.</summary>
+    private string ConnectionTone => sessions is { Refusal: DatabaseRefusal.None } || sessions is null ? string.Empty : "warning";
+
+    /// <summary>The Health tile's tone: only a finding that needs attention (critical or warning) has one, and anything that could not be read or shown is a warning.</summary>
+    private string HealthTone => HealthColor is "danger" or "warning" ? HealthColor : string.Empty;
 
     private string HealthColor
     {

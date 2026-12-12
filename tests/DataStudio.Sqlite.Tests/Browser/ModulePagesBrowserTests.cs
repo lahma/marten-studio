@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Microsoft.Playwright;
 
 namespace DataStudio.Sqlite.Tests.Browser;
@@ -49,7 +51,7 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             await ShowsAsync(content, "Journal mode");
             await ShowsAsync(content, "wal");
             await ShowsAsync(content, "Page size");
-            await ShowsAsync(content, "Tables");
+            await ShowsAsync(content, "tables");
 
             // The two tables SQLite keeps for itself are counted apart and said so (sqlite_sequence and sqlite_stat1).
             await ShowsAsync(content, "leaves out 2 tables SQLite keeps for itself");
@@ -114,6 +116,99 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             }
 
             studio.AssertClean("reading Storage and measuring the table sizes");
+        });
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------------
+    // UX3-OVERVIEWS (D55): the SQLite overview as a monitor
+    // -----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The numbers the overview scenarios measure: the main content's top, the document's height and sideways scroll, and each fact against its line.</summary>
+    private const string MeasureOverview =
+        """
+        () => {
+            const main = document.querySelector('[data-ms-main]');
+            const lines = [...document.querySelectorAll('.ms-fact-line')];
+            const facts = lines.flatMap(line => {
+                const box = line.getBoundingClientRect();
+                const items = [...line.querySelectorAll('.ms-fact')].map(f => ({ f, r: f.getBoundingClientRect() }));
+                const rowStart = Math.min(...items.map(x => x.r.left));
+                return items.map(({ f, r }) => ({
+                    text: f.textContent.trim().replace(/\s+/g, ' '),
+                    overflow: r.right - box.right,
+                    startsRow: Math.abs(r.left - rowStart) < 1,
+                    dotLeftOfLine: (r.left + parseFloat(getComputedStyle(f, '::before').left)) - box.left,
+                }));
+            });
+            return {
+                mainTop: main === null ? -1 : main.getBoundingClientRect().top,
+                mains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
+                documentHeight: document.documentElement.scrollHeight,
+                documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                facts,
+            };
+        }
+        """;
+
+    [BrowserFact]
+    public async Task The_SQLite_overview_leads_with_its_main_content_within_300_px_at_1440_and_does_not_scroll_sideways()
+    {
+        await AdminAsync("overview-anatomy", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await OpenAsync(studio, string.Empty);
+            await page.Locator("[data-ms-main]").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            double top = m.GetProperty("mainTop").GetDouble();
+            TestContext.Current.TestOutputHelper?.WriteLine($"SQLite overview at 1440x900: main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("mains").GetInt32()}");
+
+            top.Should().BeInRange(0, 300, "the main content starts within 300 px of the top");
+            m.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
+            (await page.Locator(".ms-stat-card, .ms-stat-link").CountAsync()).Should().Be(0);
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+            JsonElement narrow = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            TestContext.Current.TestOutputHelper?.WriteLine($"SQLite overview at 390x900: document sideways scroll {narrow.GetProperty("documentOverflow").GetDouble():0.#} px");
+            narrow.GetProperty("documentOverflow").GetDouble().Should().BeLessThanOrEqualTo(0, "the document does not scroll sideways at 390 px");
+
+            studio.AssertClean("the SQLite overview");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_SQLite_overviews_longest_fact_stays_on_its_line_at_375_px_and_a_wrapped_row_starts_with_no_dot()
+    {
+        await AdminAsync("overview-facts-narrow", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(375, 800);
+            await OpenAsync(studio, string.Empty);
+            await page.Locator("[data-ms-main]").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            JsonElement[] facts = [.. m.GetProperty("facts").EnumerateArray()];
+            facts.Should().NotBeEmpty();
+
+            JsonElement longest = facts.OrderByDescending(static x => x.GetProperty("text").GetString()!.Length).First();
+            TestContext.Current.TestOutputHelper?.WriteLine($"SQLite overview at 375 px: {facts.Length} facts, the longest \"{longest.GetProperty("text").GetString()}\" overflows its line by {longest.GetProperty("overflow").GetDouble():0.#} px");
+
+            foreach (JsonElement fact in facts)
+            {
+                fact.GetProperty("overflow").GetDouble().Should().BeLessThanOrEqualTo(0.5, $"the fact \"{fact.GetProperty("text").GetString()}\" ends inside its line");
+
+                if (fact.GetProperty("startsRow").GetBoolean())
+                {
+                    fact.GetProperty("dotLeftOfLine").GetDouble().Should().BeLessThanOrEqualTo(0.5, $"the dot before \"{fact.GetProperty("text").GetString()}\", which starts a row, is outside the line's box where it is clipped");
+                }
+            }
+
+            m.GetProperty("documentOverflow").GetDouble().Should().BeLessThanOrEqualTo(0);
+            studio.AssertClean("the SQLite overview at 375 px");
         });
     }
 }

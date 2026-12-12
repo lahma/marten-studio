@@ -38,6 +38,73 @@ public static class StudioMarkup
             string.Join(", ", component.FindAll(".ms-stat-card-title").Select(x => x.TextContent.Trim())));
     }
 
+    /// <summary>The number or word on the stat link (a tile that is a link) with the given label.</summary>
+    public static string StatLinkValue<TComponent>(this IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent =>
+        StatLink(component, label).QuerySelector(".ms-stat-tile-value")?.TextContent.Trim() ?? string.Empty;
+
+    /// <summary>The tone of the stat link with the given label: <c>warning</c>, <c>danger</c>, or an empty string for a tile with none.</summary>
+    public static string StatLinkTone<TComponent>(this IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent =>
+        StatLink(component, label).ClassList.FirstOrDefault(static x => x is "ms-stat-tile-warning" or "ms-stat-tile-danger")?["ms-stat-tile-".Length..] ?? string.Empty;
+
+    /// <summary>Where the stat link with the given label leads.</summary>
+    public static string StatLinkHref<TComponent>(this IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent =>
+        StatLink(component, label).GetAttribute("href") ?? string.Empty;
+
+    /// <summary>The labels of every stat link on the page.</summary>
+    public static List<string> StatLinkLabels<TComponent>(this IRenderedComponent<TComponent> component)
+        where TComponent : IComponent =>
+        [.. component.FindAll(".ms-stat-tile .ms-stat-tile-label").Select(x => x.TextContent.Trim())];
+
+    private static IElement StatLink<TComponent>(IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent
+    {
+        foreach (IElement tile in component.FindAll(".ms-stat-tile"))
+        {
+            if (string.Equals(tile.QuerySelector(".ms-stat-tile-label")?.TextContent.Trim(), label, StringComparison.Ordinal))
+            {
+                return tile;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"The page rendered no stat link labelled '{label}'. It rendered: " +
+            string.Join(", ", component.FindAll(".ms-stat-tile-label").Select(x => x.TextContent.Trim())));
+    }
+
+    /// <summary>The value of the fact (one item of a fact line) with the given label.</summary>
+    public static string FactValue<TComponent>(this IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent =>
+        Fact(component, label).QuerySelector(".ms-fact-value")?.TextContent.Trim() ?? string.Empty;
+
+    /// <summary>Where the fact with the given label leads, or an empty string for a fact that links nowhere.</summary>
+    public static string FactHref<TComponent>(this IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent =>
+        Fact(component, label).QuerySelector("a")?.GetAttribute("href") ?? string.Empty;
+
+    /// <summary>The labels of every fact on the page.</summary>
+    public static List<string> FactLabels<TComponent>(this IRenderedComponent<TComponent> component)
+        where TComponent : IComponent =>
+        [.. component.FindAll(".ms-fact .ms-fact-label").Select(x => x.TextContent.Trim())];
+
+    private static IElement Fact<TComponent>(IRenderedComponent<TComponent> component, string label)
+        where TComponent : IComponent
+    {
+        foreach (IElement fact in component.FindAll(".ms-fact"))
+        {
+            if (string.Equals(fact.QuerySelector(".ms-fact-label")?.TextContent.Trim(), label, StringComparison.Ordinal))
+            {
+                return fact;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"The page rendered no fact labelled '{label}'. It rendered: " +
+            string.Join(", ", component.FindAll(".ms-fact-label").Select(x => x.TextContent.Trim())));
+    }
+
     /// <summary>The value of the key/value row with the given key.</summary>
     public static string KeyValue<TComponent>(this IRenderedComponent<TComponent> component, string key)
         where TComponent : IComponent

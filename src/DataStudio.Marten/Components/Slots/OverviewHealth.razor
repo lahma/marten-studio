@@ -17,9 +17,8 @@
    Shared, so a tick assembles one report and asks the host's authorization once, not twice. *@
 @if (string.Equals(Part, StoreOverviewHealthSlot.Tile, StringComparison.Ordinal))
 {
-    <a class="ms-stat-link ms-overview-health-tile" href="@HealthLinks.ToPage(Scope)">
-        <StatCard Title="Health" Value="@HealthValue" Color="@HealthColor" />
-    </a>
+    @* A tile of the Overview's row of what needs attention (D55): a link to the Health page, with a tone only for what needs attention. *@
+    <StatLink Href="@HealthLinks.ToPage(Scope)" Value="@HealthValue" Label="Health" Tone="@HealthTone" />
 }
 else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Ordinal))
 {
@@ -184,7 +183,10 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         }
     }
 
-    /// <summary>The tile's colour: the worst finding the visitor may see, and never green while any is withheld.</summary>
+    /// <summary>The tile's tone: only a finding that needs attention (critical or warning) has one, or a check that could not run; the tile is never toned for what is fine, and a withheld finding is never described by it.</summary>
+    private string HealthTone => HealthColor is "danger" or "warning" ? HealthColor : string.Empty;
+
+    /// <summary>The worst finding the visitor may see, as the colour it has always been drawn in, and never green while any is withheld.</summary>
     private string HealthColor
     {
         get

@@ -1,7 +1,9 @@
 @using System.Globalization
+@using DataStudio.Database.Services.Database
 @implements IAsyncDisposable
 @inject ISqliteOverviewReader Reader
 @inject StudioState State
+@inject StudioDescriptor Descriptor
 
 @*
     The SQLite module's overview: the body of the SQLite module's home page (the database kit's StudioHome, once the kit's pages are served at this module's segment),
@@ -17,14 +19,31 @@
 <PageTitle>Overview</PageTitle>
 
 <div class="ms-page ms-overview ms-sqlite-overview">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Overview</h1>
-        <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
-    </div>
+    @* D55: the monitor shape. The module has no list of what needs attention to link to, so the page leads with its facts and then the database's own section, its main content. *@
+    <PageHeader Title="Overview">
+        <Actions>
+            <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
+        </Actions>
+    </PageHeader>
 
     @if (State.ActiveScope is not null)
     {
-        <section class="ms-section ms-overview-region ms-sqlite-overview-database">
+        @if (read?.Facts is { } objects)
+        {
+            <FactLine Label="At a glance">
+                <Fact Href="@Browser(DatabaseObjectCategory.Tables)" Value="@Number(objects.Tables)" Label="tables" />
+                <Fact Href="@Browser(DatabaseObjectCategory.Views)" Value="@Number(objects.Views)" Label="views" />
+                <Fact Value="@Number(objects.Indexes)" Label="indexes" />
+                <Fact Href="@Browser(DatabaseObjectCategory.Triggers)" Value="@Number(objects.Triggers)" Label="triggers" />
+            </FactLine>
+            @if (objects.SqliteTables > 0)
+            {
+                @* The browser lists SQLite's own tables too, so its count of tables is higher than this one's: say how many this one leaves out. It narrows the number above, so it stays on the page. *@
+                <p class="ms-muted">@SqliteWords.OverviewSqliteTables(objects.SqliteTables)</p>
+            }
+        }
+
+        <section class="ms-section ms-overview-region ms-sqlite-overview-database" data-ms-main>
             <h2 class="ms-section-title">Database</h2>
 
             @if (error is { Length: > 0 } problem)
@@ -102,20 +121,6 @@
             }
         </section>
 
-        @if (read?.Facts is { } objects)
-        {
-            <div class="ms-stat-grid ms-overview-tiles">
-                <StatCard Title="Tables" Value="@Number(objects.Tables)" Color="info" />
-                <StatCard Title="Views" Value="@Number(objects.Views)" Color="info" />
-                <StatCard Title="Indexes" Value="@Number(objects.Indexes)" Color="info" />
-                <StatCard Title="Triggers" Value="@Number(objects.Triggers)" Color="info" />
-            </div>
-            @if (objects.SqliteTables > 0)
-            {
-                @* The browser lists SQLite's own tables too, so its count of tables is higher than this one's: say how many this one leaves out. *@
-                <p class="ms-muted">@SqliteWords.OverviewSqliteTables(objects.SqliteTables)</p>
-            }
-        }
     }
 </div>
 
@@ -206,6 +211,8 @@
             }
         }
     }
+
+    private string Browser(DatabaseObjectCategory kind) => DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: kind);
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

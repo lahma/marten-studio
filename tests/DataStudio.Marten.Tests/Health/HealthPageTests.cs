@@ -320,8 +320,8 @@ public class HealthPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("2 criticals"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-danger");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("2 criticals"));
+        page.StatLinkTone("Health").Should().Be("danger");
         page.TextOfAll(".ms-overview-health-list .ms-overview-list-name").Should().Equal("Pinned", "Nobody runs the daemon", "AutoCreate in Production");
         page.Find(".ms-overview-health-list a").GetAttribute("href").Should().StartWith("postgres/health?").And.EndWith("#finding-d01");
     }
@@ -342,8 +342,8 @@ public class HealthPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("1 check could not run"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-warning").And.NotContain("ms-stat-card-success");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("1 check could not run"));
+        page.StatLinkTone("Health").Should().Be("warning");
     }
 
     private static HealthCheckStatus FailedCheck() =>
@@ -364,9 +364,9 @@ public class HealthPageTests
 
     /// <summary>A suggestion beside a failed check is not an info tile: the tile is the warning colour unless something worse is showing.</summary>
     [Theory]
-    [InlineData("Info", "ms-stat-card-warning")]
-    [InlineData("Warning", "ms-stat-card-warning")]
-    [InlineData("Critical", "ms-stat-card-danger")]
+    [InlineData("Info", "warning")]
+    [InlineData("Warning", "warning")]
+    [InlineData("Critical", "danger")]
     public async Task The_overview_tile_is_the_warning_colour_for_a_failed_check_unless_a_critical_finding_shows(string severity, string expected)
     {
         HealthSeverity worst = Enum.Parse<HealthSeverity>(severity);
@@ -376,7 +376,7 @@ public class HealthPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardClasses("Health").Should().Contain(expected));
+        page.WaitForAssertion(() => page.StatLinkTone("Health").Should().Be(expected));
     }
 
     [Fact]
@@ -386,8 +386,8 @@ public class HealthPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("nothing to report"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-success");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("nothing to report"));
+        page.StatLinkTone("Health").Should().BeEmpty("a tile that is fine has no tone");
         page.Find(".ms-overview-health").TextContent.Should().Contain("See what was checked");
     }
 

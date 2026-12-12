@@ -19,18 +19,18 @@ namespace DataStudio.Marten.Tests.Components;
 public class OverviewTests
 {
     [Fact]
-    public void The_tiles_carry_the_facts_the_service_reported()
+    public void The_fact_line_carries_the_facts_the_service_reported()
     {
         using var context = new StudioComponentContext();
         context.StoreInfo.WithStore(documentTypes: 7, postgresVersion: "17.2");
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Databases").Should().Be("1");
-        page.StatCardValue("Document types").Should().Be("7");
-        page.StatCardValue("Event types").Should().Be("4");
-        page.StatCardValue("PostgreSQL").Should().Be("17.2");
-        page.StatCardClasses("PostgreSQL").Should().Contain("ms-stat-card-success");
+        page.FactValue("databases").Should().Be("1");
+        page.FactValue("document types").Should().Be("7");
+        page.FactValue("event types").Should().Be("4");
+        page.FactValue("PostgreSQL").Should().Be("17.2");
+        page.FactHref("PostgreSQL").Should().BeEmpty("a number with no list to go to is not a link");
     }
 
     /// <summary>1.1-NP3: one line about how the store connects, from the Connection page's own service, linking to the page.</summary>
@@ -72,19 +72,18 @@ public class OverviewTests
         page.FindAll(".ms-overview-connection").Should().BeEmpty();
     }
 
+    /// <summary>D55: what the store was configured with is the Configuration page's, so the Overview has one line of links to it and not a block of settings.</summary>
     [Fact]
-    public void The_event_store_configuration_is_rendered_as_facts_a_person_can_act_on()
+    public void The_event_store_configuration_is_one_line_of_links_and_not_a_block_of_settings()
     {
         using var context = new StudioComponentContext();
         context.StoreInfo.WithStore();
 
         var page = context.Render<Overview>();
 
-        page.KeyValue("Stream identity").Should().Be("Guid");
-        page.KeyValue("Append mode").Should().Be("Quick");
-        page.KeyValue("Event tenancy").Should().Be("Single");
-        page.KeyValue("Event schema").Should().Be("studio_sample_events");
-        page.KeyValue("Tenancy").Should().Be("Single");
+        page.FindAll(".ms-overview-store .ms-ovw-links").Should().ContainSingle();
+        page.Find(".ms-overview-store .ms-ovw-links a").GetAttribute("href").Should().StartWith("marten/config");
+        page.FindAll(".ms-kv-key").Select(static x => x.TextContent.Trim()).Should().NotContain(["Tenancy", "Stream identity", "Append mode", "Event tenancy", "Event schema"]);
     }
 
     [Fact]
@@ -123,7 +122,7 @@ public class OverviewTests
         }
         else
         {
-            page.KeyValue("PostgreSQL").Should().Be(line);
+            page.Find(".ms-overview-floor").TextContent.Trim().Should().Be("PostgreSQL " + line);
         }
     }
 
@@ -132,15 +131,14 @@ public class OverviewTests
     /// is a value (plan section 4.8).
     /// </summary>
     [Fact]
-    public void A_Postgres_version_that_could_not_be_read_says_unknown_in_amber()
+    public void A_Postgres_version_that_could_not_be_read_says_unknown()
     {
         using var context = new StudioComponentContext();
         context.StoreInfo.WithStore(postgresVersion: null);
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("PostgreSQL").Should().Be("unknown");
-        page.StatCardClasses("PostgreSQL").Should().Contain("ms-stat-card-warning");
+        page.FactValue("PostgreSQL").Should().Be("unknown");
     }
 
     /// <summary>A database that cannot be reached breaks its own region and nothing else.</summary>
@@ -156,7 +154,7 @@ public class OverviewTests
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("28P01");
         page.FindAll("section").Should().HaveCount(2, "the healthy store is still drawn");
-        page.StatCardValue("Databases").Should().Be("1");
+        page.FactValue("databases").Should().Be("1");
     }
 
     [Fact]
@@ -206,7 +204,7 @@ public class OverviewTests
         {
             context.StoreInfo.Loads.Should().Be(2);
             page.FindAll(".ms-error-alert").Should().BeEmpty();
-            page.StatCardValue("Databases").Should().Be("1");
+            page.FactValue("databases").Should().Be("1");
         });
     }
 
@@ -286,12 +284,12 @@ public class OverviewTests
 
         // D8's tilde: these are reltuples estimates, and a dashboard that ran count(*) per tile per
         // refresh would be a denial of service against the database it is meant to explain.
-        page.StatCardValue("Streams").Should().Be("~1,200");
-        page.StatCardValue("Events").Should().Be("~9,400");
-        page.StatCardValue("High-water mark").Should().Be("#1,000");
-        page.StatCardValue("Max projection lag").Should().Be("600");
-        page.StatCardValue("Dead letters").Should().Be("3");
-        page.StatCardClasses("Dead letters").Should().Contain("ms-stat-card-danger");
+        page.FactValue("streams").Should().Be("~1,200");
+        page.FactValue("events").Should().Be("~9,400");
+        page.FactValue("high-water mark").Should().Be("#1,000");
+        page.StatLinkValue("Max projection lag").Should().Be("600");
+        page.StatLinkValue("Dead letters").Should().Be("3");
+        page.StatLinkTone("Dead letters").Should().Be("danger");
     }
 
     /// <summary>REVIEW-3E finding 5: the tile and the region are two instances of the health slot, and between them they read the report once.</summary>
@@ -304,7 +302,7 @@ public class OverviewTests
 
         page.WaitForAssertion(() => page.FindAll("section.ms-overview-health").Should().ContainSingle());
         page.WaitForAssertion(() => context.Health.Requests.Should().NotBeEmpty());
-        page.FindAll(".ms-overview-health-tile").Should().ContainSingle();
+        page.StatLinkLabels().Where(static x => x == "Health").Should().ContainSingle();
         context.Health.Requests.Should().ContainSingle("the tile and the region ask once between them");
     }
 
@@ -327,13 +325,13 @@ public class OverviewTests
     }
 
     [Fact]
-    public async Task Every_tile_links_to_the_page_that_explains_it()
+    public async Task Every_tile_and_every_linked_fact_leads_to_the_page_that_explains_it()
     {
         using StudioComponentContext context = await ScopedAsync();
 
         var page = context.Render<Overview>();
 
-        List<string> hrefs = [.. page.FindAll(".ms-overview-tiles a").Select(x => x.GetAttribute("href") ?? string.Empty)];
+        List<string> hrefs = [.. page.FindAll(".ms-stat-tiles a, .ms-fact-line a").Select(x => x.GetAttribute("href") ?? string.Empty)];
 
         hrefs.Should().HaveCount(7);
         hrefs.Should().Contain(x => x.StartsWith("postgres/health?", StringComparison.Ordinal), "the Health tile opens the Health page");
@@ -358,8 +356,8 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Daemon").Should().Be("not hosted in this process");
-        page.StatCardClasses("Daemon").Should().Contain("ms-stat-card-info");
+        page.FactValue("daemon").Should().Be("not hosted in this process");
+        page.StatLinkLabels().Should().NotContain("Daemon", "the daemon is a tile only while it needs looking at");
     }
 
     [Fact]
@@ -370,8 +368,9 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Daemon").Should().Be("paused (1)");
-        page.StatCardClasses("Daemon").Should().Contain("ms-stat-card-warning");
+        page.StatLinkValue("Daemon").Should().Be("paused (1)");
+        page.StatLinkTone("Daemon").Should().Be("warning");
+        page.FactLabels().Should().NotContain("daemon", "it is a tile now, and nothing is shown twice");
     }
 
     /// <summary>
@@ -387,13 +386,14 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("High-water mark").Should().Be("unknown");
-        page.StatCardValue("Max projection lag").Should().Be("unknown");
-        page.StatCardValue("Daemon").Should().Be("unknown");
+        page.FactValue("high-water mark").Should().Be("unknown");
+        page.StatLinkValue("Max projection lag").Should().Be("unknown");
+        page.StatLinkValue("Daemon").Should().Be("unknown");
 
-        page.StatCardValue("Streams").Should().Be("~1,200");
-        page.StatCardValue("Dead letters").Should().Be("0");
-        page.StatCardValue("Databases").Should().Be("1", "the store sections load on their own");
+        page.FactValue("streams").Should().Be("~1,200");
+        page.StatLinkValue("Dead letters").Should().Be("0");
+        page.StatLinkTone("Dead letters").Should().BeEmpty("a count that is fine has no tone");
+        page.FactValue("databases").Should().Be("1", "the store sections load on their own");
 
         page.Find(".ms-overview-projections .ms-error-alert").TextContent.Should().Contain("progression table is gone");
     }
@@ -411,10 +411,10 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Streams").Should().Be("unknown");
-        page.StatCardValue("Events").Should().Be("unknown");
+        page.FactValue("streams").Should().Be("unknown");
+        page.FactValue("events").Should().Be("unknown");
         page.Find(".ms-overview .ms-error-alert").TextContent.Should().Contain("[42P01]");
-        page.StatCardValue("Databases").Should().Be("1");
+        page.FactValue("databases").Should().Be("1");
     }
 
     [Fact]
@@ -425,8 +425,8 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Dead letters").Should().Be("unknown");
-        page.StatCardClasses("Dead letters").Should().Contain("ms-stat-card-warning");
+        page.StatLinkValue("Dead letters").Should().Be("unknown");
+        page.StatLinkTone("Dead letters").Should().Be("warning");
     }
 
     /// <summary>
@@ -446,8 +446,8 @@ public class OverviewTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Streams").Should().Be("~1,200"), TimeSpan.FromSeconds(5));
-        page.FindAll(".ms-stat-card-title").Select(static x => x.TextContent.Trim()).Should().NotContain("Dead letters");
+        page.WaitForAssertion(() => page.FactValue("streams").Should().Be("~1,200"), TimeSpan.FromSeconds(5));
+        page.StatLinkLabels().Should().NotContain("Dead letters");
         context.EventData.DeadLetterCountReads.Should().Be(0, "a hidden type's count is not asked for");
     }
 
@@ -783,7 +783,7 @@ public class OverviewTests
         context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
 
         var page = context.Render<Overview>();
-        page.StatCardValue("Streams").Should().Be("~1,200");
+        page.FactValue("streams").Should().Be("~1,200");
 
         // The other store's counts read is held open, and the test waits until that read has been asked. Which of two overlapping
         // runs reaches the service first is the scheduler's, and a gate that "the next read" takes could be taken by the run for
@@ -804,13 +804,13 @@ public class OverviewTests
 
             await context.State.SetScopeAsync("default", null, null, Xunit.TestContext.Current.CancellationToken).Bounded();
 
-            page.StatCardValue("Streams").Should().Be("~77", "the run for the scope the selector is on landed");
+            page.FactValue("streams").Should().Be("~77", "the run for the scope the selector is on landed");
 
             // Now the abandoned run finishes, holding the first store's numbers.
             held.SetResult();
             await movedAway.Bounded();
 
-            page.StatCardValue("Streams").Should().Be("~77", "the abandoned run must not put the old scope's numbers back");
+            page.FactValue("streams").Should().Be("~77", "the abandoned run must not put the old scope's numbers back");
             context.EventData.FeedRequests.Should().HaveCount(2,
                 "the abandoned run stopped where it noticed rather than reading five more regions");
         }

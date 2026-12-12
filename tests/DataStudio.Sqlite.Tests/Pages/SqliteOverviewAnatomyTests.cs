@@ -1,0 +1,63 @@
+using Bunit;
+
+using DataStudio.Sqlite.Components.Pages;
+using DataStudio.Sqlite.Tests.Support;
+
+namespace DataStudio.Sqlite.Tests.Pages;
+
+/// <summary>D55 (UX3-OVERVIEWS): the SQLite overview leads with one line of facts, then the database's own section as its main content.</summary>
+public sealed class SqliteOverviewAnatomyTests : IDisposable
+{
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+
+    private readonly BrowserDatabase database = new(analyze: true);
+
+    public void Dispose() => database.Dispose();
+
+    private async Task<SqliteComponentContext> ContextAsync() =>
+        await new SqliteComponentContext(
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(database.Path)));
+            }).ReadyAsync();
+
+    [Fact]
+    public async Task The_header_is_the_shared_page_header_with_Refresh()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
+
+        page.Find(".ms-page-head h1").TextContent.Trim().Should().Be("Overview");
+        page.Find(".ms-page-head-actions .ms-overview-refresh").TextContent.Trim().Should().Be("Refresh");
+    }
+
+    [Fact]
+    public async Task The_facts_are_one_line_and_the_database_section_is_the_main_content()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
+
+        page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim()).Should().Equal("tables", "views", "indexes", "triggers");
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-sqlite-overview-database");
+        page.FindAll(".ms-stat-card, .ms-stat-grid").Should().BeEmpty();
+        page.Markup.IndexOf("ms-fact-line", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("data-ms-main", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_count_of_tables_that_leaves_out_the_own_tables_of_SQLite_says_so_and_the_tables_and_views_are_links()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
+
+        page.Markup.Should().Contain("The tables count leaves out 2 tables SQLite keeps for itself");
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "tables").QuerySelector("a")!.GetAttribute("href").Should().Contain("database");
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "indexes").QuerySelector("a").Should().BeNull("the browser has no list of indexes by kind");
+    }
+}

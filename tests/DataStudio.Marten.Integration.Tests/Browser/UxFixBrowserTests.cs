@@ -269,17 +269,17 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(width, 900);
             await studio.GoAsync(fixture.Root.StudioUrl("marten"));
-            await page.Locator(".ms-overview-tiles .ms-stat-card").Nth(5).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-stat-tile", new PageLocatorOptions { HasTextString = "Health" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             // The Health tile says "checking" until the advisor has answered; it is the one that overflowed, so it is measured answered.
             await page.WaitForFunctionAsync(
-                "() => { const v = document.querySelector('.ms-overview-health-tile .ms-stat-card-value'); return v !== null && v.textContent.trim() !== 'checking'; }",
+                "() => { const t = [...document.querySelectorAll('.ms-stat-tile')].find(x => x.textContent.includes('Health')); const v = t?.querySelector('.ms-stat-tile-value'); return v !== undefined && v !== null && v.textContent.trim() !== 'checking'; }",
                 null,
                 Wait);
 
             string[] wide = await page.EvaluateAsync<string[]>(
                 """
-                () => [...document.querySelectorAll('.ms-overview-tiles .ms-stat-card')].flatMap(card => {
+                () => [...document.querySelectorAll('.ms-stat-tile')].flatMap(card => {
                     const box = card.getBoundingClientRect();
                     const problems = [];
                     if (card.scrollWidth > card.clientWidth + 1) problems.push(card.textContent.trim() + ': scrollWidth ' + card.scrollWidth + ' > ' + card.clientWidth);

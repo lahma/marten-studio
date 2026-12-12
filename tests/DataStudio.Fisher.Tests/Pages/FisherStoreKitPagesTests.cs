@@ -58,7 +58,7 @@ public sealed class FisherStoreKitPagesTests
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("Latest events").And.Contain("order_placed"));
         page.Find(".ms-page-title").TextContent.Should().Be("Overview");
-        page.Markup.Should().Contain("Streams").And.Contain("High-water mark");
+        page.Markup.Should().Contain("streams").And.Contain("high-water mark");
     }
 
     [Fact]

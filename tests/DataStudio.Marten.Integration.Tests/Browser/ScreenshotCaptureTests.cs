@@ -94,7 +94,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         // browser's colour-scheme preference, because that is the state a reader of the README is looking
         // at: an explicit `data-theme`, not whatever the machine that took the picture preferred.
         await studio.GoAsync(host.StudioUrl("marten"));
-        await studio.Page.Locator(".ms-overview-tiles .ms-stat-card").First.WaitForAsync();
+        await studio.Page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync();
         await studio.SetThemeAsync("light");
         await CaptureAsync(studio, directory, "overview-light");
 

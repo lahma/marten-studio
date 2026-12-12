@@ -194,7 +194,7 @@ public class SqlConsolePanelTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Document types").Should().Be("7");
+        page.FactValue("document types").Should().Be("7");
         MartenSpine.Routes.Match("marten")!.PageType.Should().Be<Overview>();
     }
 

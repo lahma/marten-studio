@@ -21,10 +21,13 @@
 <PageTitle>Overview</PageTitle>
 
 <div class="ms-page ms-overview">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Overview</h1>
-        <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
-    </div>
+    @* D55: the monitor shape. What needs attention comes first, as links; then the facts; then the main content (the projection health table). The page has no standing explanation of its own: the one note
+       it carries, how the newest-streams list is ordered, is a hint beside that list. *@
+    <PageHeader Title="Overview">
+        <Actions>
+            <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
+        </Actions>
+    </PageHeader>
 
     @* ----------------------------------------------------------------------------------------------
        1.2 (SCOPE-1): with two or more stores, one line naming each of them - from the header's own listing, so it does no I/O -
@@ -33,7 +36,7 @@
        ---------------------------------------------------------------------------------------------- *@
     @if (State.KnownStoreCount > 1)
     {
-        <nav class="ms-stores-strip" aria-label="Stores">
+        <nav class="ms-stores-strip ms-ovw-strip" aria-label="Stores">
             <ul class="ms-stores-strip-list">
                 @foreach (StoreListing listing in State.AvailableStores)
                 {
@@ -60,67 +63,55 @@
     @if (State.ActiveScope is not null)
     {
         @* ------------------------------------------------------------------------------------------
-           The tiles. Six numbers about the database the scope selector is pointed at, each linking to
-           the screen that explains it, each drawn from its own region so that one unreadable answer
-           does not blank the other five (plan section 4.8).
+           What needs attention, as links: only the numbers that matter and have a list to go to, each its own link, each from its own region so that one unreadable
+           answer does not blank the others (plan section 4.8). A tone only where the number needs attention; one that is fine has none.
            ------------------------------------------------------------------------------------------ *@
-        <div class="ms-stat-grid ms-overview-tiles">
-            <a class="ms-stat-link" href="@Link(EventLinks.StreamsRoute)">
-                <StatCard Title="Streams" Value="@counts.Streams.Display" Color="@CountColor(counts.Streams)" />
-            </a>
-
-            <a class="ms-stat-link" href="@Link(EventLinks.FeedRoute)">
-                <StatCard Title="Events" Value="@counts.Events.Display" Color="@CountColor(counts.Events)" />
-            </a>
-
-            <a class="ms-stat-link" href="@Link(ProjectionsRoute)">
-                <StatCard Title="High-water mark" Value="@HighWaterMarkValue" Color="@HighWaterMarkColor" />
-            </a>
-
-            <a class="ms-stat-link" href="@Link(ProjectionsRoute)">
-                <StatCard Title="Max projection lag" Value="@MaxLagValue" Color="@MaxLagColor" />
-            </a>
-
-            <a class="ms-stat-link" href="@Link(ProjectionsRoute)">
-                <StatCard Title="Daemon" Value="@DaemonValue" Color="@DaemonColor" />
-            </a>
-
-            @* Absent, not "unknown", for a host that hides DeadLetterEvent: a hidden type is absent (D27), and an amber
-               tile would call the host's own configuration a problem. *@
+        <div class="ms-ovw-attention">
+        <StatLinks Label="Needs attention">
+            @* Absent, not "unknown", for a host that hides DeadLetterEvent: a hidden type is absent (D27), and a warning tile
+               would call the host's own configuration a problem. *@
             @if (DeadLettersShown)
             {
-                <a class="ms-stat-link" href="@Link(EventLinks.DeadLettersRoute)">
-                    <StatCard Title="Dead letters" Value="@DeadLetterValue" Color="@DeadLetterColor" />
-                </a>
+                <StatLink Href="@Link(EventLinks.DeadLettersRoute)" Value="@DeadLetterValue" Label="Dead letters" Tone="@DeadLetterTone" />
+            }
+
+            <StatLink Href="@Link(ProjectionsRoute)" Value="@MaxLagValue" Label="Max projection lag" Tone="@MaxLagTone" />
+
+            @* The daemon is a fact below; it is a tile only while it needs looking at (stopped, paused, unknown). *@
+            @if (DaemonNeedsAttention)
+            {
+                <StatLink Href="@Link(ProjectionsRoute)" Value="@DaemonValue" Label="Daemon" Tone="warning" />
             }
 
             @if (Slots.OverviewHealth is { } healthTile)
             {
                 <DynamicComponent Type="healthTile" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Tile, healthRefresh, healthReload, healthRead)" />
             }
+        </StatLinks>
         </div>
 
-        @* ------------------------------------------------------------------------------------------
-           Health: the module's own region (the advisor's three worst unmuted findings), drawn by its slot. The slot reads only once the
-           page is interactive, and at the health interval rather than at every tick - the sweep behind it is shared with the Health
-           page and everybody else watching this database.
-           ------------------------------------------------------------------------------------------ *@
-        @if (Slots.OverviewHealth is { } healthRegion)
-        {
-            <DynamicComponent Type="healthRegion" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Region, healthRefresh, healthReload, healthRead)" />
-        }
+        @* The other numbers, on one line; the ones that have a list to go to are links. The store's own (its databases, document types, event types and server) stand here too, from the card read below. *@
+        <FactLine Label="At a glance">
+            <Fact Href="@Link(EventLinks.StreamsRoute)" Value="@counts.Streams.Display" Label="streams" />
+            <Fact Href="@Link(EventLinks.FeedRoute)" Value="@counts.Events.Display" Label="events" />
+            <Fact Href="@Link(ProjectionsRoute)" Value="@HighWaterMarkValue" Label="high-water mark" LabelFirst="true" />
+            @if (!DaemonNeedsAttention)
+            {
+                <Fact Href="@Link(ProjectionsRoute)" Value="@DaemonValue" Label="daemon" LabelFirst="true" />
+            }
 
-        @if (WorstShardName is { Length: > 0 } worst)
-        {
-            <p class="ms-muted ms-overview-worst">
-                The worst shard is <code>@worst</code>, @(projections.MaxLag.ToString("N0", CultureInfo.InvariantCulture))
-                events behind the high-water mark.
-            </p>
-        }
+            @if (ActiveStore is { } glance)
+            {
+                <Fact Value="@glance.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="databases" />
+                <Fact Value="@glance.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="document types" />
+                <Fact Value="@(glance.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="event types" />
+                <Fact Value="@(glance.ServerVersion ?? "unknown")" Label="@Settings.StoreText.ServerLabel" LabelFirst="true" />
+            }
+        </FactLine>
 
         @if (countsRegion.Error is { Length: > 0 } countsError)
         {
-            @* The tiles above already say "unknown"; this says why, and offers the retry. Everything
+            @* The numbers above already say "unknown"; this says why, and offers the retry. Everything
                below is gated on the same answer, so a failure here is the one that has to be legible. *@
             <ErrorAlert Message="@($"Data Studio could not read this database's event tables: {countsError}")"
                         OnRetry="RefreshAsync" />
@@ -132,11 +123,11 @@
         else if (!counts.TablesExist)
         {
             @* Nothing below this point has anything to read, and saying so is cheaper and more honest
-               than six tiles reading "unknown". It is also the reason the projection regions were never
+               than a line of numbers reading "unknown". It is also the reason the projection regions were never
                asked: every Marten call that answers for projection progress opens with
                EnsureStorageExistsAsync, and a landing page that created an event store because somebody
-               opened it is exactly what hard rule 14 exists to prevent. *@
-            <div class="ms-empty ms-overview-no-events">
+               opened it is exactly what hard rule 14 exists to prevent. It is the page's main content while there is nothing else to lead with. *@
+            <div class="ms-empty ms-overview-no-events" data-ms-main>
                 <p class="ms-empty-title">This database has no event storage yet</p>
                 <p class="ms-empty-description">
                     Nothing has appended an event, so there are no streams, no projection progress and no
@@ -148,11 +139,11 @@
 
         @* ------------------------------------------------------------------------------------------
            Projection health: the same rows the projections screen draws, in the same order - worst lag
-           first - so this is a prefix of that page rather than a second opinion about it.
+           first - so this is a prefix of that page rather than a second opinion about it. It is the page's main content (D55).
            ------------------------------------------------------------------------------------------ *@
         @if (counts.TablesExist)
         {
-            <section class="ms-section ms-overview-region ms-overview-projections">
+            <section class="ms-section ms-overview-region ms-overview-projections" data-ms-main>
                 <h2 class="ms-section-title">Projection health</h2>
 
                 @if (projectionsRegion.Error is { Length: > 0 } projectionError)
@@ -215,9 +206,30 @@
                             </a>
                         </p>
                     }
+
+                    @if (WorstShardName is { Length: > 0 } worst)
+                    {
+                        <p class="ms-muted ms-overview-worst">
+                            The worst shard is <code>@worst</code>, @(projections.MaxLag.ToString("N0", CultureInfo.InvariantCulture))
+                            events behind the high-water mark.
+                        </p>
+                    }
                 }
             </section>
+        }
 
+        @* ------------------------------------------------------------------------------------------
+           Health: the module's own region (the advisor's three worst unmuted findings), drawn by its slot, whether or not the event tables exist. The slot reads only once
+           the page is interactive, and at the health interval rather than at every tick - the sweep behind it is shared with the Health
+           page and everybody else watching this database. Its tile is in the row of what needs attention; this is what that tile opens the Health page from.
+           ------------------------------------------------------------------------------------------ *@
+        @if (Slots.OverviewHealth is { } healthRegion)
+        {
+            <DynamicComponent Type="healthRegion" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Region, healthRefresh, healthReload, healthRead)" />
+        }
+
+        @if (counts.TablesExist)
+        {
             @* ------------------------------------------------------------------------------------
                Recent activity: what the store did, and what people did to it through the studio.
                ------------------------------------------------------------------------------------ *@
@@ -307,8 +319,13 @@
                Marten 9.35).
                ------------------------------------------------------------------------------------ *@
             <section class="ms-section ms-overview-region ms-overview-streams">
-                <h2 class="ms-section-title">@recentStreams.Heading</h2>
-                <p class="ms-muted ms-overview-streams-note">@Settings.StoreText.StreamOrderExplanation(recentStreams.TimestampTracksAppends, recentStreams.AppendMode.ToString())</p>
+                <div class="ms-ovw-region-head">
+                    <h2 class="ms-section-title">@recentStreams.Heading</h2>
+                    @* A note about this one list, on request (D55 rule 4), word for word. *@
+                    <InfoHint Label="@("About the order of " + recentStreams.Heading.ToLowerInvariant())" NoteId="ms-overview-streams-order-note">
+                        <span class="ms-overview-streams-note">@Settings.StoreText.StreamOrderExplanation(recentStreams.TimestampTracksAppends, recentStreams.AppendMode.ToString())</span>
+                    </InfoHint>
+                </div>
 
                 @if (streamsRegion.Error is { Length: > 0 } streamsError)
                 {
@@ -388,43 +405,29 @@
                 }
                 else
                 {
-                    <div class="ms-stat-grid">
-                        <StatCard Title="Databases" Value="@store.Databases.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
-                        <StatCard Title="Document types" Value="@store.DocumentTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
-                        <StatCard Title="Event types" Value="@(store.Events?.KnownEventTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "n/a")" Color="info" />
-                        <StatCard Title="@Settings.StoreText.ServerLabel" Value="@(store.ServerVersion ?? "unknown")" Color="@(store.ServerVersion is null ? "warning" : "success")" />
-                    </div>
+                    @* The active store's facts stand in the line at the top of the page; another store's (or any store's, with no scope) stand here. *@
+                    @if (!ReferenceEquals(store, ActiveStore))
+                    {
+                        <FactLine Label="@(store.DisplayName + " at a glance")">
+                            <Fact Value="@store.Databases.Count.ToString(CultureInfo.InvariantCulture)" Label="databases" />
+                            <Fact Value="@store.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)" Label="document types" />
+                            <Fact Value="@(store.Events?.KnownEventTypeCount.ToString(CultureInfo.InvariantCulture) ?? "n/a")" Label="event types" />
+                            <Fact Value="@(store.ServerVersion ?? "unknown")" Label="@Settings.StoreText.ServerLabel" LabelFirst="true" />
+                        </FactLine>
+                    }
 
-                    <div class="ms-kv">
-                        @if (store.ServerNote is { Length: > 0 } serverNote)
+                    @* A server below the supported floor says so: it changes how to read the version, so it stays on the page as one line. *@
+                    @if (store.ServerNote is { Length: > 0 } serverNote)
+                    {
+                        <p class="ms-muted ms-overview-floor">@Settings.StoreText.ServerLabel @store.ServerVersion, @serverNote</p>
+                    }
+
+                    @* What the store was configured with, and how it connects, are their own pages: one line of links, not a block of settings. *@
+                    <div class="ms-ovw-links">
+                        <a href="@Link(StoreRoutes.Page("config"))">Configuration</a>
+                        @if (Slots.ConfigurationConnection is not null)
                         {
-                            <div class="ms-kv-row ms-overview-floor">
-                                <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
-                                <span class="ms-kv-value">@store.ServerVersion, @serverNote</span>
-                            </div>
-                        }
-                        <div class="ms-kv-row">
-                            <span class="ms-kv-key">Tenancy</span>
-                            <span class="ms-kv-value">@store.Cardinality</span>
-                        </div>
-                        @if (store.Events is { } events)
-                        {
-                            <div class="ms-kv-row">
-                                <span class="ms-kv-key">Stream identity</span>
-                                <span class="ms-kv-value">@events.StreamIdentity</span>
-                            </div>
-                            <div class="ms-kv-row">
-                                <span class="ms-kv-key">Append mode</span>
-                                <span class="ms-kv-value">@events.AppendMode</span>
-                            </div>
-                            <div class="ms-kv-row">
-                                <span class="ms-kv-key">Event tenancy</span>
-                                <span class="ms-kv-value">@events.TenancyStyle</span>
-                            </div>
-                            <div class="ms-kv-row">
-                                <span class="ms-kv-key">Event schema</span>
-                                <span class="ms-kv-value ms-mono">@events.SchemaName</span>
-                            </div>
+                            @ConnectionLink("Connection")
                         }
                     </div>
 
@@ -558,20 +561,9 @@
         ? "unknown"
         : "#" + projections.HighWaterMark.ToString("N0", CultureInfo.InvariantCulture);
 
-    private string HighWaterMarkColor => HighWaterMarkValue == "unknown" ? "warning" : "info";
-
     private string MaxLagValue => projectionsRegion.Error is not null || projections.Error is not null
         ? "unknown"
         : projections.MaxLag.ToString("N0", CultureInfo.InvariantCulture);
-
-    private string MaxLagColor => MaxLagValue == "unknown"
-        ? "warning"
-        : projections.Severity switch
-        {
-            LagSeverity.Critical => "danger",
-            LagSeverity.Warning => "warning",
-            _ => "success",
-        };
 
     /// <summary>
     /// What the daemon tile says.
@@ -610,29 +602,28 @@
         }
     }
 
-    private string DaemonColor => DaemonValue switch
-    {
-        "unknown" => "warning",
-        NotHostedHere => "info",
-        External => "info",
-        "running" => "success",
-        _ => "warning",
-    };
-
     private string DeadLetterValue => deadLettersRegion.Error is not null || deadLetters is null
         ? "unknown"
         : deadLetters.Value.ToString("N0", CultureInfo.InvariantCulture);
 
-    private string DeadLetterColor => DeadLetterValue switch
-    {
-        "unknown" => "warning",
-        _ => deadLetters > 0 ? "danger" : "success",
-    };
-
     /// <summary>Whether the host lets the studio show DeadLetterEvent - the dead-letter screen's own rule, failing closed.</summary>
     private bool DeadLettersShown => DeadLetterVisibility.IsVisible(Settings.IsDocumentTypeVisible, out _);
 
-    private static string CountColor(EventStoreCount count) => count.Value is null ? "warning" : "info";
+    /// <summary>The dead-letter tile's tone: warning while the count could not be read, danger while there are any, none otherwise.</summary>
+    private string DeadLetterTone => DeadLetterValue == "unknown" ? "warning" : deadLetters > 0 ? "danger" : string.Empty;
+
+    /// <summary>The lag tile's tone: only a lag that is a warning or critical, or that could not be read, has one.</summary>
+    private string MaxLagTone => MaxLagValue == "unknown"
+        ? "warning"
+        : projections.Severity switch
+        {
+            LagSeverity.Critical => "danger",
+            LagSeverity.Warning => "warning",
+            _ => string.Empty,
+        };
+
+    /// <summary>Whether the daemon is a tile of what needs attention: it is neither running, nor somebody else's, nor not hosted here - it is unknown, paused or stopped.</summary>
+    private bool DaemonNeedsAttention => DaemonValue is not (External or NotHostedHere or "running");
 
     private static string SeverityClass(LagSeverity severity) => severity switch
     {
@@ -939,6 +930,24 @@
     }
 
     private string Link(string route) => EventLinks.To(route, State.ActiveScope);
+
+    /// <summary>The store card of the scope the selector is on, once it has been read and its store could be built; <see langword="null" /> before that, and with no scope.</summary>
+    private StoreOverview? ActiveStore =>
+        State.ActiveScope is { } scope && overview is not null
+            ? overview.Stores.FirstOrDefault(x => x.IsAvailable && string.Equals(x.Key, scope.StoreKey, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    /// <summary>The link to the Connection page's section on how the store uses the connection, with the scope carried: the module's own component draws the anchor around <paramref name="text" />.</summary>
+    private RenderFragment? ConnectionLink(string text) =>
+        Slots.ConfigurationConnection is { } connection
+            ? builder =>
+            {
+                builder.OpenComponent<DynamicComponent>(0);
+                builder.AddAttribute(1, nameof(DynamicComponent.Type), connection);
+                builder.AddAttribute(2, nameof(DynamicComponent.Parameters), ConfigurationConnectionSlot.Parameters(State.ActiveScope, content => content.AddContent(0, text)));
+                builder.CloseComponent();
+            }
+            : null;
 
     /// <summary>The strip's link for a store: its Overview, scoped to the store alone (the layout settles the database).</summary>
     private string StoreOverviewHref(string storeKey) =>
