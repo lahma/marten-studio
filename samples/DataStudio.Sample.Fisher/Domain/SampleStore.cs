@@ -73,7 +73,7 @@ public static class SampleStore
 
         // --- Documents ---
 
-        // The unique index is the email column's one index: Fisher (2.0.0-rc.6) names a duplicated field's own index and a declared index on the
+        // The unique index is the email column's one index: Fisher (2.0.0) names a duplicated field's own index and a declared index on the
         // same member alike, so with both the unique one is never created and every later schema check fails on the duplicate name.
         options.Schema.For<Customer>()
             .Duplicate(x => x.Email, index: false)

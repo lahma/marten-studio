@@ -222,7 +222,7 @@ public class FisherTenantVolumesGateTests
     public async Task A_file_whose_tenant_list_is_not_whole_has_no_footer_and_nothing_read_or_recorded_for_it()
     {
         using TempFiles files = new();
-        // A dynamic tenancy lists the files by the registered connection string, and Fisher 2.0.0-rc.6 refuses non-conjoined events in a file two tenants share (fisher#257, #726, #733). So the
+        // A dynamic tenancy lists the files by the registered connection string, and Fisher 2.0.0 refuses non-conjoined events in a file two tenants share (fisher#257, #726, #733). So the
         // tenants are conjoined, and the listing is cut where it cannot say a file is whole: two spellings of one file are two listed files, neither of which lists who else is in it.
         Action<StoreOptions> configure = options =>
         {

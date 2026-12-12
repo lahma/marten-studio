@@ -42,7 +42,7 @@ internal sealed record HighWaterPinnedFacts(DaemonCheckConfiguration Configurati
 /// <para>
 /// <b>Not for a store that partitions its events by tenant</b>: every tenant has its own mark there and Marten keeps
 /// no durable stuck clock per tenant. And a host below Marten 9.38 in Quick append mode could pin a gap permanently
-/// with one failed <c>StartStream</c> (#5454) - which cannot happen here: the studio's floor is 9.39.
+/// with one failed <c>StartStream</c> (#5454) - which cannot happen here: the studio's floor is Marten 10.0.0.
 /// </para>
 /// <para>
 /// <b>Explain</b> is on the projections screen, on demand: it asks Marten's own <c>GapLivenessProbe</c> questions

@@ -385,7 +385,7 @@ internal sealed class FisherTenancyReader
         {
             string cachedKey = keyOf(cached.ConnectionString);
 
-            // Copied first: Fisher 2.0.0-rc.6 (GH-737) appends to a published database's list, under its own lock, when a second tenant of the file registers.
+            // Copied first: Fisher 2.0.0 (GH-737) appends to a published database's list, under its own lock, when a second tenant of the file registers.
             string[] tenants = [.. cached.TenantIds];
 
             foreach (string tenantId in tenants)

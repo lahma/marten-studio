@@ -1,7 +1,7 @@
 # Data Studio
 
 <!-- preview: remove at 3.0.0 -->
-> **Data Studio 3.0 is in preview** (`3.0.0-preview.9`) and targets the release candidates of Marten 10 and Wolverine 7.
+> **Data Studio 3.0 is in preview** (`3.0.0-preview.9`) and targets Marten 10 and Wolverine 7.
 > Install every package with `--prerelease`, and expect names and options to change before 3.0.0. For Marten 9 and
 > Wolverine 6, stay on 2.0.x. [docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)
 > says what is promised in the meantime.
@@ -90,7 +90,7 @@ dotnet add package DataStudio.Marten --prerelease
 The fourteen packages are released together at one version and pin each other exactly, so upgrade them together. Any release
 may change what your code compiles against, so pin the version you tested
 ([docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)). Depending on the module, they need
-`Marten` (floor `10.0.0-rc.6`, below 11), `Npgsql` (floor `9.0.4`), `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, no native SQLite), `Fisher` (`[2.0.0-rc.6, 3.0.0)`), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor
+`Marten` (floor `10.0.0`, below 11), `Npgsql` (floor `9.0.4`), `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, no native SQLite), `Fisher` (`[2.0.0, 3.0.0)`), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor
 `1.31.0`). PostgreSQL 15 to 19 are tested. [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules)
 explains what each package brings.
 

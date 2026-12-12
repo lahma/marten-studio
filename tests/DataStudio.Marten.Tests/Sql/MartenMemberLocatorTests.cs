@@ -124,7 +124,7 @@ public class MartenMemberLocatorTests
     [Fact]
     public void A_nullable_DateTime_is_a_timestamp_and_a_nested_member_is_a_chain()
     {
-        // At Marten 10.0.0-rc.6 a DateTime? is written with the function like a DateTime; a plain CAST is the other form Read accepts for a timestamp.
+        // At Marten 10 a DateTime? is written with the function like a DateTime; a plain CAST is the other form Read accepts for a timestamp.
         Of("Maybe").Cast.Should().Be(MartenMemberCast.Timestamp);
         Of("Address", "City").Keys.Should().Equal("Address", "City");
         Of("Address", "City").Cast.Should().Be(MartenMemberCast.Text);

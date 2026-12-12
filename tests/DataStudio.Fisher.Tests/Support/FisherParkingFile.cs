@@ -26,7 +26,7 @@ internal enum ParkingLayout
 
     /// <summary>
     /// A dynamic tenancy over a tenant source of the application's own, which the studio never lists (<c>default.db</c> for the default tenant and <c>acme.db</c> for <c>acme</c>), events not
-    /// conjoined. Fisher 2.0.0-rc.6 refuses two tenants in one file unless the events are conjoined, so the files are apart, but the studio knows only the default tenant's file and
+    /// conjoined. Fisher 2.0.0 refuses two tenants in one file unless the events are conjoined, so the files are apart, but the studio knows only the default tenant's file and
     /// cannot say its tenant list is whole: a visitor pinned to the default tenant is not told that file is exclusively theirs.
     /// </summary>
     UnlistedSource,
