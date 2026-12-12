@@ -116,7 +116,8 @@ status boxes and its rare actions (measured: decision-notes.md, D55). Six rules 
 
 1. **The first screen is the page's job.** A page names one main content (a grid, a timeline, a document, a list of
    findings) and marks its element `data-ms-main`. At 1440×900 it starts within 300 px of the top of the window, and
-   only its own controls stand above it.
+   only its own controls stand above it. On a workbench the input stands above the result by design: there the
+   result starts within 48 px of its input and within 450 px of the top.
 2. **Input and output touch.** Between an editor or a filter and its result there is one bar at most: what the run did
    on the left, the result's tabs and its export on the right.
 3. **What belongs together sits together.** An action is on the thing it acts on, facts about a result are tabs of the

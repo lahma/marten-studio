@@ -79,8 +79,8 @@ in the fragment, and the destination authorizes again. External links are host t
 `noreferrer`. Full text: [kafka.md](../../docs/maintainers/kafka.md#d44).
 
 **D55 — Page anatomy: every page leads with what the visitor came for.** A page names one main content, marks it
-`data-ms-main` and starts it within 300 px of the top at 1440×900; a result touches the input that produced it, with one
-bar between them at most; an action sits on the thing it acts on and nothing is shown twice; a page's explanations go in
+`data-ms-main` and starts it within 300 px of the top at 1440×900 (a workbench's result: within 48 px of its input and
+450 px of the top); a result touches the input that produced it, with one bar between them at most; an action sits on the thing it acts on and nothing is shown twice; a page's explanations go in
 its `About` and a control's note in an `InfoHint`, word for word, while a notice that changes how to read the screen stays
 visible as one line; one primary button per view, the danger style only on the button that confirms; and every page is one
 of five shapes (list, workbench, detail, monitor, report). There is no setting that hides elements: an optional panel folds
