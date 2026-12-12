@@ -129,7 +129,7 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
             await ShowsNotAsync(Content(studio), "Not checked yet");
 
             await studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Preview migration" }).ClickAsync();
-            await ShowsAsync(Content(studio), "Apply");
+            await ShowsAsync(Content(studio), "More actions");
             (await Content(studio).InnerTextAsync()).Should().NotContain("applied", "the suite never applies a migration");
         });
     }

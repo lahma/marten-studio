@@ -71,6 +71,17 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_dead_letters_bars_give_back_the_margins_that_pushed_the_table_down()
+    {
+        string section = Ux3StoreReportsSection();
+
+        Declaration(".ms-dl-views-snug", "margin-top", section).Should().Be("0");
+        Declaration(".ms-dl-views-snug", "margin-bottom", section).Should().Be("0");
+        Declaration(".ms-dl-filters-snug", "margin-bottom", section).Should().Be("0");
+        Declaration(".ms-dl-filters-snug", "padding-block", section).Should().Be("var(--ms-space-sm)");
+    }
+
+    [Fact]
     public void The_apply_outcome_takes_the_whole_wrapping_toolbar_row()
     {
         Declaration(".ms-schema-apply-outcome", "flex", Ux3StoreReportsSection()).Should().Be("1 0 100%");
