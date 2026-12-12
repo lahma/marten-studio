@@ -567,6 +567,9 @@
             return;
         }
 
+        // A click (or Ctrl+Enter) is evidence that the tab is in front: see ResumeOrJumpAsync.
+        live?.TakeAsShown();
+
         starting = true;
         refusal = null;
         errors = [];
@@ -917,6 +920,10 @@
             return;
         }
 
+        // A click is evidence that the tab is in front: a watch that could not ask the browser counted the tab as hidden, and that stale answer must not pause the
+        // segment this click starts. The automatic resumes do not come through here, and they go on asking.
+        live?.TakeAsShown();
+
         KafkaTailSegment? next = await ResumeSegmentAsync(jump);
 
         if (next is not null)
@@ -1089,14 +1096,20 @@
 
         // Deliberately not awaited: CircuitRegistry.ConnectAsync awaits the circuit handlers, so awaiting a resumed read (which runs for as long as it runs) would hold the
         // reconnect open, and an exception from it would end the circuit. It starts after the framework's handler loop (the Task.Yield in it) and observes its own exceptions.
-        _ = ResumeAfterReconnectAsync();
+        resumeAfterReconnect = ResumeAfterReconnectAsync();
 
         return cleared;
     }
 
+    /// <summary>The last resume after a reconnect, un-awaited by the handler and kept only for a test to wait on: it ends when the tail it resumed ends, so a test whose reconnect resumes must not wait on it. For a test and for nothing else.</summary>
+    internal Task ResumeAfterReconnect => resumeAfterReconnect;
+
+    private Task resumeAfterReconnect = Task.CompletedTask;
+
     /// <summary>
     /// The resume after a reconnect. The tab is asked of the browser once, because a visibility change sent while the circuit was down never arrived and the cached flag may
-    /// be stale; when the browser cannot be asked the tab counts as hidden, so the tail stays paused and goes on at the next visibility change or at the visitor's Resume.
+    /// be stale; when the browser cannot be asked the tab counts as hidden, so the tail stays paused and goes on at the next visibility change or at the visitor's Resume,
+    /// Jump to now or Start, each of which takes the tab as shown (a click is made in a tab that is in front).
     /// </summary>
     private async Task ResumeAfterReconnectAsync()
     {

@@ -198,6 +198,44 @@ public class StudioLiveUpdatesVisibilityTests
         updates.IsHidden.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Taking_the_tab_as_shown_clears_a_hidden_flag_raises_nothing_hears_a_later_hide_and_lets_the_loop_tick_again()
+    {
+        // Started hidden, so the loop does not tick until the tab is taken as shown.
+        AskedAnswers js = new(startsHidden: true, asked: false) { Fails = true };
+        await using StudioLiveUpdates updates = new(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For());
+        TaskCompletionSource ticked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await updates.StartAsync(TimeSpan.FromMilliseconds(10), _ =>
+        {
+            ticked.TrySetResult();
+            return Task.CompletedTask;
+        }, Xunit.TestContext.Current.CancellationToken);
+        ConcurrentQueue<bool> heard = new();
+        updates.VisibilityChanged += hidden =>
+        {
+            heard.Enqueue(hidden);
+            return Task.CompletedTask;
+        };
+
+        // A browser that cannot be asked: the tab counts as hidden.
+        (await updates.ReadIsHiddenAsync(Xunit.TestContext.Current.CancellationToken)).Should().BeTrue();
+        updates.IsHidden.Should().BeTrue();
+        ticked.Task.IsCompleted.Should().BeFalse("a hidden tab does not tick");
+
+        updates.TakeAsShown();
+        await updates.VisibilityChangesRaised.Bounded();
+
+        updates.IsHidden.Should().BeFalse();
+        heard.Should().BeEmpty("taking the tab as shown is the caller's own knowledge: no change is raised");
+        await ticked.Task.Bounded();
+
+        // The next change the browser sends is a change from shown, so a real hide is heard.
+        updates.OnVisibilityChanged(true);
+        await updates.VisibilityChangesRaised.Bounded();
+        updates.IsHidden.Should().BeTrue();
+        heard.Should().Equal([true]);
+    }
+
     private sealed class AskedAnswers(bool startsHidden, bool asked) : IJSRuntime
     {
         public bool Fails { get; init; }
