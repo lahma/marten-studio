@@ -22,7 +22,23 @@
             @if (IsHostedHere)
             {
                 <Fact LabelFirst="true" Label="Agents" Value="@AgentCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" />
-                <Fact LabelFirst="true" Label="Paused shards" Value="@(HasAnyPaused ? "yes" : "none")" />
+            }
+            @if (PausedOrFailed > 0 && !string.IsNullOrEmpty(PausedOrFailedHref))
+            {
+                @* A count above zero is a link to the first such row. The click also scrolls the row into view itself: the address only differs by its fragment, and
+                   a page that is already open does not hear of that (LocationChanged is not raised), so the browser's own jump is not relied on. *@
+                <li class="ms-fact">
+                    <a class="ms-fact-link ms-daemon-attention" href="@PausedOrFailedHref" @onclick="OnPausedOrFailed">
+                        <span class="ms-fact-label">Paused or failed shards</span> <span class="ms-fact-value">@PausedOrFailed.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
+                    </a>
+                </li>
+            }
+            else
+            {
+                <Fact LabelFirst="true" Label="Paused or failed shards" Value="none" />
+            }
+            @if (IsHostedHere)
+            {
                 <Fact LabelFirst="true" Label="High water polled" Value="@(string.IsNullOrWhiteSpace(HighWaterAge) ? "unknown" : HighWaterAge)" />
             }
             <Fact LabelFirst="true" Label="High water mark" Value="@HighWaterMark.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)" />
@@ -81,7 +97,7 @@
                 <p class="ms-muted ms-daemon-explanation">@Explanation</p>
             }
 
-            @if (Controls is not null)
+            @if (HasControls)
             {
                 <div class="ms-daemon-card-content">@Controls</div>
             }
@@ -164,6 +180,18 @@
     [Parameter]
     public string ControlExplanation { get; set; } = string.Empty;
 
+    /// <summary>How many shard rows are paused or have failed, as the table draws them.</summary>
+    [Parameter]
+    public int PausedOrFailed { get; set; }
+
+    /// <summary>The address of the first such row (the page's own address and the row's anchor), or <see langword="null" /> when there is none.</summary>
+    [Parameter]
+    public string? PausedOrFailedHref { get; set; }
+
+    /// <summary>Raised when the count is followed: the page brings the first such row into view.</summary>
+    [Parameter]
+    public EventCallback OnPausedOrFailed { get; set; }
+
     /// <summary>The title of the folded panel the controls and explanations are in, in the module's words.</summary>
     [Parameter]
     public string DetailsTitle { get; set; } = string.Empty;
@@ -171,6 +199,10 @@
     /// <summary>The notices that change how to read the page, which stay visible under the status line (a refused control, a capability that is off, the outcome of an action).</summary>
     [Parameter]
     public RenderFragment? Notices { get; set; }
+
+    /// <summary>Whether the page offers controls at all (not in a read-only studio): the folded panel holds them, and is not drawn for a card with nothing else to fold.</summary>
+    [Parameter]
+    public bool HasControls { get; set; }
 
     /// <summary>The controls the page puts inside the folded panel, so the card owns no gating of its own.</summary>
     [Parameter]
@@ -186,10 +218,10 @@
     /// coordinator outside this studio, and the card must say that rather than keep claiming a pause
     /// which no longer stops anything.
     /// </remarks>
-    /// <summary>Whether the folded panel has anything to hold: a card with nothing in it draws no panel.</summary>
-    private bool HasDetails => Topology is { Length: > 0 } || (IsPausedByStudio && !PauseNoLongerInEffect) || !IsHostedHere || Controls is not null;
-
     private bool PauseNoLongerInEffect => IsHostedHere && IsPausedByStudio && IsRunning;
+
+    /// <summary>Whether the folded panel has anything to hold: a card with nothing in it draws no panel.</summary>
+    private bool HasDetails => Topology is { Length: > 0 } || (IsPausedByStudio && !PauseNoLongerInEffect) || !IsHostedHere || HasControls;
 
     private string HostingText => IsHostedHere
         ? "This process"

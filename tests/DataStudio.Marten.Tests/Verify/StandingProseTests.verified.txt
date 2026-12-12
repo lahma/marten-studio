@@ -46,7 +46,7 @@ src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Overview.razor: 9
 src/DataStudio.JasperFx/Components/Pages/Projections/DaemonStatusCard.razor: 4
 src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor: 2
-src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor: 11
+src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor: 14
 src/DataStudio.JasperFx/Components/Pages/Stores.razor: 4
 src/DataStudio.JasperFx/Components/Pages/Tenants.razor: 11
 src/DataStudio.JasperFx/Components/Shapes/DocumentShapePanel.razor: 8

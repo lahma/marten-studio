@@ -120,6 +120,10 @@
             <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, BannerFindingsCallback(State.ActiveScope))" />
         }
 
+        @* The shards the table draws that are paused or have failed, in the table's order: the status line counts them and links to the first. *@
+        ShardProgress[] needAttention = [.. OrderedProjections.SelectMany(ShardsOf).Where(static x => x.IsPaused || x.HasFailed)];
+        string? firstAttention = needAttention.Length > 0 ? needAttention[0].ShardName : null;
+
         <DaemonStatusCard IsHostedHere="view.Daemon.IsHostedHere"
                           IsExternallyManaged="view.Daemon.IsExternallyManaged"
                           IsRunning="view.Daemon.IsRunning"
@@ -135,9 +139,111 @@
                           PausedByUser="@view.Daemon.PausedByStudio?.User"
                           PausedAtText="@PausedAtText"
                           ControlExplanation="@DaemonControlMessages.PauseIsProcessWide"
+                          PausedOrFailed="needAttention.Length"
+                          PausedOrFailedHref="@(firstAttention is null ? null : ShardHref(firstAttention))"
+                          OnPausedOrFailed="@(() => RevealRowAsync(firstAttention is null ? null : EventLinks.ShardAnchor(firstAttention)))"
                           DetailsTitle="@Text.DaemonDetails"
-                          Notices="@DaemonNotices()"
-                          Controls="@DaemonControls()" />
+                          HasControls="!Capabilities.ReadOnly">
+            <Notices>
+                @* What changes how to read the page stays visible under the status line whatever the visitor folds (D55): why a control is refused, the capability that is off, the
+                   write policy's refusal and the outcome of the visitor's own action. Nothing for a read-only studio. *@
+                @if (!Capabilities.ReadOnly)
+                {
+                    @if (ControlEnabled && AgentControlRefusal is { Length: > 0 })
+                    {
+                        @* Why the per-shard Start and Stop buttons below are disabled. On the page rather
+                           than only in hover text, because it names the thing to do about it. *@
+                        <p class="ms-muted ms-daemon-explanation ms-shard-control-hint">@AgentControlRefusal</p>
+                    }
+
+                    @if (agentRefusal is { Length: > 0 })
+                    {
+                        @* A refusal that came back from the service after the button was clicked anyway. A
+                           hint and not an error toast: nothing failed, and nothing was changed. *@
+                        <p class="ms-muted ms-daemon-explanation ms-agent-refusal" role="status">@agentRefusal</p>
+                    }
+
+                    @if (!ExternallyManaged && !Capabilities.IsEnabled(StudioCapability.ControlDaemon))
+                    {
+                        <CapabilityDisabled Capability="@nameof(StudioCapability.ControlDaemon)"
+                                            Action="Pausing and resuming the projection daemon" />
+                    }
+
+                    @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
+                    {
+                        <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
+                                            Action="Advancing the high water mark and correcting progression" />
+                    }
+
+                    @* One sentence per capability the policy refused this visitor, under the controls it
+                       disabled. Each is its own line because a policy is free to allow a pause and refuse a
+                       rebuild, and a reader has to be able to tell which button the sentence is about. *@
+                    <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.ControlDaemon))"
+                                  Capability="@nameof(StudioCapability.ControlDaemon)" />
+                    <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
+                                  Capability="@nameof(StudioCapability.CorrectProgression)" />
+                    <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.RebuildProjections))"
+                                  Capability="@nameof(StudioCapability.RebuildProjections)" />
+
+                    @if (!DaemonHostedHere && !ExternallyManaged)
+                    {
+                        <p class="ms-muted ms-daemon-unavailable">
+                            Start, stop and rebuild are unavailable because no async daemon is hosted in this
+                            process. Progress below is read from the database and is current either way.
+                        </p>
+                    }
+                }
+            </Notices>
+            <Controls>
+                @if (!Capabilities.ReadOnly)
+                {
+                    <div class="ms-daemon-actions ms-actions">
+                        @* Hidden rather than disabled for an externally managed store: there is no option a
+                           host could set to make them work here - they belong to the system that runs the
+                           projections - and the card has already said so. The progression corrections stay:
+                           they are writes against the progression table and need no daemon. *@
+                        @if (!ExternallyManaged)
+                        {
+                            <button type="button"
+                                    class="ms-button ms-daemon-pause"
+                                    disabled="@(!ControlEnabled)"
+                                    title="@ControlTitle"
+                                    @onclick="() => AskAsync(PendingAction.PauseDaemon)">
+                                Pause daemon
+                            </button>
+                            <button type="button"
+                                    class="ms-button ms-daemon-resume"
+                                    disabled="@(!ControlEnabled)"
+                                    title="@ControlTitle"
+                                    @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
+                                Resume daemon
+                            </button>
+                            <button type="button"
+                                    class="ms-button ms-daemon-restart-high-water"
+                                    disabled="@(!ControlEnabled)"
+                                    title="@ControlTitle"
+                                    @onclick="RestartHighWaterAsync">
+                                Restart high water
+                            </button>
+                        }
+                        <button type="button"
+                                class="ms-button ms-daemon-advance-high-water"
+                                disabled="@(!CorrectEnabled)"
+                                title="@AdvanceTitle"
+                                @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
+                            Advance high water mark
+                        </button>
+                        <button type="button"
+                                class="ms-button ms-daemon-correct-progression"
+                                disabled="@(!CorrectEnabled)"
+                                title="@CorrectTitle"
+                                @onclick="() => AskAsync(PendingAction.CorrectProgression)">
+                            Correct progression
+                        </button>
+                    </div>
+                }
+            </Controls>
+        </DaemonStatusCard>
 
         @if (operations.Count > 0)
         {
@@ -236,6 +342,7 @@
                             @foreach (ShardProgress shard in ShardsOf(projection))
                             {
                                 <tr class="ms-table-row ms-shard-row ms-shard-row-@shard.Severity.ToString().ToLowerInvariant()"
+                                    id="@EventLinks.ShardAnchor(shard.ShardName)"
                                     @key="shard.ShardName"
                                     data-shard="@shard.ShardName">
                                     <td class="ms-table-cell ms-table-cell-mono ms-shard-name">
@@ -639,120 +746,6 @@
     private ProjectionsView? view;
 
     /// <summary>
-    /// The daemon card's notices: what changes how to read the page, and so stays visible under the status line whatever the visitor folds (D55) - why a
-    /// control is refused, the capability that is off, the write policy's refusal, and the outcome of the visitor's own action. Nothing for a read-only studio.
-    /// </summary>
-    private RenderFragment? DaemonNotices()
-    {
-        if (Capabilities.ReadOnly)
-        {
-            return null;
-        }
-
-        return @<text>
-        @if (ControlEnabled && AgentControlRefusal is { Length: > 0 })
-        {
-            @* Why the per-shard Start and Stop buttons below are disabled. On the page rather
-               than only in hover text, because it names the thing to do about it. *@
-            <p class="ms-muted ms-daemon-explanation ms-shard-control-hint">@AgentControlRefusal</p>
-        }
-
-        @if (agentRefusal is { Length: > 0 })
-        {
-            @* A refusal that came back from the service after the button was clicked anyway. A
-               hint and not an error toast: nothing failed, and nothing was changed. *@
-            <p class="ms-muted ms-daemon-explanation ms-agent-refusal" role="status">@agentRefusal</p>
-        }
-
-        @if (!ExternallyManaged && !Capabilities.IsEnabled(StudioCapability.ControlDaemon))
-        {
-            <CapabilityDisabled Capability="@nameof(StudioCapability.ControlDaemon)"
-                                Action="Pausing and resuming the projection daemon" />
-        }
-
-        @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
-        {
-            <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
-                                Action="Advancing the high water mark and correcting progression" />
-        }
-
-        @* One sentence per capability the policy refused this visitor, under the controls it
-           disabled. Each is its own line because a policy is free to allow a pause and refuse a
-           rebuild, and a reader has to be able to tell which button the sentence is about. *@
-        <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.ControlDaemon))"
-                      Capability="@nameof(StudioCapability.ControlDaemon)" />
-        <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
-                      Capability="@nameof(StudioCapability.CorrectProgression)" />
-        <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.RebuildProjections))"
-                      Capability="@nameof(StudioCapability.RebuildProjections)" />
-
-        @if (!DaemonHostedHere && !ExternallyManaged)
-        {
-            <p class="ms-muted ms-daemon-unavailable">
-                Start, stop and rebuild are unavailable because no async daemon is hosted in this
-                process. Progress below is read from the database and is current either way.
-            </p>
-        }
-        </text>;
-    }
-
-    /// <summary>The daemon card's controls, in the panel it folds. Nothing for a read-only studio.</summary>
-    private RenderFragment? DaemonControls()
-    {
-        if (Capabilities.ReadOnly)
-        {
-            return null;
-        }
-
-        return @<text>
-        <div class="ms-daemon-actions ms-actions">
-            @* Hidden rather than disabled for an externally managed store: there is no option a
-               host could set to make them work here - they belong to the system that runs the
-               projections - and the card has already said so. The progression corrections stay:
-               they are writes against the progression table and need no daemon. *@
-            @if (!ExternallyManaged)
-            {
-                <button type="button"
-                        class="ms-button ms-daemon-pause"
-                        disabled="@(!ControlEnabled)"
-                        title="@ControlTitle"
-                        @onclick="() => AskAsync(PendingAction.PauseDaemon)">
-                    Pause daemon
-                </button>
-                <button type="button"
-                        class="ms-button ms-daemon-resume"
-                        disabled="@(!ControlEnabled)"
-                        title="@ControlTitle"
-                        @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
-                    Resume daemon
-                </button>
-                <button type="button"
-                        class="ms-button ms-daemon-restart-high-water"
-                        disabled="@(!ControlEnabled)"
-                        title="@ControlTitle"
-                        @onclick="RestartHighWaterAsync">
-                    Restart high water
-                </button>
-            }
-            <button type="button"
-                    class="ms-button ms-daemon-advance-high-water"
-                    disabled="@(!CorrectEnabled)"
-                    title="@AdvanceTitle"
-                    @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
-                Advance high water mark
-            </button>
-            <button type="button"
-                    class="ms-button ms-daemon-correct-progression"
-                    disabled="@(!CorrectEnabled)"
-                    title="@CorrectTitle"
-                    @onclick="() => AskAsync(PendingAction.CorrectProgression)">
-                Correct progression
-            </button>
-        </div>
-        </text>;
-    }
-
-    /// <summary>
     /// The page's explanations, for the header's About (D55): the legend of the lag colours, and what the orphaned progression section says about its rows. Each is
     /// the words it said on the page, moved. <see langword="null" /> - no About at all - until there is something to say.
     /// </summary>
@@ -1022,9 +1015,26 @@
 
         linkedRow = null;
 
+        await RevealRowAsync(id, "start");
+    }
+
+    /// <summary>The address of one shard's row on this page: the page's own address and the row's anchor, never a bare fragment (the document's base address would send that to the front page).</summary>
+    private string ShardHref(string shardName) =>
+        EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, []) + "#" + EventLinks.ShardAnchor(shardName);
+
+    /// <summary>
+    /// Brings one row into view, for a link to a row of this same page: the address differs only by its fragment, which the circuit is not told of, so the link's own click does it.
+    /// </summary>
+    private async Task RevealRowAsync(string? id, string block = "center")
+    {
+        if (id is null || disposed)
+        {
+            return;
+        }
+
         try
         {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.scroll.intoView", pageCancellation.Token, id, "start");
+            await JsRuntime.InvokeAsync<bool>("martenStudio.scroll.intoView", pageCancellation.Token, id, block);
         }
         catch (OperationCanceledException)
         {
@@ -1784,6 +1794,9 @@
             rebuildEventTypes = eventTypes;
             rebuildDialogScope = scope;
             rebuild = described;
+
+            // Chosen from a row's menu, this runs inside the menu's own event, so only the menu renders after it: the dialog is drawn now, not at the next poll.
+            await InvokeAsync(StateHasChanged);
         }
         catch (OperationCanceledException)
         {
