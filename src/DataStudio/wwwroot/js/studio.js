@@ -1697,13 +1697,14 @@
         };
     })();
 
-    // What a visitor opens stays open, per browser: a page's About, and any <details data-ms-remember="key">. ONE localStorage item,
+    // What a visitor opens stays open, per browser: any region a button with data-ms-toggle="key" shows and hides (a page's About is the first, with the key "about:<page>"), and any <details data-ms-remember="key">. ONE localStorage item,
     // "ms_open", a JSON object of key to 1 (open) or 0 (closed) - and nowhere else: not martenStudio.prefs, which also writes a
     // cookie, because this is nothing the server needs on every request (the health mutes' comment says the same of theirs).
     // Nothing here talks to .NET: the server renders the panels closed and the browser opens the ones its visitor opened. Every
     // storage access is in a try, so a private window or blocked storage leaves the markup as rendered. It is bounded: past 200
-    // keys the oldest are dropped. Keys are prefixed ("about:", "details:") so none is ever an integer-like name, which a JS
-    // object would order ahead of the rest and make "the oldest" wrong.
+    // keys the oldest are dropped. A toggle's key is the attribute's value as it is, and a <details> key is stored as "details:" and its
+    // value; keys are named with a prefix so none is an integer-like name, which a JS object would order ahead of the rest and make
+    // "the oldest" wrong.
     window.martenStudio.remember = window.martenStudio.remember || (function () {
         const storageKey = "ms_open";
         const limit = 200;
@@ -1736,7 +1737,7 @@
             }
         }
 
-        function setAbout(toggle, open) {
+        function setToggle(toggle, open) {
             const panel = document.getElementById(toggle.getAttribute("aria-controls") || "");
             const wanted = open ? "true" : "false";
             if (toggle.getAttribute("aria-expanded") !== wanted) {
@@ -1754,11 +1755,11 @@
         }
 
         function applyWithin(root, state) {
-            const toggles = root.querySelectorAll("[data-ms-about]");
+            const toggles = root.querySelectorAll("[data-ms-toggle]");
             for (const toggle of toggles) {
-                const stored = state["about:" + toggle.getAttribute("data-ms-about")];
+                const stored = state[toggle.getAttribute("data-ms-toggle")];
                 if (stored === 1 || stored === 0) {
-                    setAbout(toggle, stored === 1);
+                    setToggle(toggle, stored === 1);
                 }
             }
 
@@ -1780,14 +1781,14 @@
         function start() {
             document.addEventListener("click", function (event) {
                 const target = event.target;
-                const toggle = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("[data-ms-about]") : null;
+                const toggle = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("[data-ms-toggle]") : null;
                 if (!toggle) {
                     return;
                 }
 
                 const open = toggle.getAttribute("aria-expanded") !== "true";
-                setAbout(toggle, open);
-                store("about:" + toggle.getAttribute("data-ms-about"), open);
+                setToggle(toggle, open);
+                store(toggle.getAttribute("data-ms-toggle"), open);
             });
 
             // `toggle` does not bubble, so this listens in the capture phase: one listener for every <details> on the page.
@@ -1810,7 +1811,7 @@
                             }
 
                             state = state || read();
-                            if (typeof node.matches === "function" && node.matches("[data-ms-about], details[data-ms-remember]")) {
+                            if (typeof node.matches === "function" && node.matches("[data-ms-toggle], details[data-ms-remember]")) {
                                 applyWithin(node.parentNode || document.body, state);
                             }
                             else {
@@ -1824,11 +1825,28 @@
             apply();
         }
 
+        // Opens or closes the region of the button with this key and remembers it; false when no such button is in the document.
+        function set(key, open) {
+            for (const toggle of document.querySelectorAll("[data-ms-toggle]")) {
+                if (toggle.getAttribute("data-ms-toggle") === key) {
+                    setToggle(toggle, open);
+                    store(key, open);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         start();
 
         return {
             /* Applies what is stored to the page now, for a caller that drew markup the observer cannot see. */
-            refresh: apply
+            refresh: apply,
+            /* Brings up the region of the data-ms-toggle button with this key, for a page that must do it itself. */
+            show: function (key) { return set(key, true); },
+            /* Closes it. */
+            hide: function (key) { return set(key, false); }
         };
     })();
 

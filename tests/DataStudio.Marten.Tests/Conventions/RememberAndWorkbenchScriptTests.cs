@@ -30,8 +30,9 @@ public class RememberAndWorkbenchScriptTests
         remember.Should().NotContain("prefs.set", "the cookie prefs also writes is nothing the server needs on every request");
         remember.Should().NotContain("document.cookie");
         remember.Should().NotContain("DotNet").And.NotContain("invokeMethod");
-        remember.Should().Contain("data-ms-about").And.Contain("details[data-ms-remember]");
-        remember.Should().Contain("refresh");
+        remember.Should().Contain("data-ms-toggle").And.NotContain("data-ms-about").And.Contain("details[data-ms-remember]");
+        remember.Should().Contain("refresh:").And.Contain("show: function (key)").And.Contain("hide: function (key)");
+        remember.Should().NotContain("\"about:\"", "the key is the attribute's value as it is: the script adds no prefix to a toggle's");
     }
 
     [Fact]
