@@ -13,10 +13,12 @@ The tenth preview of 3.0.
 - **Query page, Postgres, Marten and SQLite modules:** the SQL console is a workbench: the editor, one bar under it (Run, Explain, the
   status and the result's tabs), then the result, which fills the rest of the window and scrolls inside it. On a 1440×900 window the
   grid starts 45 px under the editor, where 341 px of buttons, hints and a statistics strip stood between them, and a 25-row result
-  shows 14 rows on the first screen instead of 2. A refused statement is said first in the result zone, under the bar.
+  shows 14 rows on the first screen instead of 2. A refused statement is said first in the result zone, under the bar, and the box
+  whose text was refused is marked invalid until the next keystroke; a lost connection marks nothing.
 - **Query page, Marten module:** the where-clause mode and LINQ mode are workbenches too, and draw each document as one line, its id
-  and a preview of its members, which opens in place: 10 documents on the first screen, where 3 stood open one level. LINQ's Order by
-  stands on the filter row, and every label of the filter row stays beside its control on a narrow screen.
+  and a preview of its other members, which opens in place: 12 documents on the first screen, where 3 stood open one level. LINQ's
+  Order by stands on the filter row, every label of the filter row stays beside its control on a narrow screen, and LINQ on the event
+  log says the range of its events, where it said "No rows".
 - **Plan page, Postgres and Marten modules:** the statement and a pasted plan are two tabs of one input, the plan's options one row
   under it, and the plan starts directly under the bar.
 - **Kafka module, Search, Live tail and Related records:** the three pages are workbenches. A search's matches start about 375 px from
@@ -25,8 +27,10 @@ The tenth preview of 3.0.
   records and how many were not read to their end. A line says when the result on screen is of an earlier search than the form, the
   caveats strip is at most three lines with the count in its heading, a live tail's bar stays one line while it reads, and a resumed
   tail says that it resumed, or that it jumped to now.
-- **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count. The line
-  shows only what the open tree would show, cut shorter, and a screen reader hears the key and the count as before.
+- **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count, and a
+  click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
+  the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
+  looked selected.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
