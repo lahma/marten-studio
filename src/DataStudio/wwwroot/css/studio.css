@@ -18551,3 +18551,99 @@ dialog.ms-modal::backdrop {
 .ms-k-workbench .ms-k-tail-waiting {
     margin: var(--ms-space-sm) 0 0;
 }
+
+/* Related records as a workbench (UX3-KAFKA 3/3): the record it is around is the header's identity line, the keys are the input's first line, and the lanes are
+   compact. Every rule stands under the workbench or its page, because the pages still to convert use the earlier rules as they were. */
+.ms-k-workbench-page .ms-k-identity {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    min-width: 0;
+}
+
+.ms-k-workbench-page .ms-k-identity p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The keys: a label and one line of what the search follows, each key its kind, its value and where it was read from. */
+.ms-k-workbench .ms-k-keys {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--ms-space-md);
+    margin: 0;
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-keys h2 {
+    display: inline;
+    flex: none;
+    margin: 0;
+    font-size: inherit;
+    font-weight: var(--ms-font-weight-semibold);
+}
+
+.ms-k-workbench .ms-k-key-list {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-flow: row wrap;
+    gap: var(--ms-space-xs) var(--ms-space-lg);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ms-k-workbench .ms-k-key-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ms-k-workbench .ms-k-key-kind {
+    margin-right: var(--ms-space-xs);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-k-workbench .ms-k-keys > p {
+    flex: 1 1 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The scope's own disclosures stand close together inside the fold. */
+.ms-k-workbench .ms-k-related-topics,
+.ms-k-workbench .ms-k-custom-window {
+    margin-bottom: 0;
+}
+
+/* The topics that do not exist are lines of the plan-notes strip. */
+.ms-k-workbench .ms-k-not-found {
+    flex: 0 1 auto;
+    margin: 0;
+    padding: 0;
+}
+
+/* The timeline and the lanes above the matches take as little height as they can. */
+.ms-k-workbench .ms-k-strip {
+    margin-bottom: var(--ms-space-xs);
+}
+
+.ms-k-workbench .ms-k-lanes-section {
+    margin: 0 0 var(--ms-space-sm);
+}
+
+.ms-k-workbench .ms-k-lanes-section > h2 {
+    margin: 0 0 var(--ms-space-xs);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-k-workbench .ms-k-lanes {
+    gap: var(--ms-space-xs);
+    margin: 0;
+}
+
+.ms-k-workbench .ms-k-lane {
+    padding: var(--ms-space-xs) var(--ms-space-md);
+}

@@ -629,6 +629,10 @@ internal static class KafkaText
     public static string RelatedMoreTopics(int count) =>
         $"{count} more declared {(count == 1 ? "topic was" : "topics were")} not searched; choose the topics to search.";
 
+    /// <summary>The folded scope's name for a window around the record: <c>±30 min around the record</c>.</summary>
+    /// <param name="label">The preset's own label, as its button says it.</param>
+    public static string RelatedWindowAround(string label) => label + " around the record";
+
     /// <summary>The refusal of a search with every topic unticked.</summary>
     public const string RelatedChooseTopic = "Choose at least one topic to search.";
 

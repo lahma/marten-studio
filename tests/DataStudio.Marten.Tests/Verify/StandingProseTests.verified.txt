@@ -54,7 +54,7 @@ src/DataStudio.JasperFx/Components/Shapes/DocumentShapePanel.razor: 8
 src/DataStudio.JasperFx/Components/Shapes/EventShapePanel.razor: 6
 src/DataStudio.JasperFx/Components/Shapes/ShapeFindingsTable.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor: 4
-src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor: 16
+src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor: 8
 src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor: 11
 src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor: 12
 src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor: 11
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 691
+total: 683

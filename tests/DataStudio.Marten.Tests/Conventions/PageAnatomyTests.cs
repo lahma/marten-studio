@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 41;
+    private const int NotYetCeiling = 40;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -65,7 +65,6 @@ public class PageAnatomyTests
         "src/DataStudio.JasperFx/Components/Pages/Tenants.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaRecordPage.razor",
-        "src/DataStudio.Kafka/Components/Pages/KafkaRelatedPage.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaTopicPage.razor",
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
@@ -92,6 +91,7 @@ public class PageAnatomyTests
     {
         ["src/DataStudio.Kafka/Components/Pages/KafkaSearchPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaTailPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor", "<Workbench"),
+        ["src/DataStudio.Kafka/Components/Pages/KafkaRelatedPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor", "<Workbench"),
     };
 
     [Fact]
