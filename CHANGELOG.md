@@ -24,11 +24,13 @@ The tenth preview of 3.0.
   options it was made with and shows only the statistics that were measured, where nine of ten could be a dash; whether the statement
   ran is said once, by the bar or by the plan.
 - **Kafka module, Search, Live tail and Related records:** the three pages are workbenches. A search's matches start about 375 px from
-  the top of a 1440×900 window, where they started about 1,490 px down, and the page no longer scrolls as well as its result. Related
-  records leads with its matches; its topics are folded under one line that says how many were searched, how many have related
-  records and how many were not read to their end. A line says when the result on screen is of an earlier search than the form, the
-  caveats strip is at most three lines with the count in its heading, a live tail's bar stays one line while it reads, and a resumed
-  tail says that it resumed, or that it jumped to now.
+  the top of a 1440×900 window, where they started about 1,490 px down, and the page no longer scrolls as well as its result. A record
+  is two lines, its facts and then its fields: about 57 px where it was 117, so a search shows 8 whole records on the first screen
+  where it showed 4. Related records leads with its matches; its topics are folded under one line that says how many were searched,
+  how many have related records and how many were not read to their end. A note in the bar says when the result on screen is of an
+  earlier search than the form, and typing moves nothing. The caveats strip shows at most three whole lines with the count in its
+  heading, and wears the warning colours only when something was not read or could not be judged. A live tail's bar stays one line
+  while it reads, its buttons wrap on a narrow screen when it pauses, and a resumed tail says that it resumed, or that it jumped to now.
 - **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count, and a
   click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
   the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
