@@ -88,8 +88,33 @@ public class KafkaSearchIndexPageTests
         page.WaitForAssertion(() => page.Find(".ms-k-status-stop").TextContent.Should().Be("No match in the 2 records read from the 1 range the host's record index named. The rest of the window was not read."));
         Buttons(page).Select(static x => x.TextContent).Should().Contain(WholeWindow);
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets); other matches in the window were not looked for.");
-        page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain("The host's record index narrowed this search to 1 range (2 of 30 offsets of the window).", "no caveat says that sentence, so it stays beside the result");
+        page.FindAll(".ms-k-plan-notes").Should().BeEmpty("the caveat above says what the plan's note said, in the run's own words: it is not said twice");
         Rows(page).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_index_note_of_a_plan_waits_in_the_input_zone_until_the_caveat_of_its_own_run_says_it()
+    {
+        FakeRecordIndex index = new();
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            o.UseRecordIndex(_ => index, nameof(FakeRecordIndex));
+            o.Limits.ConfirmAboveRecords = 1;
+        });
+        Seed(rig);
+        index.Hints(new KafkaIndexHint("orders", 0, 1, 3));
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        const string Note = "The host's record index narrowed this search to 1 range (2 of 30 offsets of the window).";
+
+        await SearchForAsync(page, "key = 'needle'");
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+        page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain(Note, "before the run no caveat says it");
+
+        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
+        page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets)");
+        page.FindAll(".ms-k-plan-notes").Should().BeEmpty("once the run's caveat says it, the note is left out, whatever its words");
+        page.Markup.Split("record index narrowed").Length.Should().Be(1, "and its sentence stands nowhere");
     }
 
     [Fact]

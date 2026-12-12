@@ -17689,10 +17689,6 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-.ms-k-export-row {
-    margin: 0 0 var(--ms-space-md);
-}
-
 .ms-k-export-menu {
     display: inline-flex;
 }
@@ -17738,7 +17734,6 @@ dialog.ms-modal::backdrop {
 /* The form, the banner, the caveats, the export row and the matches table are Search's (KS-UI-B); this section adds what only a tail has. */
 .ms-k-tail,
 .ms-k-tail-form,
-.ms-k-tail-status,
 .ms-k-tail-paused {
     min-width: 0;
 }
@@ -17756,18 +17751,6 @@ dialog.ms-modal::backdrop {
 }
 
 /* The live line and its chips: the one place on the page that moves while no record arrives. */
-.ms-k-tail-status {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-sm);
-    margin: var(--ms-space-md) 0;
-    padding: var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-left: 3px solid var(--ms-color-success);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface-alt);
-}
-
 .ms-k-tail-line {
     margin: 0;
     overflow-wrap: anywhere;
@@ -17790,11 +17773,6 @@ dialog.ms-modal::backdrop {
     background: var(--ms-color-success-bg);
 }
 
-.ms-k-tail-paused {
-    border-left-color: var(--ms-color-warning);
-}
-
-.ms-k-tail-paused p,
 .ms-k-tail-forbidden,
 .ms-k-tail-waiting {
     overflow-wrap: anywhere;
@@ -18407,4 +18385,15 @@ dialog.ms-modal::backdrop {
 /* The progress table is the last thing of the result, closed, unless nothing matched yet. */
 .ms-k-workbench .ms-k-progress {
     min-width: 0;
+}
+
+/* The live tail's bar and result (UX3-KAFKA-TAIL, in this section: it is the last of the file). The live line and its chips stand in the bar's status as one
+   flowing row, and what waits for records stands close under the bar. */
+.ms-k-workbench .ms-k-status > .ms-k-tail-line,
+.ms-k-workbench .ms-k-status > .ms-k-tail-chips {
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-tail-waiting {
+    margin: var(--ms-space-sm) 0 0;
 }

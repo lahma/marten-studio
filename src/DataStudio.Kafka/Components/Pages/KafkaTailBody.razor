@@ -1,4 +1,5 @@
 @implements IAsyncDisposable
+@implements IHandleEvent
 @using System.Globalization
 @using DataStudio.Kafka.Core.Predicates
 @using DataStudio.Kafka.Core.Scanning
@@ -26,16 +27,14 @@
    page applies each of the engine's batches (at most four a second) with one InvokeAsync(StateHasChanged) per batch, never per record; the line that counts
    time is a component of its own, redrawn once a second, so that an idle tail renders nothing else. Leaving the page ends the session. *@
 
-<div class="ms-page ms-k-tail">
+<div class="ms-page ms-k-tail ms-k-workbench-page">
     <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
         <a href="@TopicsHref">Topics</a>
         <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
         <span>Live tail</span>
     </nav>
 
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Live tail</h1>
-    </div>
+    <PageHeader Title="Live tail" />
 
     @if (!Capabilities.IsEnabled(KafkaCapability.LiveTail))
     {
@@ -69,193 +68,222 @@
             <p class="ms-k-note" role="note">@topicsRefusal</p>
         }
 
-        <div class="ms-k-search-form ms-k-tail-form" aria-busy="@(busy ? "true" : "false")">
-            <fieldset class="ms-k-topics" disabled="@busy">
-                <legend>Topics</legend>
-                <div class="ms-k-topics-header">
-                    <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
-                    <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
-                </div>
-                @if (VisibleTopics().ToList() is { Count: > 0 } shownTopics)
-                {
-                    <div class="ms-k-topic-list">
-                        @foreach (string name in shownTopics)
+        @* Input is a RenderFragment parameter given as an attribute: a child element named Input is refused by the Razor compiler (RZ1042, it is a void element's name). *@
+        RenderFragment inputZone = @<text>
+                <div class="ms-k-search-form ms-k-tail-form" aria-busy="@(busy ? "true" : "false")">
+                    @* The scope: the topics and the isolation, always rendered open and never changed by Blazor. A tail that really starts folds it (scope.FoldAsync), the
+                       visitor reopens it by its summary, and a pause or a resume leaves it as it is. A tail has no window. *@
+                    <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, null, includeUncommitted, false)">
+                        <fieldset class="ms-k-topics" disabled="@busy">
+                            <legend>Topics</legend>
+                            <div class="ms-k-topics-header">
+                                <KafkaFilterBox Placeholder="Filter topics" Value="@topicFilter" OnFilterChanged="OnTopicFilterAsync" />
+                                <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(selected.Count)</span>
+                            </div>
+                            @if (VisibleTopics().ToList() is { Count: > 0 } shownTopics)
+                            {
+                                <div class="ms-k-topic-list">
+                                    @foreach (string name in shownTopics)
+                                    {
+                                        bool isSelected = selected.Contains(name);
+                                        <label class="ms-k-topic-option" @key="name">
+                                            <input type="checkbox"
+                                                   checked="@isSelected"
+                                                   disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
+                                                   @onchange="e => ToggleTopic(name, e.Value is true)" />
+                                            <span>@name</span>
+                                        </label>
+                                    }
+                                </div>
+                                @if (hiddenTopics > 0)
+                                {
+                                    <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
+                                }
+                            }
+                            else
+                            {
+                                <p class="ms-muted">No topic to follow@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
+                            }
+                        </fieldset>
+
+                        <label class="ms-k-isolation">
+                            <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
+                            Include uncommitted records
+                            <span class="ms-muted">@KafkaText.UncommittedHelp</span>
+                        </label>
+                    </KafkaScopeBox>
+
+                    <div class="ms-k-predicate-field">
+                        <label for="ms-k-predicate" class="ms-sr-only">Follow records that match</label>
+                        <textarea id="ms-k-predicate"
+                                  class="ms-input ms-k-predicate"
+                                  spellcheck="false"
+                                  autocomplete="off"
+                                  rows="3"
+                                  maxlength="@KafkaText.MaxPredicateLength"
+                                  placeholder="header.tenant-id = 'acme'  (empty: every record)"
+                                  disabled="@busy"
+                                  @bind:get="predicate"
+                                  @bind:event="oninput"
+                                  @bind:set="OnPredicateInput"
+                                  @onkeydown="OnPredicateKeyAsync"></textarea>
+                    </div>
+
+                    @if (errors.Count > 0)
+                    {
+                        <ul class="ms-k-predicate-errors" aria-live="polite">
+                            @foreach (PredicateError problem in errors)
+                            {
+                                <li>@problem.Shown</li>
+                            }
+                        </ul>
+                        <pre class="ms-k-predicate-marks" aria-hidden="true">@MarkedText()</pre>
+                    }
+
+                    <div class="ms-k-disclosures">
+                        <details class="ms-k-syntax">
+                            <summary>Search syntax</summary>
+                            <p>
+                                A tail takes the same text as Search. Fields: <code>key</code>, <code>header.&lt;name&gt;</code>, <code>ce.&lt;attribute&gt;</code> and <code>any</code>.
+                                Operators: <code>=</code>, <code>in (…)</code>, <code>^=</code> (starts with), <code>~</code> (contains), <code>is null</code>, <code>is not null</code>.
+                                Combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses.
+                            </p>
+                            <ul class="ms-k-syntax-examples">
+                                @foreach (string example in KafkaSearchBody.SyntaxExamples)
+                                {
+                                    <li><code>@example</code></li>
+                                }
+                            </ul>
+                            @if (Capabilities.IsEnabled(KafkaCapability.ReadPayloads))
+                            {
+                                <p>@KafkaText.SearchSyntaxValues</p>
+                                <ul class="ms-k-syntax-examples">
+                                    @foreach (string example in KafkaSearchBody.ValueSyntaxExamples)
+                                    {
+                                        <li><code>@example</code></li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <p class="ms-muted">@KafkaText.SearchSyntaxNeedsReadPayloads</p>
+                            }
+                        </details>
+
+                        @if (planned is { Plan.IsValid: true } shownPlan && session is null)
                         {
-                            bool isSelected = selected.Contains(name);
-                            <label class="ms-k-topic-option" @key="name">
-                                <input type="checkbox"
-                                       checked="@isSelected"
-                                       disabled="@(!isSelected && selected.Count >= KafkaText.MaxSearchTopics)"
-                                       @onchange="e => ToggleTopic(name, e.Value is true)" />
-                                <span>@name</span>
-                            </label>
+                            <details class="ms-k-verdicts">
+                                <summary>How this tail runs</summary>
+                                @if (shownPlan.Plan.Verdicts.Count == 0)
+                                {
+                                    <p class="ms-muted">No clause: every record that arrives is read.</p>
+                                }
+                                else
+                                {
+                                    <ul>
+                                        @foreach (ClauseVerdict verdict in shownPlan.Plan.Verdicts)
+                                        {
+                                            <li>@verdict.Topic · @verdict.Field: @verdict.Description</li>
+                                        }
+                                    </ul>
+                                }
+                            </details>
                         }
                     </div>
-                    @if (hiddenTopics > 0)
+
+                    @* What the plan says (a narrowing stays visible: D55 rule 4): every note while it waits, starts or is refused, and after its run only the notes the
+                       tail's own caveats do not say. Never in the result zone. *@
+                    @if (planned is { Plan.IsValid: true } noted && PlanNotes(noted) is { Count: > 0 } planNotes)
                     {
-                        <p class="ms-muted">@KafkaDisplay.Count(hiddenTopics, "more topic matches", "more topics match"); narrow the filter.</p>
-                    }
-                }
-                else
-                {
-                    <p class="ms-muted">No topic to follow@(string.IsNullOrWhiteSpace(topicFilter) ? "." : " matches the filter.")</p>
-                }
-            </fieldset>
-
-            <label class="ms-k-isolation">
-                <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                Include uncommitted records
-                <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-            </label>
-
-            <div class="ms-k-predicate-field">
-                <label for="ms-k-predicate">Follow records that match</label>
-                <textarea id="ms-k-predicate"
-                          class="ms-input ms-k-predicate"
-                          spellcheck="false"
-                          autocomplete="off"
-                          rows="3"
-                          maxlength="@KafkaText.MaxPredicateLength"
-                          placeholder="header.tenant-id = 'acme'  (empty: every record)"
-                          disabled="@busy"
-                          @bind:get="predicate"
-                          @bind:event="oninput"
-                          @bind:set="OnPredicateInput"
-                          @onkeydown="OnPredicateKeyAsync"></textarea>
-            </div>
-
-            @if (errors.Count > 0)
-            {
-                <ul class="ms-k-predicate-errors" aria-live="polite">
-                    @foreach (PredicateError problem in errors)
-                    {
-                        <li>@problem.Shown</li>
-                    }
-                </ul>
-                <pre class="ms-k-predicate-marks" aria-hidden="true">@MarkedText()</pre>
-            }
-
-            <details class="ms-k-syntax">
-                <summary>Search syntax</summary>
-                <p>
-                    A tail takes the same text as Search. Fields: <code>key</code>, <code>header.&lt;name&gt;</code>, <code>ce.&lt;attribute&gt;</code> and <code>any</code>.
-                    Operators: <code>=</code>, <code>in (…)</code>, <code>^=</code> (starts with), <code>~</code> (contains), <code>is null</code>, <code>is not null</code>.
-                    Combine with <code>and</code>, <code>or</code>, <code>not</code> and parentheses.
-                </p>
-                <ul class="ms-k-syntax-examples">
-                    @foreach (string example in KafkaSearchBody.SyntaxExamples)
-                    {
-                        <li><code>@example</code></li>
-                    }
-                </ul>
-                @if (Capabilities.IsEnabled(KafkaCapability.ReadPayloads))
-                {
-                    <p>@KafkaText.SearchSyntaxValues</p>
-                    <ul class="ms-k-syntax-examples">
-                        @foreach (string example in KafkaSearchBody.ValueSyntaxExamples)
-                        {
-                            <li><code>@example</code></li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="ms-muted">@KafkaText.SearchSyntaxNeedsReadPayloads</p>
-                }
-            </details>
-
-            <div class="ms-k-search-actions ms-k-tail-actions">
-                @if (running)
-                {
-                    <button type="button" class="ms-button" @onclick="PauseAsync">Pause</button>
-                    <button type="button" class="ms-button" @onclick="StopAsync">Stop</button>
-                }
-                else
-                {
-                    <button type="button" class="ms-button ms-button-primary" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
-                    @if (session is not null && endedBy is null)
-                    {
-                        <button type="button" class="ms-button" disabled="@busy" @onclick="StopAsync">Stop</button>
-                    }
-                }
-            </div>
-
-            <p class="ms-muted ms-k-allowance">@AllowanceLine()</p>
-
-            @if (refusal is not null)
-            {
-                <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
-            }
-        </div>
-
-        @if (planned is { Plan.IsValid: true } shownPlan && session is null)
-        {
-            <details class="ms-k-verdicts">
-                <summary>How this tail runs</summary>
-                @if (shownPlan.Plan.Verdicts.Count == 0)
-                {
-                    <p class="ms-muted">No clause: every record that arrives is read.</p>
-                }
-                else
-                {
-                    <ul>
-                        @foreach (ClauseVerdict verdict in shownPlan.Plan.Verdicts)
-                        {
-                            <li>@verdict.Topic · @verdict.Field: @verdict.Description</li>
-                        }
-                    </ul>
-                }
-            </details>
-        }
-
-        @if (session is { } shown)
-        {
-            @if (running)
-            {
-                <section class="ms-k-tail-status" aria-label="The live tail">
-                    <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
-                </section>
-            }
-            else if (pause is { } paused)
-            {
-                <div class="ms-k-result-banner ms-k-tail-paused" role="status">
-                    <p>@KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count)</p>
-                    @if (CanResume)
-                    {
-                        <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="ResumeAsync">Resume</button>
-                        <button type="button" class="ms-button" disabled="@busy" @onclick="JumpToNowAsync">Jump to now</button>
+                        <KafkaPlanNotes Heading="@KafkaTailText.PlanNotesHeading" Notes="@planNotes" />
                     }
                 </div>
-            }
-            else if (endedBy is { } ended)
-            {
-                <div class="ms-k-result-banner" role="status">
-                    <p>@KafkaTailText.Ended(ended)</p>
-                </div>
-            }
+            </text>;
 
-            @if (jumpedOffsets is { } skippedOffsets)
-            {
-                <p class="ms-k-note" role="note">@KafkaTailText.Jumped(skippedOffsets)</p>
-            }
-
-            @if (!running && !starting && shown.Ring.Count > 0)
-            {
-                @* The records on screen, saved as a file (D-M5 decision 2.8): nothing is read again, and the service asks every gate at the click. Bound to the
-                   session on screen - its own cluster, topics and audit text - and never to the newest plan, which a failed or refused Start replaces. *@
-                <div class="ms-k-export-row">
-                    <KafkaExportMenu Cluster="@shown.Input.Cluster"
-                                     Matches="@shown.Ring"
+        @* The workbench (D55): the input, one bar, then the result, which fills the rest of the window. The bar's tools belong to the session on screen (shown), never
+           to the latest plan: a refused or invalid start replaces `planned` while the tail on screen stays. *@
+        <Workbench Class="ms-k-workbench" Input="@inputZone">
+            <Actions>
+                <span class="ms-k-search-actions ms-k-tail-actions">
+                    @if (running)
+                    {
+                        <button type="button" class="ms-button" @onclick="PauseAsync">Pause</button>
+                        <button type="button" class="ms-button" @onclick="StopAsync">Stop</button>
+                    }
+                    else
+                    {
+                        @if (CanResume)
+                        {
+                            <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="ResumeAsync">Resume</button>
+                            <button type="button" class="ms-button" disabled="@busy" @onclick="JumpToNowAsync">Jump to now</button>
+                        }
+                        <button type="button" class="@(CanResume ? "ms-button" : "ms-button ms-button-primary")" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
+                        @if (session is not null && endedBy is null)
+                        {
+                            <button type="button" class="ms-button" disabled="@busy" @onclick="StopAsync">Stop</button>
+                        }
+                    }
+                </span>
+            </Actions>
+            <Status>
+                @if (session is { } shown)
+                {
+                    @if (running)
+                    {
+                        @* Said once: the container is a status, and the live line and its chips inside it are not announced again with every tick and batch. *@
+                        <div class="ms-k-status" role="status">
+                            <span class="ms-sr-only">@KafkaTailText.StartedLine</span>
+                            <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
+                        </div>
+                    }
+                    else if (pause is { } paused)
+                    {
+                        <span class="ms-k-status ms-k-tail-paused" role="status">
+                            <span class="ms-k-status-stop">@KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count)</span>
+                        </span>
+                    }
+                    else if (endedBy is { } ended)
+                    {
+                        <span class="ms-k-status" role="status">
+                            <span class="ms-k-status-stop">@KafkaTailText.Ended(ended)</span>
+                        </span>
+                    }
+                }
+                <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
+            </Status>
+            <Tools>
+                @if (session is { } exporting && !running && !starting && exporting.Ring.Count > 0)
+                {
+                    @* The records on screen, saved as a file (D-M5 decision 2.8): nothing is read again, and the service asks every gate at the click. Bound to the
+                       session on screen - its own cluster, topics and audit text - and never to the newest plan, which a failed or refused Start replaces. Outside
+                       the status zone, so that the notice is not announced again. *@
+                    <KafkaExportMenu Cluster="@exporting.Input.Cluster"
+                                     Matches="@exporting.Ring"
                                      Source="@KafkaExportSource.Tail"
-                                     Topics="@shown.Input.Topics"
-                                     AuditText="@shown.AuditText"
-                                     SourceRecords="@shown.Records"
-                                     SourceBytes="@shown.Bytes" />
-                </div>
-            }
+                                     Topics="@exporting.Input.Topics"
+                                     AuditText="@exporting.AuditText"
+                                     SourceRecords="@exporting.Records"
+                                     SourceBytes="@exporting.Bytes" />
+                }
+            </Tools>
+            <Result>
+                @if (refusal is not null)
+                {
+                    <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
+                }
 
-            <KafkaTailRows @ref="rows" Value="@shown" Running="@running" OnChip="@((object? chip) => UseChip((KafkaChip) chip!))" />
-        }
+                @if (session is { } tail)
+                {
+                    @if (jumpedOffsets is { } skippedOffsets)
+                    {
+                        @* Always visible, directly above the rows (D46): the tail says what it skipped. *@
+                        <p class="ms-k-note ms-k-note-warning" role="note">@KafkaTailText.Jumped(skippedOffsets)</p>
+                    }
+
+                    <KafkaTailRows @ref="rows" Value="@tail" Running="@running" OnChip="@((object? chip) => UseChip((KafkaChip) chip!))" />
+                }
+            </Result>
+        </Workbench>
     }
 </div>
 
@@ -272,6 +300,10 @@
 
     /// <summary>The tail session whose rows, pause and cursor are on screen: set when a tail starts, kept when it ends. <see cref="planned" /> is only the latest plan.</summary>
     private KafkaTailSession? session;
+
+    /// <summary>The plan whose start put <see cref="session" /> on screen: a later plan (a refused or invalid start) is not the tail's own, and its notes are all still to say.</summary>
+    private KafkaTailPlanned? shownRun;
+    private KafkaScopeBox? scope;
     private KafkaTailSegment? segment;
     private KafkaTailPause? pause;
     private KafkaTailPause? requestedPause;
@@ -492,6 +524,7 @@
         addressTopics = [];
         planned = null;
         session = null;
+        shownRun = null;
         pause = null;
         endedBy = null;
         loadingTopics = true;
@@ -530,24 +563,15 @@
         }
     }
 
-    /// <summary>Set by an input event whose only effect is the text in the box: the browser already shows it, so the whole page is not rendered again for each keystroke.</summary>
-    private bool skipNextRender;
+    /// <summary>The keystroke's own render is skipped (the browser already shows the text) and never the next one: see <see cref="KafkaRenderSkip" />.</summary>
+    private readonly KafkaRenderSkip renderSkip = new();
 
-    protected override bool ShouldRender()
-    {
-        if (skipNextRender)
-        {
-            skipNextRender = false;
-            return false;
-        }
-
-        return true;
-    }
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => renderSkip.HandleAsync(callback, arg, StateHasChanged);
 
     private void OnPredicateInput(string? value)
     {
         predicate = value ?? string.Empty;
-        skipNextRender = true;
+        renderSkip.Request();
     }
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
@@ -653,6 +677,7 @@
             if (first is not null)
             {
                 replaced?.End(KafkaScanStopReason.Cancelled);
+                shownRun = planned;
             }
         }
         catch (OperationCanceledException)
@@ -677,6 +702,12 @@
 
         if (first is not null)
         {
+            // A tail that really started folds the scope (a refused or invalid start never gets here); a pause or a resume leaves it as the visitor has it.
+            if (scope is not null)
+            {
+                await scope.FoldAsync();
+            }
+
             await DriveAsync(first);
         }
     }
@@ -806,7 +837,9 @@
             return;
         }
 
-        Conclude(toRead.Session, final, failed);
+        // A segment that ended with no final batch (the engine's batcher died) is a failure and says so: the tail's ended line, and never a page that looks as if
+        // nothing had happened.
+        Conclude(toRead.Session, final, failed || final is null);
 
         try
         {
@@ -1206,6 +1239,23 @@
         }
 
         return (caughtUp, behind);
+    }
+
+    /// <summary>
+    /// What the plan says, one line a note. All of them in every state but one: when the tail on screen is this plan's own run, a note its caveats already say is left
+    /// out (they say what the tail did), and every note it does not say stays.
+    /// </summary>
+    private IReadOnlyList<string> PlanNotes(KafkaTailPlanned shown)
+    {
+        IEnumerable<string> notes = shown.Plan.Notes.Select(static x => x.Text).Distinct(StringComparer.Ordinal);
+
+        if (session is { } tail && ReferenceEquals(shownRun, shown))
+        {
+            HashSet<string> said = new(KafkaTailText.Caveats(tail), StringComparer.Ordinal);
+            notes = notes.Where(x => !said.Contains(x));
+        }
+
+        return [.. notes];
     }
 
     /// <summary>The allowance line of the form: the process's allowance, or - when a profile gave this cluster a lower one of its own - that one, naming the profile.</summary>

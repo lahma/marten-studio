@@ -1,0 +1,114 @@
+[PlanNotesHeading]
+Before you start
+
+[StartedLine]
+Live tail started.
+
+[PausedLine(You)]
+Paused: you paused it. 5 records shown.
+
+[PausedLine(TabHidden)]
+Paused: the tab was hidden; it resumes when you come back. 5 records shown.
+
+[PausedLine(Time)]
+Paused: it read for 5 minutes. 5 records shown.
+
+[PausedLine(Bytes)]
+Paused: it read 256 MiB in one stretch. 5 records shown.
+
+[PausedLine(Records)]
+Paused: it read 5,000,000 records in one stretch. 5 records shown.
+
+[PausedLine(Allowance)]
+Paused: your hourly allowance is spent. 5 records shown.
+
+[PausedLine(Unavailable)]
+Paused: the cluster stopped answering. 5 records shown.
+
+[PausedLine(ConnectionLost)]
+Paused: the connection to this page was lost. 5 records shown.
+
+[Ended(Completed)]
+The live tail stopped.
+
+[Ended(MatchLimit)]
+The live tail stopped.
+
+[Ended(ByteBudget)]
+The live tail stopped.
+
+[Ended(RecordBudget)]
+The live tail stopped.
+
+[Ended(OwnerBudget)]
+The live tail stopped.
+
+[Ended(Deadline)]
+The live tail stopped.
+
+[Ended(Cancelled)]
+Stopped by you.
+
+[Ended(CallerGone)]
+The live tail stopped.
+
+[Ended(Shutdown)]
+Stopped: the application is shutting down.
+
+[Ended(NotAuthorized)]
+Nothing was read: every partition refused READ.
+
+[Ended(Unavailable)]
+The live tail stopped.
+
+[Ended(Failed)]
+The live tail failed. The application's log has the reason.
+
+[Ended(Paused)]
+The live tail stopped.
+
+[Refusal(ProcessBusy)]
+Two searches or live tails are already running in this application. Try again when one has finished.
+
+[Refusal(OwnerBusy)]
+Another search or live tail of yours is running, in this tab or another. Stop it, or wait for it to finish.
+
+[Refusal(OwnerBudgetSpent)]
+You have read your hourly allowance. It frees up as the hour rolls on.
+
+[Refusal(NeedsConfirmation)]
+This search needs your confirmation first.
+
+[Refusal(PredicateInvalid)]
+The search text has errors.
+
+[Refusal(ShuttingDown)]
+The application is shutting down.
+
+[Refusal(ProfileForbids)]
+This cluster's profile does not allow this.
+
+[Running(from the end)]
+Live: reading orders, payments from the end · 1,234 records, 4.8 MiB read · 7 matches · 3:05, pauses itself after 5 minutes
+
+[Running(on from where it paused)]
+Live: reading orders on from where it paused · 1 record, 100 B read · 0 matches · 0:03, pauses itself after 5 minutes
+
+[LiveChip(1)]
+1 live
+
+[BehindChip(orders, 2)]
+orders/2 behind
+
+[MoreBehind(3)]
+and 3 more behind
+
+[Faster(5, 1000)]
+5 matches arrived faster than they could be shown; the newest 1,000 are kept.
+
+[Jumped(4)]
+Skipped 4 offsets produced while paused.
+
+[GapSentence(orders/3 2-4)]
+2 offsets of orders/3 (2–4) were removed by retention before the tail could read them.
+

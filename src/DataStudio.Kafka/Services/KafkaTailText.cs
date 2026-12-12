@@ -18,6 +18,9 @@ internal static class KafkaTailText
     /// <summary>The line that says a tail started, for a screen reader.</summary>
     public const string StartedLine = "Live tail started.";
 
+    /// <summary>The label of the strip that holds what the plan says before the tail starts, or while a refused start leaves the tail on screen as it was.</summary>
+    public const string PlanNotesHeading = "Before you start";
+
     /// <summary>A reading time: <c>3:05</c>, or <c>1:02:03</c> from the hour.</summary>
     /// <param name="span">The time.</param>
     public static string Elapsed(TimeSpan span) =>

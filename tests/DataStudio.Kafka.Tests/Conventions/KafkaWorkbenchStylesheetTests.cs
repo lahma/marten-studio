@@ -76,6 +76,8 @@ public partial class KafkaWorkbenchStylesheetTests
     [InlineData(".ms-k-workbench-page > nav:first-child")]
     [InlineData(".ms-k-workbench .ms-k-caveats")]
     [InlineData(".ms-k-workbench .ms-k-plan-notes")]
+    [InlineData(".ms-k-workbench .ms-k-status > .ms-k-tail-line")]
+    [InlineData(".ms-k-workbench .ms-k-tail-waiting")]
     public void The_section_has_a_rule_for_each_class_the_workbench_draws(string selector)
     {
         Selectors().Should().Contain(selector);

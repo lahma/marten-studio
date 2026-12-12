@@ -411,6 +411,35 @@ public class KafkaSearchWorkbenchTests
     }
 
     [Fact]
+    public async Task A_run_that_ends_with_no_final_batch_says_the_search_failed_and_does_not_look_as_if_nothing_happened()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            Zone(page, "result").QuerySelector("[role=alert]").Should().BeNull();
+
+            DeadBatcher.End(page.FindComponent<KafkaSearchBody>().Instance, "run", "handle");
+        }
+        finally
+        {
+            reader.Unblock();
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]")!.TextContent.Should().Be(KafkaText.SearchFailed));
+        Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert");
+        Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal(["Search"], "a run that ended can be started again");
+    }
+
+    [Fact]
     public async Task The_summary_follows_the_window_a_topic_and_the_isolation_in_the_same_render_even_after_the_predicate_was_typed()
     {
         await using KafkaSearchRig rig = new();
