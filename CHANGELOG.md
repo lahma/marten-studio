@@ -40,6 +40,12 @@ The tenth preview of 3.0.
   table and its key, in the heading) or the object, one identity line holds its facts, and the row's values or the object's tab
   follow at once, about 225 px from the top of a 1440×900 window. A view's or a SQLite table's definition note is in the page's About
   on the Definition tab; a row named by its rowid says so on its identity line.
+- **Stream, Time travel and Document pages, Marten and Fisher modules:** the three pages are details: the heading names the
+  stream or the document (its id inside the heading, a copy button beside a stream's), one identity line holds its facts, and the
+  timeline, the stepper or the JSON follows about 170 px from the top of a 1440×900 window, where a stream's timeline started 654 px
+  down. Archive…, Compact… and Delete… are in a More actions menu, each opening its confirm dialog with the sentence that stood on
+  the page; an action the visitor cannot take is drawn disabled in the menu and says why on its second line, and a stream whose
+  compaction plan could not be read says so on Compact…. A document's header no longer repeats the viewer's Download.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
