@@ -203,6 +203,52 @@ public class ProjectionsAnatomyTests
         AssertStaysVisible(page, ".ms-agent-refusal");
     }
 
+    [Theory]
+    [InlineData("no daemon here")]
+    [InlineData("externally managed")]
+    public async Task Where_the_studio_cannot_know_it_does_not_say_none_of_the_shards_are_paused_or_failed(string scenario)
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        _ = scenario == "no daemon here"
+            ? context.ProjectionData.WithNoDaemonHere().WithProjection("DailySales")
+            : context.ProjectionData.WithExternallyManagedDaemon().WithProjection("DailySales");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.FindAll(".ms-daemon-status li.ms-fact").Select(static x => x.TextContent).Should().NotContain(x => x.Contains("Paused or failed shards", StringComparison.Ordinal), scenario);
+        page.Find(".ms-daemon-status li.ms-fact").TextContent.Should().Contain("Hosting", "the rest of the line is there");
+    }
+
+    [Fact]
+    public async Task A_cancel_the_policy_hides_leaves_one_notice_by_the_running_operation()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Options.WriteAuthorizationPolicy = "MartenWriter";
+        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
+        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.FindAll(".ms-operation-cancel").Should().BeEmpty("a refused Cancel is not drawn");
+        page.FindAll(".ms-write-refusal").Should().ContainSingle().Which.TextContent.Should().Contain("rebuild");
+        AssertStaysVisible(page, ".ms-write-refusal");
+        page.Find(".ms-operations .ms-write-refusal").Should().NotBeNull("the notice is in the operations section, beside what it refuses");
+    }
+
+    [Fact]
+    public async Task With_no_running_operation_there_is_no_notice_about_Cancel()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Options.WriteAuthorizationPolicy = "MartenWriter";
+        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
+        context.ProjectionData.WithProjection("DailySales");
+        await context.ReadyAsync();
+
+        context.Render<Page>().FindAll(".ms-write-refusal").Should().BeEmpty();
+    }
+
     // ---- The status line's count of paused or failed shards ----
 
     [Fact]
