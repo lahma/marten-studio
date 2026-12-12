@@ -146,7 +146,8 @@ the visitor took; an empty state. A menu item that cannot be used is drawn disab
 never left out.
 
 **The shared parts** are the shell's, in `Components/Shared/`, so every module draws the same thing. `PageHeader` is
-a page's title row with its actions, an optional identity line and the page's `About`; `InfoHint` is the `ⓘ` button
+a page's title row with its actions, an optional identity line and the page's `About`, and a detail page puts its id
+inside the `h1` with `TitleDetail`, so a visitor moving by headings hears which row, stream or document it is; `InfoHint` is the `ⓘ` button
 that opens a control's note in a popover, placed by its own anchor as a menu is, and with a `Text` it is one quiet
 text button (`read-only ⓘ`) whose accessible name is still its `Label`. A control whose note moved into a hint keeps
 it as its description: the hint takes a `NoteId`, by convention the control's id and `-note`, and the control names
