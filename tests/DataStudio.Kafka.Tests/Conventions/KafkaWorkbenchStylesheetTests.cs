@@ -113,12 +113,13 @@ public partial class KafkaWorkbenchStylesheetTests
     }
 
     [Fact]
-    public void The_caveats_strip_scrolls_past_about_six_lines_and_its_lines_flow()
+    public void The_caveats_strip_is_three_lines_tall_and_scrolls_inside_and_its_lines_flow()
     {
         string section = Section();
         string strip = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats") && m.Groups[2].Value.Contains("max-height", StringComparison.Ordinal)).Groups[2].Value;
 
-        strip.Should().Contain("overflow-y: auto");
+        strip.Should().Contain("max-height: 4.5rem").And.Contain("overflow-y: auto");
+        Declarations(".ms-k-workbench .ms-k-plan-notes").Should().Contain("max-height: 9rem", "what a plan says before a run keeps its own height");
 
         string list = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats ul")).Groups[2].Value;
 
@@ -137,6 +138,14 @@ public partial class KafkaWorkbenchStylesheetTests
         Declarations(".ms-k-workbench .ms-k-tail-live").Should().Contain("flex-wrap: nowrap");
         Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex-wrap: nowrap");
         Declarations(".ms-k-workbench .ms-k-tail-bar .ms-k-status-stop").Should().Contain("white-space: nowrap").And.Contain("text-overflow: ellipsis");
+    }
+
+    [Fact]
+    public void The_folded_topics_of_related_records_have_a_summary_of_one_line_and_the_partial_one_is_stronger()
+    {
+        Declarations(".ms-k-workbench .ms-k-lanes-summary").Should().Contain("white-space: nowrap").And.Contain("text-overflow: ellipsis").And.Contain("overflow: hidden");
+        Declarations(".ms-k-workbench .ms-k-lanes-partial").Should().Contain("font-weight");
+        Declarations(".ms-k-workbench .ms-k-lanes-fold").Should().Contain("min-width: 0");
     }
 
     [Fact]

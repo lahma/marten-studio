@@ -4,8 +4,8 @@
 
 @if (Caveats.Count > 0)
 {
-    <section class="ms-k-caveats" aria-label="@Title" tabindex="0">
-        <h2 class="ms-section-title">@Title</h2>
+    <section class="ms-k-caveats" aria-label="@Heading()" tabindex="0">
+        <h2 class="ms-section-title">@Heading()</h2>
         <ul>
             @foreach (string caveat in Caveats)
             {
@@ -16,6 +16,11 @@
 }
 
 @code {
+    /// <summary>The most sentences a strip says without saying how many there are: it is three lines tall and scrolls inside, so a longer list says its length.</summary>
+    internal const int CountedAbove = 3;
+
+    private string Heading() => Caveats.Count > CountedAbove ? KafkaSearchText.CaveatsCount(Title, Caveats.Count) : Title;
+
     /// <summary>The strip's label, which also names the region: what the result on screen does not cover.</summary>
     [Parameter]
     public string Title { get; set; } = KafkaSearchText.CaveatsTitle;

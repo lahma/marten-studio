@@ -189,15 +189,16 @@
                                     Estimate="@(planned is { } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
                 </Status>
                 <Result>
-                    @if (HasPendingChange)
-                    {
-                        @* The topics or the window above are no longer what this result was read with: said in words, first, outside every disclosure. *@
-                        <div class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</div>
-                    }
-
+                    @* The result zone reads: a refused start, the pending-change line, the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress. *@
                     @if (refusal is not null)
                     {
                         <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
+                    }
+
+                    @if (HasPendingChange)
+                    {
+                        @* The topics or the window above are no longer what this result was read with: said in words, outside every disclosure. *@
+                        <div class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</div>
                     }
 
                     @if (progress is not null && ProgressFirst)
@@ -211,38 +212,6 @@
                     @if (RunLanes.Count > 0)
                     {
                         <KafkaTimelineStrip Model="@Strip()" />
-
-                        <section class="ms-k-lanes-section" aria-label="Topics">
-                            <h2 class="ms-section-title">Topics</h2>
-                            <ul class="ms-k-lanes">
-                                @foreach (KafkaTimelineLane lane in DrawnLanes())
-                                {
-                                    KafkaRelatedLane? prepared = RunLanes.FirstOrDefault(x => string.Equals(x.Topic.Value, lane.Topic, StringComparison.Ordinal));
-                                    <li class="ms-k-lane" @key="lane.Topic">
-                                        <div class="ms-k-lane-head">
-                                            <strong><a href="@TopicHref(lane.Topic)">@lane.Topic</a></strong>
-                                            <span class="ms-chip">@KafkaDisplay.Count(lane.Matches, "record")</span>
-                                            <span class="ms-muted ms-k-lane-state">@lane.State</span>
-                                        </div>
-                                        @if (prepared is { IsScanned: true } scanned)
-                                        {
-                                            @foreach (string note in scanned.Query.Notes)
-                                            {
-                                                <p class="ms-muted ms-k-lane-note">@note</p>
-                                            }
-
-                                            @if (scanned.ShownText is { } text)
-                                            {
-                                                <details class="ms-k-lane-query">
-                                                    <summary>Show search</summary>
-                                                    <pre><code>@text</code></pre>
-                                                </details>
-                                            }
-                                        }
-                                    </li>
-                                }
-                            </ul>
-                        </section>
                     }
 
                     @if (matches.Count > 0)
@@ -283,6 +252,46 @@
                         </TableScroll>
 
                         <KafkaDuplicates Groups="@duplicates" Compared="@matches.Count" Cluster="@State.ActiveCluster?.Key" />
+                    }
+
+                    @if (RunLanes.Count > 0)
+                    {
+                        @* The topics, folded below the matches: the summary is a kept notice (D55 rule 4) that says how many were searched, how many have records and, so that a partial
+                           read is never only inside the fold, how many were not read to their end. *@
+                        <details class="ms-k-lanes-fold">
+                            <summary class="@(DrawnLanes().Any(static x => x.Partial) ? "ms-k-lanes-summary ms-k-lanes-partial" : "ms-k-lanes-summary")" title="@LanesSummary()">@LanesSummary()</summary>
+                            <section class="ms-k-lanes-section" aria-label="Topics">
+                                <h2 class="ms-section-title">Topics</h2>
+                                <ul class="ms-k-lanes">
+                                    @foreach (KafkaTimelineLane lane in DrawnLanes())
+                                    {
+                                        KafkaRelatedLane? prepared = RunLanes.FirstOrDefault(x => string.Equals(x.Topic.Value, lane.Topic, StringComparison.Ordinal));
+                                        <li class="ms-k-lane" @key="lane.Topic">
+                                            <div class="ms-k-lane-head">
+                                                <strong><a href="@TopicHref(lane.Topic)">@lane.Topic</a></strong>
+                                                <span class="ms-chip">@KafkaDisplay.Count(lane.Matches, "record")</span>
+                                                <span class="ms-muted ms-k-lane-state">@lane.State</span>
+                                            </div>
+                                            @if (prepared is { IsScanned: true } scanned)
+                                            {
+                                                @foreach (string note in scanned.Query.Notes)
+                                                {
+                                                    <p class="ms-muted ms-k-lane-note">@note</p>
+                                                }
+
+                                                @if (scanned.ShownText is { } text)
+                                                {
+                                                    <details class="ms-k-lane-query">
+                                                        <summary>Show search</summary>
+                                                        <pre><code>@text</code></pre>
+                                                    </details>
+                                                }
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        </details>
                     }
 
                     @if (progress is not null && !ProgressFirst)
@@ -1113,6 +1122,8 @@
     /// the visitor ticks afterwards was never read), else the ones prepared for the selection.
     /// </summary>
     private IReadOnlyList<KafkaRelatedLane> RunLanes => shownRun?.Lanes ?? lanes;
+
+    private string LanesSummary() => KafkaRelatedView.TopicsSummary(DrawnLanes(), shownRun is not null);
 
     private IReadOnlyList<KafkaTimelineLane> DrawnLanes() =>
         KafkaRelatedView.Lanes(RunLanes, matches, result, running, shownRun is not null, anchor?.Topic);

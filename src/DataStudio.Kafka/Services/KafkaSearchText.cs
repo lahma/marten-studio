@@ -24,6 +24,11 @@ internal static class KafkaSearchText
     /// <param name="name">The index's type name, or <see langword="null" /> when none is registered.</param>
     public static string RecordIndexLine(string? name) => "Record index: " + (name ?? "none");
 
+    /// <summary>A strip's label with the number of sentences it holds, for a strip that is longer than it is tall: <c>What this result does not cover (8)</c>.</summary>
+    /// <param name="title">The strip's label.</param>
+    /// <param name="count">How many sentences it holds.</param>
+    public static string CaveatsCount(string title, int count) => string.Create(CultureInfo.InvariantCulture, $"{title} ({count})");
+
     /// <summary>The label of the strip of what the result on screen does not cover.</summary>
     public const string CaveatsTitle = "What this result does not cover";
 

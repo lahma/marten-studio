@@ -95,7 +95,11 @@ public class KafkaRelatedWorkbenchTests
         IElement result = Zone(page, "result");
         result.HasAttribute("data-ms-main").Should().BeTrue("the result zone is the page's main content, marked by the Workbench and by hand nowhere");
         page.Markup.Split("data-ms-main").Length.Should().Be(2);
-        result.QuerySelector("ul.ms-k-lanes")!.QuerySelectorAll("li.ms-k-lane").Should().HaveCount(2);
+        result.QuerySelector("details.ms-k-lanes-fold > .ms-k-lanes-section ul.ms-k-lanes")!.QuerySelectorAll("li.ms-k-lane").Should().HaveCount(2, "the lanes are folded below, closed");
+        result.QuerySelector("details.ms-k-lanes-fold")!.HasAttribute("open").Should().BeFalse();
+        result.QuerySelector("details.ms-k-lanes-fold > summary")!.TextContent.Should().Be("2 topics to search");
+        result.QuerySelector(".ms-k-strip-lane").Should().BeNull("a topic with no record is no row of the timeline");
+        result.QuerySelector(".ms-k-strip-summary")!.TextContent.Should().Be(KafkaRelatedView.NotSearchedYet, "the summary line stays when there is no row");
         result.QuerySelector("table").Should().BeNull("nothing is searched until the button");
         page.FindAll(".ms-stat-card, .ms-stat-grid, .ms-k-result-banner").Should().BeEmpty();
         page.Find("h1").TextContent.Should().Be("Related records");
@@ -268,8 +272,16 @@ public class KafkaRelatedWorkbenchTests
 
         IElement result = Zone(page, "result");
         IElement matches = result.Children.Single(static x => x.ClassList.Contains("ms-table-scroll") && x.GetAttribute("aria-label") == "Related records");
-        matches.PreviousElementSibling!.ClassList.Should().Contain("ms-k-lanes-section", "the lanes come first, then the matches");
-        result.QuerySelector(".ms-k-strip")!.NextElementSibling!.ClassList.Should().Contain("ms-k-lanes-section", "the timeline strip stands over its lanes");
+        result.Children.Select(static x => x.ClassList.Contains("ms-k-caveats") ? "caveats" : x.ClassList.Contains("ms-k-strip") ? "strip" : x.ClassList.Contains("ms-table-scroll") ? "matches" : x.ClassList.Contains("ms-k-lanes-fold") ? "topics" : x.ClassList.Contains("ms-k-progress") ? "progress" : x.ClassList.Contains("ms-k-duplicates") ? "duplicates" : x.TagName)
+            .Should().Equal(["caveats", "strip", "matches", "topics", "progress"], "the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress");
+        matches.PreviousElementSibling!.ClassList.Should().Contain("ms-k-strip", "the matches follow the timeline");
+        IElement fold = matches.NextElementSibling!;
+        fold.ClassList.Should().Contain("ms-k-lanes-fold");
+        fold.HasAttribute("open").Should().BeFalse("the topics are folded");
+        fold.QuerySelector(":scope > summary")!.TextContent.Should().Be("2 topics searched, 2 with related records", "a kept notice of one line");
+        fold.QuerySelector(":scope > .ms-k-lanes-section > h2")!.TextContent.Should().Be("Topics", "the heading goes into the fold with the lanes");
+        fold.QuerySelectorAll("li.ms-k-lane").Should().HaveCount(2);
+        result.QuerySelector(".ms-k-strip-lanes")!.QuerySelectorAll(".ms-k-strip-lane").Should().HaveCount(2, "a row for each topic that has a record");
         IElement last = result.Children[^1];
         last.TagName.Should().Be("DETAILS");
         last.ClassList.Should().Contain("ms-k-progress");
@@ -298,6 +310,12 @@ public class KafkaRelatedWorkbenchTests
         Zone(page, "result").Children[0].ClassList.Should().Contain("ms-k-caveats", "the caveats are the first thing of the result, above the lanes and the matches");
         Zone(page, "status").QuerySelector(".ms-k-status-stop")!.TextContent.Should().StartWith("Stopped at 1 match");
         Zone(page, "input").QuerySelector(".ms-k-plan-notes").Should().BeNull("what the caveats say is not said twice: the plan's own notes are the same sentence");
+
+        // A partial read is never only inside the fold: the summary, which is outside it, says how many topics were not read to their end.
+        IElement summary = Zone(page, "result").QuerySelector("details.ms-k-lanes-fold > summary")!;
+        summary.TextContent.Should().MatchRegex(@"^2 topics searched, \d+ with related records, [12] not read to (its|their) end$");
+        summary.ClassList.Should().Contain("ms-k-lanes-partial");
+        summary.Closest("details")!.HasAttribute("open").Should().BeFalse("the fold is closed and the summary says so anyway");
 
         await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Continued after"));
@@ -709,5 +727,56 @@ public class KafkaRelatedWorkbenchTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Pending(page).Should().BeNull("a new run clears it");
+    }
+
+    [Fact]
+    public async Task The_timeline_has_a_row_only_for_a_topic_with_a_record_and_the_folded_topics_count_every_topic()
+    {
+        await using KafkaSearchRig rig = new(engine: DeclareThree);
+        SeedThree(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0&topics=orders.in,orders.out,orders.audit" + Window);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(3));
+        page.FindAll(".ms-k-strip-lane").Should().BeEmpty("nothing is read yet");
+
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+
+        page.FindAll(".ms-k-strip-label").Select(static x => x.TextContent.Trim()).Order(StringComparer.Ordinal).Should().Equal("orders.in", "orders.out");
+        page.Find(".ms-k-strip-summary").TextContent.Should().Be("2 records on 2 topics from 12:00:10 to 12:00:20 UTC");
+        page.Find("details.ms-k-lanes-fold > summary").TextContent.Should().Be("3 topics searched, 2 with related records");
+        page.Find("details.ms-k-lanes-fold > summary").ClassList.Should().NotContain("ms-k-lanes-partial", "every topic was read to its end");
+        page.FindAll("details.ms-k-lanes-fold li.ms-k-lane").Should().HaveCount(3, "the folded lanes still say the topic that was read and has no record");
+    }
+
+    [Fact]
+    public async Task A_refusal_stands_before_the_pending_change_line_and_both_before_the_caveats_and_the_timeline()
+    {
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            DeclareThree(o);
+            o.Limits.MaxConcurrentScansPerOwner = 1;
+        });
+        SeedThree(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0&topics=orders.in,orders.out" + Window);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        await Box(page, "orders.audit").ChangeAsync(new ChangeEventArgs { Value = true });
+        page.WaitForAssertion(() => Pending(page).Should().NotBeNull());
+
+        KafkaScanLimiter limiter = rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>();
+        KafkaScanOwner owner = await rig.Studio.Context.Services.GetRequiredService<KafkaOwnerKey>().OwnerAsync();
+        limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull();
+
+        using (lease)
+        {
+            await SearchAsync(page);
+            page.WaitForAssertion(() => Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert"));
+        }
+
+        IElement result = Zone(page, "result");
+        result.Children[0].ClassList.Should().Contain("ms-k-note-warning", "the refusal of the start first");
+        result.Children[1].ClassList.Should().Contain("ms-k-pending", "then the pending-change line");
+        result.Children[2].ClassList.Should().Contain("ms-k-caveats");
     }
 }

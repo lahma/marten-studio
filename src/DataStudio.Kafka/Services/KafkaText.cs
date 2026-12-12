@@ -629,6 +629,21 @@ internal static class KafkaText
     public static string RelatedMoreTopics(int count) =>
         $"{count} more declared {(count == 1 ? "topic was" : "topics were")} not searched; choose the topics to search.";
 
+    /// <summary>The summary of the folded topics before a search: how many the search will read.</summary>
+    /// <param name="topics">How many topics are prepared.</param>
+    public static string RelatedTopicsToSearch(int topics) => KafkaDisplay.Count(topics, "topic") + " to search";
+
+    /// <summary>
+    /// The summary of the folded topics once a search has run: how many were searched and how many have related records, and - so that a partial read is never
+    /// only inside the fold - how many were not read to their end.
+    /// </summary>
+    /// <param name="searched">How many topics the search names.</param>
+    /// <param name="withRecords">How many of them have related records.</param>
+    /// <param name="notRead">How many were not read to their end (stopped, refused, not reached).</param>
+    public static string RelatedTopicsSummary(int searched, int withRecords, int notRead) =>
+        $"{KafkaDisplay.Count(searched, "topic")} searched, {KafkaDisplay.Number(withRecords)} with related records"
+        + (notRead > 0 ? $", {KafkaDisplay.Number(notRead)} not read to {(notRead == 1 ? "its" : "their")} end" : string.Empty);
+
     /// <summary>The folded scope's name for a window around the record: <c>±30 min around the record</c>.</summary>
     /// <param name="label">The preset's own label, as its button says it.</param>
     public static string RelatedWindowAround(string label) => label + " around the record";
