@@ -963,12 +963,15 @@ public class PlanPageTests
         await using PostgresComponentContext context = await ReadyAsync();
 
         IRenderedComponent<SqlConsolePanel> panel = context.Render<SqlConsolePanel>();
-        panel.FindAll(".ms-query-open-plan-link").Should().BeEmpty("there is no statement to carry yet");
+        panel.FindAll(".ms-query-more-explain .ms-menu-item").Should().NotContain(static x => x.TextContent.Contains("Open in Plan", StringComparison.Ordinal), "there is no statement to carry yet");
 
         panel.Find("#ms-query-sql").Change("select * from t where a = $1");
 
-        IElement link = panel.Find(".ms-query-open-plan-link");
-        link.TextContent.Should().Be("Open in Plan");
-        link.GetAttribute("href").Should().Be("postgres/plan?sql=select%20*%20from%20t%20where%20a%20%3D%20$1&store=default&db=default");
+        // An item of the menu beside Explain (D55: a rare action is an item of a menu), not a link of its own.
+        IElement item = panel.FindAll(".ms-query-more-explain .ms-menu-item").Single(static x => x.TextContent.Contains("Open in Plan", StringComparison.Ordinal));
+        item.QuerySelector(".ms-menu-item-label")!.TextContent.Should().Be("Open in Plan");
+        await panel.InvokeAsync(() => item.Click());
+
+        context.Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("postgres/plan?sql=select%20*%20from%20t%20where%20a%20%3D%20$1&store=default&db=default");
     }
 }

@@ -29,7 +29,7 @@
     radius, and a second would read as a frame round a frame.
 *@
 
-<div class="ms-table-scroll" role="region" aria-label="@Label" tabindex="0">
+<div class="@(string.IsNullOrWhiteSpace(Class) ? "ms-table-scroll" : "ms-table-scroll " + Class)" role="region" aria-label="@Label" tabindex="0">
     @ChildContent
 </div>
 
@@ -46,6 +46,13 @@
     [Parameter]
     [EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Extra classes for the region. <c>ms-workbench-scroll</c> makes it the scroll region of a workbench's result, filling the rest of
+    /// the window with its header row held (D55).
+    /// </summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>The table.</summary>
     [Parameter]

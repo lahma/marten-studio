@@ -80,10 +80,17 @@ public partial class StylesheetTests
             .Where(static x => x.Markup.Contains("ms-query-error\"", StringComparison.Ordinal)
                 || x.Markup.Contains("ms-query-error ", StringComparison.Ordinal))];
 
-        drawing.Select(static x => x.Name).Should().Contain("QueryEditor.razor", "the editor draws the refusal for all three modes")
+        drawing.Select(static x => x.Name).Should().Contain("QueryErrorAlert.razor", "the shared alert draws the refusal for the editor, the console and the where clause")
             .And.Contain("LinqQueryPanel.razor", "LINQ mode draws its Order by's own");
 
-        foreach ((string name, string markup) in drawing)
+        // UX3-QUERY: the alert is a component of its own and sits in its host's container - the editor's status region (toolbar shape)
+        // or a workbench's result zone, which the stylesheet makes the container; the check of the second is on the stylesheet.
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        css.Should().Contain(".ms-query-workbench > .ms-workbench-result", "the workbench's result zone is a query container");
+        System.Text.RegularExpressions.Regex.IsMatch(css, @"\.ms-query-workbench > \.ms-workbench-result\s*\{[^}]*container: " + QueryStatusContainer + " / inline-size").Should().BeTrue();
+        File.ReadAllText(StudioProjects.Files("QueryEditor.razor", SearchOption.AllDirectories).Single()).Should().Contain("ms-query-editor-status", "the editor's own status region is the container of the alert it draws");
+
+        foreach ((string name, string markup) in drawing.Where(static x => x.Name != "QueryErrorAlert.razor"))
         {
             (markup.Contains("ms-query-editor-status", StringComparison.Ordinal)
                     || markup.Contains("ms-query-linq-order-status", StringComparison.Ordinal))

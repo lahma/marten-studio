@@ -14,11 +14,13 @@ src/DataStudio.Database/Components/Pages/Database/RowToolbar.razor: 1
 src/DataStudio.Database/Components/Pages/Database/RowValue.razor: 1
 src/DataStudio.Database/Components/Pages/Database/TableRowsTab.razor: 5
 src/DataStudio.Database/Components/Pages/Query/ExamplesPanel.razor: 2
+src/DataStudio.Database/Components/Pages/Query/QueryMessagesList.razor: 1
+src/DataStudio.Database/Components/Pages/Query/QueryPlanPanel.razor: 1
 src/DataStudio.Database/Components/Pages/Query/QueryPlanTree.razor: 1
-src/DataStudio.Database/Components/Pages/Query/QueryStats.razor: 3
+src/DataStudio.Database/Components/Pages/Query/QueryStats.razor: 1
 src/DataStudio.Database/Components/Pages/Query/ResultGrid.razor: 3
 src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: 2
-src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 4
+src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 1
 src/DataStudio.Database/Components/Pages/Relationships/NeighbourhoodGraph.razor: 2
 src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 8
 src/DataStudio.Database/Components/Shared/CapabilityDisabled.razor: 4
@@ -130,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 695
+total: 692

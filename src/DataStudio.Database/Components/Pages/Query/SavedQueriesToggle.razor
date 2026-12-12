@@ -1,0 +1,12 @@
+@*
+    The page header's "Saved" button: it opens the saved-and-recent-queries panel (the aside with the id SavedQueriesPanel.Id), which
+    is drawn closed and stays closed until the visitor asks. The browser script owns the button and the panel (`data-ms-toggle`,
+    studio.js `martenStudio.remember`): it opens them on a click and keeps what the visitor did, per browser, and Blazor never
+    rewrites `aria-expanded` or the panel's `hidden`.
+*@
+
+<button type="button"
+        class="ms-btn ms-btn-sm ms-query-saved-toggle"
+        aria-expanded="false"
+        aria-controls="@SavedQueriesPanel.Id"
+        data-ms-toggle="@SavedQueriesPanel.Key">Saved</button>

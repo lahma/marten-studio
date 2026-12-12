@@ -1,0 +1,28 @@
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
+
+@*
+    What the server said while the statement ran: the Messages tab of the console and of the where-clause mode.
+*@
+
+@if (Messages.Count == 0)
+{
+    <p class="ms-muted ms-query-no-messages">@Settings.Text.ConsoleNoNotices</p>
+}
+else
+{
+    @* Keyed on the ordinal: one statement can raise the same notice twice, verbatim, and a
+       repeated @key ends the circuit rather than the render. *@
+    <ul class="ms-query-messages">
+        @for (int ordinal = 0; ordinal < Messages.Count; ordinal++)
+        {
+            <li class="ms-query-message" @key="ordinal">@Messages[ordinal]</li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>Anything the server raised while the statement ran.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Messages { get; set; } = [];
+}

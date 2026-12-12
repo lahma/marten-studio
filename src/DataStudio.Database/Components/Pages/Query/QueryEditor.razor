@@ -15,66 +15,74 @@
       @onkeydown, for the same reason - an @onkeydown on a textarea sends *every* keypress to the server.
       The listener carries the textarea's live value with it, because `change` has not fired yet when the
       chord arrives.
+
+    Two shapes. With Toolbar (the default) it draws its own buttons above the box and its own status region under it, which
+    the Plan page and the LINQ panel still use. With Toolbar="false" (UX3-QUERY, D55) it draws the box and nothing else:
+    the host's workbench bar holds the buttons, which call RunClickAsync, ExplainClickAsync and the others below (each takes
+    the live text first, exactly as this component's own buttons do), and DescribedBy names the bar's status text.
 *@
 
 <div class="ms-query-editor">
-    <div class="ms-query-editor-toolbar">
-        @if (Running)
-        {
-            <button type="button" class="ms-btn ms-btn-sm ms-btn-danger" @onclick="CancelAsync">Cancel</button>
-            <span class="ms-query-running" role="status" aria-live="polite">
-                Running… @ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) ms
-            </span>
-        }
-        else
-        {
-            <button type="button"
-                    class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
-                    disabled="@Disabled"
-                    title="@RunTitle"
-                    @onclick="RunClickAsync">
-                @RunLabel
-            </button>
-            @if (OnExplain.HasDelegate)
+    @if (Toolbar)
+    {
+        <div class="ms-query-editor-toolbar">
+            @if (Running)
             {
-                <button type="button"
-                        class="ms-btn ms-btn-sm ms-query-explain"
-                        disabled="@Disabled"
-                        title="@ExplainTitle"
-                        @onclick="ExplainClickAsync">
-                    Explain
-                </button>
-            }
-            @if (OnExplainAnalyze.HasDelegate)
-            {
-                <button type="button"
-                        class="ms-btn ms-btn-sm ms-query-explain-analyze"
-                        disabled="@Disabled"
-                        title="Runs the statement under EXPLAIN (ANALYZE, BUFFERS), inside the console's read-only transaction and statement timeout, and draws what it did."
-                        @onclick="ExplainAnalyzeClickAsync">
-                    Explain analyze
-                </button>
-            }
-            @if (ShowSave)
-            {
-                <button type="button" class="ms-btn ms-btn-sm" disabled="@Disabled" @onclick="SaveClickAsync">Save…</button>
-            }
-        }
-
-        <span class="ms-query-editor-hint">
-            @if (ShowSave)
-            {
-                <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> runs,</text>
-                <kbd class="ms-query-kbd">Esc</kbd><text> cancels,</text>
-                <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">S</kbd><text> saves.</text>
+                <button type="button" class="ms-btn ms-btn-sm ms-btn-danger" @onclick="CancelAsync">Cancel</button>
+                <span class="ms-query-running" role="status" aria-live="polite">
+                    Running… @ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) ms
+                </span>
             }
             else
             {
-                <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> plans,</text>
-                <kbd class="ms-query-kbd">Esc</kbd><text> cancels.</text>
+                <button type="button"
+                        class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
+                        disabled="@Disabled"
+                        title="@RunTitle"
+                        @onclick="RunClickAsync">
+                    @RunLabel
+                </button>
+                @if (OnExplain.HasDelegate)
+                {
+                    <button type="button"
+                            class="ms-btn ms-btn-sm ms-query-explain"
+                            disabled="@Disabled"
+                            title="@ExplainTitle"
+                            @onclick="ExplainClickAsync">
+                        Explain
+                    </button>
+                }
+                @if (OnExplainAnalyze.HasDelegate)
+                {
+                    <button type="button"
+                            class="ms-btn ms-btn-sm ms-query-explain-analyze"
+                            disabled="@Disabled"
+                            title="Runs the statement under EXPLAIN (ANALYZE, BUFFERS), inside the console's read-only transaction and statement timeout, and draws what it did."
+                            @onclick="ExplainAnalyzeClickAsync">
+                        Explain analyze
+                    </button>
+                }
+                @if (ShowSave)
+                {
+                    <button type="button" class="ms-btn ms-btn-sm" disabled="@Disabled" @onclick="SaveClickAsync">Save…</button>
+                }
             }
-        </span>
-    </div>
+
+            <span class="ms-query-editor-hint">
+                @if (ShowSave)
+                {
+                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> runs,</text>
+                    <kbd class="ms-query-kbd">Esc</kbd><text> cancels,</text>
+                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">S</kbd><text> saves.</text>
+                }
+                else
+                {
+                    <kbd class="ms-query-kbd">Ctrl</kbd><text>+</text><kbd class="ms-query-kbd">Enter</kbd><text> plans,</text>
+                    <kbd class="ms-query-kbd">Esc</kbd><text> cancels.</text>
+                }
+            </span>
+        </div>
+    }
 
     <textarea @ref="textArea"
               id="@EditorId"
@@ -86,29 +94,25 @@
               autocorrect="off"
               placeholder="@Placeholder"
               aria-label="@Label"
-              aria-describedby="@statusId"
+              aria-describedby="@DescribedById"
               @bind:get="Value"
               @bind:event="onchange"
               @bind:set="CommitAsync"
               @oninput="InputHandler"></textarea>
 
-    <div id="@statusId" class="ms-query-editor-status" role="status" aria-live="polite">
-        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
-        {
-            <div class="ms-alert ms-alert-error ms-query-error" role="alert">
-                <div class="ms-query-error-message">@ErrorMessage</div>
-                @if (CaretSource is not null)
-                {
-                    <pre class="ms-code ms-query-caret"><code>@CaretSource
-@CaretLine</code></pre>
-                }
-            </div>
-        }
-        else if (!string.IsNullOrWhiteSpace(Status))
-        {
-            <span class="ms-query-editor-ok">@Status</span>
-        }
-    </div>
+    @if (Toolbar)
+    {
+        <div id="@statusId" class="ms-query-editor-status" role="status" aria-live="polite">
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <QueryErrorAlert Message="@ErrorMessage" Text="@Value" Position="ErrorPosition" />
+            }
+            else if (!string.IsNullOrWhiteSpace(Status))
+            {
+                <span class="ms-query-editor-ok">@Status</span>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -117,6 +121,17 @@
     private ElementReference textArea;
     private DotNetObjectReference<QueryEditor>? selfReference;
     private bool registered;
+
+    /// <summary>
+    /// Whether the editor draws its own button row and status region. <see langword="false" />: the box alone, for a host whose bar holds the
+    /// buttons (they call the <c>…ClickAsync</c> methods) and whose status text <see cref="DescribedBy" /> names.
+    /// </summary>
+    [Parameter]
+    public bool Toolbar { get; set; } = true;
+
+    /// <summary>The id of the element that describes the box when <see cref="Toolbar" /> is <see langword="false" />: the host's status text.</summary>
+    [Parameter]
+    public string? DescribedBy { get; set; }
 
     /// <summary>The text in the editor. Bound on <c>change</c>.</summary>
     [Parameter]
@@ -223,13 +238,7 @@
     [Parameter]
     public string? Status { get; set; }
 
-    /// <summary>The line the error is on, or <see langword="null" />.</summary>
-    internal string? CaretSource { get; private set; }
-
-    /// <summary>Spaces and a caret under the offending character.</summary>
-    internal string? CaretLine { get; private set; }
-
-    protected override void OnParametersSet() => BuildCaret();
+    private string? DescribedById => Toolbar ? statusId : DescribedBy;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -327,7 +336,8 @@
 
     private async Task OnInputAsync(ChangeEventArgs args) => await OnInput.InvokeAsync();
 
-    private async Task RunClickAsync()
+    /// <summary>The click of the matching button: the live text is taken first, then the callback is raised. A host's own bar calls it.</summary>
+    public async Task RunClickAsync()
     {
         if (await CommitLiveAsync())
         {
@@ -335,7 +345,8 @@
         }
     }
 
-    private async Task SaveClickAsync()
+    /// <summary>The click of the matching button: the live text is taken first, then the callback is raised. A host's own bar calls it.</summary>
+    public async Task SaveClickAsync()
     {
         if (await CommitLiveAsync())
         {
@@ -343,7 +354,8 @@
         }
     }
 
-    private async Task ExplainClickAsync()
+    /// <summary>The click of the matching button: the live text is taken first, then the callback is raised. A host's own bar calls it.</summary>
+    public async Task ExplainClickAsync()
     {
         if (await CommitLiveAsync())
         {
@@ -351,7 +363,8 @@
         }
     }
 
-    private async Task ExplainAnalyzeClickAsync()
+    /// <summary>The click of the matching button: the live text is taken first, then the callback is raised. A host's own bar calls it.</summary>
+    public async Task ExplainAnalyzeClickAsync()
     {
         if (await CommitLiveAsync())
         {
@@ -398,36 +411,6 @@
         }
 
         Value = value;
-        BuildCaret();
         await ValueChanged.InvokeAsync(value);
-    }
-
-    /// <summary>
-    /// Turns a character offset into the line it is on and a caret under it, the way the JSON editor
-    /// points at a parse error.
-    /// </summary>
-    private void BuildCaret()
-    {
-        CaretSource = null;
-        CaretLine = null;
-
-        string text = Value ?? string.Empty;
-        if (ErrorPosition < 0 || ErrorPosition > text.Length || text.Length == 0)
-        {
-            return;
-        }
-
-        string normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
-        int position = Math.Min(ErrorPosition, normalized.Length);
-        int start = normalized.LastIndexOf('\n', Math.Max(position - 1, 0)) + 1;
-        int end = normalized.IndexOf('\n', position);
-
-        if (position == 0)
-        {
-            start = 0;
-        }
-
-        // 1.0-HARD: a long line is cut to a window around the caret, so the caret is on screen at any width.
-        (CaretSource, CaretLine) = QueryCaret.Window(end < 0 ? normalized[start..] : normalized[start..end], position - start);
     }
 }

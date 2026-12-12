@@ -55,7 +55,7 @@ public class SqlConsolePanelTests
 
         service.Statements.Should().ContainSingle().Which.Should().Be("select id, doc, note from x");
         panel.TextOfAll(".ms-query-grid-type").Should().Equal("uuid", "jsonb", "text");
-        panel.Find(".ms-query-editor-ok").TextContent.Should().Contain("1 rows");
+        panel.Find(".ms-query-status-text").TextContent.Should().Contain("1 rows");
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class SqlConsolePanelTests
 
         await page.Find("#ms-query-mode-sql").ClickAsync(new MouseEventArgs());
 
-        page.WaitForAssertion(() => page.Find(".ms-query-editor-ok").TextContent.Should().Contain("Cancelled."));
+        page.WaitForAssertion(() => page.Find(".ms-query-status-text").TextContent.Should().Contain("Cancelled."));
         page.FindAll(".ms-query-running").Should().BeEmpty("nothing is running any more");
         page.Find("#ms-query-sql").GetAttribute("value").Should().Be("select pg_sleep(60)");
     }
@@ -156,7 +156,7 @@ public class SqlConsolePanelTests
         await running;
 
         service.Cancelled.Should().BeTrue("the token the service was handed is the one Esc cancels");
-        panel.WaitForAssertion(() => panel.Find(".ms-query-editor-ok").TextContent.Should().Contain("Cancelled."));
+        panel.WaitForAssertion(() => panel.Find(".ms-query-status-text").TextContent.Should().Contain("Cancelled."));
         panel.FindAll(".ms-query-running").Should().BeEmpty();
     }
 

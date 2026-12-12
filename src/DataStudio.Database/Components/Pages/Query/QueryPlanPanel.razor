@@ -1,0 +1,67 @@
+@using DataStudio.Components.Json
+@using DataStudio.Database.Services.Query
+@inject StudioDescriptor Descriptor
+
+@*
+    The plan of a statement: the Plan tab of QueryStats, of the console's workbench and of the where-clause mode. Drawn by the
+    module's own plan view when it names one (D32), as a tree of text when the engine's plan is text, and as the reason there
+    is none otherwise.
+*@
+
+@if (!string.IsNullOrWhiteSpace(Plan))
+{
+    @* X1: the plan, drawn by the module's own plan view when it names one (D32), as a tree of text otherwise. *@
+    @if (Descriptor.PlanComponent is { } planComponent)
+    {
+        <DynamicComponent Type="planComponent" Parameters="@PlanParameters()" />
+    }
+    else
+    {
+        <pre class="ms-code ms-query-plan-json"><code>@Plan</code></pre>
+    }
+}
+else if (PlanTree is IReadOnlyList<ConsolePlanNode> planNodes && planNodes.Count > 0)
+{
+    <QueryPlanTree Nodes="@planNodes" />
+}
+else
+{
+    <p class="ms-muted ms-query-no-plan">@(PlanUnavailable ?? "No plan was fetched for this query.")</p>
+}
+
+@code {
+    /// <summary>The plan, as <c>EXPLAIN (FORMAT JSON)</c> returned it.</summary>
+    [Parameter]
+    public string? Plan { get; set; }
+
+    /// <summary>
+    /// The plan as lines with parents, for an engine whose plan is text (<c>IReadOnlyList&lt;ConsolePlanNode&gt;</c>): drawn by the kit as a tree.
+    /// <see cref="object" /> because a component's parameter is public and the plan's type is not.
+    /// </summary>
+    [Parameter]
+    public object? PlanTree { get; set; }
+
+    /// <summary>The statement an Explain button planned, for the plan view's what-if; <see langword="null" /> for none.</summary>
+    [Parameter]
+    public string? PlanStatement { get; set; }
+
+    /// <summary>Why there is no plan, when there is none.</summary>
+    [Parameter]
+    public string? PlanUnavailable { get; set; }
+
+    /// <summary>A line under the plan's summary, saying what kind of plan it is.</summary>
+    [Parameter]
+    public string? PlanCaption { get; set; }
+
+    /// <summary>X2: the plan's "What if?", handed to the plan view (a <c>WhatIfSource</c>), or <see langword="null" /> for none.</summary>
+    [Parameter]
+    public object? WhatIf { get; set; }
+
+    private Dictionary<string, object?> PlanParameters() => new(StringComparer.Ordinal)
+    {
+        ["Json"] = Plan,
+        ["Caption"] = PlanCaption,
+        ["Statement"] = PlanStatement,
+        ["WhatIf"] = WhatIf,
+    };
+}

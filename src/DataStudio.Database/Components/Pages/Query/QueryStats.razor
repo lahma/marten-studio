@@ -1,9 +1,5 @@
 @using System.Globalization
-@using DataStudio.Components.Json
 @using DataStudio.Database.Services.Query
-@using DataStudio.Database.Services.Settings
-@inject IDatabaseSettings Settings
-@inject StudioDescriptor Descriptor
 
 @*
     What the run cost, and the three things a person asks next: what SQL was that, what will the engine do
@@ -34,27 +30,9 @@
         }
     </div>
 
-    <div class="ms-query-tabs" role="tablist" aria-label="Query details">
-        @foreach (string tab in Tabs)
-        {
-            string current = tab;
-            <button type="button"
-                    role="tab"
-                    class="ms-query-tab @(string.Equals(selected, current, StringComparison.Ordinal) ? "ms-query-tab-active" : "")"
-                    id="@("ms-query-tab-" + current.ToLowerInvariant())"
-                    aria-selected="@(string.Equals(selected, current, StringComparison.Ordinal) ? "true" : "false")"
-                    @key="current"
-                    @onclick="() => Select(current)">
-                @current
-                @if (string.Equals(current, MessagesTab, StringComparison.Ordinal) && Messages.Count > 0)
-                {
-                    <span class="ms-badge ms-query-tab-count">@Messages.Count.ToString(CultureInfo.InvariantCulture)</span>
-                }
-            </button>
-        }
-    </div>
+    <QueryResultTabs Tabs="Tabs" Selected="@selected" OnSelect="Select" MessageCount="Messages.Count" />
 
-    <div class="ms-query-tab-panel" role="tabpanel" aria-labelledby="@("ms-query-tab-" + selected.ToLowerInvariant())">
+    <div class="ms-query-tab-panel" role="tabpanel" aria-labelledby="@QueryResultTabs.IdOf(selected)">
         @if (string.Equals(selected, SqlTab, StringComparison.Ordinal))
         {
             <pre class="ms-code ms-query-sql"><code>@Sql</code></pre>
@@ -66,44 +44,16 @@
         }
         else if (string.Equals(selected, PlanTab, StringComparison.Ordinal))
         {
-            @if (!string.IsNullOrWhiteSpace(Plan))
-            {
-                @* X1: the plan, drawn by the module's own plan view when it names one (D32), as a tree of text otherwise. *@
-                @if (Descriptor.PlanComponent is { } planComponent)
-                {
-                    <DynamicComponent Type="planComponent" Parameters="@PlanParameters()" />
-                }
-                else
-                {
-                    <pre class="ms-code ms-query-plan-json"><code>@Plan</code></pre>
-                }
-            }
-            else if (PlanTree is IReadOnlyList<ConsolePlanNode> planNodes && planNodes.Count > 0)
-            {
-                <QueryPlanTree Nodes="@planNodes" />
-            }
-            else
-            {
-                <p class="ms-muted ms-query-no-plan">@(PlanUnavailable ?? "No plan was fetched for this query.")</p>
-            }
+            <QueryPlanPanel Plan="@Plan"
+                            PlanTree="@PlanTree"
+                            PlanStatement="@PlanStatement"
+                            PlanUnavailable="@PlanUnavailable"
+                            PlanCaption="@PlanCaption"
+                            WhatIf="@WhatIf" />
         }
         else
         {
-            @if (Messages.Count == 0)
-            {
-                <p class="ms-muted ms-query-no-messages">@Settings.Text.ConsoleNoNotices</p>
-            }
-            else
-            {
-                @* Keyed on the ordinal: one statement can raise the same notice twice, verbatim, and a
-                   repeated @key ends the circuit rather than the render. *@
-                <ul class="ms-query-messages">
-                    @for (int ordinal = 0; ordinal < Messages.Count; ordinal++)
-                    {
-                        <li class="ms-query-message" @key="ordinal">@Messages[ordinal]</li>
-                    }
-                </ul>
-            }
+            <QueryMessagesList Messages="@Messages" />
         }
     </div>
 </div>
@@ -222,14 +172,6 @@
             selected = SqlTab;
         }
     }
-
-    private Dictionary<string, object?> PlanParameters() => new(StringComparer.Ordinal)
-    {
-        ["Json"] = Plan,
-        ["Caption"] = PlanCaption,
-        ["Statement"] = PlanStatement,
-        ["WhatIf"] = WhatIf,
-    };
 
     private void Select(string tab) => selected = tab;
 }

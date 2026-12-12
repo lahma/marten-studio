@@ -9,6 +9,7 @@
 @inject StudioCapabilityGuard Capabilities
 @inject StudioDescriptor Descriptor
 @inject IDatabaseConsoleEngine Engine
+@inject IJSRuntime JsRuntime
 
 @*
     The database modules' Query page: the body of the shared QueryPage (the descriptor's QueryComponent), so no @page of its
@@ -22,9 +23,14 @@
 <PageTitle>Query</PageTitle>
 
 <div class="ms-page ms-query-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Query</h1>
-    </div>
+    <PageHeader Title="Query">
+        <Actions>
+            @if (Capabilities.IsEnabled(StudioCapability.RunSql))
+            {
+                <SavedQueriesToggle />
+            }
+        </Actions>
+    </PageHeader>
 
     <div class="ms-query-layout">
         <div class="ms-query-main">
@@ -37,8 +43,9 @@
 
         @if (Capabilities.IsEnabled(StudioCapability.RunSql))
         {
-            @* Issue #88: saved and recent queries are the console's, so they are left out while the console cannot run. *@
-            <aside class="ms-query-side" aria-label="Saved and recent queries">
+            @* Issue #88: saved and recent queries are the console's, so they are left out while the console cannot run. Closed until the
+               visitor opens it with the header's Saved button, or Save… asks for a name; the browser script owns `hidden` (studio.js). *@
+            <aside id="@SavedQueriesPanel.Id" class="ms-query-side" aria-label="Saved and recent queries" hidden>
                 <SavedQueryDrawer @ref="drawer"
                                   StoreKey="@State.ActiveScope?.StoreKey"
                                   Mode="Sql"
@@ -97,6 +104,8 @@
     {
         if (drawer is not null)
         {
+            // The name field is in the closed panel: bring it up first.
+            await SavedQueriesPanel.ShowAsync(JsRuntime);
             await drawer.BeginSaveAsync(text, null);
         }
     }

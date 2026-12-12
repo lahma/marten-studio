@@ -254,7 +254,7 @@
         @* The workbench (D55): the input, one bar, then the result, which fills the rest of the window. The bar's actions, status and tools all belong to
            the run whose rows are on screen (shownRun), never to the latest plan: a new plan (an unparsable predicate, a refused start, a cancelled
            confirmation, another cluster) replaces `planned` while the rows stay. *@
-        <Workbench Class="ms-k-workbench" Input="@inputZone">
+        <Workbench Class="ms-k-workbench" Editor="@inputZone">
             <Actions>
                 <span class="ms-k-search-actions">
                     @if (running)

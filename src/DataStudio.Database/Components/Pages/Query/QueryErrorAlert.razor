@@ -1,0 +1,68 @@
+@using DataStudio.Database.Services.Query
+
+@*
+    What went wrong with a statement, and a caret under the character that did it. The editor (in its own toolbar shape) and
+    the workbench hosts (the SQL console, the where-clause mode) draw it, so the two never spell it two ways.
+*@
+
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div class="ms-alert ms-alert-error ms-query-error" role="alert">
+        <div class="ms-query-error-message">@Message</div>
+        @if (caretSource is not null)
+        {
+            <pre class="ms-code ms-query-caret"><code>@caretSource
+@caretLine</code></pre>
+        }
+    </div>
+}
+
+@code {
+    private string? caretSource;
+    private string? caretLine;
+
+    /// <summary>What went wrong.</summary>
+    [Parameter]
+    public string? Message { get; set; }
+
+    /// <summary>The text the error is about, as it stood when it ran.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>
+    /// Where the error is, as a zero-based character offset into <see cref="Text" />, or a negative number when there is no position
+    /// to point at. Postgres reports a one-based position and the statement guard a zero-based one; the page normalises both to this.
+    /// </summary>
+    [Parameter]
+    public int Position { get; set; } = -1;
+
+    protected override void OnParametersSet() => BuildCaret();
+
+    /// <summary>
+    /// Turns a character offset into the line it is on and a caret under it, the way the JSON editor points at a parse error.
+    /// </summary>
+    private void BuildCaret()
+    {
+        caretSource = null;
+        caretLine = null;
+
+        string text = Text ?? string.Empty;
+        if (Position < 0 || Position > text.Length || text.Length == 0)
+        {
+            return;
+        }
+
+        string normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        int position = Math.Min(Position, normalized.Length);
+        int start = normalized.LastIndexOf('\n', Math.Max(position - 1, 0)) + 1;
+        int end = normalized.IndexOf('\n', position);
+
+        if (position == 0)
+        {
+            start = 0;
+        }
+
+        // 1.0-HARD: a long line is cut to a window around the caret, so the caret is on screen at any width.
+        (caretSource, caretLine) = QueryCaret.Window(end < 0 ? normalized[start..] : normalized[start..end], position - start);
+    }
+}

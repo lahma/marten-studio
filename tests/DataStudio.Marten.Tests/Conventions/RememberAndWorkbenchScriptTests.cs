@@ -57,6 +57,9 @@ public class RememberAndWorkbenchScriptTests
         string workbench = Module("window.martenStudio.workbench = window.martenStudio.workbench ||");
 
         workbench.Should().Contain("--ms-workbench-top");
+        workbench.Should().Contain("region.style.setProperty(property, top)").And.NotContain("result.style.setProperty", "the top is measured on each scroll region, not on the zone above it");
+        workbench.Should().Contain(".ms-workbench-scroll").And.Contain(":scope > .ms-table-scroll");
+        workbench.Should().Contain("closest(\"[data-ms-workbench]\")", "a node drawn inside a workbench asks for a new measure");
         workbench.Should().Contain("data-ms-workbench");
         workbench.Should().Contain("ResizeObserver").And.Contain("requestAnimationFrame");
         workbench.Should().Contain("!== top", "the property is written only when its value changed");

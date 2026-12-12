@@ -37,9 +37,42 @@ public sealed class SqliteConsolePageTests : IDisposable
         page.FindAll(".ms-query-explain").Should().ContainSingle();
         page.Find(".ms-query-explain").GetAttribute("title").Should().Contain("EXPLAIN QUERY PLAN").And.NotContain("FORMAT JSON", "the button's tooltip is SQLite's own words");
         page.FindAll(".ms-query-explain-analyze").Should().BeEmpty("SQLite has no EXPLAIN ANALYZE");
-        page.Find(".ms-query-note code").TextContent.Should().Be("PRAGMA query_only");
+        page.Find(".ms-hint-popover code").TextContent.Should().Be("PRAGMA query_only");
         page.FindAll(".ms-query-example, .ms-examples li, button").Should().NotBeEmpty();
         page.Markup.Should().NotContain("Postgres").And.NotContain("BEGIN; SET TRANSACTION READ ONLY");
+    }
+
+    [Fact]
+    public async Task The_saved_panel_is_closed_until_the_headers_button_opens_it()
+    {
+        await using SqliteComponentContext context = await Context().ReadyAsync();
+
+        IRenderedComponent<DatabaseSqlQuery> page = context.Render<DatabaseSqlQuery>();
+
+        // D55: the page's one title row holds the title and the Saved button; the panel is drawn closed and the browser script owns it.
+        page.Find(".ms-page-header h1.ms-page-title").TextContent.Should().Be("Query");
+        var toggle = page.Find(".ms-page-header .ms-page-head-actions button.ms-query-saved-toggle");
+        toggle.TextContent.Should().Be("Saved");
+        toggle.GetAttribute("aria-expanded").Should().Be("false");
+        toggle.GetAttribute("aria-controls").Should().Be("ms-query-side");
+        toggle.GetAttribute("data-ms-toggle").Should().Be("query-saved");
+        var side = page.Find("aside#ms-query-side");
+        side.HasAttribute("hidden").Should().BeTrue();
+        side.QuerySelector(".ms-query-drawer").Should().NotBeNull("the drawer is rendered, so a Save… has a name field to bring up");
+    }
+
+    [Fact]
+    public async Task Save_brings_the_closed_saved_panel_up_before_it_asks_for_a_name()
+    {
+        await using SqliteComponentContext context = await Context().ReadyAsync();
+        context.JSInterop.Setup<bool>("martenStudio.remember.show", "query-saved").SetResult(true);
+        IRenderedComponent<DatabaseSqlQuery> page = context.Render<DatabaseSqlQuery>();
+
+        await page.Find("#ms-query-sql").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "select 1" });
+        await page.Find(".ms-query-save").ClickAsync(new MouseEventArgs());
+
+        page.WaitForAssertion(() => page.FindAll("#ms-query-save-name").Should().ContainSingle(), Wait);
+        context.JSInterop.Invocations["martenStudio.remember.show"].Should().ContainSingle();
     }
 
     [Fact]
@@ -51,6 +84,7 @@ public sealed class SqliteConsolePageTests : IDisposable
 
         page.Find(".ms-capability-disabled").TextContent.Trim().Should().Be("Running SQL is not available here.");
         page.FindAll("#ms-query-sql").Should().BeEmpty();
+        page.FindAll(".ms-query-saved-toggle, #ms-query-side").Should().BeEmpty("the saved lists are the console's, so they are left out while it cannot run");
         page.Markup.Should().NotContain("RunSql").And.NotContain("SqliteOptions").And.NotContain("Capabilities");
     }
 
@@ -81,7 +115,7 @@ public sealed class SqliteConsolePageTests : IDisposable
         page.WaitForAssertion(() => page.FindAll("ul.ms-query-plan-tree li.ms-query-plan-line").Should().NotBeEmpty(), Wait);
         page.FindAll("table.ms-query-grid").Should().BeEmpty();
         page.FindAll("pre.ms-query-plan-json").Should().BeEmpty("nothing is shown as a whole, unbounded JSON");
-        page.Find(".ms-query-editor-ok").TextContent.Should().Contain("Planned in").And.Contain("nothing ran");
+        page.Find(".ms-query-status-text").TextContent.Should().Contain("Planned in").And.Contain("nothing ran");
     }
 
     [Fact]

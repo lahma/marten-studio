@@ -256,7 +256,10 @@ public class QueryPageTests
         page.Find("#ms-query-mode-sql").Click();
 
         page.Find(".ms-write-refusal").TextContent.Should().Be(WritePolicyRefusal.For(StudioCapability.RunSql));
-        page.Find(".ms-query-sql-tenant").TextContent.Should().Contain("not limited to").And.Contain("acme");
+        page.Find(".ms-query-tenant-chip").TextContent.Should().Be("all tenants");
+        string.Join(' ', page.FindAll(".ms-hint-popover").Single(static x => x.TextContent.Contains("not limited to", StringComparison.Ordinal)).TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .Should().Be("The console is not limited to acme: nothing adds a tenant to a statement you type, so it reads every tenant's rows, and it is authorized for this database as a whole.");
+        page.FindAll(".ms-workbench-status .ms-hint button").Select(static x => x.GetAttribute("aria-label")).Should().Contain("About the tenant scope");
 
         context.AuthorizationService.Calls.Should().Contain(
             static x => x.Resource.TenantId == null,
@@ -276,7 +279,8 @@ public class QueryPageTests
         page.Find("#ms-query-mode-sql").Click();
 
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
-        page.Find(".ms-query-sql-tenant").TextContent.Should().Contain("acme");
+        page.Find(".ms-query-tenant-chip").TextContent.Should().Be("all tenants", "a scope a result crosses stays visible");
+        page.FindAll(".ms-hint-popover").Single(static x => x.TextContent.Contains("not limited to", StringComparison.Ordinal)).TextContent.Should().Contain("acme");
         page.Find("#ms-query-sql").Should().NotBeNull();
     }
 
@@ -488,12 +492,15 @@ public class QueryPageTests
         page.Find("#ms-query-mode-sql").Click();
         RunEditor(page, "ms-query-sql", "select 1");
 
+        // The console has no SQL tab (D55: the statement is in the editor above, and nothing is shown twice).
         page.FindAll(".ms-query-tab").Should().HaveCount(3);
-        page.TextOfAll(".ms-query-tab")[0].Should().Be("SQL");
+        page.TextOfAll(".ms-query-tab")[0].Should().Be("Results");
         page.TextOfAll(".ms-query-tab")[1].Should().Be("Plan");
         page.TextOfAll(".ms-query-tab")[2].Should().StartWith("Messages");
+        page.FindAll("#ms-query-tab-sql").Should().BeEmpty();
         page.Find(".ms-query-tab-count").TextContent.Trim().Should().Be("1", "one notice came back");
-        page.Find(".ms-query-tab-panel").TextContent.Should().Contain("select 1");
+        page.Find(".ms-query-tab-active").TextContent.Trim().Should().Be("Results");
+        page.FindAll(".ms-query-grid").Should().ContainSingle("the Results tab holds the rows");
 
         await page.ClickCurrentAsync("#ms-query-tab-messages");
         page.Find(".ms-query-message").TextContent.Should().Contain("something happened");

@@ -51,18 +51,29 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_bars_tools_zone_shrinks_and_wraps_so_its_last_control_is_never_cut_off()
+    {
+        string section = Ux3KitSection();
+
+        Declaration(".ms-workbench-tools", "flex", section).Should().Be("0 1 auto");
+        Declaration(".ms-workbench-tools", "flex-wrap", section).Should().Be("wrap");
+        Declaration(".ms-workbench-tools", "min-width", section).Should().Be("0");
+        Declaration(".ms-workbench-tools", "justify-content", section).Should().Be("flex-end");
+        Declaration(".ms-workbench-tools", "margin-left", section).Should().Be("auto");
+    }
+
+    [Fact]
     public void The_workbench_fills_the_window_only_from_1024_px()
     {
         string section = Ux3KitSection();
         string media = MediaBlock("min-width: 1024px", ".ms-workbench-result");
 
-        media.Should().Contain("--ms-workbench-fill");
-        media.Should().Contain("max-height: max(16rem, var(--ms-workbench-fill))");
+        media.Should().Contain("max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg)))", "the cap is read on the scroll region, whose own top the script measures");
+        section.Should().NotContain("--ms-workbench-fill");
         media.Should().Contain("position: sticky");
         media.Should().Contain(".ms-workbench-result > .ms-table-scroll > .ms-table").And.Contain(".ms-workbench-scroll .ms-table");
         media.Should().NotContain(".ms-workbench-result .ms-table thead", "only the regions that really scroll are scoped");
         media.Should().Contain("border-radius: var(--ms-radius-lg)", "the scrolling box clips its own rounded corners");
-        media.Should().Contain("var(--ms-workbench-top, 20rem)");
 
         string outside = section.Replace(media, string.Empty, StringComparison.Ordinal);
         outside.Should().NotContain("max-height", "below 1024 px the page flows as it always has");
