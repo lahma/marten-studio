@@ -214,7 +214,7 @@ event, when they were parked and how often they were replayed, paged and with th
 store policy, with no capability and nothing audited, and it counts only a projection's current version. A file with no `fi_parked_identities` table gets one sentence, not a badge per row, and
 nothing is created. Where the events are conjoined, a visitor pinned to a tenant sees only that tenant's identities; where they are not (a file per tenant), Fisher records the default
 tenant id in the row whichever tenant the event was for, so the rows are listed to a pinned visitor only when the file is exclusively that tenant's, and otherwise the page says they
-are recorded under the default tenant id and are listed only under *All tenants*. Replaying or discarding an identity is Fisher's; the page says it is parked and nothing more. The module has no health
+are recorded under the default tenant id and are listed only under *All tenants*. Replaying or discarding an identity is Fisher's, not the studio's: the page lists what is parked and names where to do it (the application's own code or, where it runs JasperFx's command line, `projections parked`). The module has no health
 advisor, so there is no health finding for them: Fisher ships its own check for a host's ASP.NET Core health checks (`AddFisherParkedIdentitiesHealthCheck()`).
 
 ### Configuration
@@ -284,7 +284,7 @@ space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210
 ## Limits
 
 - **Fisher 2.0.0-rc.6 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
-  `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters; the studio replays and discards none, and the application's own `projections parked` command line does.
+  `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters; the studio replays and discards none: the application's own code does or, where the application runs JasperFx's command line, `projections parked`.
 - **No LINQ mode and no health advisor**: the module reads Fisher's tables with SQL of its own, there is no Fisher query language to parse, and the Postgres module's
   health checks, sessions and statements pages are not drawn.
 - **A runtime tenant's file is read and never registered**: the studio does not ask Fisher for a database of a tenant it has not already got, so a daemon, a progression
