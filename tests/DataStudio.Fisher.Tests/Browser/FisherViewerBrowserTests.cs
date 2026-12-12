@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 namespace DataStudio.Fisher.Tests.Browser;
 
 /// <summary>
-/// The same sample as <c>viewer</c>, who may open the studio and holds no capability scope: every write control is disabled with its reason, and the database browser and the console name what refuses them (the policy: the rail follows the module's capabilities, which are on, so Query stays in it; it goes only when the
+/// The same sample as <c>viewer</c>, who may open the studio and holds no capability scope: every write control is disabled with its reason (a rare one, Delete and Archive, is an item of More actions that says why on its second line), and the database browser and the console name what refuses them (the policy: the rail follows the module's capabilities, which are on, so Query stays in it; it goes only when the
 /// capability is off, which the read-never-provisions walk asserts). What the pages say is asserted as the module draws it; no wording is invented here.
 /// </summary>
 [Collection(FisherBrowserSuite.Name)]
@@ -17,7 +17,7 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await OpenAsync(studio, "documents/customer/doc?id=0000000a-0001-0001-0000-000000000001");
             await ShowsAsync(Content(studio), "Customer 2");
             await DisabledAsync(studio.Page.Locator(".ms-doc-edit-btn"));
-            await DisabledAsync(studio.Page.Locator(".ms-doc-delete-btn"));
+            await ShowsAsync(studio.Page.Locator("#ms-doc-more-item-0 .ms-menu-item-detail"), "Your account may not delete documents here.");
             await ShowsAsync(studio.Page.Locator(".ms-write-refusal"), "Your account may not edit or delete documents here.");
 
             await AssertNoForeignWordsAsync(studio);
@@ -38,8 +38,7 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Rebuild" }));
 
             await OpenAsync(studio, "events/streams/s?id=00000033-0001-0001-0000-000000000001");
-            await ShowsAsync(Content(studio), "Your account may not archive streams here.");
-            await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Archive this stream" }));
+            await ShowsAsync(studio.Page.Locator("#ms-stream-more-item-0 .ms-menu-item-detail"), "Your account may not archive streams here.");
 
             await OpenAsync(studio, "schema");
             await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Apply changes" }));

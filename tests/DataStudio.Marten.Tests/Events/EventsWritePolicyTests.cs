@@ -54,12 +54,8 @@ public class EventsWritePolicyTests
 
         IRenderedComponent<StreamDetail> page = RenderStream(context);
 
-        IElement archive = page.Find(".ms-stream-archive");
-        archive.HasAttribute("disabled").Should().BeTrue();
-        archive.GetAttribute("title").Should().Contain("may not archive streams here");
-
-        page.Find(".ms-write-refusal").TextContent
-            .Should().Be(WritePolicyRefusal.For(StudioCapability.ArchiveStreams));
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
+            .Should().Be(WritePolicyRefusal.For(StudioCapability.ArchiveStreams)).And.Contain("may not archive streams here");
     }
 
     [Fact]
@@ -70,7 +66,7 @@ public class EventsWritePolicyTests
 
         IRenderedComponent<StreamDetail> page = RenderStream(context);
 
-        page.FindAll(".ms-stream-archive").Should().ContainSingle(
+        page.FindAll("#ms-stream-more-item-0").Should().ContainSingle(
             "hiding it would make this studio look like one whose host never enabled archiving");
         page.FindAll(".ms-capability-disabled").Should().BeEmpty(
             "the capability is on; it is the visitor who was refused");
@@ -84,8 +80,7 @@ public class EventsWritePolicyTests
 
         IRenderedComponent<StreamDetail> page = RenderStream(context);
 
-        page.Find(".ms-stream-archive").HasAttribute("disabled").Should().BeFalse();
-        page.FindAll(".ms-write-refusal").Should().BeEmpty();
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("Archive this stream and every one of its events");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -149,10 +144,9 @@ public class EventsWritePolicyTests
         {
             IRenderedComponent<StreamDetail> page = RenderStream(context);
 
-            page.Find(".ms-capability-disabled").TextContent
+            page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
                 .Should().Contain("MartenOptions.Capabilities.ArchiveStreams");
             page.FindAll(".ms-write-refusal").Should().BeEmpty();
-            page.FindAll(".ms-stream-archive").Should().BeEmpty();
         }
     }
 

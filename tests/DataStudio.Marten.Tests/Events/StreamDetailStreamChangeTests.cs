@@ -62,13 +62,13 @@ public class StreamDetailStreamChangeTests
         page.WaitForAssertion(() => page.FindAll(".ms-loading-spinner").Should().NotBeEmpty("the page waits for the next stream"));
         page.FindAll(".ms-time-travel").Should().BeEmpty(
             "the first stream's panel would replay the second id - nothing drawn for the old stream may carry the new id's handlers");
-        page.FindAll(".ms-stream-header").Should().BeEmpty("nor its header");
+        page.FindAll(".ms-detail-crumb .ms-copy-badge").Should().BeEmpty("nor its identity");
         page.Markup.Should().NotContain(First, "nothing of the first stream is on screen while the second loads");
 
         held.SetResult();
 
         page.WaitForAssertion(() => page.FindAll(".ms-time-travel").Should().ContainSingle("the second stream's own panel, once it is read"));
-        page.Find(".ms-stream-header").TextContent.Should().Contain(Second);
+        page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Second);
     }
 
     [Fact]
@@ -80,17 +80,17 @@ public class StreamDetailStreamChangeTests
 
         IRenderedComponent<StreamDetail> page = Render(context, First);
 
-        await page.Find("button.ms-stream-archive").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = First });
         page.Find(ConfirmButton).IsBlocked().Should().BeFalse("the premise: what was typed would confirm");
 
         await page.InvokeAsync(() => context.State.SetScopeAsync("default", "localhost.marten", "globex", Token));
 
-        page.WaitForAssertion(() => page.FindAll("button.ms-stream-archive").Should().ContainSingle("globex's stream of that id is on screen"));
+        page.WaitForAssertion(() => page.FindAll("#ms-stream-more-item-0").Should().ContainSingle("globex's stream of that id is on screen"));
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a dialog opened under acme's header confirms nothing about globex's stream");
         context.EventData.Archived.Should().BeEmpty();
 
-        await page.Find("button.ms-stream-archive").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
 
         page.Find(".ms-confirm-dialog input").GetAttribute("value").Should().BeNullOrEmpty("opened again, the box starts empty");
         page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
@@ -106,14 +106,14 @@ public class StreamDetailStreamChangeTests
 
         IRenderedComponent<StreamDetail> page = Render(context, First);
 
-        await page.Find(".ms-stream-compact-button").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-1").ClickAsync(new());
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the compact dialog is open");
 
         await page.InvokeAsync(() => context.State.SetScopeAsync("default", "localhost.marten", "globex", Token));
 
         // The next scope's stream of the same id is offered compaction as well, so a dialog the page still thought was
         // open would be drawn again, over a stream nobody asked to compact.
-        page.WaitForAssertion(() => page.FindAll(".ms-stream-compact-button").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll("#ms-stream-more-item-1").Should().ContainSingle());
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty("closed by the scope change, and not reopened by the next plan");
         context.EventData.Compactions.Should().BeEmpty();
     }
@@ -143,7 +143,7 @@ public class StreamDetailStreamChangeTests
 
         context.Navigate(Url(Second) + "&agg=X.TimeTravelOrder&v=2");
         page.Render();
-        page.WaitForAssertion(() => page.Find(".ms-stream-header").TextContent.Should().Contain(Second));
+        page.WaitForAssertion(() => page.Find(".ms-detail-crumb .ms-copy-badge").TextContent.Should().Contain(Second));
 
         held.SetResult();
         await replaying;
@@ -176,7 +176,7 @@ public class StreamDetailStreamChangeTests
         TaskCompletionSource held = new(TaskCreationOptions.RunContinuationsAsynchronously);
         context.EventData.StreamGates[First] = held;
 
-        await page.Find("button.ms-stream-archive").ClickAsync(new());
+        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = First });
         Task archiving = page.Find(ConfirmButton).ClickAsync(new());
 
@@ -203,8 +203,7 @@ public class StreamDetailStreamChangeTests
 
         IRenderedComponent<StreamDetail> page = Render(context, First);
 
-        page.Find("button.ms-stream-archive").HasAttribute("disabled").Should().BeTrue();
-        page.Find(".ms-stream-archive-tenant").TextContent
+        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
             .Should().Be(StreamCompactionRules.WriteNeedsTenant("an archive", "acme"));
         StreamCompactionRules.TenantRequired("acme").Should().Be(StreamCompactionRules.WriteNeedsTenant("a compaction", "acme"),
             "one sentence for both writes");

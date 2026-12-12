@@ -11,6 +11,7 @@
 @using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy
 @using DataStudio.Components.Json
 @implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
 @inject IDocumentDataService Data
 @inject DataStudio.Database.Services.Relationships.IRelationshipDataService RelationshipData
 @inject IDocumentWriteService Writes
@@ -21,6 +22,7 @@
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject IStoreSettings Settings
+@inject StudioPreferences Preferences
 @inject IJSRuntime JsRuntime
 
 @*
@@ -37,14 +39,30 @@
 
 <PageTitle>@(Alias) @Id</PageTitle>
 
-<div class="ms-page ms-doc-detail-page">
-    <nav class="ms-breadcrumb" aria-label="Breadcrumb">
-        <a href="@DocumentLinks.ToIndex(State.ActiveScope)">Documents</a>
-        <span aria-hidden="true">/</span>
-        <a href="@BackHref">@Alias</a>
-        <span aria-hidden="true">/</span>
-        <span class="ms-mono">@Id</span>
-    </nav>
+@* UX3-DETAIL-STORE (D55, the detail shape): the header is the document's identity (the breadcrumb, the id with its copy button, and what the page says about the
+   document) with its actions, and the document's JSON is the main content, its metadata beside it. Download is the JSON viewer's own, on the thing it
+   downloads; Delete is an item of "More actions" and opens the dialog it opened before. *@
+
+<div class="ms-page ms-detail-page ms-doc-detail-page">
+    <PageHeader Title="Document" Identity="@IdentityLine" Actions="@ActionsFragment">
+        <TitleDetail>@(result?.Detail is { } titled ? titled.Id : Id)</TitleDetail>
+        <TitleContent>
+            <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
+                <a href="@DocumentLinks.ToIndex(State.ActiveScope)">Documents</a>
+                <span aria-hidden="true">/</span>
+                <a href="@BackHref">@Alias</a>
+                <span aria-hidden="true">/</span>
+                @if (result?.Detail is { } identified)
+                {
+                    <CopyBadge Value="@identified.Id" />
+                }
+                else
+                {
+                    <span class="ms-mono">@Id</span>
+                }
+            </nav>
+        </TitleContent>
+    </PageHeader>
 
     @if (loading)
     {
@@ -60,72 +78,6 @@
     }
     else if (result?.Detail is { } detail)
     {
-        <div class="ms-page-header ms-doc-detail-header">
-            <h1 class="ms-page-title">
-                <CollectionChip Alias="@Alias" Hue="@Hue" Title="@detail.ClrType?.FullName" />
-                <span class="ms-mono ms-doc-detail-id">@detail.Id</span>
-            </h1>
-
-            @* Two groups rather than nine equal-weight buttons. The secondary group is where this
-               document goes next - a query, its stream, a file, the clipboard - and the primary group,
-               pushed to the right, is the pair that changes it and the pair that leaves it. Download
-               stays in the header although the JSON viewer below offers one too, because the viewer's
-               whole toolbar disappears while the editor is open; the three copies do not, because the
-               menu is where they belong. Nine buttons, six controls. *@
-            <div class="ms-doc-detail-actions">
-                <div class="ms-doc-detail-actions-group ms-doc-detail-actions-secondary">
-                    <a class="ms-btn ms-btn-sm" href="@QueryHref(detail)">Open in Query</a>
-
-                    @if (streamExists)
-                    {
-                        <a class="ms-btn ms-btn-sm" href="@DocumentLinks.ToStream(State.ActiveScope, detail.Id)" title="An event stream with this id exists">View stream</a>
-                    }
-
-                    @* D-CORR 8.2: a module's search over this document, when one is registered and knows a reference to it. *@
-                    <RecordSearchLinkButton Request="searchRequest" />
-
-                    <button type="button" class="ms-btn ms-btn-sm" @onclick="() => DownloadAsync(detail)">Download</button>
-
-                    <DocumentCopyMenu Label="@detail.Id"
-                                      Id="@detail.Id"
-                                      OnCopyJson='() => CopyAsync(detail.Json, "JSON")'
-                                      OnCopyId='() => CopyAsync(detail.Id, "id")'
-                                      OnCopyRecord="() => CopyRecordAsync(detail)" />
-                </div>
-
-                <div class="ms-doc-detail-actions-group ms-doc-detail-actions-primary">
-                    @* Chevrons rather than the ◀ ▶ glyphs. Those are text, so they inherited the
-                       button's font and rendered at a different weight in every browser, and a screen
-                       reader read them out as "black left-pointing triangle". The SVG is decorative and
-                       the aria-label is the accessible name. *@
-                    <span class="ms-doc-detail-nav">
-                        <a class="ms-btn ms-btn-sm ms-btn-icon @(previousId is null ? "ms-btn-disabled" : null)"
-                           href="@(previousId is null ? "#" : DocumentLinks.ToDocument(State.ActiveScope, Alias, previousId, SafeFrom))"
-                           aria-disabled="@(previousId is null ? "true" : "false")"
-                           aria-label="Previous document"
-                           title="The previous document on the list you came from">@ChevronLeft</a>
-                        <a class="ms-btn ms-btn-sm ms-btn-icon @(nextId is null ? "ms-btn-disabled" : null)"
-                           href="@(nextId is null ? "#" : DocumentLinks.ToDocument(State.ActiveScope, Alias, nextId, SafeFrom))"
-                           aria-disabled="@(nextId is null ? "true" : "false")"
-                           aria-label="Next document"
-                           title="The next document on the list you came from">@ChevronRight</a>
-                    </span>
-
-                    <DocumentWriteActions Writable="@IsWritable(detail)"
-                                          SoftDeleteType="@IsSoftDeleteType(detail)"
-                                          IsDeleted="detail.IsDeleted"
-                                          Editing="editing"
-                                          Busy="writing"
-                                          EditRefusal="@(editRefusal ?? ProjectionRefusal(detail))"
-                                          MayEdit="mayEdit"
-                                          MayDelete="mayDelete"
-                                          OnEdit="StartEditAsync"
-                                          OnDelete="OpenDeleteDialog"
-                                          OnUndelete="UndeleteAsync" />
-                </div>
-            </div>
-        </div>
-
         @if (detail.IsDeleted)
         {
             <div class="ms-alert ms-alert-warning ms-doc-deleted-banner" role="status">
@@ -146,7 +98,7 @@
         }
 
         <div class="ms-split ms-doc-detail-split">
-            <div class="ms-split-pane ms-doc-detail-json">
+            <div class="ms-split-pane ms-doc-detail-json" data-ms-main>
                 @if (editing)
                 {
                     <DocumentEditPane @key="@(detail.Alias + '/' + detail.Id)"
@@ -432,6 +384,82 @@
             <p><a class="ms-btn ms-btn-sm" href="@BackHref">Back to @Alias</a></p>
         </div>;
 
+    /// <summary>
+    /// The identity line (D55): what the page says about the document once - its collection, its type, its tenant and when it was last modified, where the table
+    /// keeps that column. The id is the header's.
+    /// </summary>
+    private RenderFragment? IdentityLine => result?.Detail is not { } detail
+        ? null
+        : @<text>
+            <CollectionChip Alias="@Alias" Hue="@Hue" Title="@detail.ClrType?.FullName" />
+            @if (detail.ClrType?.FullName is { Length: > 0 } clrName)
+            {
+                <span class="ms-mono ms-detail-type">@clrName</span>
+            }
+            @if (!string.IsNullOrEmpty(State.ActiveScope?.TenantId))
+            {
+                <span>tenant @State.ActiveScope.TenantId</span>
+            }
+            @if (LastModifiedOf(detail, Settings.StoreText.LastModifiedColumn) is { } modified)
+            {
+                <span>last modified @Preferences.FormatInSelectedTimeZone(modified)</span>
+            }
+        </text>;
+
+    /// <summary>The page's actions: where this document goes next, the one that changes it, and the rare ones in "More actions".</summary>
+    private RenderFragment? ActionsFragment => result?.Detail is not { } detail
+        ? null
+        : @<div class="ms-doc-detail-actions">
+            <div class="ms-doc-detail-actions-group ms-doc-detail-actions-secondary">
+                <a class="ms-btn ms-btn-sm" href="@QueryHref(detail)">Open in Query</a>
+
+                @if (streamExists)
+                {
+                    <a class="ms-btn ms-btn-sm" href="@DocumentLinks.ToStream(State.ActiveScope, detail.Id)" title="An event stream with this id exists">View stream</a>
+                }
+
+                @* D-CORR 8.2: a module's search over this document, when one is registered and knows a reference to it. *@
+                <RecordSearchLinkButton Request="searchRequest" />
+
+                <DocumentCopyMenu Label="@detail.Id"
+                                  Id="@detail.Id"
+                                  OnCopyJson='() => CopyAsync(detail.Json, "JSON")'
+                                  OnCopyId='() => CopyAsync(detail.Id, "id")'
+                                  OnCopyRecord="() => CopyRecordAsync(detail)" />
+            </div>
+
+            <div class="ms-doc-detail-actions-group ms-doc-detail-actions-primary">
+                @* Chevrons rather than the ◀ ▶ glyphs. Those are text, so they inherited the
+                   button's font and rendered at a different weight in every browser, and a screen
+                   reader read them out as "black left-pointing triangle". The SVG is decorative and
+                   the aria-label is the accessible name. *@
+                <span class="ms-doc-detail-nav">
+                    <a class="ms-btn ms-btn-sm ms-btn-icon @(previousId is null ? "ms-btn-disabled" : null)"
+                       href="@(previousId is null ? "#" : DocumentLinks.ToDocument(State.ActiveScope, Alias, previousId, SafeFrom))"
+                       aria-disabled="@(previousId is null ? "true" : "false")"
+                       aria-label="Previous document"
+                       title="The previous document on the list you came from">@ChevronLeft</a>
+                    <a class="ms-btn ms-btn-sm ms-btn-icon @(nextId is null ? "ms-btn-disabled" : null)"
+                       href="@(nextId is null ? "#" : DocumentLinks.ToDocument(State.ActiveScope, Alias, nextId, SafeFrom))"
+                       aria-disabled="@(nextId is null ? "true" : "false")"
+                       aria-label="Next document"
+                       title="The next document on the list you came from">@ChevronRight</a>
+                </span>
+
+                <DocumentWriteActions Writable="@IsWritable(detail)"
+                                      SoftDeleteType="@IsSoftDeleteType(detail)"
+                                      IsDeleted="detail.IsDeleted"
+                                      Editing="editing"
+                                      Busy="writing"
+                                      EditRefusal="@(editRefusal ?? ProjectionRefusal(detail))"
+                                      MayEdit="mayEdit"
+                                      MayDelete="mayDelete"
+                                      OnEdit="StartEditAsync"
+                                      OnDelete="OpenDeleteDialog"
+                                      OnUndelete="UndeleteAsync" />
+            </div>
+        </div>;
+
     private int Hue => DataStudio.Database.Services.CollectionColorizer.HueFor(Alias);
 
     /// <summary>
@@ -483,6 +511,19 @@
             }
         }
 
+        DateTimeOffset? modified = LastModifiedOf(detail, lastModifiedColumn);
+
+        return new StudioRecordSearchRequest(
+            scope.StoreKey,
+            scope.TenantId,
+            new StudioRecordReference(StudioRecordKind.Document, names, detail.Id),
+            modified?.AddHours(-1),
+            modified?.AddHours(1));
+    }
+
+    /// <summary>When the document was last modified, read from the table's last-modified column when it keeps one (hard rule 10: every metadata column is optional).</summary>
+    private static DateTimeOffset? LastModifiedOf(DocumentModel detail, string lastModifiedColumn)
+    {
         DateTimeOffset? modified = null;
         foreach (PhysicalColumnValue column in detail.Columns)
         {
@@ -494,12 +535,7 @@
             }
         }
 
-        return new StudioRecordSearchRequest(
-            scope.StoreKey,
-            scope.TenantId,
-            new StudioRecordReference(StudioRecordKind.Document, names, detail.Id),
-            modified?.AddHours(-1),
-            modified?.AddHours(1));
+        return modified;
     }
 
     private static string FileName(DocumentModel detail) => detail.Alias + "-" + detail.Id + ".json";
@@ -852,19 +888,6 @@
             // than from JSException, so a `catch (JSException)` misses the commonest case of all - a
             // circuit that closed while the call was in flight.
             return false;
-        }
-    }
-
-    private async Task DownloadAsync(DocumentModel detail)
-    {
-        try
-        {
-            await JsRuntime.InvokeAsync<bool>(
-                "martenStudio.download.text",
-                new object?[] { FileName(detail), "application/json", detail.Json });
-        }
-        catch (Exception exception) when (DocumentsInterop.IsUnavailable(exception))
-        {
         }
     }
 

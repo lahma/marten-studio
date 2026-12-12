@@ -222,22 +222,24 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
 
             // An untyped order: no button, and the sentence where it would be.
             await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.OrderStreamId(1)));
-            await studio.Page.Locator(".ms-stream-compact-unavailable").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            (await studio.Page.Locator(".ms-stream-compact-unavailable").InnerTextAsync())
+            // Compact… is an item of More actions: drawn for this stream, and its second line says why it cannot be used.
+            await studio.Page.Locator("#ms-stream-more-item-1 .ms-menu-item-detail").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+            ((await studio.Page.Locator("#ms-stream-more-item-1 .ms-menu-item-detail").TextContentAsync()) ?? string.Empty).Trim()
                 .Should().Be("Compact is offered for streams of a known aggregate type; this stream has none.");
-            (await studio.Page.Locator(".ms-stream-compact-button").CountAsync()).Should().Be(0);
 
             // A typed order that folds: the dialog's Compact stays blocked only until the id is typed.
             Guid folds = SampleDataSeeder.TypedOrderStreamId(1);
             await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + folds));
-            await studio.Page.Locator(".ms-stream-compact-button").ClickAsync();
+            await studio.Page.Locator("#ms-stream-more-button").ClickAsync();
+            await studio.Page.Locator("#ms-stream-more-item-1").ClickAsync();
             await studio.Page.Locator(".ms-compact-facts").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await studio.Page.Locator(".ms-compact-fold-nothing").CountAsync()).Should().Be(0);
 
             // The voided one: its aggregate deletes itself, so the dialog says it folds to nothing before any click.
             Guid voided = SampleDataSeeder.TypedOrderStreamId(SampleDataSeeder.TypedOrderStreamCount);
             await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + voided));
-            await studio.Page.Locator(".ms-stream-compact-button").ClickAsync();
+            await studio.Page.Locator("#ms-stream-more-button").ClickAsync();
+            await studio.Page.Locator("#ms-stream-more-item-1").ClickAsync();
 
             ILocator nothing = studio.Page.Locator(".ms-compact-fold-nothing");
             await nothing.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });

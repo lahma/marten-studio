@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 36;
+    private const int NotYetCeiling = 33;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -46,14 +46,11 @@ public class PageAnatomyTests
         "src/DataStudio.Database/Components/Pages/StudioHome.razor",
         "src/DataStudio.Fisher/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Documents/DocumentDetail.razor",
         "src/DataStudio.JasperFx/Components/Pages/Documents/Documents.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/EventTypes.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/Feed.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor",
         "src/DataStudio.JasperFx/Components/Pages/Overview.razor",
         "src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor",
@@ -91,6 +88,9 @@ public class PageAnatomyTests
         ["src/DataStudio.Kafka/Components/Pages/KafkaSearchPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaTailPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaRelatedPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor", "<Workbench"),
+        ["src/DataStudio.JasperFx/Components/Pages/Documents/DocumentDetail.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Documents/DocumentDetail.razor", "data-ms-main"),
+        ["src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor", "data-ms-main"),
+        ["src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor", "<Workbench"),
     };
 

@@ -28,8 +28,10 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
             await studio.GoAsync(TypedStream(fixture));
 
-            ILocator invoker = page.Locator(".ms-stream-compact-button");
+            // Compact… is an item of the More actions menu (UX3-DETAIL-STORE): the menu's button opens it, and the item opens the dialog.
+            ILocator invoker = page.Locator("#ms-stream-more-button");
             await invoker.ClickAsync();
+            await page.Locator("#ms-stream-more-item-1").ClickAsync();
 
             // The server rendered it open; the script upgraded it. ':modal' is the browser's word for showModal() having run.
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') !== null && document.querySelector('dialog.ms-confirm-overlay').matches(':modal')", null, Wait);
@@ -52,20 +54,21 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             }
 
             // The page behind is inert: focusing its button does nothing.
-            await page.EvaluateAsync("() => document.querySelector('.ms-stream-compact-button').focus()");
+            await page.EvaluateAsync("() => document.querySelector('#ms-stream-more-button').focus()");
             (await page.EvaluateAsync<bool>(InDialog)).Should().BeTrue("the page behind a modal cannot take focus");
 
             await page.Keyboard.PressAsync("Escape");
 
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.classList.contains('ms-stream-compact-button')", null, Wait);
+            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-stream-more-button'", null, Wait);
 
             // And again, closed by the Cancel button this time.
             await invoker.ClickAsync();
+            await page.Locator("#ms-stream-more-item-1").ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') !== null && document.querySelector('dialog.ms-confirm-overlay').matches(':modal')", null, Wait);
             await page.Locator(".ms-confirm-actions button", new PageLocatorOptions { HasTextString = "Cancel" }).ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.classList.contains('ms-stream-compact-button')", null, Wait);
+            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-stream-more-button'", null, Wait);
 
             studio.AssertClean("opening, tabbing in and closing the Compact dialog");
         });

@@ -88,7 +88,7 @@ as this one. A compaction that runs between that reading and this save is the on
 
 ## When the page offers it
 
-The Compact section appears only when all of these are true:
+The **Compact…** item of the page's *More actions* menu opens the compaction dialog only when all of these are true (otherwise the item is drawn and says why on its second line):
 
 - the stream exists in the scope, and it is not archived;
 - its id is not the empty GUID;
@@ -138,7 +138,7 @@ store-level `IEventStore.CompactStreamAsync` overloads, the tenant ones included
 `LightweightSession()` or `LightweightSession(tenantId)`, and neither pins the database the scope selector
 chose.
 
-Where a stream is not offered for compaction, its Compact section says why in one sentence (an untyped stream, an archived
+Where a stream is not offered for compaction, the *Compact…* item says why in one sentence (an untyped stream, an archived
 one, a single event, an aggregate the store does not register). The Marten sample has four typed order streams; the last
 is voided by its own aggregate, so its dialog shows that it folds to no `OrderSummary`.
 

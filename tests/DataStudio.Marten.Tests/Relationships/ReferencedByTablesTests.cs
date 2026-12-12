@@ -199,7 +199,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 0) with { NotCounted = "The gate is shut." }]) { Withheld = 1 };
 
         var page = RenderDetail(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
 
         string message = page.Find(".ms-confirm-dialog p").TextContent;
 
@@ -217,7 +217,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 1)]);
 
         var page = RenderDetail(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
 
         string message = page.Find(".ms-confirm-dialog p").TextContent;
 
@@ -234,7 +234,7 @@ public class ReferencedByTablesTests
         context.RelationshipData.Referenced = new ReferencedBy([Credit(count: 1)]);
 
         var page = RenderDetail(context);
-        page.Find(".ms-doc-delete-btn").Click();
+        page.Find("#ms-doc-more-item-0").Click();
 
         page.Find(".ms-confirm-dialog p").TextContent.Should().NotContain("ON DELETE");
     }

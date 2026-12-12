@@ -26,7 +26,9 @@ public class StreamCompactionPageTests
     private const string WritePolicy = "MartenWriter";
     private const string StreamId = "11111111-1111-1111-1111-111111111111";
 
-    private const string CompactButton = ".ms-stream-compact-button";
+    /// <summary>The "More actions" menu's second item (UX3-DETAIL-STORE): Compact… is drawn whenever the plan has something to say, and says why on its second line when it cannot be used.</summary>
+    private const string CompactButton = "#ms-stream-more-item-1";
+    private const string CompactDetail = CompactButton + " .ms-menu-item-detail";
     private const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
 
     [Fact]
@@ -37,11 +39,10 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-compact .ms-section-title").TextContent.Should().Be("Compact");
-        page.Find(".ms-stream-compact-unavailable").TextContent.Should().Be(
+        page.Find(CompactButton).TextContent.Should().Contain("Compact…");
+        page.Find(CompactDetail).TextContent.Should().Be(
             "Compact is offered for streams of a known aggregate type; this stream has none.",
             "the fake's default plan is an untyped stream");
-        page.FindAll(CompactButton).Should().BeEmpty("there is nothing to click, and the sentence says why");
     }
 
     [Theory]
@@ -59,11 +60,11 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-compact-unavailable").TextContent.Should().Be(StreamCompactionRules.Explain(MartenStoreText.Instance, reason)).And.Contain(fragment);
+        page.Find(CompactDetail).TextContent.Should().Be(StreamCompactionRules.Explain(MartenStoreText.Instance, reason)).And.Contain(fragment);
     }
 
     [Fact]
-    public async Task An_offered_stream_has_no_unavailable_sentence()
+    public async Task An_offered_stream_says_what_compacting_does_and_not_why_it_cannot()
     {
         using StudioComponentContext context = await ContextAsync(static _ => true);
         context.EventData.StreamStates[StreamId] = Stream();
@@ -71,7 +72,7 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.FindAll(".ms-stream-compact-unavailable").Should().BeEmpty();
+        page.Find(CompactDetail).TextContent.Should().StartWith("Fold this stream into one Compacted<OrderSummary> snapshot");
     }
 
     [Fact]
@@ -83,10 +84,8 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-compact .ms-section-title").TextContent.Should().Be("Compact");
-        page.Find(".ms-stream-compact").TextContent.Should().Contain("Compacted<OrderSummary>");
-        page.Find(CompactButton).HasAttribute("disabled").Should().BeFalse();
-        page.FindAll(".ms-stream-compact .ms-write-refusal").Should().BeEmpty();
+        page.Find(CompactDetail).TextContent.Should().Contain("Compacted<OrderSummary>");
+        page.Find(CompactDetail).TextContent.Should().NotBe(WritePolicyRefusal.For(StudioCapability.CompactStreams));
     }
 
     [Fact]
@@ -99,9 +98,7 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-compact .ms-capability-disabled").TextContent.Should()
-            .Contain("MartenOptions.Capabilities.CompactStreams");
-        page.FindAll(CompactButton).Should().BeEmpty();
+        page.Find(CompactDetail).TextContent.Should().Contain("MartenOptions.Capabilities.CompactStreams");
     }
 
     /// <summary>Disabled and not hidden, the same rule Archive keeps: the studio can, the account may not.</summary>
@@ -114,10 +111,7 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(CompactButton).HasAttribute("disabled").Should().BeTrue();
-        page.Find(".ms-stream-compact .ms-write-refusal").TextContent
-            .Should().Be(WritePolicyRefusal.For(StudioCapability.CompactStreams));
-        page.FindAll(".ms-stream-compact .ms-capability-disabled").Should().BeEmpty();
+        page.Find(CompactDetail).TextContent.Should().Be(WritePolicyRefusal.For(StudioCapability.CompactStreams));
     }
 
     [Fact]
@@ -129,8 +123,7 @@ public class StreamCompactionPageTests
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(CompactButton).HasAttribute("disabled").Should().BeTrue();
-        page.Find(".ms-stream-compact-tenant").TextContent.Should().Contain("tenant acme");
+        page.Find(CompactDetail).TextContent.Should().Contain("tenant acme");
     }
 
     /// <summary>
@@ -156,6 +149,10 @@ public class StreamCompactionPageTests
 
         page.FindAll(".ms-compact-fact").Select(static x => x.TextContent)
             .Should().Equal(StreamCompactionRules.WhatHappens(MartenStoreText.Instance, plan));
+
+        // The sentence that stood on the page about what compaction does is the dialog's now.
+        string.Join(' ', page.Find(".ms-stream-compact-note").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries)).Should().Contain("Compaction folds this stream's 3 events into one Compacted<OrderSummary> snapshot")
+            .And.Contain("nothing here can undo it.");
 
         page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
 
@@ -231,7 +228,7 @@ public class StreamCompactionPageTests
         await page.Find(ConfirmButton).ClickAsync(new());
 
         page.WaitForAssertion(() =>
-            page.Find(".ms-stream-compact .ms-error-alert").TextContent.Should().Contain("mt_event_tag_customer"));
+            page.Find(".ms-error-alert").TextContent.Should().Contain("mt_event_tag_customer"));
     }
 
     /// <summary>
@@ -256,8 +253,10 @@ public class StreamCompactionPageTests
         await page.Find(ConfirmButton).ClickAsync(new());
 
         page.WaitForAssertion(() => context.EventData.CompactionDescriptions.Should().HaveCount(2, "the page read the stream again"));
-        page.Find(".ms-stream-compact .ms-error-alert").TextContent.Should().Contain("Nothing was compacted");
-        page.FindAll(CompactButton).Should().BeEmpty("the reloaded stream is not offered, and its result is still shown");
+        page.Find(".ms-error-alert").TextContent.Should().Contain("Nothing was compacted");
+        page.Find(CompactDetail).TextContent.Should().Be(
+            "Compact is offered for streams of a known aggregate type; this stream has none.",
+            "the reloaded stream is not offered, and its result is still shown");
     }
 
     /// <summary>
@@ -285,7 +284,7 @@ public class StreamCompactionPageTests
                 "Stream " + StreamId + " is compacted through version 4 into one Compacted<Order> event, not through version 5: "
                 + "version 5 is a skipped event."));
         context.EventData.CompactionDescriptions.Should().HaveCount(2);
-        page.FindAll(".ms-stream-compact .ms-error-alert").Should().BeEmpty();
+        page.FindAll(".ms-error-alert").Should().BeEmpty();
     }
 
     /// <summary>
@@ -310,7 +309,7 @@ public class StreamCompactionPageTests
         page.WaitForAssertion(() =>
             page.Find(".ms-stream-compact-unconfirmed").TextContent.Should().StartWith("Compaction was saved, not confirmed"));
         page.Find(".ms-stream-compact-unconfirmed").ClassList.Should().Contain("ms-alert-warning");
-        page.FindAll(".ms-stream-compact .ms-error-alert").Should().BeEmpty();
+        page.FindAll(".ms-error-alert").Should().BeEmpty();
         context.EventData.CompactionDescriptions.Should().HaveCount(2);
     }
 
@@ -452,7 +451,7 @@ public class StreamCompactionPageTests
         page.WaitForAssertion(() => page.Find(".ms-stream-compact-outcome").TextContent.Should()
             .StartWith("Stream " + StreamId + " is left as it is: nothing was compacted.")
             .And.Contain("fold to no OrderSummary"));
-        page.FindAll(".ms-stream-compact .ms-error-alert").Should().BeEmpty();
+        page.FindAll(".ms-error-alert").Should().BeEmpty();
     }
 
     // ------------------------------------------------------------------------------------------------

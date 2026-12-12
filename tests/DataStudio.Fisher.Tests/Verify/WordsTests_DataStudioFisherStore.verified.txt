@@ -154,6 +154,9 @@ Copy Fisher LINQ path
 [LiveDocumentsTitle]
 Only the live documents - what Fisher itself returns
 
+[MoreActions]
+More actions
+
 [NaturalKeyTablePrefix]
 fi_natural_key_
 

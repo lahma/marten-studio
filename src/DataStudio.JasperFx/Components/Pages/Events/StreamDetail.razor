@@ -16,11 +16,26 @@
 
 <PageTitle>Stream</PageTitle>
 
-<div class="ms-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Stream</h1>
-        <a class="ms-button" href="@StreamsHref">All streams</a>
-    </div>
+@* UX3-DETAIL-STORE (D55, the detail shape): one identity line with the actions, then the timeline, which is the main content; the time-travel panel stays at its side.
+   The header's title is the stream's identity (the breadcrumb and the id with its copy button) and its h1 is read by a screen reader and drawn by nobody - the
+   sentence that stood on the page about archiving and compacting is in the dialog that confirms each (the module's own words), and what a refusal says is the second
+   line of the menu item it refuses. The page's service calls, gates and audit are the same. *@
+
+<div class="ms-page ms-detail-page ms-stream-page">
+    <PageHeader Title="Stream" Identity="@IdentityLine" Actions="@ActionsFragment">
+        @* The id is in the h1, so a visitor moving by headings hears which stream it is; its copy badge is beside the title, outside the heading. *@
+        <TitleDetail>@(stream is { Exists: true } ? stream.Id : null)</TitleDetail>
+        <TitleContent>
+            <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
+                <a href="@StreamsHref">Streams</a>
+                @if (stream is { Exists: true })
+                {
+                    <span aria-hidden="true">/</span>
+                    <CopyBadge Value="@stream.Id" />
+                }
+            </nav>
+        </TitleContent>
+    </PageHeader>
 
     @if (string.IsNullOrWhiteSpace(Id))
     {
@@ -52,158 +67,39 @@
     }
     else
     {
-        <div class="ms-stream-header">
-            <CopyBadge Value="@stream.Id" />
-            @if (!string.IsNullOrEmpty(stream.AggregateType))
-            {
-                <EventTypeChip Name="@stream.AggregateType" />
-            }
-            <span class="ms-event-flag">version @stream.Version.ToString(CultureInfo.InvariantCulture)</span>
-            @if (stream.IsArchived)
-            {
-                <span class="ms-event-flag ms-event-flag-archived">archived</span>
-            }
-            @if (!string.IsNullOrEmpty(stream.TenantId))
-            {
-                <span class="ms-event-flag">tenant @stream.TenantId</span>
-            }
-            <span class="ms-event-card-spacer"></span>
-            @* D-CORR 8.2: a module's search over this stream, when one is registered and knows a reference to it. *@
-            <RecordSearchLinkButton Request="SearchRequest" />
-            <a class="ms-button" href="@FeedHref">Open in feed</a>
-        </div>
-
-        <div class="ms-kv">
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">Created</span>
-                <span class="ms-kv-value">@Preferences.FormatInSelectedTimeZone(stream.Created)</span>
-            </div>
-            <div class="ms-kv-row">
-                <span class="ms-kv-key">Last event</span>
-                <span class="ms-kv-value">
-                    @Preferences.FormatInSelectedTimeZone(stream.LastEvent) (<TimeAgo Timestamp="stream.LastEvent" />)
-                </span>
-            </div>
-        </div>
-
+        @* What a visitor reads the page by, and what the last action did: each stays under the identity line when its dialog has closed. *@
         @if (stream.IsArchived)
         {
-            <div class="ms-alert ms-alert-warning" role="status">
+            <div class="ms-alert ms-alert-warning ms-stream-archived" role="status">
                 <div class="ms-alert-content">
-                    <p>This stream is archived.</p>
-                    <p class="ms-muted">
-                        @Settings.StoreText.ArchivedStreamNote
-                    </p>
+                    <p><strong>This stream is archived.</strong> @Settings.StoreText.ArchivedStreamNote</p>
                 </div>
             </div>
         }
 
-        <section class="ms-section">
-            <h2 class="ms-section-title">Archive</h2>
-            @if (!Capabilities.IsEnabled(StudioCapability.ArchiveStreams))
-            {
-                <CapabilityDisabled Capability="@nameof(StudioCapability.ArchiveStreams)" Action="Archiving streams" />
-            }
-            else if (stream.IsArchived)
-            {
-                <p class="ms-muted">This stream is already archived.</p>
-            }
-            else
-            {
-                <p class="ms-muted">
-                    @Settings.StoreText.ArchiveNote
-                </p>
-                @* Disabled rather than hidden for a visitor the write policy refuses: "this studio can
-                   archive streams and your account may not" is a different fact from "this studio cannot
-                   archive streams", and somebody who cannot see the first goes and asks the wrong
-                   question. `IEventDataService` refuses regardless (AGENTS.md hard rule 5). *@
-                @if (ArchiveNeedsTenant)
-                {
-                    <p class="ms-stream-compact-tenant ms-stream-archive-tenant" role="note">@StreamCompactionRules.WriteNeedsTenant("an archive", stream.TenantId)</p>
-                }
-
-                <button type="button"
-                        class="ms-button ms-button-danger ms-stream-archive"
-                        disabled="@(archiving || !mayArchive || ArchiveNeedsTenant)"
-                        title="@ArchiveTitle"
-                        @onclick="OpenArchiveDialog">
-                    @(archiving ? "Archiving..." : "Archive this stream")
-                </button>
-
-                <WriteRefusal Refused="!mayArchive" Capability="@nameof(StudioCapability.ArchiveStreams)" />
-            }
-
-            @if (!string.IsNullOrWhiteSpace(archiveError))
-            {
-                <ErrorAlert Message="@archiveError" />
-            }
-        </section>
-
-        @* F3. The button is drawn only where compaction means something: a stream that is not archived, whose
-           aggregate type is a registered single-stream aggregate Marten can fold it into, with more than one event
-           left to fold. The service refuses regardless of what this page draws (hard rule 5). *@
-        @* The section also stays while a compaction's result is on screen: the page reloads after one, and
-           a stream it compacted may no longer be offered - its outcome must not vanish with the button. *@
-        @* 1.1: where the button is not offered the section says why, in the plan's one sentence, so an admin looking for it is
-           told what is missing (an untyped stream, an archived one, one event) instead of finding nothing. *@
-        @if (compaction is { IsOffered: true } || HasCompactResult || compaction is { Error: null, Reason: not CompactionUnavailableReason.StreamMissing })
+        @if (!string.IsNullOrWhiteSpace(archiveError))
         {
-            <section class="ms-section ms-stream-compact">
-                <h2 class="ms-section-title">Compact</h2>
-                @if (compaction is { IsOffered: true } && !Capabilities.IsEnabled(StudioCapability.CompactStreams))
-                {
-                    <CapabilityDisabled Capability="@nameof(StudioCapability.CompactStreams)" Action="Compacting streams" />
-                }
-                else if (compaction is { IsOffered: true } plan)
-                {
-                    <p class="ms-muted">
-                        Compaction folds this stream's @plan.EventsToFold.ToString("N0", CultureInfo.InvariantCulture)
-                        events into one <code>Compacted&lt;@plan.AggregateName&gt;</code> snapshot and deletes the rest.
-                        It is a write, it is audited, and nothing here can undo it.
-                    </p>
+            <ErrorAlert Message="@archiveError" />
+        }
 
-                    @if (plan.NeedsTenant)
-                    {
-                        <p class="ms-stream-compact-tenant" role="note">@StreamCompactionRules.TenantRequired(plan.StreamTenantId)</p>
-                    }
+        @if (!string.IsNullOrWhiteSpace(compactOutcome))
+        {
+            <div class="ms-alert ms-alert-success ms-stream-compact-outcome" role="status">Stream @Id is @compactOutcome.</div>
+        }
 
-                    @* Disabled rather than hidden for a visitor the write policy refuses, as Archive is. *@
-                    <button type="button"
-                            class="ms-button ms-button-danger ms-stream-compact-button"
-                            disabled="@(compacting || !mayCompact || plan.NeedsTenant)"
-                            title="@CompactTitle(plan)"
-                            @onclick="OpenCompactDialog">
-                        @(compacting ? "Compacting..." : "Compact this stream")
-                    </button>
+        @if (!string.IsNullOrWhiteSpace(compactUnconfirmed))
+        {
+            @* Neither a success nor a refusal: the save returned and what it did could not be read back. *@
+            <div class="ms-alert ms-alert-warning ms-stream-compact-unconfirmed" role="status">@compactUnconfirmed</div>
+        }
 
-                    <WriteRefusal Refused="!mayCompact" Capability="@nameof(StudioCapability.CompactStreams)" />
-                }
-
-                @if (compaction is { IsOffered: false, Error: null, Explanation: { Length: > 0 } unavailable })
-                {
-                    <p class="ms-muted ms-stream-compact-unavailable" role="note">@unavailable</p>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(compactOutcome))
-                {
-                    <p class="ms-stream-compact-outcome" role="status">Stream @Id is @compactOutcome.</p>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(compactUnconfirmed))
-                {
-                    @* Neither a success nor a refusal: the save returned and what it did could not be read back. *@
-                    <div class="ms-alert ms-alert-warning ms-stream-compact-unconfirmed" role="status">@compactUnconfirmed</div>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(compactError))
-                {
-                    <ErrorAlert Message="@compactError" />
-                }
-            </section>
+        @if (!string.IsNullOrWhiteSpace(compactError))
+        {
+            <ErrorAlert Message="@compactError" />
         }
 
         <div class="ms-stream-panes">
-            <div class="ms-stream-timeline-pane">
+            <div class="ms-stream-timeline-pane" data-ms-main>
                 <h2 class="ms-section-title">Timeline</h2>
 
                 @if (timeline.Count == 0 && !loading)
@@ -277,13 +173,16 @@
     }
 </div>
 
+@* The sentence that stood on the page about archiving is the dialog's own, in the module's words. *@
 <ConfirmDialog IsOpen="archiveDialogOpen"
                Title="Archive this stream?"
                Message="@ArchiveMessage"
                ConfirmationPhrase="@Id"
                ConfirmText="Archive"
                OnConfirm="ArchiveAsync"
-               OnCancel="CloseArchiveDialog" />
+               OnCancel="CloseArchiveDialog">
+    <p class="ms-muted ms-stream-archive-note">@Settings.StoreText.ArchiveNote</p>
+</ConfirmDialog>
 
 @* The phrase is the stream's id as the database holds it, and what is typed travels to the service, which
    checks it again (the schema apply's rule): the dialog is the part a person reads, not the part that
@@ -300,6 +199,13 @@
                    ConfirmBlockedReason="@CompactBlockedReason(dialogPlan)"
                    OnConfirm="CompactAsync"
                    OnCancel="CloseCompactDialog">
+        @* The sentence that stood on the page about what compaction does, now where it is confirmed. *@
+        <p class="ms-muted ms-stream-compact-note">
+            Compaction folds this stream's @dialogPlan.EventsToFold.ToString("N0", CultureInfo.InvariantCulture)
+            events into one <code>Compacted&lt;@dialogPlan.AggregateName&gt;</code> snapshot and deletes the rest.
+            It is a write, it is audited, and nothing here can undo it.
+        </p>
+
         @* Said before the click: the events through this version are folded now, the way Marten folds them first. A
            stream its own aggregate deleted folds to nothing and Marten (9.57) leaves it alone, so the button is dead and
            its title says why. A fold that could not be run is said too: the result after the save then tells. *@
@@ -330,6 +236,7 @@
         </ul>
     </ConfirmDialog>
 }
+
 
 @code {
     /// <summary>How many events one window of the timeline holds.</summary>
@@ -399,11 +306,6 @@
     /// <summary>A compaction whose save returned but whose result could not be read back: "saved, not confirmed".</summary>
     private string? compactUnconfirmed;
 
-    private bool HasCompactResult =>
-        !string.IsNullOrWhiteSpace(compactOutcome)
-        || !string.IsNullOrWhiteSpace(compactUnconfirmed)
-        || !string.IsNullOrWhiteSpace(compactError);
-
     private void ClearCompactResult()
     {
         compactOutcome = null;
@@ -421,11 +323,122 @@
 
     private string ArchiveRefusal => WritePolicyRefusal.For(StudioCapability.ArchiveStreams);
 
-    private string ArchiveTitle => !mayArchive
-        ? ArchiveRefusal
-        : ArchiveNeedsTenant
-            ? StreamCompactionRules.WriteNeedsTenant("an archive", stream?.TenantId)
-            : "Archive this stream and every one of its events";
+    /// <summary>
+    /// The identity line (D55): what the page says about the stream, once - its aggregate type, version, tenant, and when it was
+    /// created and last written. The id is the header's title.
+    /// </summary>
+    private RenderFragment? IdentityLine => stream is not { Exists: true } read
+        ? null
+        : @<text>
+            @if (!string.IsNullOrEmpty(read.AggregateType))
+            {
+                <EventTypeChip Name="@read.AggregateType" />
+            }
+            <span class="ms-event-flag">version @read.Version.ToString(CultureInfo.InvariantCulture)</span>
+            @if (read.IsArchived)
+            {
+                <span class="ms-event-flag ms-event-flag-archived">archived</span>
+            }
+            @if (!string.IsNullOrEmpty(read.TenantId))
+            {
+                <span class="ms-event-flag">tenant @read.TenantId</span>
+            }
+            <span>created @Preferences.FormatInSelectedTimeZone(read.Created)</span>
+            <span>last event @Preferences.FormatInSelectedTimeZone(read.LastEvent) (<TimeAgo Timestamp="read.LastEvent" />)</span>
+        </text>;
+
+    /// <summary>The page's actions: a module's search over the stream, the feed, and the rare writes in "More actions".</summary>
+    private RenderFragment? ActionsFragment => stream is not { Exists: true }
+        ? null
+        : @<text>
+            @* D-CORR 8.2: a module's search over this stream, when one is registered and knows a reference to it. *@
+            <RecordSearchLinkButton Request="SearchRequest" />
+            <a class="ms-btn ms-btn-sm" href="@FeedHref">Open in feed</a>
+            <MenuButton Label="@Settings.StoreText.MoreActions"
+                        Text="@Settings.StoreText.MoreActions"
+                        ElementId="ms-stream-more"
+                        WrapperClass="ms-menu-button ms-stream-more"
+                        Items="MoreItems()" />
+        </text>;
+
+    /// <summary>
+    /// Archive and Compact, always drawn when the page has them to offer. An item that cannot be used says why on its second line - the
+    /// capability's option (D4), the tenant it needs, or what the stream is - and selecting it says the same in a toast, as the dialog
+    /// it would have opened does not exist. <c>IEventDataService</c> refuses regardless of what is drawn (AGENTS.md hard rule 5): disabled
+    /// rather than hidden for a visitor the write policy refuses, because "this studio can archive streams and your account may not" is a
+    /// different fact from "this studio cannot archive streams".
+    /// </summary>
+    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MoreItems()
+    {
+        List<(string Label, string? Detail, Func<Task> OnSelect)> items = [];
+
+        string? archiveBlocked = ArchiveBlockedReason;
+        items.Add((
+            archiving ? "Archiving…" : "Archive…",
+            archiveBlocked ?? "Archive this stream and every one of its events",
+            () => RunItemAsync(archiveBlocked, OpenArchiveDialogAsync)));
+
+        // The item is drawn where compaction means something, or says why not (1.1): a stream that is not archived, whose aggregate type is a
+        // registered single-stream aggregate Marten can fold it into, with more than one event left to fold.
+        if (compaction is { IsOffered: true } || compaction is { Error: null, Reason: not CompactionUnavailableReason.StreamMissing })
+        {
+            string? compactBlocked = CompactBlockedItemReason;
+            items.Add((
+                compacting ? "Compacting…" : "Compact…",
+                compactBlocked ?? (compaction is { IsOffered: true } plan ? CompactTitle(plan) : null),
+                () => RunItemAsync(compactBlocked, OpenCompactDialog)));
+        }
+
+        return items;
+    }
+
+    /// <summary>
+    /// What selecting a menu item does: the dialog it opens, or - for an item that cannot be used - the reason, in a toast. The menu owns the click, so the
+    /// page is drawn again here, as it is after a handler of its own.
+    /// </summary>
+    private async Task RunItemAsync(string? blocked, Func<Task> open)
+    {
+        try
+        {
+            await (blocked is null ? open() : Toasts.Info(blocked));
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>Why Archive cannot be used right now, or <see langword="null" /> when it can.</summary>
+    private string? ArchiveBlockedReason =>
+        !Capabilities.IsEnabled(StudioCapability.ArchiveStreams)
+            ? CapabilityReason(StudioCapability.ArchiveStreams, "Archiving streams")
+            : stream is { IsArchived: true }
+                ? "This stream is already archived."
+                : Joined(
+                    ArchiveNeedsTenant ? StreamCompactionRules.WriteNeedsTenant("an archive", stream?.TenantId) : null,
+                    mayArchive ? null : ArchiveRefusal);
+
+    /// <summary>Why Compact cannot be used right now, or <see langword="null" /> when it can.</summary>
+    private string? CompactBlockedItemReason =>
+        compaction is not { IsOffered: true } plan
+            ? compaction?.Explanation is { Length: > 0 } unavailable ? unavailable : "Compacting is not available for this stream."
+            : !Capabilities.IsEnabled(StudioCapability.CompactStreams)
+                ? CapabilityReason(StudioCapability.CompactStreams, "Compacting streams")
+                : Joined(
+                    plan.NeedsTenant ? StreamCompactionRules.TenantRequired(plan.StreamTenantId) : null,
+                    mayCompact ? null : WritePolicyRefusal.For(StudioCapability.CompactStreams));
+
+    /// <summary>The reasons that apply, each said, as the page said both of them beside the button before: the tenant it needs and the policy's refusal.</summary>
+    private static string? Joined(params string?[] reasons) =>
+        reasons.Where(static x => !string.IsNullOrEmpty(x)).ToArray() is { Length: > 0 } found ? string.Join(' ', found) : null;
+
+    /// <summary>What a capability that is off says: the option a host sets (D4), or that this module does not have it.</summary>
+    private string CapabilityReason(StudioCapability capability, string action) =>
+        !Capabilities.Offered.Contains(capability)
+            ? action + " is not available here."
+            : Capabilities.ReadOnly
+                ? Settings.ReadOnlyOption() + " is true."
+                : "Requires " + Settings.CapabilityOption(capability);
 
     /// <summary>
     /// Whether Archive needs a tenant selected first: a conjoined event store runs the archive as the session's one
@@ -934,16 +947,17 @@
         snapshot = null;
     }
 
-    private void OpenArchiveDialog()
+    private Task OpenArchiveDialogAsync()
     {
-        if (stream is not { Exists: true } || ArchiveNeedsTenant)
+        if (stream is not { Exists: true } || ArchiveNeedsTenant || archiving)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         archiveError = null;
         archiveDialogScope = State.ActiveScope;
         archiveDialogOpen = true;
+        return Task.CompletedTask;
     }
 
     private void CloseArchiveDialog()

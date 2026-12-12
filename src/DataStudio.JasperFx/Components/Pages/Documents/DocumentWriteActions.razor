@@ -1,6 +1,7 @@
 @using DataStudio.Database.Services
 @inject StudioCapabilityGuard Capabilities
 @inject IStoreSettings Settings
+@inject ToastService Toasts
 
 @*
     The three controls that change a document: Edit, Delete and Undelete.
@@ -49,11 +50,13 @@
         }
         else if (!IsDeleted)
         {
-            <button type="button"
-                    class="ms-btn ms-btn-sm ms-btn-danger ms-doc-delete-btn"
-                    disabled="@(!DeleteAllowed || Busy)"
-                    title="@DeleteTitle"
-                    @onclick="OnDelete">@(SoftDeleteType ? "Soft-delete" : "Delete")</button>
+            @* A rare, destructive action is an item of "More actions" (D55): the item is always drawn and says why it cannot be used on its second line,
+               and the dialog it opens is the one that confirms with the danger style. *@
+            <MenuButton Label="@Settings.StoreText.MoreActions"
+                        Text="@Settings.StoreText.MoreActions"
+                        ElementId="ms-doc-more"
+                        WrapperClass="ms-menu-button ms-doc-more"
+                        Items="MoreItems()" />
         }
 
         @* Said out loud as well as in the buttons' titles: a tooltip does not exist on a touch screen,
@@ -137,6 +140,14 @@
 
     /// <summary>The same, for delete and undelete.</summary>
     internal const string DeleteRefusedByPolicy = "Your account may not delete documents here.";
+
+    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MoreItems() =>
+    [
+        (
+            SoftDeleteType ? "Soft-delete…" : "Delete…",
+            DeleteTitle,
+            () => !DeleteAllowed ? Toasts.Info(DeleteTitle) : Busy ? Task.CompletedTask : OnDelete.InvokeAsync()),
+    ];
 
     private bool EditCapability => Capabilities.IsEnabled(StudioCapability.EditDocuments);
 

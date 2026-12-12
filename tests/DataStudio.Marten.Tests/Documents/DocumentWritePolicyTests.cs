@@ -128,9 +128,7 @@ public class DocumentWritePolicyTests
         edit.HasAttribute("disabled").Should().BeTrue();
         edit.GetAttribute("title").Should().Contain("may not edit documents here");
 
-        IElement delete = page.Find(".ms-doc-delete-btn");
-        delete.HasAttribute("disabled").Should().BeTrue();
-        delete.GetAttribute("title").Should().Contain("may not delete documents here");
+        page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("may not delete documents here");
 
         page.Find(".ms-doc-write-actions .ms-write-refusal").TextContent
             .Should().Contain("may not edit or delete documents here");
@@ -150,7 +148,7 @@ public class DocumentWritePolicyTests
 
         page.FindAll(".ms-doc-write-actions").Should().ContainSingle();
         page.FindAll(".ms-doc-edit-btn").Should().ContainSingle();
-        page.FindAll(".ms-doc-delete-btn").Should().ContainSingle();
+        page.FindAll("#ms-doc-more-item-0").Should().ContainSingle();
     }
 
     /// <summary>A policy that allows one capability and refuses the other says so about each.</summary>
@@ -167,7 +165,7 @@ public class DocumentWritePolicyTests
         var page = RenderDetail(context);
 
         page.Find(".ms-doc-edit-btn").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-doc-delete-btn").HasAttribute("disabled").Should().BeTrue();
+        page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().Be(WriteActions.DeleteRefusedByPolicy);
         page.Find(".ms-write-refusal").TextContent.Should().Be(WriteActions.DeleteRefusedByPolicy);
     }
 
@@ -209,7 +207,7 @@ public class DocumentWritePolicyTests
         edit.GetAttribute("title").Should().Be(ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, Id));
 
         page.Find(".ms-doc-projection-note").TextContent.Should().Contain("Written by its projection").And.Contain(Id);
-        page.Find(".ms-doc-delete-btn").HasAttribute("disabled").Should().BeFalse();
+        page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().NotContain("may not").And.NotContain("Requires");
     }
 
     /// <summary>An ordinary document shows neither the note nor the refusal.</summary>
@@ -292,7 +290,7 @@ public class DocumentWritePolicyTests
         var page = RenderDetail(context);
 
         page.Find(".ms-doc-edit-btn").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-doc-delete-btn").HasAttribute("disabled").Should().BeFalse();
+        page.Find("#ms-doc-more-item-0 .ms-menu-item-detail").TextContent.Should().NotContain("may not").And.NotContain("Requires");
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 

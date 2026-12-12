@@ -19344,3 +19344,52 @@ dialog.ms-modal::backdrop {
 .ms-db-object-detail .ms-db-object-comment {
     margin-bottom: 0;
 }
+
+/* ===== UX3-DETAIL-STORE: the Stream, Time travel and Document pages are detail pages (D55) ===== */
+
+/* A detail page's title is the thing's identity: the breadcrumb and the id, drawn by the page in the header's title zone. The header's h1 stays for a screen reader and
+   is drawn by nobody (visually hidden the way .ms-sr-only is), so the page keeps its name and the identity is not said twice. The page is the containing block of the
+   hidden text, so it never lengthens the document. */
+.ms-detail-page {
+    position: relative;
+}
+
+.ms-detail-page h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* The breadcrumb is the title's size and has no gap under it: the header's own gap spaces it. It wraps, so a long id never makes the page scroll sideways. */
+.ms-detail-crumb {
+    margin-bottom: 0;
+    font-size: var(--ms-font-size-lg);
+    color: var(--ms-color-text-secondary);
+    gap: var(--ms-space-sm);
+    min-width: 0;
+}
+
+.ms-detail-crumb-here {
+    color: var(--ms-color-text);
+    font-weight: var(--ms-font-weight-semibold);
+}
+
+/* The stepper is the page's main content: its controls, its notes and the steps are one column, spaced as the page spaces its blocks. */
+.ms-stepper-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-md);
+    min-width: 0;
+}
+
+/* A document's type name is one long word of dots: it breaks anywhere on a phone instead of widening the page. */
+.ms-detail-type {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
