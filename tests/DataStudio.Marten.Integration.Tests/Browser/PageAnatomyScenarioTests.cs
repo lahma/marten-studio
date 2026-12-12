@@ -2316,9 +2316,16 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
-    /// <summary>The identity line's facts at a narrow width: no fact is wider than its own box, and no value ends past the right edge of its line.</summary>
+    /// <summary>
+    /// The identity line's facts at a narrow width: no fact is wider than its own box, and no value ends past the right edge of its line. One
+    /// value is first made longer than any line (a sample's own values may be short on a set-up where the server sees a loopback peer), so
+    /// the check fails on a stylesheet that clips, whatever the data.
+    /// </summary>
     private static async Task AssertNoFactClippedAsync(IPage page, string where)
     {
+        (await page.EvaluateAsync<bool>("() => { const v = document.querySelector('.ms-fact-line .ms-fact-value'); if (!v) return false; v.textContent += '/' + 'x'.repeat(120); return true; }"))
+            .Should().BeTrue(where + " has a fact value to lengthen");
+
         JsonElement r = await page.EvaluateAsync<JsonElement>(
             """
             () => {
