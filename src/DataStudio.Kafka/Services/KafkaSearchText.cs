@@ -57,8 +57,8 @@ internal static class KafkaSearchText
     /// <summary>The line that says a search started, for a screen reader: the status element holds it while the run reads.</summary>
     public const string StartedLine = "Search started.";
 
-    /// <summary>The quiet line first in the result zone when the scope or the search text no longer says what the result on screen was read with.</summary>
-    public const string PendingChange = "The result below is of the earlier search.";
+    /// <summary>The quiet note in the bar's status zone, beside the status element, while the scope or the search text no longer says what the result on screen was read with: it appears and goes with the visitor's own typing, so it is never in the result zone, where it would move every row.</summary>
+    public const string PendingChange = "Result of the earlier search";
 
     /// <summary>The scope's summary when no topic is selected.</summary>
     public const string NoTopicSelected = "No topic selected";
