@@ -368,7 +368,10 @@ public class NavigationScenarioTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
 
             await studio.GoAsync(fixture.Root.StudioUrl("marten/config"));
-            await page.Locator("a", new PageLocatorOptions { HasTextString = "Database › Connection" }).First.ClickAsync();
+
+            // D55: the group's note, and the link it carries, open beside the group's title.
+            await page.Locator("button[aria-label='About connections and sessions']").ClickAsync();
+            await page.Locator(".ms-hint-popover:popover-open a", new PageLocatorOptions { HasTextString = "Database › Connection" }).First.ClickAsync();
 
             await studio.WaitForLocationAsync("location.pathname.endsWith('/database/connection') && location.hash === '#conn-marten'");
             await page.WaitForFunctionAsync(
