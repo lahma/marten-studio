@@ -262,7 +262,7 @@ public class KafkaSearchPageTests
 
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 0", "0 / 1", "0 / 2"));
         page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[3].TextContent.Trim()).Should().Equal("k0", "k1", "k2");
-        page.FindAll(".ms-stat-grid .ms-stat-card, .ms-stat-grid > *").Should().NotBeEmpty();
+        page.FindAll(".ms-stat-card, .ms-stat-grid").Should().BeEmpty("the six tiles are gone: the numbers are one line of the bar while a search runs (D55 rule 5)");
         page.FindAll("button.ms-k-chip").Select(static x => x.TextContent.Trim()).Should().Contain("correlation-id c-0");
         page.Markup.Should().Contain("Read every offset in the window: 3 records,");
     }
@@ -374,7 +374,7 @@ public class KafkaSearchPageTests
         await TypeAsync(page, "key = 'nope'");
         await SearchAsync(page);
 
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("No match in the 1 record read from 1 partition."));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("No match in the 1 record read from 1 partition."));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("What this result does not cover").And.Contain("Compacted topic: a time-window search can miss superseded keys and sees tombstones");
         Regex.Count(page.Markup, "Compacted topic: a time-window search can miss superseded keys and sees tombstones", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "a caveat is drawn once, not in the plan's notes and again in the result's");
         page.Markup.Should().NotContain("not found");
@@ -388,21 +388,21 @@ public class KafkaSearchPageTests
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, Window);
 
         await SearchAsync(page);
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches, the most a search keeps here. Continue reads on from where it stopped."));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches, the most a search keeps here. Continue reads on from where it stopped."));
         Rows(page).Should().Equal("0 / 0", "0 / 1");
         page.FindAll(".ms-k-continued-showing").Should().BeEmpty("a first run has nothing earlier to say");
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 3"));
         page.Markup.Should().Contain("Continued after offsets read by the previous search (");
 
         // #76: the table is per run and says so, instead of looking like data loss.
         page.Find(".ms-k-continued-showing").TextContent.Should().Be("Showing matches 3-4 of this search; the earlier 2 matches were cleared from the page. Export before Continue to keep them.");
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 4"));
         page.Find(".ms-k-continued-showing").TextContent.Should().Be("Showing match 5 of this search; the earlier 4 matches were cleared from the page. Export before Continue to keep it.", "the earlier runs add up");
-        page.FindAll(".ms-k-result-banner button").Should().BeEmpty("a completed search has no cursor to continue from");
+        page.FindAll(".ms-k-result-actions button").Should().BeEmpty("a completed search has no cursor to continue from");
         rig.Ring.Count(static x => x.Action == "SearchRecords" && x.Succeeded).Should().Be(3, "each scan is a new audit entry");
     }
 
@@ -430,21 +430,21 @@ public class KafkaSearchPageTests
 
                 // While the confirmation waits, nothing else may plan or continue and replace the plan it is about to start.
                 page.Find(".ms-k-search-actions button").HasAttribute("disabled").Should().BeTrue();
-                page.FindAll(".ms-k-result-banner button").Should().OnlyContain(static x => x.HasAttribute("disabled"));
+                page.FindAll(".ms-k-result-actions button").Should().OnlyContain(static x => x.HasAttribute("disabled"));
                 await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
             }
         }
 
         await RunAsync(page.Find(".ms-k-search-actions button"));
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
         string[] first = Rows(page);
         first.Should().Equal("0 / 0", "0 / 1");
 
-        await RunAsync(page.Find(".ms-k-result-banner button"));
+        await RunAsync(page.Find(".ms-k-result-actions button"));
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 3"));
         Rows(page).Intersect(first).Should().BeEmpty("a continued scan never shows a record of the first one again");
 
-        await RunAsync(page.Find(".ms-k-result-banner button"));
+        await RunAsync(page.Find(".ms-k-result-actions button"));
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 4", "0 / 5"));
     }
 
@@ -487,17 +487,17 @@ public class KafkaSearchPageTests
 
         for (int guard = 0; guard < 12; guard++)
         {
-            page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner").Should().HaveCount(1));
+            page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
             string[] rows = Rows(page);
             rows.Intersect(seen).Should().BeEmpty("a continued scan never shows a record of an earlier one again");
             seen.AddRange(rows);
 
-            if (page.FindAll(".ms-k-result-banner button").Count == 0)
+            if (page.FindAll(".ms-k-result-actions button").Count == 0)
             {
                 break;
             }
 
-            await ClickAsync(page.Find(".ms-k-result-banner button"));
+            await ClickAsync(page.Find(".ms-k-result-actions button"));
         }
 
         seen.Should().HaveCount(27).And.OnlyHaveUniqueItems();
@@ -511,8 +511,8 @@ public class KafkaSearchPageTests
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(noExport, Window);
 
         await SearchAsync(page);
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 3"));
 
         page.Find(".ms-k-continued-showing").TextContent.Should().Be("Showing matches 3-4 of this search; the earlier 2 matches were cleared from the page.");
@@ -544,7 +544,7 @@ public class KafkaSearchPageTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
         string[] first = Rows(page);
 
         // Partition 0 was started and stopped inside; the others were never reached. Both are the engine's NotReached, and the page tells them apart.
@@ -553,7 +553,7 @@ public class KafkaSearchPageTests
         states[0].Should().Be("stopped before its end", "partition 0 was read and the scan stopped inside it");
         page.Find(".ms-k-caveats").TextContent.Should().Contain("orders/0: stopped before its end");
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
 
         page.Markup.Should().NotContain("Continued after", "nothing has continued while the confirmation waits");
@@ -578,9 +578,9 @@ public class KafkaSearchPageTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
@@ -663,8 +663,8 @@ public class KafkaSearchPageTests
 
         await TypeAsync(page, "key ^= 'k'");
         await SearchAsync(page);
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 3"));
 
         rig.Studio.Context.JSInterop.Invocations.Count(Focus).Should().Be(1, "later renders, a search and a Continue leave the focus where the visitor put it");

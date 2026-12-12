@@ -44,7 +44,7 @@ public class KafkaExportMenuTests
         IRenderedComponent<KafkaSearchPage> page = rig.Studio.Context.Render<KafkaSearchPage>();
         page.WaitForAssertion(() => page.FindAll("textarea.ms-k-predicate").Should().HaveCount(1));
         await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
         return page;
     }
 
@@ -211,7 +211,7 @@ public class KafkaExportMenuTests
         page.WaitForAssertion(() => page.FindAll("textarea.ms-k-predicate").Should().HaveCount(1));
         await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "header.correlation-id ~ 'c-'" });
         await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
         string ran = rig.Ring.Single(static x => x.Action == "SearchRecords").Message!;
         string ranPredicate = ran[(ran.IndexOf("predicate: ", StringComparison.Ordinal) + "predicate: ".Length)..];
 
@@ -245,13 +245,13 @@ public class KafkaExportMenuTests
         IRenderedComponent<KafkaSearchPage> page = rig.Studio.Context.Render<KafkaSearchPage>();
         page.WaitForAssertion(() => page.FindAll("textarea.ms-k-predicate").Should().HaveCount(1));
         await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Stopped at 2 matches"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
 
         await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = " });
         await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-predicate-errors li").Should().NotBeEmpty());
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(
             () => page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[2].TextContent.Trim())

@@ -24,6 +24,59 @@ internal static class KafkaSearchText
     /// <param name="name">The index's type name, or <see langword="null" /> when none is registered.</param>
     public static string RecordIndexLine(string? name) => "Record index: " + (name ?? "none");
 
+    /// <summary>The scope's summary when no topic is selected.</summary>
+    public const string NoTopicSelected = "No topic selected";
+
+    /// <summary>The scope's summary names a relative window: <c>last 24 h</c>.</summary>
+    /// <param name="label">The preset's own label, as its button says it.</param>
+    public static string RelativeWindow(string label) => "last " + label;
+
+    /// <summary>
+    /// The one line a folded scope says: the topics (the first three by name, then "and N more"), the window and the options that are on, joined by
+    /// <c> · </c>. The isolation is always said, whichever way it is set, because it changes what a "no match" covers.
+    /// </summary>
+    /// <param name="topics">The selected topics, in the order they were chosen.</param>
+    /// <param name="window">The window as the page words it, or <see langword="null" /> while it is not a valid one.</param>
+    /// <param name="includeUncommitted">Whether uncommitted records are included.</param>
+    /// <param name="ignoreIndex">Whether the host's record index is ignored.</param>
+    public static string ScopeSummary(IReadOnlyList<string> topics, string? window, bool includeUncommitted, bool ignoreIndex)
+    {
+        ArgumentNullException.ThrowIfNull(topics);
+
+        List<string> parts = [];
+
+        if (topics.Count == 0)
+        {
+            parts.Add(NoTopicSelected);
+        }
+        else
+        {
+            string named = string.Join(", ", topics.Take(3));
+            parts.Add(topics.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $"{named} and {topics.Count - 3} more") : named);
+        }
+
+        if (window is not null)
+        {
+            parts.Add(window);
+        }
+
+        parts.Add(includeUncommitted ? "including uncommitted records" : "committed records only");
+
+        if (ignoreIndex)
+        {
+            parts.Add("record index ignored");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Whether a plan note only describes how the search will run, and is therefore listed in "How this search runs" instead of standing open:
+    /// the partitions a key search reads, which that list already names clause by clause. Every other note changes how a result reads and stays visible.
+    /// </summary>
+    /// <param name="note">The note.</param>
+    public static bool IsInformational(WindowNote note) => note is WindowNote.PartitionsPruned;
+
     /// <summary>The stop reasons after which "Continue" reads on from the cursor.</summary>
     public static bool CanContinue(KafkaScanStopReason reason) => reason is
         KafkaScanStopReason.MatchLimit

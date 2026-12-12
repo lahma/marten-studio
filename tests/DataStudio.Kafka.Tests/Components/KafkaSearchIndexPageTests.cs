@@ -55,7 +55,7 @@ public class KafkaSearchIndexPageTests
     private static string[] Rows(IRenderedComponent<KafkaSearchPage> page) =>
         [.. page.FindAll("table.ms-k-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[2].TextContent.Trim())];
 
-    private static IElement[] Buttons(IRenderedComponent<KafkaSearchPage> page) => [.. page.FindAll(".ms-k-result-banner button")];
+    private static IElement[] Buttons(IRenderedComponent<KafkaSearchPage> page) => [.. page.FindAll(".ms-k-result-actions button")];
 
     private static Task ClickAsync(IElement button) => button.ClickAsync(new MouseEventArgs());
 
@@ -85,7 +85,7 @@ public class KafkaSearchIndexPageTests
 
         await SearchForAsync(page, "key = 'needle'");
 
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner p").TextContent.Should().Be("No match in the 2 records read from the 1 range the host's record index named. The rest of the window was not read."));
+        page.WaitForAssertion(() => page.Find(".ms-k-status-stop").TextContent.Should().Be("No match in the 2 records read from the 1 range the host's record index named. The rest of the window was not read."));
         Buttons(page).Select(static x => x.TextContent).Should().Contain(WholeWindow);
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets); other matches in the window were not looked for.");
         page.Find(".ms-k-plan-notes").TextContent.Should().Contain("The host's record index narrowed this search to 1 range (2 of 30 offsets of the window).");
@@ -106,7 +106,7 @@ public class KafkaSearchIndexPageTests
         await ClickAsync(Buttons(page).Single(static x => x.TextContent == WholeWindow));
 
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 7"));
-        page.Find(".ms-k-result-banner p").TextContent.Should().Be("Read every offset in the window: 30 records, " + page.Find(".ms-k-result-banner p").TextContent.Split(", ")[1] + ", 1 match.");
+        page.Find(".ms-k-status-stop").TextContent.Should().Be("Read every offset in the window: 30 records, " + page.Find(".ms-k-status-stop").TextContent.Split(", ")[1] + ", 1 match.");
         index.Queries.Should().ContainSingle("the second plan is the same input with the index ignored");
         Buttons(page).Select(static x => x.TextContent).Should().NotContain(WholeWindow);
         page.FindAll(".ms-k-caveats li").Select(static x => x.TextContent).Should().NotContain(static x => x.Contains("record index", StringComparison.Ordinal), "nothing is left out of the whole window");
@@ -130,7 +130,7 @@ public class KafkaSearchIndexPageTests
         await SearchForAsync(page, "key = 'needle'");
 
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 7"));
-        page.Find(".ms-k-result-banner p").TextContent.Should().StartWith("Read every offset in the ranges the host's record index named (1 offset): 1 record,").And.EndWith("1 match. The rest of the window was not read.");
+        page.Find(".ms-k-status-stop").TextContent.Should().StartWith("Read every offset in the ranges the host's record index named (1 offset): 1 record,").And.EndWith("1 match. The rest of the window was not read.");
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (1 of 30 offsets); other matches in the window were not looked for.");
         Buttons(page).Select(static x => x.TextContent).Should().Contain(WholeWindow);
     }

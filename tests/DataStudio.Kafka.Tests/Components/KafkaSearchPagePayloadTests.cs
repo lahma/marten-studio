@@ -161,17 +161,17 @@ public class KafkaSearchPagePayloadTests
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "pruned");
 
         await SearchForAsync(page, "key = 'k-9999'");
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
 
         page.Find("details.ms-k-verdicts li.ms-k-pruned").TextContent.Should().Contain("one partition: murmur2 maps the key to partition ").And.Contain(" of 6 (verified on ");
         page.Find(".ms-k-caveats").TextContent.Should().Contain("This search read only partition ").And.Contain(" of 6 of pruned (murmur2, verified on ");
         page.FindAll("details.ms-k-progress tbody tr").Should().HaveCount(1);
         rig.Ring.Single(static x => x.Action == "SearchRecords").Message.Should().Contain("; pruned to partition ");
 
-        await page.FindAll(".ms-k-result-banner button").Single(static x => x.TextContent == "Search all partitions").ClickAsync(new MouseEventArgs());
+        await page.FindAll(".ms-k-result-actions button").Single(static x => x.TextContent == "Search all partitions").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.FindAll("details.ms-k-progress tbody tr").Should().HaveCount(6));
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner button").Should().NotContain(static x => x.TextContent == "Search all partitions"));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().NotContain(static x => x.TextContent == "Search all partitions"));
         rig.Ring.Count(static x => x.Action == "SearchRecords").Should().Be(2, "a new scan and a new audit entry");
     }
 
@@ -255,16 +255,16 @@ public class KafkaSearchPagePayloadTests
 
         await SearchForAsync(page, "key = 'k-99999'");
         await ConfirmAsync();
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner button").Should().Contain(static x => x.TextContent == "Search all partitions"));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().Contain(static x => x.TextContent == "Search all partitions"));
 
-        await page.FindAll(".ms-k-result-banner button").Single(static x => x.TextContent == "Search all partitions").ClickAsync(new MouseEventArgs());
+        await page.FindAll(".ms-k-result-actions button").Single(static x => x.TextContent == "Search all partitions").ClickAsync(new MouseEventArgs());
         await ConfirmAsync();
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner button").Should().Contain(static x => x.TextContent == "Continue"));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().Contain(static x => x.TextContent == "Continue"));
         page.FindAll("details.ms-k-progress tbody tr").Should().HaveCount(6, "the search of every partition reads all six");
 
-        await page.FindAll(".ms-k-result-banner button").Single(static x => x.TextContent == "Continue").ClickAsync(new MouseEventArgs());
+        await page.FindAll(".ms-k-result-actions button").Single(static x => x.TextContent == "Continue").ClickAsync(new MouseEventArgs());
         await ConfirmAsync();
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Continued after offsets read by the previous search"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Continued after offsets read by the previous search"));
 
         page.Find("details.ms-k-verdicts").TextContent.Should().Contain("not pruned: you asked to search every partition", "Continue keeps the flag of the scan it continues");
         page.FindAll("details.ms-k-progress tbody tr").Should().HaveCount(6);
@@ -293,17 +293,17 @@ public class KafkaSearchPagePayloadTests
         await SearchForAsync(page, "key = 'k-99999'");
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner button").Should().Contain(static x => x.TextContent == "Continue"));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().Contain(static x => x.TextContent == "Continue"));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("This search read only partition ");
 
         // The page passes the in-memory cursor of the first scan, which carries its pruning: the continued scan reads the same one partition.
-        await page.FindAll(".ms-k-result-banner button").Single(static x => x.TextContent == "Continue").ClickAsync(new MouseEventArgs());
+        await page.FindAll(".ms-k-result-actions button").Single(static x => x.TextContent == "Continue").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
 
-        page.WaitForAssertion(() => page.Find(".ms-k-result-banner").TextContent.Should().Contain("Continued after offsets read by the previous search"));
+        page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Continued after offsets read by the previous search"));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("This search read only partition ").And.Contain(" of 6 of pruned (murmur2, verified on ");
         page.FindAll("details.ms-k-progress tbody tr").Should().HaveCount(1, "the continued scan reads only the pruned partition");
-        page.FindAll(".ms-k-result-banner button").Should().Contain(static x => x.TextContent == "Search all partitions");
+        page.FindAll(".ms-k-result-actions button").Should().Contain(static x => x.TextContent == "Search all partitions");
     }
 }
