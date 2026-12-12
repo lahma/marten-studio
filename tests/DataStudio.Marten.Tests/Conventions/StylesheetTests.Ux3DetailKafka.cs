@@ -113,4 +113,24 @@ public partial class StylesheetTests
         Declaration(".ms-k-detail-fact", "max-width", section).Should().Be("100%");
         Regex.IsMatch(section, @"\.ms-k-detail-page \.ms-page-title\s*\{\s*overflow-wrap:\s*anywhere;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue();
     }
+
+    /// <summary>A host's description is its own text: a long URL in it breaks inside the line at 390 px, and the line's flex item may shrink.</summary>
+    [Fact]
+    public void A_topics_description_breaks_a_long_word_and_may_shrink()
+    {
+        string section = Ux3DetailKafkaSection();
+
+        Declaration(".ms-page-identity .ms-k-topic-description", "overflow-wrap", section).Should().Be("anywhere");
+        Declaration(".ms-page-identity .ms-k-topic-description", "min-width", section).Should().Be("0");
+        Declaration(".ms-page-identity .ms-k-topic-description", "margin", section).Should().Be("0");
+    }
+
+    [Fact]
+    public void The_copy_menu_and_its_hint_stand_together()
+    {
+        string section = Ux3DetailKafkaSection();
+
+        Declaration(".ms-k-detail-copy-group", "display", section).Should().Be("inline-flex");
+        Declaration(".ms-k-detail-copy-group", "align-items", section).Should().Be("center");
+    }
 }

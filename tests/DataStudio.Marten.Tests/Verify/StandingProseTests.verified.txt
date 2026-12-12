@@ -65,7 +65,7 @@ src/DataStudio.Kafka/Components/Shared/KafkaDuplicates.razor: 2
 src/DataStudio.Kafka/Components/Shared/KafkaExternalLinks.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaPageFrame.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaRecordCompare.razor: 1
-src/DataStudio.Kafka/Components/Shared/KafkaRecordDetail.razor: 5
+src/DataStudio.Kafka/Components/Shared/KafkaRecordDetail.razor: 4
 src/DataStudio.Kafka/Components/Shared/KafkaRecordLinks.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaRecordValue.razor: 2
 src/DataStudio.Kafka/Components/Shared/KafkaSyntaxHelp.razor: 3
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 656
+total: 655

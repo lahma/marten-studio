@@ -16993,10 +16993,6 @@ dialog.ms-modal::backdrop {
     margin-top: var(--ms-space-md);
 }
 
-.ms-k-copy-note {
-    margin-top: var(--ms-space-sm);
-}
-
 /* The record page's neighbours: the record asked for stands out. */
 .ms-k-neighbours tr[aria-current="true"] td {
     background: var(--ms-color-surface-alt);
@@ -17077,7 +17073,6 @@ dialog.ms-modal::backdrop {
 .ms-k-estimate,
 .ms-k-predicate-errors li,
 .ms-k-window-text,
-.ms-k-copy-note,
 .ms-k-record-address,
 .ms-k-record-detail code,
 .ms-k-syntax-examples code {
@@ -19425,9 +19420,19 @@ dialog.ms-modal::backdrop {
     margin-bottom: 0;
 }
 
-/* The host's description of a topic is the last item of the identity line: the paragraph's own margin would make the line taller. */
+/* The host's description of a topic is the last item of the identity line: the paragraph's own margin would make the line taller, and it is the host's text, so a
+   long URL in it breaks inside the line rather than widening the page at 390 px. */
 .ms-page-identity .ms-k-topic-description {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The Copy as menu and the hint that explains it stand together in the header's row and in a search's detail. */
+.ms-k-detail-copy-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
 }
 
 /* The link to a search around the record is a button in the header's row, as the permalink is in a search's detail: no underline. */

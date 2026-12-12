@@ -49,6 +49,19 @@ public class KafkaRecordDetailTests
         detail.Markup.Should().Contain("Reading values is not available here.").And.NotContain("KafkaOptions");
     }
 
+    /// <summary>The note stands in a hint beside Copy as, word for word, and the group that holds both is described by it (D55: a note about one control).</summary>
+    private static void AssertNoteBesideCopyAs(IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail)
+    {
+        AngleSharp.Dom.IElement group = detail.Find(".ms-k-detail-copy-group");
+        group.QuerySelector(".ms-k-copy-menu")!.TextContent.Should().Contain("Copy as");
+        AngleSharp.Dom.IElement note = group.QuerySelector(".ms-hint-popover")!;
+        note.TextContent.Trim().Should().Be(KafkaText.CopyLiteralTooLong);
+        note.Id.Should().EndWith("-note");
+        group.GetAttribute("aria-describedby").Should().Be(note.Id);
+        group.QuerySelector(".ms-hint-button")!.GetAttribute("aria-label").Should().Be(KafkaText.CopyLiteralTooLongLabel);
+        detail.FindAll("p.ms-k-copy-note").Should().BeEmpty("the standing paragraph became the hint");
+    }
+
     private static string ValueRow(IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail) =>
         string.Join(' ', detail.Find("dt:contains('Value') + dd").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -194,7 +207,7 @@ public class KafkaRecordDetailTests
         match.Key.Truncated.Should().BeFalse("the match keeps up to 1 KB of key");
         KafkaMatchView.KeyPredicate(match).Should().BeNull();
         KafkaMatchView.KeyTooLongForPredicate(match).Should().BeTrue();
-        Render(rig, match).Markup.Should().Contain(KafkaText.CopyLiteralTooLong);
+        AssertNoteBesideCopyAs(Render(rig, match));
     }
 
     [Fact]
@@ -208,7 +221,7 @@ public class KafkaRecordDetailTests
 
         KafkaMatchView.Chips(match).Should().BeEmpty("no chip would be a search the parser reads");
         KafkaMatchView.HasLiteralTooLong(match).Should().BeTrue();
-        Render(rig, match).Markup.Should().Contain(KafkaText.CopyLiteralTooLong);
+        AssertNoteBesideCopyAs(Render(rig, match));
     }
 
     [Fact]

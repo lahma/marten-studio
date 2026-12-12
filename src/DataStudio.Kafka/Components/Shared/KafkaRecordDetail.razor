@@ -160,11 +160,6 @@
                 <KafkaRecordActions Model="@match" Cluster="@Cluster" Kcat="@Kcat" Access="@Access" />
             </div>
         }
-
-        @if (KafkaMatchView.HasLiteralTooLong(match))
-        {
-            <p class="ms-muted ms-k-copy-note">@KafkaText.CopyLiteralTooLong</p>
-        }
     </div>
 }
 

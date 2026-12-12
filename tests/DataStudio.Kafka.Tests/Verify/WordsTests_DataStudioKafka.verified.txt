@@ -22,6 +22,9 @@ Consumer groups are declared for this cluster with KafkaClusterBuilder.ConsumerG
 [CopyLiteralTooLong]
 Not copied as a predicate: the value is longer than the 1,000 characters a search literal may have.
 
+[CopyLiteralTooLongLabel]
+About copying as a predicate
+
 [CopyRecordLink]
 Copy the link to this record
 

@@ -270,7 +270,10 @@ internal static class KafkaText
     /// <summary>The help line under "Include uncommitted records".</summary>
     public static string UncommittedHelp => new DataStudio.Kafka.Core.Windows.WindowNote.IncludesUncommitted().Text;
 
-    /// <summary>The line beside a "Copy as predicate" the page refuses because the literal would be longer than the parser reads.</summary>
+    /// <summary>The name of the hint beside Copy as that holds <see cref="CopyLiteralTooLong" />.</summary>
+    public const string CopyLiteralTooLongLabel = "About copying as a predicate";
+
+    /// <summary>The note a hint beside Copy as opens when a key, a value or a correlation field is longer than the literal the parser reads.</summary>
     public const string CopyLiteralTooLong = "Not copied as a predicate: the value is longer than the 1,000 characters a search literal may have.";
 
     /// <summary>The kcat line telling the visitor to add their own credentials.</summary>
