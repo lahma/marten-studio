@@ -7,6 +7,30 @@ The tenth preview of 3.0.
   `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
   key referencing the partition directly depends on is never reported: of two unique duplicates on the partition, T04 could name that one,
   which Postgres refuses to drop (#178, since 3.0.0-preview.9 and 2.0.7).
+- **Pages, every module:** a page leads with what the visitor came for. Its explanations are in its About panel and a control's note
+  in a hint beside the control, which is also the control's description for a screen reader; a notice that changes how to read the
+  screen stays in sight as one line. The pages below are the first ones built this way.
+- **Query page, Postgres, Marten and SQLite modules:** the SQL console is a workbench: the editor, one bar under it (Run, Explain, the
+  status and the result's tabs), then the result, which fills the rest of the window and scrolls inside it. On a 1440×900 window the
+  grid starts 45 px under the editor, where 341 px of buttons, hints and a statistics strip stood between them, and a 25-row result
+  shows 14 rows on the first screen instead of 2. A refused statement is said first in the result zone, under the bar.
+- **Query page, Marten module:** the where-clause mode and LINQ mode are workbenches too, and draw each document as one line, its id
+  and a preview of its members, which opens in place: 10 documents on the first screen, where 3 stood open one level. LINQ's Order by
+  stands on the filter row, and every label of the filter row stays beside its control on a narrow screen.
+- **Plan page, Postgres and Marten modules:** the statement and a pasted plan are two tabs of one input, the plan's options one row
+  under it, and the plan starts directly under the bar.
+- **Kafka module, Search, Live tail and Related records:** the three pages are workbenches. A search's matches start about 375 px from
+  the top of a 1440×900 window, where they started about 1,490 px down, and the page no longer scrolls as well as its result. Related
+  records leads with its matches; its topics are folded under one line that says how many were searched, how many have related
+  records and how many were not read to their end. A line says when the result on screen is of an earlier search than the form, the
+  caveats strip is at most three lines with the count in its heading, a live tail's bar stays one line while it reads, and a resumed
+  tail says that it resumed, or that it jumped to now.
+- **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count. The line
+  shows only what the open tree would show, cut shorter, and a screen reader hears the key and the count as before.
+- **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
+  hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
+  own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
+  the browser.
 
 # 3.0.0-preview.9
 
