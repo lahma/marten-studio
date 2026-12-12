@@ -30,8 +30,8 @@
 @code {
     private readonly string generatedId = "ms-hint-" + Guid.NewGuid().ToString("N")[..8];
 
-    /// <summary>The panel's own id, when the caller names one (<see cref="Id" />); otherwise the one made for this instance.</summary>
-    private string popoverId => string.IsNullOrEmpty(Id) ? generatedId : Id;
+    /// <summary>The note's id, when the caller names one (<see cref="NoteId" />); otherwise the one made for this instance.</summary>
+    private string popoverId => string.IsNullOrEmpty(NoteId) ? generatedId : NoteId;
 
     /// <summary>What the note is about: "About read-only". It is the button's accessible name and tooltip.</summary>
     [Parameter, EditorRequired]
@@ -56,13 +56,16 @@
     /// <summary>
     /// Optional: the element id of the note's panel, so the control the note is about can name it in <c>aria-describedby</c> and keep its
     /// description (a panel that is closed is hidden, and an element that <c>aria-describedby</c> names directly gives its text even then).
-    /// When it is set, the button's <c>popovertarget</c> and its anchor use it; when it is not, the id is generated and private. The caller
-    /// keeps the id unique on the page.
+    /// The convention is <c>the control's id + "-note"</c> (<c>ms-plan-timeout</c> and <c>ms-plan-timeout-note</c>); a control that already
+    /// has an <c>aria-describedby</c> keeps its other ids in the same attribute. When it is set, the panel's <c>id</c> and the button's
+    /// <c>popovertarget</c> use it; the button's own id and the anchor name are always made from the generated id, because a caller's id
+    /// may hold a character a CSS dashed identifier cannot (the browser would drop the anchor, silently) and two hints given one id would
+    /// share an anchor. The caller keeps the id unique on the page; when it is not set, the id is generated and private.
     /// </summary>
     [Parameter]
-    public string? Id { get; set; }
+    public string? NoteId { get; set; }
 
-    private string buttonId => popoverId + "-button";
+    private string buttonId => generatedId + "-button";
 
     /// <summary>
     /// A visible text must be part of the accessible name (WCAG 2.5.3, Label in Name): a person who speaks the words they see ("click
