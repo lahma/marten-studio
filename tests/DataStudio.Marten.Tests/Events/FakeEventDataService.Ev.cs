@@ -74,7 +74,10 @@ internal sealed partial class FakeEventDataService
         return CompactionFolds.TryGetValue(stream.Id, out CompactionFold? fold) ? fold : CompactionFold.Folds(version);
     }
 
-    public Task<string> CompactStreamAsync(
+    /// <summary>When set, a compaction is recorded and then waits here: the page is caught while one runs.</summary>
+    public TaskCompletionSource? CompactionGate { get; set; }
+
+    public async Task<string> CompactStreamAsync(
         StudioScope scope,
         string streamId,
         string confirmation,
@@ -83,11 +86,17 @@ internal sealed partial class FakeEventDataService
     {
         if (MutationFailure is not null)
         {
-            return Task.FromException<string>(MutationFailure);
+            throw MutationFailure;
         }
 
         Compactions.Add(streamId + "/" + confirmation + "/" + expectedVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        return Task.FromResult(CompactionOutcome);
+
+        if (CompactionGate is { } gate)
+        {
+            await DataStudio.Marten.Tests.Support.TestBounds.Bounded(gate.Task);
+        }
+
+        return CompactionOutcome;
     }
 
     public Task<EventTagTypeList> ListTagTypesAsync(StudioScope scope, CancellationToken cancellationToken = default) =>

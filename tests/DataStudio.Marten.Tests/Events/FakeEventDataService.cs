@@ -416,15 +416,22 @@ internal sealed partial class FakeEventDataService : IEventDataService
         return Task.FromResult(EventBySequence);
     }
 
-    public Task ArchiveStreamAsync(StudioScope scope, string streamId, CancellationToken cancellationToken = default)
+    /// <summary>When set, an archive is recorded and then waits here: the page is caught while one runs.</summary>
+    public TaskCompletionSource? ArchiveGate { get; set; }
+
+    public async Task ArchiveStreamAsync(StudioScope scope, string streamId, CancellationToken cancellationToken = default)
     {
         if (MutationFailure is not null)
         {
-            return Task.FromException(MutationFailure);
+            throw MutationFailure;
         }
 
         Archived.Add(streamId);
-        return Task.CompletedTask;
+
+        if (ArchiveGate is { } gate)
+        {
+            await DataStudio.Marten.Tests.Support.TestBounds.Bounded(gate.Task);
+        }
     }
 
     public Task DiscardDeadLetterAsync(StudioScope scope, Guid id, CancellationToken cancellationToken = default)
