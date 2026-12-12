@@ -396,9 +396,17 @@ public class RelationshipsTablesPageTests
 
         IElement about = page.Find("#ms-about-database-relationships");
         about.HasAttribute("hidden").Should().BeTrue("the About is closed until it is asked for");
-        about.TextContent.Should().Contain("Every foreign key between this store's document types").And.Contain("nothing on this screen writes anything");
-        page.FindAll(".ms-rel-page .ms-schema-note").Where(static x => x.Closest(".ms-about") == null)
-            .Should().BeEmpty("no explanation of the page stands as text; the empty state's and the notes' sentences are their own");
+
+        // The explanation is one paragraph of the About (the variant for a store with document types and tables), word for word.
+        IElement paragraph = about.QuerySelectorAll("p.ms-schema-note").Should().ContainSingle().Subject;
+        string text = string.Join(' ', paragraph.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        text.Should().StartWith("Every foreign key between this store's document types, as StoreOptions declares them and as");
+        text.Should().Contain("and between them and the other tables of this database that you may see");
+        text.Should().EndWith("estimates; nothing on this screen writes anything.");
+
+        // And it is said nowhere else: any note outside the About is a line of its own (the empty state's, what the picture leaves out).
+        page.FindAll(".ms-rel-page p.ms-schema-note").Where(static x => x.Closest(".ms-about") == null)
+            .Should().OnlyContain(static x => !x.TextContent.Contains("nothing on this screen writes anything", StringComparison.Ordinal), "the page's explanation is not repeated");
     }
 
     [Fact]
@@ -425,7 +433,7 @@ public class RelationshipsTablesPageTests
         var page = context.Render<RelationshipsPage>();
 
         IElement notice = page.Find(".ms-graph-withheld");
-        notice.Closest("details, .ms-about").Should().BeNull("a partial result is said, one line, where the picture is");
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a partial result is said, one line, where the picture is");
     }
 
     private static IElement ViewButton(IRenderedComponent<RelationshipsPage> page, string label) =>
