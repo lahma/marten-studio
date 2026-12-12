@@ -758,7 +758,11 @@ public class KafkaRelatedWorkbenchTests
         IElement place = NotePlace(page)!;
         place.GetAttribute("aria-hidden").Should().Be("true", "the reserved place is not exposed to assistive technology");
         place.HasAttribute("role").Should().BeFalse();
-        place.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it holds its place right after the status element");
+        IElement cell = place.ParentElement!;
+        cell.ClassList.Should().Contain("ms-k-aside", "the note shares one cell with the allowance line, so it reserves nothing of its own");
+        place.NextElementSibling!.ClassList.Should().Contain("ms-k-allowance").And.NotContain("ms-k-allowance-idle", "the allowance shows while the form is what the result was read with");
+        place.NextElementSibling.HasAttribute("aria-hidden").Should().BeFalse();
+        Zone(page, "status").Children.ToList().IndexOf(cell).Should().BeGreaterThan(Zone(page, "status").Children.ToList().IndexOf(RunStatus(page)), "the cell stands after the status element");
 
         await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
         page.WaitForAssertion(() => Pending(page).Should().NotBeNull());
@@ -768,7 +772,11 @@ public class KafkaRelatedWorkbenchTests
         line.GetAttribute("role").Should().Be("note");
         line.Closest("[role=status]").Should().BeNull("the note is not in the status element, so it is not announced as a status");
         line.Closest("[aria-live]").Should().BeNull("it appears and goes with the visitor's own typing and is not a live region");
-        line.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it stands right after the status element, before the allowance");
+        IElement shownCell = line.ParentElement!;
+        shownCell.ClassList.Should().Contain("ms-k-aside");
+        line.NextElementSibling!.ClassList.Should().Contain("ms-k-allowance").And.Contain("ms-k-allowance-idle", "while the note shows the allowance is hidden, in the same cell");
+        line.NextElementSibling.GetAttribute("aria-hidden").Should().Be("true", "and not exposed to assistive technology");
+        Zone(page, "status").Children.ToList().IndexOf(shownCell).Should().BeGreaterThan(Zone(page, "status").Children.ToList().IndexOf(RunStatus(page)), "the cell stands after the status element, never inside it");
         Zone(page, "result").QuerySelector(".ms-k-pending").Should().BeNull("nothing of it is in the result zone, where it would move every row");
 
         await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = true });

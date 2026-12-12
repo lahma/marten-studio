@@ -1,0 +1,32 @@
+@* The note that says the form differs from what the result on screen was read with, and the allowance line, in ONE grid cell of the bar's status zone (UX3-KAFKA-ROWS fixes 2):
+   both stand in the cell's one area, so the cell is as wide as the wider of the two and nothing extra is reserved. While the form differs the note is visible (role="note") and the
+   allowance is hidden and not exposed to assistive technology; otherwise the allowance is visible and the note is hidden and not exposed (no role). Either way the cell has the same
+   size, so the keystroke that makes the note appear or go moves nothing and cuts nothing. Beside the status element, never inside it (it is not announced: it comes and goes with the
+   visitor's own typing) and never in the result zone, where a line would move every row. *@
+
+<span class="ms-k-aside">
+    @if (Pending)
+    {
+        <span class="ms-chip ms-k-pending" role="note">@Note</span>
+        <span class="ms-muted ms-k-allowance ms-k-allowance-idle" aria-hidden="true">@Allowance</span>
+    }
+    else
+    {
+        <span class="ms-chip ms-k-pending ms-k-pending-idle" aria-hidden="true">@Note</span>
+        <span class="ms-muted ms-k-allowance">@Allowance</span>
+    }
+</span>
+
+@code {
+    /// <summary>Whether the form differs from what the result on screen was read with.</summary>
+    [Parameter]
+    public bool Pending { get; set; }
+
+    /// <summary>The note's words.</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>The allowance line's words.</summary>
+    [Parameter]
+    public string? Allowance { get; set; }
+}

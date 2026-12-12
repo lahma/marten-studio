@@ -206,8 +206,8 @@ public class KafkaMatchRowsTests
         int[] afterCompare = [.. page.FindComponents<KafkaMatchRows>().Select(static x => x.RenderCount)];
 
         afterCompare[1].Should().BeGreaterThan(afterDetails[1]);
-        afterCompare[0].Should().Be(afterDetails[0]);
-        afterCompare[2].Should().Be(afterDetails[2]);
+        afterCompare[0].Should().BeGreaterThan(afterDetails[0], "an open record is always drawn: its detail holds what the row's key cannot, such as a value refused later");
+        afterCompare[2].Should().Be(afterDetails[2], "a closed row that shows what it showed is not drawn");
     }
 
     [Fact]
