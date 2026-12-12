@@ -39,34 +39,35 @@
 <PageTitle>Relationships</PageTitle>
 
 <div class="ms-page ms-rel-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Relationships</h1>
-    </div>
-
-    @if (!Settings.Text.ConfigurationDeclaresTables)
-    {
-        @* A studio over plain data sources declares no key of its own: what is drawn is what Postgres has. *@
-        <p class="ms-schema-note">
-            Every foreign key between the tables of this database that you may see, as @Settings.Text.EngineName has them. Counts
-            are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
-        </p>
-    }
-    else if (graph.Tables.Count > 0)
-    {
-        <p class="ms-schema-note">
-            Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
-            and as @Settings.Text.EngineName actually has them, and between them and the other tables of this database that you
-            may see. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
-        </p>
-    }
-    else
-    {
-        <p class="ms-schema-note">
-            Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
-            and as @Settings.Text.EngineName actually has them. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this
-            screen writes anything.
-        </p>
-    }
+    @* What the page draws, and how, is its About (D55); the picture is the main content. *@
+    <PageHeader Title="Relationships" AboutKey="database/relationships">
+        <About>
+            @if (!Settings.Text.ConfigurationDeclaresTables)
+            {
+                @* A studio over plain data sources declares no key of its own: what is drawn is what Postgres has. *@
+                <p class="ms-schema-note">
+                    Every foreign key between the tables of this database that you may see, as @Settings.Text.EngineName has them. Counts
+                    are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
+                </p>
+            }
+            else if (graph.Tables.Count > 0)
+            {
+                <p class="ms-schema-note">
+                    Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
+                    and as @Settings.Text.EngineName actually has them, and between them and the other tables of this database that you
+                    may see. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
+                </p>
+            }
+            else
+            {
+                <p class="ms-schema-note">
+                    Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
+                    and as @Settings.Text.EngineName actually has them. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this
+                    screen writes anything.
+                </p>
+            }
+        </About>
+    </PageHeader>
 
     @if (Drawing && graph.HasTableEdges)
     {
@@ -181,19 +182,21 @@
     }
     else
     {
-        @if (projection.OverCap)
-        {
-            <div class="ms-graph-toomany" role="status">
-                <p class="ms-graph-toomany-title">@projection.DrawnNodes objects are too many to draw — @(HasViews ? "pick a schema or a view" : "pick a schema").</p>
-                <p class="ms-graph-toomany-description">
-                    Every foreign key of this view is still in the table below.
-                </p>
-            </div>
-        }
-        else
-        {
-            <RelationshipGraph Model="@projection.Drawn" HrefFor="@CollectionHref" TableHrefFor="@TableHref" />
-        }
+        <div data-ms-main>
+            @if (projection.OverCap)
+            {
+                <div class="ms-graph-toomany" role="status">
+                    <p class="ms-graph-toomany-title">@projection.DrawnNodes objects are too many to draw — @(HasViews ? "pick a schema or a view" : "pick a schema").</p>
+                    <p class="ms-graph-toomany-description">
+                        Every foreign key of this view is still in the table below.
+                    </p>
+                </div>
+            }
+            else
+            {
+                <RelationshipGraph Model="@projection.Drawn" HrefFor="@CollectionHref" TableHrefFor="@TableHref" />
+            }
+        </div>
 
         @* What has no key at all, as chips right under the picture: drawn, a dozen unconnected boxes filled
            the diagram's first column. Only where tables take part in keys, and never in the Documents view,

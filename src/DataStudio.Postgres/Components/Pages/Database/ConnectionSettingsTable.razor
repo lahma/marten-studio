@@ -32,14 +32,16 @@
             <button type="button"
                     class="@("ms-button ms-conn-toggle" + (onlyDiffers ? " ms-conn-toggle-on" : string.Empty))"
                     aria-pressed="@(onlyDiffers ? "true" : "false")"
+                    aria-describedby="conn-toggle-note"
                     @onclick="ToggleOnlyDiffersAsync">
                 Only what differs from the default
             </button>
-            <span class="ms-muted ms-conn-toolbar-note" id="conn-toggle-note">
+            @* The note about the toggle is the toggle's hint; what the toggle narrows is said by each group's "n of m settings". *@
+            <InfoHint Label="About the settings shown" NoteId="conn-toggle-note">
                 @(onlyDiffers
                     ? "Showing what the connection string or the environment sets, the rows that say what the application connects with, and any setting with advice."
                     : "Showing every setting of Npgsql " + view.NpgsqlVersion + ".")
-            </span>
+            </InfoHint>
         </div>
 
         @foreach (string note in view.SettingsNotes)
@@ -97,8 +99,12 @@
                                         ConnectionSettingRow row = setting.Row;
 
                                         <tr id="@setting.Anchor" class="@("ms-conn-row" + (row.Origin == ConnectionSettingOrigin.Default ? string.Empty : " ms-conn-row-set"))" role="row" @key="row.Keyword">
-                                            <th scope="row" role="rowheader" class="ms-conn-keyword" title="@BuilderTitle(row)">
+                                            <th scope="row" role="rowheader" class="ms-conn-keyword" title="@BuilderTitle(row)" aria-describedby="@(HintNote(row) is null ? null : setting.Anchor + "-note")">
                                                 @row.Keyword
+                                                @if (HintNote(row) is { } explanation)
+                                                {
+                                                    <InfoHint Label="@("About " + row.Keyword)" NoteId="@(setting.Anchor + "-note")">@explanation</InfoHint>
+                                                }
                                                 @if (setting.AdviceCard is { } card)
                                                 {
                                                     <a class="ms-conn-advice"
@@ -109,8 +115,9 @@
                                             </th>
                                             <td class="ms-conn-value" role="cell" data-label="In effect">
                                                 <span class="ms-mono">@row.Value</span>
-                                                @if (row.Note is { Length: > 0 } note)
+                                                @if (row.EnvironmentIgnored && row.Note is { Length: > 0 } note)
                                                 {
+                                                    @* The row is judged (an environment variable the loaded Npgsql ignores): the judgement stays on the row. *@
                                                     <span class="ms-conn-row-note">@note</span>
                                                 }
 
@@ -158,6 +165,10 @@
         view.Settings.GroupBy(static x => x.Row.Category, StringComparer.Ordinal);
 
     private bool Shown(ConnectionSettingView setting) => !onlyDiffers || setting.Differs;
+
+    /// <summary>A row's explanation, drawn as the hint beside its name; a row the page judges keeps its sentence on the row instead.</summary>
+    private static string? HintNote(ConnectionSettingRow row) =>
+        !row.EnvironmentIgnored && row.Note is { Length: > 0 } note ? note : null;
 
     private static string BuilderTitle(ConnectionSettingRow row) =>
         row.BuilderProperty is { Length: > 0 } property

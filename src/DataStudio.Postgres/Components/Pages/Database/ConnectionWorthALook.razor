@@ -76,12 +76,16 @@
 
         @if (notes.Count > 0)
         {
-            <h3 class="ms-conn-subtitle" id="conn-notes-title">Good to know</h3>
-
-            @foreach (ConnectionCard card in notes)
-            {
-                @CardView(card)
-            }
+            @* Context that is not advice is detail on request: folded, and the browser remembers whether the visitor opened it. *@
+            <Collapsible Title="Good to know" RememberKey="postgres/connection/notes">
+                <Summary>@(notes.Count == 1 ? "1 note" : notes.Count + " notes")</Summary>
+                <ChildContent>
+                    @foreach (ConnectionCard card in notes)
+                    {
+                        @CardView(card)
+                    }
+                </ChildContent>
+            </Collapsible>
         }
     </section>
 }
@@ -90,6 +94,10 @@
     /// <summary>The page's view, as a <c>ConnectionPageView</c>. Typed <see cref="object" /> - see <c>ComponentModel</c>.</summary>
     [Parameter]
     public object? Model { get; set; }
+
+    /// <summary>The id of the card the address names, which starts open; <see langword="null" /> when it names none.</summary>
+    [Parameter]
+    public string? OpenId { get; set; }
 
     /// <summary>Whether the settings table shows every setting: then the notes that belong only there are drawn too.</summary>
     [Parameter]
@@ -103,78 +111,68 @@
     private RenderFragment CardView(ConnectionCard card) => __builder =>
     {
         string severity = card.Finding is { } finding ? finding.Severity.ToString().ToLowerInvariant() : "info";
-        string title = card.Id + "-title";
+        string label = card.Finding is { } found
+            ? HealthPresentation.Label(found.Severity)
+            : card.Kind == ConnectionCardKind.Note ? "Note" : "Hint";
 
-        <article class="@("ms-health-finding ms-conn-card ms-conn-card-" + card.Kind.ToString().ToLowerInvariant() + " ms-health-finding-" + severity)"
-                 id="@card.Id"
-                 aria-labelledby="@title"
-                 @key="card.Id">
-            <header class="ms-health-finding-header">
-                @if (card.Finding is { } found)
+        @* One row a card, closed: severity in a word, the code and the sentence. A visitor who arrived by a link to it finds it open. *@
+        <FindingRow @key="card.Id"
+                    Id="@card.Id"
+                    Severity="@severity"
+                    SeverityLabel="@label"
+                    Code="@card.Code"
+                    Summary="@card.Heading"
+                    Open="@(OpenId == card.Id)">
+            <div class="@("ms-conn-card ms-conn-card-" + card.Kind.ToString().ToLowerInvariant())">
+                <p class="ms-health-why">@card.Text</p>
+
+                @if (card.Finding is { Evidence.Count: > 0 } withEvidence)
                 {
-                    <span class="@HealthPresentation.ChipClass(found.Severity)">@HealthPresentation.Label(found.Severity)</span>
+                    <dl class="ms-health-evidence">
+                        @foreach (HealthEvidence item in withEvidence.Evidence.Take(5))
+                        {
+                            <div class="ms-health-evidence-row">
+                                <dt>@item.Label</dt>
+                                <dd class="ms-mono">@item.Value</dd>
+                            </div>
+                        }
+                    </dl>
                 }
-                else
+
+                @if (card.Keywords.Count > 0)
                 {
-                    <span class="ms-health-severity ms-health-severity-info ms-conn-kind">@(card.Kind == ConnectionCardKind.Note ? "Note" : "Hint")</span>
+                    <p class="ms-conn-about">
+                        About:
+                        @for (int i = 0; i < card.Keywords.Count; i++)
+                        {
+                            string keyword = card.Keywords[i];
+                            <a class="ms-conn-about-link" href="@RowLink(keyword)" @key="(i, keyword)">@keyword</a>@(i < card.Keywords.Count - 1 ? "," : string.Empty)
+                        }
+                    </p>
                 }
 
-                @if (card.Code is { Length: > 0 } label)
+                @foreach ((int index, ConnectionFix fix) in card.Fixes.Index())
                 {
-                    <code class="ms-health-code">@label</code>
-                }
-
-                <h3 class="ms-health-finding-title" id="@title">@card.Heading</h3>
-            </header>
-
-            <p class="ms-health-why">@card.Text</p>
-
-            @if (card.Finding is { Evidence.Count: > 0 } withEvidence)
-            {
-                <dl class="ms-health-evidence">
-                    @foreach (HealthEvidence item in withEvidence.Evidence.Take(5))
-                    {
-                        <div class="ms-health-evidence-row">
-                            <dt>@item.Label</dt>
-                            <dd class="ms-mono">@item.Value</dd>
+                    <div class="ms-health-remedy ms-conn-fix" @key="(index, fix.Label)">
+                        <div class="ms-health-remedy-header">
+                            <span class="ms-health-remedy-title">@fix.Label</span>
+                            <CopyButton Value="@fix.Code" Label="@("Copy " + fix.Label + " (" + (card.Code ?? card.Heading) + ")")" />
                         </div>
-                    }
-                </dl>
-            }
-
-            @if (card.Keywords.Count > 0)
-            {
-                <p class="ms-conn-about">
-                    About:
-                    @for (int i = 0; i < card.Keywords.Count; i++)
-                    {
-                        string keyword = card.Keywords[i];
-                        <a class="ms-conn-about-link" href="@RowLink(keyword)" @key="(i, keyword)">@keyword</a>@(i < card.Keywords.Count - 1 ? "," : string.Empty)
-                    }
-                </p>
-            }
-
-            @foreach ((int index, ConnectionFix fix) in card.Fixes.Index())
-            {
-                <div class="ms-health-remedy ms-conn-fix" @key="(index, fix.Label)">
-                    <div class="ms-health-remedy-header">
-                        <span class="ms-health-remedy-title">@fix.Label</span>
-                        <CopyButton Value="@fix.Code" Label="@("Copy " + fix.Label + " (" + (card.Code ?? card.Heading) + ")")" />
+                        @if (fix.Note is { Length: > 0 } fixNote)
+                        {
+                            <p class="ms-conn-fix-note">@fixNote</p>
+                        }
+                        <pre class="ms-code ms-health-remedy-code"><code>@fix.Code</code></pre>
                     </div>
-                    @if (fix.Note is { Length: > 0 } fixNote)
-                    {
-                        <p class="ms-conn-fix-note">@fixNote</p>
-                    }
-                    <pre class="ms-code ms-health-remedy-code"><code>@fix.Code</code></pre>
-                </div>
-            }
+                }
 
-            @if (card.Finding is { } linked)
-            {
-                <p class="ms-health-link">
-                    <a href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, linked)">Why, how sure, and what was read</a>
-                </p>
-            }
-        </article>
+                @if (card.Finding is { } linked)
+                {
+                    <p class="ms-health-link">
+                        <a href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, linked)">Why, how sure, and what was read</a>
+                    </p>
+                }
+            </div>
+        </FindingRow>
     };
 }
