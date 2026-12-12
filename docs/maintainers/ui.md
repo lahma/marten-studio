@@ -168,14 +168,14 @@ measures settle: the first region takes the window, a later one its 16rem floor,
 region that takes no room (hidden, or inside a closed disclosure) is not measured until it does. The stylesheet's `UX3-KIT` section caps the region at the window
 less both distances (never under 16rem), makes it `position: relative` (a visually hidden live text inside it would
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
-flows. `FactLine` (with its `Fact`s) is one line of numbers that link nowhere, a middle dot between facts that
-the stylesheet draws and no reader reads, wrapping between facts and never inside one; a `Fact` with an `Href` is one link, and
+flows. `FactLine` (with its `Fact`s) is one line of numbers that link nowhere, a middle dot before each fact that
+the stylesheet draws and no reader reads, clipped at the start of a row so a wrapped row never starts with it, wrapping between facts and never inside one; a `Fact` with an `Href` is one link with its label underlined, and
 `LabelFirst` puts its label before its value. `StatLinks` (with its `StatLink`s) are tiles that are links, for numbers that
-matter and have a list to go to; only the tone (`""`, `"warning"` or `"danger"`) colours a tile, an accent on its left edge
-and its value. `FindingRow` is a finding or a setting as one native `<details>` row that opens in place: its summary line says
+matter and have a list to go to; only the tone (`""`, `"warning"` or `"danger"`) colours a tile, and only an accent on its left edge: the
+value keeps the text colour (a warning yellow does not reach 3:1 as text), and a hover changes the border, never the background. `FindingRow` is a finding or a setting as one native `<details>` row that opens in place: its summary line says
 the severity in a dot and a word (`critical`, `warning`, `info` or `ok`: colour is never alone), a code, a subject and the
-finding in one line that wraps and is never cut, with room for chips or counts at its end; `Open` is its initial state only and
-the visitor's toggle is the browser's. `Collapsible` is an optional panel that folds where it stands: a `<details>` with a
+finding in one line that wraps and is never cut, with room for chips or counts at its end; `Open` is read once, when the row is first drawn, and
+the visitor's toggle is the browser's; its marker is drawn by the stylesheet, as the connection page's disclosure draws it. `Collapsible` is an optional panel that folds where it stands: a `<details>` with a
 required `RememberKey`, which `martenStudio.remember` restores and stores per browser as it does a page's About. A tone and a
 severity are strings checked against their fixed set, so none of the four adds a public type to the shell's API baseline. These four
 were built in one packet (`UX3-PARTS`, section `UX3-PARTS` of the stylesheet) so that the page packets of phases 2 and 3

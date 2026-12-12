@@ -1,6 +1,7 @@
 @*
     One fact of a `FactLine`: a value and its label, value first unless `LabelFirst`. With an `Href` the value and the label are
-    inside one link.
+    inside one link, and the label is underlined
+    at rest, since a link that looks like text is not found. A space stands between the two, so copied text reads "29 streams".
 *@
 
 <li class="ms-fact" title="@Title">
@@ -40,12 +41,14 @@
         if (LabelFirst)
         {
             builder.AddContent(0, LabelContent);
-            builder.AddContent(1, ValueContent);
+            builder.AddContent(1, " ");
+            builder.AddContent(2, ValueContent);
         }
         else
         {
-            builder.AddContent(2, ValueContent);
-            builder.AddContent(3, LabelContent);
+            builder.AddContent(3, ValueContent);
+            builder.AddContent(4, " ");
+            builder.AddContent(5, LabelContent);
         }
     };
 

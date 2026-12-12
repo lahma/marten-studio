@@ -1,17 +1,17 @@
 @*
-    One tile of `StatLinks`: a number and its label, the whole tile a link. Only the tone colours it (an accent on its left edge and
-    the value), and what the tone means is in the label as well, so colour is never alone.
+    One tile of `StatLinks`: a number and its label, the whole tile a link. Only the tone colours it: an accent on its left edge. The value
+    keeps the text colour in every tone (a warning yellow is not legible as text), and the label says what the tone means.
 *@
 
-<a class="ms-stat-link@(toneClass)" href="@Href">
-    <span class="ms-stat-link-value">@Value</span>
-    <span class="ms-stat-link-label">@Label</span>
+<a class="ms-stat-tile@(toneClass)" href="@Href">
+    <span class="ms-stat-tile-value">@Value</span>
+    <span class="ms-stat-tile-label">@Label</span>
 </a>
 
 @code {
     private static readonly string[] Tones = ["", "warning", "danger"];
 
-    private string toneClass => Tone.Length == 0 ? string.Empty : " ms-stat-link-" + Tone;
+    private string toneClass => Tone.Length == 0 ? string.Empty : " ms-stat-tile-" + Tone;
 
     /// <summary>Where the tile leads.</summary>
     [Parameter, EditorRequired]

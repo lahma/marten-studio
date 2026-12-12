@@ -2,10 +2,10 @@
     An optional panel that remembers whether it is open (D55: an optional panel folds where it stands and the browser remembers it).
     It is a native <details> with a `data-ms-remember` key, and the browser script (`martenStudio.remember`, studio.js) restores and
     stores it per browser: this component renders the server's default and never changes the attribute again, so a re-render leaves what
-    the visitor did alone.
+    the visitor did alone. The key is the element's `@key`, so a page that changes it in place gets the new key's stored state.
 *@
 
-<details class="ms-collapsible" data-ms-remember="@RememberKey">
+<details class="ms-collapsible" @key="RememberKey" data-ms-remember="@RememberKey">
     <summary>
         <span class="ms-collapsible-title">@Title</span>
         @if (Summary is not null)

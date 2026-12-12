@@ -44,26 +44,53 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void Facts_are_separated_by_a_dot_nobody_reads_and_wrap_between_but_never_inside()
+    public void Facts_are_separated_by_a_dot_nobody_reads_that_a_wrapped_row_clips_and_wrap_between_but_never_inside()
     {
         string section = Ux3PartsSection();
 
-        Declaration(".ms-fact + .ms-fact::before", "content", section).Should().Be("\"·\" / \"\"", "the alternative text is empty, so it is not read aloud");
+        Declaration(".ms-fact::before", "content", section).Should().Be("\"·\" / \"\"", "the alternative text is empty, so it is not read aloud");
+        Declaration(".ms-fact::before", "position", section).Should().Be("absolute");
+        Declaration(".ms-fact", "position", section).Should().Be("relative");
         Declaration(".ms-fact-line", "flex-flow", section).Should().Be("row wrap");
+        Declaration(".ms-fact-line", "gap", section).Should().Contain("var(--ms-space-md)", "the dot is centred in the column gap, which also keeps facts apart where the dot is not drawn");
+        Declaration(".ms-fact-line", "overflow", section).Should().Be("hidden", "the dot at the start of a row is outside the padding box and clipped");
+        Declaration(".ms-fact-line", "padding", section).Should().Be("4px");
+        Declaration(".ms-fact-line", "margin", section).Should().Be("-4px", "the padding leaves room for a focus ring and the margin takes it back");
         Declaration(".ms-fact", "white-space", section).Should().Be("nowrap");
+        Declaration(".ms-fact-link .ms-fact-label", "text-decoration", section).Should().Be("underline", "a linked fact is found as a link");
     }
 
     [Fact]
-    public void Only_the_tone_colours_a_stat_link_and_its_focus_is_visible()
+    public void Only_the_tone_colours_a_stat_tile_and_only_its_left_edge()
     {
         string section = Ux3PartsSection();
 
-        Declaration(".ms-stat-link-warning", "border-left-color", section).Should().Be("var(--ms-color-warning)");
-        Declaration(".ms-stat-link-warning .ms-stat-link-value", "color", section).Should().Be("var(--ms-color-warning)");
-        Declaration(".ms-stat-link-danger", "border-left-color", section).Should().Be("var(--ms-color-danger)");
-        Declaration(".ms-stat-link-danger .ms-stat-link-value", "color", section).Should().Be("var(--ms-color-danger)");
-        Declaration(".ms-stat-link:focus-visible", "outline", section).Should().StartWith("2px solid");
-        Declaration(".ms-stat-link", "text-decoration", section).Should().Be("none");
+        Declaration(".ms-stat-tile-warning", "border-left-color", section).Should().Be("var(--ms-color-warning)");
+        Declaration(".ms-stat-tile-danger", "border-left-color", section).Should().Be("var(--ms-color-danger)");
+        section.Should().NotContain(".ms-stat-tile-warning .", "the value keeps the text colour in every tone");
+        section.Should().NotContain(".ms-stat-tile-danger .");
+        Rule(".ms-stat-tile-value", section).Should().NotContain("color:", "the value is the text colour the tile gives it");
+
+        string hover = Rule(".ms-stat-tile:hover", section);
+        hover.Should().NotContain("background", "a hover never puts the label on a hover surface");
+        hover.Should().NotContain("border-left", "a hover leaves the tone's edge alone");
+        hover.Should().Contain("border-top-color").And.Contain("border-bottom-color");
+        Declaration(".ms-stat-tile:focus-visible", "outline", section).Should().StartWith("2px solid");
+        Declaration(".ms-stat-tile", "text-decoration", section).Should().Be("none");
+    }
+
+    /// <summary>The numbers of the report: a tile's value is the text colour and its label the secondary text colour, on the surface, in both themes, at rest and hovered (the same: a hover moves the border).</summary>
+    [Theory]
+    [InlineData("#0f172a", "#ffffff", 17.85)]
+    [InlineData("#475569", "#ffffff", 7.58)]
+    [InlineData("#f1f5f9", "#1e293b", 13.35)]
+    [InlineData("#94a3b8", "#1e293b", 5.71)]
+    public void A_stat_tiles_value_and_label_have_the_contrast_the_section_claims(string foreground, string background, double claimed)
+    {
+        double ratio = ContrastRatio(foreground, background);
+
+        Math.Round(ratio, 2).Should().Be(claimed);
+        ratio.Should().BeGreaterThanOrEqualTo(4.5);
     }
 
     [Fact]
@@ -78,5 +105,39 @@ public partial class StylesheetTests
         Declaration(".ms-finding-info", "border-left-color", section).Should().Be("var(--ms-color-info)");
         Declaration(".ms-finding-ok", "border-left-color", section).Should().Be("var(--ms-color-success)");
         Declaration(".ms-finding-row > summary:focus-visible", "outline", section).Should().StartWith("2px solid");
+    }
+
+    /// <summary>A flex summary has no native marker in Chromium or Firefox: the open and closed marker is drawn, with an empty alternative text.</summary>
+    [Fact]
+    public void A_finding_row_and_a_collapsible_draw_their_own_open_and_closed_marker()
+    {
+        string section = Ux3PartsSection();
+
+        foreach ((string root, string summary) in new[] { (".ms-finding-row", ".ms-finding-row > summary"), (".ms-collapsible", ".ms-collapsible > summary") })
+        {
+            Declaration(summary, "list-style", section).Should().Be("none");
+            Declaration(summary + "::-webkit-details-marker", "display", section).Should().Be("none");
+            Declaration(summary + "::before", "content", section).Should().Be("\"▸\" / \"\"");
+            Declaration(root + "[open] > summary::before", "content", section).Should().Be("\"▾\" / \"\"");
+        }
+    }
+
+    /// <summary>The check that would have caught the first draft, whose <c>.ms-stat-link</c> was the overview tiles' own link and gave each of them a second frame.</summary>
+    [Fact]
+    public void No_class_the_parts_section_declares_is_declared_anywhere_earlier_in_the_file()
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        string earlier = CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3PartsHeader, StringComparison.Ordinal)], string.Empty);
+
+        List<string> classes = [.. System.Text.RegularExpressions.Regex.Matches(Ux3PartsSection(), @"\.(?<name>ms-[A-Za-z0-9_-]+)", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(static m => m.Groups["name"].Value)
+            .Distinct()];
+        classes.Should().NotBeEmpty();
+
+        foreach (string name in classes)
+        {
+            System.Text.RegularExpressions.Regex.IsMatch(earlier, @"\." + System.Text.RegularExpressions.Regex.Escape(name) + @"(?![A-Za-z0-9_-])", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+                .Should().BeFalse($"'.{name}' is declared before this section; the section would change it everywhere it is used");
+        }
     }
 }
