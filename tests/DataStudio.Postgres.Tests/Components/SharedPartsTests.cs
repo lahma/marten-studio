@@ -4,7 +4,14 @@ using Bunit;
 
 using DataStudio.Components.Shared;
 
+using System.Runtime.ExceptionServices;
+
 using Microsoft.AspNetCore.Components;
+#pragma warning disable BL0006
+using Microsoft.AspNetCore.Components.RenderTree;
+#pragma warning restore BL0006
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -430,22 +437,16 @@ public class SharedPartsTests
     }
 
     [Fact]
-    public void A_collapsible_whose_key_changes_in_place_is_a_new_element_so_the_new_keys_stored_state_applies()
+    public async Task A_collapsibles_details_element_is_keyed_by_its_remember_key_so_a_new_key_is_a_new_element()
     {
-        using BunitContext context = new();
+        // The key leaves no trace in the HTML bUnit parses, so the render tree is read: the frame of the details element holds the key.
+        await using FrameRenderer renderer = new();
 
-        IRenderedComponent<Collapsible> panel = context.Render<Collapsible>(parameters => parameters
-            .Add(x => x.RememberKey, "projections.daemon.a")
-            .Add(x => x.Title, "Daemon"));
-        IElement before = panel.Find("details");
+        object? first = await renderer.KeyOfDetailsAsync("projections.daemon.a");
+        object? second = await renderer.KeyOfDetailsAsync("projections.daemon.b");
 
-        panel.Render(parameters => parameters
-            .Add(x => x.RememberKey, "projections.daemon.b")
-            .Add(x => x.Title, "Daemon"));
-
-        IElement after = panel.Find("details");
-        after.GetAttribute("data-ms-remember").Should().Be("projections.daemon.b");
-        after.Should().NotBeSameAs(before, "@key replaces the element, and the script's observer restores the new key's state on it");
+        first.Should().Be("projections.daemon.a", "the element's key is the key the browser remembers it under");
+        second.Should().Be("projections.daemon.b");
     }
 
     [Theory]
@@ -462,4 +463,48 @@ public class SharedPartsTests
 
         render.Should().Throw<InvalidOperationException>().WithMessage("*RememberKey*");
     }
+
+    // BL0006 warns against the render tree types outside the framework; reading a frame's key is exactly what this test is for.
+#pragma warning disable BL0006
+    /// <summary>A bare renderer, to read the render tree frames of one component: the frames are the only place an element's <c>@key</c> is visible.</summary>
+    private sealed class FrameRenderer : Renderer
+    {
+        public FrameRenderer()
+            : base(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance)
+        {
+        }
+
+        public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
+
+        protected override void HandleException(Exception exception) => ExceptionDispatchInfo.Capture(exception).Throw();
+
+        protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
+
+        /// <summary>Renders a <see cref="Collapsible" /> with the key and returns the key of its first <c>details</c> element.</summary>
+        public Task<object?> KeyOfDetailsAsync(string rememberKey) =>
+            Dispatcher.InvokeAsync<object?>(async () =>
+            {
+                int id = AssignRootComponentId(new Collapsible());
+                await RenderRootComponentAsync(
+                    id,
+                    ParameterView.FromDictionary(new Dictionary<string, object?>
+                    {
+                        [nameof(Collapsible.RememberKey)] = rememberKey,
+                        [nameof(Collapsible.Title)] = "Daemon",
+                    }));
+
+                ArrayRange<RenderTreeFrame> frames = GetCurrentRenderTreeFrames(id);
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    RenderTreeFrame frame = frames.Array[i];
+                    if (frame.FrameType == RenderTreeFrameType.Element && frame.ElementName == "details")
+                    {
+                        return frame.ElementKey;
+                    }
+                }
+
+                throw new InvalidOperationException("The Collapsible drew no details element.");
+            });
+    }
+#pragma warning restore BL0006
 }
