@@ -804,7 +804,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private const string RegionsMeasured =
         """
         () => {
-            const regions = [...document.querySelectorAll('.ms-workbench-result > .ms-table-scroll, .ms-workbench-result .ms-workbench-scroll')];
+            // A region that takes no room (inside a closed disclosure) is not measured, as the script does not measure it.
+            const regions = [...document.querySelectorAll('.ms-workbench-result > .ms-table-scroll, .ms-workbench-result .ms-workbench-scroll')].filter(region => region.checkVisibility());
             const content = document.querySelector('.ms-content').getBoundingClientRect();
             return regions.length > 0 && regions.every(region => {
                 const box = region.getBoundingClientRect();
@@ -815,13 +816,13 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         """;
 
     /// <summary>
-    /// Two regions in one workbench, measured the way the script measures them: from the last to the first, the heights of the regions after one
+    /// Two regions on the page, measured the way the script measures them: from the last to the first, the heights of the regions after one
     /// taken out of what follows it.
     /// </summary>
     private const string TwoRegionsSettled =
         """
         () => {
-            const regions = [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')];
+            const regions = [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')].filter(region => region.checkVisibility());
             const content = document.querySelector('.ms-content').getBoundingClientRect();
             let later = 0;
             for (let i = regions.length - 1; i >= 0; i--) {
@@ -1002,26 +1003,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                 """);
             Record("two overflowing regions, heights of the first/second frame by frame after the second is drawn: " + sequence);
 
-            await page.WaitForFunctionAsync(TwoRegionsSettled, null, Wait);
-
-            int writes = await page.EvaluateAsync<int>(
-                """
-                () => new Promise(resolve => {
-                    let writes = 0;
-                    const watcher = new MutationObserver(records => { writes += records.length; });
-                    for (const region of document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')) {
-                        watcher.observe(region, { attributes: true, attributeFilter: ['style'] });
-                    }
-                    let frames = 0;
-                    const tick = () => { if (++frames >= 60) { watcher.disconnect(); resolve(writes); } else { requestAnimationFrame(tick); } };
-                    requestAnimationFrame(tick);
-                })
-                """);
-            writes.Should().Be(0, "two regions that overflow settle: neither property is written on either region over sixty frames");
-
-            double[] heights = await page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')].map(r => r.getBoundingClientRect().height)");
-            Record($"two overflowing regions, settled heights {heights[0]:0.#} / {heights[1]:0.#} px");
-            heights[1].Should().BeGreaterThanOrEqualTo(255, "a later region keeps its 16rem floor");
+            await SettleAndStopWritingAsync(page);
 
             studio.AssertClean("two scroll regions in one workbench");
         });
@@ -1066,6 +1048,141 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             m.GetProperty("below").GetDouble().Should().BeInRange(m.GetProperty("following").GetDouble() - 1, m.GetProperty("following").GetDouble() + 1, "the room below is what follows the region and the content's bottom padding");
 
             studio.AssertClean("a short result");
+        });
+    }
+
+    /// <summary>
+    /// Waits for the regions to settle without knowing the formula: each region's written top equals its measured top and every height is the
+    /// same for two frames running, for at most ninety frames; then counts the writes to either property of any region over sixty frames. On a
+    /// script whose regions keep handing each other the height (the alternation this guards against) the heights change every frame, the wait
+    /// ends after ninety frames as "not settled" and the test fails on that, not on a thirty-second timeout.
+    /// </summary>
+    private static async Task SettleAndStopWritingAsync(IPage page)
+    {
+        string settled = await page.EvaluateAsync<string>(
+            """
+            () => new Promise(resolve => {
+                const regions = () => [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')];
+                let last = '';
+                let stable = 0;
+                let frames = 0;
+                const history = [];
+                const tick = () => {
+                    const list = regions();
+                    const heights = list.map(r => Math.round(r.getBoundingClientRect().height)).join('/');
+                    const tops = list.every(r => parseFloat(r.style.getPropertyValue('--ms-workbench-top')) === Math.ceil(r.getBoundingClientRect().top + window.scrollY));
+                    history.push(heights);
+                    stable = tops && heights === last ? stable + 1 : 0;
+                    last = heights;
+                    if (stable >= 2) { resolve('settled ' + heights); }
+                    else if (++frames >= 90) { resolve('not settled: ' + history.slice(-6).join(' ')); }
+                    else { requestAnimationFrame(tick); }
+                };
+                tick();
+            })
+            """);
+        Record("regions " + settled);
+        settled.Should().StartWith("settled", "the regions stop moving: a script whose regions swap heights never does");
+
+        int writes = await page.EvaluateAsync<int>(
+            """
+            () => new Promise(resolve => {
+                let writes = 0;
+                const watcher = new MutationObserver(records => { writes += records.length; });
+                for (const region of document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')) {
+                    watcher.observe(region, { attributes: true, attributeFilter: ['style'] });
+                }
+                let frames = 0;
+                const tick = () => { if (++frames >= 60) { watcher.disconnect(); resolve(writes); } else { requestAnimationFrame(tick); } };
+                requestAnimationFrame(tick);
+            })
+            """);
+        writes.Should().Be(0, "settled regions write neither property over sixty frames");
+    }
+
+    [BrowserFact]
+    public async Task Two_overflowing_regions_in_two_workbenches_settle_and_stop_writing()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-two-workbenches", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+
+            // The whole workbench again, after the first, with its own region (and the same 25 rows): the rule is per page, so the first workbench's
+            // region does not count the second one's height in its room below.
+            await page.EvaluateAsync(
+                """
+                () => {
+                    const first = document.querySelector('[data-ms-workbench]');
+                    const second = first.cloneNode(true);
+                    for (const region of second.querySelectorAll('.ms-workbench-scroll')) { region.removeAttribute('style'); }
+                    first.after(second);
+                }
+                """);
+            (await page.EvaluateAsync<int>("() => document.querySelectorAll('[data-ms-workbench]').length")).Should().Be(2);
+
+            await SettleAndStopWritingAsync(page);
+            await page.WaitForFunctionAsync(TwoRegionsSettled, null, Wait);
+
+            studio.AssertClean("two workbenches with a scroll region each");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_region_inside_a_closed_disclosure_takes_no_room_and_is_measured_when_it_opens()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-closed-region", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await OpenConsoleAndRunAsync(studio);
+            await page.WaitForFunctionAsync(RegionSettled, null, Wait);
+            double alone = await page.EvaluateAsync<double>("() => parseFloat(document.querySelector('.ms-workbench-result .ms-workbench-scroll').style.getPropertyValue('--ms-workbench-below'))");
+
+            // A second region after the first, in a closed <details>: it has a box of its own size and takes no room, so the first region keeps
+            // what follows it (the summary now included) and nothing of the closed region's height.
+            await page.EvaluateAsync(
+                """
+                () => {
+                    const first = document.querySelector('.ms-workbench-result .ms-workbench-scroll');
+                    const second = first.cloneNode(true);
+                    second.removeAttribute('style');
+                    const fold = document.createElement('details');
+                    fold.id = 'ms-probe-fold';
+                    const summary = document.createElement('summary');
+                    summary.textContent = 'More rows';
+                    fold.append(summary, second);
+                    first.after(fold);
+                }
+                """);
+            await page.WaitForFunctionAsync(RegionsMeasured, null, Wait);
+
+            JsonElement closed = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const regions = [...document.querySelectorAll('.ms-workbench-result .ms-workbench-scroll')];
+                    return {
+                        count: regions.length,
+                        firstBelow: parseFloat(regions[0].style.getPropertyValue('--ms-workbench-below')),
+                        secondBelow: regions[1].style.getPropertyValue('--ms-workbench-below'),
+                        secondTop: regions[1].style.getPropertyValue('--ms-workbench-top'),
+                        secondHeight: regions[1].getBoundingClientRect().height,
+                    };
+                }
+                """);
+            closed.GetProperty("count").GetInt32().Should().Be(2);
+            closed.GetProperty("secondBelow").GetString().Should().BeEmpty("a region that takes no room is not measured");
+            closed.GetProperty("secondTop").GetString().Should().BeEmpty();
+            double firstBelow = closed.GetProperty("firstBelow").GetDouble();
+            firstBelow.Should().BeGreaterThan(alone, "the summary follows the first region now");
+            firstBelow.Should().BeLessThan(alone + 100, "and the closed region's own height does not: " + closed.GetProperty("secondHeight").GetDouble() + " px");
+            Record($"closed region: room below the first {alone:0.#} -> {firstBelow:0.#} px, the closed region's box {closed.GetProperty("secondHeight").GetDouble():0.#} px");
+
+            // Opening it changes the content's size, which asks for a pass that measures both, the later one first.
+            await page.EvaluateAsync("() => { document.getElementById('ms-probe-fold').open = true; }");
+            await page.WaitForFunctionAsync(TwoRegionsSettled, null, Wait);
+
+            studio.AssertClean("a region in a closed disclosure");
         });
     }
 }

@@ -1866,10 +1866,12 @@
     // The stylesheet's cap is the window less both, so the document does not scroll as well as the region. With one region in a
     // workbench neither measure depends on the region's own height (the top is what is above it, the distance below is what is after
     // it, and `.ms-content` is as tall as its content), so a cap that moves the region cannot move what it was computed from. With
-    // two or more, the distance below one contains the heights of the regions after it, so a pass walks a workbench's regions from the
-    // last to the first and takes the later regions' heights out of the distance: a region's measures then depend on the regions
-    // before it and never on the ones after it, and the passes settle. The first region takes the window, a later one its floor, and the
-    // document may scroll; that is the accepted outcome. Nothing here talks to .NET.
+    // two or more, the distance below one contains the heights of the regions after it, so a pass walks the regions of the whole page,
+    // whatever workbench each is in, from the last to the first, and takes the heights of the regions after one out of its distance:
+    // a region's measures then depend on the regions before it and never on the ones after it, and the passes settle. The rule is per
+    // page and not per workbench. A region that takes no room (inside a closed disclosure, or hidden) is neither measured nor counted.
+    // The first region takes the window, a later one its floor, and the document may scroll; that is the accepted outcome. Nothing here
+    // talks to .NET.
     // The passes: one a frame at most, and a property is written only when its value changed, so a write that moves the layout cannot
     // start a pass that writes again. A pass is asked for by what the browser reports (a box that resized: the zone, the editor, the
     // bar, the content, the region itself, which resizes when its cap moves under it) and by the DOM (a node drawn or taken away
@@ -1899,11 +1901,17 @@
             }
         }
 
+        // Whether a region takes room on the page: a region inside a closed <details> still has a box of its own size, and takes none.
+        function takesRoom(region) {
+            return typeof region.checkVisibility === "function" ? region.checkVisibility() : region.getClientRects().length > 0;
+        }
+
         function measure() {
             const content = document.querySelector(".ms-content");
             const contentBottom = content ? content.getBoundingClientRect().bottom : null;
 
             const present = new Set();
+            const everyRegion = [];
             for (const bench of document.querySelectorAll("[data-ms-workbench]")) {
                 const result = bench.querySelector(":scope > .ms-workbench-result");
                 if (!result) {
@@ -1923,26 +1931,28 @@
                     // (the region taking back what a block above gave up) still asks for a pass.
                     present.add(region);
                     observe(region);
+                    everyRegion.push(region);
+                }
+            }
+
+            // From the last region of the page to the first, so that what a region is measured against never contains a height that depends
+            // on it: the distance below a region has the heights of the regions after it, in any workbench, taken out. A region that takes
+            // no room (a closed disclosure, a hidden panel) has no position to measure and no height to give; its next pass is the page
+            // changing size when it opens.
+            let later = 0;
+            for (let index = everyRegion.length - 1; index >= 0; index--) {
+                const region = everyRegion[index];
+                if (!takesRoom(region)) {
+                    continue;
                 }
 
-                // From the last region to the first, so that what a region is measured against never contains a height that depends on it:
-                // the distance below a region has the heights of the drawn regions after it taken out. A region that is not drawn (a hidden
-                // panel) has no position to measure; its next pass is its size changing.
-                let later = 0;
-                for (let index = regions.length - 1; index >= 0; index--) {
-                    const region = regions[index];
-                    if (region.getClientRects().length === 0) {
-                        continue;
-                    }
-
-                    const box = region.getBoundingClientRect();
-                    write(region, topProperty, Math.ceil(box.top + window.scrollY));
-                    if (contentBottom !== null) {
-                        write(region, belowProperty, Math.max(0, Math.ceil(contentBottom - box.bottom - later)));
-                    }
-
-                    later += box.height;
+                const box = region.getBoundingClientRect();
+                write(region, topProperty, Math.ceil(box.top + window.scrollY));
+                if (contentBottom !== null) {
+                    write(region, belowProperty, Math.max(0, Math.ceil(contentBottom - box.bottom - later)));
                 }
+
+                later += box.height;
             }
 
             // A banner above the content moves the result without resizing anything else observed, so .ms-main is watched as well; the
