@@ -414,8 +414,16 @@ public class KafkaSearchWorkbenchTests
         }
         finally
         {
-            await StopAsync(page);
-            hold.Set();
+            try
+            {
+                await StopAsync(page);
+            }
+            finally
+            {
+                // The scan thread is held where it is: it is released even when pressing Stop throws, so that the run, the rig and the test end.
+                hold.Set();
+            }
+
             await click.Bounded();
         }
     }
@@ -518,8 +526,16 @@ public class KafkaSearchWorkbenchTests
         }
         finally
         {
-            await StopAsync(page);
-            hold.Set();
+            try
+            {
+                await StopAsync(page);
+            }
+            finally
+            {
+                // The scan thread is held where it is: it is released even when pressing Stop throws, so that the run, the rig and the test end.
+                hold.Set();
+            }
+
             await click.Bounded();
         }
     }

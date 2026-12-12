@@ -70,8 +70,13 @@ public partial class KafkaRunStatusSourceTests
         zone.Should().BeGreaterThanOrEqualTo(0);
         string bar = source[(zone + "<Status>".Length)..].TrimStart();
 
-        bar.Should().StartWith("<div class=\"@(StatusQuiet ? \"ms-k-tail-bar\" : \"ms-k-tail-bar ms-k-tail-bar-stopped\")\">", "the bar's one row");
+        bar.Should().StartWith("<div class=\"ms-k-tail-bar\">", "the bar's one row");
         string inner = bar[Tag(bar, 0).Length..].TrimStart();
+        string row = inner[..inner.IndexOf("</div>", StringComparison.Ordinal)];
+        string after = inner[(row.Length + "</div>".Length)..].TrimStart();
+
+        row.Should().NotContain("ms-k-allowance", "the allowance is not in the one-line row");
+        after.Should().StartWith("<span class=\"ms-muted ms-k-allowance\">", "it stands beside the row, in the zone that wraps");
 
         inner.Should().StartWith("<span class=\"@(StatusQuiet ?", "which holds the status element first");
         Tag(inner, 0).Should().Contain("id=\"ms-run-status\" role=\"status\"").And.NotContain("@key", "a key would let Blazor replace the element");
