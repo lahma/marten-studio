@@ -285,7 +285,7 @@ public sealed class SampleWalkPagesTests : IDisposable
         await using SqliteComponentContext context = await ContextAsync();
 
         IRenderedComponent<SqliteOverview> overview = context.Render<SqliteOverview>();
-        overview.WaitForAssertion(() => overview.FindAll(".ms-stat-grid").Should().NotBeEmpty(), Wait);
+        overview.WaitForAssertion(() => overview.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
 
         overview.Markup.Should().Contain("The tables count leaves out 2 tables SQLite keeps for itself (names that start with sqlite_), which the browser lists.");
 

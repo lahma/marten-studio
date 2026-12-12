@@ -43,7 +43,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
 
             ILocator server = page.Locator(".ms-pg-overview-server");
             await server.WaitForAsync();
-            await page.Locator(".ms-overview-tiles .ms-stat-card-value").First.WaitForAsync();
+            await page.Locator(".ms-fact-line .ms-fact-value").First.WaitForAsync();
 
             page.Url.Should().Contain("store=default", "the admin database is the application's unkeyed data source, listed first");
 

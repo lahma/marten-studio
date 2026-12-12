@@ -322,7 +322,7 @@ public class NavigationScenarioTests(BrowserSuiteFixture fixture)
             await page.SetViewportSizeAsync(StudioPage.ViewportWidth, 400);
             await studio.GoAsync(fixture.Root.StudioUrl("marten"));
             await page.Locator("h1.ms-page-title", new PageLocatorOptions { HasTextString = "Overview" }).WaitForAsync();
-            await page.Locator(".ms-overview-tiles .ms-stat-card").Nth(6).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-stat-tile", new PageLocatorOptions { HasTextString = "Health" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             string overviewTitle = await page.TitleAsync();
 
@@ -353,7 +353,7 @@ public class NavigationScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator("h1.ms-page-title", new PageLocatorOptions { HasTextString = "Streams" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await GoBackAsync(page);
             await page.Locator("h1.ms-page-title", new PageLocatorOptions { HasTextString = "Overview" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await page.Locator(".ms-overview-tiles .ms-stat-card").Nth(6).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-stat-tile", new PageLocatorOptions { HasTextString = "Health" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             studio.AssertNoPageFetch("moving by the rail, Back and Forward");
             studio.AssertClean("moving by the rail, Back and Forward");

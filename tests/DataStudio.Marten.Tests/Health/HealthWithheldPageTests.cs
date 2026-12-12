@@ -128,8 +128,8 @@ public class HealthWithheldPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("3 findings not shown"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-info").And.NotContain("ms-stat-card-success");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("3 findings not shown"));
+        page.StatLinkTone("Health").Should().BeEmpty("withheld findings are not described by a tone");
 
         string region = page.Find(".ms-overview-health").TextContent;
         region.Should().Contain("3 findings not shown to you: " + Reason).And.Contain("See what was checked")
@@ -145,8 +145,8 @@ public class HealthWithheldPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("1 warning"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-warning");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("1 warning"));
+        page.StatLinkTone("Health").Should().Be("warning");
         page.Find(".ms-overview-health-withheld").TextContent.Trim().Should().Be("3 findings not shown to you: " + Reason + ".");
     }
 
@@ -158,8 +158,8 @@ public class HealthWithheldPageTests
 
         var page = context.Render<Overview>();
 
-        page.WaitForAssertion(() => page.StatCardValue("Health").Should().Be("nothing to report"));
-        page.StatCardClasses("Health").Should().Contain("ms-stat-card-success");
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("nothing to report"));
+        page.StatLinkTone("Health").Should().BeEmpty("a tile that is fine has no tone");
         page.FindAll(".ms-overview-health-withheld").Should().BeEmpty();
         page.Find(".ms-overview-health").TextContent.Should().Contain("Nothing to report.");
     }

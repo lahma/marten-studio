@@ -1,0 +1,74 @@
+using Bunit;
+
+using DataStudio.Database.Components.Pages;
+
+namespace DataStudio.Postgres.Tests.Components;
+
+/// <summary>
+/// D55 (UX3-OVERVIEWS): the Postgres overview is a monitor. What needs attention comes first, as links; then one line of facts; then the largest tables,
+/// its main content. Its one standing note, what the row and size numbers are, is a hint beside that table.
+/// </summary>
+public class PostgresOverviewAnatomyTests
+{
+    [Fact]
+    public async Task The_header_is_the_shared_page_header_with_Refresh_and_no_about()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.Find(".ms-page-head h1").TextContent.Trim().Should().Be("Overview");
+        page.Find(".ms-page-head-actions .ms-overview-refresh").TextContent.Trim().Should().Be("Refresh");
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("the page has no standing explanation of its own");
+    }
+
+    [Fact]
+    public async Task What_needs_attention_comes_first_then_the_facts_then_the_largest_tables_as_the_main_content()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        string markup = page.Markup;
+        int attention = markup.IndexOf("ms-stat-tiles", StringComparison.Ordinal);
+        int facts = markup.IndexOf("ms-fact-line", StringComparison.Ordinal);
+        int main = markup.IndexOf("data-ms-main", StringComparison.Ordinal);
+
+        attention.Should().BePositive();
+        facts.Should().BeGreaterThan(attention);
+        main.Should().BeGreaterThan(facts);
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-pg-overview-tables");
+        page.FindAll(".ms-stat-card, .ms-stat-grid, .ms-stat-link").Should().BeEmpty("a number is a tile only when it links to what it counts");
+    }
+
+    [Fact]
+    public async Task The_numbers_that_have_a_list_are_links_and_the_others_are_not()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.FindAll(".ms-stat-tile").Select(static x => x.GetAttribute("href") ?? string.Empty).Should().HaveCount(2)
+            .And.Contain(static x => x.Contains("sessions", StringComparison.Ordinal))
+            .And.Contain(static x => x.Contains("health", StringComparison.Ordinal));
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "databases").QuerySelector("a").Should().BeNull();
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "tables").QuerySelector("a").Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task What_the_numbers_are_is_a_hint_beside_the_table_word_for_word()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.Find(".ms-pg-overview-tables .ms-ovw-region-head .ms-hint").Should().NotBeNull();
+        page.Find("#ms-pg-overview-estimate-note .ms-pg-overview-estimate").TextContent.Should()
+            .Contain("Postgres' own estimates (reltuples, relpages)").And.Contain("reading them takes no lock and scans nothing.");
+        page.FindAll("p.ms-pg-overview-estimate").Should().BeEmpty("the note is no standing paragraph");
+    }
+}

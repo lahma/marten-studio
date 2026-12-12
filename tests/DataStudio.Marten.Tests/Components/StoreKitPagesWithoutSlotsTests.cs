@@ -26,7 +26,7 @@ public class StoreKitPagesWithoutSlotsTests
         IRenderedComponent<Overview> page = context.Render<Overview>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-overview-store").Should().ContainSingle());
-        page.FindAll(".ms-overview-health-tile").Should().BeEmpty();
+        page.FindAll(".ms-stat-tile-label").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
         page.FindAll("section.ms-overview-health").Should().BeEmpty();
         context.Health.Requests.Should().BeEmpty("a page with no health slot asks for no report");
     }

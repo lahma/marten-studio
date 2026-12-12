@@ -43,19 +43,7 @@ public class HealthStylesheetTests
 
         selectors.Should().NotBeEmpty().And.OnlyContain(
             static x => x.StartsWith(".ms-health", StringComparison.Ordinal)
-                || x.StartsWith(".ms-overview-health", StringComparison.Ordinal)
-                || x == ".ms-overview-tiles",
-            "HEALTH-1 re-declares nothing an earlier section owns, but the Overview's tile row");
-    }
-
-    [Fact]
-    public void Seven_tiles_fit_one_desktop_row_and_the_narrow_layout_is_left_alone()
-    {
-        string css = Css;
-        int media = css.IndexOf("@media (min-width: 1025px) {\n    .ms-overview-tiles {", StringComparison.Ordinal);
-
-        media.Should().BePositive("the override applies above the 1 024 px breakpoint only");
-        css.IndexOf("grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));", media, StringComparison.Ordinal)
-            .Should().BePositive("seven 140 px tracks and six gaps fit a 1 100 px content column");
+                || x.StartsWith(".ms-overview-health", StringComparison.Ordinal),
+            "HEALTH-1 re-declares nothing an earlier section owns");
     }
 }

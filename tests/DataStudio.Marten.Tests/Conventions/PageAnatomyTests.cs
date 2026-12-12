@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 24;
+    private const int NotYetCeiling = 22;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -43,12 +43,10 @@ public class PageAnatomyTests
     [
         "src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor",
         "src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor",
-        "src/DataStudio.Database/Components/Pages/StudioHome.razor",
         "src/DataStudio.Fisher/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor",
-        "src/DataStudio.JasperFx/Components/Pages/Overview.razor",
         "src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor",
         "src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
@@ -92,6 +90,9 @@ public class PageAnatomyTests
         ["src/DataStudio.JasperFx/Components/Pages/Stores.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Stores.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Tenants.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Tenants.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor", "data-ms-main"),
+        // The database kit's home draws the module's overview: the Postgres module's here, and the SQLite module's (SqliteOverview.razor) marks the same way.
+        ["src/DataStudio.Database/Components/Pages/StudioHome.razor"] = ("src/DataStudio.Postgres/Components/Pages/PostgresOverview.razor", MainMarker),
+        ["src/DataStudio.JasperFx/Components/Pages/Overview.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Overview.razor", MainMarker),
     };
 
     [Fact]

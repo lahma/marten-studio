@@ -111,8 +111,8 @@ public class ExternallyManagedDaemonPageTests
 
         var page = context.Render<Overview>();
 
-        page.StatCardValue("Daemon").Should().Be("external");
-        page.StatCardClasses("Daemon").Should().Contain("ms-stat-card-info");
+        page.FactValue("daemon").Should().Be("external");
+        page.StatLinkLabels().Should().NotContain("Daemon", "externally managed is a value and not an alarm");
     }
 
     /// <summary>

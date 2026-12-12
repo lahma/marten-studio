@@ -233,7 +233,7 @@ public class NavigationScenarioTests(BrowserSuiteFixture fixture)
             // And away again at once, with the circuit asked for nothing in between: the page's start is still under way.
             await GoBackAsync(page);
             await page.Locator("h1.ms-page-title", new PageLocatorOptions { HasTextString = "Overview" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await page.Locator(".ms-overview-tiles .ms-stat-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
             studio.AssertNoPageFetch("moving by the rail, Back and Forward");
             studio.AssertClean("moving by the rail, Back and Forward");

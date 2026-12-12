@@ -2147,4 +2147,126 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the Health page's anatomy");
         });
     }
+
+    // -----------------------------------------------------------------------------------------------------------------------
+    // UX3-OVERVIEWS (D55): the store overview as a monitor
+    // -----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The numbers the overview scenarios measure: the main content's top, the document's height, its sideways scroll, and each fact against its line.</summary>
+    private const string MeasureOverview =
+        """
+        () => {
+            const main = document.querySelector('[data-ms-main]');
+            const lines = [...document.querySelectorAll('.ms-fact-line')];
+            const facts = lines.flatMap(line => {
+                const box = line.getBoundingClientRect();
+                const items = [...line.querySelectorAll('.ms-fact')].map(f => ({ f, r: f.getBoundingClientRect() }));
+                const rowStart = Math.min(...items.map(x => x.r.left));
+                return items.map(({ f, r }) => {
+                    const dot = parseFloat(getComputedStyle(f, '::before').left);
+                    return {
+                        text: f.textContent.trim().replace(/\s+/g, ' '),
+                        overflow: r.right - box.right,
+                        startsRow: Math.abs(r.left - rowStart) < 1,
+                        dotLeftOfLine: (r.left + dot) - box.left,
+                    };
+                });
+            });
+            return {
+                mainTop: main === null ? -1 : main.getBoundingClientRect().top,
+                mains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
+                documentHeight: document.documentElement.scrollHeight,
+                documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                tileTops: [...document.querySelectorAll('.ms-stat-tile')].map(t => t.getBoundingClientRect().top),
+                facts,
+            };
+        }
+        """;
+
+    private static async Task WaitForOverviewAsync(StudioPage studio)
+    {
+        await studio.Page.Locator("h1.ms-page-title", new PageLocatorOptions { HasTextString = "Overview" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await studio.Page.Locator("[data-ms-main]").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+        // The Health tile says "checking" until the advisor has answered, and the store's own facts arrive with its card: the page is measured when both are in.
+        await studio.Page.WaitForFunctionAsync(
+            """
+            () => {
+                const t = [...document.querySelectorAll('.ms-stat-tile')].find(x => x.textContent.includes('Health'));
+                const v = t?.querySelector('.ms-stat-tile-value');
+                return v !== undefined && v !== null && v.textContent.trim() !== 'checking'
+                    && [...document.querySelectorAll('.ms-fact-label')].some(x => /^databases?$/.test(x.textContent.trim()));
+            }
+            """,
+            null,
+            Wait);
+    }
+
+    [BrowserFact]
+    public async Task The_store_overview_leads_with_its_main_content_within_300_px_at_1440_and_does_not_scroll_sideways()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-overview", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten"));
+            await WaitForOverviewAsync(studio);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            double top = m.GetProperty("mainTop").GetDouble();
+            Record($"overview at 1440x900: main content top {top:0.#} px (was 624 on the Marten overview), document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("mains").GetInt32()}");
+
+            top.Should().BeInRange(0, 300, "the main content starts within 300 px of the top");
+            m.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
+
+            // The row of what needs attention is one row: every tile has the same top (nothing else measures it).
+            double[] tileTops = [.. m.GetProperty("tileTops").EnumerateArray().Select(static x => x.GetDouble())];
+            TestContext.Current.TestOutputHelper?.WriteLine($"Marten overview tile tops: {string.Join(", ", tileTops.Select(static x => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))}");
+            tileTops.Should().OnlyContain(x => Math.Abs(x - tileTops[0]) < 0.5, "every tile of the row of what needs attention has the same top");
+
+            // What needs attention is a row of links above the facts, and no tile is a card any more.
+            (await page.Locator(".ms-stat-tile").CountAsync()).Should().BeGreaterThanOrEqualTo(3);
+            (await page.Locator(".ms-stat-card, .ms-stat-link").CountAsync()).Should().Be(0);
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            JsonElement narrow = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            Record($"overview at 390x900: document sideways scroll {narrow.GetProperty("documentOverflow").GetDouble():0.#} px");
+            narrow.GetProperty("documentOverflow").GetDouble().Should().BeLessThanOrEqualTo(0, "the document does not scroll sideways at 390 px");
+
+            studio.AssertClean("the store overview");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_longest_fact_of_the_store_overview_stays_on_its_line_at_375_px_and_a_wrapped_row_starts_with_no_dot()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-overview-facts", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(375, 800);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten"));
+            await WaitForOverviewAsync(studio);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureOverview);
+            JsonElement[] facts = [.. m.GetProperty("facts").EnumerateArray()];
+            facts.Should().NotBeEmpty();
+
+            JsonElement longest = facts.OrderByDescending(static x => x.GetProperty("text").GetString()!.Length).First();
+            Record($"overview at 375 px: {facts.Length} facts, the longest \"{longest.GetProperty("text").GetString()}\" overflows its line by {longest.GetProperty("overflow").GetDouble():0.#} px, document sideways scroll {m.GetProperty("documentOverflow").GetDouble():0.#} px");
+
+            foreach (JsonElement fact in facts)
+            {
+                fact.GetProperty("overflow").GetDouble().Should().BeLessThanOrEqualTo(0.5, $"the fact \"{fact.GetProperty("text").GetString()}\" ends inside its line");
+
+                if (fact.GetProperty("startsRow").GetBoolean())
+                {
+                    fact.GetProperty("dotLeftOfLine").GetDouble().Should().BeLessThanOrEqualTo(0.5, $"the dot before \"{fact.GetProperty("text").GetString()}\", which starts a row, is outside the line's box where it is clipped");
+                }
+            }
+
+            m.GetProperty("documentOverflow").GetDouble().Should().BeLessThanOrEqualTo(0);
+            studio.AssertClean("the store overview at 375 px");
+        });
+    }
 }

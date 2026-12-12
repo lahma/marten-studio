@@ -55,7 +55,7 @@ public sealed class FisherKitWithoutSlotsTests
         page.Find(".ms-overview-store").GetAttribute("data-store").Should().Be("default");
         page.Find(".ms-database-card").TextContent.Should().Contain("store.db").And.NotContain("Server");
 
-        page.FindAll(".ms-overview-health-tile").Should().BeEmpty();
+        page.FindAll(".ms-stat-tile-label").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
         page.FindAll("section.ms-overview-health").Should().BeEmpty();
     }
 
