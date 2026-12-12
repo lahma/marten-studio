@@ -146,7 +146,7 @@ public class KafkaSearchWorkbenchTests
 
         await SearchAsync(page);
 
-        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Zone(page, "status").TextContent.Should().Contain("Read every offset in the window: 3 records,");
         System.Text.RegularExpressions.Regex.Count(page.Markup, "Read every offset in the window", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "said once");
         Zone(page, "status").QuerySelector(".ms-k-estimate").Should().BeNull("a finished run's bar says its outcome, not the plan's estimate");
@@ -588,5 +588,92 @@ public class KafkaSearchWorkbenchTests
         {
             rig.Produce("orders", 0, i, "k" + i, "v" + i, ("correlation-id", "c-" + i));
         }
+    }
+
+    private static IElement RunStatus(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
+
+    [Fact]
+    public async Task One_status_element_stands_in_the_bar_before_during_and_after_a_run_and_holds_only_the_sentence_of_the_state()
+    {
+        ScriptedReader reader = new();
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+
+        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0)));
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            RunStatus(page).Id.Should().Be("ms-run-status");
+            RunStatus(page).TextContent.Trim().Should().Be(KafkaSearchText.StartedLine);
+            RunStatus(page).QuerySelector(".ms-k-live").Should().BeNull("the numbers stand beside the status element, so that they are not announced four times a second");
+            Zone(page, "status").QuerySelector(".ms-k-live")!.ParentElement!.ClassList.Should().Contain("ms-workbench-status");
+        }
+        finally
+        {
+            reader.Unblock();
+            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().Be(RunStatus(page).QuerySelector(".ms-k-status-stop")!.TextContent.Trim(), "only the sentence of the state");
+        RunStatus(page).QuerySelector(".ms-k-facts, .ms-k-allowance").Should().BeNull("the facts and the allowance stand outside it");
+        Zone(page, "status").QuerySelector(".ms-k-allowance").Should().NotBeNull();
+    }
+
+    private static IElement? Pending(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");
+
+    [Fact]
+    public async Task A_result_whose_scope_or_search_text_was_changed_says_it_is_of_the_earlier_search_first_in_the_result_and_not_before_a_first_run()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().BeNull("nothing was searched yet, so nothing is earlier");
+
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = false });
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        Pending(page).Should().BeNull("the form is what the run was read with");
+
+        // A topic ticked.
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        IElement line = Pending(page)!;
+        line.TextContent.Should().Be(KafkaSearchText.PendingChange);
+        line.Closest("details").Should().BeNull("outside every disclosure");
+        Zone(page, "result").Children[0].Should().BeSameAs(line, "first in the result zone");
+
+        // Put back, it goes.
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = false });
+        Pending(page).Should().BeNull();
+
+        // The text edited.
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k2'" });
+        Pending(page).Should().NotBeNull("an edited predicate is a change, drawn although a keystroke renders nothing else");
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+        Pending(page).Should().BeNull("the text put back");
+
+        // Another window: the address gave an absolute one, and the relative choice is another.
+        await page.FindAll("input[name=ms-k-window-mode]")[0].ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().NotBeNull();
+        await page.FindAll(".ms-k-presets button").Single(static x => x.TextContent == "6 h").ClickAsync(new MouseEventArgs());
+        Pending(page).Should().NotBeNull();
+
+        // A new run clears it.
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        Pending(page).Should().BeNull("the result on screen is the form's own again");
     }
 }

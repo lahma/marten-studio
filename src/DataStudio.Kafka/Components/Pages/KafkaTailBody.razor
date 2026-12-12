@@ -226,28 +226,28 @@
                 </span>
             </Actions>
             <Status>
-                @if (session is { } shown)
-                {
-                    @if (running)
+                @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
+                   The live line and its chips stand beside it, outside it, so that the tick and the batches are not announced. *@
+                <span class="ms-k-status" id="ms-run-status" role="status">
+                    @if (session is { } shown)
                     {
-                        @* Said once: the container is a status, and the live line and its chips inside it are not announced again with every tick and batch. *@
-                        <div class="ms-k-status" role="status">
+                        @if (running)
+                        {
                             <span class="ms-sr-only">@KafkaTailText.StartedLine</span>
-                            <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
-                        </div>
-                    }
-                    else if (pause is { } paused)
-                    {
-                        <span class="ms-k-status ms-k-tail-paused" role="status">
-                            <span class="ms-k-status-stop">@KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count)</span>
-                        </span>
-                    }
-                    else if (endedBy is { } ended)
-                    {
-                        <span class="ms-k-status" role="status">
+                        }
+                        else if (pause is { } paused)
+                        {
+                            <span class="ms-k-status-stop ms-k-tail-paused">@KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count)</span>
+                        }
+                        else if (endedBy is { } ended)
+                        {
                             <span class="ms-k-status-stop">@KafkaTailText.Ended(ended)</span>
-                        </span>
+                        }
                     }
+                </span>
+                @if (session is not null && running)
+                {
+                    <KafkaTailStatus @ref="status" Describe="@LiveLine" Chips="@PartitionChips" />
                 }
                 <span class="ms-muted ms-k-allowance">@AllowanceLine()</span>
             </Status>
@@ -267,6 +267,12 @@
                 }
             </Tools>
             <Result>
+                @if (HasPendingChange)
+                {
+                    @* The topics or the text above are no longer what these rows were read with: said in words, first, outside every disclosure. *@
+                    <div class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</div>
+                }
+
                 @if (refusal is not null)
                 {
                     <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
@@ -525,6 +531,7 @@
         planned = null;
         session = null;
         shownRun = null;
+        shownFormKey = null;
         pause = null;
         endedBy = null;
         loadingTopics = true;
@@ -570,9 +577,24 @@
 
     private void OnPredicateInput(string? value)
     {
+        bool pending = HasPendingChange;
         predicate = value ?? string.Empty;
-        renderSkip.Request();
+
+        // The keystroke renders nothing, unless it is the one that makes the rows on screen the earlier tail's, or puts them right again.
+        if (pending == HasPendingChange)
+        {
+            renderSkip.Request();
+        }
     }
+
+    /// <summary>What the form says now, as the tail on screen is compared with it: the topics, the search text and the isolation.</summary>
+    private string FormKey() => string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), predicate, includeUncommitted);
+
+    /// <summary>The form as the tail on screen was started with it.</summary>
+    private string? shownFormKey;
+
+    /// <summary>Whether a tail is on screen and the form no longer says what it was started with (a tail that is running holds the form, so it is a paused or an ended one).</summary>
+    private bool HasPendingChange => session is not null && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
     {
@@ -678,6 +700,7 @@
             {
                 replaced?.End(KafkaScanStopReason.Cancelled);
                 shownRun = planned;
+                shownFormKey = FormKey();
             }
         }
         catch (OperationCanceledException)

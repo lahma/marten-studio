@@ -6,6 +6,7 @@ using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
 using DataStudio.Kafka.Core.Scanning;
+using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Scanning;
 using DataStudio.Kafka.Tests.Support;
@@ -253,7 +254,7 @@ public class KafkaRelatedWorkbenchTests
 
         await SearchAsync(page);
 
-        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Zone(page, "status").TextContent.Should().Contain("Read every offset in the window: 3 records,");
         Regex.Count(page.Markup, "Read every offset in the window", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "said once");
         Zone(page, "status").QuerySelector(".ms-k-estimate").Should().BeNull("a finished run's bar says its outcome, not the plan's estimate");
@@ -317,7 +318,7 @@ public class KafkaRelatedWorkbenchTests
 
         await SearchAsync(page);
 
-        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         IElement line = Zone(page, "input").QuerySelectorAll(".ms-k-plan-notes .ms-k-not-found li").Should().ContainSingle().Subject;
         line.TextContent.Should().Be("Not found: topic orders.gone");
         line.Closest("details").Should().BeNull();
@@ -395,7 +396,7 @@ public class KafkaRelatedWorkbenchTests
         IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0&topics=orders.in,orders.out" + Window);
         page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
         await SearchAsync(page);
-        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
 
         await Box(page, "orders.audit").ChangeAsync(new ChangeEventArgs { Value = true });
 
@@ -497,7 +498,7 @@ public class KafkaRelatedWorkbenchTests
             await click.Bounded();
         }
 
-        page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Visible();
         Regex.Count(page.Markup, "not searched; choose the topics", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "said once, not again in the disclosure");
     }
@@ -552,5 +553,161 @@ public class KafkaRelatedWorkbenchTests
         IElement strip = Zone(page, "input").QuerySelector(".ms-k-plan-notes")!;
         strip.Children.Select(static x => x.TagName + (x.ClassList.Contains("ms-k-not-found") ? ".ms-k-not-found" : string.Empty)).Should().Equal("H2", "UL.ms-k-not-found", "UL");
         strip.Children[2].TextContent.Should().Contain("Compacted topic");
+    }
+
+    [Fact]
+    public async Task A_run_that_ends_with_no_final_batch_says_the_search_failed_and_does_not_look_as_if_nothing_happened()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        bool armed = false;
+        await using KafkaSearchRig rig = new(
+            engine: o => o.Topic("orders.in", _ => { }),
+            wrap: wire => new ScriptedWire(wire, options => armed && Interlocked.Increment(ref opened) > 1 ? reader : wire.OpenReader(options)));
+        rig.Topic("orders.in");
+        rig.Produce("orders.in", 0, 10, "k", "v", ("correlation-id", "c-1"));
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(1));
+        armed = true;
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            Zone(page, "result").QuerySelector("[role=alert]").Should().BeNull();
+
+            DeadBatcher.End(page.FindComponent<KafkaRelatedBody>().Instance, "run", "handle");
+        }
+        finally
+        {
+            reader.Unblock();
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]")!.TextContent.Should().Be(KafkaText.SearchFailed));
+        Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert");
+        Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal(["Search related records"], "a run that ended can be started again");
+    }
+
+    [Fact]
+    public async Task A_lane_says_not_searched_yet_while_a_plan_waits_for_its_confirmation_and_after_a_refused_first_start()
+    {
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            Declare(o);
+            o.Limits.ConfirmAboveRecords = 1;
+            o.Limits.MaxConcurrentScansPerOwner = 1;
+        });
+        Seed(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
+        string[] States() => [.. page.FindAll(".ms-k-lane-state").Select(static x => x.TextContent.Trim())];
+        States().Should().Equal("not searched yet", "not searched yet");
+
+        // The plan waits for its confirmation: nothing ran, and no lane says it stopped.
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+        States().Should().Equal(["not searched yet", "not searched yet"], "nothing ran");
+        page.Find(".ms-k-strip-summary").TextContent.Should().Be(KafkaRelatedView.NotSearchedYet);
+
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
+        States().Should().Equal(["not searched yet", "not searched yet"], "a cancelled confirmation ran nothing either");
+
+        // The first start is refused after the plan was made: still nothing ran.
+        KafkaScanLimiter limiter = rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>();
+        KafkaScanOwner owner = await rig.Studio.Context.Services.GetRequiredService<KafkaOwnerKey>().OwnerAsync();
+        limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull();
+
+        using (lease)
+        {
+            await SearchAsync(page);
+            await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+            page.WaitForAssertion(() => Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert"));
+            States().Should().Equal(["not searched yet", "not searched yet"], "a refused start ran nothing");
+            page.Find(".ms-k-strip-summary").TextContent.Should().Be(KafkaRelatedView.NotSearchedYet);
+        }
+    }
+
+    private static IElement RunStatus(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle().Subject;
+
+    [Fact]
+    public async Task One_status_element_stands_in_the_bar_before_during_and_after_a_run_and_holds_only_the_sentence_of_the_state()
+    {
+        ScriptedReader reader = new();
+        int opened = 0;
+        bool armed = false;
+        await using KafkaSearchRig rig = new(
+            engine: o => o.Topic("orders.in", _ => { }),
+            wrap: wire => new ScriptedWire(wire, options => armed && Interlocked.Increment(ref opened) > 1 ? reader : wire.OpenReader(options)));
+        rig.Topic("orders.in");
+        rig.Produce("orders.in", 0, 10, "k", "v", ("correlation-id", "c-1"));
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(1));
+        armed = true;
+
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+
+        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders.in", 0, 0, 0)));
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            RunStatus(page).Id.Should().Be("ms-run-status");
+            RunStatus(page).TextContent.Trim().Should().Be(KafkaSearchText.StartedLine);
+            RunStatus(page).QuerySelector(".ms-k-live").Should().BeNull("the numbers stand beside the status element, so that they are not announced four times a second");
+        }
+        finally
+        {
+            reader.Unblock();
+            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        RunStatus(page).Id.Should().Be("ms-run-status");
+        RunStatus(page).TextContent.Trim().Should().Be(RunStatus(page).QuerySelector(".ms-k-status-stop")!.TextContent.Trim(), "only the sentence of the state");
+        RunStatus(page).QuerySelector(".ms-k-facts, .ms-k-allowance").Should().BeNull("the facts and the allowance stand outside it");
+    }
+
+    private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");
+
+    [Fact]
+    public async Task A_result_whose_topics_or_window_were_changed_says_it_is_of_the_earlier_search_first_in_the_result_and_not_before_a_first_run()
+    {
+        await using KafkaSearchRig rig = new(engine: Declare);
+        Seed(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0");
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
+
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
+        page.WaitForAssertion(() => Box(page, "orders.out").HasAttribute("checked").Should().BeFalse());
+        Pending(page).Should().BeNull("nothing was searched yet, so nothing is earlier");
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = true });
+        page.WaitForAssertion(() => Box(page, "orders.out").HasAttribute("checked").Should().BeTrue());
+
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        Pending(page).Should().BeNull("the form is what the run was read with");
+
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
+        page.WaitForAssertion(() => Pending(page).Should().NotBeNull());
+        IElement line = Pending(page)!;
+        line.TextContent.Should().Be(KafkaSearchText.PendingChange);
+        line.Closest("details").Should().BeNull("outside every disclosure");
+        Zone(page, "result").Children[0].Should().BeSameAs(line, "first in the result zone");
+
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = true });
+        page.WaitForAssertion(() => Pending(page).Should().BeNull("the topics put back"));
+
+        await page.FindAll(".ms-k-presets button").Single(static x => x.TextContent == "±2 h").ClickAsync(new MouseEventArgs());
+        Pending(page).Should().NotBeNull("another window");
+
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        Pending(page).Should().BeNull("a new run clears it");
     }
 }

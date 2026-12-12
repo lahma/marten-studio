@@ -29,6 +29,7 @@ public class KafkaTailWordsTests
 
         Add("PlanNotesHeading", KafkaTailText.PlanNotesHeading);
         Add("StartedLine", KafkaTailText.StartedLine);
+        Add("PendingChange", KafkaTailText.PendingChange);
 
         foreach (KafkaTailPause pause in Enum.GetValues<KafkaTailPause>())
         {

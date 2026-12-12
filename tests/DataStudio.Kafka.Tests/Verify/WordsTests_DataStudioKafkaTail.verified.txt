@@ -4,6 +4,9 @@ Before you start
 [StartedLine]
 Live tail started.
 
+[PendingChange]
+The rows below are of the earlier tail.
+
 [PausedLine(You)]
 Paused: you paused it. 5 records shown.
 
