@@ -326,7 +326,7 @@ public class KafkaTopicPageTests
         rig.Topic("orders", 1, 10);
 
         IRenderedComponent<KafkaTopicPage> first = await OpenAsync(rig, "orders");
-        first.WaitForAssertion(() => first.FindAll(".ms-page-identity .ms-k-detail-fact").Should().HaveCount(6));
+        first.WaitForAssertion(() => first.FindAll(".ms-page-identity .ms-fact").Should().HaveCount(6));
         StatValue(first, "Offsets per second").Should().Be("measuring…");
 
         rig.Clock.Advance(TimeSpan.FromSeconds(20));
@@ -370,7 +370,8 @@ public class KafkaTopicPageTests
         page.WaitForAssertion(() => page.FindAll("table.ms-k-partitions tbody tr").Should().HaveCount(2));
         page.Find("h1.ms-page-title").TextContent.Should().Be("orders");
         page.Find(".ms-page-identity").TextContent.Should().Contain("Not declared").And.Contain("Partitions").And.Contain("Retention");
-        page.FindAll(".ms-page-identity .ms-k-detail-fact-label").Select(static x => x.TextContent).Should().Contain("Cluster");
+        page.FindAll(".ms-page-identity .ms-fact-label").Select(static x => x.TextContent).Should().Contain("Cluster");
+        page.Find(".ms-page-identity ul.ms-fact-line").GetAttribute("aria-label").Should().Be("Facts of this topic");
         page.FindAll(".ms-stat-card").Should().BeEmpty("a number that links nowhere is a fact of the identity line, not a tile");
 
         AngleSharp.Dom.IElement actions = page.Find(".ms-page-head-actions");
@@ -410,5 +411,5 @@ public class KafkaTopicPageTests
     }
 
     private static string StatValue(IRenderedComponent<KafkaTopicPage> page, string title) =>
-        page.FindAll(".ms-page-identity .ms-k-detail-fact").Single(x => x.QuerySelector(".ms-k-detail-fact-label")!.TextContent == title).QuerySelector(".ms-k-detail-fact-value")!.TextContent.Trim();
+        page.FindAll(".ms-page-identity .ms-fact").Single(x => x.QuerySelector(".ms-fact-label")!.TextContent == title).QuerySelector(".ms-fact-value")!.TextContent.Trim();
 }

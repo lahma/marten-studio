@@ -214,6 +214,9 @@ none
 [TimestampNotAvailable]
 timestamp not available
 
+[TopicFactsLabel]
+Facts of this topic
+
 [TopicMissing]
 No topic was named. Open one from the Topics page.
 
