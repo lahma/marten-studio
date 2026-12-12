@@ -87,7 +87,7 @@ public sealed class ConnectionPageTests
         IRenderedComponent<ConnectionPage> page = Open(context);
 
         page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
-        ScrollInvocations(context)[0].Arguments.Should().Equal([id, "start"]);
+        ScrollInvocations(context)[0].Arguments.Should().Equal([id]);
 
         await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
@@ -112,7 +112,7 @@ public sealed class ConnectionPageTests
     }
 
     private static List<Bunit.JSRuntimeInvocation> ScrollInvocations(PostgresComponentContext context) =>
-        [.. context.JSInterop.Invocations.Where(static x => x.Identifier == "martenStudio.scroll.intoView")];
+        [.. context.JSInterop.Invocations.Where(static x => x.Identifier == "martenStudio.health.revealFinding")];
 
     [Fact]
     public async Task Each_fact_links_to_a_row_or_section_the_page_has()
@@ -942,11 +942,11 @@ public sealed class ConnectionPageTests
         {
             IElement notice = page.Find(selector);
             notice.TextContent.Should().NotBeNullOrWhiteSpace(selector);
-            notice.Closest("details, .ms-about").Should().BeNull(selector + " is a notice that changes how to read the page, so it is not folded");
+            notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(selector + " is a notice that changes how to read the page, so it is not folded");
         }
 
         IElement accepted = page.FindAll(".ms-conn-worth .ms-conn-note").Single(static x => x.TextContent.Contains("accepted by the host", StringComparison.Ordinal));
-        accepted.Closest("details, .ms-about").Should().BeNull();
+        accepted.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
     }
 
     [Fact]
@@ -958,7 +958,7 @@ public sealed class ConnectionPageTests
         IRenderedComponent<ConnectionPage> page = Open(context);
 
         IElement line = page.FindAll(".ms-conn-worth .ms-conn-note").Single(static x => x.TextContent.Contains("muted in this browser", StringComparison.Ordinal));
-        line.Closest("details, .ms-about").Should().BeNull();
+        line.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
     }
 
     [Fact]
@@ -966,13 +966,13 @@ public sealed class ConnectionPageTests
     {
         await using PostgresComponentContext unreadable = await ContextAsync(View(Facts("Host=db.example;Maximum Pool Size=not-a-number", Observed())));
         IRenderedComponent<ConnectionPage> page = Open(unreadable);
-        page.Find(".ms-conn-unreadable").Closest("details, .ms-about").Should().BeNull("the notice that the settings are not listed is not folded");
+        page.Find(".ms-conn-unreadable").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the notice that the settings are not listed is not folded");
 
         ConnectionPageView refused = ConnectionPageView.Refused(ConnectionRefusal.StorePolicy, "Your account may not see how this application connects.");
         await using PostgresComponentContext denied = await ContextAsync(refused);
         IRenderedComponent<ConnectionPage> refusedPage = denied.Render<ConnectionPage>();
         refusedPage.WaitForAssertion(() => refusedPage.FindAll(".ms-conn-refusal").Should().ContainSingle());
-        refusedPage.Find(".ms-conn-refusal").Closest("details, .ms-about").Should().BeNull();
+        refusedPage.Find(".ms-conn-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         refusedPage.FindAll("[data-ms-main]").Should().BeEmpty("a refused visitor sees no content to lead with");
     }
 
@@ -984,7 +984,7 @@ public sealed class ConnectionPageTests
 
         IElement notice = page.Find("#conn-sessions .ms-capability-disabled");
         notice.TextContent.Should().Contain("Capabilities.ViewDatabaseActivity");
-        notice.Closest("details, .ms-about").Should().BeNull();
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
     }
 
     [Fact]
@@ -1000,6 +1000,49 @@ public sealed class ConnectionPageTests
 
         page.FindAll("#conn-worth > details.ms-finding-row .ms-conn-card").Should().NotBeEmpty("what the row holds is inside it");
         page.FindAll("#conn-worth > .ms-collapsible").Should().OnlyContain(static x => !x.HasAttribute("open"));
+    }
+
+    [Fact]
+    public async Task An_address_that_names_a_note_card_reveals_it_through_the_script_that_opens_every_fold_around_it()
+    {
+        await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false))));
+        context.Navigate("studio/postgres/database/connection#conn-card-hint-local");
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find(".ms-collapsible details#conn-card-hint-local").HasAttribute("open").Should().BeTrue("the card itself starts open when the address names it");
+        page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
+        ScrollInvocations(context)[0].Arguments.Should().Equal(["conn-card-hint-local"]);
+    }
+
+    [Fact]
+    public async Task A_click_on_a_rows_advice_link_that_points_into_the_folded_notes_reveals_the_card()
+    {
+        await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false))));
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        IElement advice = page.Find("tr#conn-row-host a.ms-conn-advice");
+        advice.GetAttribute("href").Should().EndWith("#conn-card-hint-local", "the link keeps its address");
+        page.Find("details#conn-card-hint-local").Closest(".ms-collapsible")!.HasAttribute("open").Should().BeFalse("the note is in the closed fold");
+        ScrollInvocations(context).Should().BeEmpty();
+
+        await page.InvokeAsync(() => advice.Click());
+
+        page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
+        ScrollInvocations(context)[0].Arguments.Should().Equal(["conn-card-hint-local"]);
+    }
+
+    [Fact]
+    public async Task A_rows_hint_is_not_part_of_the_row_headers_name()
+    {
+        await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false))));
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        foreach (IElement th in page.FindAll("#conn-settings tbody th.ms-conn-keyword"))
+        {
+            string name = th.GetAttribute("aria-label")!;
+            name.Should().NotBeNullOrEmpty().And.NotContain("About").And.NotContain("advice", "the hint's and the advice link's names are not the row's");
+            th.TextContent.Should().StartWith(name, "the name is the keyword the row shows");
+        }
     }
 
     [Fact]

@@ -246,6 +246,21 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
             await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, new PageWaitForFunctionOptions { Timeout = Timeout });
             (await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")).Should().BeTrue("the document does not scroll sideways at 390 px");
 
+            System.Text.Json.JsonElement facts = await page.EvaluateAsync<System.Text.Json.JsonElement>(
+                """
+                () => {
+                    const all = [...document.querySelectorAll('.ms-fact')];
+                    return {
+                        count: all.length,
+                        clipped: all.filter(f => f.scrollWidth > f.clientWidth + 1).length,
+                        past: all.filter(f => f.querySelector('.ms-fact-value').getBoundingClientRect().right > f.closest('.ms-fact-line').getBoundingClientRect().right + 1).length,
+                    };
+                }
+                """);
+            facts.GetProperty("count").GetInt32().Should().BeGreaterThan(0);
+            facts.GetProperty("clipped").GetInt32().Should().Be(0, "no fact of the identity line is clipped at 390 px");
+            facts.GetProperty("past").GetInt32().Should().Be(0, "no value ends past its line at 390 px");
+
             studio.AssertClean("the Connection page as a report");
         });
     }

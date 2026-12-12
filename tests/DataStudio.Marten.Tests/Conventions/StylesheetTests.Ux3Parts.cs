@@ -44,7 +44,7 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void Facts_are_separated_by_a_dot_nobody_reads_that_a_wrapped_row_clips_and_wrap_between_but_never_inside()
+    public void Facts_are_separated_by_a_dot_nobody_reads_that_a_wrapped_row_clips_and_wrap_between_and_a_value_longer_than_its_line_breaks_inside_its_own_fact()
     {
         string section = Ux3PartsSection();
 
@@ -56,7 +56,15 @@ public partial class StylesheetTests
         Declaration(".ms-fact-line", "overflow", section).Should().Be("hidden", "the dot at the start of a row is outside the padding box and clipped");
         Declaration(".ms-fact-line", "padding", section).Should().Be("4px");
         Declaration(".ms-fact-line", "margin", section).Should().Be("-4px", "the padding leaves room for a focus ring and the margin takes it back");
-        Declaration(".ms-fact", "white-space", section).Should().Be("nowrap");
+        Declaration(".ms-fact", "white-space", section).Should().Be("nowrap", "the label and the facts' own spaces stay whole");
+        Declaration(".ms-fact", "max-width", section).Should().Be("100%", "a fact is never wider than its line");
+        Declaration(".ms-fact", "min-width", section).Should().Be("0", "so it can shrink to its line");
+        Declaration(".ms-fact-link", "min-width", section).Should().Be("0");
+        Declaration(".ms-fact-link", "max-width", section).Should().Be("100%");
+        Declaration(".ms-fact-label", "white-space", section).Should().Be("nowrap", "the label is kept whole");
+        Declaration(".ms-fact-value", "white-space", section).Should().Be("normal", "a value longer than its line breaks");
+        Declaration(".ms-fact-value", "overflow-wrap", section).Should().Be("anywhere", "even a path or a version string with no space in it");
+        Declaration(".ms-fact-value", "min-width", section).Should().Be("0");
         Declaration(".ms-fact-link .ms-fact-label", "text-decoration", section).Should().Be("underline", "a linked fact is found as a link");
     }
 

@@ -156,7 +156,7 @@ public class ConnectionPageTests
         page.WaitForElement("[data-notice='old-library']", Wait);
 
         page.Find("[data-notice='old-library']").TextContent.Should().Contain("SQLite 3.50.1 is older than 3.50.2").And.Contain("CVE-2025-6965");
-        page.Find("[data-notice='old-library']").Closest("details, .ms-about").Should().BeNull("the notice that changes how the version is read is one line on the page, not folded");
+        page.Find("[data-notice='old-library']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the notice that changes how the version is read is one line on the page, not folded");
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public class ConnectionPageTests
         {
             AngleSharp.Dom.IElement notice = page.Find(selector);
             notice.TextContent.Should().NotBeNullOrWhiteSpace(selector);
-            notice.Closest("details, .ms-about").Should().BeNull(selector + " changes how the page is read, so it is not folded");
+            notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(selector + " changes how the page is read, so it is not folded");
         }
     }
 
@@ -359,7 +359,7 @@ public class ConnectionPageTests
 
         AngleSharp.Dom.IElement line = page.Find("#conn-string p");
         line.TextContent.Should().Be(SqliteWords.ConnectionStringUnreadable);
-        line.Closest("details, .ms-about").Should().BeNull();
+        line.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
     }
 
     [Fact]
@@ -371,7 +371,7 @@ public class ConnectionPageTests
 
         page.WaitForElement(".ms-conn-refusal", Wait);
 
-        page.Find(".ms-conn-refusal").Closest("details, .ms-about").Should().BeNull();
+        page.Find(".ms-conn-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll("[data-ms-main]").Should().BeEmpty();
         page.FindAll(".ms-fact-line").Should().BeEmpty("there is nothing to describe");
     }
