@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DataStudio.Kafka.Components.Shared;
@@ -36,8 +38,12 @@ public class KafkaCaveatsStripTests
         IRenderedComponent<KafkaCaveatsStrip> strip = Render(context, count);
 
         strip.Find("h2").TextContent.Should().Be(heading);
-        strip.Find("section").GetAttribute("aria-label").Should().Be(heading);
-        strip.Find("section").GetAttribute("tabindex").Should().Be("0", "a scrolling region is focusable");
+        IElement list = strip.Find("section > ul");
+        list.GetAttribute("tabindex").Should().Be("0", "the list is what scrolls, so it is the tab stop (Safari does not make a scroller one)");
+        list.GetAttribute("aria-labelledby").Should().Be(strip.Find("h2").Id, "the heading names the list");
+        strip.Find("h2").Id.Should().NotBeNullOrEmpty();
+        strip.Find("section").HasAttribute("tabindex").Should().BeFalse("the section scrolls nothing: one tab stop, not two");
+        strip.Find("section").HasAttribute("aria-label").Should().BeFalse();
         strip.FindAll("li").Select(static x => x.TextContent).Should().Equal(Enumerable.Range(1, count).Select(static x => "Sentence " + x), "the order is the caller's");
     }
 
@@ -77,7 +83,7 @@ public class KafkaCaveatsStripTests
 
         strip.Find("section").ClassList.Contains("ms-k-caveats-quiet").Should().Be(quiet);
         strip.Find("section").ClassList.Should().Contain("ms-k-caveats");
-        strip.Find("section").GetAttribute("tabindex").Should().Be("0", "the heading, the focus and the label are the same in both tones");
+        strip.Find("section > ul").GetAttribute("tabindex").Should().Be("0", "the heading, the focus and the name are the same in both tones");
         strip.Find("h2").TextContent.Should().Be("What this result does not cover");
         strip.FindAll("li").Should().HaveCount(2);
     }

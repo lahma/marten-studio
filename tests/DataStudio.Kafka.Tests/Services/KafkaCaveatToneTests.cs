@@ -65,8 +65,8 @@ public class KafkaCaveatToneTests
     [InlineData(typeof(WindowNote.IncludesUncommitted), false)]
     [InlineData(typeof(WindowNote.CreateTimeMargin), false)]
     [InlineData(typeof(WindowNote.PartitionsFixed), false)]
-    [InlineData(typeof(WindowNote.PartitionAddedToTail), false)]
-    [InlineData(typeof(WindowNote.TailPositionPastEnd), false)]
+    [InlineData(typeof(WindowNote.PartitionAddedToTail), true)]
+    [InlineData(typeof(WindowNote.TailPositionPastEnd), true)]
     [InlineData(typeof(WindowNote.CompactedTopic), false)]
     [InlineData(typeof(WindowNote.TieredStorage), false)]
     [InlineData(typeof(WindowNote.ConfigNotReadable), false)]
@@ -154,5 +154,27 @@ public class KafkaCaveatToneTests
 
         builder.Build().Sentences.Should().Equal("a", "b");
         builder.Build().Warnings.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_tails_no_timestamp_sentence_is_a_note_because_a_tail_judges_those_records_and_a_searchs_is_a_warning()
+    {
+        KafkaCaveatList tail = KafkaTailText.Compose([], [], 0, 0, new Dictionary<KafkaUnknownReason, long>(), 3, [], []);
+
+        tail.Sentences.Should().Equal("3 records had no timestamp; a tail judges them all the same.");
+        tail.Warnings.Should().Be(0, "nothing was left out");
+        KafkaSearchText.CaveatsOf(Result(noTimestamp: 3)).Warnings.Should().Be(1, "a window could not judge them: they were left out");
+        KafkaCaveatTone.IsWarning(KafkaCaveatKind.NoTimestamp).Should().BeTrue();
+        KafkaCaveatTone.IsWarning(KafkaCaveatKind.NoTimestampJudged).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_tail_that_skipped_offsets_or_reads_a_partition_from_its_end_keeps_the_warning_tone()
+    {
+        Dictionary<KafkaUnknownReason, long> none = [];
+
+        KafkaTailText.Compose([], [], 1, 12, none, 0, [], []).Warnings.Should().Be(1, "jumping to now skips what was produced while paused");
+        KafkaTailText.Compose([], [], 0, 0, none, 0, [KafkaCaveatTone.KindOf(new WindowNote.PartitionAddedToTail("orders", 3))], ["Partition 3 of orders was added after the tail started."]).Warnings.Should().Be(1);
+        KafkaTailText.Compose([], [], 0, 0, none, 0, [KafkaCaveatTone.KindOf(new WindowNote.CompactedTopic("orders"))], ["Compacted."]).Warnings.Should().Be(0);
     }
 }

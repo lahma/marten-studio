@@ -185,11 +185,15 @@
                             }
                         }
                     </span>
+                    @* The topics or the text above are no longer what these rows were read with: one short note beside the status element, outside it and outside the result zone, where a
+                       line would move every row for a keystroke. Its place is always reserved: hidden and not exposed to assistive technology while the form is what the rows were read with. *@
                     @if (HasPendingChange)
                     {
-                        @* The topics or the text above are no longer what these rows were read with: one short note beside the status element, outside it and outside the result zone,
-                           where a line would move every row for a keystroke. *@
                         <span class="ms-chip ms-k-pending" role="note">@KafkaTailText.PendingChange</span>
+                    }
+                    else
+                    {
+                        <span class="ms-chip ms-k-pending ms-k-pending-idle" aria-hidden="true">@KafkaTailText.PendingChange</span>
                     }
                     @if (session is not null && running)
                     {

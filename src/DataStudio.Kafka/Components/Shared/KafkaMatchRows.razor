@@ -107,6 +107,10 @@
 }
 
 @code {
+    private bool rendered;
+    private object? renderedValue;
+    private (string? Cluster, string RecordHref, string RelatedHref, bool ShowKey, bool ShowSize, bool ShowActions, bool ShowCompare, string? MatchedBy, bool Anchor, bool Expanded, bool Compared, bool CompareDisabled, bool Chips, long DisplayVersion) renderedKey;
+
     private object? linksFor;
     private string? linksCluster;
     private KafkaRecordLinkSet? linkSet;
@@ -180,6 +184,40 @@
     /// <summary>A correlation chip (a <c>KafkaChip</c>) was clicked: given, a chip is a button; none, a chip is text.</summary>
     [Parameter]
     public EventCallback<object?> OnChip { get; set; }
+
+    /// <summary>
+    /// A record is drawn again only when what it shows changed: the record itself, what the page says about it (the cells it has, its addresses, the Matched by text, the anchor, whether
+    /// it is open, checked, or may not be checked) and the visitor's time zone. The callbacks and the Details fragment are new objects on every render of the page and say nothing new,
+    /// so without this every row of a live tail (up to 200) would be drawn again for each batch, four times a second.
+    /// </summary>
+    protected override bool ShouldRender()
+    {
+        var key = CurrentKey();
+
+        if (ReferenceEquals(renderedValue, Value) && key.Equals(renderedKey))
+        {
+            return false;
+        }
+
+        renderedValue = Value;
+        renderedKey = key;
+
+        return true;
+    }
+
+    /// <summary>The first render never asks <see cref="ShouldRender" />, so what it draws is remembered here, once, as the parameters arrive.</summary>
+    protected override void OnParametersSet()
+    {
+        if (!rendered)
+        {
+            rendered = true;
+            renderedValue = Value;
+            renderedKey = CurrentKey();
+        }
+    }
+
+    private (string? Cluster, string RecordHref, string RelatedHref, bool ShowKey, bool ShowSize, bool ShowActions, bool ShowCompare, string? MatchedBy, bool Anchor, bool Expanded, bool Compared, bool CompareDisabled, bool Chips, long DisplayVersion) CurrentKey() =>
+        (Cluster, RecordHref, RelatedHref, ShowKey, ShowSize, ShowActions, ShowCompare, MatchedBy, Anchor, Expanded, Compared, CompareDisabled, OnChip.HasDelegate, DisplayVersion);
 
     private string BodyClass => Anchor ? "ms-k-match ms-k-anchor-row" : "ms-k-match";
 

@@ -99,7 +99,7 @@ public class KafkaTailWorkbenchTests
 
         Buttons(page).Should().Equal("Start");
         Primary(page).Should().Equal("Start");
-        Zone(page, "status").TextContent.Trim().Should().StartWith("Hourly allowance left");
+        Zone(page, "status").TextContent.Replace(KafkaTailText.PendingChange, string.Empty).Trim().Should().StartWith("Hourly allowance left", "the idle note's hidden place says nothing a visitor reads");
         Zone(page, "status").QuerySelectorAll("[role=status]").Should().ContainSingle("the status element is in the bar from the start, so that what it comes to say is announced").Which.TextContent.Trim().Should().BeEmpty("nothing to say yet");
         Zone(page, "tools").Children.Should().BeEmpty();
         Zone(page, "result").Children.Should().BeEmpty();
@@ -410,7 +410,10 @@ public class KafkaTailWorkbenchTests
         page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench, "the same workbench across a start, a pause, a resume and an end");
     }
 
-    private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending");
+    private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending[role=note]");
+
+    /// <summary>The note's reserved place while the form is what the result was read with: drawn, hidden and not exposed to assistive technology.</summary>
+    private static IElement? NotePlace(IRenderedComponent<KafkaTailPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending.ms-k-pending-idle");
 
     private static IElement Box(IRenderedComponent<KafkaTailPage> page, string topic) =>
         page.FindAll("label.ms-k-topic-option").Single(x => x.TextContent.Trim() == topic).QuerySelector("input")!;
@@ -435,6 +438,10 @@ public class KafkaTailWorkbenchTests
         await ClickAsync(page, "Stop");
         await start.Bounded();
         Pending(page).Should().BeNull("the form is what the tail was started with");
+        IElement place = NotePlace(page)!;
+        place.GetAttribute("aria-hidden").Should().Be("true", "the reserved place is not exposed to assistive technology");
+        place.HasAttribute("role").Should().BeFalse();
+        place.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it holds its place right after the status element");
 
         await Box(page, "payments").ChangeAsync(new ChangeEventArgs { Value = true });
         IElement line = Pending(page)!;

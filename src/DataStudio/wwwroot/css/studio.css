@@ -18049,12 +18049,17 @@ dialog.ms-modal::backdrop {
     min-height: 2.25rem;
 }
 
+/* The actions zone gives way at a narrow width, like the tools zone below it: .ms-main hides horizontal overflow, so a zone that never shrinks cuts its last button off (a paused
+   live tail's four buttons stood in one row to x = 418 in a 390 px window). Its width is still its content's, so the bar breaks its lines where it did; only a zone that is alone on
+   its line and wider than the bar shrinks, and its buttons wrap onto a second row. */
 .ms-workbench-actions {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--ms-space-sm);
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
 /* The tools zone shrinks and wraps: .ms-main hides horizontal overflow, so a zone that never gives way cuts its last control off at a narrow width. */
@@ -18501,24 +18506,19 @@ dialog.ms-modal::backdrop {
     white-space: nowrap;
 }
 
-/* The note that says the result on screen is of the earlier search or tail (UX3-KAFKA-ROWS 3/4): a quiet chip in the bar's status zone, in the tone of a state that asks
-   for attention without being an error, and never in the result zone: a line there moved every row for a keystroke. */
+/* The note that says the result on screen is of the earlier search or tail (UX3-KAFKA-ROWS 3/4): a quiet chip in the bar's status zone, in the info tone (the warning colours are
+   for something that was not read), and never in the result zone: a line there moved every row for a keystroke. Its place in the bar is always reserved: while the form is what
+   the result was read with the chip is drawn hidden, so that the keystroke that shows it moves nothing and cuts nothing. */
 .ms-k-workbench .ms-k-pending {
     flex: none;
     margin: 0;
-    border-color: var(--ms-color-warning);
-    background: var(--ms-color-warning-bg);
-    color: var(--ms-color-text);
+    border-color: var(--ms-color-info);
+    background: var(--ms-color-info-bg);
+    color: var(--ms-color-info);
 }
 
-/* While the note stands, the allowance line that follows it gives way instead of wrapping to a line of its own: the bar keeps its height, so the keystroke that makes the note
-   appear (or go) moves no row. Cut by an ellipsis, with its whole text in its title. */
-.ms-k-workbench .ms-k-pending ~ .ms-k-allowance {
-    flex: 1 1 6rem;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.ms-k-workbench .ms-k-pending-idle {
+    visibility: hidden;
 }
 
 .ms-k-workbench .ms-k-tail-waiting {
@@ -18723,18 +18723,6 @@ dialog.ms-modal::backdrop {
 .ms-k-workbench .ms-k-caveats.ms-k-caveats-quiet h2 {
     font-weight: var(--ms-font-weight-normal);
     color: var(--ms-color-text-secondary);
-}
-
-/* The bar's actions on a narrow screen (UX3-KAFKA-ROWS 4/4): the kit's actions zone does not shrink (flex: none), so a paused tail's four buttons stood in one row that reached x = 418
-   in a 390 px window and cut Start off. On the Kafka pages the zone may give way and its buttons wrap onto a second line; their order and the one primary button are the same, and
-   from 1024 px the row fits and is one row as it was. */
-.ms-k-workbench .ms-workbench-actions {
-    flex: 0 1 auto;
-    min-width: 0;
-}
-
-.ms-k-workbench .ms-workbench-actions > .ms-k-search-actions {
-    max-width: 100%;
 }
 
 /* ===== UX3-LINQ: LINQ mode as a workbench (D55) ===== */

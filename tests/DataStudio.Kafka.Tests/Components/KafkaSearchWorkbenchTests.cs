@@ -75,7 +75,7 @@ public class KafkaSearchWorkbenchTests
         input.QuerySelector("details.ms-k-verdicts").Should().BeNull("no plan yet");
 
         Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal("Search");
-        Zone(page, "status").TextContent.Trim().Should().StartWith("Hourly allowance left");
+        Zone(page, "status").TextContent.Replace(KafkaSearchText.PendingChange, string.Empty).Trim().Should().StartWith("Hourly allowance left", "the idle note's hidden place says nothing a visitor reads");
         Zone(page, "tools").Children.Should().BeEmpty();
         Zone(page, "result").Children.Should().BeEmpty();
         Zone(page, "result").HasAttribute("data-ms-main").Should().BeTrue("the result zone is the page's main content, marked by the Workbench and by hand nowhere");
@@ -697,7 +697,10 @@ public class KafkaSearchWorkbenchTests
         Pending(page).Should().NotBeNull("the output of a run that failed is the earlier search's too, although it has no result");
     }
 
-    private static IElement? Pending(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending");
+    private static IElement? Pending(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending[role=note]");
+
+    /// <summary>The note's reserved place while the form is what the result was read with: drawn, hidden and not exposed to assistive technology.</summary>
+    private static IElement? NotePlace(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "status").QuerySelector(".ms-k-pending.ms-k-pending-idle");
 
     [Fact]
     public async Task A_result_whose_scope_or_search_text_was_changed_says_it_is_of_the_earlier_search_first_in_the_result_and_not_before_a_first_run()
@@ -715,6 +718,10 @@ public class KafkaSearchWorkbenchTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
         Pending(page).Should().BeNull("the form is what the run was read with");
+        IElement place = NotePlace(page)!;
+        place.GetAttribute("aria-hidden").Should().Be("true", "the reserved place is not exposed to assistive technology");
+        place.HasAttribute("role").Should().BeFalse();
+        place.PreviousElementSibling!.GetAttribute("role").Should().Be("status", "it holds its place right after the status element");
 
         // A topic ticked.
         await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
