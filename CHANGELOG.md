@@ -1,7 +1,28 @@
 # 3.0.0-preview.10
 
-The tenth preview of 3.0.
+The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and WolverineFx.Kafka 7.0.0.
 
+- Needs the stable releases: Marten 10.0.0 (`Marten [10.0.0, 11.0.0)`, which brings JasperFx 3.24.0 and Weasel 10.0.1), for the Fisher
+  module Fisher 2.0.0 (`[2.0.0, 3.0.0)`) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0 (`[7.0.0, 8.0.0)`, which brings JasperFx
+  3.24.1 and still Dekaf 1.32.1). The store kit's `JasperFx.Events` floor is 3.23.0, the lower of what Fisher and Marten declare, and the
+  Dekaf driver's own floor stays Dekaf 1.31.0. No table, column or member the studio reads changed between the release candidates and
+  these releases. An application with composite projections should take Marten 10.0.1, which fixes their side effects staying off after
+  the daemon's start (marten#6270); the studio itself needs no more than 10.0.0.
+- **Fix, every module:** an application with Razor components of its own restores on any .NET 10 SDK. The shell asked for
+  `Microsoft.AspNetCore.App.Internal.Assets` 10.0.12, a pack the SDK references itself, at its own patch, for a project with `.razor`
+  files: on an SDK older than 10.0.12 the restore failed with NU1605, a package downgrade. The floor is now 10.0.0. An application with no
+  component of its own serves that release's `blazor.web.js` unless it references the pack at a newer version (every release since 0.1.0).
+- **Fix, Marten module, Projections:** the high-water Explain rules out a session that holds an advisory lock the store registered with
+  `Projections.IgnoreAdvisoryLockHoldersForGapDetection` (Wolverine's durability lock) and has written nothing, as Marten's own gap
+  detection does. It listed such a session as one that could be holding the mark (since 3.0.0-preview.1; Marten 9 has no such
+  registration).
+- **Fix, Marten module, Events:** the archive confirmation and the stream page said Marten has no un-archive operation. Marten 10 has
+  `UnArchiveStream`: the words now say that the studio has none and that the application's own code can call it (since 3.0.0-preview.1;
+  the sentence is true of Marten 9).
+- **Marten module, Configuration:** the event store card shows Side effects on inline projections, Strict stream identity and DCB conflict
+  scope, and the daemon card the projections' Apply errors and Serialization errors policies.
+- **Marten and Fisher modules, Parked identities:** the page names the next step: the application's own code or, where the application
+  offers the projections command line, `projections parked` with `--replay` or `--discard`.
 - **Fix, Postgres and Marten modules and the engine:** T04 reads the constraint and the foreign keys of an index built on one partition of
   a partitioned table. A unique or primary-key constraint added to that partition alone is named, and the finding says
   `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
