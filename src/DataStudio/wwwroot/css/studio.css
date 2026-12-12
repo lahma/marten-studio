@@ -18725,6 +18725,18 @@ dialog.ms-modal::backdrop {
     color: var(--ms-color-text-secondary);
 }
 
+/* The bar's actions on a narrow screen (UX3-KAFKA-ROWS 4/4): the kit's actions zone does not shrink (flex: none), so a paused tail's four buttons stood in one row that reached x = 418
+   in a 390 px window and cut Start off. On the Kafka pages the zone may give way and its buttons wrap onto a second line; their order and the one primary button are the same, and
+   from 1024 px the row fits and is one row as it was. */
+.ms-k-workbench .ms-workbench-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-workbench-actions > .ms-k-search-actions {
+    max-width: 100%;
+}
+
 /* ===== UX3-LINQ: LINQ mode as a workbench (D55) ===== */
 
 /* LINQ mode is the third mode of the Query page, drawn as the other two are (UX3-QUERY sizes the workbench): the filter row, the editor, the
