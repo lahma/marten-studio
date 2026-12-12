@@ -2491,4 +2491,54 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the parked identities page");
         });
     }
+
+    /// <summary>
+    /// UX3-LISTS-B (D55): Activity is a list. A read of the session details is audited (ViewDatabaseActivity), so the ring holds an entry and the page draws
+    /// its table and not its empty state; the scenario that makes it runs first, and the ring is the process's.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_activity_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-activity-seed", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/sessions"));
+            await studio.Page.Locator(".ms-sessions-stats").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.Page.Locator(".ms-sessions-table").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        });
+
+        // Activity is a page of no module and keeps no scope in its address; GoAsync waits for one, so the address names the store it would not add.
+        await AssertListPageAsync("activity", "activity?store=default", "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Activity", ".ms-page > p.ms-muted");
+    }
+
+    /// <summary>
+    /// The object list's heading says the schema after the title ("Database studio_sample"). Its notices (the gate's, Marten's, a refused list's and a cut list's)
+    /// are drawn only when they apply, and the sample shows none, so the shared helper cannot require one: whichever the page draws is checked here, and none is folded.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_database_objects_list_starts_within_300_px_and_does_not_scroll_sideways_at_390_px()
+    {
+        const string Address = "postgres/database?schema=studio_sample";
+        const string Notices = ".ms-db-access, .ms-db-marten-notice, .ms-db-refused, .ms-db-truncated";
+
+        await AssertListPageAsync("database-objects", Address, "() => document.querySelector('[data-ms-main] table tbody tr') !== null", "Database studio_sample");
+
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-database-objects-notices", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl(Address));
+            await studio.Page.WaitForFunctionAsync("() => document.querySelector('[data-ms-main] table tbody tr') !== null", null, Wait);
+
+            JsonElement shown = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                (selector) => {
+                    const found = [...document.querySelectorAll(selector)];
+                    return { count: found.length, folded: found.filter(e => !e.checkVisibility() || e.closest('details:not([open]), [hidden], [popover]:not(:popover-open), .ms-about') !== null).map(e => e.className) };
+                }
+                """,
+                Notices);
+            Record($"database-objects: notices '{Notices}' drawn {shown.GetProperty("count").GetInt32()}");
+            shown.GetProperty("folded").GetArrayLength().Should().Be(0, "every notice the object list draws is visible, never folded");
+
+            studio.AssertClean("the object list's notices");
+        });
+    }
 }

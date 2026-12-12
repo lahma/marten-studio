@@ -16471,10 +16471,6 @@ dialog.ms-modal::backdrop {
     text-transform: lowercase;
 }
 
-.ms-k-cluster-strip .ms-k-cluster-facts {
-    font-size: var(--ms-font-size-sm);
-}
-
 /* The filter and the topic count above the table. */
 .ms-k-toolbar {
     display: flex;
@@ -19536,4 +19532,14 @@ dialog.ms-modal::backdrop {
 /* A heading line inside a page's About, for what belongs to one of the page's sections. */
 .ms-about-heading {
     margin: var(--ms-space-sm) 0 0;
+
+/* ===== UX3-LISTS-B: the Activity page's filter row (D55) ===== */
+
+/* The list shape is a filter row, then the table. Activity's filter stood in the page's header row; with the shared header it is its own row above the table. */
+.ms-activity-toolbar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-md);
 }

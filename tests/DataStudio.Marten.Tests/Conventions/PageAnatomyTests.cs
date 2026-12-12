@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 17;
+    private const int NotYetCeiling = 14;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -41,12 +41,10 @@ public class PageAnatomyTests
     /// <summary>Pages not yet converted, sorted by path. A converting packet removes the pages it converts.</summary>
     private static readonly string[] NotYetConverted =
     [
-        "src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor",
         "src/DataStudio.Fisher/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor",
         "src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor",
-        "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor",
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor",
@@ -56,7 +54,6 @@ public class PageAnatomyTests
         "src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor",
         "src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor",
         "src/DataStudio.Sqlite/Components/Pages/SqliteStoragePage.razor",
-        "src/DataStudio/Components/Pages/Activity.razor",
         "src/DataStudio/Components/Pages/Front.razor",
     ];
 
@@ -93,6 +90,9 @@ public class PageAnatomyTests
         ["src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor"] = ("src/DataStudio.Sqlite/Components/Pages/SqliteConnectionPage.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor", "data-ms-main"),
+        ["src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor"] = ("src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor", "data-ms-main"),
+        ["src/DataStudio.Kafka/Components/Pages/KafkaHome.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaTopicsBody.razor", "data-ms-main"),
+        ["src/DataStudio/Components/Pages/Activity.razor"] = ("src/DataStudio/Components/Pages/Activity.razor", "data-ms-main"),
     };
 
     [Fact]

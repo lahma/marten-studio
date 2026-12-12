@@ -100,6 +100,63 @@ public class ActivityTests
         page.ShouldPutEveryTableInALabelledScrollRegion();
     }
 
+    /// <summary>UX3-LISTS-B (D55): the page's explanation is its About, closed until asked for, with the words it always had; the filter is a row of its own.</summary>
+    [Fact]
+    public void The_rings_explanation_is_the_pages_About_word_for_word_and_the_filter_is_its_own_row()
+    {
+        using var context = new StudioComponentContext();
+        Record(context, "ops", "DeleteDocument", succeeded: true);
+
+        var page = context.Render<Activity>();
+
+        page.Find("h1.ms-page-title").TextContent.Trim().Should().Be("Activity");
+        page.FindAll(".ms-page-header ~ p.ms-muted").Should().BeEmpty("the explanation is no standing paragraph");
+
+        var toggle = page.Find("button.ms-about-toggle");
+        toggle.GetAttribute("data-ms-toggle").Should().Be("about:shell/activity");
+        toggle.GetAttribute("aria-expanded").Should().Be("false");
+
+        var about = page.Find("#ms-about-shell-activity");
+        about.HasAttribute("hidden").Should().BeTrue("closed until the visitor asks for it");
+        string words = string.Join(' ', about.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        words.Should().StartWith("The most recent " + StudioActionLogService.MaxEntries + " actions taken through ")
+            .And.Contain(" in this process, newest first. The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211.");
+
+        page.Find(".ms-activity-toolbar input").Should().NotBeNull("the filter stands in a row of its own above the table");
+        page.FindAll(".ms-page-header input").Should().BeEmpty("nothing but the title, the actions and the About toggle stand in the header");
+    }
+
+    [Fact]
+    public void The_table_is_the_one_main_content_and_an_empty_ring_has_none()
+    {
+        using var context = new StudioComponentContext();
+
+        context.Render<Activity>().FindAll("[data-ms-main]").Should().BeEmpty("an empty state is no main content");
+
+        Record(context, "ops", "DeleteDocument", succeeded: true);
+        var page = context.Render<Activity>();
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("div.ms-table-scroll[role=region] table.ms-table")
+            .Should().NotBeNull("the main content is the table's own labelled scroll region (D25)");
+    }
+
+    /// <summary>The notices of D55 that stay: an empty ring says so, and a filter that matches nothing says that, each as a visible line.</summary>
+    [Fact]
+    public async Task An_empty_state_stays_visible_for_a_ring_with_nothing_and_for_a_filter_with_no_match()
+    {
+        using var context = new StudioComponentContext();
+        var page = context.Render<Activity>();
+
+        page.Find(".ms-empty-description").TextContent.Should().Contain("since this process started");
+
+        Record(context, "ops", "DeleteDocument", succeeded: true);
+        page = context.Render<Activity>();
+        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("nothing like this"));
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Should().Contain("No recorded action matches that filter."));
+        page.FindAll("[data-ms-main]").Should().BeEmpty();
+    }
+
     [Fact]
     public void A_failure_is_recorded_too_and_reads_as_failed()
     {
