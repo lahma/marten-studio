@@ -204,6 +204,57 @@ public class MaintenancePageTests
         page.Find(".ms-maint-bloat").TextContent.Should().Contain("9.5%").And.Contain("orders_pkey").And.Contain("45%");
     }
 
+    /// <summary>D55: a monitor. The title row holds Refresh and the mark, the explanations are the About, the numbers are one line of facts, and the triggers are the one main content.</summary>
+    [Fact]
+    public async Task The_page_is_a_monitor_with_its_explanations_in_the_About_one_line_of_facts_and_one_main_content()
+    {
+        (PostgresComponentContext context, FakeMaintenanceService _) = await ContextAsync(NineteenView());
+        await using PostgresComponentContext disposing = context;
+
+        var page = context.Render<Maintenance>();
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Maintenance");
+        page.Find(".ms-page-head-actions").TextContent.Should().Contain("Refresh").And.Contain("Mark");
+        page.Find(".ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/maintenance");
+
+        AngleSharp.Dom.IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
+        about.TextContent.Should().Contain("What autovacuum makes of each table: its dead rows, inserts and changes against the triggers")
+            .And.Contain("Each bar is a counter against twice its trigger")
+            .And.Contain("PostgreSQL 19's own score");
+        page.FindAll(".ms-maint-lead, .ms-maint-legend").Should().OnlyContain(static x => x.Closest(".ms-about") != null, "no standing paragraph holds them any more");
+
+        page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent).Should().Equal("tables judged", "behind", "due", "autovacuum off", "running now", "autovacuum workers busy");
+        page.FindAll(".ms-fact-line .ms-fact-value").Select(static x => x.TextContent).Should().Equal("2", "1", "0", "1", "1", "all");
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle("one main content in every state");
+        page.Find("[data-ms-main] .ms-maint-table").Should().NotBeNull();
+
+        // Reference detail is folded and remembered; what is running now and what comes next stay open.
+        page.FindAll("details.ms-collapsible").Select(static x => x.GetAttribute("data-ms-remember")).Should().Equal(
+            "postgres/maintenance/workers", "postgres/maintenance/freeze", "postgres/maintenance/horizon");
+        page.FindAll("details.ms-collapsible").Should().OnlyContain(static x => !x.HasAttribute("open"), "closed until asked for");
+        page.Find(".ms-maint-running").Closest("details").Should().BeNull();
+        page.Find(".ms-maint-next").Closest("details").Should().BeNull();
+    }
+
+    /// <summary>A notice is proved visible: it is there, and nothing closed, hidden or popped over holds it.</summary>
+    [Theory]
+    [InlineData(".ms-maint-measured")]
+    [InlineData(".ms-maint-withheld")]
+    [InlineData(".ms-maint-unseen")]
+    public async Task The_notices_that_change_how_the_page_reads_stay_visible(string selector)
+    {
+        (PostgresComponentContext context, FakeMaintenanceService _) = await ContextAsync(View());
+        await using PostgresComponentContext disposing = context;
+
+        var page = context.Render<Maintenance>();
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
+
+        page.Find(selector).Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the " + selector + " notice is a visible line (D55)");
+    }
+
     [Fact]
     public async Task A_refused_view_says_why_and_draws_nothing_else()
     {
@@ -215,6 +266,8 @@ public class MaintenancePageTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-maint-refusal").Should().ContainSingle());
         page.Find(".ms-maint-refusal").TextContent.Should().Contain("may not see this database's maintenance");
+        page.Find(".ms-maint-refusal").HasAttribute("data-ms-main").Should().BeTrue("a refusal is the page's main content when there is nothing else");
+        page.Find(".ms-maint-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll(".ms-maint-table").Should().BeEmpty();
     }
 

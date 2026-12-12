@@ -10540,40 +10540,6 @@ a.ms-schema-health-mark:focus-visible {
     font-size: var(--ms-font-size-sm);
 }
 
-.ms-storage-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: var(--ms-space-sm);
-    margin: 0 0 var(--ms-space-md);
-}
-
-.ms-storage-tile {
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-}
-
-.ms-storage-tile dt {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-storage-tile dd {
-    margin: 0;
-}
-
-.ms-storage-tile-value {
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-semibold);
-    font-variant-numeric: tabular-nums;
-}
-
-.ms-storage-tile-note {
-    font-size: var(--ms-font-size-xs);
-    color: var(--ms-color-text-secondary);
-}
-
 .ms-storage-heading {
     margin: var(--ms-space-lg) 0 var(--ms-space-sm);
     font-size: var(--ms-font-size-lg);
@@ -10618,12 +10584,6 @@ a.ms-schema-health-mark:focus-visible {
 .ms-storage-measured {
     color: var(--ms-color-text-secondary);
     font-size: var(--ms-font-size-xs);
-}
-
-@media (max-width: 640px) {
-    .ms-storage-tiles {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 /* ==========================================================================
@@ -14611,10 +14571,6 @@ a.ms-schema-health-mark:focus-visible {
 .ms-mark-column {
     min-width: 9rem;
     font-variant-numeric: tabular-nums;
-}
-
-.ms-mark-delta {
-    white-space: nowrap;
 }
 
 /* ===== 1.2-H-C Health finding actions ===== */
@@ -19427,4 +19383,52 @@ dialog.ms-modal::backdrop {
 
 .ms-mon-controls {
     margin: 0;
+}
+
+/* ===== UX3-PG-MONITORS-B: the Storage, Maintenance and SQLite Storage pages are monitors (D55) ===== */
+
+/* The header's actions on these pages: Refresh, and Mark's chip with its button, in one row that wraps instead of widening the page. */
+.ms-pgmon-actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+}
+
+/* What changes how the status line reads, as one line under it: each notice is a phrase of it, in the secondary text colour (the muted grey is under 4.5:1). */
+.ms-pgmon-notices {
+    margin: 0;
+    max-width: 120ch;
+    color: var(--ms-color-text-secondary);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-pgmon-notice {
+    margin-right: var(--ms-space-sm);
+}
+
+/* The heading of the table the page is about stands close under what leads it: the page's own gap spaces it, not the heading's top margin. */
+.ms-pgmon-heading {
+    margin-top: 0;
+}
+
+/* The heading of the card whose table leads the page keeps its gap under it small, so the table is not pushed down by a title. The class twice: a section's own `> h2`
+   rule is more specific than one class, and the heading is not to be re-declared by its name here. */
+.ms-pgmon-title.ms-pgmon-title {
+    margin-bottom: var(--ms-space-sm);
+    padding-bottom: var(--ms-space-xs);
+}
+
+/* The freshness line of the sweep takes the width of the page, so at a desktop width it is one line and not two (72rem cut it). */
+.ms-pgmon-measured {
+    max-width: none;
+}
+
+/* The Measure button and the hint about it stand side by side on the table's own bar. */
+.ms-pgmon-bar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-sm);
 }

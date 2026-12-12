@@ -165,7 +165,7 @@ public sealed class ReadOnlyProofTests
 
         context.Navigate("studio/sqlite/storage");
         IRenderedComponent<SqliteStoragePage> storage = context.Render<SqliteStoragePage>();
-        storage.WaitForElement("[data-tile='in-use']", Wait);
+        storage.WaitForAssertion(() => storage.FindAll(".ms-fact-line").Should().HaveCount(2), Wait);
 
         context.Navigate("studio/sqlite/relationships");
         IRenderedComponent<Relationships> graph = context.Render<Relationships>();

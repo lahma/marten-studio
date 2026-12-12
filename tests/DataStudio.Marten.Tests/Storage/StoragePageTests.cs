@@ -178,12 +178,16 @@ public class StoragePageTests
         await using StudioComponentContext context = await ContextAsync(storage);
 
         var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        page.TextOfAll(".ms-storage-tile dt").Should().Equal("Database size", "Growth a day", "Growth a month", "Statistics since", "Tables");
-        page.Find(".ms-storage-tile-value").TextContent.Should().Be("400 MiB");
-        page.TextOfAll(".ms-storage-tile-value")[1].Should().StartWith("+", "100 000 net rows over three days");
-        page.Markup.Should().Contain("at the current daily rate").And.Contain("From pg_stat_checkpointer.stats_reset");
+        page.TextOfAll(".ms-fact .ms-fact-label").Should().Equal("database size", "growth a day", "growth a month", "statistics since", "tables");
+        page.Find(".ms-fact .ms-fact-value").TextContent.Should().Be("400 MiB");
+        page.TextOfAll(".ms-fact .ms-fact-value")[1].Should().StartWith("+", "100 000 net rows over three days");
+        page.Markup.Should().Contain("at the current daily rate", "the growth fact's tooltip says what the rate is");
+        page.Find("[data-notice='window']").TextContent.Should().Contain("From pg_stat_checkpointer.stats_reset");
+        VisibleNotice(page, "window");
+        VisibleNotice(page, "coverage");
+        page.Find("[data-ms-main]").QuerySelector(".ms-storage-table").Should().NotBeNull("the largest tables are the page's main content");
 
         string[] firstCells = [.. page.FindAll(".ms-storage-table tbody tr td:first-child").Select(static x => x.TextContent.Trim())];
         firstCells.Should().Equal("public.orders", WithheldNames.Token, "quartz.qrtz_triggers");
@@ -193,6 +197,39 @@ public class StoragePageTests
         page.Find(".ms-storage-withheld").TextContent.Should().Contain("MartenOptions.Capabilities.BrowseDatabase");
         page.Find(".ms-storage-table tbody tr td:first-child a").GetAttribute("href").Should().Contain("postgres/database/object").And.Contain("name=orders");
         page.Markup.Should().Contain("ms-storage-bar");
+    }
+
+    /// <summary>
+    /// D55: the page is a monitor. Its title row carries Refresh and the mark, its two explanations are its About word for word (closed until asked
+    /// for, the pointer at Maintenance among them), its numbers are one line of facts, and the largest tables are its one main content.
+    /// </summary>
+    [Fact]
+    public async Task The_page_is_a_monitor_with_its_explanations_in_the_About_and_one_main_content()
+    {
+        FakeStorageService storage = new()
+        {
+            View = await Service(Hiding()).ShowAsync(Facts(TimeSpan.FromDays(3)), new StudioScope("default", "localhost.marten", null),
+                static () => Task.FromResult<DatabaseGate?>(Gate())),
+        };
+        await using StudioComponentContext context = await ContextAsync(storage);
+
+        var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Storage");
+        page.Find(".ms-page-head-actions").TextContent.Should().Contain("Refresh").And.Contain("Mark");
+        page.Find(".ms-about-toggle").GetAttribute("data-ms-toggle").Should().Be("about:postgres/storage");
+
+        AngleSharp.Dom.IElement about = page.Find(".ms-about");
+        about.HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
+        about.TextContent.Should().Contain("How big this database is, how fast it grows and which tables hold the space")
+            .And.Contain("Sizes are the catalog's page counts, as of each table's last VACUUM or ANALYZE")
+            .And.Contain("What autovacuum makes of the same tables");
+        page.FindAll("p.ms-storage-lead, p.ms-storage-estimates").Should().OnlyContain(static x => x.Closest(".ms-about") != null, "no standing paragraph holds them any more");
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle("one main content in every state");
+        page.Find("[data-ms-main] .ms-storage-table").Should().NotBeNull();
+        page.FindAll(".ms-stat-card, .ms-storage-tile").Should().BeEmpty("a number that links nowhere is a fact, not a tile");
     }
 
     /// <summary>
@@ -223,7 +260,7 @@ public class StoragePageTests
         await using StudioComponentContext context = await ContextAsync(storage);
 
         var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
         page.TextOfAll(".ms-storage-table thead th").Contains("Stats since").Should().Be(drawn);
 
@@ -259,9 +296,10 @@ public class StoragePageTests
         await using (StudioComponentContext context = await ContextAsync(storage))
         {
             var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-            page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+            page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
             AngleSharp.Dom.IElement link = page.Find(".ms-storage-estimates a");
+            link.Closest(".ms-about").Should().NotBeNull("the pointer to Maintenance is part of the page's About, word for word");
             link.TextContent.Should().Be("Maintenance");
             link.GetAttribute("href").Should().Be("postgres/maintenance?store=default&db=localhost.marten");
         }
@@ -320,12 +358,13 @@ public class StoragePageTests
         await using StudioComponentContext context = await ContextAsync(storage);
 
         var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        string[] values = [.. page.TextOfAll(".ms-storage-tile-value")];
+        string[] values = [.. page.TextOfAll(".ms-fact .ms-fact-value")];
         values[1].Should().Be("–");
         values[2].Should().Be("–");
-        page.TextOfAll(".ms-storage-tile-note")[1].Should().Be("needs a day of statistics: 5 h so far");
+        page.Find("[data-notice='growth']").TextContent.Should().Be("needs a day of statistics: 5 h so far");
+        VisibleNotice(page, "growth");
     }
 
     [Fact]
@@ -351,17 +390,18 @@ public class StoragePageTests
         await using StudioComponentContext context = await ContextAsync(storage);
 
         var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        string[] values = [.. page.TextOfAll(".ms-storage-tile-value")];
+        string[] values = [.. page.TextOfAll(".ms-fact .ms-fact-value")];
         values[0].Should().Be("400 MiB");
         values[1].Should().Be("–");
         values[2].Should().Be("–");
         values[3].Should().Be("–");
 
-        string[] notes = [.. page.TextOfAll(".ms-storage-tile-note")];
-        notes[1].Should().Be("not available: the statistics window could not be read (SQLSTATE 42501)");
-        notes[3].Should().Be("Not available: the statistics window could not be read (SQLSTATE 42501).");
+        page.Find("[data-notice='growth']").TextContent.Should().Be("not available: the statistics window could not be read (SQLSTATE 42501)");
+        page.Find("[data-notice='window']").TextContent.Should().Be("Not available: the statistics window could not be read (SQLSTATE 42501).");
+        VisibleNotice(page, "growth");
+        VisibleNotice(page, "window");
         page.FindAll(".ms-storage-table tbody tr").Should().ContainSingle("the tables are read without the window");
         page.FindAll(".ms-error-alert").Should().BeEmpty("a missing window is a note, not a failed page");
     }
@@ -379,6 +419,8 @@ public class StoragePageTests
         page.WaitForAssertion(() => page.FindAll(".ms-storage-refusal").Should().ContainSingle());
 
         page.Find(".ms-storage-refusal").TextContent.Should().Contain("MartenOptions.StoreAuthorizationPolicy");
+        page.Find(".ms-storage-refusal").HasAttribute("data-ms-main").Should().BeTrue("a refusal is the page's one main content when there is nothing else");
+        page.Find(".ms-storage-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the refusal is a visible line");
         page.FindAll(".ms-storage-table").Should().BeEmpty();
     }
 
@@ -487,16 +529,24 @@ public class StoragePageTests
         await using StudioComponentContext context = await ContextAsync(storage);
 
         var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-storage-tiles").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        page.TextOfAll(".ms-storage-tile-value")[^1].Should().Be(open ? "4" : "2");
-        page.TextOfAll(".ms-storage-tile-note")[^1].Should().Be("Judged: " + (open ? WholeCoverage : OwnCoverage) + ".");
+        page.TextOfAll(".ms-fact .ms-fact-value")[^1].Should().Be(open ? "4" : "2");
+        page.Find("[data-notice='coverage']").TextContent.Should().Be("Judged: " + (open ? WholeCoverage : OwnCoverage) + ".");
+        VisibleNotice(page, "coverage");
 
         if (!open)
         {
             page.Markup.Should().NotContain("3,412").And.NotContain("a sweep judges at most",
                 "nothing on the page counts what the schemas only BrowsableSchemas admits hold");
         }
+    }
+
+    /// <summary>A notice is proved visible: it is there and nothing closed, hidden or popped over holds it (finding its text anywhere proves nothing).</summary>
+    private static void VisibleNotice(IRenderedComponent<DataStudio.Postgres.Components.Pages.Storage.Storage> page, string notice)
+    {
+        AngleSharp.Dom.IElement element = page.Find("[data-notice='" + notice + "']");
+        element.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the " + notice + " notice stays on the page as a visible line (D55)");
     }
 
     private sealed class Set(IReadOnlyList<StudioTable> tables, string? coverage = null, string? ownSchemasCoverage = null) : IStudioTableSet

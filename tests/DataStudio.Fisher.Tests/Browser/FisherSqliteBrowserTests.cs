@@ -24,9 +24,9 @@ public sealed class FisherSqliteBrowserTests(BrowserSuiteFixture fixture) : Fish
         await AdminAsync("fisher-sqlite-storage", async studio =>
         {
             await OpenSqliteAsync(studio, "storage");
-            await ShowsAsync(Content(studio), "Database file");
-            await ShowsAsync(Content(studio), "Write-ahead log");
-            await ShowsAsync(Content(studio), "Page size");
+            await ShowsAsync(Content(studio), "database file");
+            await ShowsAsync(Content(studio), "write-ahead log");
+            await ShowsAsync(Content(studio), "page size");
             await ShowsAsync(Content(studio), "orders.db");
         });
     }

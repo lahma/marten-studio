@@ -40,39 +40,61 @@
 <PageTitle>Maintenance</PageTitle>
 
 <div class="ms-page ms-maint">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Maintenance</h1>
-        <div class="ms-maint-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-            <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(since?.Ended is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
-        </div>
-    </div>
-
-    <p class="ms-maint-lead">
-        What autovacuum makes of each table: its dead rows, inserts and changes against the triggers autovacuum itself computes -
-        the table's own storage parameters over the server's settings - with what is running now, the freeze forecast and who
-        holds the vacuum horizon. It changes nothing; the one thing it runs on its own is a bloat measure, when you press it.
-    </p>
+    @* The lead is the page's About (D55): closed until asked for, word for word. *@
+    <PageHeader Title="Maintenance" AboutKey="postgres/maintenance">
+        <Actions>
+            <div class="ms-maint-actions ms-pgmon-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+                <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(since?.Ended is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
+            </div>
+        </Actions>
+        <About>
+            <p class="ms-maint-lead">
+                What autovacuum makes of each table: its dead rows, inserts and changes against the triggers autovacuum itself computes -
+                the table's own storage parameters over the server's settings - with what is running now, the freeze forecast and who
+                holds the vacuum horizon. It changes nothing; the one thing it runs on its own is a bloat measure, when you press it.
+            </p>
+            @if (view is { TablesRead: true, Tables.Count: > 0 })
+            {
+                <p class="ms-maint-legend">
+                    Each bar is a counter against twice its trigger: the mark in the middle is the trigger autovacuum acts past, and a
+                    full bar is past twice it. A partitioned table shows its partition furthest behind.
+                </p>
+            }
+            @if (view is { ScoresRead: true, Next.Count: > 0 })
+            {
+                <p class="ms-maint-legend">
+                    PostgreSQL 19's own score (<code>pg_stat_autovacuum_scores</code>): the largest of the parts autovacuum weighs,
+                    each a counter against its trigger, so a score of 1 or more is a table autovacuum takes at its next look. A
+                    partitioned table shows the partition autovacuum would take first.
+                </p>
+            }
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && view is null))
     {
         @* A static render reads nothing: the sweep starts once the page is interactive. *@
-        <LoadingSpinner />
+        <div data-ms-main>
+            <LoadingSpinner />
+        </div>
     }
     else if (error is { Length: > 0 })
     {
-        <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (view is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a database in the header to see its maintenance.</p>
         </div>
     }
     else if (view.Refusal != MaintenanceRefusal.None)
     {
-        <div class="ms-alert ms-alert-warning ms-maint-refusal" role="status">
+        <div class="ms-alert ms-alert-warning ms-maint-refusal" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@view.Reason</p>
             </div>
@@ -95,36 +117,62 @@
             <p class="ms-mark-note ms-muted" role="note">@caveat</p>
         }
 
+        @if (view.TablesRead)
+        {
+            @* The status line (D55): what autovacuum is doing, in numbers that link nowhere - the table they count is the page's main content, just below. *@
+            <FactLine Label="Autovacuum at a glance">
+                <Fact Value="@SessionText.Number(view.Tables.Count)" Label="@(view.Tables.Count == 1 ? "table judged" : "tables judged")" />
+                <Fact Value="@SessionText.Number(view.Tables.Count(static x => x.Behind))" Label="behind" />
+                <Fact Value="@SessionText.Number(view.Tables.Count(static x => x is { Behind: false, Due: true }))" Label="due" />
+                @if (view.Tables.Count(static x => x.Off is not null) is > 0 and var off)
+                {
+                    <Fact Value="@SessionText.Number(off)" Label="autovacuum off" />
+                }
+                @if (view.Running.Read)
+                {
+                    <Fact Value="@SessionText.Number(view.Running.Rows.Count)" Label="running now" />
+                }
+                @if (view.Workers is { Autovacuum: false })
+                {
+                    <Fact Value="off" Label="autovacuum" />
+                }
+                @if (view.Workers is { Saturated: true })
+                {
+                    <Fact Value="all" Label="autovacuum workers busy" />
+                }
+            </FactLine>
+        }
+
         @if (view.MeasuredAt is { } measured)
         {
-            <p class="ms-maint-measured">
+            <p class="ms-maint-measured ms-pgmon-measured">
                 Read by the health sweep @Preferences.FormatInSelectedTimeZone(measured) (<TimeAgo Timestamp="measured" />). Counters read just
                 after a manual VACUUM can be inflated: a backend's pending counts reach the statistics after the VACUUM reset them.
             </p>
         }
 
         <section class="ms-section ms-maint-triggers" aria-labelledby="ms-maint-triggers-title">
-            <h2 class="ms-section-title" id="ms-maint-triggers-title">Triggers</h2>
+            <h2 class="ms-section-title ms-pgmon-title" id="ms-maint-triggers-title">Triggers</h2>
 
             @if (!view.TablesRead)
             {
-                <p class="ms-muted">The table read did not finish in this sweep; the Health page's T07 row says why.</p>
+                <div data-ms-main>
+                    <p class="ms-muted">The table read did not finish in this sweep; the Health page's T07 row says why.</p>
+                </div>
             }
             else if (view.Tables.Count == 0)
             {
-                <p class="ms-muted">
-                    @(view.TablesWithheld > 0
-                        ? "Every judged table is in a schema the database browser does not show you."
-                        : "No table is judged in this database.")
-                </p>
+                <div data-ms-main>
+                    <p class="ms-muted">
+                        @(view.TablesWithheld > 0
+                            ? "Every judged table is in a schema the database browser does not show you."
+                            : "No table is judged in this database.")
+                    </p>
+                </div>
             }
             else
             {
-                <p class="ms-maint-legend">
-                    Each bar is a counter against twice its trigger: the mark in the middle is the trigger autovacuum acts past, and a
-                    full bar is past twice it. A partitioned table shows its partition furthest behind.
-                </p>
-
+                <div data-ms-main>
                 <TableScroll Label="Autovacuum's triggers for each table">
                     <table class="ms-table ms-maint-table">
                         <thead>
@@ -223,6 +271,7 @@
                         </tbody>
                     </table>
                 </TableScroll>
+                </div>
 
                 @if (view.TablesCut > 0)
                 {
@@ -319,12 +368,6 @@
                 }
                 else
                 {
-                    <p class="ms-maint-legend">
-                        PostgreSQL 19's own score (<code>pg_stat_autovacuum_scores</code>): the largest of the parts autovacuum weighs,
-                        each a counter against its trigger, so a score of 1 or more is a table autovacuum takes at its next look. A
-                        partitioned table shows the partition autovacuum would take first.
-                    </p>
-
                     <TableScroll Label="The tables autovacuum would take next, by its own score">
                         <table class="ms-table ms-maint-next-table">
                             <thead>
@@ -433,9 +476,11 @@
             }
         </section>
 
-        <section class="ms-section ms-maint-workers" aria-labelledby="ms-maint-workers-title">
-            <h2 class="ms-section-title" id="ms-maint-workers-title">Workers</h2>
-
+        @* The reference facts are detail (D55): folded, with one line that says what is inside. *@
+        <section class="ms-section ms-maint-workers">
+          <Collapsible Title="Workers" RememberKey="postgres/maintenance/workers">
+            <Summary>@(view.Workers is { } workersSummary ? workersSummary.Busy + (workersSummary.Autovacuum ? string.Empty : ", autovacuum off") : "not read in this sweep")</Summary>
+            <ChildContent>
             @if (view.Workers is { } workers)
             {
                 <dl class="ms-maint-facts">
@@ -453,11 +498,14 @@
             {
                 <p class="ms-muted">The workers were not read in this sweep.</p>
             }
+            </ChildContent>
+          </Collapsible>
         </section>
 
-        <section class="ms-section ms-maint-freeze" aria-labelledby="ms-maint-freeze-title">
-            <h2 class="ms-section-title" id="ms-maint-freeze-title">Freeze forecast</h2>
-
+        <section class="ms-section ms-maint-freeze">
+          <Collapsible Title="Freeze forecast" RememberKey="postgres/maintenance/freeze">
+            <Summary>@(view.Freeze is { } freezeSummary ? "transaction ids at " + Wraparound.Count(freezeSummary.TransactionIds.Age) + " of " + Wraparound.Count(freezeSummary.TransactionIds.ForcedLine) + " before a forced freeze" : "the wraparound read did not finish in this sweep")</Summary>
+            <ChildContent>
             @if (view.Freeze is { } freeze)
             {
                 <TableScroll Label="Transaction-id and multixact ages against their lines">
@@ -506,11 +554,14 @@
             {
                 <p class="ms-muted">The wraparound read did not finish in this sweep; the Health page's T12 row says why.</p>
             }
+            </ChildContent>
+          </Collapsible>
         </section>
 
-        <section class="ms-section ms-maint-horizon" aria-labelledby="ms-maint-horizon-title">
-            <h2 class="ms-section-title" id="ms-maint-horizon-title">Vacuum horizon</h2>
-
+        <section class="ms-section ms-maint-horizon">
+          <Collapsible Title="Vacuum horizon" RememberKey="postgres/maintenance/horizon">
+            <Summary>@(view.Horizon.Finding is { } horizonSummary ? horizonSummary.Finding.Title : view.Horizon.Note ?? "Nothing holds the vacuum horizon back.")</Summary>
+            <ChildContent>
             @if (view.Horizon.Finding is { } holder)
             {
                 <p class="ms-maint-horizon-title">
@@ -529,6 +580,8 @@
             {
                 <p class="ms-muted">@(view.Horizon.Note ?? "Nothing holds the vacuum horizon back.")</p>
             }
+            </ChildContent>
+          </Collapsible>
         </section>
     }
 </div>
