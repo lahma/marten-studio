@@ -182,8 +182,6 @@
                                   Capability="@nameof(StudioCapability.ControlDaemon)" />
                     <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
                                   Capability="@nameof(StudioCapability.CorrectProgression)" />
-                    <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.RebuildProjections))"
-                                  Capability="@nameof(StudioCapability.RebuildProjections)" />
 
                     @if (!DaemonHostedHere && !ExternallyManaged)
                     {
@@ -334,7 +332,8 @@
                                            An item that cannot be used is drawn and says why, never left out. *@
                                         <MenuButton Text="@Text.MoreActions"
                                                     Label="@(Text.MoreActions + ": " + projection.Name)"
-                                                    Items="@RowMenu(projection.Name)" />
+                                                    Items="@RowMenu(projection.Name)"
+                                                    DisabledItems="@(RebuildEnabledFor(projection.Name) ? null : OnlyItemDisabled)" />
                                     }
                                 </Actions>
                             </ProjectionRow>
@@ -792,10 +791,14 @@
         </text>;
     }
 
+    /// <summary>The set that disables a row menu's one item (Rebuild).</summary>
+    private static readonly IReadOnlySet<int> OnlyItemDisabled = new HashSet<int> { 0 };
+
     /// <summary>
     /// A projection row's menu of rare actions (D55 rule 5): Rebuild, and why it cannot be used when it cannot - the capability's option, the write policy's
-    /// refusal, no daemon here, or a rebuild already running. <see cref="MenuButton" /> has no disabled state, so a refused item is drawn with its reason and does
-    /// nothing when chosen; the service refuses it independently either way.
+    /// refusal, no daemon here, or a rebuild already running. A refused item is disabled (<c>DisabledItems</c>) and its reason is its second line, which is the
+    /// refusal's notice; the guard stays here as well, because the state can change between drawing the menu and choosing the item, and the service refuses it
+    /// independently either way.
     /// </summary>
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> RowMenu(string projectionName)
     {

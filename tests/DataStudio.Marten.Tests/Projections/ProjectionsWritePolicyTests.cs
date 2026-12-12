@@ -62,8 +62,9 @@ public class ProjectionsWritePolicyTests
             control.GetAttribute("title").Should().Contain("may not correct projection progress here");
         }
 
-        // MenuButton has no disabled state: the refused item is drawn, says why in its second line, and does nothing when chosen.
+        // The refused item is disabled and says why in its second line, which is the refusal's notice: the page draws no line of its own for it.
         IElement rebuild = page.Find(".ms-menu-item");
+        rebuild.GetAttribute("aria-disabled").Should().Be("true");
         rebuild.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("may not rebuild projections here");
     }
 
@@ -76,8 +77,7 @@ public class ProjectionsWritePolicyTests
 
         page.TextOfAll(".ms-write-refusal").Should().Equal(
             WritePolicyRefusal.For(StudioCapability.ControlDaemon),
-            WritePolicyRefusal.For(StudioCapability.CorrectProgression),
-            WritePolicyRefusal.For(StudioCapability.RebuildProjections));
+            WritePolicyRefusal.For(StudioCapability.CorrectProgression));
 
         page.FindAll(".ms-capability-disabled").Should().BeEmpty(
             "every capability is on; it is the visitor who was refused");
@@ -97,10 +97,10 @@ public class ProjectionsWritePolicyTests
 
         page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeFalse();
         page.Find(".ms-daemon-correct-progression").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("may not rebuild projections here");
+        page.Find(".ms-menu-item").GetAttribute("aria-disabled").Should().Be("true");
+        page.Find(".ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain(WritePolicyRefusal.For(StudioCapability.RebuildProjections));
 
-        page.TextOfAll(".ms-write-refusal")
-            .Should().Equal(WritePolicyRefusal.For(StudioCapability.RebuildProjections));
+        page.FindAll(".ms-write-refusal").Should().BeEmpty("the refused item's second line is the notice for the rebuild, so the page draws none");
     }
 
     /// <summary>

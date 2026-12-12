@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
@@ -248,10 +249,10 @@ public class ProjectionsAnatomyTests
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
-        page.Find("a.ms-daemon-attention").Click();
+        await page.Find("a.ms-daemon-attention").ClickAsync(new());
 
-        context.JSInterop.Invocations["martenStudio.scroll.intoView"]
-            .Should().Contain(x => (string?) x.Arguments[0] == "shard-Stuck-All");
+        page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.scroll.intoView"]
+            .Should().Contain(x => (string?) x.Arguments[0] == "shard-Stuck-All"));
     }
 
     [Fact]
@@ -276,6 +277,7 @@ public class ProjectionsAnatomyTests
     public async Task Rebuild_is_an_item_of_the_rows_More_actions_menu_which_opens_the_confirmation_it_always_did()
     {
         await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ShellOptions.RefreshInterval = TimeSpan.FromHours(1);
         context.ProjectionData.WithProjection("DailySales");
         await context.ReadyAsync();
 
@@ -292,10 +294,11 @@ public class ProjectionsAnatomyTests
         items.Select(static x => x.QuerySelector(".ms-menu-item-label")!.TextContent).Should().Equal("Rebuild");
         row.QuerySelector(".ms-menu-item-detail").Should().BeNull("a usable item has nothing to excuse");
 
-        items[0].Click();
+        // Awaited: the sync Click() returns when the menu's handler has started, not when the page's work behind it is done.
+        await page.Find("[data-projection='DailySales'] [role='menuitem']").ClickAsync(new());
 
-        // No wait: the fake answers at once, so the dialog is on screen when the click returns - a page that waits for its next poll to draw it fails here.
-        page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All");
+        // The refresh interval is an hour, so a page that waits for its next poll to draw the dialog never does within the wait: only a page that renders for the click passes.
+        page.WaitForAssertion(() => page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All"));
         context.ProjectionData.Calls.Should().Contain("Describe:DailySales", "the call the refused item's test looks for under this name");
     }
 
@@ -318,22 +321,81 @@ public class ProjectionsAnatomyTests
         readOnly.Render<Page>().FindAll(".ms-menu-button").Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task An_item_that_cannot_be_used_is_drawn_with_its_reason_and_chosen_it_opens_nothing()
+    [Theory]
+    [InlineData("capability", "Capabilities.RebuildProjections")]
+    [InlineData("policy", "may not rebuild projections here")]
+    [InlineData("no daemon", "No async daemon is hosted")]
+    [InlineData("already running", "already running")]
+    public async Task An_item_that_cannot_be_used_is_disabled_with_its_reason_as_its_second_line_and_chosen_it_opens_nothing(string scenario, string reason)
     {
-        await using StudioComponentContext context = new StudioComponentContext(); // RebuildProjections is off
+        await using StudioComponentContext context = new();
+
+        switch (scenario)
+        {
+            case "capability":
+                break;
+
+            case "policy":
+                context.WithAllCapabilities();
+                context.Options.WriteAuthorizationPolicy = "MartenWriter";
+                context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
+                break;
+
+            case "no daemon":
+                context.WithAllCapabilities();
+                context.ProjectionData.WithNoDaemonHere();
+                break;
+
+            default:
+                context.WithAllCapabilities();
+                context.ProjectionData.WithRunningOperation("abc123", "DailySales");
+                break;
+        }
+
         context.ProjectionData.WithProjection("DailySales");
         await context.ReadyAsync();
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
         IElement item = page.Find("[data-projection='DailySales'] [role='menuitem']");
-        item.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("Capabilities.RebuildProjections", "the option a host would set (D4)");
+        item.GetAttribute("aria-disabled").Should().Be("true", scenario);
+        item.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain(reason, scenario);
 
         item.Click();
 
-        page.FindAll("dialog[open], .ms-modal-open").Should().BeEmpty();
-        context.ProjectionData.Calls.Should().NotContain("Describe:DailySales", "a refused item asks the service nothing");
+        page.FindAll(".ms-rebuild-scope").Should().BeEmpty("a disabled item opens no dialog");
+        context.ProjectionData.Calls.Should().NotContain("Describe:DailySales", "a disabled item asks the service nothing");
+    }
+
+    [Fact]
+    public async Task A_usable_item_is_not_aria_disabled_and_the_menu_says_no_refusal_beside_it()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Options.WriteAuthorizationPolicy = "MartenWriter";
+        context.AuthorizationService.Allow(static _ => true);
+        context.ProjectionData.WithProjection("DailySales");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        IElement item = page.Find("[data-projection='DailySales'] [role='menuitem']");
+        item.HasAttribute("aria-disabled").Should().BeFalse();
+        item.QuerySelector(".ms-menu-item-detail").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_refused_rebuild_is_said_once_in_the_menu_and_not_again_as_a_line_of_the_page()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Options.WriteAuthorizationPolicy = "MartenWriter";
+        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
+        context.ProjectionData.WithProjection("DailySales");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.FindAll(".ms-write-refusal").Should().BeEmpty("the item's second line is the refusal's notice (D55), so a standing copy would show it twice");
+        page.Find(".ms-menu-item-detail").TextContent.Should().Contain("may not rebuild projections here");
     }
 
     // ---- The main content ----
