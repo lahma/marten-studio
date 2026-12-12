@@ -13,12 +13,14 @@
             <code class="ms-finding-code">@Code</code>
             @(" ")
         }
-        @if (!string.IsNullOrEmpty(Subject))
+        @if (HeadingLevel > 0)
         {
-            <span class="ms-finding-subject">@Subject</span>
-            @(" ")
+            @Heading
         }
-        <span class="ms-finding-summary">@Summary</span>
+        else
+        {
+            @Title
+        }
         @if (Trailing is not null)
         {
             @(" ")
@@ -30,6 +32,33 @@
 
 @code {
     private bool initiallyOpen;
+
+    /// <summary>The subject and the summary, which a heading wraps when the row has one.</summary>
+    private RenderFragment Title => builder =>
+    {
+        if (!string.IsNullOrEmpty(Subject))
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "ms-finding-subject");
+            builder.AddContent(2, Subject);
+            builder.CloseElement();
+            builder.AddContent(3, " ");
+        }
+
+        builder.OpenElement(4, "span");
+        builder.AddAttribute(5, "class", "ms-finding-summary");
+        builder.AddContent(6, Summary);
+        builder.CloseElement();
+    };
+
+    /// <summary>A heading of the chosen level round the title: a <c>summary</c> may hold one, and a screen reader's heading list then finds each finding.</summary>
+    private RenderFragment Heading => builder =>
+    {
+        builder.OpenElement(0, "h" + HeadingLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.AddAttribute(1, "class", "ms-finding-heading");
+        builder.AddContent(2, Title);
+        builder.CloseElement();
+    };
 
     private static readonly string[] Severities = ["critical", "warning", "info", "ok"];
 
@@ -64,6 +93,13 @@
     [Parameter]
     public bool Open { get; set; }
 
+    /// <summary>
+    /// 0 (the default) draws no heading. 2 to 6 wraps the subject and the summary in a heading of that level (the page's own outline decides
+    /// which), so a visitor who moves by heading finds each row. Anything else throws.
+    /// </summary>
+    [Parameter]
+    public int HeadingLevel { get; set; }
+
     /// <summary>Optional chips or counts at the end of the summary line. It stands inside the <c>summary</c>, which is itself a button: no link and no button belongs here.</summary>
     [Parameter]
     public RenderFragment? Trailing { get; set; }
@@ -79,6 +115,11 @@
         if (string.IsNullOrWhiteSpace(SeverityLabel))
         {
             throw new ArgumentException("FindingRow: the SeverityLabel is empty, which would leave the severity to colour alone.", nameof(SeverityLabel));
+        }
+
+        if (HeadingLevel is not 0 and (< 2 or > 6))
+        {
+            throw new ArgumentException("FindingRow: the HeadingLevel " + HeadingLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) + " is not 0 (none) or 2 to 6.", nameof(HeadingLevel));
         }
 
         if (Array.IndexOf(Severities, Severity) < 0)

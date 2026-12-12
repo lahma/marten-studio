@@ -2217,7 +2217,8 @@
     // A finding's address ends in its card's fragment (`health?store=x#finding-c08-temp-files`, issue #33), and the
     // browser looks for that element when the document arrives, before the circuit has read the sweep and drawn the
     // cards, so it finds nothing and leaves the page at the top. The page calls this once its report is on screen:
-    // it opens whatever <details> holds the card (a muted finding sits in a closed one), scrolls the card to the top of
+    // it opens whatever <details> holds the card (a muted finding sits in a closed one) or is the card (a finding row, whose
+    // summary then takes focus), scrolls the card to the top of
     // the view and marks it with `ms-health-finding-linked` for two seconds, so the eye finds it. Answers whether the
     // card was there, so the page can say when it is not.
     //
@@ -2244,6 +2245,14 @@
                 }
 
                 card.scrollIntoView({ block: "start", behavior: "auto" });
+
+                // A finding row is a details: it opens (above) and its summary takes focus, so a keyboard or screen-reader visitor lands where the link said.
+                if (card.tagName === "DETAILS") {
+                    const summary = card.querySelector(":scope > summary");
+                    if (summary) {
+                        summary.focus({ preventScroll: true });
+                    }
+                }
 
                 if (markedCard) {
                     markedCard.classList.remove("ms-health-finding-linked");
