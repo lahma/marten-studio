@@ -226,6 +226,7 @@ public class DatabaseConsoleServiceTests
 
         result.Error.Should().NotBeNull();
         result.Succeeded.Should().BeFalse();
+        result.ConnectionFailed.Should().BeFalse("the engine answered the statement: the editor's box is what was refused");
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Succeeded.Should().BeFalse();
@@ -246,6 +247,7 @@ public class DatabaseConsoleServiceTests
         SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
 
         result.Error!.SqlState.Should().Be("08006");
+        result.ConnectionFailed.Should().BeTrue("the editor reads it to leave its box unmarked: nothing ran");
         result.Notices.Should().Equal("a notice");
         result.Duration.Should().Be(TimeSpan.Zero);
 
@@ -310,6 +312,7 @@ public class DatabaseConsoleServiceTests
         SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
 
         result.Succeeded.Should().BeFalse();
+        result.ConnectionFailed.Should().BeTrue();
         result.Error!.MessageText.Should().Be(DatabaseConsoleService.ConnectionFailedMessage);
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Succeeded.Should().BeFalse();
