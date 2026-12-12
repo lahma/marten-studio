@@ -5511,29 +5511,6 @@ a.ms-event-chip:focus-visible {
     background: var(--ms-color-surface);
 }
 
-.ms-query-editor-toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--ms-space-sm);
-    padding: var(--ms-space-sm);
-    border-bottom: 1px solid var(--ms-color-border);
-}
-
-.ms-query-editor-hint {
-    color: var(--ms-color-text-muted);
-    font-size: var(--ms-font-size-xs);
-    margin-left: auto;
-}
-
-.ms-query-kbd {
-    background: var(--ms-color-surface-alt);
-    border: 1px solid var(--ms-color-border-strong);
-    border-radius: var(--ms-radius-sm);
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-xs);
-    padding: 0 var(--ms-space-xs);
-}
-
 .ms-query-editor-input {
     display: block;
     width: 100%;
@@ -5553,16 +5530,6 @@ a.ms-event-chip:focus-visible {
     outline-offset: -2px;
 }
 
-.ms-query-editor-status {
-    padding: var(--ms-space-sm);
-    min-height: var(--ms-space-lg);
-}
-
-.ms-query-editor-ok {
-    color: var(--ms-color-text-secondary);
-    font-size: var(--ms-font-size-xs);
-}
-
 .ms-query-running {
     color: var(--ms-color-text-secondary);
     font-size: var(--ms-font-size-xs);
@@ -5580,42 +5547,8 @@ a.ms-event-chip:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Stats, tabs
+   Tabs
    -------------------------------------------------------------------------- */
-
-.ms-query-stats {
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-md);
-    background: var(--ms-color-surface);
-    margin-top: var(--ms-space-md);
-}
-
-.ms-query-stats-summary {
-    display: flex;
-    align-items: center;
-    gap: var(--ms-space-md);
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border-bottom: 1px solid var(--ms-color-border);
-}
-
-.ms-query-stat {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--ms-space-xs);
-}
-
-.ms-query-stat-label {
-    color: var(--ms-color-text-muted);
-    font-size: var(--ms-font-size-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.ms-query-stat-value {
-    font-family: var(--ms-font-mono);
-    font-variant-numeric: tabular-nums;
-    font-weight: var(--ms-font-weight-semibold);
-}
 
 .ms-query-tabs {
     display: flex;
@@ -10752,21 +10685,16 @@ a.ms-schema-health-mark:focus-visible {
    Wider than that, where both have room, the row is unchanged.
 
    What is narrow is the box, not the viewport - the sidebar alone changes
-   how much of the viewport the box gets - so the two places a refusal is
-   drawn are named query containers: the editor's status line (QueryEditor,
-   which all three modes use) and LINQ mode's Order by status. Neither moves
-   for it: both are block boxes as wide as their parent already, and the
-   inline-size containment only stops a long excerpt from widening anything
-   above them. The JSON editor's parse error (.ms-editor-error) and the
+   how much of the viewport the box gets - so the place a refusal is
+   drawn is a named query container: a workbench's result zone (UX3-QUERY
+   names it). It does not move for it: it is a block box as wide as its
+   parent already, and the inline-size containment only stops a long excerpt
+   from widening anything above it. The JSON editor's parse error (.ms-editor-error) and the
    database browser's filter errors (.ms-row-filter-error) already put their
    excerpt on a full-width line of its own at every width; the JSON editor's
    caret line is built the same way as the query's, so it shares the tab rule
    below. (The filter strip turns tabs into spaces before it draws.)
    ========================================================================== */
-
-.ms-query-editor-status {
-    container: ms-query-status / inline-size;
-}
 
 /* The caret line is the source line with every character before the error
    turned into one space, so a tab in the source - a pasted SQL statement or
@@ -12962,10 +12890,6 @@ a.ms-schema-health-mark:focus-visible {
 
 .ms-breadcrumb a:hover {
     text-decoration: underline;
-}
-
-.ms-query-editor-toolbar {
-    flex-wrap: wrap;
 }
 
 .ms-time-travel-stepper > input[type="range"] {

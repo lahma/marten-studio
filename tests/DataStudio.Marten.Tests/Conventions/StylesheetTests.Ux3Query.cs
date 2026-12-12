@@ -58,4 +58,27 @@ public partial class StylesheetTests
         Declaration(".ms-query-result-panel", "max-height", section).Should().Be("none");
         Declaration(".ms-query-result-panel", "overflow", section).Should().Be("visible");
     }
+
+    /// <summary>
+    /// UX3-QUERY-CLEANUP, D26: the editor's old toolbar shape and the stats strip are gone from the markup, and so are their rules. A class
+    /// is matched as a whole token, so <c>.ms-query-status-text</c> is not <c>.ms-query-stat</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("ms-query-editor-toolbar")]
+    [InlineData("ms-query-editor-hint")]
+    [InlineData("ms-query-kbd")]
+    [InlineData("ms-query-editor-status")]
+    [InlineData("ms-query-editor-ok")]
+    [InlineData("ms-query-stats")]
+    [InlineData("ms-query-stats-summary")]
+    [InlineData("ms-query-stat")]
+    [InlineData("ms-query-stat-label")]
+    [InlineData("ms-query-stat-value")]
+    public void A_rule_of_the_old_editor_toolbar_or_the_stats_strip_does_not_come_back(string className)
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+
+        System.Text.RegularExpressions.Regex.IsMatch(css, @"\." + System.Text.RegularExpressions.Regex.Escape(className) + @"(?![\w-])")
+            .Should().BeFalse("." + className + " has no markup that draws it");
+    }
 }
