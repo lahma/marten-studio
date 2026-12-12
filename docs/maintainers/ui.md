@@ -153,9 +153,14 @@ are `Editor`, the input, then one bar of `Actions`, `Status` and `Tools`, then `
 `data-ms-main`; the first is not called `Input` because Razor reads a child element of that name as the HTML one).
 From 1024 px a workbench's scroll region fills the rest of the window and scrolls inside: `martenStudio.workbench`
 measures each scroll region (a `TableScroll` that is the result's direct child, or an element with
-`ms-workbench-scroll`) from its own top and keeps that distance in `--ms-workbench-top` on the region, so that what
-stands above it in the result zone (a warning strip, an error) cannot make the page scroll as well; the stylesheet's
-`UX3-KIT` section caps the region from it, makes it `position: relative` (a visually hidden live text inside it would
+`ms-workbench-scroll`) and keeps two distances on the region itself: `--ms-workbench-top`, from the top of the
+document to the region, and `--ms-workbench-below`, from the region's bottom edge to the bottom edge of `.ms-content`.
+So neither what stands above the region in the result zone (a warning strip, an error) nor what follows it (a pager,
+a folded disclosure, the footer) makes the page scroll as well. A property is written only when its value changed, at
+most one pass runs between two frames, and a region the renderer draws is measured at once, before anything reads it.
+The distance below relies on `.ms-content` being as tall as its content and no taller: on a short page the layout's
+empty `1fr` row takes the slack, not the content. The stylesheet's `UX3-KIT` section caps the region at the window
+less both distances (never under 16rem), makes it `position: relative` (a visually hidden live text inside it would
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
 flows. The parts a later shape needs are built with the first page that draws them.
 
