@@ -66,7 +66,7 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
                 "postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("Version > 0") + "&orderby=" + Uri.EscapeDataString("NoSuchMember desc")));
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            ILocator order = studio.Page.Locator(".ms-query-linq-order-error .ms-query-caret");
+            ILocator order = studio.Page.Locator("div[id^='ms-query-linq-order-error'] .ms-query-caret");
             await order.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await order.BoundingBoxAsync())!.Width.Should().BeGreaterThanOrEqualTo(ExcerptFloor, "the Order-by's excerpt is not squeezed by its message");
 

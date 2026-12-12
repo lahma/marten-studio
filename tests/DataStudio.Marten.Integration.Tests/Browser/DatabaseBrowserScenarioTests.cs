@@ -434,9 +434,39 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
 
             await studio.GoAsync(host.StudioUrl("postgres/database/object?schema=legacy&name=integration_messages&tab=rows"));
-            await page.Locator(".ms-row-grid tbody a.ms-row-open-link").First.ClickAsync();
-            await page.WaitForURLAsync(static url => url.Contains("/database/row", StringComparison.Ordinal));
-            await page.Locator(".ms-row-json").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            ILocator links = page.Locator(".ms-row-grid tbody a.ms-row-open-link");
+            await links.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            int available = await links.CountAsync();
+
+            // The comparison below means something only for a viewer whose JSON is taller than its 24rem cap, so a row is looked for whose
+            // payload, expanded in full, overflows its viewer: the sample's payloads carry one to four order lines.
+            bool overflows = false;
+            List<string> seen = [];
+            for (int index = 0; index < Math.Min(available, 12) && !overflows; index++)
+            {
+                await page.Locator(".ms-row-grid tbody a.ms-row-open-link").Nth(index).ClickAsync();
+                await page.WaitForURLAsync(static url => url.Contains("/database/row", StringComparison.Ordinal));
+                await page.Locator(".ms-row-json").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+                await page.Locator(".ms-row-json").First.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Expand all", Exact = true }).ClickAsync();
+
+                // Expanding is a round trip: the rows grow from the eight of the first level before the viewer is measured.
+                await page.WaitForFunctionAsync(
+                    "() => document.querySelectorAll('.ms-row-json .ms-json-row, .ms-row-json [role=treeitem], .ms-row-json [role=row]').length > 8",
+                    null,
+                    new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+                string probe = await page.EvaluateAsync<string>("() => { const v = document.querySelector('.ms-row-json'); const cs = getComputedStyle(v); const inner = [...v.querySelectorAll('*')].filter(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).map(e => e.className + ' ' + e.scrollHeight + '/' + e.clientHeight).join(', '); return v.scrollHeight + '/' + v.clientHeight + ' max-height ' + cs.maxHeight + ' rows ' + v.querySelectorAll('.ms-json-row, [role=treeitem], [role=row]').length + ' inner [' + inner + ']'; }");
+                seen.Add(probe);
+                overflows = await page.EvaluateAsync<bool>("() => { const v = document.querySelector('.ms-row-json'); return [v, ...v.querySelectorAll('*')].some(e => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)); }");
+
+                if (!overflows)
+                {
+                    await page.GoBackAsync();
+                    await page.Locator(".ms-row-grid tbody a.ms-row-open-link").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+                }
+            }
+
+            overflows.Should().BeTrue("a row of the sample has a payload taller than its viewer's cap, which is what the comparison needs: " + string.Join(" | ", seen));
 
             string measured = await page.EvaluateAsync<string>(
                 """
@@ -450,12 +480,13 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
                     live.style.display = previous;
                     const box = viewer.getBoundingClientRect();
                     const text = live.getBoundingClientRect();
-                    return JSON.stringify({ withText, without, offsetParentIsViewer: live.offsetParent === viewer, textBottom: text.bottom, viewerBottom: box.bottom, panelHeight: box.height });
+                    return JSON.stringify({ scrolls: [viewer, ...viewer.querySelectorAll('*')].some(e => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)), withText, without, offsetParentIsViewer: live.offsetParent === viewer, textBottom: text.bottom, viewerBottom: box.bottom, panelHeight: box.height });
                 }
                 """);
 
             using System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(measured);
             System.Text.Json.JsonElement m = json.RootElement;
+            m.GetProperty("scrolls").GetBoolean().Should().BeTrue("the viewer, or the region inside it that its cap makes, really overflows: " + measured);
             m.GetProperty("offsetParentIsViewer").GetBoolean().Should().BeTrue("the viewer is the containing block of its hidden live text: " + measured);
             m.GetProperty("withText").GetInt32().Should().Be(m.GetProperty("without").GetInt32(), "the hidden live text adds nothing to the page's height: " + measured);
 

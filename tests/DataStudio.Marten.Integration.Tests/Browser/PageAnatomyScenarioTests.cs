@@ -188,8 +188,16 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             Record($"linq: gap between the fold and the grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, fold bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
 
             m.Gap.Should().BeLessThanOrEqualTo(48, "the result touches its input with one bar between them");
-            m.RegionTop.Should().BeLessThanOrEqualTo(450, "the result is within 450 px of the top of the window");
+            m.RegionTop.Should().BeLessThanOrEqualTo(450 - 30, "the result is within 450 px of the top of the window, with 30 px to spare for a one-line warning");
             m.VisibleMains.Should().Be(1);
+
+            // The ordering stands on the filter row, beside the selects, and not on a row of its own under the editor.
+            double orderTop = await studio.Page.EvaluateAsync<double>("() => document.querySelector('#ms-query-linq-orderby').getBoundingClientRect().top");
+            double typeTop = await studio.Page.EvaluateAsync<double>("() => document.querySelector('#ms-query-linq-type').getBoundingClientRect().top");
+            double orderWidth = await studio.Page.EvaluateAsync<double>("() => document.querySelector('#ms-query-linq-orderby').getBoundingClientRect().width");
+            Record($"linq: order by top {orderTop:0.#} against the type select's {typeTop:0.#}, width {orderWidth:0.#}");
+            Math.Abs(orderTop - typeTop).Should().BeLessThanOrEqualTo(8, "the Order by box is on the filter row");
+            orderWidth.Should().BeGreaterThanOrEqualTo(16 * 16 - 1, "its input keeps at least 16rem");
 
             int onFirstScreen = await studio.Page.EvaluateAsync<int>(
                 "() => [...document.querySelectorAll('table.ms-query-linq-rows tbody tr')].filter(r => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < window.innerHeight; }).length");
@@ -227,6 +235,37 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             head.GetProperty("sameRow").GetBoolean().Should().BeTrue("the tabs stand beside the title, not under it");
 
             studio.AssertClean("running a LINQ query on customer");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_linq_filter_row_may_wrap_at_1024_px_without_the_document_scrolling()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-1024", fixture.Root, "admin", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(1024, 800);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events"));
+            await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.Page.Locator(".ms-query-run").First.ClickAsync();
+            await studio.Page.Locator(".ms-query-linq-events .ms-event-card").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement e = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const row = document.querySelector('.ms-query-workbench .ms-query-toolbar').getBoundingClientRect();
+                    const order = document.querySelector('#ms-query-linq-orderby').getBoundingClientRect();
+                    const region = document.querySelector('.ms-workbench-result .ms-workbench-scroll').getBoundingClientRect();
+                    return { rowBottom: row.bottom, orderLeft: order.left, orderRight: order.right, orderWidth: order.width, windowWidth: window.innerWidth, regionTop: region.top, document: document.documentElement.scrollHeight, window: window.innerHeight };
+                }
+                """);
+            Record($"linq at 1024: filter row bottom {e.GetProperty("rowBottom").GetDouble():0.#}, order by width {e.GetProperty("orderWidth").GetDouble():0.#}, region top {e.GetProperty("regionTop").GetDouble():0.#}, document {e.GetProperty("document").GetInt32()} of {e.GetProperty("window").GetInt32()}");
+
+            e.GetProperty("orderWidth").GetDouble().Should().BeGreaterThanOrEqualTo(16 * 16 - 1);
+            e.GetProperty("orderRight").GetDouble().Should().BeLessThanOrEqualTo(e.GetProperty("windowWidth").GetDouble() + 0.5, "the Order by input is inside the window, wrapped onto a row of its own if it must");
+            e.GetProperty("document").GetInt32().Should().BeLessThanOrEqualTo(e.GetProperty("window").GetInt32(), "the document does not scroll, the wrapped row included");
+            await studio.AssertNoSidewaysScrollAsync("the LINQ filter row at 1024 px");
+
+            studio.AssertClean("LINQ mode at 1024 px");
         });
     }
 

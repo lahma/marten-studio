@@ -93,7 +93,8 @@ public class LinqWorkbenchPanelTests
         var editor = bench.QuerySelector(":scope > .ms-workbench-input")!;
         editor.QuerySelector(".ms-query-toolbar #ms-query-linq-type").Should().NotBeNull();
         editor.QuerySelector("textarea#ms-query-linq-where")!.GetAttribute("rows").Should().Be("6");
-        editor.QuerySelector("#ms-query-linq-orderby").Should().NotBeNull();
+        editor.QuerySelector(".ms-query-toolbar #ms-query-linq-orderby").Should().NotBeNull("the ordering stands on the filter row, beside the selects");
+        editor.QuerySelector(".ms-query-linq-order").Should().BeNull("the box is no longer a block of its own under the editor");
         editor.QuerySelector("details.ms-query-linq-reference").Should().NotBeNull();
         editor.QuerySelector(".ms-query-editor-toolbar").Should().BeNull("the editor draws no toolbar of its own");
         editor.QuerySelector(".ms-query-editor-hint").Should().BeNull();
@@ -112,6 +113,7 @@ public class LinqWorkbenchPanelTests
         var tools = bench.QuerySelector(".ms-workbench-tools")!;
         tools.QuerySelectorAll("[role=tab]").Select(static x => x.TextContent.Trim()).Should().Equal(
             "Results", "Generated SQL", "Plan", "Advice2", "Messages");
+        tools.QuerySelector("#ms-query-tab-advice")!.GetAttribute("aria-label").Should().Be("Advice, 2", "a screen reader hears the count apart from the name");
 
         var result = bench.QuerySelector(":scope > .ms-workbench-result")!;
         result.HasAttribute("data-ms-main").Should().BeTrue();
@@ -285,5 +287,51 @@ public class LinqWorkbenchPanelTests
         first.TextContent.Should().Contain("which is not a member");
         panel.Find("#ms-query-linq-where").GetAttribute("aria-describedby").Should().Contain(first.Id!);
         panel.FindAll(".ms-query-editor-status").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_ordering_refusal_is_drawn_in_the_result_zone_after_the_predicates_and_the_box_is_described_by_it_while_it_shows()
+    {
+        var linq = new FakeLinqQueryService().WithType("order");
+        linq.Result = LinqQueryResult.Refused(
+            "order", new LinqRefusal(LinqStage.Screen, LinqClause.OrderBy, "The ordering names 'Nope'.", 4), 0, 50);
+        using StudioComponentContext context = CreateContext(linq);
+
+        var panel = context.Render<LinqQueryPanel>();
+        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull("nothing is said about the box while it has no refusal");
+
+        panel.Find("#ms-query-linq-orderby").Change("Name, Nope");
+        await panel.Find(".ms-query-run").ClickAsync(new());
+
+        var zone = panel.Find(".ms-workbench-result");
+        var alert = zone.QuerySelector("div[id^='ms-query-linq-order-error']")!;
+        alert.ClassList.Should().Contain("ms-query-error");
+        alert.TextContent.Should().Contain("The ordering names 'Nope'.");
+        alert.QuerySelector(".ms-query-caret")!.TextContent.Should().Contain("Name, Nope").And.Contain("^", "the caret points into the ordering text");
+        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().Be(alert.Id);
+        panel.Find(".ms-workbench-input").QuerySelector(".ms-query-error").Should().BeNull("no refusal is drawn among the controls");
+
+        panel.Find("#ms-query-linq-orderby").Input("Name");
+        panel.Find("#ms-query-linq-orderby").GetAttribute("aria-describedby").Should().BeNull();
+    }
+
+    [Fact]
+    public void The_ordering_input_is_never_built_again_by_a_refusal_so_its_chord_is_registered_once()
+    {
+        var linq = new FakeLinqQueryService().WithType("order");
+        linq.Result = LinqQueryResult.Refused(
+            "order", new LinqRefusal(LinqStage.Screen, LinqClause.OrderBy, "The ordering names 'Nope'.", 0), 0, 50);
+        using StudioComponentContext context = CreateContext(linq);
+
+        var panel = context.Render<LinqQueryPanel>();
+        panel.Find("#ms-query-linq-orderby").Change("Nope");
+        panel.Find(".ms-query-run").Click();
+        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().ContainSingle();
+
+        panel.Find("#ms-query-linq-orderby").Input("Nop");
+        panel.FindAll("div[id^='ms-query-linq-order-error']").Should().BeEmpty();
+
+        context.JSInterop.Invocations["martenStudio.query.enhanceRunField"].Should().ContainSingle(
+            "the refusal came and went without the input being built again, so its chord was registered once");
     }
 }

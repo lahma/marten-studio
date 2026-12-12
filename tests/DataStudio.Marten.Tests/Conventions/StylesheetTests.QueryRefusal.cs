@@ -54,14 +54,13 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// The width that decides is the box's, so both places a refusal is drawn - the editor's status line, which every
-    /// mode's <c>QueryEditor</c> renders, and LINQ mode's Order by status - are the named container the rule queries.
+    /// The width that decides is the box's, so the place a refusal is drawn in the toolbar shape - the editor's status line, which
+    /// <c>QueryEditor</c> renders - is the named container the rule queries (a workbench's result zone is the other, checked below).
     /// </summary>
     [Fact]
-    public void Both_places_a_refusal_is_drawn_are_the_container_the_rule_asks_about()
+    public void The_editors_status_line_is_the_container_the_rule_asks_about()
     {
         LastDeclaration(".ms-query-editor-status", "container").Should().Be(QueryStatusContainer + " / inline-size");
-        LastDeclaration(".ms-query-linq-order-status", "container").Should().Be(QueryStatusContainer + " / inline-size");
     }
 
     /// <summary>
@@ -80,8 +79,11 @@ public partial class StylesheetTests
             .Where(static x => x.Markup.Contains("ms-query-error\"", StringComparison.Ordinal)
                 || x.Markup.Contains("ms-query-error ", StringComparison.Ordinal))];
 
-        drawing.Select(static x => x.Name).Should().Contain("QueryErrorAlert.razor", "the shared alert draws the refusal for the editor, the console and the where clause")
-            .And.Contain("LinqQueryPanel.razor", "LINQ mode draws its Order by's own");
+        drawing.Select(static x => x.Name).Should().Contain("QueryErrorAlert.razor", "the shared alert draws the refusal for the editor, the console, the where clause and LINQ mode");
+
+        // By design (UX3-LINQ fixes): LINQ mode's Order by sits on the filter row and its refusal is drawn by the shared alert in the
+        // result zone, so the panel draws no refusal box of its own.
+        drawing.Select(static x => x.Name).Should().NotContain("LinqQueryPanel.razor");
 
         // UX3-QUERY: the alert is a component of its own and sits in its host's container - the editor's status region (toolbar shape)
         // or a workbench's result zone, which the stylesheet makes the container; the check of the second is on the stylesheet.
@@ -92,8 +94,7 @@ public partial class StylesheetTests
 
         foreach ((string name, string markup) in drawing.Where(static x => x.Name != "QueryErrorAlert.razor"))
         {
-            (markup.Contains("ms-query-editor-status", StringComparison.Ordinal)
-                    || markup.Contains("ms-query-linq-order-status", StringComparison.Ordinal))
+            markup.Contains("ms-query-editor-status", StringComparison.Ordinal)
                 .Should().BeTrue($"{name} draws .ms-query-error, and the narrow rule only reaches one inside a query container");
         }
     }
