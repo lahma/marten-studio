@@ -3,6 +3,7 @@ using System.Text.Json;
 using DataStudio.Sample.Marten.Domain;
 
 using Microsoft.Playwright;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 
@@ -23,6 +24,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private static readonly int[] BarWidths = [1024, 390];
 
     private static readonly int[] NarrowWidths = [390, 360, 320];
+
+    private static readonly int[] PhoneWidths = [390, 375];
 
     private static readonly int[] Widths = [1440, 1100, 1030];
 
@@ -2562,5 +2565,256 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
             studio.AssertClean("the object list's notices");
         });
+    }
+
+    /// <summary>
+    /// What a monitor looks like now, in px: where its one main content starts, where its first table starts (the number that is comparable
+    /// before the page was converted), how tall the document is, how many main contents are visible and whether a notice leads.
+    /// </summary>
+    private const string MeasureMonitor =
+        """
+        () => {
+            const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+            const tables = [...document.querySelectorAll('.ms-content table.ms-table')].filter(e => e.checkVisibility());
+            return {
+                mainTop: mains.length === 0 ? -1 : mains[0].getBoundingClientRect().top,
+                tableTop: tables.length === 0 ? -1 : tables[0].getBoundingClientRect().top,
+                documentHeight: document.documentElement.scrollHeight,
+                visibleMains: mains.length,
+                title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
+                aboutHidden: document.querySelector('.ms-about')?.hidden ?? null,
+                stack: [...document.querySelectorAll('.ms-page > *')].filter(e => e.checkVisibility()).map(e => {
+                    const r = e.getBoundingClientRect();
+                    return (e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + Math.round(r.top) + '+' + Math.round(r.height));
+                }),
+            };
+        }
+        """;
+
+    /// <summary>
+    /// The fact line is <c>overflow: hidden</c> and a fact never wraps, so a page can pass the no-sideways-scroll check while a long fact is cut:
+    /// no fact may have more content than room.
+    /// </summary>
+    private static async Task AssertNoFactIsCutAsync(IPage page, string where)
+    {
+        JsonElement cut = await page.EvaluateAsync<JsonElement>(
+            """
+            () => [...document.querySelectorAll('.ms-fact')]
+                .filter(e => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1)
+                .map(e => e.textContent.trim().replace(/\s+/g, ' ') + ' (' + e.scrollWidth + ' > ' + e.clientWidth + ')')
+            """);
+        string[] offenders = [.. cut.EnumerateArray().Select(static x => x.GetString()!)];
+        offenders.Should().BeEmpty($"no fact is cut at {where}");
+    }
+
+    /// <summary>Opens a monitor at 1440x900 and 390 px wide, records where its main content starts and asserts what holds in any font.</summary>
+    private async Task AssertMonitorAsync(string scenario, string label, string url, string ready, string title)
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, scenario, fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl(url));
+            await page.Locator(ready).First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureMonitor);
+            double top = m.GetProperty("mainTop").GetDouble();
+            Record($"{label} (1440x900): main content top {top:0.#} px, first table top {m.GetProperty("tableTop").GetDouble():0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
+            Record("  stack: " + string.Join(" | ", m.GetProperty("stack").EnumerateArray().Select(static x => x.GetString())));
+
+            m.GetProperty("title").GetString().Should().Be(title);
+            m.GetProperty("aboutHidden").GetBoolean().Should().BeTrue("the About is closed until it is asked for");
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the main content starts on the first screen");
+
+            foreach (int width in PhoneWidths)
+            {
+                await page.SetViewportSizeAsync(width, 900);
+                await page.WaitForFunctionAsync($"() => document.documentElement.clientWidth <= {width}", null, Wait);
+                await studio.AssertNoSidewaysScrollAsync($"{label} at {width} px");
+                await AssertNoFactIsCutAsync(page, $"{label} at {width} px");
+            }
+
+            studio.AssertClean(label + " as a monitor");
+        });
+    }
+
+    /// <summary>UX3-PG-MONITORS-A: Sessions leads with its sessions, within 300 px, and does not scroll sideways at 390 px.</summary>
+    [BrowserFact]
+    public Task The_sessions_page_leads_with_its_sessions_within_300_px_and_does_not_scroll_sideways_at_390() =>
+        AssertMonitorAsync("page-anatomy-sessions", "sessions page", "postgres/database/sessions", "[data-ms-main] table.ms-sessions-table", "Sessions");
+
+    /// <summary>
+    /// UX3-PG-MONITORS-A: Server leads with its settings, within 300 px, and does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public Task The_server_page_leads_with_its_settings_within_300_px_and_does_not_scroll_sideways_at_390() =>
+        AssertMonitorAsync("page-anatomy-server", "server page", "postgres/server", "[data-ms-main] table.ms-s2-settings-table", "Server");
+
+    /// <summary>
+    /// UX3-PG-MONITORS-A: Replication leads with its slots and replicas, within 300 px, and does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public Task The_replication_page_leads_with_its_slots_and_replicas_within_300_px_and_does_not_scroll_sideways_at_390() =>
+        AssertMonitorAsync("page-anatomy-replication", "replication page", "postgres/replication", "[data-ms-main] #ms-repl-slots", "Replication");
+
+    /// <summary>
+    /// UX3-PG-MONITORS-A: Statements, on a server that has not loaded <c>pg_stat_statements</c> (the sample's), leads with its status, which says how to enable it, in plain sight within
+    /// 300 px; its table is covered by the component tests, since this server has none to draw. The document does not scroll sideways at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_statements_page_leads_with_its_status_or_its_statements_within_300_px_and_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-statements", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/statements"));
+            await page.Locator(".ms-stmts-status, [data-ms-main], .ms-capability-disabled").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const lead = document.querySelector('[data-ms-main], .ms-stmts-status, .ms-capability-disabled');
+                    return {
+                        leadTop: lead.getBoundingClientRect().top,
+                        leadIsMain: lead.hasAttribute('data-ms-main'),
+                        documentHeight: document.documentElement.scrollHeight,
+                        title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
+                        aboutHidden: document.querySelector('.ms-about')?.hidden ?? null,
+                    };
+                }
+                """);
+            double top = m.GetProperty("leadTop").GetDouble();
+            Record($"statements page (1440x900): {(m.GetProperty("leadIsMain").GetBoolean() ? "main content" : "status notice")} top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px");
+
+            m.GetProperty("title").GetString().Should().Be("Statements");
+            m.GetProperty("aboutHidden").GetBoolean().Should().BeTrue();
+            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "what the page leads with starts on the first screen");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Statements page at 390 px");
+            await AssertNoFactIsCutAsync(page, "the Statements page at 390 px");
+
+            studio.AssertClean("the Statements page as a monitor");
+        });
+    }
+
+    /// <summary>
+    /// UX3-PG-MONITORS-A fixes: a session that waits for a lock makes the attention tile appear. A second connection holds an advisory lock and a third
+    /// waits for it; the Sessions page then draws a warning tile whose label says it, linking to the Blocking tab, and the sessions still lead. The
+    /// 300 px budget is for the quiet page: the tile is a row of its own above the fact line, what the visitor came for when it appears, and its
+    /// effect on where the main content starts is recorded here.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_session_waiting_for_a_lock_is_a_warning_tile_that_links_to_Blocking()
+    {
+        const long Key = 7_351_001;
+
+        await using var holder = new NpgsqlConnection(fixture.RootConnectionString);
+        await using var waiter = new NpgsqlConnection(fixture.RootConnectionString);
+        await holder.OpenAsync(TestContext.Current.CancellationToken);
+        await waiter.OpenAsync(TestContext.Current.CancellationToken);
+
+        await using (var take = new NpgsqlCommand("select pg_advisory_lock(" + Key + ")", holder))
+        {
+            await take.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        Task waiting = Task.Run(
+            async () =>
+            {
+                await using var wait = new NpgsqlCommand("select pg_advisory_lock(" + Key + ")", waiter);
+                await wait.ExecuteNonQueryAsync(CancellationToken.None);
+            },
+            CancellationToken.None);
+
+        try
+        {
+            await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-sessions-waiting", fixture.Root, "admin", async studio =>
+            {
+                IPage page = studio.Page;
+                await page.SetViewportSizeAsync(1440, 900);
+                await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/sessions"));
+                await page.Locator(".ms-fact-line").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+                ILocator tile = page.Locator(".ms-stat-tiles .ms-stat-tile", new PageLocatorOptions { HasTextString = "waiting for a lock" });
+
+                // The service's snapshot is shared and at least ten seconds old before it is read again: ask again until one is read after the wait began.
+                for (int attempt = 0; attempt < 4 && await tile.CountAsync() == 0; attempt++)
+                {
+                    await page.Locator(".ms-page-head-actions button", new PageLocatorOptions { HasTextString = "Refresh" }).ClickAsync();
+
+                    try
+                    {
+                        await tile.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 11_000 });
+                    }
+                    catch (TimeoutException)
+                    {
+                        // Not yet: the snapshot was too young to be read again.
+                    }
+                }
+
+                await tile.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
+
+                JsonElement m = await page.EvaluateAsync<JsonElement>(MeasureMonitor);
+                Record($"sessions page with a waiting session (1440x900): main content top {m.GetProperty("mainTop").GetDouble():0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px");
+                Record("  stack: " + string.Join(" | ", m.GetProperty("stack").EnumerateArray().Select(static x => x.GetString())));
+
+                double tileRow = await page.EvaluateAsync<double>(
+                    "() => { const row = document.querySelector('.ms-page > nav.ms-stat-tiles'); return row.getBoundingClientRect().height + parseFloat(getComputedStyle(row.parentElement).rowGap || '0'); }");
+                double leadTop = m.GetProperty("mainTop").GetDouble();
+                Record($"  tile row: {tileRow:0.#} px, so the budget is measured on {leadTop - tileRow:0.#} px");
+                (leadTop - tileRow).Should().BeLessThanOrEqualTo(300, "the sessions start on the first screen, less the tile row that appears with what needs attention");
+
+                (await tile.First.InnerTextAsync()).Should().Contain("waiting for a lock");
+                (await tile.First.GetAttributeAsync("class")).Should().Contain("ms-stat-tile-warning");
+                (await tile.First.GetAttributeAsync("href")).Should().Contain("view=blocking");
+                m.GetProperty("visibleMains").GetInt32().Should().Be(1, "the sessions still lead the page under the tile");
+
+                await tile.First.ClickAsync();
+                await page.WaitForURLAsync(static url => url.Contains("view=blocking", StringComparison.Ordinal));
+                await page.Locator(".ms-blocking-status").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+                studio.AssertClean("the tile that links to Blocking");
+
+                // Leave the shared host's snapshot quiet again: the lock is released, and the page is refreshed until it says so, so the next scenario
+                // that measures the quiet page does not read this one's snapshot (it is shared and ten seconds old before it is read again).
+                await using (var release = new NpgsqlCommand("select pg_advisory_unlock_all()", holder))
+                {
+                    await release.ExecuteNonQueryAsync(CancellationToken.None);
+                }
+
+                await waiting.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+                await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/sessions"));
+                await page.Locator(".ms-fact-line").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+                for (int attempt = 0; attempt < 4 && await tile.CountAsync() > 0; attempt++)
+                {
+                    await page.Locator(".ms-page-head-actions button", new PageLocatorOptions { HasTextString = "Refresh" }).ClickAsync();
+
+                    try
+                    {
+                        await tile.First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached, Timeout = 11_000 });
+                    }
+                    catch (TimeoutException)
+                    {
+                        // The snapshot was too young to be read again.
+                    }
+                }
+
+                (await tile.CountAsync()).Should().Be(0, "the page is quiet again once the lock is released");
+            });
+        }
+        finally
+        {
+            await using (var release = new NpgsqlCommand("select pg_advisory_unlock_all()", holder))
+            {
+                await release.ExecuteNonQueryAsync(CancellationToken.None);
+            }
+
+            await waiting.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+        }
     }
 }

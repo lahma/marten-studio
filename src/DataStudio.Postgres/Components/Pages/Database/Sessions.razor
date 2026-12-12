@@ -133,7 +133,7 @@
             <Fact LabelFirst="true" Label="this process's pool" Value="@PoolFact(summary.Pool)" Title="@PoolText(summary.Pool)" />
         </FactLine>
 
-        <nav class="ms-tabs ms-sessions-tabs" aria-label="Sections of Sessions">
+        <nav class="ms-tabs ms-sessions-tabs ms-mon-tabs" aria-label="Sections of Sessions">
             <a class="@(BlockingTab || HoldersTab ? "ms-tab" : "ms-tab ms-tab-active")"
                href="@SessionLinks.ToSessions(Descriptor, State.ActiveScope)"
                aria-current="@(BlockingTab || HoldersTab ? null : "page")">

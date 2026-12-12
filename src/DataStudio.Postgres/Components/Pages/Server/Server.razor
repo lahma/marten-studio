@@ -77,12 +77,23 @@
     }
     else
     {
-        <section class="ms-section ms-s2-server" aria-label="Server">
-            <h2 class="ms-section-title ms-sr-only">Server</h2>
+        <section class="ms-s2-server" aria-label="Server">
             <FactLine Label="The server at a glance">
                 <Fact LabelFirst="true" Label="PostgreSQL" Value="@(view.Server?.Version ?? "not read")" />
                 <Fact LabelFirst="true" Label="platform" Value="@(view.Server?.Platform.Name ?? "not read")" Title="@view.Server?.Platform.Marker" />
-                <Fact LabelFirst="true" Label="data checksums" Value="@view.DataChecksums" Title="@view.DataChecksumsNote" />
+                @if (view.DataChecksumsNote is { Length: > 0 } checksumsNote)
+                {
+                    @* The fact says on or off; what it means is its hint's, a note about this one value. *@
+                    <li class="ms-fact">
+                        <span class="ms-fact-label">data checksums</span>
+                        <span class="ms-fact-value">@view.DataChecksums</span>
+                        <InfoHint Label="About data checksums" NoteId="ms-s2-checksums-note">@checksumsNote</InfoHint>
+                    </li>
+                }
+                else
+                {
+                    <Fact LabelFirst="true" Label="data checksums" Value="@view.DataChecksums" />
+                }
                 @if (view.ServerStarted is { } started)
                 {
                     <Fact LabelFirst="true" Label="up since" Value="@Preferences.FormatInSelectedTimeZone(started)" />
@@ -97,12 +108,6 @@
                 }
             </FactLine>
 
-            @if (view.DataChecksums == "off" && view.DataChecksumsNote is { Length: > 0 } checksums)
-            {
-                @* The one reading of this fact that is a finding: said in words, not in a tooltip. *@
-                <p class="ms-s2-note ms-s2-checksums-off">@checksums</p>
-            }
-
             @if (view.Grants.Count == 0)
             {
                 @if (view.ReadingRoleNote is { Length: > 0 } reading)
@@ -111,37 +116,6 @@
                 }
 
                 <p class="ms-s2-note ms-s2-unavailable">@(view.GrantsNote ?? "The reading role's grants were not read.")</p>
-            }
-            else
-            {
-                <Collapsible Title="What the studio can see" RememberKey="postgres/server/studio-can-see">
-                    @if (view.ReadingRoleNote is { Length: > 0 } reading)
-                    {
-                        <p class="ms-s2-note ms-s2-reading">@reading</p>
-                    }
-
-                    <TableScroll Label="What the reading role holds">
-                        <table class="ms-table ms-s2-grants">
-                            <thead>
-                                <tr>
-                                    <th>Privilege</th>
-                                    <th>Held</th>
-                                    <th>What it means</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (ServerGrantLine grant in view.Grants)
-                                {
-                                    <tr class="ms-table-row" @key="grant.Name">
-                                        <td class="ms-table-cell ms-table-cell-mono">@grant.Name</td>
-                                        <td class="ms-table-cell">@(grant.Held ? "yes" : "no")</td>
-                                        <td class="ms-table-cell">@grant.Consequence</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </TableScroll>
-                </Collapsible>
             }
         </section>
 
@@ -197,6 +171,39 @@
             }
             </div>
         </section>
+
+        @* What the studio reads as is detail on request, below the settings it explains. *@
+        @if (view.Grants.Count > 0)
+        {
+            <Collapsible Title="What the studio can see" RememberKey="postgres/server/studio-can-see">
+                @if (view.ReadingRoleNote is { Length: > 0 } readingNote)
+                {
+                    <p class="ms-s2-note ms-s2-reading">@readingNote</p>
+                }
+
+                <TableScroll Label="What the reading role holds">
+                    <table class="ms-table ms-s2-grants">
+                        <thead>
+                            <tr>
+                                <th>Privilege</th>
+                                <th>Held</th>
+                                <th>What it means</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (ServerGrantLine grant in view.Grants)
+                            {
+                                <tr class="ms-table-row" @key="grant.Name">
+                                    <td class="ms-table-cell ms-table-cell-mono">@grant.Name</td>
+                                    <td class="ms-table-cell">@(grant.Held ? "yes" : "no")</td>
+                                    <td class="ms-table-cell">@grant.Consequence</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            </Collapsible>
+        }
 
         <section class="ms-section ms-s2-extensions" aria-label="Extensions">
             <h2 class="ms-section-title">Extensions</h2>
