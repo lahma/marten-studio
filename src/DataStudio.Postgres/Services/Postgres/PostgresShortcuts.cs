@@ -3,8 +3,8 @@ using DataStudio.Services;
 namespace DataStudio.Postgres.Services.Postgres;
 
 /// <summary>
-/// The keyboard shortcuts of the components that live in the Postgres module: the SQL editor, the row grids and the plan view. Written from the
-/// handlers - the SQL editor's chords in studio.js (<c>enhanceEditor</c>), <c>RowGrid.OnRowKeyAsync</c> and <c>PlanIcicle.KeyAsync</c> - and listed
+/// The keyboard shortcuts of the components that live in the Postgres module: the SQL editor, the Plan page's paste box, the row grids and the plan view. Written from the
+/// handlers - the SQL editor's chords in studio.js (<c>enhanceEditor</c>), the paste box's (<c>enhancePasteBox</c>), <c>RowGrid.OnRowKeyAsync</c> and <c>PlanIcicle.KeyAsync</c> - and listed
 /// by the database module (<c>DatabaseStudioModule</c>), so that a host with no database module reads no shortcut
 /// it does not have.
 /// </summary>
@@ -19,6 +19,11 @@ internal static class PostgresShortcuts
                 new StudioShortcut("Ctrl+Enter", "Run the statement (Cmd+Enter on a Mac)"),
                 new StudioShortcut("Esc", "Cancel the statement that is running"),
                 new StudioShortcut("Ctrl+S", "Save the statement as a saved query (Cmd+S on a Mac)"),
+            ]),
+        new(
+            "Plan paste box",
+            [
+                new StudioShortcut("Ctrl+Enter", "Draw the pasted plan (Cmd+Enter on a Mac)"),
             ]),
         new(
             "Table rows (a row has focus)",

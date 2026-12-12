@@ -718,6 +718,79 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>
+    /// UX3-PLAN-VIEW (2/2): the options are one line at 1440 px; on the paste tab the workbench's bar is the one bar between the box and the plan
+    /// (the plan starts within 48 px of it); Ctrl+Enter in the box draws; and a refusal marks the box invalid until the next edit - the script
+    /// carries both signals with no text on the wire.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_paste_tab_has_one_bar_and_the_options_are_one_line_at_1440()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-plan-paste", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            const string plan = "Limit  (cost=0.00..0.14 rows=5 width=16)\n  ->  Seq Scan on mt_doc_customer  (cost=0.00..14.90 rows=490 width=16)";
+
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/plan"));
+            await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement row = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const tops = ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; });
+                    const choices = document.querySelector('.ms-plan-choices').getBoundingClientRect();
+                    return { widths: ['.ms-plan-modes', '.ms-plan-options', '.ms-plan-timeout'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().width)).join('+') + ' of ' + Math.round(choices.width), spread: Math.max(...tops) - Math.min(...tops), height: choices.height, right: document.querySelector('.ms-plan-timeout').getBoundingClientRect().right, content: document.querySelector('.ms-plan-compose').getBoundingClientRect().right };
+                }
+                """);
+            Record($"plan options row: widths {row.GetProperty("widths").GetString()}, centres differ by {row.GetProperty("spread").GetDouble():0.#} px, the row is {row.GetProperty("height").GetDouble():0.#} px tall, the timeout ends at {row.GetProperty("right").GetDouble():0.#} of {row.GetProperty("content").GetDouble():0.#}");
+            row.GetProperty("spread").GetDouble().Should().BeLessThanOrEqualTo(4, "the mode, the options and the timeout stand on one line at 1440 px");
+            row.GetProperty("height").GetDouble().Should().BeLessThan(48);
+
+            // The paste tab: one bar. The box's own row is gone; the bar holds the one primary button and the hint.
+            await page.Locator("#ms-plan-tab-paste").ClickAsync();
+            await page.Locator("#ms-plan-paste").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.Locator(".ms-plan-paste-actions").CountAsync()).Should().Be(0);
+            (await page.Locator(".ms-workbench-actions .ms-btn-primary").AllInnerTextsAsync()).Should().Equal("Draw the plan");
+            (await page.Locator(".ms-workbench-status .ms-hint-button-text").CountAsync()).Should().Be(0, "no read-only chip on the paste tab");
+
+            await page.Locator("#ms-plan-paste").FillAsync(plan);
+            await page.Locator(".ms-plan-paste-draw").ClickAsync();
+            await page.Locator(".ms-plan-workbench .ms-plan-tree .ms-plan-node").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const bar = document.querySelector('.ms-plan-workbench .ms-workbench-bar').getBoundingClientRect();
+                    const result = document.querySelector('.ms-plan-workbench .ms-plan-result').getBoundingClientRect();
+                    return { gap: result.top - bar.bottom, mains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length };
+                }
+                """);
+            double gap = m.GetProperty("gap").GetDouble();
+            Record($"plan paste tab: the plan starts {gap:0.#} px under the bar");
+            gap.Should().BeLessThanOrEqualTo(48, "one bar between the box and the plan");
+            m.GetProperty("mains").GetInt32().Should().Be(1);
+            (await page.Locator(".ms-workbench-status .ms-query-status-text").InnerTextAsync()).Should().Be("Drawn from its text alone.");
+
+            // Ctrl+Enter in the box draws too: clear the plan by replacing it with another, and press the chord.
+            await page.Locator("#ms-plan-paste").FillAsync("Seq Scan on orders  (cost=0.00..1834.00 rows=100000 width=40)");
+            await page.Locator("#ms-plan-paste").PressAsync("Control+Enter");
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-plan-workbench .ms-plan-tree .ms-plan-node-head')?.textContent.includes('orders')", null, Wait);
+
+            // A refusal: first in the result, the box is invalid and described by it, and the next keystroke takes both away.
+            await page.Locator("#ms-plan-paste").FillAsync("this is not a plan");
+            await page.Locator(".ms-plan-paste-draw").ClickAsync();
+            await page.Locator(".ms-workbench-result > .ms-plan-paste-unreadable").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            (await page.Locator("#ms-plan-paste").GetAttributeAsync("aria-invalid")).Should().Be("true");
+            string errorId = (await page.Locator(".ms-workbench-result > .ms-plan-paste-unreadable").GetAttributeAsync("id"))!;
+            (await page.Locator("#ms-plan-paste").GetAttributeAsync("aria-describedby")).Should().Be("ms-plan-paste-note " + errorId);
+
+            await page.Locator("#ms-plan-paste").PressSequentiallyAsync("x");
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-plan-paste-unreadable') === null && document.querySelector('#ms-plan-paste').getAttribute('aria-invalid') === null", null, Wait);
+            (await page.Locator("#ms-plan-paste").GetAttributeAsync("aria-describedby")).Should().Be("ms-plan-paste-note");
+
+            studio.AssertClean("the paste tab as one bar");
+        });
+    }
+
     [BrowserFact]
     public async Task The_results_distance_from_the_top_is_the_measured_one_at_rest_and_after_switching_modes_and_does_not_flicker()
     {

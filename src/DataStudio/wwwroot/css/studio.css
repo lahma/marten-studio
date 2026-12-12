@@ -18821,7 +18821,7 @@ dialog.ms-modal::backdrop {
 .ms-plan-workbench .ms-plan-choices {
     flex-flow: row wrap;
     align-items: center;
-    gap: var(--ms-space-xs) var(--ms-space-lg);
+    gap: var(--ms-space-xs) var(--ms-space-sm);
 }
 
 .ms-plan-workbench .ms-plan-modes,
@@ -18830,7 +18830,7 @@ dialog.ms-modal::backdrop {
     border: 0;
     background: transparent;
     align-items: center;
-    gap: var(--ms-space-xs) var(--ms-space-md);
+    gap: var(--ms-space-xs) var(--ms-space-sm);
 }
 
 /* A floated legend is a flex item of its fieldset, so the name stands in the row and not on a line of its own. */
@@ -18845,6 +18845,11 @@ dialog.ms-modal::backdrop {
     flex-wrap: nowrap;
 }
 
+/* "Timeout [30] s": a short label, and a box that holds up to six digits. */
+.ms-plan-workbench .ms-plan-timeout-input {
+    width: 6ch;
+}
+
 /* The bar: what the run did, then what to read it by; the chips and the left-out options wrap as one flowing row. */
 .ms-plan-workbench .ms-workbench-status {
     gap: var(--ms-space-xs) var(--ms-space-sm);
@@ -18857,11 +18862,6 @@ dialog.ms-modal::backdrop {
 .ms-plan-workbench .ms-workbench-result > .ms-plan-paste-unreadable,
 .ms-plan-workbench .ms-workbench-result > .ms-plan-unavailable {
     margin-top: 0;
-}
-
-/* The paste box's button and its "What can be pasted" hint stand on one line. */
-.ms-plan-workbench .ms-plan-paste-actions {
-    align-items: center;
 }
 
 /* The result zone is the query container the narrow-screen refusal rule (UX-8) looks for, as the Query page's workbenches' is: the Plan page's

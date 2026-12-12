@@ -83,6 +83,7 @@ public class ShortcutSheetTests
             "JSON viewer (a row has focus)",
             "JSON viewer search box",
             "SQL editor",
+            "Plan paste box",
             "Table rows (a row has focus)",
             "Plan icicle (a frame has focus)");
 

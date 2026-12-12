@@ -16,6 +16,11 @@
     "Draw the plan" is clicked, and studio.js hands it over in chunks well under the limit (martenStudio.query.sendInChunks),
     which land in BeginPaste and PasteChunk and are assembled here, up to the reader's own 4 MB.
 
+    UX3-PLAN-VIEW (D55): the box is the box alone. Its button and its "What can be pasted" hint are the page's bar (it calls DrawAsync, as the
+    editor's bar calls RunClickAsync), and its refusals are the page's too - first in the result zone, where the statement's are - handed over
+    by OnRefused. While the page shows one the box is aria-invalid and its description names the alert; studio.js (enhancePasteBox) tells the
+    box of the next edit and of Ctrl+Enter, with no text on the wire, so the box stays unbound.
+
     Every class is ms-plan-, in studio.css's 0.9-A section.
 *@
 
@@ -30,25 +35,8 @@
               autocomplete="off"
               autocorrect="off"
               placeholder="Seq Scan on orders  (cost=0.00..1834.00 rows=100000 width=40) … or the JSON of EXPLAIN (FORMAT JSON)"
-              aria-describedby="@(InputId + "-note")"></textarea>
-
-    <div class="ms-plan-paste-actions">
-        <button type="button" class="ms-btn ms-btn-sm ms-plan-paste-draw" disabled="@(Disabled || busy)" @onclick="DrawAsync">@(busy ? "Reading…" : "Draw the plan")</button>
-        @* UX3-PLAN (D55): what can be pasted is an explanation of one control, so it is a hint beside the button, word for word, and the box names its panel in aria-describedby. *@
-        <InfoHint NoteId="@(InputId + "-note")" Text="What can be pasted" Label="What can be pasted">
-            <span class="ms-plan-paste-help">
-                What <code>EXPLAIN</code> printed - its default text format, or the JSON of <code>EXPLAIN (FORMAT JSON)</code> - from
-                <code>auto_explain</code>, a log, a SQL client or another server. It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its
-                statistics, indexes and settings - are not available for it. At most @QueryPlanReader.MaxNodes.ToString("N0", CultureInfo.InvariantCulture)
-                nodes, @QueryPlanReader.MaxDepth.ToString(CultureInfo.InvariantCulture) levels and @(QueryPlanReader.MaxCharacters / (1024 * 1024)) MB are read.
-            </span>
-        </InfoHint>
-    </div>
-
-    @if (error is not null)
-    {
-        <p class="ms-alert ms-alert-error ms-plan-paste-error" role="alert">@error</p>
-    }
+              aria-invalid="@(HasError ? "true" : null)"
+              aria-describedby="@Describedby"></textarea>
 </section>
 
 @code {
@@ -58,8 +46,8 @@
     private readonly StringBuilder received = new();
     private ElementReference textArea;
     private DotNetObjectReference<PlanPaste>? self;
-    private string? error;
     private bool busy;
+    private bool registered;
 
     /// <summary>The textarea's element id, so a page and a test can find it.</summary>
     [Parameter]
@@ -76,6 +64,61 @@
     /// <summary>Raised with the whole text once it has arrived.</summary>
     [Parameter]
     public EventCallback<string> OnPasted { get; set; }
+
+    /// <summary>Raised with what went wrong when there is nothing to draw, the text is too large, or it did not reach the server: the page draws it.</summary>
+    [Parameter]
+    public EventCallback<string> OnRefused { get; set; }
+
+    /// <summary>Raised when a reading starts (<see langword="true" />) and ends (<see langword="false" />), so the page's button can say so.</summary>
+    [Parameter]
+    public EventCallback<bool> OnBusy { get; set; }
+
+    /// <summary>Raised on the first edit of the text after a refusal was shown, so the page can take the refusal away: it was about the text as it was.</summary>
+    [Parameter]
+    public EventCallback OnEdited { get; set; }
+
+    /// <summary>
+    /// What the page refused the text with, or <see langword="null" />. While it is set the box is <c>aria-invalid</c>, and the browser tells
+    /// the box of the next edit.
+    /// </summary>
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>The element id of the page's alert for <see cref="ErrorMessage" />, which the box's description names while it shows.</summary>
+    [Parameter]
+    public string? ErrorId { get; set; }
+
+    private bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+
+    // The note's panel (the page's InfoHint, by the control's id and "-note"), and the page's alert while there is one.
+    private string Describedby => HasError && !string.IsNullOrWhiteSpace(ErrorId) ? InputId + "-note " + ErrorId : InputId + "-note";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || registered)
+        {
+            return;
+        }
+
+        self ??= DotNetObjectReference.Create(this);
+
+        try
+        {
+            registered = await JsRuntime.InvokeAsync<bool>("martenStudio.query.enhancePasteBox", textArea, self);
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // Prerendering, or a circuit that closed: the button still draws; only the chord and the edit signal are missing.
+        }
+    }
+
+    /// <summary>Ctrl+Enter in the box, from the browser: no text travels, the box is read in chunks as the button reads it.</summary>
+    [JSInvokable]
+    public async Task DrawRequested() => await InvokeAsync(DrawAsync);
+
+    /// <summary>The first edit after a refusal was shown, from the browser.</summary>
+    [JSInvokable]
+    public async Task Edited() => await InvokeAsync(() => OnEdited.InvokeAsync());
 
     /// <summary>A chunked hand-over begins: whatever an earlier one left is dropped. Called by studio.js.</summary>
     [JSInvokable]
@@ -97,7 +140,8 @@
         return Task.CompletedTask;
     }
 
-    private async Task DrawAsync()
+    /// <summary>Reads the box and raises <see cref="OnPasted" /> with its text, or <see cref="OnRefused" /> with why not. The page's button calls it, as does Ctrl+Enter.</summary>
+    public async Task DrawAsync()
     {
         if (busy)
         {
@@ -105,8 +149,9 @@
         }
 
         busy = true;
-        error = null;
+        await OnBusy.InvokeAsync(true);
         self ??= DotNetObjectReference.Create(this);
+        string? refusal = null;
 
         try
         {
@@ -120,11 +165,11 @@
 
             if (length == PastedTooLarge)
             {
-                error = QueryPlanReader.TooLarge(QueryPlanReader.MaxCharacters + 1L) + " Paste a smaller plan, or the part of it that matters.";
+                refusal = QueryPlanReader.TooLarge(QueryPlanReader.MaxCharacters + 1L) + " Paste a smaller plan, or the part of it that matters.";
             }
             else if (length <= 0 || received.Length == 0)
             {
-                error = "There is nothing to draw: paste a plan EXPLAIN printed first.";
+                refusal = "There is nothing to draw: paste a plan EXPLAIN printed first.";
             }
             else
             {
@@ -135,12 +180,19 @@
         }
         catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
         {
-            error = "The text did not reach the server: the browser's connection to it ended.";
+            refusal = "The text did not reach the server: the browser's connection to it ended.";
         }
         finally
         {
             received.Clear();
             busy = false;
+        }
+
+        await OnBusy.InvokeAsync(false);
+
+        if (refusal is not null)
+        {
+            await OnRefused.InvokeAsync(refusal);
         }
     }
 
@@ -149,8 +201,22 @@
 
     public async ValueTask DisposeAsync()
     {
-        self?.Dispose();
-        self = null;
-        await ValueTask.CompletedTask;
+        try
+        {
+            if (registered)
+            {
+                await JsRuntime.InvokeVoidAsync("martenStudio.query.releasePasteBox", textArea);
+            }
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // The circuit is already gone, which is the usual way a page is disposed.
+        }
+        finally
+        {
+            registered = false;
+            self?.Dispose();
+            self = null;
+        }
     }
 }

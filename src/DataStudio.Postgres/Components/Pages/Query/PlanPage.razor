@@ -193,9 +193,10 @@
                             </fieldset>
 
                             <div class="ms-plan-timeout">
-                                <label class="ms-plan-timeout-label" for="ms-plan-timeout">Statement timeout for this run</label>
+                                <label class="ms-plan-timeout-label" for="ms-plan-timeout">Timeout</label>
                                 <input id="ms-plan-timeout"
                                        class="ms-input ms-plan-timeout-input"
+                                       aria-label="Statement timeout for this run, in seconds"
                                        type="text"
                                        inputmode="numeric"
                                        value="@timeoutText"
@@ -203,7 +204,7 @@
                                        maxlength="6"
                                        aria-describedby="ms-plan-timeout-note"
                                        @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
-                                <span class="ms-muted ms-plan-timeout-unit">seconds</span>
+                                <span class="ms-muted ms-plan-timeout-unit" aria-hidden="true">s</span>
                                 <InfoHint NoteId="ms-plan-timeout-note" Label="About the timeout">
                                     At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
                                 </InfoHint>
@@ -280,7 +281,13 @@
                      role="@(ConsoleOn ? "tabpanel" : null)"
                      aria-labelledby="@(ConsoleOn ? "ms-plan-tab-paste" : null)"
                      hidden="@(ConsoleOn && input != PlanInput.Paste)">
-                    <PlanPaste OnPasted="OnPastedAsync" />
+                    <PlanPaste @ref="pasteBox"
+                               OnPasted="OnPastedAsync"
+                               OnRefused="OnPasteRefused"
+                               OnBusy="OnPasteBusy"
+                               OnEdited="OnPasteEdited"
+                               ErrorMessage="@pasteError"
+                               ErrorId="@pasteErrorId" />
                 </div>
             </Editor>
             <Actions>
@@ -288,7 +295,18 @@
                 {
                     <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
                 }
-                else if (ConsoleOn && input == PlanInput.Statement)
+                else if (OnPasteTab)
+                {
+                    @* The paste tab's one primary button, in the same bar: it asks the box to draw, as Ctrl+Enter in the box does. *@
+                    <button type="button"
+                            class="ms-btn ms-btn-sm ms-btn-primary ms-plan-paste-draw"
+                            disabled="@pasting"
+                            title="Draw the plan (Ctrl+Enter)"
+                            @onclick="DrawPasteAsync">
+                        @(pasting ? "Reading…" : "Draw the plan")
+                    </button>
+                }
+                else if (ConsoleOn)
                 {
                     <button type="button"
                             class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
@@ -298,13 +316,31 @@
                         @ModeLabel(mode)
                     </button>
                 }
+
+                @if (OnPasteTab)
+                {
+                    @* What can be pasted is an explanation of one control: a hint beside its button, word for word, named by the box's aria-describedby. *@
+                    <InfoHint NoteId="ms-plan-paste-note" Text="What can be pasted" Label="What can be pasted">
+                        <span class="ms-plan-paste-help">
+                            What <code>EXPLAIN</code> printed - its default text format, or the JSON of <code>EXPLAIN (FORMAT JSON)</code> - from
+                            <code>auto_explain</code>, a log, a SQL client or another server. It is drawn from the text alone: nothing is sent to the database and nothing is audited, so the database's own facts - its
+                            statistics, indexes and settings - are not available for it. At most @QueryPlanReader.MaxNodes.ToString("N0", CultureInfo.InvariantCulture)
+                            nodes, @QueryPlanReader.MaxDepth.ToString(CultureInfo.InvariantCulture) levels and @(QueryPlanReader.MaxCharacters / (1024 * 1024)) MB are read.
+                        </span>
+                    </InfoHint>
+                }
             </Actions>
             <Status>
-                @* One place for what the run did: the editor's aria-describedby names it. *@
+                @* One place for what the run did: the editor's aria-describedby names it. On the paste tab it says what the paste did, and the
+                   statement's connection (the read-only note, the options left out) is not drawn: a pasted plan touches no database. *@
                 <span id="@statusId" class="@(running ? "ms-query-running" : "ms-query-status-text")" role="status" aria-live="polite">
                     @if (running)
                     {
                         <text>Running… @elapsedMilliseconds.ToString(CultureInfo.InvariantCulture) ms</text>
+                    }
+                    else if (OnPasteTab)
+                    {
+                        <text>@PasteStatus</text>
                     }
                     else if (string.IsNullOrWhiteSpace(error) && !string.IsNullOrWhiteSpace(status))
                     {
@@ -312,16 +348,16 @@
                     }
                 </span>
 
-                @if (leftOut.Count > 0)
+                @if (!OnPasteTab)
                 {
-                    <span class="ms-muted ms-plan-left-out" role="status">
-                        Left out on this server@(serverMajor is { } major ? " (PostgreSQL " + major.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty):
-                        @string.Join(", ", leftOut).
-                    </span>
-                }
+                    @if (leftOut.Count > 0)
+                    {
+                        <span class="ms-muted ms-plan-left-out" role="status">
+                            Left out on this server@(serverMajor is { } major ? " (PostgreSQL " + major.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty):
+                            @string.Join(", ", leftOut).
+                        </span>
+                    }
 
-                @if (ConsoleOn)
-                {
                     <InfoHint Text="read-only" Label="About the read-only transaction">
                         One statement, inside <code>BEGIN; SET TRANSACTION READ ONLY</code> with a statement timeout, always rolled back: a write
                         is refused, and Explain analyze of one is never run. The statement is sent as typed, behind the <code>EXPLAIN</code>
@@ -359,7 +395,7 @@
 
                 @if (pasteError is not null)
                 {
-                    <p class="ms-alert ms-alert-error ms-plan-paste-unreadable" role="alert">@pasteError</p>
+                    <p id="@pasteErrorId" class="ms-alert ms-alert-error ms-plan-paste-unreadable ms-plan-paste-error" role="alert">@pasteError</p>
                 }
 
                 @if (current is not null)
@@ -440,6 +476,9 @@
     private readonly List<ParamBox> boxes = [];
 
     private QueryEditor? editor;
+    private PlanPaste? pasteBox;
+    private bool pasting;
+    private readonly string pasteErrorId = "ms-plan-paste-error-" + Guid.NewGuid().ToString("N")[..8];
 
     /// <summary>The tab on screen, kept while the page lives. With the console off, or no database selected, there is no tablist and the paste box is the whole input.</summary>
     private PlanInput input = PlanInput.Statement;
@@ -537,6 +576,48 @@
     public string? OptionsParameter { get; set; }
 
     private bool SqlEnabled => Capabilities.IsEnabled(StudioCapability.RunSql);
+
+    /// <summary>Whether the input on screen is the paste box: its tab is open, or it is the only input.</summary>
+    private bool OnPasteTab => !ConsoleOn || input == PlanInput.Paste;
+
+    /// <summary>What the bar says of the paste: that it is being read, or that a pasted plan is drawn (in the words of its caption). Nothing before.</summary>
+    private string? PasteStatus => pasting ? "Reading…" : current is { Request: null } ? "Drawn from its text alone." : null;
+
+    /// <summary>The bar's button asks the box to draw, as Ctrl+Enter in the box does: the text goes over in chunks and the box raises the page's handlers.</summary>
+    private async Task DrawPasteAsync()
+    {
+        if (pasteBox is not null)
+        {
+            await pasteBox.DrawAsync();
+        }
+    }
+
+    /// <summary>The box is reading: the button says so, and a refusal of the last paste is taken away.</summary>
+    private Task OnPasteBusy(bool busy)
+    {
+        pasting = busy;
+
+        if (busy)
+        {
+            pasteError = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The box could not hand the text over (nothing to draw, too large, the connection ended): the result zone says so, as it says an unreadable plan.</summary>
+    private Task OnPasteRefused(string message)
+    {
+        pasteError = message;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The first edit after a refusal was shown: it was about the text as it was.</summary>
+    private Task OnPasteEdited()
+    {
+        pasteError = null;
+        return Task.CompletedTask;
+    }
 
     /// <summary>Whether the statement editor, its modes and its bar are drawn: the console is on and there is a database to plan against. Otherwise only the paste box is.</summary>
     private bool ConsoleOn => SqlEnabled && gateKnown && State.ActiveScope is not null;
