@@ -29,7 +29,7 @@ public class MartenRuntimeProbeTests
     [Fact]
     public void The_table_is_empty_because_the_floor_has_every_feature()
     {
-        // A floor may be a prerelease (10.0.0-rc.6 was): the runtime's own parser drops the label, as it does for the assembly's informational version.
+        // A floor may be a prerelease (the Marten floor was one until 10.0.0): the runtime's own parser drops the label, as it does for the assembly's informational version.
         Version floor = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenFloor"))!;
         Version latest = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenLatest"))!;
 

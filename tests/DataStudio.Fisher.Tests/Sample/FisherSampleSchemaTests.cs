@@ -10,7 +10,7 @@ namespace DataStudio.Fisher.Tests.Sample;
 
 /// <summary>
 /// The sample's stores, once Fisher has built them, match their own configuration, so the Schema page's check of a fresh sample finds nothing to
-/// change. Fisher (2.0.0-rc.6) names a duplicated field's own index and a declared index on the same member alike: with both on the customer's email
+/// change. Fisher (2.0.0) names a duplicated field's own index and a declared index on the same member alike: with both on the customer's email
 /// the unique index was never created, and every later schema check of the primary store failed on the duplicate name (UI-710).
 /// </summary>
 public class FisherSampleSchemaTests

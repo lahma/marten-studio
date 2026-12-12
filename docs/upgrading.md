@@ -1,7 +1,7 @@
 # Upgrading to 3.0
 
 <!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.9`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
+**3.0 is in preview** (`3.0.0-preview.9`), on Marten 10 and Wolverine 7: names and options may still move
 before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
 version exactly.
 
@@ -16,7 +16,7 @@ SQLite: the library your application already runs is the one that reads, and its
 
 `DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddFisher()` to the builder `AddDataStudio()`
 returned, beside the application's own Fisher registration, and nothing else about an existing host changes. A host adds one database module, so `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()`
-or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.6, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
+or `.AddMarten()` is refused. It takes Fisher at `[2.0.0, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
 show a page ([fisher.md](fisher.md#a-read-never-provisions)).
 
 ## Changed in `3.0.0-preview.6`: a static multi-tenancy's default database can be one tenant's
@@ -29,11 +29,11 @@ earlier rule.
 
 ## Changed in `3.0.0-preview.7`: a single-server tenant's own database, and Fisher's shared files
 
-- On a single-server tenancy (`MultiTenantedWithSingleServer`), Marten 10.0.0-rc.6 refuses a session without a tenant, so a database that
+- On a single-server tenancy (`MultiTenantedWithSingleServer`), Marten 10 refuses a session without a tenant, so a database that
   lists only one tenant and is named for it now counts as that tenant's own: a policy that allows a user that tenant alone now also allows
   them the operations that reach the whole database there, such as a rebuild or a dead-letter rewind. A database mapped to a tenant under
   another name (`InDatabaseNamed`) keeps the earlier rule ([authorization.md](authorization.md#resource-based-authorization)).
-- Fisher 2.0.0-rc.6 refuses, when the store is built, tenants that share one database file unless the store's events are conjoined, and
+- Fisher 2.0.0 refuses, when the store is built, tenants that share one database file unless the store's events are conjoined, and
   counts one file spelled two ways as one. A host whose tenants share a file conjoins its events before it moves to the new floor.
 
 ## Changed in `3.0.0-preview.9`: PostgreSQL 14 is below the supported floor
@@ -44,8 +44,8 @@ refused: the studio still reads a 14 server, read by read, as it reads 13. The O
 
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
-Data Studio 3 needs Marten 10 (10.0.0-rc.6 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
-WolverineFx.Kafka 7 (7.0.0-rc.9 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
+Data Studio 3 needs Marten 10 (10.0.0 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
+WolverineFx.Kafka 7 (7.0.0 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
 them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener needs Kafka 4.0 or later. A
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
 Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed, nor its "Optimized rebuilds" row:
@@ -74,7 +74,7 @@ reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRA
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver, unless it is a Wolverine 7 host's and its builder callbacks carry them (below). Choose it for a Wolverine 7 host or an image where native code is a
 cost. It needs Dekaf 1.31.0 or later of major version 1 (from `3.0.0-preview.3`; `3.0.0-preview.2` needed 1.30.0), the first with public views of a built client,
 which it reads to check a builder callback, and one that can turn client telemetry off, which every client the driver builds does: a Wolverine 7 host
-is not raised by it (`WolverineFx.Kafka` 7.0.0-rc.9 pins Dekaf 1.32.1, which is above the driver's floor), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
+is not raised by it (`WolverineFx.Kafka` 7.0.0 pins Dekaf 1.32.1, which is above the driver's floor), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 **A Wolverine 7 host's builder callbacks** (from `3.0.0-preview.3`). With the Dekaf driver, `ConfigureConsumerBuilders` and
 `ConfigureAdminClientBuilders` (never the producer's) run on Data Studio's own read-only clients, so the credentials and TLS a host keeps there

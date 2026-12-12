@@ -414,7 +414,7 @@ public class FisherFileTenantListTests
         files.Touch("two.db");
         string respelled = "Data Source=" + Path.Combine(files.Path, ".", "one.db");
 
-        // Fisher 2.0.0-rc.6 compares the file, not its spelling (fisher#726), and refuses two tenants in one file unless the events are conjoined (fisher#257): so the two spellings are one
+        // Fisher 2.0.0 compares the file, not its spelling (fisher#726), and refuses two tenants in one file unless the events are conjoined (fisher#257): so the two spellings are one
         // database listing both tenants, where Fisher up to rc.5 built two, each listing one. The reader's own key for the case where a Fisher build does not fold them (one that compares paths
         // case-sensitively where the file system does not, macOS) is kept as a fail-closed guard in the listing, which no configuration reaches on Windows.
         await using DocumentStore same = DocumentStore.For(o =>

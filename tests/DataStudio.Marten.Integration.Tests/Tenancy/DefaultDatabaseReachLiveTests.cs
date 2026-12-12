@@ -17,7 +17,7 @@ namespace DataStudio.Marten.Integration.Tests.Tenancy;
 /// <c>MultiTenantedDatabases</c> with <c>AddSingleTenantDatabase</c>, whose first call is <c>AsDefault()</c> - a <c>*DEFAULT*</c> tenant over that database - and which turns
 /// <c>Advanced.DefaultTenantUsageEnabled</c> off, so <c>SessionOptions.Initialize</c> throws <c>DefaultTenantUsageDisabledException</c> for every untenanted session (from <c>V10.0.0-rc.5</c>; rc.6 also refuses before it resolves a tenant).
 /// Nothing untenanted lands in that database, and a visitor pinned to its tenant is asked the tenant question alone. The control sets the flag back on after the tenancy, which
-/// is the old answer. Single-server tenancy is the second half (Marten 10.0.0-rc.6, marten#6244 and #6245): it has no default tenant and refuses an untenanted session, so a
+/// is the old answer. Single-server tenancy is the second half (Marten 10, marten#6244 and #6245): it has no default tenant and refuses an untenanted session, so a
 /// database named for its tenant (Marten's default naming) that lists it alone is that tenant's.
 /// </summary>
 public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
@@ -122,7 +122,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// Task 5b4v's second half, on Marten 10.0.0-rc.6 (marten#6244 and #6245): a single-server tenancy has no default tenant (<c>Default</c> throws), refuses a tenant-less session
+    /// Task 5b4v's second half, on Marten 10 (marten#6244 and #6245): a single-server tenancy has no default tenant (<c>Default</c> throws), refuses a tenant-less session
     /// and a tenant-less bulk insert before it resolves a tenant, and lists each database's tenants. So a database that lists exactly one tenant is that tenant's alone, as the static
     /// default database is, and a visitor pinned to the tenant is asked the tenant question alone. The tenant here is named as Marten's default naming has it: the database is named by its id,
     /// which no other tenant can reach unlisted.
@@ -214,7 +214,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// The premise of that rule, pinned to Marten 10.0.0-rc.6: nothing stops a session for a tenant whose id is the name of a database another tenant was mapped to. It opens that very database and
+    /// The premise of that rule, pinned to Marten 10: nothing stops a session for a tenant whose id is the name of a database another tenant was mapped to. It opens that very database and
     /// is listed beside the first tenant from then on. Should a Marten refuse such an id, the rule above can go.
     /// </summary>
     [PostgresFact]
@@ -276,7 +276,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
         }
     }
 
-    /// <summary>The premise, on Marten rc.6: a single-server tenancy has no default, and every way in without a tenant is refused before a tenant is resolved.</summary>
+    /// <summary>The premise, on Marten 10: a single-server tenancy has no default, and every way in without a tenant is refused before a tenant is resolved.</summary>
     private static async Task AssertNothingUntenantedCanReachAsync(IDocumentStore store)
     {
         store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse("the premise: single-server switches it off");
@@ -291,7 +291,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
         await query.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>();
 
         Func<Task> bulk = () => store.BulkInsertAsync([new TenancyNote { Id = Guid.NewGuid(), Text = "untenanted" }]);
-        await bulk.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>("a bulk insert with no tenant is refused too, at rc.6");
+        await bulk.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>("a bulk insert with no tenant is refused too, in Marten 10");
     }
 
     private static void Static(StoreOptions options, OwnedDatabases owned, bool defaultTenantUsage)

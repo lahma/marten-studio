@@ -143,7 +143,7 @@ public class FisherParkedIdentityDataServiceTests
         (await perTenant.ParkedRowsAsync("acme.db")).Should().Equal([("*DEFAULT*", "poison-acme")]);
         (await perTenant.ParkedRowsAsync("globex.db")).Should().Equal([("*DEFAULT*", "poison-globex")]);
 
-        // Fisher 2.0.0-rc.6 refuses non-conjoined events in a file two tenants share, so the files of a dynamic tenancy are apart, and each says the default tenant all the same.
+        // Fisher 2.0.0 refuses non-conjoined events in a file two tenants share, so the files of a dynamic tenancy are apart, and each says the default tenant all the same.
         (await unlisted.ParkedRowsAsync("acme.db")).Should().Equal([("*DEFAULT*", "poison-acme")]);
         (await unlisted.ParkedRowsAsync("default.db")).Should().Equal([("*DEFAULT*", "poison-default")]);
     }

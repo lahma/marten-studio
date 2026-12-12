@@ -201,8 +201,8 @@ internal static class DatabaseReach
     /// <para>
     /// <b>The limits:</b> rows Marten cannot tell apart from the tenant's. Untenanted rows written before the flag was turned off, by a session
     /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), are not told apart; a bulk insert with no tenant
-    /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>) is refused with the flag off from
-    /// <c>V10.0.0-rc.6</c>, the floor, and was not before it. <b>Single-server tenancy</b> has no default database to protect from that version: its <c>Default</c> throws, which
+    /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>) is refused with the flag off in
+    /// Marten 10, and was not before it. <b>Single-server tenancy</b> has no default database to protect in Marten 10: its <c>Default</c> throws, which
     /// this reads as "no default database" (marten#6244), and it refuses a tenant-less session and a tenant-less bulk insert before it resolves a tenant. Its databases list their tenants
     /// (marten#6245). <b>On a single-server tenancy a database is exclusively a tenant's only when the database's name equals that tenant's id</b> (ordinally, after the store's <c>TenantIdStyle</c>
     /// correction: Marten's default naming, <see cref="IsNamedForItsTenant" />) <b>and it lists that tenant alone</b> (task 5b4v). A database that lists two tenants is neither's, and one a tenant was
@@ -350,7 +350,7 @@ internal static class DatabaseReach
     /// So on a tenancy whose cardinality is <c>DynamicMultiple</c> - or that cannot say - the tenant has to
     /// be <em>present</em> first: listed in the <c>TenantIds</c> of a database <c>AllDatabases()</c> answers
     /// (sharded and master-table tenancies fill those), or in a database descriptor
-    /// <c>DescribeDatabasesAsync</c> answers (single-server tenancy fills its databases' lists from Marten 10.0.0-rc.6, and did not before: its
+    /// <c>DescribeDatabasesAsync</c> answers (single-server tenancy fills its databases' lists in Marten 10, and did not before: its
     /// descriptors carry the configured map as well). Both calls run <c>BuildDatabases()</c>, which the resolver has already
     /// run for this request; neither asks for a tenant by name. Only a present tenant is then asked for,
     /// through the same two calls <c>AdvancedOperations</c> makes -
@@ -507,7 +507,7 @@ internal static class DatabaseReach
     /// <c>*DEFAULT*</c> throws <c>DefaultTenantUsageDisabledException</c>, unless it was opened with <c>AllowAnyTenant</c>. It is the
     /// default <em>tenant's</em> own id that decides whether the refusal covers the default database: a static tenancy's <c>AsDefault()</c>
     /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> was, up to <c>V10.0.0-rc.5</c>, its first resolved
-    /// tenant, with that tenant's own id, which it never caught; since rc.6 (the floor) it throws <c>NotSupportedException</c>, caught below as "no default database": nothing to protect (task 5b4v).
+    /// tenant, with that tenant's own id, which it never caught; in Marten 10 it throws <c>NotSupportedException</c>, caught below as "no default database": nothing to protect (task 5b4v).
     /// </remarks>
     private static bool IsDefaultDatabase(IDocumentStore store, IMartenDatabase database)
     {
