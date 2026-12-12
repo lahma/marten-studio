@@ -18472,7 +18472,17 @@ dialog.ms-modal::backdrop {
     border-radius: var(--ms-radius-md);
     background: var(--ms-color-warning-bg);
     font-size: var(--ms-font-size-sm);
+    overflow-y: auto;
+}
+
+/* What a plan says before a run may take about six lines; what a result does not cover is three lines tall at most and scrolls inside (its heading counts the
+   sentences when there are more than three), so that the rows it stands over are never pushed a screen down. */
+.ms-k-workbench .ms-k-plan-notes {
     max-height: 9rem;
+}
+
+.ms-k-workbench .ms-k-caveats {
+    max-height: 4.5rem;
     overflow-y: auto;
 }
 
@@ -18660,6 +18670,25 @@ dialog.ms-modal::backdrop {
     flex: 0 1 auto;
     margin: 0;
     padding: 0;
+}
+
+/* The topics of a related-records search, folded below the matches: the summary is one line, a kept notice, and says so when a topic was not read to its end. */
+.ms-k-workbench .ms-k-lanes-fold {
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-lanes-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-k-workbench .ms-k-lanes-partial {
+    color: var(--ms-color-text);
+    font-weight: var(--ms-font-weight-semibold);
 }
 
 /* The timeline and the lanes above the matches take as little height as they can. */

@@ -11,7 +11,8 @@ namespace DataStudio.Kafka.Services;
 /// <param name="First">The time of its first record, or <see langword="null" /> when there is none.</param>
 /// <param name="State">The lane's state in words: <c>not searched yet</c>, <c>reading</c>, <c>read</c>, <c>stopped: …</c>, <c>not readable: …</c> or <c>nothing to compare: …</c>.</param>
 /// <param name="Rank">The lane's group in the order of decision 3.5: 0 the anchor's topic, 1 a lane with records, 2 a lane without, 3 a lane that is not readable.</param>
-internal sealed record KafkaTimelineLane(string Topic, int Matches, DateTimeOffset? First, string State, int Rank);
+/// <param name="Partial">Whether a search that is over did not read the topic to its end: stopped, refused, not reached, or with nothing to compare.</param>
+internal sealed record KafkaTimelineLane(string Topic, int Matches, DateTimeOffset? First, string State, int Rank, bool Partial = false);
 
 /// <summary>One dot of the time strip.</summary>
 /// <param name="Lane">The lane's index in the strip.</param>
@@ -124,22 +125,26 @@ internal static class KafkaRelatedView
 
             string state;
             int rank;
+            bool partial;
 
             if (!lane.IsScanned)
             {
                 state = KafkaText.RelatedNothingToCompare(lane.Query.Notes);
                 rank = 2;
+                partial = started;
             }
             else if (refusal is not null)
             {
                 // A topic that does not exist says so once, on the page's own "Not found" line; the lane only says "not found" (#77).
                 state = KafkaText.RelatedNotReadable(topicRefusal is { Missing: true } ? "not found" : refusal);
                 rank = 3;
+                partial = true;
             }
             else
             {
                 state = StateOf(topic, result, running, started);
                 rank = found.Length > 0 ? 1 : 2;
+                partial = started && !running && !string.Equals(state, "read", StringComparison.Ordinal);
             }
 
             if (string.Equals(topic, anchorTopic, StringComparison.Ordinal) && rank != 3)
@@ -147,7 +152,7 @@ internal static class KafkaRelatedView
                 rank = 0;
             }
 
-            drawn.Add(new KafkaTimelineLane(topic, found.Length, first, state, rank));
+            drawn.Add(new KafkaTimelineLane(topic, found.Length, first, state, rank, partial));
         }
 
         return [.. drawn
@@ -175,9 +180,12 @@ internal static class KafkaRelatedView
         double span = Math.Max(1d, (to - from).TotalMilliseconds);
         Dictionary<string, int> index = [];
 
-        for (int i = 0; i < lanes.Count; i++)
+        // A row only for a topic that has a record: a topic that was read and has none is not a row of the strip (the summary and the folded topics say it).
+        KafkaTimelineLane[] rows = [.. lanes.Where(static x => x.Matches > 0)];
+
+        for (int i = 0; i < rows.Length; i++)
         {
-            index[lanes[i].Topic] = i;
+            index[rows[i].Topic] = i;
         }
 
         List<KafkaTimelineDot> dots = [];
@@ -192,7 +200,7 @@ internal static class KafkaRelatedView
             }
         }
 
-        return new KafkaTimelineModel([.. lanes.Select(static x => x.Topic)], dots, Summary(lanes, matches, searched));
+        return new KafkaTimelineModel([.. rows.Select(static x => x.Topic)], dots, Summary(lanes, matches, searched));
     }
 
     /// <summary>The summary before the first search: nothing has been read, so nothing can have been "not found".</summary>
@@ -215,6 +223,18 @@ internal static class KafkaRelatedView
         CultureInfo c = CultureInfo.InvariantCulture;
 
         return $"{KafkaDisplay.Count(matches.Count, "record")} on {KafkaDisplay.Count(topics, "topic")} from {first.UtcDateTime.ToString("HH:mm:ss", c)} to {last.UtcDateTime.ToString("HH:mm:ss", c)} UTC";
+    }
+
+    /// <summary>The summary of the folded topics: before a search how many are to be searched, after it how many were searched, how many have records and how many were not read to their end.</summary>
+    /// <param name="lanes">The lanes of the run on screen.</param>
+    /// <param name="started">Whether a search of the page has started.</param>
+    public static string TopicsSummary(IReadOnlyList<KafkaTimelineLane> lanes, bool started)
+    {
+        ArgumentNullException.ThrowIfNull(lanes);
+
+        return started
+            ? KafkaText.RelatedTopicsSummary(lanes.Count, lanes.Count(static x => x.Matches > 0), lanes.Count(static x => x.Partial))
+            : KafkaText.RelatedTopicsToSearch(lanes.Count);
     }
 
     private static string StateOf(string topic, KafkaScanResult? result, bool running, bool started)

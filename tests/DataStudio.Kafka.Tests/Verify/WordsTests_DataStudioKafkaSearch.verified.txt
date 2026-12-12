@@ -73,6 +73,9 @@ false
 [CanContinue(Paused)]
 false
 
+[CaveatsCount("<title>", 3)]
+<title> (3)
+
 [RecordIndexLine("<name>")]
 Record index: <name>
 

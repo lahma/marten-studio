@@ -102,6 +102,45 @@ public class KafkaRelatedViewTests
     }
 
     [Fact]
+    public void The_strip_has_no_row_for_a_topic_without_a_record_and_the_dots_follow_the_rows_that_are_left()
+    {
+        KafkaMatch[] matches = [Match("c", 0, 60)];
+        IReadOnlyList<KafkaTimelineLane> drawn = KafkaRelatedView.Lanes([Lane("a"), Lane("b"), Lane("c")], matches, null, running: false, started: true, anchorTopic: null);
+
+        KafkaTimelineModel strip = KafkaRelatedView.Strip(drawn, matches, From, From.AddSeconds(120), null);
+
+        strip.Lanes.Should().Equal("c");
+        strip.Dots.Should().BeEquivalentTo([new KafkaTimelineDot(0, 50d, false)]);
+        strip.Summary.Should().Be("1 record on 1 topic from 12:01:00 to 12:01:00 UTC");
+        KafkaRelatedView.Strip(KafkaRelatedView.Lanes([Lane("a")], [], null, running: false, started: true, anchorTopic: null), [], From, From.AddSeconds(120), null).Lanes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_topics_summary_says_what_was_searched_what_has_records_and_what_was_not_read_to_its_end()
+    {
+        KafkaTimelineLane[] lanes =
+        [
+            new("a", 2, null, "read", 1),
+            new("b", 0, null, "read", 2),
+            new("c", 0, null, "stopped: Deadline", 2, Partial: true),
+        ];
+
+        KafkaRelatedView.TopicsSummary(lanes, started: true).Should().Be("3 topics searched, 1 with related records, 1 not read to its end");
+        KafkaRelatedView.TopicsSummary(lanes[..2], started: true).Should().Be("2 topics searched, 1 with related records");
+        KafkaRelatedView.TopicsSummary(lanes, started: false).Should().Be("3 topics to search");
+    }
+
+    [Fact]
+    public void A_lane_that_was_not_read_to_its_end_is_partial_once_the_search_is_over_and_not_while_it_reads()
+    {
+        KafkaMatch[] none = [];
+
+        KafkaRelatedView.Lanes([Lane("a")], none, null, running: true, started: true, anchorTopic: null).Single().Partial.Should().BeFalse("it is still reading");
+        KafkaRelatedView.Lanes([Lane("a")], none, null, running: false, started: false, anchorTopic: null).Single().Partial.Should().BeFalse("nothing ran yet");
+        KafkaRelatedView.Lanes([Lane("a")], none, null, running: false, started: true, anchorTopic: null).Single().Partial.Should().BeTrue("a search that ended with no result read none to its end");
+    }
+
+    [Fact]
     public void A_causation_id_header_is_a_chip()
     {
         KafkaMatch row = Match("orders", 1, 5, ("causation-id", "m-0"), ("correlation-id", "c-1"));
