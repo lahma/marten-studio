@@ -61,6 +61,17 @@ The tenth preview of 3.0.
   one row that opens in place. On the Marten sample the findings start 132 px from the top of a 1440×900 window instead of about
   1,199 px, and the page is 1,192 px tall with its rows folded, where it was 9,457. The table of what was checked is folded and
   remembered, and a line above it says when a check failed, timed out or ran out of the sweep's time budget.
+- **Overviews, every database module:** the Marten, Fisher, Postgres and SQLite overviews are monitors. What needs attention
+  comes first as tiles that link to it (dead letters, the largest projection lag, the daemon when it is stopped or paused, health,
+  connections), each saying its state in a word as well as a colour; then one line of facts, linked to their lists; then the main
+  content, about 255 px from the top of a 1440×900 window on the Marten overview, where it started 624 px down. The store's
+  configuration block is two links, to Configuration and Connection, which show everything it showed.
+- **Connection and Relationships pages, Postgres, Marten, SQLite and Fisher modules:** a Connection page is a report: its identity is
+  one line of facts, what is worth a look is one row per finding that opens in place, then the settings, each with its explanation in
+  a hint beside its name. The Postgres page's report starts about 241 px from the top of a 1440×900 window, where its settings started
+  2,536 px down; the SQLite page's settings start at about 177 px instead of 432. An "advice" link opens the note it names, folded or
+  not. Relationships leads with its diagram, about 261 px down instead of 371. A fact longer than its line now breaks inside itself on
+  a narrow screen, where it was cut.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks

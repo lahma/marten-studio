@@ -172,7 +172,7 @@ region that takes no room (hidden, or inside a closed disclosure) is not measure
 less both distances (never under 16rem), makes it `position: relative` (a visually hidden live text inside it would
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
 flows. `FactLine` (with its `Fact`s) is one line of numbers that link nowhere, a middle dot before each fact that
-the stylesheet draws and no reader reads, clipped at the start of a row so a wrapped row never starts with it, wrapping between facts and never inside one; a `Fact` with an `Href` is one link with its label underlined, and
+the stylesheet draws and no reader reads, clipped at the start of a row so a wrapped row never starts with it, wrapping between facts; a fact is never wider than its line, so a value longer than the line breaks inside its own fact (its label stays whole) and is never cut; `Fact.OnClick` reveals a same-page target (Blazor raises no `LocationChanged` for a `#fragment` link); a `Fact` with an `Href` is one link with its label underlined, and
 `LabelFirst` puts its label before its value. `StatLinks` (with its `StatLink`s) are tiles that are links, for numbers that
 matter and have a list to go to; only the tone (`""`, `"warning"` or `"danger"`) colours a tile, and only an accent on its left edge: the
 value keeps the text colour (a warning yellow does not reach 3:1 as text), and a hover changes the border, never the background. `FindingRow` is a finding or a setting as one native `<details>` row that opens in place: its summary line says

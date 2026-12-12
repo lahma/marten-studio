@@ -19425,6 +19425,7 @@ dialog.ms-modal::backdrop {
     margin: 0;
     padding: 0;
     list-style: none;
+}
 
 /* ===== UX3-OVERVIEWS: the overviews as monitors (D55) ===== */
 
@@ -19468,6 +19469,7 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     gap: var(--ms-space-xs) var(--ms-space-md);
     margin: var(--ms-space-sm) 0 var(--ms-space-md);
+}
 
 /* ===== UX3-CONNECTION: the Connection pages and Relationships (D55) ===== */
 
