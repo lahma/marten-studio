@@ -148,7 +148,10 @@ never left out.
 **The shared parts** are the shell's, in `Components/Shared/`, so every module draws the same thing. `PageHeader` is
 a page's title row with its actions, an optional identity line and the page's `About`; `InfoHint` is the `ⓘ` button
 that opens a control's note in a popover, placed by its own anchor as a menu is, and with a `Text` it is one quiet
-text button (`read-only ⓘ`) whose accessible name is still its `Label`; `Workbench` is the workbench shape (its zones
+text button (`read-only ⓘ`) whose accessible name is still its `Label`. A control whose note moved into a hint keeps
+it as its description: the hint takes a `NoteId`, by convention the control's id and `-note`, and the control names
+it in `aria-describedby` beside any description it already has (a closed popover still gives its text to the control
+that names it). `Workbench` is the workbench shape (its zones
 are `Editor`, the input, then one bar of `Actions`, `Status` and `Tools`, then `Result`, which it marks
 `data-ms-main`; the first is not called `Input` because Razor reads a child element of that name as the HTML one).
 From 1024 px a workbench's scroll region fills the rest of the window and scrolls inside: `martenStudio.workbench`
