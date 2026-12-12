@@ -81,7 +81,7 @@ One package reference per module. `DataStudio.Marten` brings `Marten` (floor `9.
 releases, and 9.57.0 is the first with the fix for compacting a stream that folds to nothing) and `DataStudio.Postgres` at
 exactly its own version. That brings `DataStudio.Postgres.Diagnostics`, the engine, and with it `Npgsql` (floor `9.0.4`,
 the one Marten 9.57.0 itself uses), and `DataStudio`, the shell, and with it `Microsoft.AspNetCore.App.Internal.Assets`
-(floor `10.0.12`, three `.js` files and an MSBuild target, no runtime assembly). Everything else (Blazor, SignalR,
+(floor `10.0.0`, three `.js` files and an MSBuild target, no runtime assembly; an application with Razor components of its own, or one that sets `RequiresAspNetWebAssets`, serves the script of its own SDK's patch instead, and any other serves the floor's unless it references the pack at a newer version itself). Everything else (Blazor, SignalR,
 authorization, endpoint routing) comes from the shared framework, so no package pins an ASP.NET Core patch onto your
 application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (over `Confluent.Kafka`, floor `2.14.0`) and
 nothing that touches a database. Your application's Npgsql stays the one Marten brings, which is never below the Postgres

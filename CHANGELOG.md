@@ -1,8 +1,8 @@
 # 2.0.8
 
 2.0.8 fixes T04's remedy for an index built on one partition (the follow-up of issue #178), the database browser's "Show the rows" link of
-a composite foreign key, Clear on Connection › Compare and a finding's prose at 390 px. No public type or member moves; the seven packages
-are at 2.0.8.
+a composite foreign key, Clear on Connection › Compare, a finding's prose at 390 px and the restore of an application with Razor components
+on an older .NET 10 SDK. No public type or member moves; the seven packages are at 2.0.8.
 
 - **Fix, Postgres and Marten modules and the engine:** T04 reads the constraint and the foreign keys of an index built on one partition of
   a partitioned table. A unique or primary-key constraint added to that partition alone is named, and the finding says
@@ -19,6 +19,10 @@ are at 2.0.8.
 - **Fix, Postgres and Marten modules:** a finding's prose on the Health, Server and Connection pages (why it matters, the measured values,
   the caveat and the remedy's explanation) wraps anywhere, so a long setting or object name no longer makes the page scroll sideways at
   390 px.
+- **Fix, every module:** an application with Razor components of its own restores on any .NET 10 SDK. The shell asked for
+  `Microsoft.AspNetCore.App.Internal.Assets` 10.0.12, a pack the SDK references itself, at its own patch, for a project with `.razor`
+  files: on an SDK older than 10.0.12 the restore failed with NU1605, a package downgrade. The floor is now 10.0.0. An application with no
+  component of its own serves that release's `blazor.web.js` unless it references the pack at a newer version (every release since 0.1.0).
 
 # 2.0.7
 
