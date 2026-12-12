@@ -60,6 +60,27 @@ public class InfoHintTests
         hint.FindAll("button").Should().ContainSingle("it is one control, not a label and a button");
     }
 
+    /// <summary>WCAG 2.5.3: what the button shows is part of what it is called, so that "click read-only" finds it.</summary>
+    [Fact]
+    public void A_visible_text_must_be_part_of_the_label_and_a_hint_that_breaks_it_throws()
+    {
+        using BunitContext context = new();
+
+        Action wrong = () => context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "How the clause is applied")
+            .Add(x => x.Text, "read-only")
+            .Add(x => x.ChildContent, Text("note")));
+
+        wrong.Should().Throw<InvalidOperationException>().WithMessage("*must contain the visible Text*");
+
+        IRenderedComponent<InfoHint> same = context.Render<InfoHint>(parameters => parameters
+            .Add(x => x.Label, "About the Read-Only transaction")
+            .Add(x => x.Text, "read-only")
+            .Add(x => x.ChildContent, Text("note")));
+
+        same.Find("button").GetAttribute("aria-label").Should().Contain("Read-Only", "the comparison ignores case");
+    }
+
     [Fact]
     public void Without_a_text_the_button_is_the_icon_alone()
     {

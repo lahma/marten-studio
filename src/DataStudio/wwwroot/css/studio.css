@@ -18050,9 +18050,9 @@ dialog.ms-modal::backdrop {
     flex-wrap: wrap;
 }
 
-/* The title keeps its own width: .ms-page-title grows by default, which pushed a page's mode tabs to the far right, beside the actions. */
+/* The title does not grow (.ms-page-title grows by default, which pushed a page's mode tabs to the far right, beside the actions), but it may shrink and wrap: a long title no longer overflows. */
 .ms-page-head-title > .ms-page-title {
-    flex: none;
+    flex: 0 1 auto;
 }
 
 .ms-page-identity {
@@ -18646,4 +18646,71 @@ dialog.ms-modal::backdrop {
 
 .ms-k-workbench .ms-k-lane {
     padding: var(--ms-space-xs) var(--ms-space-md);
+}
+
+/* ===== UX3-LINQ: LINQ mode as a workbench (D55) ===== */
+
+/* LINQ mode is the third mode of the Query page, drawn as the other two are (UX3-QUERY sizes the workbench): the filter row, the editor, the
+   ordering and the members fold are the input; one bar; then the result, which fills the rest of the window. Appended in D26 order. */
+
+/* The JSON viewer holds a visually hidden live text, absolutely positioned and last in its box; with no positioned ancestor it escaped any
+   capped scroller it stood in (the database browser's row value, a workbench region) and lengthened the document. The viewer is its own
+   containing block now, wherever it stands. */
+.ms-json {
+    position: relative;
+}
+
+/* The members fold: closed until the visitor opens it, and remembered by this browser. Its summary is a quiet line under the ordering, and
+   says how many members there are and how many are withheld without opening. */
+.ms-query-linq-reference {
+    margin-top: var(--ms-space-xs);
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-query-linq-reference > summary {
+    cursor: pointer;
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ms-query-linq-reference > summary:hover,
+.ms-query-linq-reference > summary:focus-visible {
+    color: var(--ms-color-text);
+}
+
+.ms-query-linq-reference .ms-query-note {
+    margin-top: var(--ms-space-xs);
+    margin-bottom: 0;
+}
+
+.ms-query-linq-withheld-title {
+    margin: 0;
+}
+
+.ms-query-linq-withheld-list {
+    margin: var(--ms-space-xs) 0 0;
+    padding-left: var(--ms-space-lg);
+}
+
+/* The notes' hint is one text button in the bar; its note is a phrase, so it wraps in the popover as prose. */
+.ms-query-linq-workbench .ms-workbench-status .ms-hint-button-text {
+    white-space: nowrap;
+}
+
+/* The advice is a tab of the result now: the tab's own panel is the box, so the section drops the box it drew for itself. */
+.ms-query-result-panel .ms-query-linq-advice {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+/* The pager stands under the rows' region, so the region leaves room for it and the page itself does not scroll. */
+@media (min-width: 1024px) {
+    .ms-query-linq-paged .ms-workbench-scroll {
+        max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg) - 2.75rem));
+    }
 }

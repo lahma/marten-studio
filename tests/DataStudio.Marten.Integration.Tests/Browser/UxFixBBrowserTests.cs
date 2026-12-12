@@ -59,8 +59,12 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString(Refused)));
 
+            // By design (UX3-LINQ): the list of what is not offered is inside the members fold, which is closed; its summary says how many
+            // members are withheld, readable without a click.
+            await studio.Page.Locator("details.ms-query-linq-reference summary").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            (await studio.Page.Locator("details.ms-query-linq-reference summary").InnerTextAsync()).Should().Contain("withheld");
+            await studio.Page.Locator("details.ms-query-linq-reference summary").ClickAsync();
             ILocator withheld = studio.Page.Locator(".ms-query-linq-withheld");
-            (await withheld.GetAttributeAsync("open")).Should().NotBeNull("the list of what is not offered is open without a click");
             (await withheld.InnerTextAsync()).Should().Contain("IsArchived").And.Contain("Archived selector");
 
             await studio.Page.Locator(".ms-query-run").ClickAsync();
@@ -196,9 +200,11 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
         {
             await studio.Page.SetViewportSizeAsync(390, 844);
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events"));
-            await studio.Page.Locator(".ms-query-linq-withheld").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.Page.Locator("details.ms-query-linq-reference summary").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
-            (await studio.Page.Locator(".ms-query-linq-withheld").GetAttributeAsync("open")).Should().NotBeNull();
+            // The list is inside the members fold now (UX3-LINQ): the fold is opened first, and then the list must fit a phone.
+            await studio.Page.Locator("details.ms-query-linq-reference summary").ClickAsync();
+            await studio.Page.Locator(".ms-query-linq-withheld").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
             await studio.AssertNoSidewaysScrollAsync("the LINQ tab over events at 390 px");
             studio.AssertClean("the LINQ events list at 390 px");
         });

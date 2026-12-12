@@ -73,7 +73,7 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("NoSuchMember > 0")));
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").ClickAsync();
-            ILocator predicate = studio.Page.Locator(".ms-query-editor-status .ms-query-caret");
+            ILocator predicate = studio.Page.Locator(".ms-workbench-result .ms-query-error .ms-query-caret");
             await predicate.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await predicate.BoundingBoxAsync())!.Width.Should().BeGreaterThanOrEqualTo(ExcerptFloor, "the predicate's excerpt is not squeezed by its message");
 

@@ -420,6 +420,50 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>
+    /// UX3-LINQ: a JSON viewer's visually hidden live text is last in its box and absolutely positioned. In a capped scroller
+    /// (<c>.ms-row-json</c>, 24rem) with no positioned ancestor it escaped the scroller and lengthened the document; the viewer is its own
+    /// containing block now. A row's jsonb value is opened, and the document is as tall with the live text as it is without it.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_json_value_in_a_row_does_not_lengthen_the_page_with_its_hidden_live_text()
+    {
+        SampleHost host = fixture.Root;
+
+        await BrowserScenario.RunAsync(fixture.Browser, "database-row-json-live-text", host, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+
+            await studio.GoAsync(host.StudioUrl("postgres/database/object?schema=legacy&name=integration_messages&tab=rows"));
+            await page.Locator(".ms-row-grid tbody a.ms-row-open-link").First.ClickAsync();
+            await page.WaitForURLAsync(static url => url.Contains("/database/row", StringComparison.Ordinal));
+            await page.Locator(".ms-row-json").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            string measured = await page.EvaluateAsync<string>(
+                """
+                () => {
+                    const viewer = document.querySelector('.ms-row-json');
+                    const live = viewer.querySelector('.ms-json-live');
+                    const withText = document.documentElement.scrollHeight;
+                    const previous = live.style.display;
+                    live.style.display = 'none';
+                    const without = document.documentElement.scrollHeight;
+                    live.style.display = previous;
+                    const box = viewer.getBoundingClientRect();
+                    const text = live.getBoundingClientRect();
+                    return JSON.stringify({ withText, without, offsetParentIsViewer: live.offsetParent === viewer, textBottom: text.bottom, viewerBottom: box.bottom, panelHeight: box.height });
+                }
+                """);
+
+            using System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(measured);
+            System.Text.Json.JsonElement m = json.RootElement;
+            m.GetProperty("offsetParentIsViewer").GetBoolean().Should().BeTrue("the viewer is the containing block of its hidden live text: " + measured);
+            m.GetProperty("withText").GetInt32().Should().Be(m.GetProperty("without").GetInt32(), "the hidden live text adds nothing to the page's height: " + measured);
+
+            studio.AssertClean("opening a row with a JSON value");
+        });
+    }
+
+    /// <summary>
     /// Every cell of one column of the row grid, as text, top to bottom - found by the column's header, so
     /// the column chooser or the key-first order moving it does not move the answer.
     /// </summary>
