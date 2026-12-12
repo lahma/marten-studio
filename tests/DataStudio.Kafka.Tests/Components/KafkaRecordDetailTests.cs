@@ -57,9 +57,28 @@ public class KafkaRecordDetailTests
         AngleSharp.Dom.IElement note = group.QuerySelector(".ms-hint-popover")!;
         note.TextContent.Trim().Should().Be(KafkaText.CopyLiteralTooLong);
         note.Id.Should().EndWith("-note");
+        group.GetAttribute("role").Should().Be("group", "the menu and its note are one group a screen reader enters");
         group.GetAttribute("aria-describedby").Should().Be(note.Id);
         group.QuerySelector(".ms-hint-button")!.GetAttribute("aria-label").Should().Be(KafkaText.CopyLiteralTooLongLabel);
         detail.FindAll("p.ms-k-copy-note").Should().BeEmpty("the standing paragraph became the hint");
+    }
+
+    /// <summary>Without a note, Copy as stands alone: its span is no group, so a screen reader does not announce a group of one button.</summary>
+    [Fact]
+    public async Task Without_a_note_copy_as_is_not_announced_as_a_group()
+    {
+        await using KafkaSearchRig rig = new();
+        rig.Topic("orders");
+        rig.Produce("orders", 0, 1, "k1", "v1");
+
+        IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail = Render(rig, await ReadAsync(rig, "orders", 0));
+
+        AngleSharp.Dom.IElement group = detail.Find(".ms-k-detail-copy-group");
+        group.QuerySelector(".ms-k-copy-menu")!.TextContent.Should().Contain("Copy as");
+        group.QuerySelector(".ms-hint-popover").Should().BeNull("a short literal needs no note");
+        group.HasAttribute("role").Should().BeFalse();
+        group.HasAttribute("aria-label").Should().BeFalse();
+        group.HasAttribute("aria-describedby").Should().BeFalse();
     }
 
     private static string ValueRow(IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail) =>
