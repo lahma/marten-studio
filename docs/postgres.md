@@ -22,7 +22,7 @@ The package references `DataStudio` (the shell: the mount, the layout, the front
 `DataStudio.Postgres.Diagnostics` (the diagnostics engine, which brings `Npgsql`, floor 9.0.4 and tested at 9.0.4 and
 11.0.0, and the `Microsoft.Extensions.*` abstractions, and which you can take alone when you have no UI to mount:
 [diagnostics.md](diagnostics.md#without-the-ui)), each at exactly its own version. The shell brings
-`Microsoft.AspNetCore.App.Internal.Assets` (floor 10.0.12, which puts `_framework/blazor.web.js` in your application's own
+`Microsoft.AspNetCore.App.Internal.Assets` (floor 10.0.0, which puts `_framework/blazor.web.js` in your application's own
 static web assets); everything else comes from the shared framework, and no Marten, JasperFx or Weasel package is
 referenced. It targets `net10.0`. PostgreSQL 15 to 19 are tested, and 14 still works
 ([postgres-versions.md](postgres-versions.md)).
