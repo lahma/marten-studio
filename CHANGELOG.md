@@ -20,7 +20,9 @@ The tenth preview of 3.0.
   Order by stands on the filter row, every label of the filter row stays beside its control on a narrow screen, and LINQ on the event
   log says the range of its events, where it said "No rows".
 - **Plan page, Postgres and Marten modules:** the statement and a pasted plan are two tabs of one input, the plan's options one row
-  under it, and the plan starts directly under the bar.
+  under it and one bar under that, and the plan starts directly under the bar. A plan, wherever it is drawn, names in its heading the
+  options it was made with and shows only the statistics that were measured, where nine of ten could be a dash; whether the statement
+  ran is said once, by the bar or by the plan.
 - **Kafka module, Search, Live tail and Related records:** the three pages are workbenches. A search's matches start about 375 px from
   the top of a 1440×900 window, where they started about 1,490 px down, and the page no longer scrolls as well as its result. Related
   records leads with its matches; its topics are folded under one line that says how many were searched, how many have related
