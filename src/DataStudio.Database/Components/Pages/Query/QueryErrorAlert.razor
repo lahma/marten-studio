@@ -7,7 +7,7 @@
 
 @if (!string.IsNullOrWhiteSpace(Message))
 {
-    <div class="ms-alert ms-alert-error ms-query-error" role="alert">
+    <div id="@Id" class="ms-alert ms-alert-error ms-query-error" role="alert">
         <div class="ms-query-error-message">@Message</div>
         @if (caretSource is not null)
         {
@@ -20,6 +20,12 @@
 @code {
     private string? caretSource;
     private string? caretLine;
+
+    /// <summary>
+    /// The alert's element id, so the editor's <c>aria-describedby</c> can name it while it is drawn. Not rendered when <see langword="null" />.
+    /// </summary>
+    [Parameter]
+    public string? Id { get; set; }
 
     /// <summary>What went wrong.</summary>
     [Parameter]

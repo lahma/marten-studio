@@ -87,23 +87,6 @@ else
         </table>
     </div>
 
-    @if (Footer)
-    {
-    <p class="ms-query-grid-footer ms-muted">
-        @Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) row@(Rows.Count == 1 ? "" : "s")
-        @if (Truncated)
-        {
-            <span class="ms-chip ms-chip-warning ms-query-truncated">
-                stopped at @RowLimit.ToString(System.Globalization.CultureInfo.InvariantCulture) rows
-            </span>
-            <span>
-                - the reader was stopped rather than a <code>limit</code> appended, so the statement is
-                still exactly what you typed.
-            </span>
-        }
-    </p>
-    }
-
     @if (openJson is not null)
     {
         <div class="ms-query-json-panel">
@@ -167,21 +150,6 @@ else
     /// <summary>The rows, as already-formatted text and the kind of each cell, lower-cased.</summary>
     [Parameter]
     public IReadOnlyList<IReadOnlyList<(string Text, string Kind)>> Rows { get; set; } = [];
-
-    /// <summary>Whether the reader was stopped at the row cap.</summary>
-    [Parameter]
-    public bool Truncated { get; set; }
-
-    /// <summary>The row cap that was in force.</summary>
-    [Parameter]
-    public int RowLimit { get; set; }
-
-    /// <summary>
-    /// Whether the grid draws its own line under the rows (how many, and that the reader was stopped at the cap). A workbench says both
-    /// in its bar and turns it off (D55: nothing is shown twice).
-    /// </summary>
-    [Parameter]
-    public bool Footer { get; set; } = true;
 
     /// <summary>The heading shown when there are no columns at all.</summary>
     [Parameter]

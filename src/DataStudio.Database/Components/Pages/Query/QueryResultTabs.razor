@@ -16,7 +16,7 @@
                 aria-selected="@(string.Equals(Selected, current, StringComparison.Ordinal) ? "true" : "false")"
                 @key="current"
                 @onclick="() => OnSelect.InvokeAsync(current)">
-            @current
+            @(string.Equals(current, SqlTab, StringComparison.Ordinal) ? SqlTabLabel : current)
             @if (string.Equals(current, MessagesTab, StringComparison.Ordinal) && MessageCount > 0)
             {
                 <span class="ms-badge ms-query-tab-count">@MessageCount.ToString(CultureInfo.InvariantCulture)</span>
@@ -37,6 +37,13 @@
 
     /// <summary>The tab showing anything the server raised as a notice.</summary>
     public const string MessagesTab = "Messages";
+
+    /// <summary>
+    /// What the SQL tab says. Its id stays <c>ms-query-tab-sql</c>: the where-clause mode's tab holds the statement the studio composed,
+    /// and is called "Generated SQL" there so it is not taken for the SQL console.
+    /// </summary>
+    [Parameter]
+    public string SqlTabLabel { get; set; } = SqlTab;
 
     /// <summary>The tabs, in order.</summary>
     [Parameter]

@@ -18,7 +18,7 @@ src/DataStudio.Database/Components/Pages/Query/QueryMessagesList.razor: 1
 src/DataStudio.Database/Components/Pages/Query/QueryPlanPanel.razor: 1
 src/DataStudio.Database/Components/Pages/Query/QueryPlanTree.razor: 1
 src/DataStudio.Database/Components/Pages/Query/QueryStats.razor: 1
-src/DataStudio.Database/Components/Pages/Query/ResultGrid.razor: 3
+src/DataStudio.Database/Components/Pages/Query/ResultGrid.razor: 2
 src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: 2
 src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor: 1
 src/DataStudio.Database/Components/Pages/Relationships/NeighbourhoodGraph.razor: 2
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 692
+total: 691
