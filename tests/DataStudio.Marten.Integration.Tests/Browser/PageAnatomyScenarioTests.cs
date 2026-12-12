@@ -2909,4 +2909,120 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("opening the maintenance page");
         });
     }
+
+    // ------------------------------------------------------------------------------------------------
+    // UX3-STORE-REPORTS (D55): Configuration, Schema, Dead letters and Event flow
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens <paramref name="path" /> at 1440x900, waits for <paramref name="ready" />, records where the page's one main content starts and how tall the document is, and
+    /// proves the document does not scroll sideways at 390 px. The main content is the marked element when the page has one, else <paramref name="fallback" /> (the element
+    /// that held the content before the conversion, so the same method measures the before and the after).
+    /// </summary>
+    /// <param name="scenario">The scenario's name.</param>
+    /// <param name="path">The page's address below the mount.</param>
+    /// <param name="ready">What the page shows when it is drawn.</param>
+    /// <param name="fallback">The element that held the content before the page was converted.</param>
+    /// <param name="beforeMeasure">What to do on the page before it is measured.</param>
+    /// <param name="standingRow">
+    /// Optional: the selector of a notice's row that stays above the main content and may push it down (a notice that stays, D55). The 300 px budget is measured on the quiet page: the main
+    /// content's top minus that row and the one gap between it and the next block, when the row is on the page. Both numbers are recorded.
+    /// </param>
+    private async Task<(double Top, double Height)> MeasureReportAsync(string scenario, string path, string ready, string fallback, Func<StudioPage, Task>? beforeMeasure = null, string? standingRow = null)
+    {
+        double top = 0;
+        double height = 0;
+
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-" + scenario, fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl(path));
+            await page.Locator(ready).First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            if (beforeMeasure is not null)
+            {
+                await beforeMeasure(studio);
+            }
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                (args) => {
+                    const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+                    const main = mains[0] ?? document.querySelector(args.fallback);
+                    const row = args.standingRow ? document.querySelector(args.standingRow) : null;
+                    // The row and the one gap after it: from the row's top to where the next block starts.
+                    const next = row?.nextElementSibling;
+                    return {
+                        mainTop: main.getBoundingClientRect().top,
+                        documentHeight: document.documentElement.scrollHeight,
+                        visibleMains: mains.length,
+                        standingRowHeight: row && next ? next.getBoundingClientRect().top - row.getBoundingClientRect().top : 0,
+                    };
+                }
+                """,
+                new { fallback, standingRow });
+            top = m.GetProperty("mainTop").GetDouble();
+            height = m.GetProperty("documentHeight").GetDouble();
+            double standing = m.GetProperty("standingRowHeight").GetDouble();
+            double quiet = top - standing;
+            Record($"{scenario} ({path}, 1440x900): main content top {top:0.#} px, quiet-page top {quiet:0.#} px (standing notice row and its gap {standing:0.#} px), document height {height:0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
+
+            m.GetProperty("visibleMains").GetInt32().Should().Be(1, scenario + ": one visible main content");
+            quiet.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, scenario + ": the main content starts on the first screen of the quiet page");
+
+            await page.SetViewportSizeAsync(390, 800);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync(scenario + " at 390 px");
+
+            studio.AssertClean("opening " + scenario);
+        });
+
+        return (top, height);
+    }
+
+    [BrowserFact]
+    public async Task The_configuration_page_leads_with_its_settings()
+    {
+        await MeasureReportAsync("configuration", "marten/config", ".ms-config-row", ".ms-config-card", async studio =>
+        {
+            // Every group heading, the ones with a hint beside them included, has the same space above it.
+            double[] gaps = await studio.Page.EvaluateAsync<double[]>(
+                """
+                () => [...document.querySelectorAll('.ms-config-group-title')]
+                    .map(h => h.parentElement.classList.contains('ms-heading-row') ? h.parentElement : h)
+                    .filter(e => e.previousElementSibling && e.checkVisibility())
+                    .map(e => Math.round((e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom) * 10) / 10)
+                """);
+            gaps.Should().HaveCountGreaterThan(3, "the Store card has groups with and without a hint");
+            gaps.Should().OnlyContain(g => Math.Abs(g - gaps[0]) <= 1, "all the groups' headings have the same space above them: " + string.Join(", ", gaps));
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_schema_page_leads_with_its_drift_tab()
+    {
+        await MeasureReportAsync("schema", "marten/schema", ".ms-schema-toolbar", ".ms-schema-toolbar", async studio =>
+        {
+            IPage page = studio.Page;
+
+            // The About is closed until asked for and holds what the empty state's description said.
+            (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue();
+
+            // Apply is not in the first screen's toolbar: it stands after the preview it reads, so there is no menu on the page.
+            (await page.Locator(".ms-menu-button").CountAsync()).Should().Be(0);
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_dead_letters_page_leads_with_its_list()
+    {
+        await MeasureReportAsync("dead-letters", "marten/events/dead-letters", ".ms-event-filters, .ms-empty", "[aria-label='Dead letters table'], .ms-empty", standingRow: ".ms-dl-parked-details");
+    }
+
+    [BrowserFact]
+    public async Task The_event_flow_page_leads_with_its_picture()
+    {
+        await MeasureReportAsync("event-flow", "marten/events/flow", "svg.ms-graph-svg", "svg.ms-graph-svg");
+    }
 }

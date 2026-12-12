@@ -19436,3 +19436,15 @@ dialog.ms-modal::backdrop {
     flex: 1 0 100%;
     margin: 0;
 }
+
+/* The Dead letters page stacks its view tabs, its filters and the table, and the page already spaces its blocks by one gap: the tabs and the filters give back the margins they
+   added to it and the filters their padding, so the table starts on the first screen (D55, within 300 px of the top at 1440x900). */
+.ms-dl-views-snug {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.ms-dl-filters-snug {
+    padding-block: var(--ms-space-sm);
+    margin-bottom: 0;
+}

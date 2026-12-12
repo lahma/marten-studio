@@ -5,7 +5,7 @@
 @* M3: the dead-letter page's two views - the list and the groups - as links, so the view is in the query string (D9),
    and, on the list, the group it was opened on with a way back. Its own component so the list page changes by a line. *@
 
-<nav class="ms-tabs ms-dl-views" aria-label="Dead-letter views">
+<nav class="ms-tabs ms-dl-views ms-dl-views-snug" aria-label="Dead-letter views">
     <a class="@(Grouped ? "ms-tab" : "ms-tab ms-tab-active")" href="@ListHref" aria-current="@(Grouped ? null : "page")">List</a>
     <a class="@(Grouped ? "ms-tab ms-tab-active" : "ms-tab")" href="@GroupedHref" aria-current="@(Grouped ? "page" : null)">Grouped by cause</a>
 </nav>
