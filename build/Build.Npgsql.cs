@@ -217,9 +217,7 @@ partial class Build
     /// What <see cref="ComputeTestPlan"/> reads to put a project in the pass.
     /// </summary>
     IReadOnlyCollection<string> NpgsqlPassTestProjectNames() =>
-        ResolvedNpgsqlVersion == NpgsqlFloor
-            ? null
-            : PostgresFilterProjects().Where(x => x.Name.EndsWith(".Tests", StringComparison.Ordinal)).Select(x => x.Name).ToList();
+        ResolvedNpgsqlVersion == NpgsqlFloor ? null : PostgresFilterTestProjectNames(RootDirectory);
 
     /// <summary>
     /// The projects <c>data-studio-postgres.slnf</c> lists, as the solution knows them. A path the solution does not have

@@ -57,9 +57,13 @@ using Fallout.Components;
 // CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Confluent.cs, Build.Dekaf.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
 // tested at the newest release CI knows as well as at the floor the driver ships with, so a new setting or API in either shows up here as a red leg, not in a host.
 //
-// A workflow of its own rather than more jobs in build.yml: its jobs are the same shards as build.yml's,
-// and a separate check makes "red at the latest Marten" and "red at the floor" two different answers on a pull
-// request. The Npgsql pass runs in the shards that hold the Postgres test projects, with each shard's filter (Build.Npgsql.cs).
+// A workflow of its own rather than more jobs in build.yml: a separate check makes "red at the latest Marten" and "red at the
+// floor" two different answers on a pull request. SKIP_FLOOR_IDENTICAL: true makes it run only what differs from build.yml: a
+// test project runs here only where a version moved off its floor reaches it (Build.Switches.cs derives the reach from the project
+// files), and a shard with nothing to run has no job. Which jobs this file has is therefore generated from Directory.Packages.props:
+// while DataStudioMartenLatest equals DataStudioMartenFloor there is no Marten job, and a bump of a Latest property that moves it
+// off its floor adds the jobs at the next build run (a run whose generated output differs aborts, hard rule 2, so commit the
+// regenerated file with the bump). The Npgsql pass runs in the shards that hold the Postgres test projects, with each shard's filter (Build.Npgsql.cs).
 // Same triggers, concurrency and read-only permission as build.yml; it never packs and never publishes - Pack refuses
 // any Marten but the floor anyway - and it cannot mint a key, because it is not the file the nuget.org
 // policy names (a convention test asserts both).
@@ -82,7 +86,7 @@ using Fallout.Components;
     InvokedTargets = [nameof(ITest.Test)],
     PublishArtifacts = true,
     PublishCondition = "always()",
-    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest"],
+    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", "SKIP_FLOOR_IDENTICAL: true"],
     ReadPermissions = [GitHubActionsPermissions.Contents])]
 // .github/workflows/publish.yml - the nuget.org leg (D15).
 //

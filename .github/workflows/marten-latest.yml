@@ -29,6 +29,7 @@ env:
   NPGSQL_VERSION: latest
   CONFLUENT_VERSION: latest
   DEKAF_VERSION: latest
+  SKIP_FLOOR_IDENTICAL: true
 
 permissions:
   contents: read
@@ -66,64 +67,6 @@ jobs:
         if: always()
         with:
           name: test-results-fast
-          path: artifacts/test-results
-  marten-health:
-    name: marten-health
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: 'Cache: ~/.nuget/packages, ~/.cache/ms-playwright'
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.nuget/packages
-            ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ hashFiles('**/global.json', '**/*.csproj', '**/Directory.Packages.props', '.github/workflows/marten-latest.yml') }}
-      - name: 'Setup: .NET SDK'
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - name: 'Restore: dotnet tools'
-        run: dotnet tool restore
-      - name: 'Run: Test --shard marten-health'
-        run: dotnet fallout Test --shard marten-health
-      - name: 'Publish: test-results-marten-health'
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: test-results-marten-health
-          path: artifacts/test-results
-  marten-rest:
-    name: marten-rest
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: 'Cache: ~/.nuget/packages, ~/.cache/ms-playwright'
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.nuget/packages
-            ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ hashFiles('**/global.json', '**/*.csproj', '**/Directory.Packages.props', '.github/workflows/marten-latest.yml') }}
-      - name: 'Setup: .NET SDK'
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - name: 'Restore: dotnet tools'
-        run: dotnet tool restore
-      - name: 'Run: Test --shard marten-rest'
-        run: dotnet fallout Test --shard marten-rest
-      - name: 'Publish: test-results-marten-rest'
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: test-results-marten-rest
           path: artifacts/test-results
   postgres-query:
     name: postgres-query
