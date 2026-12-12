@@ -99,7 +99,7 @@
                                         ConnectionSettingRow row = setting.Row;
 
                                         <tr id="@setting.Anchor" class="@("ms-conn-row" + (row.Origin == ConnectionSettingOrigin.Default ? string.Empty : " ms-conn-row-set"))" role="row" @key="row.Keyword">
-                                            <th scope="row" role="rowheader" class="ms-conn-keyword" title="@BuilderTitle(row)" aria-describedby="@(HintNote(row) is null ? null : setting.Anchor + "-note")">
+                                            <th scope="row" role="rowheader" class="ms-conn-keyword" title="@BuilderTitle(row)" aria-label="@row.Keyword" aria-describedby="@(HintNote(row) is null ? null : setting.Anchor + "-note")">
                                                 @row.Keyword
                                                 @if (HintNote(row) is { } explanation)
                                                 {
@@ -110,6 +110,7 @@
                                                     <a class="ms-conn-advice"
                                                        href="@ConnectionLinks.To(Descriptor, State.ActiveScope, card.Id)"
                                                        aria-label="@("Advice about " + row.Keyword + ": " + card.Heading)"
+                                                       @onclick="() => RevealAsync(card.Id)"
                                                        title="@card.Heading">advice</a>
                                                 }
                                             </th>
@@ -205,6 +206,22 @@
 
         await OnlyDiffersChanged.InvokeAsync(onlyDiffers);
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// A click on a row's advice link reveals its card: the link keeps its address, but a card may sit in the closed "Good to know" fold, and the browser's own scroll to a hidden
+    /// element does nothing. The script opens every <c>details</c> around the card and scrolls to it.
+    /// </summary>
+    private async Task RevealAsync(string id)
+    {
+        try
+        {
+            await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", id);
+        }
+        catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+        {
+            // A circuit that closed, or a browser that refused: the link still names the card.
+        }
     }
 
     private async Task ToggleOnlyDiffersAsync()

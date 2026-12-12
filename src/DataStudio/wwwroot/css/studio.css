@@ -18866,6 +18866,7 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-xs);
     white-space: nowrap;
     max-width: 100%;
+    min-width: 0;
 }
 
 .ms-fact::before {
@@ -18880,6 +18881,8 @@ dialog.ms-modal::backdrop {
     display: inline-flex;
     align-items: baseline;
     gap: var(--ms-space-xs);
+    min-width: 0;
+    max-width: 100%;
     color: inherit;
     text-decoration: none;
 }
@@ -18900,10 +18903,19 @@ dialog.ms-modal::backdrop {
     border-radius: var(--ms-radius-sm);
 }
 
+/* A fact is never wider than its line: the label stays whole and the value breaks where it must, so a long value (a path, a version string, a sentence) wraps inside its
+   own fact instead of being clipped by the line. The one dot a fact draws is before its first line, so a wrapped fact's own lines start with none. */
+.ms-fact-label {
+    white-space: nowrap;
+}
+
 .ms-fact-value {
+    min-width: 0;
     font-family: var(--ms-font-mono);
     font-weight: var(--ms-font-weight-bold);
     color: var(--ms-color-text);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* StatLinks and StatLink: tiles that are links. Only the tone colours a tile, and only its left edge: the value is the text colour in every tone (a warning
