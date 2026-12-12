@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Services;
@@ -19,6 +21,41 @@ public class KafkaTailWordsTests
         Verify(Text(), extension: "txt")
             .UseDirectory("../Verify")
             .UseFileName("WordsTests_DataStudioKafkaTail");
+
+    /// <summary>
+    /// The public members of <c>KafkaTailText</c> that are not a sentence the snapshot writes under their own name, each with the reason. A member added to the class
+    /// that is in neither the snapshot nor this list fails <see cref="Every_public_member_of_the_tails_words_is_in_the_snapshot_or_excluded_with_a_reason" />: the
+    /// snapshot is written sentence by sentence by hand, so nothing else would notice it.
+    /// </summary>
+    private static readonly Dictionary<string, string> Excluded = new(StringComparer.Ordinal)
+    {
+        [nameof(KafkaTailText.MaxBehindChips)] = "a number: how many partitions the chips name, not a sentence",
+        [nameof(KafkaTailText.Elapsed)] = "a reading time, said inside Running(...)",
+        [nameof(KafkaTailText.PauseOf)] = "chooses a pause from a stop reason and says nothing; PausedLine(...) says each",
+        [nameof(KafkaTailText.PausedBecause)] = "the reason said inside PausedLine(...), for every pause",
+        [nameof(KafkaTailText.Caveats)] = "composed over a session; KafkaTailPageTests says each of its sentences",
+    };
+
+    [Fact]
+    public void Every_public_member_of_the_tails_words_is_in_the_snapshot_or_excluded_with_a_reason()
+    {
+        string[] members =
+        [
+            .. typeof(KafkaTailText)
+                .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(static x => x is FieldInfo or MethodInfo { IsSpecialName: false })
+                .Select(static x => x.Name)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
+        ];
+
+        string text = Text();
+        bool InSnapshot(string name) => Regex.IsMatch(text, @"^\[" + Regex.Escape(name) + @"[(\]]", RegexOptions.Multiline, TimeSpan.FromSeconds(5));
+
+        members.Where(x => !Excluded.ContainsKey(x) && !InSnapshot(x)).Should().BeEmpty("a sentence of the tail's words that no baseline pins can change without a diff: add it to Text(), or exclude it with a reason");
+        Excluded.Keys.Where(x => !members.Contains(x)).Should().BeEmpty("an exclusion of a member that is gone is stale");
+        Excluded.Keys.Where(InSnapshot).Should().BeEmpty("a member the snapshot pins needs no exclusion");
+    }
 
     private static string Text()
     {
