@@ -294,7 +294,7 @@
                 @if (result is { } current)
                 {
                     string tab = ActiveTab;
-                    <div class="ms-query-tab-panel ms-query-result-panel @(tab == QueryResultTabs.ResultsTab ? "ms-query-linq-paged" : "ms-workbench-scroll")"
+                    <div class="ms-query-tab-panel ms-query-result-panel @(tab == QueryResultTabs.ResultsTab ? null : "ms-workbench-scroll")"
                          role="tabpanel"
                          aria-labelledby="@QueryResultTabs.IdOf(tab)">
                         @if (tab == QueryResultTabs.SqlTab)

@@ -18686,13 +18686,6 @@ dialog.ms-modal::backdrop {
     white-space: nowrap;
 }
 
-/* The pager stands under the rows' region, so the region leaves room for it and the page itself does not scroll. */
-@media (min-width: 1024px) {
-    .ms-query-linq-paged .ms-workbench-scroll {
-        max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg) - 2.75rem));
-    }
-}
-
 /* ===== UX3-PLAN: the Plan page as a workbench (D55) ===== */
 
 /* One input with two tabs, the mode, the options and the timeout in one row under it, one bar, then the plan, which flows with the page:
