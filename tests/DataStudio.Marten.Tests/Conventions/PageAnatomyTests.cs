@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 40;
+    private const int NotYetCeiling = 39;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -44,7 +44,6 @@ public class PageAnatomyTests
         "src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor",
         "src/DataStudio.Database/Components/Pages/Database/ObjectDetail.razor",
         "src/DataStudio.Database/Components/Pages/Database/RowDetail.razor",
-        "src/DataStudio.Database/Components/Pages/QueryPage.razor",
         "src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor",
         "src/DataStudio.Database/Components/Pages/StudioHome.razor",
         "src/DataStudio.Fisher/Components/Pages/Schema/Schema.razor",
@@ -89,6 +88,7 @@ public class PageAnatomyTests
     /// </summary>
     private static readonly Dictionary<string, (string File, string Marker)> Converted = new(StringComparer.Ordinal)
     {
+        ["src/DataStudio.Database/Components/Pages/QueryPage.razor"] = ("src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaSearchPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaTailPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor", "<Workbench"),
         ["src/DataStudio.Kafka/Components/Pages/KafkaRelatedPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor", "<Workbench"),

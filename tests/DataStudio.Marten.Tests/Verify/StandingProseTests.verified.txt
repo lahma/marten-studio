@@ -71,7 +71,7 @@ src/DataStudio.Kafka/Components/Shared/KafkaRecordLinks.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaRecordValue.razor: 2
 src/DataStudio.Kafka/Components/Shared/KafkaTailStatus.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaTimelineStrip.razor: 1
-src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor: 10
+src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor: 9
 src/DataStudio.Marten/Components/Pages/Query/Query.razor: 1
 src/DataStudio.Marten/Components/Pages/Schema/DdlTab.razor: 1
 src/DataStudio.Marten/Components/Pages/Schema/DriftTab.razor: 14
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 683
+total: 682

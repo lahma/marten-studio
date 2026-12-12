@@ -1,0 +1,82 @@
+namespace DataStudio.Marten.Tests.Conventions;
+
+/// <summary>
+/// UX3-LINQ: LINQ mode's section (D55), appended last (D26). Markup tests see none of it: a fold that is never styled, a region that leaves no
+/// room for its pager, a viewer's hidden text that lengthens the page are all quiet.
+/// </summary>
+public partial class StylesheetTests
+{
+    private const string Ux3LinqHeader = "UX3-LINQ: LINQ mode as a workbench (D55)";
+
+    private static string Ux3LinqSection()
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        int start = css.IndexOf(Ux3LinqHeader, StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+
+        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
+        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
+        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
+
+        return CommentExpression().Replace(section, string.Empty);
+    }
+
+    [Fact]
+    public void The_UX3_LINQ_section_is_appended_once_after_UX3_QUERY()
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+
+        css.IndexOf("/* ===== " + Ux3LinqHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
+            css.IndexOf("/* ===== " + Ux3QueryHeader + " ===== */", StringComparison.Ordinal),
+            "D26: a section is appended, so a later one wins by source order");
+        css.Split("/* ===== " + Ux3LinqHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
+    }
+
+    [Fact]
+    public void Every_selector_in_the_linq_section_is_prefixed_and_no_colour_is_a_literal()
+    {
+        string section = Ux3LinqSection();
+
+        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
+        selectors.Should().NotBeEmpty();
+        selectors.Should().OnlyContain(static x => x.StartsWith(".ms-", StringComparison.Ordinal), "every class is ms- prefixed (hard rule 3)");
+        System.Text.RegularExpressions.Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
+    }
+
+    /// <summary>
+    /// The JSON viewer's visually hidden live text is absolutely positioned and last in its box: without a positioned ancestor it escaped a
+    /// capped scroller (the database browser's row value) and lengthened the document.
+    /// </summary>
+    [Fact]
+    public void The_json_viewer_is_its_own_containing_block()
+    {
+        Declaration(".ms-json", "position", Ux3LinqSection()).Should().Be("relative");
+    }
+
+    [Fact]
+    public void A_long_page_title_may_shrink_and_wrap_but_still_does_not_grow()
+    {
+        Declaration(".ms-page-head-title > .ms-page-title", "flex", Ux3KitSection()).Should().Be("0 1 auto");
+    }
+
+    [Fact]
+    public void The_rows_region_leaves_room_for_the_pager_from_1024_px_only()
+    {
+        string media = MediaBlock("min-width: 1024px", ".ms-query-linq-paged");
+
+        media.Should().Contain(".ms-query-linq-paged .ms-workbench-scroll");
+        media.Should().Contain("- 2.75rem", "the pager's height is taken off the cap");
+
+        Ux3LinqSection().Replace(media, string.Empty, StringComparison.Ordinal).Should().NotContain("max-height", "below 1024 px the page flows");
+    }
+
+    [Fact]
+    public void The_members_fold_is_a_quiet_line_and_the_advice_tab_drops_its_own_box()
+    {
+        string section = Ux3LinqSection();
+
+        Declaration(".ms-query-linq-reference > summary", "cursor", section).Should().Be("pointer");
+        Declaration(".ms-query-result-panel .ms-query-linq-advice", "border", section).Should().Be("0");
+        Declaration(".ms-query-result-panel .ms-query-linq-advice", "margin", section).Should().Be("0");
+    }
+}

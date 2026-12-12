@@ -78,7 +78,7 @@ public class QueryWorkbenchPageTests
         toggle.GetAttribute("aria-expanded").Should().Be("false");
         toggle.GetAttribute("aria-controls").Should().Be("ms-query-side");
         toggle.GetAttribute("data-ms-toggle").Should().Be("query-saved");
-        page.FindAll(".ms-page-head-tabs [role=tab], .ms-page-head-actions [role=tab]").Should().BeEmpty("the Saved button is not a fourth tab");
+        page.FindAll(".ms-page-head-actions [role=tab]").Should().BeEmpty("the Saved button is not a fourth tab");
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class QueryWorkbenchPageTests
         var hint = page.FindAll(".ms-workbench-status .ms-hint").Single();
         var button = hint.QuerySelector("button")!;
         button.GetAttribute("aria-label").Should().Be("How the clause is applied");
-        button.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("read-only");
+        button.QuerySelector(".ms-hint-text")!.TextContent.Should().Be("How the clause is applied", "the visible text is the name (WCAG 2.5.3)");
         Squash(hint.QuerySelector(".ms-hint-popover")!.TextContent).Should().Be(Note);
         hint.QuerySelectorAll(".ms-hint-popover code").Select(static x => x.TextContent).Should().Equal("mt_deleted = false", ")", "order by …", "limit n", "offset n", "limit");
     }

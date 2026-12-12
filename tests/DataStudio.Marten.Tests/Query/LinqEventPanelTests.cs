@@ -150,17 +150,23 @@ public class LinqEventPanelTests
     }
 
     [Fact]
-    public void The_not_offered_list_is_open_by_default_so_an_admin_never_has_to_look_for_it()
+    public void The_not_offered_list_is_inside_the_closed_members_fold_and_its_count_is_in_the_summary_so_an_admin_never_has_to_look_for_it()
     {
         using StudioComponentContext context = CreateContext(WithEvents(new FakeLinqQueryService()));
 
         var panel = context.Render<LinqQueryPanel>();
 
-        panel.Find(".ms-query-linq-withheld").HasAttribute("open").Should().BeTrue();
+        // By design (UX3-LINQ): the list moved into the fold, which is closed; what is withheld is a notice, so its count is in the summary.
+        var fold = panel.Find("details.ms-query-linq-reference");
+        fold.HasAttribute("open").Should().BeFalse("the server renders the fold closed; the browser opens what the visitor opened");
+        fold.GetAttribute("data-ms-remember").Should().Be("linq-members");
+        fold.QuerySelector("summary")!.TextContent.Should().Contain("Members you can use").And.Contain(Info.Withheld.Count + " withheld");
+        fold.QuerySelector(".ms-query-linq-withheld").Should().NotBeNull();
+        fold.QuerySelector(".ms-query-linq-withheld-title")!.TextContent.Should().Be("Not offered here, and why");
     }
 
     [Fact]
-    public async Task The_not_offered_list_stays_open_and_the_refusal_carries_its_reason()
+    public async Task The_not_offered_list_stays_in_the_fold_and_the_refusal_carries_its_reason()
     {
         LinqWithheldMember archived = Info.Withheld[0];
         var linq = WithEvents(new FakeLinqQueryService());
@@ -179,7 +185,7 @@ public class LinqEventPanelTests
         await panel.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
 
         panel.Markup.Should().Contain(archived.Reason);
-        panel.Find(".ms-query-linq-withheld").HasAttribute("open").Should().BeTrue();
+        panel.Find("details.ms-query-linq-reference .ms-query-linq-withheld").TextContent.Should().Contain(archived.Reason);
     }
 
     [Fact]
@@ -308,7 +314,9 @@ public class LinqEventPanelTests
         await panel.Find(".ms-query-run").ClickAsync(new MouseEventArgs());
 
         panel.FindAll(".ms-query-linq-advice").Should().BeEmpty();
+        panel.FindAll("#ms-query-tab-advice").Should().BeEmpty("an event query has no verdicts, so the Advice tab is not drawn");
         panel.FindAll(".ms-whatif-run").Should().BeEmpty();
+        await panel.ClickCurrentAsync("#ms-query-tab-sql");
         panel.Find(".ms-query-sql-note").TextContent.Should().Contain("The tenant and archive terms are Marten's.");
     }
 

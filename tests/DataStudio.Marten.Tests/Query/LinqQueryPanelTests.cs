@@ -318,12 +318,24 @@ public class LinqQueryPanelTests
         panel.Find(".ms-query-run").Click();
 
         panel.FindAll(".ms-query-linq-rows tbody tr").Should().HaveCount(3, "two tenants' rows with one id render side by side - keyed by position");
-        panel.Find(".ms-query-sql").TextContent.Should().Contain("mt_doc_order");
-        panel.Find(".ms-query-sql-note").TextContent.Should().Contain(":p0 (Varchar)").And.NotContain("Ada");
-        panel.Find(".ms-query-linq-suggestion").TextContent.Should().Contain("Duplicate(x => x.Customer.Name)");
-        panel.Find(".ms-query-linq-scans").TextContent.Should().Contain("Seq Scan on mt_doc_order");
         panel.Find(".ms-query-linq-not-inlined").TextContent.Should().Contain("MaxInlineValueBytes");
         panel.FindAll(".ms-query-scope-chip").Select(static x => x.TextContent.Trim()).Should().Contain("all tenants");
+
+        // By design (UX3-LINQ): the statement and the advice are tabs of the result, not stacked above the rows.
+        panel.FindAll(".ms-query-sql").Should().BeEmpty("the statement is the SQL tab's");
+        panel.Find(".ms-query-tab-active").TextContent.Trim().Should().Be("Results");
+        panel.Find("#ms-query-tab-advice").TextContent.Should().Contain("Advice").And.Contain("1", "its badge is the count of verdicts");
+
+        panel.Find("#ms-query-tab-sql").Click();
+        panel.Find("#ms-query-tab-sql").TextContent.Trim().Should().Be("Generated SQL");
+        panel.Find(".ms-query-sql").TextContent.Should().Contain("mt_doc_order");
+        panel.Find(".ms-query-sql-note").TextContent.Should().Contain(":p0 (Varchar)").And.NotContain("Ada");
+
+        panel.Find("#ms-query-tab-advice").Click();
+        panel.Find(".ms-query-linq-suggestion").TextContent.Should().Contain("Duplicate(x => x.Customer.Name)");
+        panel.Find(".ms-query-linq-scans").TextContent.Should().Contain("Seq Scan on mt_doc_order");
+
+        panel.Find("#ms-query-tab-results").Click();
         panel.Find(".ms-query-linq-range").TextContent.Should().Contain("more follow");
     }
 

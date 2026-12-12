@@ -51,6 +51,19 @@
 
     private string buttonId => popoverId + "-button";
 
+    /// <summary>
+    /// A visible text must be part of the accessible name (WCAG 2.5.3, Label in Name): a person who speaks the words they see ("click
+    /// read-only") has to reach the button, and a name that does not hold them is a different control to that person.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrEmpty(Text) && Label?.Contains(Text, StringComparison.OrdinalIgnoreCase) != true)
+        {
+            throw new InvalidOperationException(
+                "InfoHint: the Label (\"" + Label + "\") must contain the visible Text (\"" + Text + "\"), so the control's name holds the words it shows.");
+        }
+    }
+
     /// <summary>The CSS dashed identifier the button and its popover share, made from the button's own id.</summary>
     private string anchorName => "--" + buttonId;
 }

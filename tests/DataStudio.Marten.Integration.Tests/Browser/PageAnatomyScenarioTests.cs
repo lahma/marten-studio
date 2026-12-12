@@ -174,6 +174,90 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
+    public async Task The_linq_result_touches_its_input_and_is_the_one_main_content_with_the_rows_said_once()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&type=customer"));
+            await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.Page.Locator(".ms-query-run").First.ClickAsync();
+            await studio.Page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-linq-rows tbody tr').length === 25", null, Wait);
+
+            // The input's last control is the members fold's summary, under the Order by box.
+            MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = ".ms-query-linq-reference", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-linq-rows tbody tr" });
+            Record($"linq: gap between the fold and the grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, fold bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
+
+            m.Gap.Should().BeLessThanOrEqualTo(48, "the result touches its input with one bar between them");
+            m.RegionTop.Should().BeLessThanOrEqualTo(450, "the result is within 450 px of the top of the window");
+            m.VisibleMains.Should().Be(1);
+
+            int onFirstScreen = await studio.Page.EvaluateAsync<int>(
+                "() => [...document.querySelectorAll('table.ms-query-linq-rows tbody tr')].filter(r => { const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < window.innerHeight; }).length");
+            Record("linq: rows on the first screen (whole or in part) " + onFirstScreen);
+            onFirstScreen.Should().BeGreaterThanOrEqualTo(3, "at least three documents are on the first screen");
+
+            string scroll = await studio.Page.EvaluateAsync<string>(
+                "() => { const r = document.querySelector('.ms-workbench-result .ms-table-scroll'); return r.scrollHeight + '/' + r.clientHeight + '/' + document.documentElement.scrollHeight + '/' + window.innerHeight + '/' + getComputedStyle(r).maxHeight; }");
+            Record("linq: region scrollHeight/clientHeight/document/window/max-height " + scroll);
+            string[] parts = scroll.Split('/');
+            int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture).Should().BeGreaterThan(int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture), "the rows' region scrolls inside itself: " + scroll);
+            int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture).Should().BeLessThanOrEqualTo(int.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture), "the document does not scroll, the pager included: " + scroll);
+
+            // The pager is on the screen under the region, and the bar says the rows once.
+            (await studio.Page.Locator(".ms-query-linq-pager").IsVisibleAsync()).Should().BeTrue();
+            (await studio.Page.Locator(".ms-query-status-text").InnerTextAsync()).Should().MatchRegex(@"^25 documents in [\d.]+ ms$");
+            int said = await studio.Page.EvaluateAsync<int>("() => (document.querySelector('.ms-content').innerText.match(/25 documents/g) || []).length");
+            said.Should().Be(1, "rows and duration are said once");
+
+            // The closed fold is one line, and the notes' hint is one button in the bar.
+            (await studio.Page.Locator("details.ms-query-linq-reference").GetAttributeAsync("open")).Should().BeNull();
+            (await studio.Page.Locator(".ms-workbench-status .ms-hint-button").GetAttributeAsync("aria-label")).Should().Be("How LINQ mode evaluates this");
+
+            // The mode tabs still stand beside the title, now that a title may shrink (the header's title row).
+            JsonElement head = await studio.Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const title = document.querySelector('.ms-page-header h1.ms-page-title').getBoundingClientRect();
+                    const tabs = document.querySelector('.ms-page-header .ms-query-modes').getBoundingClientRect();
+                    return { gap: tabs.left - title.right, sameRow: Math.abs((tabs.top + tabs.bottom) / 2 - (title.top + title.bottom) / 2) < 24 };
+                }
+                """);
+            Record("linq header: gap between title and tabs " + head.GetProperty("gap").GetDouble().ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+            head.GetProperty("gap").GetDouble().Should().BeLessThanOrEqualTo(48, "the tabs follow the title");
+            head.GetProperty("sameRow").GetBoolean().Should().BeTrue("the tabs stand beside the title, not under it");
+
+            studio.AssertClean("running a LINQ query on customer");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_linq_members_fold_is_closed_and_what_the_visitor_opens_is_still_open_after_a_reload()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-linq-fold", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events"));
+            await page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.EvaluateAsync("() => window.localStorage.removeItem('ms_open')");
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+
+            ILocator fold = page.Locator("details.ms-query-linq-reference");
+            (await fold.GetAttributeAsync("open")).Should().BeNull("the server renders the fold closed");
+            (await fold.Locator("summary").InnerTextAsync()).Should().Contain("Members you can use").And.Contain("withheld", "what is withheld is readable without opening");
+
+            await fold.Locator("summary").ClickAsync();
+            (await fold.GetAttributeAsync("open")).Should().NotBeNull();
+
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('details.ms-query-linq-reference')?.open === true", null, Wait);
+
+            studio.AssertClean("opening the members fold");
+        });
+    }
+
+    [BrowserFact]
     public async Task The_saved_panel_is_closed_opens_from_its_button_and_is_remembered_across_pages_and_a_reload()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-saved", fixture.Root, "admin", async studio =>
