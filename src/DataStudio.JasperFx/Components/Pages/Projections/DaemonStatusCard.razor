@@ -33,8 +33,10 @@
                     </a>
                 </li>
             }
-            else
+            else if (IsHostedHere)
             {
+                @* "None" is only said where the studio can know: a shard's pause, status and failure come from the in-process tracker, so for a daemon in another process
+                   (or an externally managed store) nothing is counted and nothing is claimed. *@
                 <Fact LabelFirst="true" Label="Paused or failed shards" Value="none" />
             }
             @if (IsHostedHere)

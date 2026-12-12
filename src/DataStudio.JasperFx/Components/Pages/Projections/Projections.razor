@@ -258,6 +258,10 @@
                                      ElapsedMilliseconds="operation.ElapsedMilliseconds"
                                      OnCancel="CancelCallback" />
                 }
+
+                @* A running operation's Cancel is gated as a rebuild is, and is not drawn when refused: its notice is this line (the rebuild's own is its menu item's). *@
+                <WriteRefusal Refused="@(!Capabilities.ReadOnly && Capabilities.IsEnabled(StudioCapability.RebuildProjections) && !mayRebuild && operations.Any(static x => x.IsRunning))"
+                              Capability="@nameof(StudioCapability.RebuildProjections)" />
             </section>
         }
 
