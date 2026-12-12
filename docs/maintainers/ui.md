@@ -106,7 +106,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`) and then one `UX3-…` section for each family of pages it converts.
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts.
 
 ## D55
 
@@ -168,7 +168,19 @@ measures settle: the first region takes the window, a later one its 16rem floor,
 region that takes no room (hidden, or inside a closed disclosure) is not measured until it does. The stylesheet's `UX3-KIT` section caps the region at the window
 less both distances (never under 16rem), makes it `position: relative` (a visually hidden live text inside it would
 otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
-flows. The parts a later shape needs are built with the first page that draws them.
+flows. `FactLine` (with its `Fact`s) is one line of numbers that link nowhere, a middle dot between facts that
+the stylesheet draws and no reader reads, wrapping between facts and never inside one; a `Fact` with an `Href` is one link, and
+`LabelFirst` puts its label before its value. `StatLinks` (with its `StatLink`s) are tiles that are links, for numbers that
+matter and have a list to go to; only the tone (`""`, `"warning"` or `"danger"`) colours a tile, an accent on its left edge
+and its value. `FindingRow` is a finding or a setting as one native `<details>` row that opens in place: its summary line says
+the severity in a dot and a word (`critical`, `warning`, `info` or `ok`: colour is never alone), a code, a subject and the
+finding in one line that wraps and is never cut, with room for chips or counts at its end; `Open` is its initial state only and
+the visitor's toggle is the browser's. `Collapsible` is an optional panel that folds where it stands: a `<details>` with a
+required `RememberKey`, which `martenStudio.remember` restores and stores per browser as it does a page's About. A tone and a
+severity are strings checked against their fixed set, so none of the four adds a public type to the shell's API baseline. These four
+were built in one packet (`UX3-PARTS`, section `UX3-PARTS` of the stylesheet) so that the page packets of phases 2 and 3
+share them instead of each drawing its own; a part a later shape needs that is not among them is built with the first page that
+draws it.
 
 **A collapsed JSON node says what is in it.** In every viewer of the studio a container drawn collapsed shows one
 line: a preview of its direct members, then its count (`JsonPreview`, beside `JsonModel`). The preview is built from

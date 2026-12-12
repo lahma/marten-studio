@@ -19079,3 +19079,251 @@ dialog.ms-modal::backdrop {
     flex-wrap: wrap;
     justify-content: flex-end;
 }
+
+/* ===== UX3-PARTS: the four shared parts of phases 2 and 3 (D55) ===== */
+
+/* FactLine and Fact: numbers that link nowhere, on one line that wraps between facts and never inside one. A middle dot between facts is drawn here
+   and read by nobody: the alternative text of `content` is empty. */
+.ms-fact-line {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-fact {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.ms-fact + .ms-fact::before {
+    content: "·" / "";
+    margin: 0 var(--ms-space-sm);
+    color: var(--ms-color-text-muted);
+}
+
+.ms-fact-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+    color: inherit;
+    text-decoration: none;
+}
+
+.ms-fact-link:hover .ms-fact-label {
+    text-decoration: underline;
+}
+
+.ms-fact-link:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 2px;
+    border-radius: var(--ms-radius-sm);
+}
+
+.ms-fact-value {
+    font-family: var(--ms-font-mono);
+    font-weight: var(--ms-font-weight-bold);
+    color: var(--ms-color-text);
+}
+
+/* StatLinks and StatLink: tiles that are links. Only the tone colours a tile: an accent on its left edge and the value. */
+.ms-stat-links {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--ms-space-sm);
+}
+
+.ms-stat-link {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-xs);
+    min-width: 9rem;
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    border: 1px solid var(--ms-color-border);
+    border-left: 4px solid var(--ms-color-border-strong);
+    border-radius: var(--ms-radius-md);
+    background-color: var(--ms-color-surface);
+    color: var(--ms-color-text);
+    text-decoration: none;
+}
+
+.ms-stat-link:hover {
+    background-color: var(--ms-color-surface-hover);
+}
+
+.ms-stat-link:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 2px;
+}
+
+.ms-stat-link-value {
+    font-family: var(--ms-font-mono);
+    font-size: var(--ms-font-size-2xl);
+    font-weight: var(--ms-font-weight-bold);
+    line-height: 1.2;
+}
+
+.ms-stat-link-label {
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-stat-link-warning {
+    border-left-color: var(--ms-color-warning);
+}
+
+.ms-stat-link-warning .ms-stat-link-value {
+    color: var(--ms-color-warning);
+}
+
+.ms-stat-link-danger {
+    border-left-color: var(--ms-color-danger);
+}
+
+.ms-stat-link-danger .ms-stat-link-value {
+    color: var(--ms-color-danger);
+}
+
+/* FindingRow: a finding or a setting as one row that opens in place. The summary line wraps; nothing in it is cut with an ellipsis. */
+.ms-finding-row {
+    border: 1px solid var(--ms-color-border);
+    border-left: 4px solid var(--ms-color-border-strong);
+    border-radius: var(--ms-radius-md);
+    background-color: var(--ms-color-surface);
+}
+
+.ms-finding-row > summary {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    cursor: pointer;
+}
+
+.ms-finding-row > summary:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: -2px;
+}
+
+.ms-finding-severity {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    font-size: var(--ms-font-size-xs);
+    font-weight: var(--ms-font-weight-bold);
+    text-transform: uppercase;
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-finding-dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background-color: var(--ms-color-info);
+}
+
+.ms-finding-code {
+    font-family: var(--ms-font-mono);
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-finding-subject {
+    font-family: var(--ms-font-mono);
+    font-size: var(--ms-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.ms-finding-summary {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ms-finding-trailing {
+    display: inline-flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    margin-left: auto;
+}
+
+.ms-finding-body {
+    padding: var(--ms-space-sm) var(--ms-space-md) var(--ms-space-md);
+    border-top: 1px solid var(--ms-color-border);
+}
+
+.ms-finding-critical {
+    border-left-color: var(--ms-color-danger);
+}
+
+.ms-finding-critical .ms-finding-dot {
+    background-color: var(--ms-color-danger);
+}
+
+.ms-finding-warning {
+    border-left-color: var(--ms-color-warning);
+}
+
+.ms-finding-warning .ms-finding-dot {
+    background-color: var(--ms-color-warning);
+}
+
+.ms-finding-info {
+    border-left-color: var(--ms-color-info);
+}
+
+.ms-finding-ok {
+    border-left-color: var(--ms-color-success);
+}
+
+.ms-finding-ok .ms-finding-dot {
+    background-color: var(--ms-color-success);
+}
+
+/* Collapsible: an optional panel that remembers whether it is open (studio.js, martenStudio.remember). */
+.ms-collapsible {
+    border: 1px solid var(--ms-color-border);
+    border-radius: var(--ms-radius-md);
+    background-color: var(--ms-color-surface);
+}
+
+.ms-collapsible > summary {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    cursor: pointer;
+}
+
+.ms-collapsible > summary:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: -2px;
+}
+
+.ms-collapsible-title {
+    font-weight: var(--ms-font-weight-bold);
+}
+
+.ms-collapsible-summary {
+    flex: 1 1 12rem;
+    min-width: 0;
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.ms-collapsible-body {
+    padding: var(--ms-space-sm) var(--ms-space-md) var(--ms-space-md);
+    border-top: 1px solid var(--ms-color-border);
+}

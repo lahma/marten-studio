@@ -1,0 +1,67 @@
+@*
+    One fact of a `FactLine`: a value and its label, value first unless `LabelFirst`. With an `Href` the value and the label are
+    inside one link.
+*@
+
+<li class="ms-fact" title="@Title">
+    @if (string.IsNullOrEmpty(Href))
+    {
+        @Body
+    }
+    else
+    {
+        <a class="ms-fact-link" href="@Href">@Body</a>
+    }
+</li>
+
+@code {
+    /// <summary>The number or word: "29", "~71".</summary>
+    [Parameter, EditorRequired]
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>What the value counts: "streams".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>A note shown as the browser's tooltip on the whole fact.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>Where the fact leads; when set, value and label are one link.</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>Draws the label before the value ("high water #71").</summary>
+    [Parameter]
+    public bool LabelFirst { get; set; }
+
+    private RenderFragment Body => builder =>
+    {
+        if (LabelFirst)
+        {
+            builder.AddContent(0, LabelContent);
+            builder.AddContent(1, ValueContent);
+        }
+        else
+        {
+            builder.AddContent(2, ValueContent);
+            builder.AddContent(3, LabelContent);
+        }
+    };
+
+    private RenderFragment ValueContent => builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "ms-fact-value");
+        builder.AddContent(2, Value);
+        builder.CloseElement();
+    };
+
+    private RenderFragment LabelContent => builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "ms-fact-label");
+        builder.AddContent(2, Label);
+        builder.CloseElement();
+    };
+}
