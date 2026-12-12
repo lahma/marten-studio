@@ -191,9 +191,10 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
     {
         get
         {
+            // A report that could not be read is as much a warning as an unknown dead-letter count; while it has not been read yet ("checking") the tile has no tone.
             if (healthError is not null || health is null || health.Refusal != HealthRefusal.None)
             {
-                return "info";
+                return healthRead ? "warning" : "info";
             }
 
             HealthSeverity? worst = health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Select(static x => (HealthSeverity?) x.Severity).Min();

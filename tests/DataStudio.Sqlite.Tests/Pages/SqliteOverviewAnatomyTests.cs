@@ -42,7 +42,12 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
 
-        page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim()).Should().Equal("tables", "views", "indexes", "triggers");
+        string[] labels = [.. page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim())];
+        labels.Should().HaveCount(4);
+        labels[0].Should().BeOneOf("table", "tables");
+        labels[1].Should().BeOneOf("view", "views");
+        labels[2].Should().BeOneOf("index", "indexes");
+        labels[3].Should().BeOneOf("trigger", "triggers");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-sqlite-overview-database");
         page.FindAll(".ms-stat-card, .ms-stat-grid").Should().BeEmpty();
         page.Markup.IndexOf("ms-fact-line", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("data-ms-main", StringComparison.Ordinal));
@@ -59,5 +64,21 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         page.Markup.Should().Contain("The tables count leaves out 2 tables SQLite keeps for itself");
         page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "tables").QuerySelector("a")!.GetAttribute("href").Should().Contain("database");
         page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "indexes").QuerySelector("a").Should().BeNull("the browser has no list of indexes by kind");
+    }
+
+    /// <summary>"1 triggers" is wrong: a fact names what it counts in the singular for exactly one, at 1 and at any other number.</summary>
+    [Fact]
+    public async Task A_fact_names_what_it_counts_in_the_singular_for_one_and_in_the_plural_otherwise()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().NotBeEmpty(), Wait);
+
+        var facts = page.FindAll(".ms-fact").Select(static x => (Value: x.QuerySelector(".ms-fact-value")!.TextContent.Trim(), Label: x.QuerySelector(".ms-fact-label")!.TextContent.Trim())).ToList();
+
+        facts.Should().Contain(static x => x.Value == "1" && x.Label.Length > 0, "the sample database has exactly one of something, which is the case this test is about");
+        facts.Where(static x => x.Value == "1").Should().OnlyContain(static x => !x.Label.EndsWith('s'), "one of something is singular");
+        facts.Where(static x => x.Value != "1").Should().OnlyContain(static x => x.Label.EndsWith('s') || x.Label.EndsWith("ex", StringComparison.Ordinal) || x.Label.EndsWith("es", StringComparison.Ordinal), "any other number is plural");
     }
 }

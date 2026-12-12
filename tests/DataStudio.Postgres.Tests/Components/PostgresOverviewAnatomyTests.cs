@@ -1,6 +1,8 @@
 using Bunit;
 
 using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -54,7 +56,7 @@ public class PostgresOverviewAnatomyTests
         page.FindAll(".ms-stat-tile").Select(static x => x.GetAttribute("href") ?? string.Empty).Should().HaveCount(2)
             .And.Contain(static x => x.Contains("sessions", StringComparison.Ordinal))
             .And.Contain(static x => x.Contains("health", StringComparison.Ordinal));
-        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "databases").QuerySelector("a").Should().BeNull();
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "database").QuerySelector("a").Should().BeNull();
         page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "tables").QuerySelector("a").Should().NotBeNull();
     }
 
@@ -70,5 +72,79 @@ public class PostgresOverviewAnatomyTests
         page.Find("#ms-pg-overview-estimate-note .ms-pg-overview-estimate").TextContent.Should()
             .Contain("Postgres' own estimates (reltuples, relpages)").And.Contain("reading them takes no lock and scans nothing.");
         page.FindAll("p.ms-pg-overview-estimate").Should().BeEmpty("the note is no standing paragraph");
+    }
+
+    [Fact]
+    public async Task A_partial_count_says_so_in_a_line_that_stays_and_both_facts_it_narrows_start_with_at_least()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.DatabaseObjects.Overview = FakeDatabaseObjects.Overview() with { Truncated = true };
+        context.DatabaseObjects.List = FakeDatabaseObjects.List(new DatabaseObjectQuery(DatabaseObjectCategory.Tables)) with { Truncated = true };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-truncated").Should().ContainSingle());
+        var notice = page.Find(".ms-pg-overview-truncated");
+        notice.TextContent.Should().StartWith("Only the first ").And.EndWith(" listed were weighed.");
+        notice.Closest(".ms-hint, details, .ms-about").Should().BeNull("a partial result is a notice that stays visible (D55), never behind a hint, a fold or an About");
+
+        string[] atLeast = [.. page.FindAll(".ms-fact").Where(static x => x.QuerySelector(".ms-fact-label")!.TextContent is "tables" or "estimated size")
+            .Select(static x => x.QuerySelector(".ms-fact-value")!.TextContent)];
+        atLeast.Should().HaveCount(2).And.OnlyContain(static x => x.StartsWith("≥ ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_complete_count_says_nothing_of_the_kind()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.FindAll(".ms-pg-overview-truncated").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Schemas_the_visitor_is_not_shown_are_counted_in_a_fact_beside_the_schemas_fact()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        DatabaseBrowserOverview overview = FakeDatabaseObjects.Overview();
+        context.DatabaseObjects.Overview = overview with { Access = overview.Access with { WithheldSchemaCount = 3 } };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-fact").Should().NotBeEmpty());
+        string[] labels = [.. page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim())];
+        int schemas = Array.IndexOf(labels, "schemas");
+
+        schemas.Should().BeGreaterThanOrEqualTo(0);
+        labels[schemas + 1].Should().Be("not shown to you", "the count stands right after the number it narrows");
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "not shown to you").QuerySelector(".ms-fact-value")!.TextContent.Should().Be("3");
+        page.FindAll(".ms-pg-overview-facts .ms-kv-key").Select(static x => x.TextContent.Trim()).Should().NotContain("Schemas", "the Server section no longer repeats the schemas");
+    }
+
+    [Fact]
+    public async Task With_nothing_withheld_there_is_no_such_fact_and_one_schema_is_a_schema()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        DatabaseBrowserOverview overview = FakeDatabaseObjects.Overview();
+        context.DatabaseObjects.Overview = overview with { Schemas = [.. overview.Schemas.Take(1)], Access = overview.Access with { WithheldSchemaCount = 0 } };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim()).Should().Contain("schema"));
+        page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim()).Should().NotContain("not shown to you");
+    }
+
+    [Fact]
+    public async Task The_table_names_the_hints_note_as_its_description()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.Find(".ms-pg-overview-table").GetAttribute("aria-describedby").Should().Be("ms-pg-overview-estimate-note");
+        page.FindAll("#ms-pg-overview-estimate-note").Should().ContainSingle();
     }
 }

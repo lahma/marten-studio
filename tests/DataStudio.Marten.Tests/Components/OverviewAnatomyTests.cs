@@ -1,6 +1,11 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DataStudio.StoreKit.Components.Pages;
+using DataStudio.Marten.Tests.Events;
+
+using JasperFx.Events;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -75,7 +80,7 @@ public class OverviewAnatomyTests
 
         page.FactHref("streams").Should().StartWith("marten/events/streams?");
         page.FactHref("events").Should().StartWith("marten/events/feed?");
-        page.FactHref("databases").Should().BeEmpty();
+        page.FactHref("database").Should().BeEmpty();
         page.FactHref("document types").Should().BeEmpty();
     }
 
@@ -83,12 +88,14 @@ public class OverviewAnatomyTests
     public async Task The_order_of_the_newest_streams_is_a_hint_beside_the_list_word_for_word()
     {
         using StudioComponentContext context = await ScopedAsync();
+        context.EventData.Recent = new RecentStreams([FakeEventDataService.Stream("order-1")], EventAppendMode.Quick, null);
 
         var page = context.Render<Overview>();
 
         page.Find(".ms-overview-streams .ms-ovw-region-head .ms-hint").Should().NotBeNull();
-        page.Find("#ms-overview-streams-order-note .ms-overview-streams-note").TextContent.Should().Contain("column");
-        page.FindAll("p.ms-overview-streams-note").Should().BeEmpty("the note is no standing paragraph");
+        page.Find("#ms-overview-streams-order-note").TextContent.Should().Contain("mt_streams.timestamp");
+        page.FindAll("#ms-overview-streams-order-note p").Should().BeEmpty("the note is no standing paragraph");
+        page.Find(".ms-overview-streams ul.ms-overview-list").GetAttribute("aria-describedby").Should().Be("ms-overview-streams-order-note", "the list names the hint's note (D55's convention)");
     }
 
     [Fact]
@@ -100,6 +107,74 @@ public class OverviewAnatomyTests
 
         page.FindAll(".ms-overview-store .ms-ovw-links").Should().ContainSingle();
         page.Find(".ms-overview-store .ms-ovw-links a").TextContent.Should().Be("Configuration");
+    }
+
+
+    [Theory]
+    [InlineData(1, "document type")]
+    [InlineData(2, "document types")]
+    public async Task A_fact_names_what_it_counts_in_the_singular_for_one(int documentTypes, string label)
+    {
+        using StudioComponentContext context = new();
+        context.StoreInfo.WithStore(documentTypes: documentTypes);
+        await context.ReadyAsync();
+
+        var page = context.Render<Overview>();
+
+        page.FactValue(label).Should().Be(documentTypes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        page.FactLabels().Should().Contain("database", "one database is not \"1 databases\"");
+    }
+
+    [Fact]
+    public async Task Two_databases_are_databases()
+    {
+        using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("default", "Default", "localhost.one", "localhost.two");
+        await context.ReadyAsync();
+
+        var page = context.Render<Overview>();
+
+        page.FactValue("databases").Should().Be("2");
+    }
+
+    [Theory]
+    [InlineData(5_000L, "warning", "Max projection lag, warning")]
+    [InlineData(200_000L, "danger", "Max projection lag, critical")]
+    [InlineData(0L, "", "Max projection lag")]
+    public async Task A_toned_lag_tile_says_the_tone_in_a_word_because_a_colour_alone_says_nothing_to_a_reader_who_cannot_see_it(long lag, string tone, string label)
+    {
+        using StudioComponentContext context = await ScopedAsync();
+        context.ProjectionData.HighWaterMark = 1_000 + lag;
+        context.ProjectionData.WithProjection("OrderSummary", sequence: 1_000);
+
+        var page = context.Render<Overview>();
+
+        page.StatLinkTone(label).Should().Be(tone);
+        page.StatLinkLabels().Where(static x => x.StartsWith("Max projection lag", StringComparison.Ordinal)).Should().Equal(label);
+    }
+
+    [Fact]
+    public async Task A_health_report_that_could_not_be_read_is_a_warning_tile_and_one_not_yet_read_has_no_tone()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+        context.Health.Failure = new InvalidOperationException("the sweep could not run");
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("unknown"));
+        page.StatLinkTone("Health").Should().Be("warning", "an unknown health is as much a warning as an unknown dead-letter count");
+    }
+
+    [Fact]
+    public async Task When_the_counts_cannot_be_read_the_error_notice_is_the_one_main_content()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+        context.EventData.Counts = EventStoreCounts.Failed(new EventDataError("relation \"mt_events\" does not exist", "42P01", false));
+
+        var page = context.Render<Overview>();
+
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Subject;
+        main.QuerySelector(".ms-error-alert")!.TextContent.Should().Contain("[42P01]");
     }
 
     private static async Task<StudioComponentContext> ScopedAsync()
