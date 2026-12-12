@@ -83,7 +83,7 @@ public class KafkaRecordPageTests
 
         IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, query);
 
-        page.WaitForAssertion(() => page.Find(".ms-k-note").TextContent.Trim().Should().Be(text));
+        page.WaitForAssertion(() => page.FindVisible(".ms-k-note").TextContent.Trim().Should().Be(text));
         page.Markup.Should().NotContain("ms-k-record-detail");
     }
 
@@ -96,7 +96,7 @@ public class KafkaRecordPageTests
 
         IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=2");
 
-        page.WaitForAssertion(() => page.Find(".ms-k-note").TextContent.Trim()
+        page.WaitForAssertion(() => page.FindVisible(".ms-k-note").TextContent.Trim()
             .Should().Be("Offset 2 is gone: the earliest offset orders/0 still holds is 5 (retention or DeleteRecords removed the rest)."));
     }
 
@@ -158,7 +158,7 @@ public class KafkaRecordPageTests
         IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=3");
 
         page.WaitForAssertion(() => page.Markup.Should().Contain(KafkaText.NoRecordAtThisOffset));
-        page.Find(".ms-k-note").TextContent.Should().Contain("No record at offset 3");
+        page.FindVisible(".ms-k-note").TextContent.Should().Contain("No record at offset 3");
 
         // The offset has no record, and so none of the record's own actions, but its nearest neighbour's time still offers the search (offset 2, at T0 + 2 s).
         page.FindAll(".ms-page-head-actions a.ms-k-related-link").Should().BeEmpty();
@@ -237,8 +237,8 @@ public class KafkaRecordPageTests
 
         IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=1");
 
-        page.WaitForAssertion(() => page.FindAll("[data-ms-main] .ms-capability-disabled").Should().HaveCount(1));
-        page.Find("[data-ms-main] .ms-capability-disabled").TextContent.Should().Contain("Reading values is not available here.");
+        page.WaitForAssertion(() => page.FindAllVisible("[data-ms-main] .ms-capability-disabled").Should().HaveCount(1));
+        page.FindVisible("[data-ms-main] .ms-capability-disabled").TextContent.Should().Contain("Reading values is not available here.");
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public class KafkaRecordPageTests
 
         IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=99");
 
-        page.WaitForAssertion(() => page.Find(".ms-k-note").TextContent.Should().Contain("Offset 99 has not been written yet"));
+        page.WaitForAssertion(() => page.FindVisible(".ms-k-note").TextContent.Should().Contain("Offset 99 has not been written yet"));
         page.Find("h1.ms-page-title").TextContent.Should().Be("orders · partition 0 · offset 99");
         page.FindAll(".ms-page-identity").Should().BeEmpty();
         page.FindAll("[data-ms-main]").Should().BeEmpty();

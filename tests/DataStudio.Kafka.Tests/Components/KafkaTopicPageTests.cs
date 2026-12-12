@@ -26,7 +26,7 @@ public class KafkaTopicPageTests
     }
 
     private static IEnumerable<string> Notes(IRenderedComponent<KafkaTopicPage> page) =>
-        page.FindAll(".ms-k-note").Select(static x => x.TextContent.Trim());
+        page.FindAllVisible(".ms-k-note").Select(static x => x.TextContent.Trim());
 
     [Fact]
     public async Task A_missing_and_a_refused_topic_read_the_same()
@@ -311,8 +311,8 @@ public class KafkaTopicPageTests
         IRenderedComponent<KafkaTopicPage> disabled = await OpenAsync(off, "orders");
         IRenderedComponent<KafkaTopicPage> enabled = await OpenAsync(on, "orders");
 
-        disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().HaveCount(1));
-        disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("Searching this topic is not available here.").And.NotContain("KafkaOptions");
+        disabled.WaitForAssertion(() => disabled.FindAllVisible(".ms-capability-disabled").Should().HaveCount(1));
+        disabled.FindVisible(".ms-capability-disabled").TextContent.Should().Contain("Searching this topic is not available here.").And.NotContain("KafkaOptions");
         disabled.FindAll("a[href*='kafka/search']").Should().BeEmpty();
 
         enabled.WaitForAssertion(() => enabled.FindAll("a[href*='kafka/search']").Should().HaveCount(1));
@@ -405,7 +405,7 @@ public class KafkaTopicPageTests
 
         page.WaitForAssertion(() => page.FindAll("table.ms-k-partitions").Should().HaveCount(1));
         Notes(page).Should().Contain("Compacted topic: a time-window search can miss superseded keys and sees tombstones");
-        page.Find(".ms-capability-disabled").TextContent.Should().Contain("Searching this topic is not available here.", "the property a host sets is named on Cluster settings");
+        page.FindVisible(".ms-capability-disabled").TextContent.Should().Contain("Searching this topic is not available here.", "the property a host sets is named on Cluster settings");
         page.Markup.IndexOf("ms-k-note-warning", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("ms-k-partitions", StringComparison.Ordinal));
         page.FindAll(".ms-page-head-actions a[href*='kafka/search']").Should().BeEmpty();
     }
