@@ -18543,6 +18543,16 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
+/* A tail that has stopped does not move: its bar wraps, the sentence that says why takes the row (and at least 16rem of it) and the allowance line, which a profiled cluster
+   makes about 440 px long, drops below it instead of squeezing the sentence to nothing. */
+.ms-k-workbench .ms-k-tail-bar-stopped {
+    flex-wrap: wrap;
+}
+
+.ms-k-workbench .ms-k-tail-bar-stopped > .ms-k-status {
+    flex: 1 1 16rem;
+}
+
 .ms-k-workbench .ms-k-tail-bar .ms-k-status-stop {
     min-width: 0;
     overflow-wrap: anywhere;

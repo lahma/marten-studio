@@ -49,6 +49,10 @@ public class KafkaSearchWorkbenchTests
     private static Task SearchAsync(IRenderedComponent<KafkaSearchPage> page) =>
         page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
 
+    /// <summary>Presses Stop by its text: a test that stops a run it believes is reading fails loudly when it is not (the first button of the bar would be a new search then).</summary>
+    private static Task StopAsync(IRenderedComponent<KafkaSearchPage> page) =>
+        page.FindAll(".ms-k-search-actions button").Single(static x => x.TextContent.Trim() == "Stop").ClickAsync(new MouseEventArgs());
+
     private static IElement Zone(IRenderedComponent<KafkaSearchPage> page, string zone) => page.Find(".ms-workbench-" + zone);
 
     private static int Folds(KafkaSearchRig rig) => rig.Studio.Context.JSInterop.Invocations.Count(x => x.Identifier == Close);
@@ -133,7 +137,7 @@ public class KafkaSearchWorkbenchTests
         finally
         {
             reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
             await click.Bounded();
         }
     }
@@ -387,10 +391,13 @@ public class KafkaSearchWorkbenchTests
     public async Task While_a_search_runs_and_already_has_a_match_the_progress_is_last_and_closed()
     {
         ScriptedReader reader = new();
+        using ManualResetEventSlim hold = new();
         int opened = 0;
         await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
         Seed(rig);
         reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0)));
+        // The reader then waits where it is, so that the run keeps reading however long the test takes (an idle reader ends the run by its stall timeout).
+        reader.EnqueueAction(() => hold.Wait(TimeSpan.FromSeconds(60)));
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
 
         Task click = SearchAsync(page);
@@ -407,8 +414,8 @@ public class KafkaSearchWorkbenchTests
         }
         finally
         {
-            reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
+            hold.Set();
             await click.Bounded();
         }
     }
@@ -490,10 +497,13 @@ public class KafkaSearchWorkbenchTests
     public async Task While_a_search_runs_every_note_of_its_plan_stays_visible_in_the_input_zone()
     {
         ScriptedReader reader = new();
+        using ManualResetEventSlim hold = new();
         int opened = 0;
         await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
         Compacted(rig);
         reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0, key: "k1")));
+        // The reader then waits where it is, so that the run keeps reading however long the test takes (an idle reader ends the run by its stall timeout).
+        reader.EnqueueAction(() => hold.Wait(TimeSpan.FromSeconds(60)));
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
         await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
 
@@ -508,8 +518,8 @@ public class KafkaSearchWorkbenchTests
         }
         finally
         {
-            reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
+            hold.Set();
             await click.Bounded();
         }
     }
@@ -598,7 +608,7 @@ public class KafkaSearchWorkbenchTests
     [Fact]
     public async Task One_status_element_stands_in_the_bar_before_during_and_after_a_run_and_holds_only_the_sentence_of_the_state()
     {
-        ScriptedReader reader = new();
+        ScriptedReader reader = new() { BlockForever = true };
         int opened = 0;
         await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
         Seed(rig);
@@ -609,7 +619,6 @@ public class KafkaSearchWorkbenchTests
         RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
         KafkaRunStatus statusBefore = page.FindComponent<KafkaRunStatus>().Instance;
 
-        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0)));
         Task click = SearchAsync(page);
 
         try
@@ -625,7 +634,7 @@ public class KafkaSearchWorkbenchTests
         finally
         {
             reader.Unblock();
-            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await StopAsync(page);
             await click.Bounded();
         }
 
