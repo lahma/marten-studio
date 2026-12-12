@@ -5,6 +5,7 @@ using Bunit;
 using DataStudio.Kafka.Components.Pages;
 using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Support;
 
 namespace DataStudio.Kafka.Tests.Components;
@@ -177,6 +178,49 @@ public class KafkaHomeTests
 
         page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("Not available: needs `DESCRIBE` on the cluster"));
         page.FindAll("table.ms-k-topics-table").Should().BeEmpty("the table is replaced, not left empty");
+    }
+
+    /// <summary>UX3-LISTS-B (D55): the shared header, the cluster's numbers as one fact line, and the table as the one main content under the filter row.</summary>
+    [Fact]
+    public async Task The_home_has_the_shared_header_a_fact_line_of_the_cluster_and_the_topics_table_as_its_one_main_content()
+    {
+        await using KafkaCatalogRig rig = new();
+        rig.Topic("orders", 1, 1);
+
+        IRenderedComponent<KafkaHome> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().ContainSingle());
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Trim().Should().Be("Kafka topics");
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("the page says nothing standing that an About would hold");
+
+        IElement facts = page.Find(".ms-k-cluster-strip ul.ms-fact-line");
+        facts.GetAttribute("aria-label").Should().Be(KafkaText.ClusterFactsLabel);
+        string[] texts = [.. facts.QuerySelectorAll("li.ms-fact").Select(static x => System.Text.RegularExpressions.Regex.Replace(x.TextContent.Trim(), @"\s+", " "))];
+        texts.Should().HaveCountGreaterThanOrEqualTo(3);
+        texts[0].Should().StartWith("Cluster id ");
+        texts[1].Should().StartWith("controller ");
+        texts[^1].Should().MatchRegex(@"^\d+ brokers?$");
+        page.Find(".ms-k-cluster-strip").QuerySelector(".ms-k-cluster-facts").Should().BeNull();
+
+        IElement main = page.Find("[data-ms-main]");
+        main.QuerySelector("div.ms-table-scroll[role=region] table.ms-k-topics-table").Should().NotBeNull("the main content is the table's own labelled scroll region (D25)");
+        page.Markup.IndexOf("ms-k-toolbar", StringComparison.Ordinal).Should().BeInRange(0, page.Markup.IndexOf("data-ms-main", StringComparison.Ordinal), "the filter row stands above the table");
+    }
+
+    /// <summary>The notices that stay (D55): a cluster the admin client could not describe, and an empty list, each a visible line beside the table.</summary>
+    [Fact]
+    public async Task A_cluster_that_could_not_be_described_and_an_empty_list_stay_visible_lines()
+    {
+        await using KafkaCatalogRig rig = new();
+        rig.Cluster.FailNext(WireCall.DescribeCluster, new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Cluster, "kafka-cluster"));
+
+        IRenderedComponent<KafkaHome> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.Find(".ms-k-cluster-strip .ms-k-note").TextContent.Should().NotBeNullOrWhiteSpace());
+        page.Find(".ms-k-cluster-strip .ms-k-note").HasAttribute("hidden").Should().BeFalse();
+        page.FindAll(".ms-k-cluster-strip .ms-fact-line").Should().BeEmpty("no fact is drawn for what could not be read");
+
+        page.Find("[data-ms-main] td.ms-muted").TextContent.Should().Contain("No topics are visible to this application's credentials.");
     }
 
     [Fact]

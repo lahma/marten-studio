@@ -342,6 +342,38 @@ public class DatabaseObjectsPageTests
             .Should().NotContain("Key", "a view has no key to show");
     }
 
+    /// <summary>UX3-LISTS-B (D55): the shared header, the grid as the one main content, and the notices that stay beside it.</summary>
+    [Fact]
+    public void The_page_has_the_shared_header_and_the_grid_is_its_one_main_content()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderBrowser(context, "schema=" + FakeDatabaseObjects.Quartz);
+
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Trim().Should().Be("Database", "the schema stands beside the title, not inside it");
+        page.Find(".ms-page-head-title .ms-db-title-schema").TextContent.Trim().Should().Be("quartz");
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("the page says nothing standing that an About would hold");
+
+        var main = page.FindAll("[data-ms-main]").Should().ContainSingle().Which;
+        main.QuerySelector("div.ms-table-scroll[role=region] table.ms-db-relations").Should().NotBeNull("the main content is the grid's labelled scroll region (D25)");
+
+        page.Markup.IndexOf("ms-db-toolbar", StringComparison.Ordinal).Should().BeInRange(0, page.Markup.IndexOf("data-ms-main", StringComparison.Ordinal), "the filter row stands above the table");
+    }
+
+    [Fact]
+    public void The_notices_that_narrow_or_cut_the_list_stay_visible_beside_the_main_content()
+    {
+        using var context = DatabasePageData.Context();
+        context.DatabaseObjects.List = DatabasePageData.ListOf(
+            DatabaseObjectCategory.Tables, [DatabasePageData.Table("legacy", "t1")], truncated: true);
+
+        var page = DatabasePageData.RenderBrowser(context, "schema=" + FakeDatabaseObjects.Legacy);
+
+        page.Find(".ms-db-truncated").TextContent.Should().Contain("refine the filter");
+        page.Find(".ms-db-truncated").HasAttribute("hidden").Should().BeFalse();
+        page.FindAll("[data-ms-main] .ms-db-truncated").Should().BeEmpty("a partial result is said beside the table, never inside the main content");
+    }
+
     [Fact]
     public void A_truncated_list_says_to_refine_the_filter()
     {

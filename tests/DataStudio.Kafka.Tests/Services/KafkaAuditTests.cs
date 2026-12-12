@@ -143,7 +143,7 @@ public class KafkaAuditTests
 
         IRenderedComponent<Activity> page = harness.Context.Render<Activity>();
 
-        string footer = string.Join(' ', page.Find("p.ms-muted").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        string footer = string.Join(' ', page.Find("#ms-about-shell-activity p").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
         footer.Should().EndWith("under event ids 9200-9211 and Kafka's under 9600-9609.");
     }
 

@@ -14,9 +14,7 @@
    the offset spans are read for the rows of the current page only. *@
 
 <div class="ms-page ms-k-topics">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Kafka topics</h1>
-    </div>
+    <PageHeader Title="Kafka topics" />
 
     @if (refreshError is not null)
     {
@@ -41,11 +39,18 @@
             }
             @if (cluster?.Description is { IsAvailable: true } description)
             {
-                <span class="ms-muted ms-k-cluster-facts">
-                    Cluster id <code>@(description.Value.ClusterId ?? "unknown")</code>
-                    · @(description.Value.ControllerId is { } controller ? "controller broker " + controller : "controller unknown")
-                    · @description.Value.Nodes.Count broker@(description.Value.Nodes.Count == 1 ? string.Empty : "s")
-                </span>
+                <FactLine Label="@KafkaText.ClusterFactsLabel">
+                    <Fact LabelFirst="true" Label="Cluster id" Value="@(description.Value.ClusterId ?? "unknown")" />
+                    @if (description.Value.ControllerId is { } controller)
+                    {
+                        <Fact LabelFirst="true" Label="controller broker" Value="@controller.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                    }
+                    else
+                    {
+                        <Fact LabelFirst="true" Label="controller" Value="unknown" />
+                    }
+                    <Fact Value="@description.Value.Nodes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Label="@("broker" + (description.Value.Nodes.Count == 1 ? string.Empty : "s"))" />
+                </FactLine>
             }
             else if (cluster is not null)
             {
@@ -64,6 +69,7 @@
                 <span class="ms-muted ms-k-total">@KafkaDisplay.Number(listing.Rows.Count) topic@(listing.Rows.Count == 1 ? string.Empty : "s")</span>
             </div>
 
+            <div data-ms-main>
             <TableScroll Label="Topics">
                 <table class="ms-table ms-k-topics-table">
                     <thead>
@@ -106,6 +112,7 @@
                     }
                 </table>
             </TableScroll>
+            </div>
 
             <Pagination TotalItems="@listing.Rows.Count"
                         PageSize="@KafkaCatalogService.PageSize"

@@ -35,15 +35,14 @@
         </div>
 
         <div class="ms-doc-main">
-            <div class="ms-page-header">
-                <h1 class="ms-page-title">
-                    Database
+            <PageHeader Title="Database">
+                <TitleContent>
                     @if (FoundSchema is { Length: > 0 } schema)
                     {
                         <span class="ms-db-title-schema">@schema</span>
                     }
-                </h1>
-            </div>
+                </TitleContent>
+            </PageHeader>
 
             @if (State.ActiveScope is null && !loading)
             {
@@ -139,6 +138,7 @@
                 }
                 else
                 {
+                    <div data-ms-main>
                     @switch (Category)
                     {
                         case DatabaseObjectCategory.Functions:
@@ -161,6 +161,7 @@
                             <DatabaseRelationsGrid Model="list" ShowSchema="ShowSchema" Label="@GridLabel" EmptyText="@EmptyText" />
                             break;
                     }
+                    </div>
 
                     @if (list.Truncated)
                     {
