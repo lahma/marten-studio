@@ -52,6 +52,9 @@ Connection
 [CrossTenantEstimateNote]
 No estimate in this scope: sqlite_stat1 counts every tenant's tags, and this event store is conjoined-tenanted.
 
+[DaemonDetails]
+Daemon details
+
 [DaemonModeTitle]
 FisherOptions cannot change this: it is the host's AddAsyncDaemon setting
 

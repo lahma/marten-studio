@@ -52,6 +52,9 @@
 [CrossTenantEstimateNote]
 <CrossTenantEstimateNote>
 
+[DaemonDetails]
+Daemon details
+
 [DaemonModeTitle]
 <DaemonModeTitle>
 

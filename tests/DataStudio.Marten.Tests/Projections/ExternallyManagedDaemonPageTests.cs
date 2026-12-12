@@ -36,7 +36,7 @@ public class ExternallyManagedDaemonPageTests
         var page = context.Render<Page>();
 
         page.Find(".ms-daemon-headline").TextContent.Trim().Should().StartWith("External");
-        page.Find(".ms-daemon-hosting").TextContent.Trim().Should().Be("External");
+        page.Find(".ms-daemon-status .ms-fact").TextContent.Trim().Should().Be("Hosting External", "the first fact of the status line");
         page.Find(".ms-daemon-card").ClassList.Should().Contain("ms-daemon-info", "it is a value, not an error");
         page.Find(".ms-daemon-mode").TextContent.Should().Contain("ExternallyManaged");
         page.Find(".ms-daemon-explanation").TextContent.Trim().Should().Be(DaemonAccessor.ExternallyManagedExplanation);
@@ -57,7 +57,7 @@ public class ExternallyManagedDaemonPageTests
         foreach (string selector in new[]
                  {
                      ".ms-daemon-pause", ".ms-daemon-resume", ".ms-daemon-restart-high-water",
-                     ".ms-shard-start", ".ms-shard-stop", ".ms-projection-rebuild",
+                     ".ms-shard-start", ".ms-shard-stop", ".ms-menu-item",
                  })
         {
             page.FindAll(selector).Should().BeEmpty($"'{selector}' belongs to the system that runs these projections");

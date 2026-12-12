@@ -3385,21 +3385,8 @@ a.ms-json-url {
 .ms-daemon-error { border-left-color: var(--ms-lag-critical); }
 .ms-daemon-info { border-left-color: var(--ms-color-border-strong, #cbd5e1); }
 
-.ms-daemon-card-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-}
-
 .ms-daemon-headline {
     font-weight: 600;
-}
-
-.ms-daemon-facts {
-    margin: 0.5rem 0;
 }
 
 .ms-daemon-explanation,
@@ -19502,4 +19489,50 @@ dialog.ms-modal::backdrop {
     margin-left: var(--ms-space-xs);
     font-weight: var(--ms-font-weight-normal);
     vertical-align: middle;
+
+/* ===== UX3-PROJECTIONS: the Projections page's status line and its folded daemon panel (D55) ===== */
+
+/* The daemon card is one status line: the state, the mode and the facts on a row that wraps. The card's own border and its state colour stay; only its padding and
+   the room under it shrink, because the page's table starts under it. */
+.ms-daemon-line {
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    margin-bottom: var(--ms-space-sm);
+}
+
+/* A notice under the status line is one line, not a column of prose: the card's 68ch measure is for the explanations it used to hold. */
+.ms-daemon-line > p {
+    max-width: none;
+}
+
+.ms-daemon-status {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+}
+
+/* What the card folds is a section of the card, not a frame inside it: the panel loses its own border and background and keeps a rule above it. */
+.ms-daemon-folded {
+    margin-top: var(--ms-space-sm);
+}
+
+.ms-daemon-folded > details {
+    border: 0;
+    border-top: 1px solid var(--ms-color-border);
+    border-radius: 0;
+    background-color: transparent;
+}
+
+.ms-daemon-folded > details > summary {
+    padding-inline: 0;
+}
+
+.ms-daemon-folded > details > div {
+    padding-inline: 0;
+    border-top: 0;
+}
+
+/* A heading line inside a page's About, for what belongs to one of the page's sections. */
+.ms-about-heading {
+    margin: var(--ms-space-sm) 0 0;
 }

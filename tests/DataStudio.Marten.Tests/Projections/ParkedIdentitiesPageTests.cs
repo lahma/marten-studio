@@ -119,7 +119,7 @@ public class ParkedIdentitiesPageTests
         string row = page.Find(".ms-parked-row").TextContent;
         row.Should().Contain("id-1").And.Contain("All").And.Contain("acme").And.Contain("#42").And.Contain("System.InvalidOperationException");
         page.Find(".ms-parked-intro").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesIntro);
-        page.Find("div.ms-table-scroll, [role='region']").GetAttribute("aria-label").Should().Be("Parked identities table");
+        page.Find("div.ms-table-scroll").GetAttribute("aria-label").Should().Be("Parked identities table");
         context.ParkedData.Queries.Should().ContainSingle().Which.ProjectionName.Should().Be("DailySales");
     }
 

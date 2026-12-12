@@ -9,9 +9,8 @@
 <PageTitle>Parked identities</PageTitle>
 
 <div class="ms-page ms-parked-identities">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Parked identities</h1>
-    </div>
+    @* D55: the intro is the header's About, word for word; the projection and shard the list is narrowed to are its identity line (a scope the result narrows stays visible). *@
+    <PageHeader Title="Parked identities" AboutKey="store/projections/parked" About="@AboutFragment()" Identity="@IdentityFragment()" />
 
     @* A store module that does not list its parked identities says that and nothing else: no projection, no intro of a list that is not there. *@
     @if (!ParkedData.Lists)
@@ -22,16 +21,6 @@
     }
     else
     {
-        @if (!string.IsNullOrWhiteSpace(Projection))
-        {
-            <p class="ms-muted ms-parked-subject">
-                <span class="ms-mono">@Projection</span>@if (!string.IsNullOrWhiteSpace(Shard)) { <span> / shard <span class="ms-mono">@Shard</span></span> }
-                &middot; <a href="@EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])">@Settings.StoreText.ParkedBackToProjections</a>
-            </p>
-        }
-
-        <p class="ms-muted ms-parked-intro">@Settings.StoreText.ParkedIdentitiesIntro</p>
-
     @if (loading)
     {
         <LoadingSpinner />
@@ -93,7 +82,7 @@
     else
     {
         <TableScroll Label="Parked identities table">
-            <table class="ms-table ms-parked-table">
+            <table class="ms-table ms-parked-table" data-ms-main>
                 <thead>
                     <tr>
                         <th scope="col">Identity</th>
@@ -214,6 +203,23 @@
     /// <summary>The tenant this link is about.</summary>
     [SupplyParameterFromQuery(Name = EventLinks.TenantKey)]
     public string? Tenant { get; set; }
+
+    /// <summary>The list's intro, for the header's About: nothing for a store module that does not list its parked identities.</summary>
+    private RenderFragment? AboutFragment() =>
+        ParkedData.Lists
+            ? @<text><p class="ms-muted ms-parked-intro">@Settings.StoreText.ParkedIdentitiesIntro</p></text>
+            : null;
+
+    /// <summary>The projection (and shard) the list is narrowed to, and the way back to the projections: nothing until a projection is named.</summary>
+    private RenderFragment? IdentityFragment() =>
+        ParkedData.Lists && !string.IsNullOrWhiteSpace(Projection)
+            ? @<text>
+                <span class="ms-parked-subject">
+                    <span class="ms-mono">@Projection</span>@if (!string.IsNullOrWhiteSpace(Shard)) { <span> / shard <span class="ms-mono">@Shard</span></span> }
+                    &middot; <a href="@EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])">@Settings.StoreText.ParkedBackToProjections</a>
+                </span>
+            </text>
+            : null;
 
     private int OffsetValue => Math.Max(0, Offset ?? 0);
 

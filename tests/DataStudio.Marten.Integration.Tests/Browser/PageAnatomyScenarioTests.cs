@@ -2402,4 +2402,93 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the Relationships page");
         });
     }
+
+    /// <summary>
+    /// UX3-PROJECTIONS (D55), in a real browser against the sample host: the Projections page starts its table in the first screen (it was at 634 px: the
+    /// daemon card, its buttons, its notes and the footnote stood above it), has one main content, and has no sideways scroll of the document at 390 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_projections_table_starts_in_the_first_screen_and_the_document_does_not_scroll_sideways()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-projections", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
+            await page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-projections-table tbody tr').length > 0", null, Wait);
+
+            JsonElement e = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const mains = [...document.querySelectorAll('[data-ms-main]')].filter(x => x.checkVisibility());
+                    const status = document.querySelector('.ms-daemon-status').getBoundingClientRect();
+                    return {
+                        mains: mains.length,
+                        top: mains[0].getBoundingClientRect().top,
+                        statusBottom: status.bottom,
+                        height: document.documentElement.scrollHeight,
+                        rows: document.querySelectorAll('table.ms-projections-table tbody tr').length,
+                        panelOpen: document.querySelector('details.ms-collapsible[data-ms-remember="projections/daemon"]').open,
+                    };
+                }
+                """);
+            double top = e.GetProperty("top").GetDouble();
+            Record($"projections at 1440x900: table top {top:0.#} px (was 634), status line bottom {e.GetProperty("statusBottom").GetDouble():0.#}, document height {e.GetProperty("height").GetInt32()} px, {e.GetProperty("rows").GetInt32()} rows");
+
+            e.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
+            top.Should().BeLessThanOrEqualTo(300, "the table starts in the first screen");
+            e.GetProperty("panelOpen").GetBoolean().Should().BeFalse("the daemon's controls are folded until the visitor opens them");
+
+            // The rare action is in the row's menu, and opens the confirmation it always did.
+            await page.Locator(".ms-projection-row .ms-menu-button > button").First.ClickAsync();
+            (await page.Locator(".ms-projection-row .ms-menu-item").First.IsVisibleAsync()).Should().BeTrue("the menu opens");
+            await page.Keyboard.PressAsync("Escape");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth", null, Wait);
+            JsonElement narrow = await page.EvaluateAsync<JsonElement>("() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth })");
+            Record($"projections at 390 px: document scrollWidth {narrow.GetProperty("scrollWidth").GetInt32()} of {narrow.GetProperty("clientWidth").GetInt32()}");
+            narrow.GetProperty("scrollWidth").GetInt32().Should().BeLessThanOrEqualTo(narrow.GetProperty("clientWidth").GetInt32(), "the document does not scroll sideways");
+
+            studio.AssertClean("the projections page");
+        });
+    }
+
+    /// <summary>
+    /// UX3-PROJECTIONS (D55): the parked identities page has its intro in an About (so the first content is the list, or its empty state), and the document
+    /// does not scroll sideways at 390 px. The sample parks nothing, so the page is measured on its empty state; the table's <c>data-ms-main</c> is held by the
+    /// component tests, where rows can be made.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_parked_identities_page_leads_with_its_list_and_the_document_does_not_scroll_sideways()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-parked", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/projections/parked?projection=DailySales"));
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-parked-identities .ms-about-toggle') !== null && document.querySelector('.ms-parked-identities .ms-loading') === null", null, Wait);
+
+            JsonElement e = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const first = document.querySelector('[data-ms-main], .ms-parked-identities .ms-empty, .ms-parked-identities .ms-alert, .ms-parked-identities .ms-parked-not-created');
+                    return {
+                        top: first ? first.getBoundingClientRect().top : -1,
+                        height: document.documentElement.scrollHeight,
+                        intro: document.querySelector('.ms-parked-intro').checkVisibility(),
+                    };
+                }
+                """);
+            Record($"parked identities at 1440x900: first content top {e.GetProperty("top").GetDouble():0.#} px, document height {e.GetProperty("height").GetInt32()} px");
+
+            e.GetProperty("top").GetDouble().Should().BeInRange(0, 300, "the list, or its empty state, starts in the first screen");
+            e.GetProperty("intro").GetBoolean().Should().BeFalse("the intro is in the About, closed until asked for");
+
+            await page.SetViewportSizeAsync(390, 900);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth", null, Wait);
+
+            studio.AssertClean("the parked identities page");
+        });
+    }
 }

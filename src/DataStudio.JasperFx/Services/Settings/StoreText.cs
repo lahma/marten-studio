@@ -612,4 +612,8 @@ internal abstract class StoreText
     /// <summary>What a shape check says when the table has no statistics.</summary>
     public abstract string ShapeNotAnalysed { get; }
 
+    // ---- Page anatomy (D55): short labels true of every store module ----
+
+    /// <summary>The title of the Projections page's folded panel of the daemon's controls and explanations: <c>Daemon details</c>.</summary>
+    public virtual string DaemonDetails => "Daemon details";
 }

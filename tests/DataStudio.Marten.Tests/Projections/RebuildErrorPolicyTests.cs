@@ -120,7 +120,7 @@ public class RebuildErrorPolicyTests
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         var row = page.WaitForElement(".ms-confirm-dialog " + Policy);
         row.QuerySelector(".ms-kv-key")!.TextContent.Should().Be("Error policy");
@@ -143,7 +143,7 @@ public class RebuildErrorPolicyTests
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         var row = page.WaitForElement(".ms-confirm-dialog " + Policy);
         row.TextContent.Should().Contain("Runs under RebuildErrors: apply errors, unknown events and serialization errors are skipped.");

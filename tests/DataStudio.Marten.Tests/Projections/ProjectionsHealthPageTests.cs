@@ -264,7 +264,7 @@ public class ProjectionsHealthPageTests
         IRenderedComponent<Page> page = context.Render<Page>();
         page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
 
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         IElement warning = page.WaitForElement(".ms-rebuild-health-warning");
         warning.TextContent.Should().Contain("DailySales is being rebuilt somewhere").And.NotContain("Another");
@@ -341,7 +341,7 @@ public class ProjectionsHealthPageTests
     /// <summary>The text of the D08 warning in the rebuild dialog of one projection, or <see langword="null" /> when the dialog has none; the dialog is closed again.</summary>
     private static async Task<string?> RebuildWarningOfAsync(IRenderedComponent<Page> page, string projection)
     {
-        await page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-projection-rebuild")!
+        await page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-menu-item")!
             .ClickAsync(new MouseEventArgs());
         await page.WaitForElementAsync(".ms-confirm-dialog");
 
@@ -507,9 +507,8 @@ public class ProjectionsHealthPageTests
 
         page.Find("[data-projection='DailySales'] .ms-projection-rebuilding").TextContent.Should().Be("rebuilding");
 
-        IElement rebuild = page.Find("[data-projection='DailySales'] .ms-projection-rebuild");
-        rebuild.HasAttribute("disabled").Should().BeTrue();
-        rebuild.GetAttribute("title").Should().Contain("by something other than Data Studio");
+        IElement rebuild = page.Find("[data-projection='DailySales'] .ms-menu-item");
+        rebuild.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("by something other than Data Studio");
 
         IElement start = page.Find("[data-shard='DailySales:All'] .ms-shard-start");
         start.HasAttribute("disabled").Should().BeTrue();
@@ -524,7 +523,7 @@ public class ProjectionsHealthPageTests
             data.RebuildRefusal = "DailySales is already being rebuilt on this daemon, by something other than Data Studio.");
 
         IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
         page.WaitForElement(".ms-confirm-input").Input("DailySales");
         page.WaitForAssertion(() => page.Find(ConfirmButton).HasAttribute("disabled").Should().BeFalse());
         page.Find(ConfirmButton).Click();
@@ -540,7 +539,7 @@ public class ProjectionsHealthPageTests
         await using StudioComponentContext context = await ReadyAsync(new CachedHealth());
 
         IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-projection-rebuild").Click();
+        page.Find(".ms-menu-item").Click();
 
         page.WaitForElement(".ms-rebuild-estimate").TextContent.Should().Contain("No estimate yet");
         page.Find(".ms-rebuild-drain-note").TextContent.Should().Contain("Projections.StopAndDrainTimeout").And.Contain("at-least-once");
