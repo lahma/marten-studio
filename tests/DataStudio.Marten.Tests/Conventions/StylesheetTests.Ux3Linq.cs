@@ -59,15 +59,17 @@ public partial class StylesheetTests
         Declaration(".ms-page-head-title > .ms-page-title", "flex", Ux3KitSection()).Should().Be("0 1 auto");
     }
 
+    /// <summary>
+    /// The pager stands under the rows' region, and the kit's cap already leaves it room: the script measures what follows a region
+    /// (<c>--ms-workbench-below</c>). So this section caps nothing itself, and the browser's LINQ scenario holds that the page does not scroll.
+    /// </summary>
     [Fact]
-    public void The_rows_region_leaves_room_for_the_pager_from_1024_px_only()
+    public void The_section_caps_no_region_of_its_own()
     {
-        string media = MediaBlock("min-width: 1024px", ".ms-query-linq-paged");
+        string section = Ux3LinqSection();
 
-        media.Should().Contain(".ms-query-linq-paged .ms-workbench-scroll");
-        media.Should().Contain("- 2.75rem", "the pager's height is taken off the cap");
-
-        Ux3LinqSection().Replace(media, string.Empty, StringComparison.Ordinal).Should().NotContain("max-height", "below 1024 px the page flows");
+        section.Should().NotContain("max-height", "the kit's rule caps a workbench's scroll region, at every width it applies");
+        section.Should().NotContain(".ms-query-linq-paged", "the pager's room is measured, not subtracted by a rule");
     }
 
     [Fact]
