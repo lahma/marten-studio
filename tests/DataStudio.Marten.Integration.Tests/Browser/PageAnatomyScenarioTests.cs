@@ -1832,7 +1832,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             double top = m.GetProperty("mainTop").GetDouble();
             Record($"row page (qrtz_triggers, 1440x900): main content top {top:0.#} px, document height {m.GetProperty("documentHeight").GetDouble():0.#} px, visible mains {m.GetProperty("visibleMains").GetInt32()}");
 
-            m.GetProperty("title").GetString().Should().Be("qrtz_triggers");
+            m.GetProperty("title").GetString().Should().StartWith("qrtz_triggers (", "the h1 says which row it is: the table, then its key");
             m.GetProperty("visibleMains").GetInt32().Should().Be(1, "exactly one visible main content");
             top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the values start on the first screen");
 

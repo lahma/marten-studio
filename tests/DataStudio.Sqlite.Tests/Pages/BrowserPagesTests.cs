@@ -152,6 +152,39 @@ public sealed class BrowserPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_tables_definition_caption_is_the_about_of_the_definition_tab_only()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        context.Navigate("studio/sqlite/database/object?schema=main&name=pairs&tab=definition");
+        IRenderedComponent<ObjectDetail> definition = context.Render<ObjectDetail>();
+        definition.WaitForAssertion(() => definition.Find(".ms-db-definition-tab").TextContent.Should().Contain("CREATE TABLE pairs"), TimeSpan.FromSeconds(10));
+
+        definition.Find(".ms-about").TextContent.Should().Contain("The statement this table was created with, as the database keeps it.");
+        definition.Find(".ms-db-definition-tab").TextContent.Should().NotContain("The statement this table was created with", "it is said once, in the About");
+
+        context.Navigate("studio/sqlite/database/object?schema=main&name=pairs&tab=rows");
+        IRenderedComponent<ObjectDetail> rows = context.Render<ObjectDetail>();
+        rows.WaitForAssertion(() => rows.FindAll(".ms-row-grid tbody tr, table tbody tr").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+
+        rows.FindAll(".ms-about, .ms-about-toggle").Should().BeEmpty("the Rows tab has no About: the caption is about the Definition tab");
+    }
+
+    [Fact]
+    public async Task The_note_that_a_row_is_named_by_its_rowid_stands_on_the_identity_line_and_in_no_about()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        context.Navigate("studio/sqlite/database/row?schema=main&name=loose&key.rowid=i:2");
+        IRenderedComponent<RowDetail> page = context.Render<RowDetail>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-page-identity .ms-row-locator-note").Should().ContainSingle(), TimeSpan.FromSeconds(10));
+        page.Find(".ms-page-identity .ms-row-locator-note").TextContent.Should().Contain("This table has no key, so this row is named by its rowid");
+        page.FindAll(".ms-about .ms-row-locator-note").Should().BeEmpty("the note changes how to read the key, so it is not folded away");
+        page.FindAll(".ms-about").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_blobs_cell_closes_its_quote_shows_its_length_and_offers_no_filter_built_from_its_text()
     {
         await using SqliteComponentContext context = await ContextAsync();

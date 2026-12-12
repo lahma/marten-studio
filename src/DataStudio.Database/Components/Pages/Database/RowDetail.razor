@@ -347,11 +347,11 @@
     {
         IReadOnlyList<KeyValuePair<string, string>> shown = row.Key is { Count: > 0 } read ? RowPresentation.KeyPairs(read, row.RowKey) : key;
 
-        @* The title is the row's identity: the table's name, then its key (the breadcrumb above names the way to the table and no longer repeats the key). The facts are one line under it. *@
+        @* The title is the row's identity, inside the h1 so a heading says which row it is: the table's name, then its key (the breadcrumb above names the way to the table and no longer repeats the key). The facts are one line under it. *@
         <PageHeader Title="@(row.Name ?? Name ?? string.Empty)">
-            <TitleContent>
+            <TitleDetail>
                 <span class="ms-row-detail-key ms-mono" title="@RowPresentation.KeyTitle(shown, Engine)">@RowPresentation.KeyTuple(shown, Engine)</span>
-            </TitleContent>
+            </TitleDetail>
             <Actions>
                 <span class="ms-doc-detail-nav">
                     <a class="ms-btn ms-btn-sm ms-btn-icon @(previousKey is null ? "ms-btn-disabled" : null)"

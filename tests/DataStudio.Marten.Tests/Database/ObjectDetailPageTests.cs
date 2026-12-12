@@ -284,11 +284,25 @@ public class ObjectDetailPageTests
     {
         using var context = DatabasePageData.Context();
 
-        var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "order_totals");
+        var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "order_totals", "definition");
 
         page.FindAll(".ms-about-toggle").Should().ContainSingle();
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("it is closed until asked for");
         page.Find(".ms-about").TextContent.Should().Contain("A view keeps no rows: every read of it runs this query.");
+        page.Find(".ms-about").Id.Should().Be("ms-about-database-object");
+    }
+
+    [Fact]
+    public void The_definition_captions_are_the_about_of_the_definition_tab_only()
+    {
+        using var context = DatabasePageData.Context();
+
+        foreach (string tab in new[] { "rows", "columns", "keys", "triggers" })
+        {
+            var page = DatabasePageData.RenderObject(context, FakeDatabaseObjects.Legacy, "order_totals", tab);
+
+            page.FindAll(".ms-about, .ms-about-toggle").Should().BeEmpty($"the {tab} tab says nothing about a definition");
+        }
     }
 
     [Fact]
