@@ -1,4 +1,5 @@
 using Bunit;
+using DataStudio.Marten.Tests.Json;
 
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Components.Pages.Query;
@@ -59,7 +60,7 @@ public class QueryRowsCollapsedTests
         var rows = page.FindAll(".ms-query-row-document [role=treeitem]");
         rows.Should().HaveCount(2, "each document is one collapsed row");
         rows[0].GetAttribute("aria-expanded").Should().Be("false");
-        rows[0].QuerySelector(".ms-json-preview")!.TextContent.Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
+        rows[0].QuerySelector(".ms-json-peek")!.PeekText().Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
         rows[0].QuerySelector(".ms-json-count")!.TextContent.Trim().Should().Be("3 properties");
 
         rows[0].QuerySelector(".ms-json-toggle")!.Click();
@@ -89,7 +90,7 @@ public class QueryRowsCollapsedTests
         var rows = panel.FindAll(".ms-query-row-document [role=treeitem]");
         rows.Should().HaveCount(2);
         rows[0].GetAttribute("aria-expanded").Should().Be("false");
-        rows[0].QuerySelector(".ms-json-preview")!.TextContent.Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
+        rows[0].QuerySelector(".ms-json-peek")!.PeekText().Should().Be("""{ Name: "Alice", Age: 31, Address: {…} }""");
 
         rows[0].QuerySelector(".ms-json-toggle")!.Click();
 

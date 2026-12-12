@@ -804,7 +804,7 @@ public class JsonViewTests
         }
 
         var tree = (IElement)view.Find("[role=tree]").Clone(true);
-        foreach (var preview in tree.QuerySelectorAll(".ms-json-preview").ToList())
+        foreach (var preview in tree.QuerySelectorAll(".ms-json-peek").ToList())
         {
             preview.Remove();
         }
