@@ -88,7 +88,7 @@ public class KafkaSearchIndexPageTests
         page.WaitForAssertion(() => page.Find(".ms-k-status-stop").TextContent.Should().Be("No match in the 2 records read from the 1 range the host's record index named. The rest of the window was not read."));
         Buttons(page).Select(static x => x.TextContent).Should().Contain(WholeWindow);
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets); other matches in the window were not looked for.");
-        page.Find(".ms-k-plan-notes").TextContent.Should().Contain("The host's record index narrowed this search to 1 range (2 of 30 offsets of the window).");
+        page.FindAll(".ms-k-plan-notes").Should().BeEmpty("the plan's notes are drawn until its run is on screen; then the run's own caveats, above, say what it did");
         Rows(page).Should().BeEmpty();
     }
 
@@ -157,14 +157,23 @@ public class KafkaSearchIndexPageTests
     public async Task An_index_that_throws_reads_the_whole_window_and_the_plan_says_so_before_it_runs()
     {
         FakeRecordIndex index = new() { Answer = static (_, _) => throw new InvalidOperationException("EXC") };
-        await using KafkaSearchRig rig = Rig(index);
+        await using KafkaSearchRig rig = new(engine: o =>
+        {
+            o.UseRecordIndex(_ => index, nameof(FakeRecordIndex));
+            o.Limits.ConfirmAboveRecords = 1;
+        });
         Seed(rig);
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
 
         await SearchForAsync(page, "key = 'needle'");
 
+        // The plan is said before it runs, in the input zone, while the visitor is asked to confirm.
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+        page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain("The host's record index did not answer; the whole window is read.");
+        page.FindAll(".ms-workbench-result .ms-k-plan-notes").Should().BeEmpty();
+
+        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 7"));
-        page.Find(".ms-k-plan-notes").TextContent.Should().Contain("The host's record index did not answer; the whole window is read.");
         Buttons(page).Select(static x => x.TextContent).Should().NotContain(WholeWindow);
         page.Markup.Should().NotContain("EXC");
     }

@@ -1,3 +1,4 @@
+using DataStudio.Kafka.Core.Index;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Services;
@@ -251,9 +252,9 @@ public class KafkaSearchTextTests
     [Theory]
     [InlineData(1, "orders")]
     [InlineData(3, "orders, payments, shipping")]
-    [InlineData(4, "orders, payments, shipping and 1 more")]
-    [InlineData(5, "orders, payments, shipping and 2 more")]
-    public void The_scope_summary_names_the_first_three_topics_and_counts_the_rest(int count, string expected)
+    [InlineData(4, "billing, orders, payments and 1 more")]
+    [InlineData(5, "audit, billing, orders and 2 more")]
+    public void The_scope_summary_names_the_first_three_topics_by_name_and_counts_the_rest(int count, string expected)
     {
         string[] topics = [.. AllTopics.Take(count)];
 
@@ -267,5 +268,68 @@ public class KafkaSearchTextTests
         KafkaSearchText.ScopeSummary(["orders"], KafkaSearchText.RelativeWindow("6 h"), true, false).Should().Be("orders · last 6 h · including uncommitted records");
         KafkaSearchText.ScopeSummary(["orders"], null, false, true).Should().Be("orders · committed records only · record index ignored");
         KafkaSearchText.ScopeSummary(["orders"], "w", true, true).Should().Be("orders · w · including uncommitted records · record index ignored");
+    }
+
+    private static KafkaScanResult Finished(KafkaScanStopReason reason, long matches, KafkaIndexNarrowing? index) =>
+        new(
+            Guid.Empty,
+            reason,
+            TimeSpan.FromSeconds(3),
+            [],
+            1_234,
+            5_000_000,
+            matches,
+            0,
+            0,
+            0,
+            0,
+            new Dictionary<KafkaUnknownReason, long>(),
+            [],
+            [],
+            [],
+            new KafkaScanCursor([]),
+            new DecodeCounters(),
+            new DecodeCounters())
+        {
+            Index = index,
+        };
+
+    /// <summary>
+    /// The facts line after a run says only what the stop sentence does not, so <see cref="KafkaSearchText.StopSays" /> must be exactly what <see cref="KafkaSearchText.Stop" />
+    /// says: for every stop reason, with and without matches, narrowed by the host's index or not, a count is in the sentence if and only if the switch says so.
+    /// </summary>
+    [Fact]
+    public void The_stop_switch_says_a_count_if_and_only_if_the_sentence_does()
+    {
+        KafkaScanLimits limits = new() { MaxMatches = 7 };
+        KafkaIndexNarrowing narrowed = KafkaIndexNarrowing.Narrowed([new KafkaIndexRange("orders", 1, 12, 15, 0, 20), new KafkaIndexRange("orders", 0, 4, 6, 0, 20)], 2, 0, 40);
+        int walked = 0;
+
+        foreach (KafkaScanStopReason reason in Enum.GetValues<KafkaScanStopReason>().Where(static x => x is not (KafkaScanStopReason.CallerGone or KafkaScanStopReason.Paused)))
+        {
+            foreach (long matches in new long[] { 0, 7 })
+            {
+                foreach (KafkaIndexNarrowing? index in new KafkaIndexNarrowing?[] { null, narrowed })
+                {
+                    // A match-limit run always has the limit's matches: its sentence says that number.
+                    if (reason == KafkaScanStopReason.MatchLimit && matches == 0)
+                    {
+                        continue;
+                    }
+
+                    KafkaScanResult result = Finished(reason, matches, index);
+                    string sentence = KafkaSearchText.Stop(result, limits);
+                    KafkaStopCounts said = KafkaSearchText.StopSays(result);
+                    string label = reason + (matches > 0 ? " with matches" : " without") + (index is null ? string.Empty : " narrowed");
+
+                    sentence.Contains(KafkaDisplay.Number(result.Records), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Records), "records: " + label);
+                    sentence.Contains(KafkaDisplay.Bytes(result.Bytes), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Bytes), "bytes: " + label);
+                    sentence.Contains(KafkaDisplay.Count(result.Matches, "match", "matches"), StringComparison.Ordinal).Should().Be(said.HasFlag(KafkaStopCounts.Matches), "matches: " + label);
+                    walked++;
+                }
+            }
+        }
+
+        walked.Should().BeGreaterThan(20, "every stop reason was walked");
     }
 }

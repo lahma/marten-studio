@@ -70,7 +70,10 @@ public partial class KafkaWorkbenchStylesheetTests
     [InlineData(".ms-k-disclosures")]
     [InlineData(".ms-k-live")]
     [InlineData(".ms-k-status")]
-    [InlineData(".ms-k-result-actions")]
+    [InlineData(".ms-k-workbench .ms-k-result-actions")]
+    [InlineData(".ms-k-workbench .ms-k-search-actions")]
+    [InlineData(".ms-k-scope-label")]
+    [InlineData(".ms-k-workbench-page > nav:first-child")]
     [InlineData(".ms-k-workbench .ms-k-caveats")]
     [InlineData(".ms-k-workbench .ms-k-plan-notes")]
     public void The_section_has_a_rule_for_each_class_the_workbench_draws(string selector)
@@ -78,13 +81,41 @@ public partial class KafkaWorkbenchStylesheetTests
         Selectors().Should().Contain(selector);
     }
 
-    [Fact]
-    public void The_strip_restyles_the_caveats_only_inside_the_workbench()
-    {
-        string[] bare = [.. Selectors().Where(static x => x.Contains(".ms-k-caveats", StringComparison.Ordinal) || x.Contains(".ms-k-plan-notes", StringComparison.Ordinal))];
+    /// <summary>The classes the earlier sections style for the pages not yet converted (Tail, Related): a rule here that names one stands under the workbench.</summary>
+    private static readonly string[] SharedClasses =
+    [
+        ".ms-k-search-actions",
+        ".ms-k-search-form",
+        ".ms-k-caveats",
+        ".ms-k-plan-notes",
+        ".ms-k-sort",
+        ".ms-k-compare-bar",
+        ".ms-k-allowance",
+        ".ms-k-estimate",
+        ".ms-k-progress",
+        ".ms-k-result-actions",
+    ];
 
-        bare.Should().NotBeEmpty();
-        bare.Should().OnlyContain(static x => x.StartsWith(".ms-k-workbench ", StringComparison.Ordinal), "the Tail and Related pages still stand on the earlier rules until their own packets");
+    [Fact]
+    public void A_rule_that_restyles_a_class_the_unconverted_pages_use_stands_under_the_workbench()
+    {
+        string[] shared = [.. Selectors().Where(static x => SharedClasses.Any(c => Regex.IsMatch(x, Regex.Escape(c) + @"(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(5))))];
+
+        shared.Should().NotBeEmpty();
+        shared.Should().OnlyContain(static x => x.StartsWith(".ms-k-workbench ", StringComparison.Ordinal), "the Tail and Related pages still stand on the earlier rules until their own packets");
+    }
+
+    [Fact]
+    public void The_caveats_strip_scrolls_past_about_six_lines_and_its_lines_flow()
+    {
+        string section = Section();
+        string strip = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats") && m.Groups[2].Value.Contains("max-height", StringComparison.Ordinal)).Groups[2].Value;
+
+        strip.Should().Contain("overflow-y: auto");
+
+        string list = Block().Matches(section).Single(static m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(".ms-k-workbench .ms-k-caveats ul")).Groups[2].Value;
+
+        list.Should().Contain("display: flex").And.Contain("flex-flow: row wrap");
     }
 
     [Fact]

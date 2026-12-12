@@ -4,6 +4,7 @@ using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
 using DataStudio.Kafka.Core.Scanning;
+using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Tests.Index;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Scanning;
@@ -60,7 +61,8 @@ public class KafkaSearchWorkbenchTests
 
         IElement input = Zone(page, "input");
         input.QuerySelector("details.ms-k-scope")!.HasAttribute("open").Should().BeTrue("the scope is rendered open, always");
-        input.QuerySelector("details.ms-k-scope > summary")!.TextContent.Should().Be("orders · " + KafkaSearchText.WindowLine(new DateTimeOffset(2026, 11, 8, 11, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 8, 13, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc) + " · committed records only", "the window is said as the page words it");
+        input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-label")!.TextContent.Should().Be("Scope");
+        input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-line")!.TextContent.Should().Be("orders · " + KafkaSearchText.WindowLine(new DateTimeOffset(2026, 11, 8, 11, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 8, 13, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc) + " · committed records only", "the window is said as the page words it");
         input.QuerySelectorAll("details.ms-k-scope fieldset").Should().HaveCount(2, "the topics and the window stay in the scope");
         input.QuerySelector("textarea.ms-k-predicate").Should().NotBeNull("the predicate is outside the scope: always visible");
         input.QuerySelector("details.ms-k-scope textarea").Should().BeNull();
@@ -75,6 +77,7 @@ public class KafkaSearchWorkbenchTests
         page.Markup.Split("data-ms-main").Length.Should().Be(2);
         page.FindAll(".ms-stat-card, .ms-stat-grid, .ms-k-result-banner, .ms-k-export-row").Should().BeEmpty();
         page.Find("h1").TextContent.Should().Be("Search");
+        page.Find("label[for=ms-k-predicate]").ClassList.Should().Contain("ms-sr-only", "the label names the box for assistive technology and takes no line of its own");
     }
 
     [Fact]
@@ -146,7 +149,12 @@ public class KafkaSearchWorkbenchTests
         page.WaitForAssertion(() => page.FindAll(".ms-k-status").Should().HaveCount(1));
         Zone(page, "status").TextContent.Should().Contain("Read every offset in the window: 3 records,");
         System.Text.RegularExpressions.Regex.Count(page.Markup, "Read every offset in the window", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Should().Be(1, "said once");
-        Zone(page, "status").QuerySelector(".ms-k-allowance, .ms-k-estimate, .ms-k-live").Should().BeNull("a finished run's bar says its outcome, not the plan's");
+        Zone(page, "status").QuerySelector(".ms-k-estimate").Should().BeNull("a finished run's bar says its outcome, not the plan's estimate");
+        Zone(page, "status").QuerySelectorAll(".ms-k-facts > span").Select(static x => x.FirstChild!.TextContent.Trim()).Should().Equal(
+            ["Elapsed", "MiB/s"], "the sentence already says the records, the bytes and the matches: the facts line adds the time and the rate only");
+        Zone(page, "status").QuerySelector(".ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left", "the allowance shows after a run too");
+        Zone(page, "status").QuerySelector(".ms-k-facts")!.TextContent.Should().NotContain("Undecidable");
+        Zone(page, "status").QuerySelector("[role=status] .ms-k-facts").Should().BeNull("the facts stand outside the announced sentence");
         Zone(page, "tools").QuerySelectorAll(".ms-k-sort button").Select(static x => x.TextContent).Should().Equal("Arrival", "Time", "Topic, partition, offset");
         Zone(page, "tools").QuerySelector(".ms-k-export-menu").Should().NotBeNull();
         page.FindAll(".ms-k-status .ms-k-export-menu, [role=status] .ms-k-export-menu, [aria-live] .ms-k-export-menu").Should().BeEmpty("the export stands outside any status or live region");
@@ -271,7 +279,7 @@ public class KafkaSearchWorkbenchTests
         await using KafkaSearchRig rig = new(engine: o => o.UseRecordIndex(_ => new FakeRecordIndex(), nameof(FakeRecordIndex)));
         Seed(rig);
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "&topic=orders");
-        string Summary() => page.Find("details.ms-k-scope > summary").TextContent;
+        string Summary() => page.Find("details.ms-k-scope > summary .ms-k-scope-line").TextContent;
 
         Summary().Should().Be("orders · last 1 h · committed records only");
 
@@ -284,5 +292,175 @@ public class KafkaSearchWorkbenchTests
 
         await page.FindAll("label.ms-k-topic-option input")[0].ChangeAsync(new ChangeEventArgs { Value = false });
         Summary().Should().StartWith("No topic selected · last 24 h");
+    }
+
+    [Fact]
+    public async Task A_match_limit_run_says_its_matches_in_the_sentence_and_the_records_and_bytes_in_the_facts()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Limits.MaxMatches = 2);
+        Seed(rig, 5);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key ^= 'k'" });
+
+        await SearchAsync(page);
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-facts").Should().HaveCount(1));
+        Zone(page, "status").QuerySelector(".ms-k-status-stop")!.TextContent.Should().StartWith("Stopped at 2 matches");
+        Zone(page, "status").QuerySelectorAll(".ms-k-facts > span").Select(static x => x.FirstChild!.TextContent.Trim()).Should().Equal(
+            ["Records read", "Bytes read", "Elapsed", "MiB/s"], "a sentence that says the matches leaves them out of the facts, and says neither the records nor the bytes");
+    }
+
+    [Fact]
+    public async Task The_plan_notes_stand_in_the_input_zone_while_a_plan_waits_and_never_beside_a_result_of_the_same_plan()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Limits.ConfirmAboveRecords = 1);
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+
+        // Before the run: every note of the plan is a line of one strip, in the input zone, under the disclosures.
+        IElement strip = Zone(page, "input").QuerySelector(".ms-k-plan-notes")!;
+        strip.TextContent.Should().Contain("Before you search").And.Contain("Compacted topic");
+        strip.PreviousElementSibling!.ClassList.Should().Contain("ms-k-disclosures");
+        strip.Closest("details").Should().BeNull("a note about the plan is visible, never folded away");
+        Zone(page, "result").QuerySelector(".ms-k-plan-notes").Should().BeNull();
+        Zone(page, "input").QuerySelector("details.ms-k-verdicts")!.TextContent.Should().NotContain("Compacted topic", "How this search runs keeps the verdicts only");
+
+        // After the run of that same plan: the result's caveats say what it did, and the strip is gone.
+        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
+        page.FindAll(".ms-k-plan-notes").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_new_plan_while_an_older_result_is_on_screen_shows_its_notes_in_the_input_zone_and_not_in_the_old_results()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Limits.ConfirmAboveRecords = 1);
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
+        page.FindAll(".ms-k-plan-notes").Should().BeEmpty();
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k2'" });
+        await SearchAsync(page);
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
+
+        Zone(page, "input").QuerySelector(".ms-k-plan-notes")!.TextContent.Should().Contain("Compacted topic");
+        Zone(page, "result").QuerySelector(".ms-k-plan-notes").Should().BeNull("the notes of a plan never stand inside the result of the run before it");
+        Zone(page, "result").QuerySelector(".ms-k-caveats").Should().NotBeNull("the older result keeps its own caveats");
+    }
+
+    [Fact]
+    public async Task A_refused_plan_shows_its_notes_in_the_input_zone_and_its_refusal_in_the_result_zone()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Limits.MaxConcurrentScansPerOwner = 1);
+        Compacted(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        KafkaScanLimiter limiter = rig.Engine.Provider.GetRequiredService<KafkaScanLimiter>();
+        KafkaScanOwner owner = await rig.Studio.Context.Services.GetRequiredService<KafkaOwnerKey>().OwnerAsync();
+        limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull();
+
+        using (lease)
+        {
+            await SearchAsync(page);
+
+            page.WaitForAssertion(() => Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert"));
+        }
+
+        Zone(page, "input").QuerySelector(".ms-k-plan-notes")!.TextContent.Should().Contain("Compacted topic");
+        Zone(page, "result").QuerySelector(".ms-k-plan-notes").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task While_a_search_runs_and_already_has_a_match_the_progress_is_last_and_closed()
+    {
+        ScriptedReader reader = new();
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Seed(rig);
+        reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0)));
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll("table.ms-k-matches tbody tr.ms-table-row").Should().HaveCount(1));
+            IElement result = Zone(page, "result");
+            result.Children[0].ClassList.Should().Contain("ms-table-scroll", "the matches lead once there is one");
+            IElement last = result.Children[^1];
+            last.ClassList.Should().Contain("ms-k-progress");
+            last.HasAttribute("open").Should().BeFalse("the progress is closed once a match is there to look at");
+            page.FindAll(".ms-k-live").Should().HaveCount(1, "the six numbers are still the bar's");
+        }
+        finally
+        {
+            reader.Unblock();
+            await page.Find(".ms-k-search-actions button").ClickAsync(new MouseEventArgs());
+            await click.Bounded();
+        }
+    }
+
+    [Fact]
+    public async Task The_summary_follows_the_window_a_topic_and_the_isolation_in_the_same_render_even_after_the_predicate_was_typed()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "&topic=orders");
+        string Summary() => page.Find("details.ms-k-scope > summary .ms-k-scope-line").TextContent;
+
+        // The predicate's keystroke skips its own render; it must never swallow the next one.
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+        Summary().Should().Be("orders · last 1 h · committed records only");
+
+        await page.FindAll(".ms-k-presets button").Single(static x => x.TextContent == "6 h").ClickAsync(new MouseEventArgs());
+        Summary().Should().Be("orders · last 6 h · committed records only", "a preset changes the line at once");
+        page.FindAll(".ms-k-presets button").Single(static x => x.TextContent == "6 h").GetAttribute("aria-pressed").Should().Be("true");
+
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        Summary().Should().Be("orders, payments · last 6 h · committed records only", "a ticked topic changes it at once, sorted by name");
+
+        await page.Find("label.ms-k-isolation input").ChangeAsync(new ChangeEventArgs { Value = true });
+        Summary().Should().Be("orders, payments · last 6 h · including uncommitted records");
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k2'" });
+        await page.FindAll(".ms-k-presets button").Single(static x => x.TextContent == "24 h").ClickAsync(new MouseEventArgs());
+        Summary().Should().Contain("last 24 h", "a typed keystroke followed by a click still renders the click");
+    }
+
+    [Fact]
+    public async Task A_window_problem_is_drawn_under_the_scope_fold_and_outside_it()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, "&topic=orders");
+
+        await page.FindAll("input[name=ms-k-window-mode]")[1].ChangeAsync(new ChangeEventArgs());
+        await page.FindAll(".ms-k-absolute input")[0].ChangeAsync(new ChangeEventArgs { Value = "2026-11-08T13:00" });
+        await page.FindAll(".ms-k-absolute input")[1].ChangeAsync(new ChangeEventArgs { Value = "2026-11-08T11:00" });
+
+        IElement alert = page.Find(".ms-workbench-input [role=alert].ms-k-note-warning");
+        alert.Closest("details").Should().BeNull("a scope field's alert is read while the scope is folded");
+        alert.PreviousElementSibling!.ClassList.Should().Contain("ms-k-scope", "directly under the fold");
+    }
+
+    private static void Compacted(KafkaSearchRig rig)
+    {
+        rig.Cluster.CreateTopic("orders", 1, new Dictionary<string, string> { ["cleanup.policy"] = "compact" });
+
+        for (int i = 0; i < 3; i++)
+        {
+            rig.Produce("orders", 0, i, "k" + i, "v" + i, ("correlation-id", "c-" + i));
+        }
     }
 }
