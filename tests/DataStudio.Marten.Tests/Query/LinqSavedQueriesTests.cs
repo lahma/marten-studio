@@ -176,7 +176,7 @@ public class LinqSavedQueriesTests
 
         page.Find("#ms-query-linq-where").Change("Total > 100");
         page.Find("#ms-query-linq-orderby").Change("Total desc");
-        page.FindAll("button").Single(static x => x.TextContent.Trim().StartsWith("Save", StringComparison.Ordinal)).Click();
+        page.FindAll("button").Single(static x => x.TextContent.Trim().StartsWith("Save", StringComparison.Ordinal) && !x.ClassList.Contains("ms-query-saved-toggle")).Click();
 
         page.WaitForAssertion(() => page.FindAll("#ms-query-save-name").Should().ContainSingle());
         page.Find("#ms-query-save-name").Change("Big orders");

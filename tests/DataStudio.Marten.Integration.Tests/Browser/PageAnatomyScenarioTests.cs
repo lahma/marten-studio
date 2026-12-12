@@ -139,6 +139,78 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
+    public async Task The_where_clause_result_touches_its_editor_and_is_the_one_main_content()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-where", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=marten&type=customer"));
+            await studio.Page.Locator("#ms-query-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.Page.Locator(".ms-query-run").First.ClickAsync();
+            await studio.Page.WaitForFunctionAsync("() => document.querySelectorAll('table.ms-query-marten-rows tbody tr').length >= 12", null, Wait);
+
+            MeasureResult m = await MeasureAsync(studio.Page, Measure, new { editor = "#ms-query-where", region = ".ms-workbench-result .ms-table-scroll", rows = "table.ms-query-marten-rows tbody tr" });
+            Record($"where: gap between editor and grid {m.Gap:0.#} px, rows wholly in the window {m.RowsInside} of {m.RowCount}, editor bottom {m.EditorBottom:0.#}, grid top {m.RegionTop:0.#}");
+
+            m.Gap.Should().BeLessThanOrEqualTo(48);
+            m.RowsInside.Should().BeGreaterThanOrEqualTo(12);
+            m.VisibleMains.Should().Be(1);
+
+            studio.AssertClean("running a where clause on customer");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_saved_panel_is_closed_opens_from_its_button_and_is_remembered_across_pages_and_a_reload()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-saved", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=sql"));
+            await page.Locator("#ms-query-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.EvaluateAsync("() => window.localStorage.removeItem('ms_open')");
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+
+            ILocator side = page.Locator("#ms-query-side");
+            ILocator toggle = page.Locator(".ms-query-saved-toggle");
+            (await side.IsVisibleAsync()).Should().BeFalse("the panel is closed until the visitor asks");
+            (await toggle.GetAttributeAsync("aria-expanded")).Should().Be("false");
+
+            await toggle.ClickAsync();
+            await side.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await toggle.GetAttributeAsync("aria-expanded")).Should().Be("true");
+
+            // Another page and back, client-side: the panel is drawn again, and it is still open.
+            await page.Locator("a.ms-nav-link:has-text('Tables')").First.ClickAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-query-side') === null", null, Wait);
+            await page.GoBackAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-query-side') !== null && document.querySelector('#ms-query-side').checkVisibility()", null, Wait);
+
+            // A reload: the server draws it closed, and the script opens it before it is seen.
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.WaitForFunctionAsync("() => document.querySelector('#ms-query-side') !== null && document.querySelector('#ms-query-side').checkVisibility()", null, Wait);
+            (await page.Locator(".ms-query-saved-toggle").GetAttributeAsync("aria-expanded")).Should().Be("true");
+
+            // The script's own entry points: hide closes and says so, and a key that is on no button says false.
+            (await page.EvaluateAsync<bool>("() => martenStudio.remember.hide('query-saved')")).Should().BeTrue();
+            (await page.Locator("#ms-query-side").IsVisibleAsync()).Should().BeFalse();
+            (await page.EvaluateAsync<bool>("() => martenStudio.remember.show('no-such-key')")).Should().BeFalse();
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+            (await page.Locator("#ms-query-side").IsVisibleAsync()).Should().BeFalse("what the script closed stays closed");
+
+            // Save… brings the panel up with its name field, whatever was remembered.
+            await page.Locator("#ms-query-sql").FillAsync("select 1");
+            await page.Locator("#ms-query-sql").BlurAsync();
+            await page.Locator(".ms-query-save").ClickAsync();
+            await page.Locator("#ms-query-save-name").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+
+            studio.AssertClean("opening and remembering the saved panel");
+        });
+    }
+
+    [BrowserFact]
     public async Task The_results_distance_from_the_top_is_the_measured_one_at_rest_and_after_switching_modes_and_does_not_flicker()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-workbench-top", fixture.Root, "admin", async studio =>

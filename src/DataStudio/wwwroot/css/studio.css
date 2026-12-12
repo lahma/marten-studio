@@ -18233,6 +18233,26 @@ dialog.ms-modal::backdrop {
     display: none;
 }
 
+/* The mode tabs sit in the header's title row now: no rule under them, and a pill rather than a tab hanging from a line. */
+.ms-page-head-title .ms-query-modes {
+    border-bottom: 0;
+    margin-bottom: 0;
+    flex-wrap: wrap;
+}
+
+.ms-page-head-title .ms-query-mode {
+    border: 1px solid transparent;
+    border-radius: var(--ms-radius-md);
+    margin-bottom: 0;
+    padding: var(--ms-space-xs) var(--ms-space-md);
+}
+
+.ms-page-head-title .ms-query-mode-active,
+.ms-page-head-title .ms-query-mode-active:hover {
+    border-color: var(--ms-color-border-strong);
+    background-color: var(--ms-color-surface-alt);
+}
+
 .ms-query-saved-toggle[aria-expanded="true"] {
     background-color: var(--ms-color-surface-hover);
 }
@@ -18310,6 +18330,11 @@ dialog.ms-modal::backdrop {
 /* The error is the first thing in the result zone, so the zone is the query container the narrow-screen refusal rule (UX-8) looks for. */
 .ms-query-workbench > .ms-workbench-result {
     container: ms-query-status / inline-size;
+}
+
+/* A result is read by scanning it: the where clause's rows are one line each until opened, and their cells are as close as a table's can be. */
+.ms-query-marten-rows .ms-table-cell {
+    padding-block: var(--ms-space-xs);
 }
 
 .ms-workbench-result > .ms-query-error,

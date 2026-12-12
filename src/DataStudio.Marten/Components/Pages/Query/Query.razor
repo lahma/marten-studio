@@ -59,36 +59,42 @@
 <PageTitle>Query</PageTitle>
 
 <div class="ms-page ms-query-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Query</h1>
-    </div>
-
-    <div class="ms-query-modes" role="tablist" aria-label="Query mode">
-        <button type="button"
-                role="tab"
-                id="ms-query-mode-marten"
-                class="ms-query-mode @(mode == QueryMode.Marten ? "ms-query-mode-active" : "")"
-                aria-selected="@(mode == QueryMode.Marten ? "true" : "false")"
-                @onclick="() => SwitchModeAsync(QueryMode.Marten)">
-            Marten where clause
-        </button>
-        <button type="button"
-                role="tab"
-                id="ms-query-mode-sql"
-                class="ms-query-mode @(mode == QueryMode.Sql ? "ms-query-mode-active" : "")"
-                aria-selected="@(mode == QueryMode.Sql ? "true" : "false")"
-                @onclick="() => SwitchModeAsync(QueryMode.Sql)">
-            SQL console
-        </button>
-        <button type="button"
-                role="tab"
-                id="ms-query-mode-linq"
-                class="ms-query-mode @(mode == QueryMode.Linq ? "ms-query-mode-active" : "")"
-                aria-selected="@(mode == QueryMode.Linq ? "true" : "false")"
-                @onclick="() => SwitchModeAsync(QueryMode.Linq)">
-            LINQ
-        </button>
-    </div>
+    <PageHeader Title="Query">
+        <TitleContent>
+            <div class="ms-query-modes" role="tablist" aria-label="Query mode">
+                <button type="button"
+                        role="tab"
+                        id="ms-query-mode-marten"
+                        class="ms-query-mode @(mode == QueryMode.Marten ? "ms-query-mode-active" : "")"
+                        aria-selected="@(mode == QueryMode.Marten ? "true" : "false")"
+                        @onclick="() => SwitchModeAsync(QueryMode.Marten)">
+                    Marten where clause
+                </button>
+                <button type="button"
+                        role="tab"
+                        id="ms-query-mode-sql"
+                        class="ms-query-mode @(mode == QueryMode.Sql ? "ms-query-mode-active" : "")"
+                        aria-selected="@(mode == QueryMode.Sql ? "true" : "false")"
+                        @onclick="() => SwitchModeAsync(QueryMode.Sql)">
+                    SQL console
+                </button>
+                <button type="button"
+                        role="tab"
+                        id="ms-query-mode-linq"
+                        class="ms-query-mode @(mode == QueryMode.Linq ? "ms-query-mode-active" : "")"
+                        aria-selected="@(mode == QueryMode.Linq ? "true" : "false")"
+                        @onclick="() => SwitchModeAsync(QueryMode.Linq)">
+                    LINQ
+                </button>
+            </div>
+        </TitleContent>
+        <Actions>
+            @if (ShowSavedPanel)
+            {
+                <SavedQueriesToggle />
+            }
+        </Actions>
+    </PageHeader>
 
     @if (pageError is { Length: > 0 })
     {
@@ -104,154 +110,236 @@
             else if (mode == QueryMode.Marten)
             {
                 <div class="ms-query-mode-panel ms-query-panel-marten">
-                    <div class="ms-query-toolbar">
-                        <label class="ms-form-label" for="ms-query-type">Document type</label>
-                        <select id="ms-query-type" class="ms-select ms-query-type" value="@alias" @onchange="OnTypeChangedAsync">
-                            @foreach (QueryDocumentTypeInfo type in documentTypes)
-                            {
-                                <option value="@type.Alias" title="@type.FullTypeName" @key="type.Alias">
-                                    @type.Alias - @type.TypeName
-                                </option>
-                            }
-                        </select>
+                    @* The workbench (D55): the filter row and the editor, one bar, then the result, which fills the rest of the window. *@
+                    <Workbench Class="ms-query-workbench">
+                        <Editor>
+                            <div class="ms-query-toolbar">
+                                <label class="ms-form-label" for="ms-query-type">Document type</label>
+                                <select id="ms-query-type" class="ms-select ms-query-type" value="@alias" @onchange="OnTypeChangedAsync">
+                                    @foreach (QueryDocumentTypeInfo type in documentTypes)
+                                    {
+                                        <option value="@type.Alias" title="@type.FullTypeName" @key="type.Alias">
+                                            @type.Alias - @type.TypeName
+                                        </option>
+                                    }
+                                </select>
 
-                        <label class="ms-form-label" for="ms-query-page-size">Rows</label>
-                        <select id="ms-query-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
-                            @foreach (int size in PageSizes)
-                            {
-                                <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
-                            }
-                        </select>
+                                <label class="ms-form-label" for="ms-query-page-size">Rows</label>
+                                <select id="ms-query-page-size" class="ms-select ms-query-page-size" value="@pageSize" @onchange="OnPageSizeChangedAsync">
+                                    @foreach (int size in PageSizes)
+                                    {
+                                        <option value="@size" @key="size">@size.ToString(CultureInfo.InvariantCulture)</option>
+                                    }
+                                </select>
 
-                        @if (SelectedType is { SoftDeleted: true })
-                        {
-                            <label class="ms-form-label" for="ms-query-deleted">Deleted</label>
-                            <select id="ms-query-deleted" class="ms-select ms-query-deleted" value="@deletedFilter" @onchange="OnDeletedChangedAsync">
-                                <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
-                                <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
-                                <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
-                            </select>
-                        }
-                    </div>
-
-                    <QueryEditor EditorId="ms-query-where"
-                                 Label="Marten where clause"
-                                 Placeholder="where data ->> 'Name' = 'Alice'"
-                                 Rows="6"
-                                 Value="@whereText"
-                                 ValueChanged="OnWhereChangedAsync"
-                                 Running="running"
-                                 ElapsedMilliseconds="elapsedMilliseconds"
-                                 Disabled="@(documentTypes.Count == 0)"
-                                 ErrorMessage="@martenError"
-                                 ErrorPosition="martenErrorPosition"
-                                 Status="@status"
-                                 OnRun="RunMartenAsync"
-                                 OnCancel="CancelAsync"
-                                 OnSave="BeginSaveAsync" />
-
-                    <p class="ms-muted ms-query-note">
-                        Your predicate is parenthesised, with the studio's own terms on both sides of it -
-                        the tenant when this collection is tenanted, and <code>mt_deleted = false</code>
-                        when it is soft-deleted - so a clause can narrow what you see but never widen it.
-                        Your brackets have to balance, because a <code>)</code> with nothing to close would
-                        close the studio's. A trailing <code>order by …</code>, <code>limit n</code> or
-                        <code>offset n</code> is lifted out of the predicate and placed on the statement;
-                        a <code>limit</code> of your own is clamped down to the Rows selector, never up.
-                        Everything else is SQL against this one table, run inside a read-only transaction,
-                        values written into the clause rather than bound.
-                    </p>
-
-                    @if (documentTypes.Count == 0)
-                    {
-                        <div class="ms-empty ms-query-empty">
-                            <p class="ms-empty-title">No document type to query</p>
-                            <p class="ms-empty-description">
-                                This store registered no document type you are allowed to see. Marten learns
-                                them from the host's <code>StoreOptions</code>;
-                                <code>MartenOptions.IsDocumentTypeVisible</code> can also be hiding them.
-                            </p>
-                        </div>
-                    }
-                    else if (martenResult is { } result)
-                    {
-                        <QueryStats RowCount="result.Rows.Count"
-                                    DurationMilliseconds="result.Duration.TotalMilliseconds"
-                                    Truncated="result.Truncated"
-                                    Chips="@ScopeChips(result)"
-                                    Sql="@result.GeneratedSql"
-                                    SqlNote="@MartenSqlNote(result)"
-                                    Plan="@result.Plan?.PlanJson"
-                                    PlanUnavailable="@PlanNote(result.Plan)"
-                                    Messages="@MartenMessages(result)"
-                                    WhatIf="@martenWhatIf" />
-
-                        @if (result.Succeeded)
-                        {
-                            <div class="ms-query-toolbar ms-query-export">
-                                <button type="button" class="ms-btn ms-btn-sm" @onclick="ExportMartenJsonAsync">Export JSON</button>
-                                <button type="button" class="ms-btn ms-btn-sm" @onclick="ExportMartenCsvAsync">Export CSV</button>
+                                @if (SelectedType is { SoftDeleted: true })
+                                {
+                                    <label class="ms-form-label" for="ms-query-deleted">Deleted</label>
+                                    <select id="ms-query-deleted" class="ms-select ms-query-deleted" value="@deletedFilter" @onchange="OnDeletedChangedAsync">
+                                        <option value="@nameof(DeletedFilter.Exclude)">Live only</option>
+                                        <option value="@nameof(DeletedFilter.Include)">Live and deleted</option>
+                                        <option value="@nameof(DeletedFilter.Only)">Deleted only</option>
+                                    </select>
+                                }
                             </div>
 
-                            @if (result.Rows.Count == 0)
+                            <QueryEditor @ref="whereEditor"
+                                         Toolbar="false"
+                                         DescribedBy="@whereStatusId"
+                                         EditorId="ms-query-where"
+                                         Label="Marten where clause"
+                                         Placeholder="where data ->> 'Name' = 'Alice'"
+                                         Rows="6"
+                                         Value="@whereText"
+                                         ValueChanged="OnWhereChangedAsync"
+                                         Running="running"
+                                         ElapsedMilliseconds="elapsedMilliseconds"
+                                         Disabled="@(documentTypes.Count == 0)"
+                                         ErrorMessage="@martenError"
+                                         ErrorPosition="martenErrorPosition"
+                                         OnRun="RunMartenAsync"
+                                         OnCancel="CancelAsync"
+                                         OnSave="BeginSaveAsync" />
+                        </Editor>
+                        <Actions>
+                            @if (running)
+                            {
+                                <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
+                                        disabled="@(documentTypes.Count == 0)"
+                                        title="Run (Ctrl+Enter)"
+                                        @onclick="RunClickAsync">
+                                    Run
+                                </button>
+                                <button type="button"
+                                        class="ms-btn ms-btn-sm ms-query-save"
+                                        disabled="@(documentTypes.Count == 0)"
+                                        title="Save (Ctrl+S)"
+                                        @onclick="SaveClickAsync">
+                                    Save…
+                                </button>
+                            }
+                        </Actions>
+                        <Status>
+                            <span id="@whereStatusId" class="@(running ? "ms-query-running" : "ms-query-status-text")" role="status" aria-live="polite">
+                                @if (running)
+                                {
+                                    <text>Running… @elapsedMilliseconds.ToString(CultureInfo.InvariantCulture) ms</text>
+                                }
+                                else if (string.IsNullOrWhiteSpace(martenError) && !string.IsNullOrWhiteSpace(status))
+                                {
+                                    <text>@status</text>
+                                }
+                            </span>
+                            @if (documentTypes.Count > 0 && martenResult is { } statusResult)
+                            {
+                                @if (statusResult.Truncated)
+                                {
+                                    <span class="ms-chip ms-chip-warning ms-query-truncated">capped</span>
+                                }
+
+                                @foreach ((string Text, bool Warning) chip in ScopeChips(statusResult))
+                                {
+                                    (string Text, bool Warning) current = chip;
+                                    <span class="ms-chip @(current.Warning ? "ms-chip-warning" : "") ms-query-scope-chip" @key="current.Text">
+                                        @current.Text
+                                    </span>
+                                }
+                            }
+
+                            <InfoHint Label="How the clause is applied">
+                                Your predicate is parenthesised, with the studio's own terms on both sides of it -
+                                the tenant when this collection is tenanted, and <code>mt_deleted = false</code>
+                                when it is soft-deleted - so a clause can narrow what you see but never widen it.
+                                Your brackets have to balance, because a <code>)</code> with nothing to close would
+                                close the studio's. A trailing <code>order by …</code>, <code>limit n</code> or
+                                <code>offset n</code> is lifted out of the predicate and placed on the statement;
+                                a <code>limit</code> of your own is clamped down to the Rows selector, never up.
+                                Everything else is SQL against this one table, run inside a read-only transaction,
+                                values written into the clause rather than bound.
+                            </InfoHint>
+                        </Status>
+                        <Tools>
+                            @if (documentTypes.Count > 0 && martenResult is { } toolsResult)
+                            {
+                                <QueryResultTabs Tabs="WhereTabs" Selected="@whereTab" OnSelect="SelectWhereTab" MessageCount="MartenMessages(toolsResult).Count" />
+
+                                @if (toolsResult.Succeeded)
+                                {
+                                    <MenuButton Items="ExportItems()"
+                                                Text="Export"
+                                                Label="Export"
+                                                WrapperClass="ms-menu-button ms-query-export-menu" />
+                                }
+                            }
+                        </Tools>
+                        <Result>
+                            @* The error is this run's result: it comes first. *@
+                            <QueryErrorAlert Message="@martenError" Text="@whereText" Position="martenErrorPosition" />
+
+                            @if (documentTypes.Count == 0)
                             {
                                 <div class="ms-empty ms-query-empty">
-                                    <p class="ms-empty-title">No document matched</p>
+                                    <p class="ms-empty-title">No document type to query</p>
                                     <p class="ms-empty-description">
-                                        The clause ran; nothing in this collection satisfies it.
+                                        This store registered no document type you are allowed to see. Marten learns
+                                        them from the host's <code>StoreOptions</code>;
+                                        <code>MartenOptions.IsDocumentTypeVisible</code> can also be hiding them.
                                     </p>
+                                </div>
+                            }
+                            else if (martenResult is { } result)
+                            {
+                                <div class="ms-query-tab-panel ms-query-result-panel @(whereTab == QueryResultTabs.ResultsTab ? "" : "ms-workbench-scroll")"
+                                     role="tabpanel"
+                                     aria-labelledby="@QueryResultTabs.IdOf(whereTab)">
+                                    @if (whereTab == QueryResultTabs.SqlTab)
+                                    {
+                                        <pre class="ms-code ms-query-sql"><code>@result.GeneratedSql</code></pre>
+
+                                        @if (MartenSqlNote(result) is { Length: > 0 } sqlNote)
+                                        {
+                                            <p class="ms-muted ms-query-sql-note">@sqlNote</p>
+                                        }
+                                    }
+                                    else if (whereTab == QueryResultTabs.PlanTab)
+                                    {
+                                        <QueryPlanPanel Plan="@result.Plan?.PlanJson"
+                                                        PlanUnavailable="@PlanNote(result.Plan)"
+                                                        WhatIf="@martenWhatIf" />
+                                    }
+                                    else if (whereTab == QueryResultTabs.MessagesTab)
+                                    {
+                                        <QueryMessagesList Messages="@MartenMessages(result)" />
+                                    }
+                                    else if (result.Succeeded)
+                                    {
+                                        @if (result.Rows.Count == 0)
+                                        {
+                                            <div class="ms-empty ms-query-empty">
+                                                <p class="ms-empty-title">No document matched</p>
+                                                <p class="ms-empty-description">
+                                                    The clause ran; nothing in this collection satisfies it.
+                                                </p>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <TableScroll Label="Query results table" Class="ms-workbench-scroll">
+                                                <table class="ms-table ms-query-marten-rows">
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">id</th>
+                                                            <th scope="col">document</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (MartenQueryRow row in result.Rows)
+                                                        {
+                                                            MartenQueryRow current = row;
+                                                            <tr class="ms-table-row" @key="current.Id">
+                                                                <td class="ms-table-cell ms-table-cell-mono ms-query-row-id">
+                                                                    <a class="ms-details-link" href="@DocumentLink(result.Alias, current.Id)">@current.Id</a>
+                                                                    @if (current.TenantId is { Length: > 0 } rowTenant)
+                                                                    {
+                                                                        <span class="ms-chip ms-query-row-tenant">@rowTenant</span>
+                                                                    }
+                                                                    @if (current.IsDeleted == true)
+                                                                    {
+                                                                        <span class="ms-chip ms-chip-warning ms-query-row-deleted">deleted</span>
+                                                                    }
+                                                                </td>
+                                                                <td class="ms-table-cell ms-query-row-document">
+                                                                    <JsonView Json="@current.Json"
+                                                                              Label="Document"
+                                                                              AutoExpandDepth="0"
+                                                                              ShowSearch="false"
+                                                                              ShowToolbar="false"
+                                                                              DownloadFileName="document.json"
+                                                                              ShowPostgresCopyItems="@(Settings.JsonCopyDialect == JsonCopyDialect.ArrowOperators)"
+                                                                              LinqPathLabel="@MartenStoreText.Instance.LinqPathLabel" />
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </TableScroll>
+                                        }
+                                    }
                                 </div>
                             }
                             else
                             {
-                                <TableScroll Label="Query results table">
-                                    <table class="ms-table ms-query-marten-rows">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">id</th>
-                                                <th scope="col">document</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach (MartenQueryRow row in result.Rows)
-                                            {
-                                                MartenQueryRow current = row;
-                                                <tr class="ms-table-row" @key="current.Id">
-                                                    <td class="ms-table-cell ms-table-cell-mono ms-query-row-id">
-                                                        <a class="ms-details-link" href="@DocumentLink(result.Alias, current.Id)">@current.Id</a>
-                                                        @if (current.TenantId is { Length: > 0 } rowTenant)
-                                                        {
-                                                            <span class="ms-chip ms-query-row-tenant">@rowTenant</span>
-                                                        }
-                                                        @if (current.IsDeleted == true)
-                                                        {
-                                                            <span class="ms-chip ms-chip-warning ms-query-row-deleted">deleted</span>
-                                                        }
-                                                    </td>
-                                                    <td class="ms-table-cell ms-query-row-document">
-                                                        <JsonView Json="@current.Json"
-                                                                  Label="Document"
-                                                                  AutoExpandDepth="1"
-                                                                  ShowSearch="false"
-                                                                  ShowToolbar="false"
-                                                                  DownloadFileName="document.json"
-                                                                  ShowPostgresCopyItems="@(Settings.JsonCopyDialect == JsonCopyDialect.ArrowOperators)"
-                                                                  LinqPathLabel="@MartenStoreText.Instance.LinqPathLabel" />
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </TableScroll>
+                                <ExamplesPanel Title="Try one of these"
+                                               Examples="@ExampleTuples(examples.Where)"
+                                               OnPick="OnExamplePickedAsync" />
                             }
-                        }
-                    }
-                    else
-                    {
-                        <ExamplesPanel Title="Try one of these"
-                                       Examples="@ExampleTuples(examples.Where)"
-                                       OnPick="OnExamplePickedAsync" />
-                    }
+                        </Result>
+                    </Workbench>
                 </div>
             }
             else if (mode == QueryMode.Linq)
@@ -281,10 +369,12 @@
         </div>
 
         @* All three modes (LINQ's since 1.2), each with lists of its own: the drawer keys them by mode. *@
-        @if (mode != QueryMode.Sql || Capabilities.IsEnabled(StudioCapability.RunSql))
+        @if (ShowSavedPanel)
         {
-            @* Issue #88: the SQL mode's lists are the console's, so they are left out while it cannot run; the other modes keep theirs. *@
-            <aside class="ms-query-side" aria-label="Saved and recent queries">
+            @* Issue #88: the SQL mode's lists are the console's, so they are left out while it cannot run; the other modes keep theirs.
+               Closed until the visitor opens it with the header's Saved button, or Save… asks for a name; the browser script owns
+               `hidden` (studio.js), and Blazor never changes it. *@
+            <aside id="@SavedQueriesPanel.Id" class="ms-query-side" aria-label="Saved and recent queries" hidden>
                 <SavedQueryDrawer @ref="drawer"
                                   StoreKey="@State.ActiveScope?.StoreKey"
                                   Mode="@mode.ToString()"
@@ -302,7 +392,13 @@
 
     private readonly CancellationTokenSource pageCts = new();
 
+    private readonly string whereStatusId = "ms-query-status-" + Guid.NewGuid().ToString("N")[..8];
+
+    private static readonly string[] WhereTabs = [QueryResultTabs.ResultsTab, QueryResultTabs.SqlTab, QueryResultTabs.PlanTab, QueryResultTabs.MessagesTab];
+
     private SavedQueryDrawer? drawer;
+    private QueryEditor? whereEditor;
+    private string whereTab = QueryResultTabs.ResultsTab;
     private LinqQueryPanel? linqPanel;
     private CancellationTokenSource? runCts;
     private CancellationTokenSource? tickCts;
@@ -359,6 +455,12 @@
     private string? appliedArchived;
     private string linqWhere = string.Empty;
     private string linqOrderBy = string.Empty;
+
+    /// <summary>
+    /// Whether the saved-and-recent panel is drawn (closed until the header's Saved button opens it): in every mode, but the SQL
+    /// mode's lists are the console's, so they are left out while it cannot run (issue #88).
+    /// </summary>
+    private bool ShowSavedPanel => mode != QueryMode.Sql || Capabilities.IsEnabled(StudioCapability.RunSql);
 
     /// <summary>The mode from the deep link: <c>marten</c>, <c>sql</c> or <c>linq</c>.</summary>
     [Parameter]
@@ -535,6 +637,7 @@
     private async Task OnScopeChangedAsync()
     {
         martenResult = null;
+        whereTab = QueryResultTabs.ResultsTab;
         sqlSession.ForgetResult();
 
         await LoadAsync();
@@ -621,6 +724,7 @@
     {
         alias = args.Value?.ToString();
         martenResult = null;
+        whereTab = QueryResultTabs.ResultsTab;
 
         // A different collection is a different question about deleted rows, and the control that answers
         // it may not even be on screen for the new type. Carrying "deleted only" across would run a query
@@ -639,6 +743,7 @@
             : DeletedFilter.Exclude;
 
         martenResult = null;
+        whereTab = QueryResultTabs.ResultsTab;
 
         await InvokeAsync(StateHasChanged);
     }
@@ -717,6 +822,7 @@
     {
         if (drawer is not null)
         {
+            await SavedQueriesPanel.ShowAsync(JsRuntime);
             (string? target, string? archivedToken) = LinqEntryKey(saving);
             await drawer.BeginSaveAsync(saving.Where, target, saving.OrderBy, archivedToken);
         }
@@ -758,6 +864,8 @@
     {
         if (drawer is not null)
         {
+            // The name field is in the closed panel: bring it up first.
+            await SavedQueriesPanel.ShowAsync(JsRuntime);
             await drawer.BeginSaveAsync(text, mode == QueryMode.Marten ? alias : null);
         }
     }
@@ -804,6 +912,7 @@
 
             martenResult = result;
             martenWhatIf = MartenWhatIf(request);
+            whereTab = QueryResultTabs.ResultsTab;
 
             if (result.Rejection is { } rejection)
             {
@@ -926,6 +1035,23 @@
             // The circuit went away while the timer was waiting.
         }
     }
+
+    private Task SelectWhereTab(string tab)
+    {
+        whereTab = tab;
+        return Task.CompletedTask;
+    }
+
+    // The bar's buttons act on the editor's live text exactly as its own did: each takes the box's value first.
+    private Task RunClickAsync() => whereEditor is null ? Task.CompletedTask : whereEditor.RunClickAsync();
+
+    private Task SaveClickAsync() => whereEditor is null ? Task.CompletedTask : whereEditor.SaveClickAsync();
+
+    private List<(string Label, string? Detail, Func<Task> OnSelect)> ExportItems() =>
+    [
+        ("Export JSON", null, ExportMartenJsonAsync),
+        ("Export CSV", null, ExportMartenCsvAsync),
+    ];
 
     private async Task ExportMartenJsonAsync()
     {
