@@ -19418,3 +19418,13 @@ dialog.ms-modal::backdrop {
     flex-direction: column;
     gap: var(--ms-space-md);
 }
+
+/* The lines that say what window a table counts over use the page's width rather than ninety characters, and the controls of the table below them
+   stand at the page's own gap: the statements start on the first screen. */
+.ms-mon-line {
+    max-width: none;
+}
+
+.ms-mon-controls {
+    margin: 0;
+}
