@@ -464,7 +464,7 @@ internal static class HealthDaemonQueries
     /// <para>
     /// Marten's questions, read at <c>V9.39.0</c> and <c>V9.50.2</c>: a transaction open since before the gap could
     /// have drawn its numbers and not committed yet; one holding <c>RowExclusiveLock</c> on <c>mt_events</c> (or a
-    /// partition) is mid-append; one with a transaction id is writing. Two kinds are ruled out, as Marten rules them
+    /// partition) is mid-append; one with a transaction id is writing. Three kinds are ruled out, as Marten rules them
     /// out: a session idle in transaction since before the fence (it has run nothing since the gap's numbers were
     /// handed out), a session holding the daemon's own leadership lock that has written nothing (#5125), and a session
     /// holding an advisory lock the application registered as ignored for gap detection that has written nothing
