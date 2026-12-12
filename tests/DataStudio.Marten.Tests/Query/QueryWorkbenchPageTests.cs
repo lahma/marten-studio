@@ -115,7 +115,7 @@ public class QueryWorkbenchPageTests
         bench.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-workbench-", StringComparison.Ordinal)))
             .Should().Equal("ms-workbench-input", "ms-workbench-bar", "ms-workbench-result");
         bench.QuerySelector(".ms-workbench-input .ms-query-toolbar #ms-query-type")!.Should().NotBeNull();
-        bench.QuerySelector(".ms-workbench-input #ms-query-where")!.GetAttribute("rows").Should().Be("6");
+        bench.QuerySelector(".ms-workbench-input #ms-query-where")!.GetAttribute("rows").Should().Be("2");
         page.FindAll(".ms-query-editor-toolbar, .ms-query-kbd, .ms-query-stats, .ms-query-note").Should().BeEmpty();
         page.Find(".ms-workbench-actions .ms-query-run").GetAttribute("title").Should().Be("Run (Ctrl+Enter)");
         page.Find(".ms-workbench-actions .ms-query-save").GetAttribute("title").Should().Be("Save (Ctrl+S)");

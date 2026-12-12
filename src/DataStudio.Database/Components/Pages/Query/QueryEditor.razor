@@ -21,9 +21,10 @@
     ErrorId names), and DescribedBy names the bar's status text.
 *@
 
-<div class="ms-query-editor">
+<div class="@(Marked ? "ms-query-editor ms-query-editor-refused" : "ms-query-editor")">
     <textarea @ref="textArea"
               id="@EditorId"
+              aria-invalid="@(Marked ? "true" : null)"
               class="ms-query-editor-input ms-input ms-input-mono"
               rows="@Rows"
               spellcheck="false"
@@ -54,6 +55,14 @@
     /// </summary>
     [Parameter]
     public string? ErrorId { get; set; }
+
+    /// <summary>
+    /// Whether the error the host shows is a refusal of this box's own text (the statement, the clause or the predicate), as opposed to a
+    /// failure that is not about the text (a capability, an authorization): while it is, and there is an <see cref="ErrorMessage" />, the box is
+    /// <c>aria-invalid</c> and drawn with the studio's refused-field border. The mark goes with the error.
+    /// </summary>
+    [Parameter]
+    public bool Refused { get; set; }
 
     /// <summary>The text in the editor. Bound on <c>change</c>.</summary>
     [Parameter]
@@ -133,6 +142,8 @@
     /// </remarks>
     [Parameter]
     public int ErrorPosition { get; set; } = -1;
+
+    private bool Marked => Refused && !string.IsNullOrWhiteSpace(ErrorMessage);
 
     // The status text the host named, and the error's own alert while the host draws one: the box is described by both.
     private string? DescribedById =>
