@@ -50,7 +50,7 @@ public class KafkaRelatedPageTests
         await rig.Studio.Context.ReadyAsync();
         rig.Studio.Navigation.Simulate("kafka/related?cluster=test" + query + fragment, intercepted: false);
         IRenderedComponent<KafkaRelatedPage> page = rig.Studio.Context.Render<KafkaRelatedPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-k-related-lead, .ms-empty, .ms-k-note").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-keys, .ms-empty, .ms-k-note").Should().NotBeEmpty());
         return page;
     }
 
@@ -258,9 +258,9 @@ public class KafkaRelatedPageTests
 
         IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0" + Window);
         await SearchAsync(page);
-        page.WaitForAssertion(() => page.FindAll(".ms-k-result-banner button").Should().ContainSingle());
+        page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().ContainSingle());
 
-        await page.Find(".ms-k-result-banner button").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => rig.Ring.Count(static x => x.Action == "SearchRecords").Should().BeGreaterThanOrEqualTo(2));
         page.Markup.Should().Contain("Continued after offsets read by the previous search");
@@ -339,7 +339,7 @@ public class KafkaRelatedPageTests
         int authorizations = rig.Studio.Authorization.Calls.Count;
         await page.FindAll(".ms-k-related-topics input[type=checkbox]")[boxes - 1].ChangeAsync(new ChangeEventArgs { Value = false });
 
-        page.WaitForAssertion(() => page.Find(".ms-k-search-form").TextContent.Should().Contain("Choose at least one topic to search."));
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").TextContent.Should().Contain("Choose at least one topic to search."));
         page.FindAll(".ms-k-lane").Should().BeEmpty();
         page.Find(".ms-k-search-actions button").HasAttribute("disabled").Should().BeTrue();
         rig.Ring.Count.Should().Be(entries, "no gate was asked, so there is nothing to record");
@@ -356,7 +356,7 @@ public class KafkaRelatedPageTests
 
         IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "", "#link=document&type=Order&v=ORD-1");
 
-        page.WaitForAssertion(() => page.Find(".ms-k-search-form").TextContent.Should().Contain("No declared topic you may read on this cluster has a field for this document."));
+        page.WaitForAssertion(() => page.Find(".ms-workbench-result").TextContent.Should().Contain("No declared topic you may read on this cluster has a field for this document."));
         page.FindAll(".ms-k-lane").Should().BeEmpty();
         rig.Ring.Should().BeEmpty();
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9601);
@@ -364,7 +364,7 @@ public class KafkaRelatedPageTests
         await using KafkaSearchRig streams = new(engine: o => o.Topic("orders.in", _ => { }));
         streams.Topic("orders.in");
         IRenderedComponent<KafkaRelatedPage> stream = await OpenAsync(streams, "", "#link=stream&v=7c3f");
-        stream.WaitForAssertion(() => stream.Find(".ms-k-search-form").TextContent.Should().Contain("has a field for this stream."));
+        stream.WaitForAssertion(() => stream.Find(".ms-workbench-result").TextContent.Should().Contain("has a field for this stream."));
     }
 
     [Fact]

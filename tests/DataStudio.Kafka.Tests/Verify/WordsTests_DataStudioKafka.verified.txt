@@ -538,6 +538,9 @@ Nothing to compare on this topic: <reasons> 1 <reasons> 2
 [RelatedTarget(KafkaRelatedSubject { AnchorTopic = orders.v1, AnchorPartition = 0, AnchorOffset = 12, SeedLabel = order id, SeedStore = , IsSeed = True }, 3, 11/02/2026 06:00:00 +00:00, 11/02/2026 07:30:00 +00:00)]
 records related to a order id value, 3 topics, 2026-11-02 06:00Z – 2026-11-02 07:30Z
 
+[RelatedWindowAround("<label>")]
+<label> around the record
+
 [SameServersLine(["<sameServersAs> 1", "<sameServersAs> 2"], false)]
 Same bootstrap servers as <sameServersAs> 1, <sameServersAs> 2: probably one cluster registered twice. Declare it once.
 
