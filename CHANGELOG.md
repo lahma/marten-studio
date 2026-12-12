@@ -16,21 +16,22 @@ The tenth preview of 3.0.
   shows 14 rows on the first screen instead of 2. A refused statement is said first in the result zone, under the bar, and the box
   whose text was refused is marked invalid until the next keystroke; a lost connection marks nothing.
 - **Query page, Marten module:** the where-clause mode and LINQ mode are workbenches too, and draw each document as one line, its id
-  and a preview of its other members, which opens in place: 12 documents on the first screen, where 3 stood open one level. LINQ's
-  Order by stands on the filter row, every label of the filter row stays beside its control on a narrow screen, and LINQ on the event
-  log says the range of its events, where it said "No rows".
+  and a preview of its other members, which opens in place: 11 documents on the first screen in the where mode and 10 in LINQ mode,
+  where 3 stood open one level. LINQ's Order by stands on the filter row, every label of the filter row stays beside its control on a
+  narrow screen, and LINQ on the event log says the range of its events, where it said "No rows".
 - **Plan page, Postgres and Marten modules:** the statement and a pasted plan are two tabs of one input, the plan's options one row
   under it and one bar under that, and the plan starts directly under the bar. A plan, wherever it is drawn, names in its heading the
   options it was made with and shows only the statistics that were measured, where nine of ten could be a dash; whether the statement
   ran is said once, by the bar or by the plan.
 - **Kafka module, Search, Live tail and Related records:** the three pages are workbenches. A search's matches start about 375 px from
   the top of a 1440×900 window, where they started about 1,490 px down, and the page no longer scrolls as well as its result. A record
-  is two lines, its facts and then its fields: about 57 px where it was 117, so a search shows 8 whole records on the first screen
-  where it showed 4. Related records leads with its matches; its topics are folded under one line that says how many were searched,
-  how many have related records and how many were not read to their end. A note in the bar says when the result on screen is of an
-  earlier search than the form, and typing moves nothing. The caveats strip shows at most three whole lines with the count in its
-  heading, and wears the warning colours only when something was not read or could not be judged. A live tail's bar stays one line
-  while it reads, its buttons wrap on a narrow screen when it pauses, and a resumed tail says that it resumed, or that it jumped to now.
+  is two lines, its facts and then its fields: about 57 px where it was 117, so a search that stops at 50 matches shows 6 whole
+  records on the first screen where it showed 4. Related records leads with its matches; its topics are folded under one line that
+  says how many were searched, how many have related records and how many were not read to their end. A note in the bar says when the
+  result on screen is of an earlier search than the form, and typing moves nothing. The caveats strip shows at most three whole lines
+  with the count in its heading, and wears the warning colours only when something was not read or could not be judged. A live tail's
+  bar stays one line while it reads, its buttons wrap on a narrow screen when it pauses, and a resumed tail says that it resumed, or
+  that it jumped to now.
 - **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count, and a
   click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
   the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
