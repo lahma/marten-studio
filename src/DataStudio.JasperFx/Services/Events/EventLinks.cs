@@ -187,6 +187,23 @@ internal static class EventLinks
     }
 
     /// <summary>
+    /// The id of one shard's row on the Projections page (<c>shard-</c> and the shard's name, every character outside letters, digits, <c>_</c> and <c>.</c> a hyphen), which the status line's
+    /// count of paused or failed shards links to. A name is escaped as a projection's is, so a shard name never makes an id with a space in it.
+    /// </summary>
+    public static string ShardAnchor(string shardName)
+    {
+        ArgumentNullException.ThrowIfNull(shardName);
+
+        var builder = new StringBuilder("shard-", 6 + shardName.Length);
+        foreach (char c in shardName)
+        {
+            builder.Append(char.IsAsciiLetterOrDigit(c) || c is '_' or '.' ? c : '-');
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
     /// The projection-row anchor an address's fragment names, or <see langword="null" /> when it names none: <c>#projection-</c> only,
     /// as every row's id starts, bounded so an address cannot make the page carry a long string around.
     /// </summary>

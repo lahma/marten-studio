@@ -98,7 +98,7 @@ public class ProjectionsAnatomyTests
         said.Should().HaveCount(5);
         said[0].Should().Be("Hosting This process");
         said[1].Should().Be("Agents 0");
-        said[2].Should().Be("Paused shards none");
+        said[2].Should().Be("Paused or failed shards none");
         said[3].Should().StartWith("High water polled ", "its age is the clock's");
         said[4].Should().Be("High water mark 1,000");
     }
@@ -147,6 +147,113 @@ public class ProjectionsAnatomyTests
         page.FindAll(".ms-capability-disabled").Select(static x => x.TextContent).Should().Contain(x => x.Contains("ControlDaemon", StringComparison.Ordinal));
     }
 
+    /// <summary>A notice that changes how to read the page is not inside the folded panel, a hidden element or the About, whatever the visitor folded.</summary>
+    private static void AssertStaysVisible(IRenderedComponent<Page> page, string selector)
+    {
+        IReadOnlyList<IElement> found = [.. page.FindAll(selector)];
+
+        found.Should().NotBeEmpty($"'{selector}' is drawn");
+        found.Should().OnlyContain(static x => x.Closest("details, [hidden], .ms-about") == null, $"'{selector}' stays visible, outside what the visitor can fold");
+    }
+
+    [Fact]
+    public async Task The_write_policys_refusal_stays_visible()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Options.WriteAuthorizationPolicy = "MartenWriter";
+        context.AuthorizationService.Allow(static resource => resource.Capability is null);
+        context.ProjectionData.WithProjection("DailySales").WithStudioPause();
+        await context.ReadyAsync();
+
+        AssertStaysVisible(context.Render<Page>(), ".ms-write-refusal");
+    }
+
+    [Fact]
+    public async Task The_hint_on_why_the_shard_controls_are_disabled_stays_visible()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData.WithProjection("DailySales"); // the coordinator is running: Start and Stop say to pause the daemon first
+        await context.ReadyAsync();
+
+        AssertStaysVisible(context.Render<Page>(), ".ms-shard-control-hint");
+    }
+
+    [Fact]
+    public async Task A_pause_that_was_lifted_outside_the_studio_stays_visible()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData.WithStudioPauseThatWasLifted().WithProjection("DailySales");
+        await context.ReadyAsync();
+
+        AssertStaysVisible(context.Render<Page>(), ".ms-daemon-pause-lifted");
+    }
+
+    [Fact]
+    public async Task The_outcome_of_an_agent_control_the_service_refused_stays_visible()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData.WithProjection("DailySales").WithStudioPause().AgentControl = DaemonControlResult.Refused("pause the daemon first");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+        page.Find(".ms-shard-start").Click();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-agent-refusal").Should().ContainSingle());
+        AssertStaysVisible(page, ".ms-agent-refusal");
+    }
+
+    // ---- The status line's count of paused or failed shards ----
+
+    [Fact]
+    public async Task Paused_or_failed_shards_are_counted_and_linked_to_the_first_one_in_the_table()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData
+            .WithProjection("Healthy")
+            .WithProjection("Stuck", sequence: 900, pauseReason: "manual")
+            .WithProjection("Broken", sequence: 950, failure: "boom");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        IElement link = page.Find(".ms-daemon-status a.ms-daemon-attention");
+        link.TextContent.Trim().Should().Be("Paused or failed shards 2");
+
+        // Worst lag first: Stuck (100 behind) is the first such row the table draws.
+        string href = link.GetAttribute("href")!;
+        href.Should().EndWith("#shard-Stuck-All", "the page's own address and the row's anchor, never a bare fragment (the document's base address would send that to the front page)");
+        href.Should().NotStartWith("#");
+        page.Find("[data-shard='Stuck:All']").GetAttribute("id").Should().Be("shard-Stuck-All");
+    }
+
+    [Fact]
+    public async Task Without_a_paused_or_failed_shard_the_fact_is_text_and_not_a_link()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData.WithProjection("Healthy");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.FindAll(".ms-daemon-attention").Should().BeEmpty();
+        page.FindAll(".ms-daemon-status li.ms-fact").Select(static x => x.TextContent.Trim()).Should().Contain("Paused or failed shards none");
+    }
+
+    [Fact]
+    public async Task Following_the_count_brings_the_row_into_view_itself_because_the_circuit_is_not_told_of_a_fragment()
+    {
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.ProjectionData.WithProjection("Stuck", sequence: 900, pauseReason: "manual");
+        await context.ReadyAsync();
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.Find("a.ms-daemon-attention").Click();
+
+        context.JSInterop.Invocations["martenStudio.scroll.intoView"]
+            .Should().Contain(x => (string?) x.Arguments[0] == "shard-Stuck-All");
+    }
+
     [Fact]
     public async Task A_pause_the_studio_made_is_said_on_the_status_line_and_what_it_reaches_is_folded()
     {
@@ -187,7 +294,9 @@ public class ProjectionsAnatomyTests
 
         items[0].Click();
 
-        page.WaitForAssertion(() => page.Find(".ms-rebuild-dialog, dialog").TextContent.Should().Contain("DailySales"));
+        // No wait: the fake answers at once, so the dialog is on screen when the click returns - a page that waits for its next poll to draw it fails here.
+        page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All");
+        context.ProjectionData.Calls.Should().Contain("Describe:DailySales", "the call the refused item's test looks for under this name");
     }
 
     [Fact]
@@ -224,7 +333,7 @@ public class ProjectionsAnatomyTests
         item.Click();
 
         page.FindAll("dialog[open], .ms-modal-open").Should().BeEmpty();
-        context.ProjectionData.Calls.Should().NotContain("DescribeRebuild", "a refused item asks the service nothing");
+        context.ProjectionData.Calls.Should().NotContain("Describe:DailySales", "a refused item asks the service nothing");
     }
 
     // ---- The main content ----
