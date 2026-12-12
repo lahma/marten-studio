@@ -147,12 +147,17 @@ never left out.
 
 **The shared parts** are the shell's, in `Components/Shared/`, so every module draws the same thing. `PageHeader` is
 a page's title row with its actions, an optional identity line and the page's `About`; `InfoHint` is the `ⓘ` button
-that opens a control's note in a popover, placed by its own anchor as a menu is; `Workbench` is the workbench shape
-(input, one bar of actions, status and tools, then the result, which it marks `data-ms-main`). From 1024 px a
-workbench's result fills the rest of the window and scrolls inside: `martenStudio.workbench` keeps the result's
-distance from the top of the document in `--ms-workbench-top`, and the stylesheet's `UX3-KIT` section sizes the
-result's scroll region from it and makes its header row sticky. Below 1024 px the page flows. The parts a later shape
-needs are built with the first page that draws them.
+that opens a control's note in a popover, placed by its own anchor as a menu is, and with a `Text` it is one quiet
+text button (`read-only ⓘ`) whose accessible name is still its `Label`; `Workbench` is the workbench shape (its zones
+are `Editor`, the input, then one bar of `Actions`, `Status` and `Tools`, then `Result`, which it marks
+`data-ms-main`; the first is not called `Input` because Razor reads a child element of that name as the HTML one).
+From 1024 px a workbench's scroll region fills the rest of the window and scrolls inside: `martenStudio.workbench`
+measures each scroll region (a `TableScroll` that is the result's direct child, or an element with
+`ms-workbench-scroll`) from its own top and keeps that distance in `--ms-workbench-top` on the region, so that what
+stands above it in the result zone (a warning strip, an error) cannot make the page scroll as well; the stylesheet's
+`UX3-KIT` section caps the region from it, makes it `position: relative` (a visually hidden live text inside it would
+otherwise escape and lengthen the document) and makes its own table's header row sticky. Below 1024 px the page
+flows. The parts a later shape needs are built with the first page that draws them.
 
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
@@ -165,7 +170,10 @@ a panel up itself calls `martenStudio.remember.show(key)`.
 
 **What holds it.** `PageAnatomyTests` lists every page as converted or not yet, a list that only shrinks, and checks
 that a converted page marks its main content. `StandingProseTests` counts the standing paragraphs of every component
-(a `<p>` outside an `About`, an `InfoHint`, a dialog and an empty state) in a baseline that only falls.
+(a `<p>` outside an `About`, an `InfoHint`, a dialog and an empty state) in a baseline that only falls. The Marten
+browser suite's `PageAnatomyScenarioTests` measures a converted page in Chromium: that a workbench's result touches
+its input, how many rows fit, that the document does not scroll while the region does, where a menu opens, and that
+what a visitor folds is still folded after a reload.
 
 ## Menus and the rail
 
