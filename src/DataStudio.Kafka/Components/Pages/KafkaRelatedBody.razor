@@ -198,7 +198,7 @@
                     @if (HasPendingChange)
                     {
                         @* The topics or the window above are no longer what this result was read with: said in words, outside every disclosure. *@
-                        <div class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</div>
+                        <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
                     }
 
                     @if (progress is not null && ProgressFirst)
@@ -653,8 +653,11 @@
     /// <summary>The form key of the search being planned, held until it starts, as <see cref="pendingContinuation" /> is.</summary>
     private string? pendingFormKey;
 
-    /// <summary>Whether a result is on screen and the form no longer says what it was read with.</summary>
-    private bool HasPendingChange => result is not null && shownRun is not null && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
+    /// <summary>
+    /// Whether the output of a run is on screen, no run is reading, and the form no longer says what it was read with. Keyed on the run and not on its result: the rows
+    /// of a run that failed are the earlier search's too.
+    /// </summary>
+    private bool HasPendingChange => shownRun is not null && !running && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
 
     private KafkaRelatedInput InputFor(KafkaClusterEntry active) =>
         new(

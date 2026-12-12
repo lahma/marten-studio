@@ -279,7 +279,7 @@
                 @if (HasPendingChange)
                 {
                     @* The scope or the text above is no longer what this result was read with: said in words, first, outside every disclosure. *@
-                    <div class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</div>
+                    <p class="ms-k-note ms-k-pending" role="note">@KafkaSearchText.PendingChange</p>
                 }
 
                 @if (refusal is not null)
@@ -880,7 +880,8 @@
                 ? "absolute:" + from.UtcTicks.ToString(CultureInfo.InvariantCulture) + ":" + to.UtcTicks.ToString(CultureInfo.InvariantCulture)
                 : "absolute:" + absoluteFrom + ":" + absoluteTo;
 
-        return string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), predicate, window, includeUncommitted, ignoreIndex && RecordIndex.IsRegistered);
+        // The text trimmed: whitespace at its ends alone is no change.
+        return string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), predicate.Trim(), window, includeUncommitted, ignoreIndex && RecordIndex.IsRegistered);
     }
 
     /// <summary>The form, as the run on screen was read with it; set when that run starts.</summary>
@@ -889,8 +890,11 @@
     /// <summary>The form key of the search being planned, held until it starts, as <see cref="pendingContinuation" /> is.</summary>
     private string? pendingFormKey;
 
-    /// <summary>Whether a result is on screen and the form no longer says what it was read with.</summary>
-    private bool HasPendingChange => result is not null && shownRun is not null && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
+    /// <summary>
+    /// Whether the output of a run is on screen, no run is reading, and the form no longer says what it was read with. Keyed on the run and not on its result: the rows
+    /// of a run that failed are the earlier search's too.
+    /// </summary>
+    private bool HasPendingChange => shownRun is not null && !running && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
 
     private async Task OnPredicateKeyAsync(KeyboardEventArgs e)
     {

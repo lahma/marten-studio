@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
+using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Tests.Index;
@@ -605,6 +606,8 @@ public class KafkaSearchWorkbenchTests
 
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+        RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
+        KafkaRunStatus statusBefore = page.FindComponent<KafkaRunStatus>().Instance;
 
         reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders", 0, 0, 0)));
         Task click = SearchAsync(page);
@@ -616,6 +619,8 @@ public class KafkaSearchWorkbenchTests
             RunStatus(page).TextContent.Trim().Should().Be(KafkaSearchText.StartedLine);
             RunStatus(page).QuerySelector(".ms-k-live").Should().BeNull("the numbers stand beside the status element, so that they are not announced four times a second");
             Zone(page, "status").QuerySelector(".ms-k-live")!.ParentElement!.ClassList.Should().Contain("ms-workbench-status");
+            RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "a line only a screen reader reads takes no room either");
+            page.FindComponent<KafkaRunStatus>().Instance.Should().BeSameAs(statusBefore, "the status stays one component while the run reads");
         }
         finally
         {
@@ -629,6 +634,42 @@ public class KafkaSearchWorkbenchTests
         RunStatus(page).TextContent.Trim().Should().Be(RunStatus(page).QuerySelector(".ms-k-status-stop")!.TextContent.Trim(), "only the sentence of the state");
         RunStatus(page).QuerySelector(".ms-k-facts, .ms-k-allowance").Should().BeNull("the facts and the allowance stand outside it");
         Zone(page, "status").QuerySelector(".ms-k-allowance").Should().NotBeNull();
+        RunStatus(page).ClassList.Should().NotContain("ms-k-status-quiet", "it draws a sentence to see");
+        page.FindComponent<KafkaRunStatus>().Instance.Should().BeSameAs(statusBefore, "the same component object before the run, while it reads and after it ended");
+    }
+
+    [Fact]
+    public async Task Whitespace_at_the_ends_of_the_search_text_is_no_change_and_the_rows_of_a_run_that_failed_get_the_line_too()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        await using KafkaSearchRig rig = new(wrap: wire => new ScriptedWire(wire, options => Interlocked.Increment(ref opened) == 1 ? wire.OpenReader(options) : reader));
+        Seed(rig);
+        rig.Topic("payments");
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            DeadBatcher.End(page.FindComponent<KafkaSearchBody>().Instance, "run", "handle");
+        }
+        finally
+        {
+            reader.Unblock();
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]")!.TextContent.Should().Be(KafkaText.SearchFailed));
+        Pending(page).Should().BeNull("the form is what the failed run was started with");
+
+        await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "  key = 'k1'\n " });
+        Pending(page).Should().BeNull("whitespace at the ends alone is no change");
+
+        await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
+        Pending(page).Should().NotBeNull("the output of a run that failed is the earlier search's too, although it has no result");
     }
 
     private static IElement? Pending(IRenderedComponent<KafkaSearchPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");

@@ -17,14 +17,35 @@ public partial class KafkaRunStatusSourceTests
     [GeneratedRegex(@"@\*.*?\*@", RegexOptions.Singleline, matchTimeoutMilliseconds: 5000)]
     private static partial Regex RazorComment();
 
+    /// <summary>The opening tag that starts at <paramref name="start" />: up to its closing angle bracket that is not inside a quoted attribute.</summary>
+    private static string Tag(string source, int start)
+    {
+        bool quoted = false;
+
+        for (int i = start; i < source.Length; i++)
+        {
+            if (source[i] == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (source[i] == '>' && !quoted)
+            {
+                return source[start..(i + 1)];
+            }
+        }
+
+        return source[start..];
+    }
+
     [Fact]
     public void The_shared_run_status_opens_with_its_status_element_before_any_conditional()
     {
         string source = Source("Shared", "KafkaRunStatus.razor");
-        int element = source.IndexOf("<span class=\"ms-k-status\" id=\"ms-run-status\" role=\"status\">", StringComparison.Ordinal);
+        int element = source.IndexOf("<span class=\"@(Quiet ?", StringComparison.Ordinal);
 
         element.Should().BeGreaterThanOrEqualTo(0);
         source[..element].Should().NotContain("@if").And.NotContain("@foreach").And.NotContain("{", "no conditional wraps the element: it is in the page whatever the state");
+        Tag(source, element).Should().Contain("id=\"ms-run-status\" role=\"status\"").And.NotContain("@key", "a key would let Blazor replace the element");
     }
 
     [Theory]
@@ -37,6 +58,7 @@ public partial class KafkaRunStatusSourceTests
 
         zone.Should().BeGreaterThanOrEqualTo(0);
         source[(zone + "<Status>".Length)..].TrimStart().Should().StartWith("<KafkaRunStatus ", "the status element is the bar's first and only unconditional child");
+        Tag(source, source.IndexOf("<KafkaRunStatus ", StringComparison.Ordinal)).Should().NotContain("@key", "a key would let Blazor replace the component");
     }
 
     [Fact]
@@ -49,6 +71,10 @@ public partial class KafkaRunStatusSourceTests
         string bar = source[(zone + "<Status>".Length)..].TrimStart();
 
         bar.Should().StartWith("<div class=\"ms-k-tail-bar\">", "the bar's one row");
-        bar["<div class=\"ms-k-tail-bar\">".Length..].TrimStart().Should().StartWith("<span class=\"ms-k-status\" id=\"ms-run-status\" role=\"status\">", "which holds the status element first");
+        string inner = bar["<div class=\"ms-k-tail-bar\">".Length..].TrimStart();
+
+        inner.Should().StartWith("<span class=\"@(StatusQuiet ?", "which holds the status element first");
+        Tag(inner, 0).Should().Contain("id=\"ms-run-status\" role=\"status\"").And.NotContain("@key", "a key would let Blazor replace the element");
+        source.Should().NotContain("<Workbench @key", "nor is the workbench keyed");
     }
 }

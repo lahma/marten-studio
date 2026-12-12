@@ -5,6 +5,7 @@ using Bunit;
 using DataStudio.Kafka.Components.Pages;
 using DataStudio.Services;
 using DataStudio.Kafka.Services;
+using DataStudio.Components.Shared;
 using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
@@ -355,26 +356,34 @@ public class KafkaTailWorkbenchTests
 
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+        RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
+        Workbench workbench = page.FindComponent<Workbench>().Instance;
 
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
         RunStatus(page).Id.Should().Be("ms-run-status");
-        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.StartedLine);
+        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.StartedLine, "a new tail says it started");
+        RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "a line only a screen reader reads takes no room either");
+        page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
         RunStatus(page).QuerySelector(".ms-k-tail-line, .ms-k-tail-chips, .ms-k-allowance").Should().BeNull("the live line, its chips and the allowance stand beside it");
 
         await PauseAsync(page, start);
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().StartWith("Paused: you paused it.");
+        RunStatus(page).ClassList.Should().NotContain("ms-k-status-quiet", "it draws a sentence to see");
         page.FindAll(".ms-k-tail-line").Should().BeEmpty("a paused tail has no live line");
+        page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
 
         Task resume = ClickAsync(page, "Resume");
         page.WaitForAssertion(() => page.Find(".ms-k-tail-line").TextContent.Should().Contain("on from where it paused"), Wait);
-        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.StartedLine);
+        RunStatus(page).TextContent.Trim().Should().Be(KafkaTailText.ResumedLine, "a tail that reads again after a pause says it resumed, not that it started");
+        page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench);
 
         await ClickAsync(page, "Stop");
         await resume.Bounded();
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().Be("Stopped by you.");
+        page.FindComponent<Workbench>().Instance.Should().BeSameAs(workbench, "the same workbench across a start, a pause, a resume and an end");
     }
 
     private static IElement? Pending(IRenderedComponent<KafkaTailPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");

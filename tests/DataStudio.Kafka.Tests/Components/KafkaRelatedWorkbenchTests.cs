@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
+using DataStudio.Kafka.Components.Shared;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Services;
@@ -667,6 +668,8 @@ public class KafkaRelatedWorkbenchTests
 
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().BeEmpty("it is in the page from the start, so that what it comes to say is announced");
+        RunStatus(page).ClassList.Should().Contain("ms-k-status-quiet", "it draws nothing to see, so it takes no room");
+        KafkaRunStatus statusBefore = page.FindComponent<KafkaRunStatus>().Instance;
 
         reader.Enqueue(new WireReadOutcome.Record(ScanFixture.Rec("orders.in", 0, 0, 0)));
         Task click = SearchAsync(page);
@@ -677,6 +680,7 @@ public class KafkaRelatedWorkbenchTests
             RunStatus(page).Id.Should().Be("ms-run-status");
             RunStatus(page).TextContent.Trim().Should().Be(KafkaSearchText.StartedLine);
             RunStatus(page).QuerySelector(".ms-k-live").Should().BeNull("the numbers stand beside the status element, so that they are not announced four times a second");
+            page.FindComponent<KafkaRunStatus>().Instance.Should().BeSameAs(statusBefore, "the status stays one component while the run reads");
         }
         finally
         {
@@ -689,6 +693,42 @@ public class KafkaRelatedWorkbenchTests
         RunStatus(page).Id.Should().Be("ms-run-status");
         RunStatus(page).TextContent.Trim().Should().Be(RunStatus(page).QuerySelector(".ms-k-status-stop")!.TextContent.Trim(), "only the sentence of the state");
         RunStatus(page).QuerySelector(".ms-k-facts, .ms-k-allowance").Should().BeNull("the facts and the allowance stand outside it");
+        RunStatus(page).ClassList.Should().NotContain("ms-k-status-quiet", "it draws a sentence to see");
+        page.FindComponent<KafkaRunStatus>().Instance.Should().BeSameAs(statusBefore, "the same component object before the run, while it reads and after it ended");
+    }
+
+    [Fact]
+    public async Task The_rows_of_a_run_that_failed_get_the_pending_change_line_too_when_the_topics_changed()
+    {
+        ScriptedReader reader = new() { BlockForever = true };
+        int opened = 0;
+        bool armed = false;
+        await using KafkaSearchRig rig = new(
+            engine: Declare,
+            wrap: wire => new ScriptedWire(wire, options => armed && Interlocked.Increment(ref opened) > 2 ? reader : wire.OpenReader(options)));
+        Seed(rig);
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0");
+        page.WaitForAssertion(() => page.FindAll(".ms-k-lane").Should().HaveCount(2));
+        armed = true;
+
+        Task click = SearchAsync(page);
+
+        try
+        {
+            page.WaitForAssertion(() => page.FindAll(".ms-k-live").Should().HaveCount(1));
+            DeadBatcher.End(page.FindComponent<KafkaRelatedBody>().Instance, "run", "handle");
+        }
+        finally
+        {
+            reader.Unblock();
+            await click.Bounded();
+        }
+
+        page.WaitForAssertion(() => Zone(page, "result").QuerySelector("[role=alert]")!.TextContent.Should().Be(KafkaText.SearchFailed));
+        Pending(page).Should().BeNull("the form is what the failed run was started with");
+
+        await Box(page, "orders.out").ChangeAsync(new ChangeEventArgs { Value = false });
+        page.WaitForAssertion(() => Pending(page).Should().NotBeNull("the output of a run that failed is the earlier search's too, although it has no result"));
     }
 
     private static IElement? Pending(IRenderedComponent<KafkaRelatedPage> page) => Zone(page, "result").QuerySelector(".ms-k-pending");

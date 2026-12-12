@@ -18431,14 +18431,10 @@ dialog.ms-modal::backdrop {
     overflow-wrap: anywhere;
 }
 
-/* The status element is always in the bar, so a screen reader announces what it comes to say; while it holds nothing to see (empty, or a sentence only a screen
-   reader reads) it takes no room: its negative margin takes back the gap the bar puts after it. */
-.ms-k-workbench .ms-k-status {
+/* The status element is always in the bar, so a screen reader announces what it comes to say; while it draws nothing to see (the component sets the quiet class
+   when it is empty or holds a sentence only a screen reader reads) it takes no room: its negative margin takes back the gap the bar puts after it. */
+.ms-k-workbench .ms-k-status-quiet {
     margin-right: calc(-1 * var(--ms-space-sm));
-}
-
-.ms-k-workbench .ms-k-status:has(.ms-k-status-stop) {
-    margin-right: 0;
 }
 
 .ms-k-workbench .ms-k-allowance,

@@ -28,9 +28,11 @@ public class StandingProseTests
 {
     /// <summary>
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
-    /// number in the baseline only falls.
+    /// number in the baseline only falls. The one rise: 3 for the Kafka Search, live tail and Related records pages'
+    /// pending-change line ("The result below is of the earlier search."), a D55 notice that stays visible because it
+    /// changes how to read what is on screen.
     /// </summary>
-    private const int Ceiling = 672;
+    private const int Ceiling = 675;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {
