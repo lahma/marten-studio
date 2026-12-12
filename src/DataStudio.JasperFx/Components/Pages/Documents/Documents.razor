@@ -38,9 +38,7 @@
         <div class="ms-doc-main">
             @if (Alias is null or { Length: 0 })
             {
-                <div class="ms-page-header">
-                    <h1 class="ms-page-title">Documents</h1>
-                </div>
+                <PageHeader Title="Documents" />
                 <div class="ms-empty">
                     <p class="ms-empty-title">Pick a collection</p>
                     <p class="ms-empty-description">
@@ -368,37 +366,40 @@
 
     private RenderFragment RenderCollection() =>
         @<div class="ms-doc-collection">
-            <div class="ms-page-header">
-                <h1 class="ms-page-title">
+            @* The title is the page's; the collection's chip, its badges and its size stand beside it (TitleContent). *@
+            <PageHeader Title="Documents">
+                <TitleContent>
                     <CollectionChip Alias="@Alias" Hue="@(collection?.Hue ?? 0)" Title="@collection?.FullTypeName" />
-                </h1>
-                @if (collection is { IsRegistered: false })
-                {
-                    <span class="ms-badge ms-badge-warning" title="No StoreOptions mapping claims this table">read-only</span>
-                }
-                @if (collection is { IsSubclass: true, RootAlias: { } root })
-                {
-                    <span class="ms-doc-subtitle">a subclass of <a href="@CollectionHref(root)">@root</a>, in the same table</span>
-                }
-                @* IsUnknown before IsUnavailable, which it is a kind of. "Postgres has never analysed this
-                   table" is something a person can act on; a blank where a size should be is not. *@
-                @if (list.Estimate.IsUnknown)
-                {
-                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? Settings.StoreText.NeverAnalysedEstimateTitle)">
-                        unknown size
-                    </span>
-                }
-                else if (!list.Estimate.IsUnavailable)
-                {
-                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? (list.Estimate.IsEstimate ? Settings.StoreText.EstimatedCountTitle : "Exact count"))">
-                        @(list.Estimate.IsEstimate ? "~" : string.Empty)@list.Estimate.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) documents
-                    </span>
-                }
-                @if (collection is { IsRegistered: true })
-                {
-                    <button type="button" class="ms-button" @onclick="OpenShapesAsync">Check shapes</button>
-                }
-            </div>
+                    @if (collection is { IsRegistered: false })
+                    {
+                        <span class="ms-badge ms-badge-warning" title="No StoreOptions mapping claims this table">read-only</span>
+                    }
+                    @if (collection is { IsSubclass: true, RootAlias: { } root })
+                    {
+                        <span class="ms-doc-subtitle">a subclass of <a href="@CollectionHref(root)">@root</a>, in the same table</span>
+                    }
+                    @* IsUnknown before IsUnavailable, which it is a kind of. "Postgres has never analysed this
+                       table" is something a person can act on; a blank where a size should be is not. *@
+                    @if (list.Estimate.IsUnknown)
+                    {
+                        <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? Settings.StoreText.NeverAnalysedEstimateTitle)">
+                            unknown size
+                        </span>
+                    }
+                    else if (!list.Estimate.IsUnavailable)
+                    {
+                        <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? (list.Estimate.IsEstimate ? Settings.StoreText.EstimatedCountTitle : "Exact count"))">
+                            @(list.Estimate.IsEstimate ? "~" : string.Empty)@list.Estimate.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) documents
+                        </span>
+                    }
+                </TitleContent>
+                <Actions>
+                    @if (collection is { IsRegistered: true })
+                    {
+                        <button type="button" class="ms-button" @onclick="OpenShapesAsync">Check shapes</button>
+                    }
+                </Actions>
+            </PageHeader>
 
             @* 1.2-SHAPE: moving to another collection hides the panel (the alias no longer matches); a scope change re-creates it
                (its key changes), and it starts its check when it is created. *@
@@ -516,13 +517,15 @@
 
     private RenderFragment RenderRecent() =>
         @<div class="ms-doc-collection">
-            <div class="ms-page-header">
-                <h1 class="ms-page-title">Recent</h1>
-                <span class="ms-doc-subtitle">
-                    The most recently written documents across every collection that keeps
-                    <code>@Settings.StoreText.LastModifiedColumn</code>.
-                </span>
-            </div>
+            @* The sentence under the title is the page's explanation: its About (D55), word for word. *@
+            <PageHeader Title="Recent" AboutKey="store/documents-recent">
+                <About>
+                    <p>
+                        The most recently written documents across every collection that keeps
+                        <code>@Settings.StoreText.LastModifiedColumn</code>.
+                    </p>
+                </About>
+            </PageHeader>
 
             @if (loading)
             {
@@ -537,7 +540,7 @@
                 @* The tenant column is drawn only when some row carries one, as the Stores table draws its Server column. *@
                 bool anyTenant = recent.Rows.Any(static x => x.TenantId is { Length: > 0 });
 
-                <div class="ms-table-wrap" role="region" aria-label="Recent documents table" tabindex="0">
+                <div class="ms-table-wrap" role="region" aria-label="Recent documents table" tabindex="0" data-ms-main>
                     <table class="ms-table ms-doc-table">
                         <thead>
                             <tr>

@@ -21,16 +21,17 @@
 <PageTitle>Stores</PageTitle>
 
 <div class="ms-page ms-stores">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Stores</h1>
-        <div class="ms-stores-actions">
-            @if (Slots.StoresHealthCell is not null && overview is { Stores.Count: > 0 })
-            {
-                <button type="button" class="ms-button ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
-            }
-            <button type="button" class="ms-button ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
-        </div>
-    </div>
+    <PageHeader Title="Stores">
+        <Actions>
+            <div class="ms-stores-actions">
+                @if (Slots.StoresHealthCell is not null && overview is { Stores.Count: > 0 })
+                {
+                    <button type="button" class="ms-button ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
+                }
+                <button type="button" class="ms-button ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
+            </div>
+        </Actions>
+    </PageHeader>
 
     @if (checks.ActionError is { Length: > 0 } problem)
     {
@@ -64,153 +65,155 @@
     }
     else
     {
-        @foreach (StoreOverview store in overview.Stores)
-        {
-            <section class="ms-section ms-stores-store" @key="store.Key">
-                <h2 class="ms-section-title">
-                    @store.DisplayName
-                    @* The key is drawn beside the name only when it reads differently (the Overview's rule, written once in StoreNaming). *@
-                    @if (StoreNaming.ShowsKeyBesideName(store.DisplayName, store.Key))
-                    {
-                        <code class="ms-section-key">@store.Key</code>
-                    }
-                    @if (IsCurrent(store))
-                    {
-                        <span class="ms-chip ms-stores-current">Current</span>
-                    }
-                </h2>
-
-                @if (!store.IsAvailable)
-                {
-                    @* Its own region: a store that will not build must not blank the page for the ones that do (plan section 4.8). *@
-                    <ErrorAlert Message="@("This store could not be built: " + StudioLogValue.CapText(store.UnavailableMessage))" OnRetry="RefreshAsync" />
-                }
-                else
-                {
-                    <p class="ms-stores-open">
-                        <a class="ms-stores-open-overview" href="@OverviewHref(store.Key, string.Empty)">Open overview</a>
-                    </p>
-
-                    <div class="ms-kv">
-                        <div class="ms-kv-row ms-stores-tenancy">
-                            <span class="ms-kv-key">Tenancy</span>
-                            <span class="ms-kv-value">
-                                @store.Tenancy.Words
-                                @if (store.Tenancy.Kind != StoreTenancyKind.Single && !HasPerTenantData(store))
-                                {
-                                    @* The words are a phrase without a full stop, and Blazor trims the whitespace between a text and an element: the separator is written out, as an expression, so it is kept. *@
-                                    @(StoreNaming.SentenceEnd(store.Tenancy.Words))
-                                    <span class="ms-muted ms-stores-tenant-is-database">Each tenant is a database here; choose one in the header.</span>
-                                }
-                            </span>
-                        </div>
-                        <div class="ms-kv-row ms-stores-documents">
-                            <span class="ms-kv-key">Document types</span>
-                            <span class="ms-kv-value">@DocumentTypesText(store)</span>
-                        </div>
-                        @if (store.Events is { } events)
+        <div data-ms-main>
+            @foreach (StoreOverview store in overview.Stores)
+            {
+                <section class="ms-section ms-stores-store" @key="store.Key">
+                    <h2 class="ms-section-title">
+                        @store.DisplayName
+                        @* The key is drawn beside the name only when it reads differently (the Overview's rule, written once in StoreNaming). *@
+                        @if (StoreNaming.ShowsKeyBesideName(store.DisplayName, store.Key))
                         {
-                            <div class="ms-kv-row ms-stores-events">
-                                <span class="ms-kv-key">Event store</span>
+                            <code class="ms-section-key">@store.Key</code>
+                        }
+                        @if (IsCurrent(store))
+                        {
+                            <span class="ms-chip ms-stores-current">Current</span>
+                        }
+                    </h2>
+
+                    @if (!store.IsAvailable)
+                    {
+                        @* Its own region: a store that will not build must not blank the page for the ones that do (plan section 4.8). *@
+                        <ErrorAlert Message="@("This store could not be built: " + StudioLogValue.CapText(store.UnavailableMessage))" OnRetry="RefreshAsync" />
+                    }
+                    else
+                    {
+                        <p class="ms-stores-open">
+                            <a class="ms-stores-open-overview" href="@OverviewHref(store.Key, string.Empty)">Open overview</a>
+                        </p>
+
+                        <div class="ms-kv">
+                            <div class="ms-kv-row ms-stores-tenancy">
+                                <span class="ms-kv-key">Tenancy</span>
                                 <span class="ms-kv-value">
-                                    @events.StreamIdentity stream ids, @events.AppendMode append, @events.TenancyStyle tenancy@(store.TenantPartitionedEvents ? ", partitioned by tenant" : string.Empty)
+                                    @store.Tenancy.Words
+                                    @if (store.Tenancy.Kind != StoreTenancyKind.Single && !HasPerTenantData(store))
+                                    {
+                                        @* The words are a phrase without a full stop, and Blazor trims the whitespace between a text and an element: the separator is written out, as an expression, so it is kept. *@
+                                        @(StoreNaming.SentenceEnd(store.Tenancy.Words))
+                                        <span class="ms-muted ms-stores-tenant-is-database">Each tenant is a database here; choose one in the header.</span>
+                                    }
                                 </span>
                             </div>
-                        }
-                        <div class="ms-kv-row ms-stores-daemon">
-                            <span class="ms-kv-key">Daemon</span>
-                            <span class="ms-kv-value">@store.Daemon.Words</span>
-                        </div>
-                        <div class="ms-kv-row ms-stores-server">
-                            <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
-                            <span class="ms-kv-value">
-                                @(store.ServerVersion ?? "unknown")
-                                @if (store.ServerNote is { Length: > 0 } serverNote)
-                                {
-                                    <span class="ms-muted ms-stores-floor">, @serverNote</span>
-                                }
-                            </span>
-                        </div>
-                    </div>
-
-                    @foreach (DatabaseOverview failed in store.Databases.Where(static x => x.Error is { Length: > 0 }))
-                    {
-                        @* The store's database list failed: one card carrying the failure, with Retry (S7). *@
-                        <ErrorAlert Message="@failed.Error" OnRetry="RefreshAsync" />
-                    }
-
-                    List<DatabaseOverview> shown = ShownOf(store);
-                    int more = ReadableDatabases(store).Count - shown.Count;
-
-                    @* A database that is a file has no server: its column is left out when none of the rows has one. *@
-                    bool anyServer = shown.Any(static x => x.Server is not null);
-
-                    @if (shown.Count > 0)
-                    {
-                        <TableScroll Label="@("Databases of " + store.DisplayName)">
-                            <table class="ms-table ms-stores-databases">
-                                <thead>
-                                    <tr>
-                                        <th>Database</th>
-                                        @if (anyServer)
-                                        {
-                                            <th>Server</th>
-                                        }
-                                        <th>Name</th>
-                                        @if (Slots.StoresHealthCell is not null)
-                                        {
-                                            <th>Health</th>
-                                        }
-                                        <th>Links</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (DatabaseOverview database in shown)
+                            <div class="ms-kv-row ms-stores-documents">
+                                <span class="ms-kv-key">Document types</span>
+                                <span class="ms-kv-value">@DocumentTypesText(store)</span>
+                            </div>
+                            @if (store.Events is { } events)
+                            {
+                                <div class="ms-kv-row ms-stores-events">
+                                    <span class="ms-kv-key">Event store</span>
+                                    <span class="ms-kv-value">
+                                        @events.StreamIdentity stream ids, @events.AppendMode append, @events.TenancyStyle tenancy@(store.TenantPartitionedEvents ? ", partitioned by tenant" : string.Empty)
+                                    </span>
+                                </div>
+                            }
+                            <div class="ms-kv-row ms-stores-daemon">
+                                <span class="ms-kv-key">Daemon</span>
+                                <span class="ms-kv-value">@store.Daemon.Words</span>
+                            </div>
+                            <div class="ms-kv-row ms-stores-server">
+                                <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
+                                <span class="ms-kv-value">
+                                    @(store.ServerVersion ?? "unknown")
+                                    @if (store.ServerNote is { Length: > 0 } serverNote)
                                     {
-                                        <tr class="ms-table-row" @key="database.Identity">
-                                            <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
+                                        <span class="ms-muted ms-stores-floor">, @serverNote</span>
+                                    }
+                                </span>
+                            </div>
+                        </div>
+
+                        @foreach (DatabaseOverview failed in store.Databases.Where(static x => x.Error is { Length: > 0 }))
+                        {
+                            @* The store's database list failed: one card carrying the failure, with Retry (S7). *@
+                            <ErrorAlert Message="@failed.Error" OnRetry="RefreshAsync" />
+                        }
+
+                        List<DatabaseOverview> shown = ShownOf(store);
+                        int more = ReadableDatabases(store).Count - shown.Count;
+
+                        @* A database that is a file has no server: its column is left out when none of the rows has one. *@
+                        bool anyServer = shown.Any(static x => x.Server is not null);
+
+                        @if (shown.Count > 0)
+                        {
+                            <TableScroll Label="@("Databases of " + store.DisplayName)">
+                                <table class="ms-table ms-stores-databases">
+                                    <thead>
+                                        <tr>
+                                            <th>Database</th>
                                             @if (anyServer)
                                             {
-                                                <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                                <th>Server</th>
                                             }
-                                            <td class="ms-table-cell ms-table-cell-mono">
-                                                @database.Name
-                                                @if (database.Remark is { Length: > 0 } remark)
-                                                {
-                                                    <span class="ms-muted ms-database-remark">@remark</span>
-                                                }
-                                            </td>
-                                            @if (Slots.StoresHealthCell is { } healthCell)
+                                            <th>Name</th>
+                                            @if (Slots.StoresHealthCell is not null)
                                             {
-                                                <DynamicComponent Type="healthCell" Parameters="@StoresHealthCellSlot.Parameters(new StudioScope(store.Key, database.Identity, null), database.Identity, glanceRefresh, checks)" />
+                                                <th>Health</th>
                                             }
-                                            <td class="ms-table-cell">
-                                                <a href="@OverviewHref(store.Key, database.Identity)">Overview</a>
-                                                @if (Slots.StoresHealthCell is not null)
-                                                {
-                                                    <a href="@HealthHref(store.Key, database.Identity)">Health</a>
-                                                }
-                                                @if (HasPerTenantData(store))
-                                                {
-                                                    <a class="ms-stores-tenants-link" href="@TenantsHref(store.Key, database.Identity)">Tenants</a>
-                                                }
-                                            </td>
+                                            <th>Links</th>
                                         </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </TableScroll>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (DatabaseOverview database in shown)
+                                        {
+                                            <tr class="ms-table-row" @key="database.Identity">
+                                                <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
+                                                @if (anyServer)
+                                                {
+                                                    <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                                }
+                                                <td class="ms-table-cell ms-table-cell-mono">
+                                                    @database.Name
+                                                    @if (database.Remark is { Length: > 0 } remark)
+                                                    {
+                                                        <span class="ms-muted ms-database-remark">@remark</span>
+                                                    }
+                                                </td>
+                                                @if (Slots.StoresHealthCell is { } healthCell)
+                                                {
+                                                    <DynamicComponent Type="healthCell" Parameters="@StoresHealthCellSlot.Parameters(new StudioScope(store.Key, database.Identity, null), database.Identity, glanceRefresh, checks)" />
+                                                }
+                                                <td class="ms-table-cell">
+                                                    <a href="@OverviewHref(store.Key, database.Identity)">Overview</a>
+                                                    @if (Slots.StoresHealthCell is not null)
+                                                    {
+                                                        <a href="@HealthHref(store.Key, database.Identity)">Health</a>
+                                                    }
+                                                    @if (HasPerTenantData(store))
+                                                    {
+                                                        <a class="ms-stores-tenants-link" href="@TenantsHref(store.Key, database.Identity)">Tenants</a>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </TableScroll>
 
-                        @if (more > 0)
-                        {
-                            <p class="ms-muted ms-stores-more">
-                                @more.ToString(CultureInfo.InvariantCulture) more @(more == 1 ? "database" : "databases"). The header's database picker lists every one.
-                            </p>
+                            @if (more > 0)
+                            {
+                                <p class="ms-muted ms-stores-more">
+                                    @more.ToString(CultureInfo.InvariantCulture) more @(more == 1 ? "database" : "databases"). The header's database picker lists every one.
+                                </p>
+                            }
                         }
                     }
-                }
-            </section>
-        }
+                </section>
+            }
+        </div>
     }
 </div>
 

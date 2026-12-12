@@ -13,15 +13,15 @@
 <PageTitle>Event feed</PageTitle>
 
 <div class="ms-page" id="ms-feed-top">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Event feed</h1>
-
-        @if (Capabilities.IsEnabled(StudioCapability.RunLinqQueries) && State.ActiveScope is not null)
-        {
-            @* 1.1: the feed's own filters, written as a LINQ predicate in the Query page's boxes. A link only - it never runs. *@
-            <a class="ms-button ms-feed-linq-link" href="@LinqHref()">Query these events with LINQ</a>
-        }
-    </div>
+    <PageHeader Title="Event feed">
+        <Actions>
+            @if (Capabilities.IsEnabled(StudioCapability.RunLinqQueries) && State.ActiveScope is not null)
+            {
+                @* 1.1: the feed's own filters, written as a LINQ predicate in the Query page's boxes. A link only - it never runs. *@
+                <a class="ms-button ms-feed-linq-link" href="@LinqHref()">Query these events with LINQ</a>
+            }
+        </Actions>
+    </PageHeader>
 
     <EventFilters AvailableTypes="availableTypes"
                   SelectedTypes="SelectedTypes"
@@ -46,7 +46,7 @@
                   SupportsSkipped="@(shape?.HasIsSkipped == true)"
                   OnClear="OnClearAsync" />
 
-    <div class="ms-follow-bar @FollowClass">
+    <div class="ms-follow-bar ms-lists-follow @FollowClass">
         <label class="ms-event-filter-checkbox">
             <input type="checkbox" checked="@FollowFlag" disabled="@(!CanFollow)" @onchange="OnFollowChangedAsync" />
             Follow
@@ -100,7 +100,7 @@
                        IsLoading="loadingTags"
                        OnLoad="LoadTagsAsync" />
 
-        <div class="ms-timeline">
+        <div class="ms-timeline" data-ms-main>
             @foreach (EventRow row in rows)
             {
                 @* Keyed by tenant and sequence: under UseTenantPartitionedEvents each tenant draws seq_id from a sequence
