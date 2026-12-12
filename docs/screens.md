@@ -31,11 +31,16 @@ console's results export as CSV and JSON.
 
 ### The Marten module
 
-**Overview** — the selected store's card (with two or more stores, a line linking to Stores): databases, document
-types, event types, the PostgreSQL version, tenancy, stream identity, event append mode and the schemas in play. A store
-that will not build gets its own error region rather than blanking the page. A Health tile and the three worst findings
-of the selected database sit beside the store card, and one line, "Connection: TLS verified · pool 100 · 2 things worth a
-look", links to Database › Connection.
+**Overview** — what needs attention comes first, as links: the dead letters, the projections' maximum lag and the Health
+of the selected database, each a tile that opens its list (a tile is coloured only when its number needs attention, and
+says so in a word; the daemon is a tile only while it is stopped, paused or unknown). Then one line of facts: streams,
+events, the high-water mark, the daemon, and the selected store's databases, document types, event types and PostgreSQL
+version, the ones with a list linking to it. Then the projection health table, the three worst findings, the latest events
+and studio activity, and the newest streams (a hint beside that list says how it is ordered). With two or more stores, a
+line links to Stores. A store card says where the store was configured and how it connects in one line of links to
+Configuration and Database › Connection, and lists each database with its schemas; a store that will not build gets its
+own error region rather than blanking the page. One line, "Connection: TLS verified · pool 100 · 2 things worth a look",
+links to Database › Connection.
 
 **Stores** (`/studio/marten/stores`, shown when you may see two or more stores) — every store you may see: whether it
 builds and why not, its tenancy in words, its document types and event store, whether this process hosts its daemon, and

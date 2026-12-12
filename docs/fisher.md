@@ -145,7 +145,7 @@ Fisher's pages are at `/studio/fisher/…`; the SQLite pages the module brings a
 
 ### Overview, Stores and Tenants
 
-**Overview** (`/fisher`) is the selected store's card: its databases, document types and event types, how it spreads its tenants and what this process hosts. A store that will not build gets its own error region rather than blanking the page.
+**Overview** (`/fisher`) leads with what needs attention as links (the dead letters, the projections' maximum lag, and the daemon while it needs looking at), then one line of facts: streams, events, the high-water mark, the daemon and the store's databases, document types, event types and SQLite version. The projection health table, the latest events and studio activity and the newest streams follow, and the store's card, with its databases and a line of links to Configuration (where its tenancy, stream identity and append mode are read), closes the page. Fisher has no Health tile. A store that will not build gets its own error region rather than blanking the page.
 **Stores** (`/fisher/stores`, shown when you may see two or more) lists every store you may see: whether it builds and why not, its tenancy in words, its
 document types and event store, whether this process hosts its daemon, and each database. **Tenants** (`/fisher/tenants`) lists the tenants you may address, where
 each lives (its own file, a shared file or shared tables), and, behind `BrowseDatabase`, the counted rows of each, with a note when the read ran out of its
