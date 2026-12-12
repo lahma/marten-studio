@@ -46,6 +46,21 @@ The tenth preview of 3.0.
   down. Archive…, Compact… and Delete… are in a More actions menu, each opening its confirm dialog with the sentence that stood on
   the page; an action the visitor cannot take is drawn disabled in the menu and says why on its second line, and a stream whose
   compaction plan could not be read says so on Compact…. A document's header no longer repeats the viewer's Download.
+- **Record and topic pages, Kafka module:** the two pages are details. A record's title is its address (topic, partition and offset)
+  with a button that copies its link, its time and key stand on one identity line, and Copy as, Related records, its links, Export and
+  Search around this record are the header's actions; its value starts about 210 px from the top of a 1440×900 window, where it started
+  1,270 px down, with its facts, headers and trace beside it on a wide screen. A topic's name is its title, its facts are one line, Search
+  this topic and Live tail are its actions, and its partitions table starts about 235 px down instead of 483. Search around this record
+  is offered for an offset with no record too, from its neighbour's time, and the note that a literal is too long to copy as a predicate
+  stands beside Copy as.
+- **Documents, Streams, Event types, Tenants, Stores and the event feed, Marten and Fisher modules:** the six list pages share the header
+  every page has and lead with their table: Tenants' table starts about 250 px from the top of a 1440×900 window instead of 362, and
+  Event types' about 132 px instead of 215. Tenants' filter is one row, and the sentences that say what a list covers stay in sight.
+- **Health page, Postgres and Marten modules:** the page is a report. A status line gives the counts by severity, each linking to the
+  first finding of its severity, and when the checks ran; the critical findings are named and linked in one line; then each finding is
+  one row that opens in place. On the Marten sample the findings start 132 px from the top of a 1440×900 window instead of about
+  1,199 px, and the page is 1,192 px tall with its rows folded, where it was 9,457. The table of what was checked is folded and
+  remembered, and a line above it says when a check failed, timed out or ran out of the sweep's time budget.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
