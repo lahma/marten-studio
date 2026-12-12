@@ -12,7 +12,8 @@ namespace DataStudio.Kafka.Services;
 /// <param name="State">The lane's state in words: <c>not searched yet</c>, <c>reading</c>, <c>read</c>, <c>stopped: …</c>, <c>not readable: …</c> or <c>nothing to compare: …</c>.</param>
 /// <param name="Rank">The lane's group in the order of decision 3.5: 0 the anchor's topic, 1 a lane with records, 2 a lane without, 3 a lane that is not readable.</param>
 /// <param name="Partial">Whether a search that is over did not read the topic to its end: stopped, refused, not reached, or with nothing to compare.</param>
-internal sealed record KafkaTimelineLane(string Topic, int Matches, DateTimeOffset? First, string State, int Rank, bool Partial = false);
+/// <param name="Related">How many of its records are related records, which is <paramref name="Matches" /> without the record the page is around; <see langword="null" /> when the lane was not made with an anchor.</param>
+internal sealed record KafkaTimelineLane(string Topic, int Matches, DateTimeOffset? First, string State, int Rank, bool Partial = false, int? Related = null);
 
 /// <summary>One dot of the time strip.</summary>
 /// <param name="Lane">The lane's index in the strip.</param>
@@ -101,13 +102,15 @@ internal static class KafkaRelatedView
     /// <param name="running">Whether the scan is running.</param>
     /// <param name="started">Whether a scan was ever started.</param>
     /// <param name="anchorTopic">The anchor's topic, or <see langword="null" /> for a seed.</param>
+    /// <param name="anchor">The record the page is around, which is not one of its related records; <see langword="null" /> for a seed.</param>
     public static IReadOnlyList<KafkaTimelineLane> Lanes(
         IReadOnlyList<KafkaRelatedLane> lanes,
         IReadOnlyList<KafkaMatch> matches,
         KafkaScanResult? result,
         bool running,
         bool started,
-        string? anchorTopic)
+        string? anchorTopic,
+        KafkaMatch? anchor = null)
     {
         ArgumentNullException.ThrowIfNull(lanes);
         ArgumentNullException.ThrowIfNull(matches);
@@ -152,7 +155,8 @@ internal static class KafkaRelatedView
                 rank = 0;
             }
 
-            drawn.Add(new KafkaTimelineLane(topic, found.Length, first, state, rank, partial));
+            int related = anchor is null ? found.Length : found.Count(x => !string.Equals(RowKey(x), RowKey(anchor), StringComparison.Ordinal));
+            drawn.Add(new KafkaTimelineLane(topic, found.Length, first, state, rank, partial, related));
         }
 
         return [.. drawn
@@ -233,7 +237,7 @@ internal static class KafkaRelatedView
         ArgumentNullException.ThrowIfNull(lanes);
 
         return started
-            ? KafkaText.RelatedTopicsSummary(lanes.Count, lanes.Count(static x => x.Matches > 0), lanes.Count(static x => x.Partial))
+            ? KafkaText.RelatedTopicsSummary(lanes.Count, lanes.Count(static x => (x.Related ?? x.Matches) > 0), lanes.Count(static x => x.Partial))
             : KafkaText.RelatedTopicsToSearch(lanes.Count);
     }
 

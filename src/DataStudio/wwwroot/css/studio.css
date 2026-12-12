@@ -18525,9 +18525,9 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* The tail's bar never changes height as a tail runs (UX3-KAFKA polish): the bar's status zone holds one row that does not wrap. The live sentence is one line, cut
-   by an ellipsis where the row ends (its whole text is its title and its content); the chips stand after it on the same line and are cut by the row's edge, never
-   wrapped; the sentence of a pause or an end is one line too. */
+/* The tail's bar does not change height while a tail reads (UX3-KAFKA polish): the bar's status zone holds one row that does not wrap. The running live sentence is one
+   line, cut by an ellipsis where the row ends (its whole text is its title and its content); the chips stand after it on the same line and are cut by the row's edge,
+   never wrapped. A sentence that says WHY (a pause, an end) is never cut: the bar does not move once the tail has stopped, so that sentence may take a second line. */
 .ms-k-workbench .ms-k-tail-bar {
     display: flex;
     flex: 1 1 0;
@@ -18545,9 +18545,7 @@ dialog.ms-modal::backdrop {
 
 .ms-k-workbench .ms-k-tail-bar .ms-k-status-stop {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .ms-k-workbench .ms-k-tail-bar > .ms-k-allowance {
@@ -18668,16 +18666,14 @@ dialog.ms-modal::backdrop {
     padding: 0;
 }
 
-/* The topics of a related-records search, folded below the matches: the summary is one line, a kept notice, and says so when a topic was not read to its end. */
+/* The topics of a related-records search, folded below the matches: the summary is a kept notice that says so when a topic was not read to its end, and is never cut: that clause carries D38 while the lanes are folded. */
 .ms-k-workbench .ms-k-lanes-fold {
     min-width: 0;
 }
 
 .ms-k-workbench .ms-k-lanes-summary {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     cursor: pointer;
     color: var(--ms-color-text-secondary);
 }

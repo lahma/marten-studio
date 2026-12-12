@@ -169,17 +169,17 @@
                         {
                             @if (running)
                             {
-                                @* A tail that reads again after a pause says so; a new tail says it started. *@
-                                <span class="ms-sr-only">@(segmentResumed ? KafkaTailText.ResumedLine : KafkaTailText.StartedLine)</span>
+                                @* A tail that reads again after a pause says so (and that it jumped, when it did); a new tail says it started. *@
+                                <span class="ms-sr-only">@(segmentJumped ? KafkaTailText.JumpedToNowLine : segmentResumed ? KafkaTailText.ResumedLine : KafkaTailText.StartedLine)</span>
                             }
                             else if (pause is { } paused)
                             {
                                 string pausedLine = KafkaTailText.PausedLine(paused, shown.Plan.Limits, spent, shown.Ring.Count);
-                                <span class="ms-k-status-stop ms-k-tail-paused" title="@pausedLine">@pausedLine</span>
+                                <span class="ms-k-status-stop ms-k-tail-paused">@pausedLine</span>
                             }
                             else if (endedBy is { } ended)
                             {
-                                <span class="ms-k-status-stop" title="@KafkaTailText.Ended(ended)">@KafkaTailText.Ended(ended)</span>
+                                <span class="ms-k-status-stop">@KafkaTailText.Ended(ended)</span>
                             }
                         }
                     </span>
@@ -206,15 +206,15 @@
                 }
             </Tools>
             <Result>
-                @if (HasPendingChange)
-                {
-                    @* The topics or the text above are no longer what these rows were read with: said in words, first, outside every disclosure. *@
-                    <p class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</p>
-                }
-
                 @if (refusal is not null)
                 {
                     <p class="ms-k-note ms-k-note-warning" role="alert">@refusal</p>
+                }
+
+                @if (HasPendingChange)
+                {
+                    @* The topics or the text above are no longer what these rows were read with: said in words, after a refusal of the visitor's latest action and outside every disclosure. *@
+                    <p class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</p>
                 }
 
                 @if (session is { } tail)
@@ -258,6 +258,9 @@
 
     /// <summary>Whether the segment that reads is the next of a tail that paused (a resume or a jump to now), and not the first of a new one.</summary>
     private bool segmentResumed;
+
+    /// <summary>Whether that segment began by Jump to now: it reads from the end of each partition and the records produced while the tail was paused were skipped.</summary>
+    private bool segmentJumped;
 
     /// <summary>Whether the status element draws no sentence to see (nothing yet, or a line only a screen reader reads): it stays in the page and takes no room.</summary>
     private bool StatusQuiet => session is null || running || (pause is null && endedBy is null);
@@ -664,6 +667,7 @@
         session = started.Session;
         segmentFromEnd = toStart.Input.ResumeFrom is null;
         segmentResumed = owner is not null;
+        segmentJumped = owner is not null && toStart.Input.ResumeFrom is null;
         segmentStartedAt = Time.GetUtcNow();
         pause = null;
         requestedPause = null;

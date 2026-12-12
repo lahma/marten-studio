@@ -259,7 +259,7 @@
                         @* The topics, folded below the matches: the summary is a kept notice (D55 rule 4) that says how many were searched, how many have records and, so that a partial
                            read is never only inside the fold, how many were not read to their end. *@
                         <details class="ms-k-lanes-fold">
-                            <summary class="@(DrawnLanes().Any(static x => x.Partial) ? "ms-k-lanes-summary ms-k-lanes-partial" : "ms-k-lanes-summary")" title="@LanesSummary()">@LanesSummary()</summary>
+                            <summary class="@(DrawnLanes().Any(static x => x.Partial) ? "ms-k-lanes-summary ms-k-lanes-partial" : "ms-k-lanes-summary")">@LanesSummary()</summary>
                             <section class="ms-k-lanes-section" aria-label="Topics">
                                 <h2 class="ms-section-title">Topics</h2>
                                 <ul class="ms-k-lanes">
@@ -655,9 +655,9 @@
 
     /// <summary>
     /// Whether the output of a run is on screen, no run is reading, and the form no longer says what it was read with. Keyed on the run and not on its result: the rows
-    /// of a run that failed are the earlier search's too.
+    /// of a run that failed are the earlier search's too, as long as something of it is on screen (a result, rows, or the topics' fold).
     /// </summary>
-    private bool HasPendingChange => shownRun is not null && !running && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
+    private bool HasPendingChange => shownRun is not null && !running && (result is not null || matches.Count > 0 || RunLanes.Count > 0) && shownFormKey is not null && !string.Equals(shownFormKey, FormKey(), StringComparison.Ordinal);
 
     private KafkaRelatedInput InputFor(KafkaClusterEntry active) =>
         new(
@@ -1129,7 +1129,7 @@
     private string LanesSummary() => KafkaRelatedView.TopicsSummary(DrawnLanes(), shownRun is not null);
 
     private IReadOnlyList<KafkaTimelineLane> DrawnLanes() =>
-        KafkaRelatedView.Lanes(RunLanes, matches, result, running, shownRun is not null, anchor?.Topic);
+        KafkaRelatedView.Lanes(RunLanes, matches, result, running, shownRun is not null, anchor?.Topic, anchor);
 
     private KafkaTimelineModel Strip() =>
         KafkaRelatedView.Strip(DrawnLanes(), matches, shownRun?.Input.From ?? planned?.Input.From ?? fromUtc, shownRun?.Input.To ?? planned?.Input.To ?? toUtc, anchor, searched: shownRun is not null);

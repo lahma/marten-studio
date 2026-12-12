@@ -130,20 +130,23 @@ public partial class KafkaWorkbenchStylesheetTests
         string.Join(' ', Block().Matches(Section()).Where(m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(selector)).Select(static m => m.Groups[2].Value));
 
     [Fact]
-    public void The_tails_bar_is_one_row_whose_live_line_is_cut_by_an_ellipsis_and_whose_chips_never_wrap()
+    public void The_tails_running_live_line_is_one_line_cut_by_an_ellipsis_and_its_chips_never_wrap_but_a_sentence_that_says_why_is_never_cut()
     {
         Declarations(".ms-k-workbench .ms-k-tail-line").Should().Contain("white-space: nowrap").And.Contain("overflow: hidden").And.Contain("text-overflow: ellipsis");
         Declarations(".ms-k-workbench .ms-k-tail-chips").Should().Contain("flex-wrap: nowrap").And.Contain("overflow: hidden");
         Declarations(".ms-k-workbench .ms-k-tail-chip").Should().Contain("white-space: nowrap");
         Declarations(".ms-k-workbench .ms-k-tail-live").Should().Contain("flex-wrap: nowrap");
         Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex-wrap: nowrap");
-        Declarations(".ms-k-workbench .ms-k-tail-bar .ms-k-status-stop").Should().Contain("white-space: nowrap").And.Contain("text-overflow: ellipsis");
+
+        // The sentence of a pause or an end says WHY (D46): it is never cut, and may take a second line once the tail has stopped and the bar does not move.
+        string why = Declarations(".ms-k-workbench .ms-k-tail-bar .ms-k-status-stop");
+        why.Should().Contain("overflow-wrap: anywhere").And.NotContain("text-overflow").And.NotContain("nowrap").And.NotContain("overflow: hidden");
     }
 
     [Fact]
-    public void The_folded_topics_of_related_records_have_a_summary_of_one_line_and_the_partial_one_is_stronger()
+    public void The_folded_topics_summary_is_never_cut_because_its_last_clause_carries_what_was_not_read_and_the_partial_one_is_stronger()
     {
-        Declarations(".ms-k-workbench .ms-k-lanes-summary").Should().Contain("white-space: nowrap").And.Contain("text-overflow: ellipsis").And.Contain("overflow: hidden");
+        Declarations(".ms-k-workbench .ms-k-lanes-summary").Should().Contain("overflow-wrap: anywhere").And.NotContain("text-overflow").And.NotContain("nowrap").And.NotContain("overflow: hidden");
         Declarations(".ms-k-workbench .ms-k-lanes-partial").Should().Contain("font-weight");
         Declarations(".ms-k-workbench .ms-k-lanes-fold").Should().Contain("min-width: 0");
     }

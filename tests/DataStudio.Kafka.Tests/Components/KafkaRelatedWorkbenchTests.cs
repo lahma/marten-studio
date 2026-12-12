@@ -279,7 +279,7 @@ public class KafkaRelatedWorkbenchTests
         IElement fold = matches.NextElementSibling!;
         fold.ClassList.Should().Contain("ms-k-lanes-fold");
         fold.HasAttribute("open").Should().BeFalse("the topics are folded");
-        fold.QuerySelector(":scope > summary")!.TextContent.Should().Be("2 topics searched, 2 with related records", "a kept notice of one line");
+        fold.QuerySelector(":scope > summary")!.TextContent.Should().Be("2 topics searched, 1 with related records", "the record the page is around is not one of its related records: orders.in holds only that record");
         fold.QuerySelector(":scope > .ms-k-lanes-section > h2")!.TextContent.Should().Be("Topics", "the heading goes into the fold with the lanes");
         fold.QuerySelectorAll("li.ms-k-lane").Should().HaveCount(2);
         result.QuerySelector(".ms-k-strip-lanes")!.QuerySelectorAll(".ms-k-strip-lane").Should().HaveCount(2, "a row for each topic that has a record");
@@ -783,7 +783,7 @@ public class KafkaRelatedWorkbenchTests
 
         page.FindAll(".ms-k-strip-label").Select(static x => x.TextContent.Trim()).Order(StringComparer.Ordinal).Should().Equal("orders.in", "orders.out");
         page.Find(".ms-k-strip-summary").TextContent.Should().Be("2 records on 2 topics from 12:00:10 to 12:00:20 UTC");
-        page.Find("details.ms-k-lanes-fold > summary").TextContent.Should().Be("3 topics searched, 2 with related records");
+        page.Find("details.ms-k-lanes-fold > summary").TextContent.Should().Be("3 topics searched, 1 with related records");
         page.Find("details.ms-k-lanes-fold > summary").ClassList.Should().NotContain("ms-k-lanes-partial", "every topic was read to its end");
         page.FindAll("details.ms-k-lanes-fold li.ms-k-lane").Should().HaveCount(3, "the folded lanes still say the topic that was read and has no record");
     }

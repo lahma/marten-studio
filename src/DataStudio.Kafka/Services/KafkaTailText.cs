@@ -21,6 +21,9 @@ internal static class KafkaTailText
     /// <summary>The line that says a paused tail reads again, for a screen reader: the status element holds it while the next segment reads (a start says <see cref="StartedLine" />).</summary>
     public const string ResumedLine = "Live tail resumed.";
 
+    /// <summary>The line that says a paused tail jumped to now and reads again from the end, for a screen reader: the records produced while it was paused were skipped.</summary>
+    public const string JumpedToNowLine = "Live tail jumped to now.";
+
     /// <summary>The quiet line first in the result zone when the topics or the search text no longer say what the rows on screen were read with.</summary>
     public const string PendingChange = "The rows below are of the earlier tail.";
 
@@ -167,14 +170,21 @@ internal static class KafkaTailText
         CultureInfo c = CultureInfo.InvariantCulture;
         List<string> caveats = [];
 
-        foreach (string note in session.Notes)
-        {
-            Add(caveats, note);
-        }
-
+        // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): what retention removed, what was refused and what
+        // jumping to now skipped. Then the per-record counts, then the plan's own notes.
         foreach (KafkaScanGap gap in session.Gaps)
         {
             Add(caveats, GapSentence(gap));
+        }
+
+        foreach (string refusal in session.TopicRefusals)
+        {
+            Add(caveats, refusal);
+        }
+
+        if (session.Jumps > 0)
+        {
+            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(session.JumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(session.JumpedOffsets, "was", "were")} skipped by jumping to now."));
         }
 
         foreach (KeyValuePair<KafkaUnknownReason, long> pair in session.UndecidableByReason.Where(static x => x.Value > 0))
@@ -187,14 +197,9 @@ internal static class KafkaTailText
             Add(caveats, string.Create(c, $"{KafkaDisplay.Count(session.NoTimestamp, "record")} had no timestamp; a tail judges {KafkaDisplay.Agree(session.NoTimestamp, "it", "them")} all the same."));
         }
 
-        foreach (string refusal in session.TopicRefusals)
+        foreach (string note in session.Notes)
         {
-            Add(caveats, refusal);
-        }
-
-        if (session.Jumps > 0)
-        {
-            Add(caveats, string.Create(c, $"{KafkaDisplay.Count(session.JumpedOffsets, "offset")} produced while the tail was paused {KafkaDisplay.Agree(session.JumpedOffsets, "was", "were")} skipped by jumping to now."));
+            Add(caveats, note);
         }
 
         return caveats;

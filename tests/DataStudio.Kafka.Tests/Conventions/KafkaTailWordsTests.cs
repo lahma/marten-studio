@@ -67,6 +67,7 @@ public class KafkaTailWordsTests
         Add("PlanNotesHeading", KafkaTailText.PlanNotesHeading);
         Add("StartedLine", KafkaTailText.StartedLine);
         Add("ResumedLine", KafkaTailText.ResumedLine);
+        Add("JumpedToNowLine", KafkaTailText.JumpedToNowLine);
         Add("PendingChange", KafkaTailText.PendingChange);
         Add("SyntaxLead", KafkaTailText.SyntaxLead);
         Add("CaveatsTitle", KafkaTailText.CaveatsTitle);

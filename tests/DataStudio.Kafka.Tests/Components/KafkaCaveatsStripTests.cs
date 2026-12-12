@@ -10,9 +10,8 @@ namespace DataStudio.Kafka.Tests.Components;
 /// </summary>
 public class KafkaCaveatsStripTests
 {
-    private static IRenderedComponent<KafkaCaveatsStrip> Render(int count, string? title = null)
+    private static IRenderedComponent<KafkaCaveatsStrip> Render(BunitContext context, int count, string? title = null)
     {
-        BunitContext context = new();
         string[] caveats = [.. Enumerable.Range(1, count).Select(static x => "Sentence " + x)];
 
         return context.Render<KafkaCaveatsStrip>(parameters =>
@@ -33,7 +32,8 @@ public class KafkaCaveatsStripTests
     [InlineData(8, "What this result does not cover (8)")]
     public void The_heading_counts_the_sentences_only_when_there_are_more_than_three(int count, string heading)
     {
-        IRenderedComponent<KafkaCaveatsStrip> strip = Render(count);
+        using BunitContext context = new();
+        IRenderedComponent<KafkaCaveatsStrip> strip = Render(context, count);
 
         strip.Find("h2").TextContent.Should().Be(heading);
         strip.Find("section").GetAttribute("aria-label").Should().Be(heading);
@@ -44,12 +44,16 @@ public class KafkaCaveatsStripTests
     [Fact]
     public void The_tails_own_title_is_counted_the_same_way()
     {
-        Render(5, "What this tail does not cover").Find("h2").TextContent.Should().Be("What this tail does not cover (5)");
+        using BunitContext context = new();
+
+        Render(context, 5, "What this tail does not cover").Find("h2").TextContent.Should().Be("What this tail does not cover (5)");
     }
 
     [Fact]
     public void No_sentence_draws_nothing()
     {
-        Render(0).FindAll("section").Should().BeEmpty();
+        using BunitContext context = new();
+
+        Render(context, 0).FindAll("section").Should().BeEmpty();
     }
 }
