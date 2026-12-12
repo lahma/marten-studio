@@ -792,8 +792,25 @@ public class JsonViewTests
         .Add(c => c.ShowPostgresCopyItems, true)
         .Add(c => c.LinqPathLabel, "Copy Marten LINQ path");
 
-    private static string TreeText(IRenderedComponent<JsonView> view) =>
-        view.FindAll("[role=tree]").Count == 0 ? string.Empty : view.Find("[role=tree]").TextContent;
+    /// <summary>
+    /// The text of the rows the tree draws. A collapsed container's one-line preview (UX3-JSON-PREVIEW) is left out: it repeats a level
+    /// the tree has not drawn, and these tests ask which rows are drawn. <see cref="JsonViewPreviewTests" /> holds the previews.
+    /// </summary>
+    private static string TreeText(IRenderedComponent<JsonView> view)
+    {
+        if (view.FindAll("[role=tree]").Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var tree = (IElement)view.Find("[role=tree]").Clone(true);
+        foreach (var preview in tree.QuerySelectorAll(".ms-json-preview").ToList())
+        {
+            preview.Remove();
+        }
+
+        return tree.TextContent;
+    }
 
     private static IElement ButtonWithText(IRenderedComponent<JsonView> view, string text) =>
         view.FindAll("button, a").First(e => e.TextContent.Trim().StartsWith(text, StringComparison.Ordinal));

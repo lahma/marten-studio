@@ -18869,3 +18869,40 @@ dialog.ms-modal::backdrop {
 .ms-plan-workbench > .ms-workbench-result {
     container: ms-query-status / inline-size;
 }
+
+/* ===== UX3-JSON-PREVIEW: a collapsed JSON node says what is in it (D55) ===== */
+
+/* A collapsed container draws the start of its members in place of "{…}": one line, cut by the row's edge, with its count after it that never shrinks.
+   The preview is aria-hidden; the key, the count and aria-expanded are what a screen reader hears. */
+.ms-json-value:has(> .ms-json-summary > .ms-json-preview) {
+    display: flex;
+    align-items: baseline;
+}
+
+.ms-json-summary:has(> .ms-json-preview) {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    align-items: baseline;
+}
+
+.ms-json-preview {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ms-json-brace);
+}
+
+.ms-json-summary:has(> .ms-json-preview) > .ms-json-count,
+.ms-json-value:has(> .ms-json-summary > .ms-json-preview) > .ms-json-badge {
+    flex: none;
+    white-space: nowrap;
+}
+
+/* LINQ mode's rows, as the where mode's: a fixed layout, so the id column keeps its width and the one-line preview is cut by the document column's edge (a preview is as wide as its text, and an automatic layout gave it the room of the id). */
+.ms-query-linq-rows {
+    table-layout: fixed;
+    width: 100%;
+}
