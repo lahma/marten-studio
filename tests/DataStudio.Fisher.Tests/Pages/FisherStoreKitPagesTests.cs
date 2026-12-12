@@ -58,7 +58,10 @@ public sealed class FisherStoreKitPagesTests
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("Latest events").And.Contain("order_placed"));
         page.Find(".ms-page-title").TextContent.Should().Be("Overview");
-        page.Markup.Should().Contain("streams").And.Contain("high-water mark");
+
+        // The labels of the facts, not the page's markup: a link's address ("events/streams") would satisfy a search of the markup on its own.
+        string[] labels = [.. page.FindAll(".ms-fact-label").Select(static x => x.TextContent.Trim())];
+        labels.Should().Contain("high-water mark").And.Contain(static x => x == "stream" || x == "streams");
     }
 
     [Fact]
