@@ -18870,6 +18870,32 @@ dialog.ms-modal::backdrop {
     container: ms-query-status / inline-size;
 }
 
+/* The plan view leads with the plan (UX3-PLAN-VIEW): the heading says how the plan was made once, what was measured stands in one wrapping row with no
+   card around it, and the sentence about the bars is a hint in the controls' row. */
+.ms-plan-strip-wrap .ms-plan-summary {
+    column-gap: var(--ms-space-xs);
+}
+
+.ms-plan-summary-sep {
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-plan-strip-wrap .ms-plan-strip {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--ms-space-xs) var(--ms-space-lg);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.ms-plan-strip-wrap .ms-plan-strip-item {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+}
+
 /* ===== UX3-JSON-PREVIEW: a collapsed JSON node says what is in it (D55) ===== */
 
 /* A collapsed container draws the start of its members in place of "{…}": one line, cut by the row's edge, with its count after it that never shrinks.

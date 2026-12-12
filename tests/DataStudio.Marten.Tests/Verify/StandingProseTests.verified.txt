@@ -109,7 +109,7 @@ src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor: 11
 src/DataStudio.Postgres/Components/Pages/Query/PlanPaste.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanSettingsPanel.razor: 3
 src/DataStudio.Postgres/Components/Pages/Query/PlanSummaryStrip.razor: 1
-src/DataStudio.Postgres/Components/Pages/Query/PlanView.razor: 16
+src/DataStudio.Postgres/Components/Pages/Query/PlanView.razor: 15
 src/DataStudio.Postgres/Components/Pages/Query/WhatIfPanel.razor: 9
 src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor: 16
 src/DataStudio.Postgres/Components/Pages/Server/AuroraSection.razor: 15
@@ -133,4 +133,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 674
+total: 673

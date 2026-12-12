@@ -6,25 +6,30 @@
     share, the triggers, rows returned, buffers and the cache hit ratio, temp written and, when they were asked for, WAL, planning
     memory and serialization. The arithmetic is PlanAnalysis.Summarize's, which the Markdown export prints too; this only draws it.
 
-    An item Postgres printed nothing for is drawn blank - a dash the stylesheet puts there, never a zero - because a plain EXPLAIN
-    has no execution time and "0 ms" would say it was fast. Every class is ms-plan-, in studio.css's 0.9-A section.
+    An item Postgres printed nothing for is not drawn (UX3-PLAN-VIEW): a plain EXPLAIN has no execution time, and neither a "0 ms" nor a
+    row of dashes belongs to a plan that was never run. Every class is ms-plan-, in studio.css's 0.9-A section.
 *@
 
 @if (summary is not null && plan is not null)
 {
     <section class="ms-plan-strip-wrap" aria-label="Plan summary">
         <p class="ms-plan-summary">
-            <span class="ms-plan-summary-item">@(plan.Analyzed ? "EXPLAIN ANALYZE" : "EXPLAIN")</span>
+            <span class="ms-plan-summary-item">@Heading(plan.Analyzed, Options)</span>
+            <span class="ms-plan-summary-sep" aria-hidden="true">·</span>
             <span class="ms-plan-summary-item">@NodeCount()</span>
         </p>
 
+        @* Only what was measured: a statistic Postgres printed nothing for is not drawn, so a plain EXPLAIN says its estimated cost and nothing else. *@
         <dl class="ms-plan-strip">
             @foreach ((string label, string value) in summary.Items)
             {
-                <div class="ms-plan-strip-item" @key="label">
-                    <dt>@label</dt>
-                    <dd>@value</dd>
-                </div>
+                @if (value.Length > 0)
+                {
+                    <div class="ms-plan-strip-item" @key="label">
+                        <dt>@label</dt>
+                        <dd>@value</dd>
+                    </div>
+                }
             }
         </dl>
 
@@ -53,6 +58,17 @@
     /// <summary>The plan, a <c>QueryPlan</c> (<see cref="object" /> because the Razor SDK emits every component as public and a public parameter cannot have an internal type).</summary>
     [Parameter]
     public object? Plan { get; set; }
+
+    /// <summary>The options the plan was made with (<c>VERBOSE</c>, <c>ANALYZE, BUFFERS</c>), said in the heading; <see langword="null" /> for a plan whose options are not known.</summary>
+    [Parameter]
+    public string? Options { get; set; }
+
+    /// <summary>
+    /// The heading's words: how the plan was made, once. <c>EXPLAIN (VERBOSE)</c> with options, else <c>EXPLAIN</c> or, for a plan that was
+    /// analyzed, <c>EXPLAIN ANALYZE</c>.
+    /// </summary>
+    internal static string Heading(bool analyzed, string? options) =>
+        string.IsNullOrWhiteSpace(options) ? (analyzed ? "EXPLAIN ANALYZE" : "EXPLAIN") : "EXPLAIN (" + options.Trim() + ")";
 
     protected override void OnParametersSet()
     {

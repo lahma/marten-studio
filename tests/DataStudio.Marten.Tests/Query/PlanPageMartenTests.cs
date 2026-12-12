@@ -61,7 +61,11 @@ public class PlanPageMartenTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-plan-tree").Should().ContainSingle());
         page.Find(".ms-plan-strip").TextContent.Should().Contain("1.2 ms");
-        page.Find(".ms-plan-caption").TextContent.Should().Contain("Planned with EXPLAIN (FORMAT JSON)");
+
+        // UX3-PLAN-VIEW: the bar says whether anything ran, once; the heading says how the plan was made.
+        page.Find(".ms-workbench-status .ms-query-status-text").TextContent.Should().Be("Planned in 3 ms; nothing ran.");
+        page.FindAll(".ms-plan-caption").Should().NotContain(static x => x.TextContent.Contains("Planned with", StringComparison.Ordinal), "the sentence the bar says is not said again under the heading");
+        page.Find(".ms-plan-summary").TextContent.Should().StartWith("EXPLAIN");
     }
 
     /// <summary>Issue #90: Marten Studio's words are the same one sentence, with no option named - and a pasted plan is still drawn.</summary>

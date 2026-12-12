@@ -42,12 +42,12 @@
     {
         @if (Analyzer)
         {
-            <PlanSummaryStrip Plan="plan" />
+            <PlanSummaryStrip Plan="plan" Options="@Options" />
         }
         else
         {
             <p class="ms-plan-summary">
-                <span class="ms-plan-summary-item">@(plan.Analyzed ? "EXPLAIN ANALYZE" : "EXPLAIN")</span>
+                <span class="ms-plan-summary-item">@PlanSummaryStrip.Heading(plan.Analyzed, Options)</span>
                 @if (plan.Root.TotalCost is { } cost)
                 {
                     <span class="ms-plan-summary-item">estimated cost @Number(cost)</span>
@@ -61,10 +61,11 @@
                     <span class="ms-plan-summary-item">ran in @Milliseconds(execution)</span>
                 }
                 <span class="ms-plan-summary-item">@NodeCount(plan)</span>
+                @BarsHint(plan)
             </p>
         }
 
-        @if (!string.IsNullOrWhiteSpace(Caption))
+        @if (!string.IsNullOrWhiteSpace(Caption) && !BarSaysWhetherRan)
         {
             <p class="ms-plan-caption">@Caption</p>
         }
@@ -97,6 +98,8 @@
                     <input type="checkbox" class="ms-plan-critical-input" checked="@critical" @onchange="OnCriticalChanged" />
                     <span>Critical path</span>
                 </label>
+
+                @BarsHint(plan)
             </div>
 
             @if (heat != PlanHeat.None)
@@ -112,13 +115,6 @@
                 </p>
             }
         }
-
-        <p class="ms-plan-legend">
-            @(plan.Timed
-                ? "Each node's bar is its share of the plan's time - its own, less the nodes below it."
-                : "Each node's bar is its share of the plan's estimated cost - its own, less the nodes below it.")
-            @(plan.Analyzed ? " Rows are per loop, as Postgres counts them." : " Rows are the planner's estimates.")
-        </p>
 
         @if (Analyzer && icicle)
         {
@@ -354,6 +350,22 @@
     [Parameter]
     public string? Caption { get; set; }
 
+    /// <summary>
+    /// The options the plan was made with, as the heading says them: <c>VERBOSE</c> gives "EXPLAIN (VERBOSE)", and none gives "EXPLAIN" (or
+    /// "EXPLAIN ANALYZE" for a plan that was analyzed). Only the Plan page knows them, for the plan it ran.
+    /// </summary>
+    [Parameter]
+    public string? Options { get; set; }
+
+    /// <summary>
+    /// Whether the host's own bar says whether the statement ran (the Plan page's status: "Planned in 12 ms; nothing ran.", "Ran under
+    /// EXPLAIN ANALYZE … and rolled back."): then the <see cref="Caption" /> is not drawn, because it would say it a second time. Off, the
+    /// default, the view says it. A caption that is a caveat of its own (a pasted plan's, the Statements drill-in's) is drawn by a host
+    /// that leaves this off.
+    /// </summary>
+    [Parameter]
+    public bool BarSaysWhetherRan { get; set; }
+
     /// <summary>The tree region's accessible name.</summary>
     [Parameter]
     public string Label { get; set; } = "Query plan";
@@ -412,6 +424,22 @@
             Evaluate(fromText ? QueryPlanTextReader.Read(Text) : QueryPlanReader.Read(Json));
         }
     }
+
+    /// <summary>
+    /// How to read a node's bar, on request: the sentence the view used to stand on, word for word, as the note of a hint. It stands in the
+    /// controls' row beside the view switch, or at the end of the summary where there are no controls.
+    /// </summary>
+    private RenderFragment BarsHint(QueryPlan plan) => __builder =>
+    {
+        <InfoHint Text="How to read the bars" Label="How to read the bars">
+            <span class="ms-plan-legend">
+                @(plan.Timed
+                    ? "Each node's bar is its share of the plan's time - its own, less the nodes below it."
+                    : "Each node's bar is its share of the plan's estimated cost - its own, less the nodes below it.")
+                @(plan.Analyzed ? " Rows are per loop, as Postgres counts them." : " Rows are the planner's estimates.")
+            </span>
+        </InfoHint>
+    };
 
     private void Evaluate(QueryPlanRead next)
     {
