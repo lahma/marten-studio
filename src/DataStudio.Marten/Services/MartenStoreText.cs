@@ -227,11 +227,12 @@ internal sealed class MartenStoreText : StoreText
     public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
 
     /// <inheritdoc />
-    public override string ArchiveNote => "Archiving marks the stream and all of its events archived. It is a write, it is audited, and Marten has no un-archive operation.";
+    /// <remarks>Marten has <c>UnArchiveStream</c> since 10.0.0-rc.2, which clears the archived mark on the stream and on its events and which the application's own code can call; the studio offers no un-archive.</remarks>
+    public override string ArchiveNote => "Archiving marks the stream and all of its events archived. It is a write, it is audited, and this studio has no un-archive operation: Marten's UnArchiveStream, called from the application's own code, undoes it.";
 
     /// <inheritdoc />
     public override string ArchiveMessage(string id) =>
-        $"Archiving marks stream {id} and every one of its events as archived. Marten has no un-archive " + "operation, so this cannot be undone from here.";
+        $"Archiving marks stream {id} and every one of its events as archived. This studio has no un-archive operation, so this cannot be undone from here; Marten's UnArchiveStream, called from the application's own code, undoes it.";
 
     /// <inheritdoc />
     public override string AggregateStreamArchived => "This stream is archived, and Marten's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Marten's own behaviour, not a limitation of this screen.";
@@ -314,7 +315,7 @@ internal sealed class MartenStoreText : StoreText
     // ---- Parked identities ----
 
     /// <inheritdoc />
-    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: the projection keeps running without them, and Marten retries a parked identity as the store is configured to. Read from mt_parked_identities in the event store's schema; Data Studio only lists them.";
+    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: the projection keeps running without them, and Marten retries a parked identity as the store is configured to. Read from mt_parked_identities in the event store's schema; Data Studio only lists them. To replay or discard one, use the application's own command line: projections parked, with --replay or --discard.";
 
     /// <inheritdoc />
     public override string ParkedIdentitiesNotCreated => "This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.";

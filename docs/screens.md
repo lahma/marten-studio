@@ -160,7 +160,7 @@ store policy and with no capability, counting each projection at its current ver
 one tenant sees only that tenant's identities on a store whose events are conjoined; on a store whose events are not (a database per tenant), Marten records
 the identities without their tenant, so a pinned visitor sees them only where the database is exclusively that tenant's, and otherwise gets one sentence saying they are listed under All
 tenants. A database whose event schema has no such table yet gets one sentence too, not a badge per row, and so does a count that stopped at its cap of groups, which says that a projection may show
-no badge though identities are parked there. Replaying or discarding an identity is Marten's; the page says it is parked and nothing more. Health check D11 raises a warning
+no badge though identities are parked there. Replaying or discarding an identity is Marten's, not the studio's: the application's own `projections parked` command line does it, with `--replay` or `--discard` and `--identity`. Health check D11 raises a warning
 for each projection that has some. Each
 shard also shows when it last progressed and a small chart of its position against the high water, drawn from the
 screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while it is rebuilt,

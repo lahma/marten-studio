@@ -184,6 +184,8 @@ internal static class ConfigurationDescriber
             new("Archived stream partitioning", YesNo(events.UseArchivedStreamPartitioning), "StoreOptions.Events.UseArchivedStreamPartitioning"),
             new("Tenant partitioned events", YesNo(events.UseTenantPartitionedEvents), "StoreOptions.Events.UseTenantPartitionedEvents"),
             new("Event skipping", YesNo(events.EnableEventSkippingInProjectionsOrSubscriptions), "StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions"),
+            new("Side effects on inline projections", YesNo(events.EnableSideEffectsOnInlineProjections), "StoreOptions.Events.EnableSideEffectsOnInlineProjections"),
+            new("Strict stream identity", YesNo(events.EnableStrictStreamIdentityEnforcement), "StoreOptions.Events.EnableStrictStreamIdentityEnforcement"),
 
             // The two switches health checks K02 and K03 are about: shown here so that a configuration finding,
             // which every visitor of the scope may see, says nothing this page does not.
@@ -201,6 +203,10 @@ internal static class ConfigurationDescriber
             "Auto-discover tag types",
             events is global::Marten.Events.IEventStoreOptions tags ? YesNo(tags.AutoDiscoverTagTypes) : "not reported",
             "StoreOptions.Events.AutoDiscoverTagTypes"));
+        values.Add(new(
+            "DCB conflict scope",
+            events is global::Marten.Events.IEventStoreOptions scope ? scope.DcbConflictScope.ToString() : "not reported",
+            "StoreOptions.Events.DcbConflictScope"));
 
         global::Marten.Events.IReadonlyMetadataConfig metadata = events.MetadataConfig;
 
@@ -229,6 +235,10 @@ internal static class ConfigurationDescriber
 
             // What health check K04 prints beside the mode: a configuration finding says nothing this page does not.
             new("Transaction-scoped leadership lock", YesNo(events.UseAdvisoryLockTransaction), "StoreOptions.Events.UseAdvisoryLockTransaction"),
+
+            // What a failing identity does under an async projection: Marten 10 parks it, and the Parked identities page lists them.
+            new("Apply errors", ErrorAction(daemon, errors => errors.ApplyErrors), "StoreOptions.Projections.Errors.ApplyErrors"),
+            new("Serialization errors", ErrorAction(daemon, errors => errors.SerializationErrors), "StoreOptions.Projections.Errors.SerializationErrors"),
         ];
 
         return new EventStoreConfiguration(
@@ -238,6 +248,13 @@ internal static class ConfigurationDescriber
             events.AllKnownEventTypes().Count,
             events.Projections().Count);
     }
+
+    /// <summary>
+    /// What the projections' error policy does for one kind of failure, or "not reported" where the store's daemon settings are not
+    /// Marten's own <c>ProjectionOptions</c> (the same cast the daemon checks make).
+    /// </summary>
+    private static string ErrorAction(JasperFx.Events.Daemon.IReadOnlyDaemonSettings daemon, Func<JasperFx.Events.Daemon.ErrorHandlingOptions, JasperFx.Events.Daemon.ProjectionErrorAction> read) =>
+        daemon is global::Marten.Events.Projections.ProjectionOptions projections ? read(projections.Errors).ToString() : "not reported";
 
     /// <summary>Describes every document type the store knows about, alias order.</summary>
     /// <param name="options">The store's read-only options.</param>

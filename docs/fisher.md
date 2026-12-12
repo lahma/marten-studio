@@ -284,7 +284,7 @@ space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210
 ## Limits
 
 - **Fisher 2.0.0-rc.6 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
-  `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters, and nothing replays or discards one.
+  `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters; the studio replays and discards none, and the application's own `projections parked` command line does.
 - **No LINQ mode and no health advisor**: the module reads Fisher's tables with SQL of its own, there is no Fisher query language to parse, and the Postgres module's
   health checks, sessions and statements pages are not drawn.
 - **A runtime tenant's file is read and never registered**: the studio does not ask Fisher for a database of a tenant it has not already got, so a daemon, a progression
