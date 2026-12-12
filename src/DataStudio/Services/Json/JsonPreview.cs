@@ -109,15 +109,30 @@ internal static class JsonPreview
 
     /// <summary>
     /// A key or a string wrapped in an isolate, so a right-to-left override inside it reverses nothing after it: the preview is one text run,
-    /// where the expanded tree draws each key and value as an element of its own. The isolating controls (U+2066 to U+2069) are dropped from
-    /// the text first, or a stored <c>U+2069</c> would close the isolate early and let the rest of the member out.
+    /// where the expanded tree draws each key and value as an element of its own. Two kinds of character are taken out of the text first, because
+    /// each would let the rest of the member out: the isolating controls (U+2066 to U+2069), or a stored <c>U+2069</c> would close the isolate early,
+    /// and the characters of bidirectional class B, which end every isolate and embedding (UAX #9, rule X8: a paragraph separator), replaced by a space.
     /// </summary>
     private static string Isolated(string text) =>
-        FirstStrongIsolate + StripIsolates(text) + PopIsolate;
+        FirstStrongIsolate + Sanitized(text) + PopIsolate;
 
-    private static string StripIsolates(string text)
+    /// <summary>
+    /// The text without the isolating controls, and with each paragraph separator - U+000A, U+000D, U+001C, U+001D, U+001E, U+0085 and U+2029, all
+    /// bidirectional class B - and U+2028 (the line separator, class WS) as a space. A line break shows as a space in the one-line preview already.
+    /// </summary>
+    private static string Sanitized(string text)
     {
-        if (text.AsSpan().IndexOfAnyInRange('\u2066', '\u2069') < 0)
+        var clean = true;
+        foreach (var c in text)
+        {
+            if (IsIsolateControl(c) || IsSeparator(c))
+            {
+                clean = false;
+                break;
+            }
+        }
+
+        if (clean)
         {
             return text;
         }
@@ -125,14 +140,21 @@ internal static class JsonPreview
         var kept = new StringBuilder(text.Length);
         foreach (var c in text)
         {
-            if (c is < '\u2066' or > '\u2069')
+            if (IsIsolateControl(c))
             {
-                kept.Append(c);
+                continue;
             }
+
+            kept.Append(IsSeparator(c) ? ' ' : c);
         }
 
         return kept.ToString();
     }
+
+    private static bool IsIsolateControl(char c) => c is >= '\u2066' and <= '\u2069';
+
+    private static bool IsSeparator(char c) =>
+        c is '\n' or '\r' or '\u001C' or '\u001D' or '\u001E' or '\u0085' or '\u2028' or '\u2029';
 
     private static string Cut(string value, int limit) =>
         value.Length <= limit ? value : JsonModelBuilder.Cut(value, limit) + "…";
