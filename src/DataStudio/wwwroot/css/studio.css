@@ -16685,18 +16685,7 @@ dialog.ms-modal::backdrop {
     margin: 0 0 var(--ms-space-md);
 }
 
-/* The topic overview: chips under the title, the stat cards, the partitions table and the configuration list. */
-.ms-k-topic-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-    margin-bottom: var(--ms-space-md);
-}
-
-.ms-k-stats {
-    margin-bottom: var(--ms-space-lg);
-}
-
+/* The topic overview: the partitions table and the configuration list (its chips and facts are the header's identity line, UX3-DETAIL-KAFKA). */
 .ms-k-partitions td {
     font-variant-numeric: tabular-nums;
 }
@@ -19386,4 +19375,58 @@ dialog.ms-modal::backdrop {
 .ms-menu-item-disabled:hover .ms-menu-item-detail,
 .ms-menu-item-disabled:focus-visible .ms-menu-item-detail {
     color: var(--ms-color-text);
+
+/* ===== UX3-DETAIL-KAFKA: the Kafka record and topic pages as detail pages (D55) ===== */
+
+/* A detail page is one identity line with the actions, then the thing itself, with its facts at the side (D55). The record's value and the topic's
+   partitions are the main content; the identity line holds what the page's old status rows and stat cards drew. */
+
+/* One fact of the identity line: its label, quiet, then its value. The line wraps as a whole (.ms-page-identity), a fact does too, so a long key never widens the page. */
+.ms-k-detail-fact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ms-k-detail-fact-label {
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-k-detail-fact-value {
+    color: var(--ms-color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A long record position or topic name is the title: it breaks where it must, rather than widening the page. */
+.ms-k-detail-page .ms-page-title {
+    overflow-wrap: anywhere;
+}
+
+/* The record page: the value on the left, the facts, headers and attributes at the side from 1100 px; below that the facts follow the value. */
+.ms-k-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ms-space-lg);
+    align-items: start;
+}
+
+.ms-k-detail-primary,
+.ms-k-detail-side,
+.ms-k-detail-main {
+    min-width: 0;
+}
+
+/* The link to a search around the record is a button in the header's row, as the permalink is in a search's detail: no underline. */
+.ms-k-detail-around {
+    text-decoration: none;
+}
+
+@media (min-width: 1100px) {
+    .ms-k-detail-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    }
 }

@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 33;
+    private const int NotYetCeiling = 31;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -58,9 +58,7 @@ public class PageAnatomyTests
         "src/DataStudio.JasperFx/Components/Pages/Stores.razor",
         "src/DataStudio.JasperFx/Components/Pages/Tenants.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaHome.razor",
-        "src/DataStudio.Kafka/Components/Pages/KafkaRecordPage.razor",
         "src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor",
-        "src/DataStudio.Kafka/Components/Pages/KafkaTopicPage.razor",
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor",
@@ -92,6 +90,8 @@ public class PageAnatomyTests
         ["src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor", "data-ms-main"),
         ["src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Query/PlanPage.razor", "<Workbench"),
+        ["src/DataStudio.Kafka/Components/Pages/KafkaRecordPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor", MainMarker),
+        ["src/DataStudio.Kafka/Components/Pages/KafkaTopicPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaTopicBody.razor", MainMarker),
     };
 
     [Fact]

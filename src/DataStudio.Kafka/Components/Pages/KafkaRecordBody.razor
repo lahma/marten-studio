@@ -16,16 +16,16 @@
    prerendering - and shows KafkaRecordRead.Text verbatim for every status that is not Found: there is one source for those sentences. A link whose
    partition, offset or topic is not valid makes no broker call. *@
 
-<div class="ms-page ms-k-record">
+<div class="ms-page ms-k-record ms-k-detail-page">
     <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
         <a href="@TopicsHref">Topics</a>
         <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
         <span>@(topic ?? "Record")</span>
     </nav>
 
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Record</h1>
-    </div>
+    @* The header is the record's identity (D55): its position as the title with a copy of its link beside it, its time and key as the identity line, and
+       what the page offers on it as the actions. The record's value is the main content. *@
+    <PageHeader Title="@HeaderTitle" TitleContent="@TitleCopy" Identity="@IdentityLine" Actions="@HeaderActions" />
 
     @if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
     {
@@ -52,10 +52,6 @@
     }
     else if (result is KafkaRecordPageResult.Read { Value: { } read })
     {
-        <p class="ms-muted ms-k-record-address">
-            <code>@topic</code> · partition @partition · offset @KafkaDisplay.Number(offset)
-        </p>
-
         @if (read.Status != KafkaRecordReadStatus.Found)
         {
             <p class="ms-k-note" role="note">@read.Text</p>
@@ -63,18 +59,14 @@
 
         @if (read.Record is { } record)
         {
-            <KafkaRecordDetail Model="@record" Cluster="@State.ActiveCluster?.Key" Kcat="@kcat" Access="@AccessOf(read, record)" OnRecordPage="true" />
-
-            @* Saves this record, or its value alone, as a file (D-M5 decision 2.8). JsonView's own Download stays off: its link is a data: URL the
-               server never hears about, so it could be neither gated nor audited. *@
-            <KafkaExportMenu Cluster="@readCluster"
-                             Matches="@((IReadOnlyList<KafkaMatch>)[record])"
-                             Source="@KafkaExportSource.Record"
-                             Topics="@((IReadOnlyList<string>)[record.Topic])"
-                             AuditText="@KafkaText.RecordExportAuditText"
-                             SourceRecords="1"
-                             SourceBytes="@record.ValueLength"
-                             ValueExtension="@KafkaExportService.ValueExtensionOf(record)" />
+            <div class="ms-k-detail-grid">
+                <div class="ms-k-detail-primary" data-ms-main>
+                    <KafkaRecordValue Model="@record" Access="@AccessOf(read, record)" OnRecordPage="true" RecordHref="@RecordHref(record.Offset)" />
+                </div>
+                <aside class="ms-k-detail-side" aria-label="Facts of this record">
+                    <KafkaRecordDetail Model="@record" Cluster="@State.ActiveCluster?.Key" Kcat="@kcat" Access="@AccessOf(read, record)" OnRecordPage="true" />
+                </aside>
+            </div>
         }
 
         @if (Neighbours(read) is { Count: > 0 } rows)
@@ -142,11 +134,6 @@
                                 RightAccess="@AccessOf(read, pair.Right)"
                                 OnClose="CloseCompareAsync" />
         }
-
-        @if (SearchAroundHref(read) is { } around)
-        {
-            <p><a class="ms-button" href="@around">Search around this record</a></p>
-        }
     }
     else
     {
@@ -183,6 +170,69 @@
     /// <summary>Completed by the frame once the cluster policy passed and the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = KafkaPageFrame.ReadyName)]
     public Task? Ready { get; set; }
+
+    private KafkaRecordRead? Shown => (result as KafkaRecordPageResult.Read)?.Value;
+
+    /// <summary>The header's title: the record's position as the address names it, which is known before the read answers.</summary>
+    private string HeaderTitle => valid && topic is not null
+        ? $"{topic} · partition {partition.ToString(CultureInfo.InvariantCulture)} · offset {KafkaDisplay.Number(offset)}"
+        : "Record";
+
+    private RenderFragment? TitleCopy => valid && topic is not null ? CopyLink : null;
+
+    /// <summary>A copy of the record's address, absolute: the title is the record, and its link is what one shares.</summary>
+    private RenderFragment CopyLink =>
+        @<CopyButton Value="@Navigation.ToAbsoluteUri(RecordHref(offset)).ToString()" Label="@KafkaText.CopyRecordLink" />;
+
+    private RenderFragment? IdentityLine => Shown?.Record is { } record ? IdentityOf(record) : null;
+
+    /// <summary>The record's time and key, which its facts list does not draw again on this page.</summary>
+    private RenderFragment IdentityOf(KafkaMatch record) =>
+        @<text>
+            <span class="ms-k-detail-fact">
+                <span class="ms-k-detail-fact-label">Timestamp</span>
+                @if (record.HasTimestamp)
+                {
+                    <span class="ms-k-detail-fact-value" title="@record.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)">@Preferences.FormatInSelectedTimeZone(record.Timestamp, "yyyy-MM-dd HH:mm:ss") (@record.TimestampType)</span>
+                }
+                else
+                {
+                    <span class="ms-k-detail-fact-value">@KafkaText.TimestampNotAvailable</span>
+                }
+            </span>
+            <span class="ms-k-detail-fact">
+                <span class="ms-k-detail-fact-label">Key</span>
+                <span class="ms-k-detail-fact-value">
+                    <span class="@KeyClass(record)">@KafkaMatchView.KeyDisplay(record.Key)</span>@if (record.Key.Truncated)
+                    {
+                        <span class="ms-muted"> (cut)</span>
+                    }<span class="ms-muted"> · @record.KeyFormat</span>
+                </span>
+            </span>
+        </text>;
+
+    private RenderFragment? HeaderActions => Shown?.Record is { } record ? ActionsOf(record) : null;
+
+    /// <summary>What the page offers on the record: the copy menu and the records around it, its links, the export, and a search around its time.</summary>
+    private RenderFragment ActionsOf(KafkaMatch record) =>
+        @<text>
+            <KafkaRecordActions Model="@record" Cluster="@State.ActiveCluster?.Key" Kcat="@kcat" Access="@AccessOf(Shown!, record)" ShowPermalink="false" />
+            <KafkaRecordLinks Model="@record" Cluster="@State.ActiveCluster?.Key" Compact="true" />
+            @* Saves this record, or its value alone, as a file (D-M5 decision 2.8). JsonView's own Download stays off: its link is a data: URL the
+               server never hears about, so it could be neither gated nor audited. *@
+            <KafkaExportMenu Cluster="@readCluster"
+                             Matches="@((IReadOnlyList<KafkaMatch>)[record])"
+                             Source="@KafkaExportSource.Record"
+                             Topics="@((IReadOnlyList<string>)[record.Topic])"
+                             AuditText="@KafkaText.RecordExportAuditText"
+                             SourceRecords="1"
+                             SourceBytes="@record.ValueLength"
+                             ValueExtension="@KafkaExportService.ValueExtensionOf(record)" />
+            @if (SearchAroundHref(Shown!) is { } around)
+            {
+                <a class="ms-btn ms-btn-sm ms-k-detail-around" href="@around">Search around this record</a>
+            }
+        </text>;
 
     private string TopicsHref => KafkaAddress.Href(KafkaAddress.TopicsRoute, State.ActiveCluster?.Key);
 

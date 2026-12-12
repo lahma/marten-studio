@@ -52,13 +52,13 @@ src/DataStudio.JasperFx/Components/Pages/Tenants.razor: 11
 src/DataStudio.JasperFx/Components/Shapes/DocumentShapePanel.razor: 8
 src/DataStudio.JasperFx/Components/Shapes/EventShapePanel.razor: 6
 src/DataStudio.JasperFx/Components/Shapes/ShapeFindingsTable.razor: 6
-src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor: 4
+src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor: 2
 src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor: 8
 src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor: 12
 src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaTailRows.razor: 2
-src/DataStudio.Kafka/Components/Pages/KafkaTopicBody.razor: 12
+src/DataStudio.Kafka/Components/Pages/KafkaTopicBody.razor: 11
 src/DataStudio.Kafka/Components/Pages/KafkaTopicsBody.razor: 2
 src/DataStudio.Kafka/Components/Shared/KafkaCapabilityDisabled.razor: 1
 src/DataStudio.Kafka/Components/Shared/KafkaDuplicates.razor: 2
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 660
+total: 657
