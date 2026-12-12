@@ -89,9 +89,12 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
                 ILocator t07 = studio.Page.Locator(Visible("t07"));
                 await UntilShownAsync(t07, HealthRefresh(studio.Page), NextSweep, "T07 after the bloated-table switch was turned on");
 
-                (await t07.Locator(".ms-health-code").InnerTextAsync()).Trim().Should().Be("T07");
-                (await t07.Locator(".ms-health-severity").InnerTextAsync()).Trim().Should().Be(
+                (await t07.Locator(".ms-finding-code").InnerTextAsync()).Trim().Should().Be("T07");
+                (await t07.Locator(".ms-finding-severity").TextContentAsync())!.Trim().Should().Be(
                     "Critical", "the switch turns autovacuum off for the table itself, and a table behind with that is Critical (G2)");
+
+                // The row is folded: what the finding carries is in its opened body.
+                await t07.Locator(":scope > summary").ClickAsync();
                 (await t07.Locator(".ms-health-evidence-row").CountAsync()).Should().BePositive("a finding carries the facts behind it");
                 (await t07.InnerTextAsync()).Should().Contain(UnhealthyDemoStore.BloatTableName, "the finding names the table the switch bloated");
                 (await t07.Locator("a.ms-health-docs").GetAttributeAsync("href")).Should().Contain(
@@ -116,18 +119,19 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
 
                 ILocator t11 = studio.Page.Locator(Visible("t11"));
                 await UntilShownAsync(t11, HealthRefresh(studio.Page), NextSweep, "T11 after the Invoice HiLo row was put near its ceiling");
-                (await t11.Locator(".ms-health-severity").InnerTextAsync()).Trim().Should().Be("Critical");
+                (await t11.Locator(".ms-finding-severity").TextContentAsync())!.Trim().Should().Be("Critical");
 
-                // Issue #87: the Critical list above the areas names T11, and its link lands on T11's card with focus.
+                // Issue #87: the Critical line at the top of the findings names T11, and its link lands on T11's card with focus.
                 string t11Card = (await t11.GetAttributeAsync("id"))!;
-                ILocator listed = studio.Page.Locator(".ms-health-critical .ms-health-critical-link").Filter(new LocatorFilterOptions { HasTextString = "T11" });
+                ILocator listed = studio.Page.Locator(".ms-health-critical-line .ms-health-critical-link").Filter(new LocatorFilterOptions { HasTextString = "T11" });
                 (await listed.CountAsync()).Should().Be(1, "the Critical list names each Critical finding the visitor is shown");
                 (await listed.GetAttributeAsync("href")).Should().EndWith("#" + t11Card, "the link names the card");
                 await listed.ClickAsync();
                 await studio.Page.WaitForFunctionAsync(
-                    "id => document.activeElement && document.activeElement.id === id",
+                    "id => document.activeElement && document.activeElement.tagName === 'SUMMARY' && document.activeElement.parentElement.id === id",
                     t11Card,
                     new PageWaitForFunctionOptions { Timeout = 10_000 });
+                (await t11.GetAttributeAsync("open")).Should().NotBeNull("the link opens the row it names (D55)");
 
                 IJSHandle recorded = await studio.Page.WaitForFunctionAsync(
                     "() => (window.__msToasts || []).find(t => t.includes('ms-toast-error') && t.includes('Health: ') && t.includes('int ids')) || null",
@@ -230,6 +234,7 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
                 await UntilShownAsync(c04, HealthRefresh(admin.Page), AfterAMinute, "C04 a minute after the session went idle");
                 await UntilShownAsync(d01, HealthRefresh(admin.Page), AfterAMinute, "D01 a minute after the gap pinned the mark");
 
+                await c04.Locator(":scope > summary").ClickAsync();
                 (await c04.InnerTextAsync()).Should().Contain(IdleSessionName, "admin passes the activity gate, so C04 names the session");
 
                 // The Projections screen draws D01 from the same sweep, without starting one.
@@ -248,6 +253,7 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
 
                     // The finding is the database's, so viewer sees it; who the sessions are is withheld, row by row: every
                     // "Session n" line, which for admin names the process, role and application.
+                    await withheld.Locator(":scope > summary").ClickAsync();
                     int sessionRows = 0;
 
                     foreach (ILocator row in await withheld.Locator(".ms-health-evidence-row").AllAsync())
@@ -313,7 +319,7 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
 
             ILocator d02 = studio.Page.Locator(Visible("d02"));
             await UntilShownAsync(d02, HealthRefresh(studio.Page), NextSweep, "D02 on a host that runs no daemon");
-            (await d02.Locator(".ms-health-severity").InnerTextAsync()).Trim().Should().Be("Critical");
+            (await d02.Locator(".ms-finding-severity").TextContentAsync())!.Trim().Should().Be("Critical");
 
             await studio.GoAsync(host.StudioUrl("marten/projections"));
             ILocator banner = studio.Page.Locator("section.ms-health-banner-d02");

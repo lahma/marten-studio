@@ -20,11 +20,11 @@ internal static class HealthBrowser
     public static readonly TimeSpan AfterAMinute = TimeSpan.FromSeconds(240);
 
     /// <summary>A finding's card in the unmuted list, by code.</summary>
-    /// <remarks>The card itself, by element: its title's id starts the same way (<c>finding-t07-…-title</c>).</remarks>
-    public static string Visible(string code) => ".ms-health-area article[id^='finding-" + code + "']";
+    /// <remarks>The row itself, by element (D55): it is the one <c>details</c> whose id starts so, and it is folded until opened.</remarks>
+    public static string Visible(string code) => ".ms-health-area details.ms-finding-row[id^='finding-" + code + "']";
 
     /// <summary>A finding's card in the muted list - drawn inside a closed <c>details</c>, so attached rather than visible.</summary>
-    public static string Muted(string code) => ".ms-health-muted article[id^='finding-" + code + "']";
+    public static string Muted(string code) => ".ms-health-muted details.ms-finding-row[id^='finding-" + code + "']";
 
     /// <summary>The Health page's Refresh.</summary>
     public static ILocator HealthRefresh(IPage page) =>
@@ -141,7 +141,7 @@ internal static class HealthBrowser
         IJSHandle agreed = await page.WaitForFunctionAsync(
             """
             () => {
-              const page = document.querySelectorAll('.ms-health-area .ms-health-finding-warning, .ms-health-area .ms-health-finding-critical').length;
+              const page = document.querySelectorAll('.ms-health-area .ms-finding-warning, .ms-health-area .ms-finding-critical').length;
               const link = [...document.querySelectorAll('.ms-nav-link')].find(a => a.textContent.includes('Health'));
               const badge = link ? link.querySelector('.ms-nav-badge') : null;
               const shown = badge ? parseInt(badge.textContent.trim(), 10) : 0;

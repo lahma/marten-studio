@@ -27,7 +27,7 @@ public class PageAnatomyTests
     /// The most pages that may still be unconverted. Each converting packet lowers it to the new count of
     /// <see cref="NotYetConverted" />; a new page is born converted, so it never rises.
     /// </summary>
-    private const int NotYetCeiling = 25;
+    private const int NotYetCeiling = 24;
 
     /// <summary>The marker a page marks its main content with.</summary>
     private const string MainMarker = "data-ms-main";
@@ -56,7 +56,6 @@ public class PageAnatomyTests
         "src/DataStudio.Marten/Components/Pages/Schema/Schema.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor",
         "src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor",
-        "src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor",
         "src/DataStudio.Postgres/Components/Pages/Maintenance/Maintenance.razor",
         "src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor",
         "src/DataStudio.Postgres/Components/Pages/Server/Server.razor",
@@ -92,6 +91,7 @@ public class PageAnatomyTests
         ["src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Stores.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Stores.razor", "data-ms-main"),
         ["src/DataStudio.JasperFx/Components/Pages/Tenants.razor"] = ("src/DataStudio.JasperFx/Components/Pages/Tenants.razor", "data-ms-main"),
+        ["src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor"] = ("src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor", "data-ms-main"),
     };
 
     [Fact]

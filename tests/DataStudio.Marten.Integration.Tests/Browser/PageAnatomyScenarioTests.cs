@@ -2053,4 +2053,98 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     [BrowserFact]
     public Task The_event_feed_starts_within_300_px_and_does_not_scroll_sideways_at_390_px() =>
         AssertListPageAsync("feed", "marten/events/feed", "() => document.querySelector('[data-ms-main] .ms-timeline-item, .ms-timeline[data-ms-main] .ms-timeline-item') !== null", "Event feed", ".ms-follow-bar");
+
+    /// <summary>
+    /// UX3-HEALTH (D55): the Health page is a report. At 1440x900 its findings, one folded row each, are its main content and start within
+    /// 300 px of the top; none is open; the page is short while they are folded; and at 390 px the document does not scroll sideways.
+    /// Exact pixels are recorded, not asserted: they are one font's.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_health_page_leads_with_its_findings_folded_and_the_document_does_not_scroll_sideways_at_390()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-health", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/health"));
+            await page.Locator("[data-ms-main] details.ms-finding-row").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-health .ms-loading-spinner') === null && document.querySelector('.ms-health-checks') !== null", null, Wait);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const main = document.querySelector('[data-ms-main]');
+                    const rows = [...main.querySelectorAll('details.ms-finding-row')];
+                    const checks = document.querySelector('.ms-health-checks');
+                    return {
+                        mains: document.querySelectorAll('[data-ms-main]').length,
+                        mainTop: main.getBoundingClientRect().top,
+                        mainHeight: main.getBoundingClientRect().height,
+                        rows: rows.length,
+                        open: rows.filter(r => r.open).length,
+                        headings: main.querySelectorAll('summary h3.ms-finding-heading').length,
+                        checksTop: checks.getBoundingClientRect().top + window.scrollY,
+                        documentHeight: document.documentElement.scrollHeight,
+                        buttonsAboveMain: [...document.querySelectorAll('.ms-health button, .ms-health a')]
+                            .filter(e => e.getBoundingClientRect().bottom <= main.getBoundingClientRect().top && !e.closest('.ms-page-head') && !e.closest('.ms-alert')).length,
+                    };
+                }
+                """);
+
+            double mainTop = m.GetProperty("mainTop").GetDouble();
+            int rows = m.GetProperty("rows").GetInt32();
+            Record($"health: main content top {mainTop:0.#} px (was 1,199 for the first finding), {rows} rows, {m.GetProperty("open").GetInt32()} open, main height {m.GetProperty("mainHeight").GetDouble():0.#}, status table top {m.GetProperty("checksTop").GetDouble():0.#}, document height {m.GetProperty("documentHeight").GetDouble():0.#} px (was 9,457)");
+
+            m.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
+            mainTop.Should().BeLessThanOrEqualTo(300, "the findings start within 300 px of the top at 1440x900");
+            rows.Should().BePositive("the sample has findings");
+            m.GetProperty("open").GetInt32().Should().Be(0, "a finding is folded until the visitor, or an address, opens it");
+            m.GetProperty("headings").GetInt32().Should().Be(rows, "each finding is still a heading, so a screen reader moves between them");
+            m.GetProperty("buttonsAboveMain").GetInt32().Should().Be(0, "only the page's own header stands above the findings");
+
+            // An h3 inside a summary whose own box is `display: contents` must still be a heading to a screen reader. Playwright's GetByRole uses its
+            // own role engine (implicit ARIA roles, and it skips what is hidden), which is not the browser's accessibility tree and is no screen
+            // reader: it asks whether the markup still reads as one level-3 heading per finding row, not whether any particular assistive technology
+            // announces it.
+            (await page.Locator("[data-ms-main]").GetByRole(AriaRole.Heading, new() { Level = 3 }).CountAsync())
+                .Should().Be(rows, "each finding row is a heading in the accessibility tree");
+
+            // A count in the header opens the row it leads to and puts focus on its summary: the browser raises no navigation event for a link that
+            // only adds a fragment to the current address, so the link carries its own click.
+            ILocator count = page.Locator(".ms-page-head a.ms-fact-link").First;
+            string href = (await count.GetAttributeAsync("href"))!;
+            string target = href[(href.IndexOf('#', StringComparison.Ordinal) + 1)..];
+            await count.ClickAsync();
+            await page.WaitForFunctionAsync(
+                "id => { const row = document.getElementById(id); return row !== null && row.open && document.activeElement === row.querySelector(':scope > summary'); }",
+                target,
+                Wait);
+
+            // A row opens in place, and what it holds is the card's: the explanation, the evidence, and Mute.
+            ILocator first = page.Locator("[data-ms-main] details.ms-finding-row").First;
+            if ((await first.GetAttributeAsync("open")) is null)
+            {
+                await first.Locator(":scope > summary").ClickAsync();
+            }
+
+            (await first.GetAttributeAsync("open")).Should().NotBeNull();
+            (await first.Locator(".ms-health-why").IsVisibleAsync()).Should().BeTrue();
+            (await first.Locator(".ms-health-mute").IsVisibleAsync()).Should().BeTrue();
+
+            // Every row open, so the longest content is what the narrow window is measured with.
+            ILocator folded = page.Locator("[data-ms-main] details.ms-finding-row:not([open]) > summary");
+            while (await folded.CountAsync() > 0)
+            {
+                await folded.First.ClickAsync();
+            }
+
+            (await page.Locator("[data-ms-main] details.ms-finding-row:not([open])").CountAsync()).Should().Be(0);
+
+            await page.SetViewportSizeAsync(390, 844);
+            await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth", null, Wait);
+            await studio.AssertNoSidewaysScrollAsync("the Health page at 390 px");
+
+            studio.AssertClean("the Health page's anatomy");
+        });
+    }
 }

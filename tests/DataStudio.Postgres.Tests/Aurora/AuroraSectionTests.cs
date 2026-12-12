@@ -142,7 +142,7 @@ public class AuroraSectionTests
 
         context.Health.Report = context.Health.Report with { Server = null, StatisticsReset = null };
         var plain = context.Render<DataStudio.Postgres.Components.Pages.Health.HealthPage>();
-        plain.WaitForAssertion(() => plain.FindAll(".ms-health-summary").Should().ContainSingle());
+        plain.WaitForAssertion(() => plain.FindAll(".ms-health-checks").Should().ContainSingle());
         plain.FindAll(".ms-aur-answer").Should().BeEmpty("a self-hosted server with no capacity source has nothing to say");
         plain.FindAll(".ms-aur-reset").Should().BeEmpty();
     }

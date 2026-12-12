@@ -94,7 +94,7 @@ src/DataStudio.Postgres/Components/Pages/Database/ConnectionWorthALook.razor: 5
 src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor: 14
 src/DataStudio.Postgres/Components/Pages/Database/SessionsBlocking.razor: 8
 src/DataStudio.Postgres/Components/Pages/Database/SessionsHolders.razor: 14
-src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor: 15
+src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor: 8
 src/DataStudio.Postgres/Components/Pages/Health/SnapshotCompare.razor: 2
 src/DataStudio.Postgres/Components/Pages/Health/SnapshotMenu.razor: 1
 src/DataStudio.Postgres/Components/Pages/Maintenance/Maintenance.razor: 27
@@ -132,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 653
+total: 646

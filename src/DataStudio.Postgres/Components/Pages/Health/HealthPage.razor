@@ -25,49 +25,116 @@
 <PageTitle>Health</PageTitle>
 
 <div class="ms-page ms-health">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Health</h1>
-        <div class="ms-health-actions">
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
-            <button type="button"
-                    class="ms-button ms-health-deeper"
-                    @onclick="RunDeeperAsync"
-                    disabled="@(!interactive || busy || report?.DeeperChecksAllowed != true)"
-                    title="@DeeperTitle">
-                Run deeper checks
-            </button>
-            @if (report?.StatementChecksExist == true)
+    @* The page is a report (D55): a header that says what was found and when, then one folded row per finding. The standing paragraphs are the
+       About's and the hints' beside the buttons they explain, word for word; what changes how the page reads stays below as one line each. *@
+    <PageHeader Title="Health" AboutKey="postgres/health">
+        <TitleContent>
+            @if (ShowsReport)
             {
-                @* The service runs the statement checks only for a visitor through the activity gate, whatever this
-                   button says; the disabled state is so the refusal is not a surprise. *@
-                <button type="button"
-                        class="ms-button ms-health-statements"
-                        @onclick="RunStatementsAsync"
-                        disabled="@(!interactive || busy || report?.StatementChecksAllowed != true)"
-                        title="@StatementsTitle">
-                    Run statement checks
-                </button>
+                <FactLine Label="Findings by severity and when the checks ran">
+                    @foreach ((HealthSeverity severity, int count, HealthReportFinding? first) in SeverityFacts)
+                    {
+                        <Fact @key="severity"
+                              Value="@count.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                              Label="@HealthPresentation.SeverityNoun(severity, count)"
+                              Href="@(first is null ? null : HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, first))" />
+                    }
+                    @if (VisibleFindings.Count == 0)
+                    {
+                        <Fact Value="0" Label="findings" />
+                    }
+                    @if (report!.MeasuredAt is { } checkedAt)
+                    {
+                        <li class="ms-fact" title="@Preferences.FormatInSelectedTimeZone(checkedAt)">
+                            <span class="ms-fact-label">checked</span>
+                            <span class="ms-fact-value">@Preferences.FormatInSelectedTimeZone(checkedAt, "HH:mm")</span>,
+                            <TimeAgo Timestamp="checkedAt" />
+                        </li>
+                    }
+                </FactLine>
             }
-            <SnapshotMenu />
-        </div>
-    </div>
+        </TitleContent>
+        <Actions>
+            <div class="ms-health-actions">
+                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+                <span class="ms-health-control">
+                    <button type="button"
+                            id="ms-health-deeper"
+                            class="ms-button ms-health-deeper"
+                            @onclick="RunDeeperAsync"
+                            disabled="@(!interactive || busy || report?.DeeperChecksAllowed != true)"
+                            aria-describedby="@(DeeperNote is not null ? "ms-health-deeper-note" : null)"
+                            title="@DeeperTitle">
+                        Run deeper checks
+                    </button>
+                    @if (DeeperNote is { } deeperNote)
+                    {
+                        <InfoHint Label="About run deeper checks" NoteId="ms-health-deeper-note">@deeperNote</InfoHint>
+                    }
+                </span>
+                @if (report?.StatementChecksExist == true)
+                {
+                    @* The service runs the statement checks only for a visitor through the activity gate, whatever this
+                       button says; the disabled state is so the refusal is not a surprise. *@
+                    <span class="ms-health-control">
+                        <button type="button"
+                                id="ms-health-statements"
+                                class="ms-button ms-health-statements"
+                                @onclick="RunStatementsAsync"
+                                disabled="@(!interactive || busy || report?.StatementChecksAllowed != true)"
+                                aria-describedby="@(StatementsNote is not null ? "ms-health-statements-note" : null)"
+                                title="@StatementsTitle">
+                            Run statement checks
+                        </button>
+                        @if (StatementsNote is { } statementsNote)
+                        {
+                            <InfoHint Label="About run statement checks" NoteId="ms-health-statements-note">@statementsNote</InfoHint>
+                        }
+                    </span>
+                }
+                <SnapshotMenu />
+            </div>
+        </Actions>
+        <About>
+            @if (Settings.Text.ConfigurationDeclaresTables)
+            {
+                <p class="ms-health-lead">
+                    What the advisor sees in this database: the store's configuration and the database's own statistics, read
+                    only while this page or the Overview is open, once per <code>HealthInterval</code> for everybody watching.
+                    It changes nothing, and every remedy is a line for the host's own <code>StoreOptions</code> - never DDL.
+                </p>
+            }
+            else
+            {
+                <p class="ms-health-lead">
+                    What the advisor sees in this database: the database's own statistics, read only while this page or the
+                    Overview is open, once per <code>HealthInterval</code> for everybody watching. It changes nothing. A remedy is
+                    a server setting, or SQL for whoever owns the schema to put in a migration - the studio never runs it.
+                </p>
+            }
 
-    @if (Settings.Text.ConfigurationDeclaresTables)
-    {
-    <p class="ms-health-lead">
-        What the advisor sees in this database: the store's configuration and the database's own statistics, read
-        only while this page or the Overview is open, once per <code>HealthInterval</code> for everybody watching.
-        It changes nothing, and every remedy is a line for the host's own <code>StoreOptions</code> - never DDL.
-    </p>
-    }
-    else
-    {
-        <p class="ms-health-lead">
-            What the advisor sees in this database: the database's own statistics, read only while this page or the
-            Overview is open, once per <code>HealthInterval</code> for everybody watching. It changes nothing. A remedy is
-            a server setting, or SQL for whoever owns the schema to put in a migration - the studio never runs it.
-        </p>
-    }
+            @if (ShowsReport)
+            {
+                @if (report!.MeasuredAt is { } measured)
+                {
+                    <p class="ms-health-summary-line">
+                        Checked @Preferences.FormatInSelectedTimeZone(measured) (<TimeAgo Timestamp="measured" />)@SweepDuration(report).
+                        @report.History
+                    </p>
+                }
+
+                <ServerAnswer Model="report.Server" />
+
+                <p class="ms-health-summary-line ms-health-cost">
+                    @(report.Cost is { } cost ? HealthPresentation.Cost(cost, Settings.Text) : "Studio cost: withheld - " + report.CostWithheld + ".")
+                    @if (report.StudioConnections is { } share)
+                    {
+                        @(" " + HealthPresentation.Share(share, Settings))
+                    }
+                </p>
+            }
+        </About>
+    </PageHeader>
 
     @if (!interactive || (loading && report is null))
     {
@@ -96,69 +163,29 @@
     }
     else
     {
-        <div class="ms-health-summary">
-            @if (report.MeasuredAt is { } measured)
-            {
-                <p class="ms-health-summary-line">
-                    Checked @Preferences.FormatInSelectedTimeZone(measured) (<TimeAgo Timestamp="measured" />)@SweepDuration(report).
-                    @report.History
-                </p>
-            }
-
-            <ServerAnswer Model="report.Server" />
-
-            <p class="ms-health-summary-line ms-health-cost">
-                @(report.Cost is { } cost ? HealthPresentation.Cost(cost, Settings.Text) : "Studio cost: withheld - " + report.CostWithheld + ".")
-                @if (report.StudioConnections is { } share)
+        @* What a refused button means for what is on screen stays a line of its own: it says the findings below are the last run's, or that
+           some are not shown to this visitor. *@
+        @if (report.DeeperChecksExist && !report.DeeperChecksAllowed)
+        {
+            @* The service refuses the run whatever this says (it reads Run as IfCached for this visitor); the note
+               is so the disabled button is not a mystery. *@
+            <p class="ms-health-summary-line ms-health-deeper-note">
+                "Run deeper checks" is off for you: it reads a bounded slice of the data in every table it checks, a
+                database-wide read, so it @report.DeeperChecksRefused.
+                @if (report.DeeperMeasuredAt is { } shared)
                 {
-                    @(" " + HealthPresentation.Share(share, Settings))
+                    <text>Results of the last run, @Preferences.FormatInSelectedTimeZone(shared), are shown below where you may see them.</text>
                 }
             </p>
+        }
 
-            @if (!report.DeeperChecksExist)
-            {
-                <p class="ms-health-summary-line ms-health-deeper-note">
-                    "Run deeper checks" reads a bounded slice of the data itself, behind its button and cached for five
-                    minutes. This version of the studio has no such check yet, so the button is off.
-                </p>
-            }
-            else if (!report.DeeperChecksAllowed)
-            {
-                @* The service refuses the run whatever this says (it reads Run as IfCached for this visitor); the note
-                   is so the disabled button is not a mystery. *@
-                <p class="ms-health-summary-line ms-health-deeper-note">
-                    "Run deeper checks" is off for you: it reads a bounded slice of the data in every table it checks, a
-                    database-wide read, so it @report.DeeperChecksRefused.
-                    @if (report.DeeperMeasuredAt is { } shared)
-                    {
-                        <text>Results of the last run, @Preferences.FormatInSelectedTimeZone(shared), are shown below where you may see them.</text>
-                    }
-                </p>
-            }
-            else if (report.DeeperMeasuredAt is { } deeper)
-            {
-                <p class="ms-health-summary-line">Deeper checks last ran @Preferences.FormatInSelectedTimeZone(deeper).</p>
-            }
-
-            @if (report.StatementChecksExist && !report.StatementChecksAllowed)
-            {
-                <p class="ms-health-summary-line ms-health-statements-note">
-                    "Run statement checks" is off for you: it reads pg_stat_statements - statements' text, and the plans of
-                    @Settings.Text.SourcePossessive own - so it @report.StatementChecksRefused. Its findings are not shown to you either.
-                </p>
-            }
-            else if (report.StatementsMeasuredAt is { } statementsAt)
-            {
-                <p class="ms-health-summary-line ms-health-statements-note">Statement checks last ran @Preferences.FormatInSelectedTimeZone(statementsAt).</p>
-            }
-            else if (report.StatementChecksExist)
-            {
-                <p class="ms-health-summary-line ms-health-statements-note">
-                    "Run statement checks" reads pg_stat_statements as @Settings.Text.SourcePossessive own role and plans @Settings.Text.SourcePossessive most
-                    expensive statements, on demand and cached for five minutes. It has not run here recently.
-                </p>
-            }
-        </div>
+        @if (report.StatementChecksExist && !report.StatementChecksAllowed)
+        {
+            <p class="ms-health-summary-line ms-health-statements-note">
+                "Run statement checks" is off for you: it reads pg_stat_statements - statements' text, and the plans of
+                @Settings.Text.SourcePossessive own - so it @report.StatementChecksRefused. Its findings are not shown to you either.
+            </p>
+        }
 
         @if (actionError is { Length: > 0 })
         {
@@ -204,105 +231,128 @@
             </div>
         }
 
-        @if (VisibleFindings.Count == 0)
+        @if (report.Checks.Where(static x => x.Outcome == HealthCheckOutcome.Failed).Select(static x => x.Code).ToList() is { Count: > 0 } failedChecks)
         {
-            @* Never an all-clear while findings are withheld: the notice above counts them, and this must not then say
-               that no check found anything. *@
-            <div class="ms-empty ms-health-empty">
-                <p class="ms-empty-title">@(report.WithheldCount > 0 ? "Nothing to show you" : "Nothing to report")</p>
-                <p class="ms-empty-description">@EmptyDescription(report)</p>
+            @* A check that could not run means a finding may be missing: said as one line, and the table under What was checked says why. *@
+            <div class="ms-alert ms-alert-warning ms-health-checks-failed" role="status">
+                <div class="ms-alert-content">
+                    <p>@HealthPresentation.Count(failedChecks.Count, "check") could not run: @string.Join(", ", failedChecks). The list under What was checked says why.</p>
+                </div>
             </div>
         }
-        else
-        {
-            @if (CriticalFindings is { Count: > 0 } critical)
-            {
-                @* Issue #87: the areas keep their order, so a Critical finding can sit below every Warning of the areas before it; this
-                   names each one the visitor may see (a withheld finding is counted above, never named) and links its card. *@
-                <section class="ms-section ms-health-critical" aria-labelledby="ms-health-critical-title">
-                    <h2 class="ms-section-title" id="ms-health-critical-title">@HealthPresentation.Count(critical.Count, "critical finding")</h2>
-                    <ul class="ms-health-critical-list">
-                        @foreach (HealthReportFinding finding in critical)
-                        {
-                            <li class="ms-health-critical-item" @key="finding.MuteKey">
-                                <a class="ms-health-critical-link"
-                                   href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)"
-                                   @onclick="() => ShowFindingAsync(finding.Anchor)">
-                                    <code class="ms-health-code">@finding.Code</code>
-                                    <span class="ms-health-critical-title">@finding.Finding.Title</span>
-                                </a>
-                            </li>
-                        }
-                    </ul>
-                </section>
-            }
 
-            @foreach (IGrouping<HealthArea, HealthReportFinding> group in VisibleFindings.GroupBy(static x => x.Finding.Area).OrderBy(static x => x.Key))
+        <div class="ms-health-findings" data-ms-main>
+            @if (VisibleFindings.Count == 0)
             {
-                <section class="ms-section ms-health-area" @key="group.Key" aria-label="@HealthPresentation.AreaTitle(group.Key)">
-                    <h2 class="ms-section-title">@HealthPresentation.AreaTitle(group.Key)</h2>
-
-                    @foreach (HealthReportFinding finding in group)
-                    {
-                        @FindingCard(finding, muted: false)
-                    }
-                </section>
+                @* Never an all-clear while findings are withheld: the notice above counts them, and this must not then say
+                   that no check found anything. *@
+                <div class="ms-empty ms-health-empty">
+                    <p class="ms-empty-title">@(report.WithheldCount > 0 ? "Nothing to show you" : "Nothing to report")</p>
+                    <p class="ms-empty-description">@EmptyDescription(report)</p>
+                </div>
             }
-        }
+            else
+            {
+                @if (CriticalFindings is { Count: > 0 } critical)
+                {
+                    @* Issue #87: the areas keep their order, so a Critical finding can sit below every Warning of the areas before it; this one line
+                       names each one the visitor may see (a withheld finding is counted above, never named) and links its row, which the script
+                       opens and takes focus to. It counts nothing: the header's counts do. *@
+                    <div class="ms-health-critical-line" role="group" aria-label="Critical findings">
+                        <span class="ms-health-critical-label">Critical</span>
+                        <ul class="ms-health-critical-names" role="list">
+                            @foreach (HealthReportFinding finding in critical)
+                            {
+                                <li class="ms-health-critical-item" @key="finding.MuteKey">
+                                    <a class="ms-health-critical-link"
+                                       href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)"
+                                       @onclick="() => ShowFindingAsync(finding.Anchor)">
+                                        <code class="ms-health-code">@finding.Code</code>
+                                        <span class="ms-health-critical-title">@finding.Finding.Title</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @foreach (IGrouping<HealthArea, HealthReportFinding> group in VisibleFindings.GroupBy(static x => x.Finding.Area).OrderBy(static x => x.Key))
+                {
+                    <section class="ms-section ms-health-area" @key="group.Key" aria-label="@HealthPresentation.AreaTitle(group.Key)">
+                        <h2 class="ms-section-title">@HealthPresentation.AreaTitle(group.Key)</h2>
+
+                        <div class="ms-health-rows">
+                            @foreach (HealthReportFinding finding in group)
+                            {
+                                @FindingCard(finding, muted: false)
+                            }
+                        </div>
+                    </section>
+                }
+            }
+        </div>
 
         @if (MutedFindings.Count > 0)
         {
             <details class="ms-health-muted">
                 <summary>@HealthPresentation.Count(MutedFindings.Count, "finding") muted in this browser</summary>
-                @foreach (HealthReportFinding finding in MutedFindings)
-                {
-                    @FindingCard(finding, muted: true)
-                }
+                <div class="ms-health-muted-list">
+                    @foreach (HealthReportFinding finding in MutedFindings)
+                    {
+                        @FindingCard(finding, muted: true)
+                    }
+                </div>
             </details>
         }
 
-        <section class="ms-section ms-health-checks">
-            <h2 class="ms-section-title">What was checked</h2>
-            <TableScroll Label="Health checks table">
-                <table class="ms-table ms-health-check-table">
-                    <thead>
-                        <tr>
-                            <th>Code</th>
-                            <th>Check</th>
-                            <th>Reads</th>
-                            <th>Result</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (HealthCheckStatus check in report.Checks)
-                        {
-                            <tr class="ms-table-row ms-health-check-@check.Outcome.ToString().ToLowerInvariant()" @key="check.Code">
-                                <td class="ms-table-cell ms-table-cell-mono"><a href="@check.DocsUrl" target="_blank" rel="noopener noreferrer">@check.Code</a></td>
-                                <td class="ms-table-cell">@check.Title</td>
-                                <td class="ms-table-cell">@HealthPresentation.TierLabel(check.Tier)</td>
-                                <td class="ms-table-cell">
-                                    <span class="ms-health-outcome">@HealthPresentation.OutcomeLabel(check.Outcome, check.FindingCount, check.FindingsWithheld)</span>
-                                    @if (check.AcceptedCount > 0)
-                                    {
-                                        @* The host's own words, drawn as text (Blazor encodes it): the finding is shown here, muted and counted nowhere. *@
-                                        <span class="ms-health-accepted">
-                                            <span class="ms-health-accepted-label">Accepted</span>@HealthPresentation.AcceptedReasonText(check.AcceptedReason)
-                                        </span>
-                                    }
-                                    @if (check.Problem is { Length: > 0 } problem)
-                                    {
-                                        <span class="ms-health-outcome-detail">@problem</span>
-                                    }
-                                    else if (check.Note is { Length: > 0 } note)
-                                    {
-                                        <span class="ms-health-outcome-detail">@note</span>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </TableScroll>
+        <section class="ms-section ms-health-checks" aria-label="What was checked">
+            @* The status table is the page's record of what ran, not its job: it folds where it stands and the browser remembers it. What it says
+               that changes how the findings read, a check that could not run, stays a line above. *@
+            <Collapsible Title="What was checked" RememberKey="postgres/health/checked">
+                <Summary>@HealthPresentation.Count(report.Checks.Count, "check")</Summary>
+                <ChildContent>
+                    <TableScroll Label="Health checks table">
+                        <table class="ms-table ms-health-check-table">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Check</th>
+                                    <th>Reads</th>
+                                    <th>Result</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (HealthCheckStatus check in report.Checks)
+                                {
+                                    <tr class="ms-table-row ms-health-check-@check.Outcome.ToString().ToLowerInvariant()" @key="check.Code">
+                                        <td class="ms-table-cell ms-table-cell-mono"><a href="@check.DocsUrl" target="_blank" rel="noopener noreferrer">@check.Code</a></td>
+                                        <td class="ms-table-cell">@check.Title</td>
+                                        <td class="ms-table-cell">@HealthPresentation.TierLabel(check.Tier)</td>
+                                        <td class="ms-table-cell">
+                                            <span class="ms-health-outcome">@HealthPresentation.OutcomeLabel(check.Outcome, check.FindingCount, check.FindingsWithheld)</span>
+                                            @if (check.AcceptedCount > 0)
+                                            {
+                                                @* The host's own words, drawn as text (Blazor encodes it): the finding is shown here, muted and counted nowhere. *@
+                                                <span class="ms-health-accepted">
+                                                    <span class="ms-health-accepted-label">Accepted</span>@HealthPresentation.AcceptedReasonText(check.AcceptedReason)
+                                                </span>
+                                            }
+                                            @if (check.Problem is { Length: > 0 } problem)
+                                            {
+                                                <span class="ms-health-outcome-detail">@problem</span>
+                                            }
+                                            else if (check.Note is { Length: > 0 } note)
+                                            {
+                                                <span class="ms-health-outcome-detail">@note</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </ChildContent>
+            </Collapsible>
         </section>
     }
 </div>
@@ -353,8 +403,21 @@
     private List<HealthReportFinding> CriticalFindings =>
         [.. VisibleFindings.Where(static x => x.Severity == HealthSeverity.Critical)];
 
-    /// <summary>The card elements by id, so a click on the Critical list can move focus to the card it names.</summary>
-    private readonly Dictionary<string, ElementReference> cards = [];
+    /// <summary>
+    /// Whether a report with findings and no refusal is on screen: what the header's status and the About's report lines need. A poll's
+    /// <c>loading</c> does not take them away, as it does not take the rows.
+    /// </summary>
+    private bool ShowsReport => interactive && error is not { Length: > 0 } && report is { Refusal: HealthRefusal.None };
+
+    /// <summary>
+    /// The header's counts: each severity this visitor is shown and has not muted, worst first, with the first finding of it to link to.
+    /// A severity with none is left out.
+    /// </summary>
+    private List<(HealthSeverity Severity, int Count, HealthReportFinding? First)> SeverityFacts => [.. VisibleFindings
+        .OrderBy(static x => x.Finding.Area)
+        .GroupBy(static x => x.Severity)
+        .OrderBy(static x => x.Key)
+        .Select(static x => (x.Key, x.Count(), (HealthReportFinding?) x.First()))];
 
     private List<HealthReportFinding> MutedFindings =>
         report is null ? [] : [.. report.Findings.Where(x => !x.Accepted && Mutes.IsMuted(x.MuteKey))];
@@ -364,6 +427,33 @@
         { DeeperChecksExist: false } or null => "This version of the studio has no deeper check yet",
         { DeeperChecksAllowed: false } => "A database-wide read: it " + report.DeeperChecksRefused,
         _ => "Reads a bounded slice of the data; cached for five minutes",
+    };
+
+    /// <summary>
+    /// The note beside "Run deeper checks" when there is one to give: the button is off because this version has no such check, or the
+    /// last run's time. A refusal is not here: it changes how the findings read, so it stays a line of the page.
+    /// </summary>
+    private RenderFragment? DeeperNote => report switch
+    {
+        null => null,
+        { DeeperChecksExist: false } => builder => builder.AddContent(0,
+            "\"Run deeper checks\" reads a bounded slice of the data itself, behind its button and cached for five minutes. "
+            + "This version of the studio has no such check yet, so the button is off."),
+        { DeeperChecksAllowed: false } => null,
+        { DeeperMeasuredAt: { } deeper } => builder => builder.AddContent(0, "Deeper checks last ran " + Preferences.FormatInSelectedTimeZone(deeper) + "."),
+        _ => null,
+    };
+
+    /// <summary>The note beside "Run statement checks": when they last ran, or what they read and that they have not run here recently.</summary>
+    private RenderFragment? StatementsNote => report switch
+    {
+        null => null,
+        { StatementChecksExist: true, StatementChecksAllowed: false } => null,
+        { StatementsMeasuredAt: { } statementsAt } => builder => builder.AddContent(0, "Statement checks last ran " + Preferences.FormatInSelectedTimeZone(statementsAt) + "."),
+        { StatementChecksExist: true } => builder => builder.AddContent(0,
+            "\"Run statement checks\" reads pg_stat_statements as " + Settings.Text.SourcePossessive + " own role and plans " + Settings.Text.SourcePossessive
+            + " most expensive statements, on demand and cached for five minutes. It has not run here recently."),
+        _ => null,
     };
 
     private string StatementsTitle => report switch
@@ -377,6 +467,30 @@
         // Nothing is read here: this runs during prerendering too, and the sweep waits for the circuit.
         State.ScopeChanged += OnScopeChangedAsync;
         Mutes.Changed += OnMutesChangedAsync;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    /// <summary>
+    /// A link to a finding on this very page (a count in the header, a pasted address): the address changes its fragment and nothing else, so the
+    /// finding it names is revealed the way the first address's is. A handler that only hands the work to the renderer, never an async void.
+    /// </summary>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (disposed || FindingFragment(e.Location) is not { } fragment)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            linkedFinding = fragment;
+            await RevealLinkedFindingAsync();
+        });
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -504,8 +618,8 @@
     }
 
     /// <summary>
-    /// A click on a Critical finding's link (issue #87): scrolls to its card and marks it, as an address's fragment does, and moves focus
-    /// to it, so a keyboard visitor lands where the link said. The link's own address names the card as well, so with no circuit
+    /// A click on a Critical finding's link (issue #87): opens its row, scrolls to it and marks it, as an address's fragment does, and moves focus
+    /// to the row's summary, so a keyboard visitor lands where the link said. The link's own address names the row as well, so with no circuit
     /// it is still a link to it.
     /// </summary>
     private async Task ShowFindingAsync(string anchor)
@@ -517,12 +631,8 @@
 
         try
         {
+            // The script opens the row and moves focus to its summary, so a keyboard visitor lands where the link said.
             await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", lifetime.Token, anchor);
-
-            if (cards.TryGetValue(anchor, out ElementReference card))
-            {
-                await card.FocusAsync(preventScroll: true);
-            }
         }
         catch (OperationCanceledException)
         {
@@ -854,106 +964,110 @@
     {
         string severity = finding.Severity.ToString().ToLowerInvariant();
 
-        <article class="@("ms-health-finding ms-health-finding-" + severity)" id="@finding.Anchor" tabindex="-1" @ref="cards[finding.Anchor]" @key="finding.MuteKey" aria-labelledby="@(finding.Anchor + "-title")">
-            <header class="ms-health-finding-header">
-                <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                <code class="ms-health-code">@finding.Code</code>
-                <h3 class="ms-health-finding-title" id="@(finding.Anchor + "-title")">@finding.Finding.Title</h3>
-            </header>
+        @* Folded unless the address named it: the row reads `Open` once, when it is first drawn, which is the render that follows the sweep. *@
+        <FindingRow @key="finding.MuteKey"
+                    Id="@finding.Anchor"
+                    Severity="@severity"
+                    SeverityLabel="@HealthPresentation.Label(finding.Severity)"
+                    Code="@finding.Code"
+                    Summary="@finding.Finding.Title"
+                    HeadingLevel="3"
+                    Open="@(string.Equals(linkedFinding, finding.Anchor, StringComparison.Ordinal))">
+            <div class="ms-health-row-detail">
+                <p class="ms-health-why">@finding.Finding.WhyItMatters</p>
 
-            <p class="ms-health-why">@finding.Finding.WhyItMatters</p>
-
-            @if (finding.Evidence.Count > 0)
-            {
-                <dl class="ms-health-evidence">
-                    @foreach (HealthEvidence item in finding.Evidence)
-                    {
-                        @* No @key: these rows are drawn once per render and never move, and a key a check did
-                           not make unique would end the circuit (the sweep refuses duplicate labels as well). *@
-                        <div class="ms-health-evidence-row">
-                            <dt>@item.Label</dt>
-                            <dd class="ms-mono">@item.Value</dd>
-                        </div>
-                    }
-                </dl>
-            }
-
-            <p class="ms-health-measured">
-                Measured @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt) (<TimeAgo Timestamp="finding.Finding.MeasuredAt" />).
-            </p>
-
-            @if (finding.Finding.Caveat is { Length: > 0 } caveat)
-            {
-                <p class="ms-health-caveat"><strong>How sure:</strong> @caveat</p>
-            }
-
-            @if (finding.Finding.Remedy is { } remedy)
-            {
-                <div class="ms-health-remedy">
-                    <div class="ms-health-remedy-header">
-                        <span class="ms-health-remedy-title">@remedy.Heading</span>
-                        @if (remedy.Requires is { } feature)
+                @if (finding.Evidence.Count > 0)
+                {
+                    <dl class="ms-health-evidence">
+                        @foreach (HealthEvidence item in finding.Evidence)
                         {
-                            <span class="@(finding.RemedyAvailable ? "ms-health-requirement" : "ms-health-requirement ms-health-requirement-missing")">
-                                @RequirementText(finding, feature.Needs)
-                            </span>
+                            @* No @key: these rows are drawn once per render and never move, and a key a check did
+                               not make unique would end the circuit (the sweep refuses duplicate labels as well). *@
+                            <div class="ms-health-evidence-row">
+                                <dt>@item.Label</dt>
+                                <dd class="ms-mono">@item.Value</dd>
+                            </div>
                         }
-                        <CopyButton Value="@remedy.Code" Label="@("Copy the remedy for " + finding.Code)" />
-                    </div>
-                    <pre class="ms-code ms-health-remedy-code"><code>@remedy.Code</code></pre>
-                    @if (remedy.Explanation is { Length: > 0 } explanation)
-                    {
-                        <p class="ms-health-remedy-explanation">@explanation</p>
-                    }
-                </div>
-            }
+                    </dl>
+                }
 
-            @if (finding.Finding.Link is { } link)
-            {
-                <p class="ms-health-link">
-                    <a href="@HealthLinks.To(Descriptor.SourceQueryParameter, link.Route, State.ActiveScope, link.Query)">@link.Label</a>
+                <p class="ms-health-measured">
+                    Measured @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt) (<TimeAgo Timestamp="finding.Finding.MeasuredAt" />).
                 </p>
-            }
 
-            @* 1.2-H-C: what this finding offers to read beyond its sweep, on demand and for this visitor alone. Nothing runs on
-               render: the button is the only way in, and the service asks the gates again on every press. *@
-            @foreach (HealthActionOffer offer in Actions.OffersFor(finding).Where(OfferedToThisVisitor))
-            {
-                <div class="ms-health-action" @key="@(finding.MuteKey + "|" + offer.Id)">
-                    <div class="ms-health-action-bar">
-                        <button type="button"
-                                class="ms-button ms-btn-sm ms-health-action-run"
-                                disabled="@(!interactive || runningAction is not null)"
-                                aria-busy="@(IsRunning(finding, offer) ? "true" : "false")"
-                                @onclick="() => RunActionAsync(finding, offer)">
-                            @(IsRunning(finding, offer) ? "Reading…" : offer.Label)
-                        </button>
+                @if (finding.Finding.Caveat is { Length: > 0 } caveat)
+                {
+                    <p class="ms-health-caveat"><strong>How sure:</strong> @caveat</p>
+                }
+
+                @if (finding.Finding.Remedy is { } remedy)
+                {
+                    <div class="ms-health-remedy">
+                        <div class="ms-health-remedy-header">
+                            <span class="ms-health-remedy-title">@remedy.Heading</span>
+                            @if (remedy.Requires is { } feature)
+                            {
+                                <span class="@(finding.RemedyAvailable ? "ms-health-requirement" : "ms-health-requirement ms-health-requirement-missing")">
+                                    @RequirementText(finding, feature.Needs)
+                                </span>
+                            }
+                            <CopyButton Value="@remedy.Code" Label="@("Copy the remedy for " + finding.Code)" />
+                        </div>
+                        <pre class="ms-code ms-health-remedy-code"><code>@remedy.Code</code></pre>
+                        @if (remedy.Explanation is { Length: > 0 } explanation)
+                        {
+                            <p class="ms-health-remedy-explanation">@explanation</p>
+                        }
                     </div>
-                    <p class="ms-health-action-note">@offer.Description</p>
-                    @if (actionResults.TryGetValue((finding.MuteKey, offer.Id), out HealthActionResult? result))
-                    {
-                        @ActionResult(finding, offer, result)
-                    }
-                </div>
-            }
+                }
 
-            @* 1.0-HARD: a finding with several statements says which each is - by what it reads, or by its place - never two
-               identical "Show SQL" labels. *@
-            @for (int s = 0; s < finding.Finding.Statements.Count; s++)
-            {
-                HealthStatement statement = finding.Finding.Statements[s];
-                <SqlDisclosure Sql="@statement.Sql"
-                               ParameterNames="statement.ParameterNames"
-                               Reads="@StatementLabel(statement, s, finding.Finding.Statements.Count)" />
-            }
+                @if (finding.Finding.Link is { } link)
+                {
+                    <p class="ms-health-link">
+                        <a href="@HealthLinks.To(Descriptor.SourceQueryParameter, link.Route, State.ActiveScope, link.Query)">@link.Label</a>
+                    </p>
+                }
 
-            <footer class="ms-health-finding-footer">
-                <a class="ms-health-docs" href="@finding.DocsUrl" target="_blank" rel="noopener noreferrer">About @finding.Code</a>
-                <button type="button" class="ms-button ms-btn-sm ms-health-mute" @onclick="() => ToggleMuteAsync(finding)">
-                    @(muted ? "Unmute" : "Mute in this browser")
-                </button>
-            </footer>
-        </article>
+                @* 1.2-H-C: what this finding offers to read beyond its sweep, on demand and for this visitor alone. Nothing runs on
+                   render: the button is the only way in, and the service asks the gates again on every press. *@
+                @foreach (HealthActionOffer offer in Actions.OffersFor(finding).Where(OfferedToThisVisitor))
+                {
+                    <div class="ms-health-action" @key="@(finding.MuteKey + "|" + offer.Id)">
+                        <div class="ms-health-action-bar">
+                            <button type="button"
+                                    class="ms-button ms-btn-sm ms-health-action-run"
+                                    disabled="@(!interactive || runningAction is not null)"
+                                    aria-busy="@(IsRunning(finding, offer) ? "true" : "false")"
+                                    @onclick="() => RunActionAsync(finding, offer)">
+                                @(IsRunning(finding, offer) ? "Reading…" : offer.Label)
+                            </button>
+                        </div>
+                        <p class="ms-health-action-note">@offer.Description</p>
+                        @if (actionResults.TryGetValue((finding.MuteKey, offer.Id), out HealthActionResult? result))
+                        {
+                            @ActionResult(finding, offer, result)
+                        }
+                    </div>
+                }
+
+                @* 1.0-HARD: a finding with several statements says which each is - by what it reads, or by its place - never two
+                   identical "Show SQL" labels. *@
+                @for (int s = 0; s < finding.Finding.Statements.Count; s++)
+                {
+                    HealthStatement statement = finding.Finding.Statements[s];
+                    <SqlDisclosure Sql="@statement.Sql"
+                                   ParameterNames="statement.ParameterNames"
+                                   Reads="@StatementLabel(statement, s, finding.Finding.Statements.Count)" />
+                }
+
+                <footer class="ms-health-finding-footer">
+                    <a class="ms-health-docs" href="@finding.DocsUrl" target="_blank" rel="noopener noreferrer">About @finding.Code</a>
+                    <button type="button" class="ms-button ms-btn-sm ms-health-mute" @onclick="() => ToggleMuteAsync(finding)">
+                        @(muted ? "Unmute" : "Mute in this browser")
+                    </button>
+                </footer>
+            </div>
+        </FindingRow>
     };
 
     /// <summary>What the empty state says: muted, withheld, both, or genuinely nothing.</summary>
@@ -992,6 +1106,7 @@
 
         State.ScopeChanged -= OnScopeChangedAsync;
         Mutes.Changed -= OnMutesChangedAsync;
+        Navigation.LocationChanged -= OnLocationChanged;
 
         try
         {

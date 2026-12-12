@@ -157,7 +157,7 @@ public class StatementChecksGateTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-checks").Should().ContainSingle());
         page.FindAll(".ms-health-statements").Should().BeEmpty();
-        page.FindAll(".ms-health-statements-note").Should().BeEmpty();
+        page.FindAll("#ms-health-statements-note").Should().BeEmpty();
     }
 
     [Fact]
@@ -187,13 +187,14 @@ public class StatementChecksGateTests
         var page = context.Render<HealthPage>();
 
         page.WaitForAssertion(() => page.Find(".ms-health-statements").HasAttribute("disabled").Should().BeFalse());
-        page.Find(".ms-health-statements-note").TextContent.Should().Contain("has not run here recently");
+        page.Find("#ms-health-statements-note").TextContent.Should().Contain("has not run here recently");
+        page.Find(".ms-health-statements").GetAttribute("aria-describedby").Should().Be("ms-health-statements-note");
         context.Health.Requests.Should().OnlyContain(static x => x.Statements == HealthDeeperChecks.IfCached);
 
         context.Health.Report = context.Health.Report with { StatementsMeasuredAt = context.Health.Report.MeasuredAt };
         page.Find(".ms-health-statements").Click();
 
         page.WaitForAssertion(() => context.Health.Requests.Should().Contain(static x => x.Statements == HealthDeeperChecks.Run));
-        page.WaitForAssertion(() => page.Find(".ms-health-statements-note").TextContent.Should().Contain("last ran"));
+        page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("last ran"));
     }
 }

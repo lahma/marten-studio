@@ -79,7 +79,7 @@ public class HealthPageActionTests
     private static IRenderedComponent<HealthPage> Render(StudioComponentContext context)
     {
         IRenderedComponent<HealthPage> page = context.Render<HealthPage>();
-        page.WaitForAssertion(() => page.FindAll(".ms-health-finding").Should().HaveCount(2));
+        page.WaitForAssertion(() => page.FindAll(".ms-finding-row").Should().HaveCount(2));
         return page;
     }
 
@@ -346,7 +346,7 @@ public class HealthPageActionTests
         page.WaitForAssertion(() => context.HealthActions.Runs.Should().ContainSingle());
 
         await page.InvokeAsync(() => context.State.SetScopeAsync("default", "db-b", tenantId: null, Token));
-        page.WaitForAssertion(() => page.FindAll(".ms-health-finding").Should().HaveCount(2));
+        page.WaitForAssertion(() => page.FindAll(".ms-finding-row").Should().HaveCount(2));
         hold.SetResult();
 
         page.WaitForAssertion(() => page.Find("#finding-e06 .ms-health-action-run").HasAttribute("disabled").Should().BeFalse());

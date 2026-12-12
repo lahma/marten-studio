@@ -43,7 +43,10 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
             ILocator s02 = studio.Page.Locator(SynchronousCommit);
             await s02.WaitForAsync();
 
-            (await s02.Locator(".ms-health-severity").InnerTextAsync()).Trim().Should().Be("Info");
+            (await s02.Locator(".ms-finding-severity").TextContentAsync())!.Trim().Should().Be("Info");
+
+            // A finding is a folded row (D55): its remedy is in the opened body.
+            await s02.Locator(":scope > summary").ClickAsync();
             (await s02.Locator(".ms-health-remedy-code").InnerTextAsync()).Should().Contain("synchronous_commit = on");
             (await studio.Page.Locator(".ms-health-check-table tbody tr").CountAsync()).Should().BeGreaterThanOrEqualTo(3);
 
@@ -61,7 +64,7 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
 
             (await areas.Filter(new LocatorFilterOptions { Has = studio.Page.Locator("#finding-s02-setting-synchronous_commit") }).GetAttributeAsync("aria-label"))
                 .Should().Be("Server", "S02 is a Server finding");
-            (await studio.Page.Locator(".ms-health-checks h2.ms-section-title").TextContentAsync())!.Trim().Should().Be("What was checked");
+            (await studio.Page.Locator(".ms-health-checks .ms-collapsible-title").TextContentAsync())!.Trim().Should().Be("What was checked");
             (await studio.Page.Locator("#finding-k01").CountAsync()).Should().Be(0, "the sample host runs in Development");
             (await studio.Page.Locator("#finding-k02").CountAsync()).Should().Be(0, "the sample turns extended progression tracking on");
 
@@ -75,6 +78,7 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
 
             // And it comes back with one click, for the next scenario's sake as much as this one's.
             await studio.Page.Locator(MutedSummary).ClickAsync();
+            await studio.Page.Locator(".ms-health-muted details.ms-finding-row > summary").First.ClickAsync();
             await studio.Page.Locator(".ms-health-muted .ms-health-mute").First.ClickAsync();
             await studio.Page.Locator(SynchronousCommit).WaitForAsync();
 
@@ -85,7 +89,7 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
     /// <summary>
     /// The Health page on a phone (the "The Health page on a phone" section of <c>studio.css</c>): at 390 px the checks table
     /// keeps a width its columns can read in and scrolls inside its own region, a check's code stays on one line, the page
-    /// does not scroll sideways, the section and the cards give back their padding, and the checks table is about as tall as
+    /// does not scroll sideways, and the checks table is about as tall as
     /// at 1440 px.
     /// </summary>
     /// <remarks>
@@ -124,13 +128,12 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
                         regionClient: region.clientWidth,
                         regionScroll: region.scrollWidth,
                         rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-                        codesOnOneLine: oneLine,
-                        findingPadding: parseFloat(getComputedStyle(document.querySelector('.ms-health-finding')).paddingLeft)
+                        codesOnOneLine: oneLine
                     };
                 }
                 """;
 
-            async Task<(double TableHeight, string TableText, double TableWidth, double RegionClient, double RegionScroll, double Rem, bool CodesOnOneLine, double FindingPadding)> MeasureAsync(int width, int height)
+            async Task<(double TableHeight, string TableText, double TableWidth, double RegionClient, double RegionScroll, double Rem, bool CodesOnOneLine)> MeasureAsync(int width, int height)
             {
                 await studio.Page.SetViewportSizeAsync(width, height);
 
@@ -145,14 +148,16 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
                     m.GetProperty("regionClient").GetDouble(),
                     m.GetProperty("regionScroll").GetDouble(),
                     m.GetProperty("rem").GetDouble(),
-                    m.GetProperty("codesOnOneLine").GetBoolean(),
-                    m.GetProperty("findingPadding").GetDouble());
+                    m.GetProperty("codesOnOneLine").GetBoolean());
             }
 
             await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/health"));
+            await studio.Page.Locator(".ms-finding-row").First.WaitForAsync();
+
+            // The status table folds (D55) and the browser remembers it: this scenario measures it, so it opens it.
+            await studio.Page.Locator(".ms-health-checks summary").ClickAsync();
             await studio.Page.Locator(".ms-health-check-table tbody tr").First.WaitForAsync();
-            await studio.Page.Locator(".ms-health-finding").First.WaitForAsync();
 
             var wide = await MeasureAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
             var phone = await MeasureAsync(390, 844);
@@ -166,7 +171,6 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
             phone.TableWidth.Should().BeGreaterThanOrEqualTo(56 * phone.Rem - 1, "the checks table keeps the width its columns can read in");
             phone.RegionScroll.Should().BeGreaterThan(phone.RegionClient, "the table scrolls inside its own labelled region (D25)");
             phone.CodesOnOneLine.Should().BeTrue("a check's code stays on one line");
-            phone.FindingPadding.Should().BeLessThan(wide.FindingPadding, "the cards give back padding on a phone");
             phone.TableHeight.Should().BeLessThan(wide.TableHeight * 1.3, "a squeezed checks table was about 1.65 times as tall as at 1440 px");
             await studio.AssertNoSidewaysScrollAsync("the Health page at 390 px");
             studio.AssertClean("the Health page at 390 px");
@@ -192,7 +196,7 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
         {
             const string anchor = "finding-s02-setting-synchronous_commit";
 
-            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, 360);
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, 240);
             await studio.Page.AddInitScriptAsync(
                 """
                 window.__msLinked = { added: false, removed: false };
@@ -214,11 +218,18 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
             // Where the card sits in the page, whatever the scroll: it is further down than the window is tall.
             double natural = await card.EvaluateAsync<double>(
                 "e => { let y = 0; for (let n = e; n; n = n.offsetParent) { y += n.offsetTop; } return y; }");
-            natural.Should().BeGreaterThan(360, "otherwise the card was in view without a scroll, and the scenario proves nothing");
+            natural.Should().BeGreaterThan(240, "otherwise the card was in view without a scroll, and the scenario proves nothing");
 
             LocatorBoundingBoxResult? box = await card.BoundingBoxAsync();
             box.Should().NotBeNull();
-            box!.Y.Should().BeInRange(0, 360 - 1, "the card's top edge is in the window: the page scrolled to it");
+            box!.Y.Should().BeInRange(0, 240 - 1, "the card's top edge is in the window: the page scrolled to it");
+
+            // D55: the row the address names arrives opened, and its summary has focus, so a keyboard visitor starts where the link said.
+            (await card.GetAttributeAsync("open")).Should().NotBeNull("an address that names a finding opens its row");
+            await studio.Page.WaitForFunctionAsync(
+                "id => document.activeElement && document.activeElement.tagName === 'SUMMARY' && document.activeElement.parentElement.id === id",
+                anchor,
+                new PageWaitForFunctionOptions { Timeout = 10_000 });
 
             // Marked, then not: the class is the brief mark, and it is gone about two seconds later.
             await studio.Page.WaitForFunctionAsync("() => window.__msLinked.removed", null, new PageWaitForFunctionOptions { Timeout = 30_000 });

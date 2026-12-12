@@ -24,7 +24,7 @@ public class SnapshotCompareBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.GoAsync(fixture.Host.StudioUrl(HealthPath));
             await studio.WaitForCircuitAsync();
-            await page.Locator("table.ms-health-check-table tbody tr").First.WaitForAsync();
+            await page.Locator(".ms-health-checks").WaitForAsync();
 
             string path = Path.Combine(Path.GetTempPath(), "ms-compare-" + Guid.NewGuid().ToString("N") + ".json");
 
