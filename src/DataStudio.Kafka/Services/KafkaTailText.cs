@@ -18,6 +18,9 @@ internal static class KafkaTailText
     /// <summary>The line that says a tail started, for a screen reader.</summary>
     public const string StartedLine = "Live tail started.";
 
+    /// <summary>The line that says a paused tail reads again, for a screen reader: the status element holds it while the next segment reads (a start says <see cref="StartedLine" />).</summary>
+    public const string ResumedLine = "Live tail resumed.";
+
     /// <summary>The quiet line first in the result zone when the topics or the search text no longer say what the rows on screen were read with.</summary>
     public const string PendingChange = "The rows below are of the earlier tail.";
 

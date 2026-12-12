@@ -6,7 +6,7 @@
    beside it and never in it (so that nothing is announced four times a second), the live numbers while the run reads, the facts a finished run adds to its
    sentence, the allowance line, and the plan's estimate before a run. The live tail's status says other sentences (it pauses) and keeps its own. *@
 
-<span class="ms-k-status" id="ms-run-status" role="status">
+<span class="@(Quiet ? "ms-k-status ms-k-status-quiet" : "ms-k-status")" id="ms-run-status" role="status">
     @if (Running)
     {
         <span class="ms-sr-only">@KafkaSearchText.StartedLine</span>
@@ -120,6 +120,9 @@ else
     /// <summary>What the latest plan says it will read, shown before a run only; <see langword="null" /> when there is no valid plan.</summary>
     [Parameter]
     public string? Estimate { get; set; }
+
+    /// <summary>Whether the element draws no sentence to see (it is empty, or holds a line only a screen reader reads): it stays in the page and takes no room.</summary>
+    private bool Quiet => Running || Finished is null || Limit is null;
 
     private KafkaScanResult? Finished => Result as KafkaScanResult;
 

@@ -4,6 +4,9 @@ Before you start
 [StartedLine]
 Live tail started.
 
+[ResumedLine]
+Live tail resumed.
+
 [PendingChange]
 The rows below are of the earlier tail.
 

@@ -164,12 +164,13 @@
                 @* One status element, always in the DOM once the workbench is drawn, so a screen reader announces its changes: it holds only the sentence of the state.
                    The live line and its chips stand beside it, outside it, so that the tick and the batches are not announced. *@
                 <div class="ms-k-tail-bar">
-                    <span class="ms-k-status" id="ms-run-status" role="status">
+                    <span class="@(StatusQuiet ? "ms-k-status ms-k-status-quiet" : "ms-k-status")" id="ms-run-status" role="status">
                         @if (session is { } shown)
                         {
                             @if (running)
                             {
-                                <span class="ms-sr-only">@KafkaTailText.StartedLine</span>
+                                @* A tail that reads again after a pause says so; a new tail says it started. *@
+                                <span class="ms-sr-only">@(segmentResumed ? KafkaTailText.ResumedLine : KafkaTailText.StartedLine)</span>
                             }
                             else if (pause is { } paused)
                             {
@@ -208,7 +209,7 @@
                 @if (HasPendingChange)
                 {
                     @* The topics or the text above are no longer what these rows were read with: said in words, first, outside every disclosure. *@
-                    <div class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</div>
+                    <p class="ms-k-note ms-k-pending" role="note">@KafkaTailText.PendingChange</p>
                 }
 
                 @if (refusal is not null)
@@ -254,6 +255,12 @@
     private long? jumpedOffsets;
     private DateTimeOffset? segmentStartedAt;
     private bool segmentFromEnd = true;
+
+    /// <summary>Whether the segment that reads is the next of a tail that paused (a resume or a jump to now), and not the first of a new one.</summary>
+    private bool segmentResumed;
+
+    /// <summary>Whether the status element draws no sentence to see (nothing yet, or a line only a screen reader reads): it stays in the page and takes no room.</summary>
+    private bool StatusQuiet => session is null || running || (pause is null && endedBy is null);
 
     /// <summary>Set when a resume the page made by itself (the tab shown again) was refused: it does not try again, and the visitor's Resume does.</summary>
     private bool autoResumeRefused;
@@ -509,7 +516,7 @@
     }
 
     /// <summary>What the form says now, as the tail on screen is compared with it: the topics, the search text and the isolation.</summary>
-    private string FormKey() => string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), predicate, includeUncommitted);
+    private string FormKey() => string.Join('\u001f', string.Join('\n', selected.Order(StringComparer.Ordinal)), predicate.Trim(), includeUncommitted);
 
     /// <summary>The form as the tail on screen was started with it.</summary>
     private string? shownFormKey;
@@ -656,6 +663,7 @@
         segment = started;
         session = started.Session;
         segmentFromEnd = toStart.Input.ResumeFrom is null;
+        segmentResumed = owner is not null;
         segmentStartedAt = Time.GetUtcNow();
         pause = null;
         requestedPause = null;
