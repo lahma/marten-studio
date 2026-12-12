@@ -46,7 +46,7 @@
         KafkaTopicConfigView? config = overview.Config.IsAvailable ? overview.Config.Value : null;
         int openTransactions = overview.Partitions.Count(static x => x.OpenTransaction == true);
 
-        @* The header is the topic's identity: its name as the title, the chips and the facts the five stat cards drew as one line, the actions on the topic, and
+        @* The header is the topic's identity: its name as the title, the chips, the facts the five stat cards drew and the host's description as one line, the actions on the topic, and
            the lead of the discovered section in the About (D55). *@
         RenderFragment identity = @<text>
             <span class="ms-chip">@(found.Declared ? "Declared" : "Not declared")</span>
@@ -64,6 +64,10 @@
             <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Offsets per second</span> <span class="ms-k-detail-fact-value">@(overview.OffsetsPerSecond is { } rate ? "~" + rate.ToString("0.##", CultureInfo.InvariantCulture) + "/s" : "measuring…")</span></span>
             <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Retention</span> <span class="ms-k-detail-fact-value">@RetentionText(config)</span></span>
             <span class="ms-k-detail-fact"><span class="ms-k-detail-fact-label">Timestamp type</span> <span class="ms-k-detail-fact-value">@(config?.TimestampType ?? "—")</span></span>
+            @if (!string.IsNullOrWhiteSpace(found.Description))
+            {
+                <span class="ms-k-topic-description">@found.Description</span>
+            }
         </text>;
 
         RenderFragment actions = @<text>
@@ -84,11 +88,6 @@
         }
 
         <PageHeader Title="@overview.Name" Identity="@identity" Actions="@actions" About="@about" AboutKey="kafka.topic" />
-
-        @if (!string.IsNullOrWhiteSpace(found.Description))
-        {
-            <p class="ms-k-topic-description">@found.Description</p>
-        }
 
         @if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
         {
