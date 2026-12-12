@@ -28,20 +28,25 @@
 
 <PageTitle>Event flow</PageTitle>
 
-<div class="ms-page ms-flow-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Event flow</h1>
-    </div>
+@* UX3-STORE-REPORTS (D55): the page's lead is its About (word for word), Refresh is the header's one action, and the picture and the tables that follow the filters are the main content. *@
 
-    <p class="ms-schema-note">
-        Which projections and subscriptions read each event type of this store, and what each one writes - from
-        <code>StoreOptions</code> alone; nothing on this screen reads the database. A projection reads the event types it
-        declares, and one that declares none is fed every event. It writes what it declares
-        (<code>PublishedTypes()</code>), less any type <code>@Settings.OptionName("IsDocumentTypeVisible")</code> hides. An
-        event projection that stores documents from a <code>Project</code> method without declaring them lists none
-        (<code>Options.DeleteViewTypeOnTeardown&lt;T&gt;()</code> declares one). An aggregate folded live with no registered
-        projection is not drawn.
-    </p>
+<div class="ms-page ms-flow-page">
+    <PageHeader Title="Event flow" AboutKey="store/event-flow">
+        <Actions>
+            <button type="button" class="ms-button ms-btn-sm" @onclick="LoadAsync" disabled="@(loading || refreshing)">Refresh</button>
+        </Actions>
+        <About>
+            <p>
+                Which projections and subscriptions read each event type of this store, and what each one writes - from
+                <code>StoreOptions</code> alone; nothing on this screen reads the database. A projection reads the event types it
+                declares, and one that declares none is fed every event. It writes what it declares
+                (<code>PublishedTypes()</code>), less any type <code>@Settings.OptionName("IsDocumentTypeVisible")</code> hides. An
+                event projection that stores documents from a <code>Project</code> method without declaring them lists none
+                (<code>Options.DeleteViewTypeOnTeardown&lt;T&gt;()</code> declares one). An aggregate folded live with no registered
+                projection is not drawn.
+            </p>
+        </About>
+    </PageHeader>
 
     @if (actionFailure is { Length: > 0 } failure)
     {
@@ -78,16 +83,15 @@
         </div>
     }
 
-    <div class="ms-graph-bar">
-        @if (Drawing)
-        {
+    @if (Drawing)
+    {
+        <div class="ms-graph-bar">
             <EventFlowLegend Styles="@drawing.Styles" />
-        }
-        <div class="ms-graph-actions">
-            <button type="button" class="ms-button" @onclick="LoadAsync" disabled="@(loading || refreshing)">Refresh</button>
         </div>
-    </div>
+    }
 
+    @* One element holds whichever state the page is in, so the main content is marked in every state. *@
+    <div data-ms-main>
     @if (loading)
     {
         <LoadingSpinner />
@@ -231,10 +235,12 @@
         @if (model.TagTypes.Count > 0)
         {
             <section class="ms-section ms-flow-table-panel">
-                <h2 class="ms-section-title">Tag types</h2>
-                <p class="ms-schema-note">
-                    A DCB tag is attached to each event when it is appended, so the configuration cannot say which event types carry one.
-                </p>
+                <h2 class="ms-section-title">
+                    Tag types
+                    <InfoHint Label="About tag types">
+                        A DCB tag is attached to each event when it is appended, so the configuration cannot say which event types carry one.
+                    </InfoHint>
+                </h2>
                 <TableScroll Label="Tag types table">
                     <table class="ms-table ms-flow-table">
                         <thead>
@@ -259,6 +265,7 @@
             </section>
         }
     }
+    </div>
 </div>
 
 @code {

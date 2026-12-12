@@ -42,12 +42,14 @@ public class SchemaWritePolicyTests
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
 
-        IElement apply = page.WaitForElement(".ms-schema-apply");
-        apply.HasAttribute("disabled").Should().BeTrue();
-        apply.GetAttribute("title").Should().Contain("may not apply schema changes to this database as a whole");
+        IElement apply = page.WaitForElement("#ms-schema-more-item-0");
+        apply.HasAttribute("aria-disabled").Should().BeTrue();
 
-        page.Find(".ms-write-refusal").TextContent
-            .Should().Be(WritePolicyRefusal.For(StudioCapability.ApplySchemaChanges));
+        // The refusal is the item's second line (D55): the menu is its notice, so no standing line repeats it.
+        apply.QuerySelector(".ms-menu-item-detail")!.TextContent
+            .Should().Be(WritePolicyRefusal.For(StudioCapability.ApplySchemaChanges))
+            .And.Contain("may not apply schema changes to this database as a whole");
+        page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 
     /// <summary>
@@ -61,7 +63,7 @@ public class SchemaWritePolicyTests
 
         var page = context.Render<SchemaPage>();
 
-        page.FindAll(".ms-schema-apply").Should().ContainSingle();
+        page.FindAll("#ms-schema-more-item-0").Should().ContainSingle();
         page.FindAll(".ms-capability-disabled").Should().BeEmpty(
             "the capability is on; it is the visitor who was refused");
     }
@@ -79,7 +81,7 @@ public class SchemaWritePolicyTests
         ClickPreview(page);
 
         page.WaitForAssertion(() =>
-            page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse());
+            page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse());
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 
@@ -115,10 +117,12 @@ public class SchemaWritePolicyTests
 
         var page = context.Render<SchemaPage>();
 
-        page.Find(".ms-capability-disabled").TextContent
+        var apply = page.Find("#ms-schema-more-item-0");
+        apply.HasAttribute("aria-disabled").Should().BeTrue();
+        apply.QuerySelector(".ms-menu-item-detail")!.TextContent
             .Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
+        page.FindAll(".ms-capability-disabled").Should().BeEmpty("the menu item's second line is the notice");
         page.FindAll(".ms-write-refusal").Should().BeEmpty();
-        page.FindAll(".ms-schema-apply").Should().BeEmpty();
     }
 
     /// <summary>

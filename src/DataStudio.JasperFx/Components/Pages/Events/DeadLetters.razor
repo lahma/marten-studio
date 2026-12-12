@@ -16,40 +16,45 @@
 
 <PageTitle>Dead letters</PageTitle>
 
-<div class="ms-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Dead letters</h1>
-    </div>
+@* UX3-STORE-REPORTS (D55, the list shape): the page's explanations, the parking notice and its link are its About (word for word), then the view bar, the filters and the table,
+   which is the main content. The line that said Discard and Skip need the capability's option stands once, in the expanded row where those controls are, and Rewind is as it was. *@
 
-    <p class="ms-muted">
-        An event the async daemon could not apply, recorded by @Settings.StoreText.EngineName as a
-        <code>DeadLetterEvent</code> document in the event store's own schema. The projection is still
-        stopped or still skipping: discarding the record forgets the failure, it does not fix it.
-    </p>
+<div class="ms-page">
+    <PageHeader Title="Dead letters" AboutKey="store/dead-letters">
+        <About>
+            <p>
+                An event the async daemon could not apply, recorded by @Settings.StoreText.EngineName as a
+                <code>DeadLetterEvent</code> document in the event store's own schema. The projection is still
+                stopped or still skipping: discarding the record forgets the failure, it does not fix it.
+            </p>
+            @if (!Hidden && !IsGroupedView && shape is { ParksFailures: true })
+            {
+                <p class="ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</p>
+                @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
+                @if (ParkedData.Lists)
+                {
+                    <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
+                }
+            }
+        </About>
+    </PageHeader>
 
     @* Reached by its address while the host hides DeadLetterEvent (the nav entry is gone): the one sentence that
        says why, and nothing that would read, filter or change a dead letter. *@
     @if (Hidden)
     {
-        <div class="ms-empty ms-dead-letters-hidden">
+        <div class="ms-empty ms-dead-letters-hidden" data-ms-main>
             <p class="ms-empty-title">@Settings.StoreText.DeadLettersHidden</p>
         </div>
     }
     else
     {
-    @if (!IsGroupedView && shape is { ParksFailures: true })
-    {
-        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</p>
-        @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
-        @if (ParkedData.Lists)
-        {
-            <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
-        }
-    }
     <DeadLetterViewBar Grouped="@IsGroupedView" Group="@Group" />
     @if (IsGroupedView)
     {
-        <DeadLetterGroups />
+        <div data-ms-main>
+            <DeadLetterGroups />
+        </div>
     }
     else
     {
@@ -102,11 +107,15 @@
         <p class="ms-dl-groups-note ms-dl-groups-cut">@DeadLetterGroupText.LettersCut</p>
     }
 
-    @if (!Capabilities.IsEnabled(StudioCapability.ManageDeadLetters))
+    @* A module that does not offer the capability at all (Fisher's dead letters are read-only) says so in one line, because no control in a row would: there is no option to name. Where the capability is
+       offered and off, the line that names its option stands in the expanded row, where the controls are. *@
+    @if (!Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters))
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" />
     }
 
+    @* The main content is one element in every state: the loading line, the error, an empty state or the table with its pager. *@
+    <div data-ms-main>
     @if (loading)
     {
         <LoadingSpinner />
@@ -297,6 +306,7 @@
             }
         </nav>
     }
+    </div>
     }
     }
 </div>

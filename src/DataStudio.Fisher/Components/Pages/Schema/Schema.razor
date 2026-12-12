@@ -15,16 +15,18 @@
 
 <PageTitle>Schema</PageTitle>
 
-<div class="ms-page ms-fisher-schema">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Schema</h1>
-    </div>
+@* UX3-STORE-REPORTS (D55, the report shape): the page's lead is its About (word for word), and the body, which holds the checks, the preview and the apply menu, is the main content. *@
 
-    <p class="ms-schema-note" data-note="lead">@FisherWords.SchemaLead</p>
+<div class="ms-page ms-fisher-schema">
+    <PageHeader Title="Schema" AboutKey="fisher/schema">
+        <About>
+            <p data-note="lead">@FisherWords.SchemaLead</p>
+        </About>
+    </PageHeader>
 
     @if (State.ActiveScope is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a database in the header to compare its file with this application's Fisher options.</p>
         </div>

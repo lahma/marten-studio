@@ -171,13 +171,14 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
-        page.Find(".ms-capability-disabled").TextContent.Should()
-            .Contain("MartenOptions.Capabilities.ManageDeadLetters");
+        // D55: the controls are in the expanded row, so the notice stands there once and not above the table as well.
+        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
 
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
 
         page.TextOfAll(".ms-dead-letter-actions button").Should().NotContain("Discard");
-        page.Find(".ms-dead-letter-actions").TextContent.Should().Contain("ManageDeadLetters");
+        page.Find(".ms-dead-letter-actions").TextContent.Should().Contain("MartenOptions.Capabilities.ManageDeadLetters");
+        page.Find(".ms-dead-letter-actions span.ms-muted").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the notice is a visible line");
     }
 
     [Fact]
@@ -900,5 +901,39 @@ public class DeadLettersTests
         var context = new StudioComponentContext();
         await context.ReadyAsync();
         return context;
+    }
+
+    /// <summary>UX3-STORE-REPORTS (D55): the header, the About with the explanation, and the table as the marked main content.</summary>
+    [Fact]
+    public async Task The_page_leads_with_a_header_whose_about_holds_the_explanation_and_the_table_is_the_main_content()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId)], false);
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+
+        page.Find("h1.ms-page-title").TextContent.Should().Be("Dead letters");
+        string about = string.Join(' ', page.Find(".ms-about").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        about.Should().Contain("An event the async daemon could not apply, recorded by Marten as a DeadLetterEvent document")
+            .And.Contain("discarding the record forgets the failure, it does not fix it.");
+        page.FindAll(".ms-page > p.ms-muted").Should().BeEmpty("the explanation is no standing line");
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        page.Find("[data-ms-main]").QuerySelector("table.ms-table").Should().NotBeNull();
+        page.FindAll(".ms-capability-disabled").Should().BeEmpty("the controls are in the expanded row, whose own line names the option");
+    }
+
+    /// <summary>An empty list is still the one marked main content, and it is not hidden.</summary>
+    [Fact]
+    public async Task An_empty_list_is_marked_as_the_main_content_and_says_so_in_view()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.DeadLetters = new DeadLetterPage([], false);
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        var empty = page.Find("[data-ms-main] .ms-empty-title");
+        empty.TextContent.Should().Be("No dead letters");
+        empty.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("an empty state is a notice that stays visible");
     }
 }

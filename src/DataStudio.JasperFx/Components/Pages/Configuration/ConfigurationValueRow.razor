@@ -11,20 +11,25 @@
 *@
 
 <div class="ms-config-row">
-    <span class="ms-config-name">@Name</span>
+    <span class="ms-config-name">
+        @Name
+        @* UX3-STORE-REPORTS (D55): a row's note opens beside its name, in place; its words are the row's, and the link a note carries goes with it. *@
+        @if (Note is { Length: > 0 })
+        {
+            <InfoHint Label="@($"About {Name}")">
+                <span class="ms-config-note">
+                    @Note
+                    @if (NoteLink is not null)
+                    {
+                        @NoteLink
+                    }
+                </span>
+            </InfoHint>
+        }
+    </span>
     <span class="ms-config-value">
         @Value
         <code class="ms-config-member">@Member</code>
-        @if (Note is { Length: > 0 })
-        {
-            <span class="ms-config-note">
-                @Note
-                @if (NoteLink is not null)
-                {
-                    @NoteLink
-                }
-            </span>
-        }
     </span>
     <button type="button"
             class="ms-copy-inline"

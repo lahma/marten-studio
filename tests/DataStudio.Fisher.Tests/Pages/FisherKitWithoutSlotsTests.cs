@@ -128,12 +128,12 @@ public sealed class FisherKitWithoutSlotsTests
         page.WaitForAssertion(() => page.FindAll("#config-connections .ms-config-row").Should().NotBeEmpty());
 
         // UI-4 D5: a database is a file here, identified by the fields a file has, and the table has no server and no port column.
-        string intro = string.Join(' ', page.Find(".ms-schema-note").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        string intro = string.Join(' ', page.Find(".ms-about p").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
         intro.Should().EndWith("identified here by its identity, engine, file name and schema.").And.NotContain("server, port");
         page.Find("[aria-label='Databases table'] table").QuerySelectorAll("th").Select(static x => x.TextContent.Trim())
             .Should().Equal("Identity", "Engine", "Database", "Schema", "Tenants");
 
-        string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.QuerySelector(".ms-hint-popover")!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
 
         sentence.Should().EndWith("about connecting.", "the clause about the connection page is the module's, and Fisher fills none");
         sentence.Should().NotContain("explains");

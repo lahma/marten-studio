@@ -73,7 +73,7 @@ public class SchemaScriptGatePageTests
 
         page.Find(".ms-schema-refusal").TextContent.Should().Contain("MartenOptions.WriteAuthorizationPolicy");
         page.FindAll(".ms-sql-text").Should().BeEmpty();
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
+        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue();
     }
 
     /// <summary>The apply is refused by the service with a sentence, which the tab puts on screen.</summary>
@@ -87,7 +87,7 @@ public class SchemaScriptGatePageTests
 
         var page = RenderTab(context, "drift");
         ClickButton(page, "Preview migration");
-        page.Find(".ms-schema-apply").Click();
+        page.Find("#ms-schema-more-item-0").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
         page.Find(".ms-confirm-actions .ms-button-danger").Click();
 
@@ -103,7 +103,7 @@ public class SchemaScriptGatePageTests
 
         var page = RenderTab(context, "drift");
         ClickButton(page, "Preview migration");
-        page.Find(".ms-schema-apply").Click();
+        page.Find("#ms-schema-more-item-0").Click();
 
         page.Find(".ms-confirm-dialog").TextContent.Should()
             .Contain("the whole database, every tenant's tables and partitions included");

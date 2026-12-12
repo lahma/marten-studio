@@ -8,17 +8,22 @@
 
 <PageTitle>Configuration</PageTitle>
 
+@* UX3-STORE-REPORTS (D55, the report shape): the page's lead is its About (word for word), every setting is one row and a row's note opens beside its name, and the settings
+   are the main content. The describers and every words member are as they were. *@
+
 <div class="ms-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Configuration</h1>
-    </div>
+    <PageHeader Title="Configuration" AboutKey="store/configuration">
+        <About>
+            <p>
+                Everything below is what this application told @Settings.StoreText.EngineName, read back out. Data Studio never changes
+                it, and never shows a connection string or a credential - a database is identified here by its
+                @Settings.StoreText.DatabaseIdentityFields.
+            </p>
+        </About>
+    </PageHeader>
 
-    <p class="ms-schema-note">
-        Everything below is what this application told @Settings.StoreText.EngineName, read back out. Data Studio never changes
-        it, and never shows a connection string or a credential - a database is identified here by its
-        @Settings.StoreText.DatabaseIdentityFields.
-    </p>
-
+    @* One element holds whichever state the page is in, so the main content is marked in every state. *@
+    <div data-ms-main>
     @if (loading)
     {
         <LoadingSpinner />
@@ -53,16 +58,18 @@
 
                 @if (configuration.Store.Connections.Count > 0)
                 {
-                    <h3 class="ms-config-group-title">Connections and sessions</h3>
-                    <p class="ms-schema-note">
-                        What this application told @Settings.StoreText.EngineName about connecting.
-                        @* The link's clause is the module's: a store module with no connection page says no more than what it was told. *@
-                        @if (Slots.ConfigurationConnection is not null)
-                        {
-                            @(" ")@ConnectionLink("Database › Connection")<text>
-                            explains how each one affects the pool.</text>
-                        }
-                    </p>
+                    <h3 class="ms-config-group-title">
+                        Connections and sessions
+                        <InfoHint Label="About connections and sessions">
+                            What this application told @Settings.StoreText.EngineName about connecting.
+                            @* The link's clause is the module's: a store module with no connection page says no more than what it was told. *@
+                            @if (Slots.ConfigurationConnection is not null)
+                            {
+                                @(" ")@ConnectionLink("Database › Connection")<text>
+                                explains how each one affects the pool.</text>
+                            }
+                        </InfoHint>
+                    </h3>
                     <div class="ms-config-grid" id="config-connections">
                         @foreach (ConfigurationValue value in configuration.Store.Connections)
                         {
@@ -185,11 +192,13 @@
 
                 @if (configuration.Features.Count > 0)
                 {
-                    <h3 class="ms-config-group-title">Newer than the studio's floor</h3>
-                    <p class="ms-schema-note">
-                        What the studio uses when the host's @Settings.StoreText.EngineName has it, and does without when it does not. The health
-                        advisor's remedies name these versions.
-                    </p>
+                    <h3 class="ms-config-group-title">
+                        Newer than the studio's floor
+                        <InfoHint Label="About what is newer than the studio's floor">
+                            What the studio uses when the host's @Settings.StoreText.EngineName has it, and does without when it does not. The health
+                            advisor's remedies name these versions.
+                        </InfoHint>
+                    </h3>
                     <TableScroll Label="Runtime features table">
                         <table class="ms-table">
                             <thead>
@@ -378,6 +387,7 @@
             </section>
         }
     }
+    </div>
 </div>
 
 @code {

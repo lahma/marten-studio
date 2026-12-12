@@ -1,6 +1,7 @@
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Database
 @page "/marten/schema"
+@using DataStudio.Marten.Services.Configuration
 @using DataStudio.Marten.Services.Documents
 @using DataStudio.Marten.Services.Events
 @using DataStudio.Postgres.Services.Database
@@ -15,10 +16,10 @@
 
 <PageTitle>Schema</PageTitle>
 
+@* UX3-STORE-REPORTS (D55, the report shape): the header carries what the Drift tab's empty state explained (its About, word for word, on the Drift tab where the two buttons are), and the tab's own content is the main content. *@
+
 <div class="ms-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Schema</h1>
-    </div>
+    <PageHeader Title="Schema" AboutKey="marten/schema" About="@(ActiveTab == DriftTabKey ? DriftAbout : null)" />
 
     <nav class="ms-tabs" aria-label="Schema sections">
         @foreach (TabDefinition tab in Tabs)
@@ -32,7 +33,7 @@
 
     @if (State.ActiveScope is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No Marten store to show</p>
             <p class="ms-empty-description">
                 This application registered no Marten store that you are authorized to see.
@@ -43,7 +44,7 @@
     {
         @* Keyed on the scope as well as the tab: switching store, database or tenant has to tear the tab
            down and build it again, because every one of them holds data read for the old scope. *@
-        <div @key="TabInstanceKey">
+        <div @key="TabInstanceKey" data-ms-main>
             @switch (ActiveTab)
             {
                 case TablesTabKey:
@@ -71,6 +72,25 @@
 </div>
 
 @code {
+    /// <summary>
+    /// The two paragraphs the Drift tab's "Not checked yet" empty state held under its title: what the two buttons do, and that nothing here runs until one is pressed.
+    /// Moved here word for word.
+    /// </summary>
+    private RenderFragment DriftAbout => @<text>
+        <p>
+            <strong>Check schema</strong> asks Marten whether this database matches its configuration
+            (<code>AssertDatabaseMatchesConfigurationAsync</code>) and lists the objects that differ.
+            <strong>Preview migration</strong> renders the SQL that would bring it into line, without
+            running any of it.
+        </p>
+        <p>
+            Both ask Marten to build its feature schemas, which this host's Marten
+            (@MartenRuntime.Current.Describe(RuntimePackage.Marten)) does without creating anything - its HiLo
+            objects, <code>mt_hilo</code> and <code>mt_get_next_hi</code>, are described, not created. Neither
+            applies anything, and nothing on this page runs until you press a button.
+        </p>
+    </text>;
+
     private const string DriftTabKey = "drift";
     private const string TablesTabKey = "tables";
     private const string IndexesTabKey = "indexes";
