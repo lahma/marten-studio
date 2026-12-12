@@ -125,6 +125,20 @@ public partial class KafkaWorkbenchStylesheetTests
         list.Should().Contain("display: flex").And.Contain("flex-flow: row wrap");
     }
 
+    private static string Declarations(string selector) =>
+        string.Join(' ', Block().Matches(Section()).Where(m => m.Groups[1].Value.Split(',').Select(static x => x.Trim()).Contains(selector)).Select(static m => m.Groups[2].Value));
+
+    [Fact]
+    public void The_tails_bar_is_one_row_whose_live_line_is_cut_by_an_ellipsis_and_whose_chips_never_wrap()
+    {
+        Declarations(".ms-k-workbench .ms-k-tail-line").Should().Contain("white-space: nowrap").And.Contain("overflow: hidden").And.Contain("text-overflow: ellipsis");
+        Declarations(".ms-k-workbench .ms-k-tail-chips").Should().Contain("flex-wrap: nowrap").And.Contain("overflow: hidden");
+        Declarations(".ms-k-workbench .ms-k-tail-chip").Should().Contain("white-space: nowrap");
+        Declarations(".ms-k-workbench .ms-k-tail-live").Should().Contain("flex-wrap: nowrap");
+        Declarations(".ms-k-workbench .ms-k-tail-bar").Should().Contain("flex-wrap: nowrap");
+        Declarations(".ms-k-workbench .ms-k-tail-bar .ms-k-status-stop").Should().Contain("white-space: nowrap").And.Contain("text-overflow: ellipsis");
+    }
+
     [Fact]
     public void Everything_the_bar_draws_may_shrink_and_break()
     {

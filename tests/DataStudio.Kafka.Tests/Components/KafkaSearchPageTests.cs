@@ -321,7 +321,7 @@ public class KafkaSearchPageTests
     }
 
     [Fact]
-    public async Task The_pressed_buttons_say_so_and_the_uncommitted_help_is_the_engines_sentence()
+    public async Task The_sort_menu_names_the_current_order_and_the_uncommitted_help_is_the_engines_sentence()
     {
         await using KafkaSearchRig rig = new();
         Seed(rig);
@@ -329,9 +329,13 @@ public class KafkaSearchPageTests
         await SearchAsync(page);
         page.WaitForAssertion(() => Rows(page).Should().HaveCount(3));
 
-        page.FindAll(".ms-k-sort button").Select(static x => x.GetAttribute("aria-pressed")).Should().Equal("true", "false", "false");
-        await page.FindAll(".ms-k-sort button")[1].ClickAsync(new MouseEventArgs());
-        page.FindAll(".ms-k-sort button").Select(static x => x.GetAttribute("aria-pressed")).Should().Equal("false", "true", "false");
+        string[] Noted() => [.. page.FindAll(".ms-k-sort button[role=menuitem]").Select(static x => x.QuerySelector(".ms-menu-item-detail")?.TextContent ?? string.Empty)];
+
+        page.Find(".ms-k-sort > .ms-menu-button > button").TextContent.Trim().Should().Be("Sort: Arrival");
+        Noted().Should().Equal("Current order", string.Empty, string.Empty);
+        await page.FindAll(".ms-k-sort button[role=menuitem]")[1].ClickAsync(new MouseEventArgs());
+        page.Find(".ms-k-sort > .ms-menu-button > button").TextContent.Trim().Should().Be("Sort: Time");
+        Noted().Should().Equal(string.Empty, "Current order", string.Empty);
         page.Markup.Should().NotContain("ms-btn-active");
         page.Markup.Should().Contain(new DataStudio.Kafka.Core.Windows.WindowNote.IncludesUncommitted().Text);
     }

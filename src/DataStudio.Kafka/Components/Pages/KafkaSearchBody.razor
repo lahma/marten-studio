@@ -238,11 +238,14 @@
             <Tools>
                 @if (matches.Count > 0)
                 {
-                    <div class="ms-k-sort" role="group" aria-label="Sort the matches">
-                        <span class="ms-muted">Sort</span>
-                        <button type="button" class="ms-btn ms-btn-sm" aria-pressed="@(sort == MatchSort.Arrival ? "true" : "false")" @onclick="() => SetSort(MatchSort.Arrival)">Arrival</button>
-                        <button type="button" class="ms-btn ms-btn-sm" aria-pressed="@(sort == MatchSort.Time ? "true" : "false")" @onclick="() => SetSort(MatchSort.Time)">Time</button>
-                        <button type="button" class="ms-btn ms-btn-sm" aria-pressed="@(sort == MatchSort.Position ? "true" : "false")" @onclick="() => SetSort(MatchSort.Position)">Topic, partition, offset</button>
+                    @* One control: the button names the order the matches are in, and the menu offers the three (the current one noted). *@
+                    <div class="ms-k-sort">
+                        <MenuButton ElementId="ms-k-sort-menu"
+                                    WrapperClass="ms-menu-button ms-k-sort-menu"
+                                    ButtonClass="ms-btn ms-btn-sm"
+                                    Text="@KafkaSearchText.SortButton(SortName(sort))"
+                                    Label="@KafkaSearchText.SortMenuLabel"
+                                    Items="SortItems()" />
                     </div>
 
                     @if (compareKeys.Count > 0)
@@ -1274,11 +1277,24 @@
     // The results
     // ------------------------------------------------------------------------------------------------
 
-    private void SetSort(MatchSort next)
+    private async Task SetSortAsync(MatchSort next)
     {
         sort = next;
         pageNumber = 1;
+
+        // The menu runs its offer outside this page's own event dispatch: the page is asked to draw the new order.
+        await InvokeAsync(StateHasChanged);
     }
+
+    private static string SortName(MatchSort order) => order switch
+    {
+        MatchSort.Time => KafkaSearchText.SortTime,
+        MatchSort.Position => KafkaSearchText.SortPosition,
+        _ => KafkaSearchText.SortArrival,
+    };
+
+    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> SortItems() =>
+        [.. Enum.GetValues<MatchSort>().Select(order => (SortName(order), order == sort ? KafkaSearchText.SortCurrent : null, (Func<Task>) (() => SetSortAsync(order))))];
 
     private IEnumerable<KafkaMatch> Sorted() => sort switch
     {

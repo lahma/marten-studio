@@ -27,6 +27,25 @@ internal static class KafkaSearchText
     /// <summary>The label of the strip of what the result on screen does not cover.</summary>
     public const string CaveatsTitle = "What this result does not cover";
 
+    /// <summary>The sort menu's order of arrival, the page's default.</summary>
+    public const string SortArrival = "Arrival";
+
+    /// <summary>The sort menu's order by the time of the records.</summary>
+    public const string SortTime = "Time";
+
+    /// <summary>The sort menu's order by topic, partition and offset.</summary>
+    public const string SortPosition = "Topic, partition, offset";
+
+    /// <summary>The sort menu's accessible name.</summary>
+    public const string SortMenuLabel = "Sort the matches";
+
+    /// <summary>The note under the order the matches are in now, in the sort menu.</summary>
+    public const string SortCurrent = "Current order";
+
+    /// <summary>The sort menu's button: the order the matches are in now.</summary>
+    /// <param name="order">The order's name, as the menu says it.</param>
+    public static string SortButton(string order) => "Sort: " + order;
+
     /// <summary>The label before the scope's one line.</summary>
     public const string ScopeLabel = "Scope";
 

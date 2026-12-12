@@ -17212,9 +17212,8 @@ dialog.ms-modal::backdrop {
     background-color: transparent;
 }
 
-/* The pressed state of a toggle button (the relative presets, the sort): the attribute is the state, for the eye and for a screen reader. */
-.ms-k-presets [aria-pressed="true"],
-.ms-k-sort [aria-pressed="true"] {
+/* The pressed state of a toggle button (the relative presets): the attribute is the state, for the eye and for a screen reader. */
+.ms-k-presets [aria-pressed="true"] {
     border-color: var(--ms-color-primary);
     background: var(--ms-color-primary-soft);
     color: var(--ms-color-primary);
@@ -18452,6 +18451,10 @@ dialog.ms-modal::backdrop {
     margin: 0;
 }
 
+.ms-k-workbench .ms-k-sort-menu {
+    display: inline-flex;
+}
+
 .ms-k-workbench .ms-k-compare-bar {
     margin: 0;
 }
@@ -18514,6 +18517,67 @@ dialog.ms-modal::backdrop {
 .ms-k-workbench .ms-k-tail-line,
 .ms-k-workbench .ms-k-tail-chips {
     min-width: 0;
+}
+
+/* The tail's bar never changes height as a tail runs (UX3-KAFKA polish): the bar's status zone holds one row that does not wrap. The live sentence is one line, cut
+   by an ellipsis where the row ends (its whole text is its title and its content); the chips stand after it on the same line and are cut by the row's edge, never
+   wrapped; the sentence of a pause or an end is one line too. */
+.ms-k-workbench .ms-k-tail-bar {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-tail-bar > .ms-k-status {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.ms-k-workbench .ms-k-tail-bar .ms-k-status-stop {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-k-workbench .ms-k-tail-bar > .ms-k-allowance {
+    flex: none;
+    white-space: nowrap;
+}
+
+.ms-k-workbench .ms-k-tail-live {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.ms-k-workbench .ms-k-tail-line {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-k-workbench .ms-k-tail-chips {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    gap: var(--ms-space-xs);
+    overflow: hidden;
+}
+
+.ms-k-workbench .ms-k-tail-chip {
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
 }
 
 /* The line that says the result on screen is of the earlier search or tail: quiet, first in the result zone, and close above what follows. */
