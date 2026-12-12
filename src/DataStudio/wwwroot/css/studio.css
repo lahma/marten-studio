@@ -18714,3 +18714,134 @@ dialog.ms-modal::backdrop {
         max-height: max(16rem, calc(100dvh - var(--ms-workbench-top, 20rem) - var(--ms-space-lg) - 2.75rem));
     }
 }
+
+/* ===== UX3-PLAN: the Plan page as a workbench (D55) ===== */
+
+/* One input with two tabs, the mode, the options and the timeout in one row under it, one bar, then the plan, which flows with the page:
+   the plan view is not a table scroll and gets no height cap. Appended in D26 order; later wins on purpose. */
+.ms-plan-workbench {
+    gap: var(--ms-space-xs);
+}
+
+/* The input's two tabs: a segmented pair above the editor, as the Query page's mode tabs are in its header. */
+.ms-plan-input-tabs {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--ms-space-xs);
+    margin-bottom: var(--ms-space-xs);
+}
+
+.ms-plan-input-tab {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--ms-radius-md);
+    color: var(--ms-color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--ms-font-size-sm);
+    padding: var(--ms-space-xs) var(--ms-space-md);
+}
+
+.ms-plan-input-tab:hover,
+.ms-plan-input-tab-active {
+    background-color: var(--ms-color-surface-alt);
+    border-color: var(--ms-color-border);
+    color: var(--ms-color-text);
+}
+
+.ms-plan-input-tab:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 1px;
+}
+
+/* A tab's panel is hidden, never removed (the pasted text stays in its box): the flex layout of the compose panel must not undo `hidden`. */
+.ms-plan-compose[hidden],
+.ms-plan-paste-panel[hidden] {
+    display: none;
+}
+
+.ms-plan-workbench .ms-plan-compose {
+    gap: var(--ms-space-xs);
+}
+
+.ms-plan-workbench .ms-workbench-input .ms-query-editor-input {
+    border-radius: var(--ms-radius-md);
+}
+
+/* With two tabs the tab names the paste box, so its own label stays for the screen reader only. */
+.ms-plan-paste-panel[role="tabpanel"] .ms-plan-paste-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* The text findings: one compact strip under the editor, warnings about what is about to be planned. */
+.ms-plan-workbench .ms-plan-lint {
+    margin: 0;
+    padding: var(--ms-space-xs) var(--ms-space-sm);
+    gap: var(--ms-space-xs);
+    border: 1px solid var(--ms-color-border);
+    border-radius: var(--ms-radius-md);
+}
+
+.ms-plan-workbench .ms-plan-lint .ms-plan-insights-title {
+    margin: 0;
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-plan-workbench .ms-plan-lint .ms-plan-insight-list {
+    gap: var(--ms-space-xs);
+}
+
+.ms-plan-workbench .ms-plan-lint .ms-plan-insight p {
+    margin: 0;
+}
+
+/* The mode, the options and the timeout are one row that wraps: the fieldsets keep their legends and labels, only their frames go. */
+.ms-plan-workbench .ms-plan-choices {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-lg);
+}
+
+.ms-plan-workbench .ms-plan-modes,
+.ms-plan-workbench .ms-plan-options {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+}
+
+/* A floated legend is a flex item of its fieldset, so the name stands in the row and not on a line of its own. */
+.ms-plan-workbench .ms-plan-modes > legend,
+.ms-plan-workbench .ms-plan-options > legend {
+    float: left;
+    padding: 0;
+}
+
+.ms-plan-workbench .ms-plan-timeout {
+    margin-left: auto;
+    flex-wrap: nowrap;
+}
+
+/* The bar: what the run did, then what to read it by; the chips and the left-out options wrap as one flowing row. */
+.ms-plan-workbench .ms-workbench-status {
+    gap: var(--ms-space-xs) var(--ms-space-sm);
+}
+
+.ms-plan-workbench .ms-plan-left-out {
+    max-width: none;
+}
+
+.ms-plan-workbench .ms-workbench-result > .ms-plan-paste-unreadable,
+.ms-plan-workbench .ms-workbench-result > .ms-plan-unavailable {
+    margin-top: 0;
+}

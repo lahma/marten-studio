@@ -170,7 +170,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator(".ms-plan-tree").WaitForAsync();
             await page.Locator(".ms-plan-strip").WaitForAsync();
             (await page.Locator(".ms-plan-strip-item", new PageLocatorOptions { HasTextString = "Execution time" }).Locator("dd").InnerTextAsync()).Trim().Should().NotBeEmpty();
-            (await page.Locator(".ms-query-editor-ok").InnerTextAsync()).Should().Contain("Ran under EXPLAIN ANALYZE");
+            (await page.Locator(".ms-workbench-status .ms-query-status-text").InnerTextAsync()).Should().Contain("Ran under EXPLAIN ANALYZE");
 
             // The same plan as a table, sorted by a header, with a node selected in it and the tree following.
             await page.Locator(".ms-plan-view-table").ClickAsync();
@@ -238,6 +238,7 @@ public class PostgresScenarioTests(BrowserSuiteFixture fixture)
 
             pasted.Length.Should().BeGreaterThan(64 * 1024, "past what one circuit message carries by default");
 
+            await page.Locator("#ms-plan-tab-paste").ClickAsync();
             await page.Locator("#ms-plan-paste").FillAsync(pasted);
             await page.Locator(".ms-plan-paste-draw").ClickAsync();
             await page.Locator(".ms-plan-caption", new PageLocatorOptions { HasTextString = "A pasted plan" }).WaitForAsync();

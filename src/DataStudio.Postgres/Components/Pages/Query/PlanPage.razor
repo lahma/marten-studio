@@ -48,6 +48,12 @@
 
     Nothing here is bound to the textarea of a pasted plan: it goes over in chunks (PlanPaste).
 
+    UX3-PLAN (D55): the page is a workbench. One input with two tabs (the statement, a pasted plan), the mode, the options and the
+    timeout in one row under it, one bar (the primary button, what the run did and what to read it by, Before and After), then the
+    plan. The lead is the header's About, the note and the timeout's sentence are InfoHints, word for word; what changes how the
+    screen is read (the capability off, the paste-only note, the write refusal, the findings from the text, an error, the options left
+    out) stays visible. Nothing about what is planned or run, or by whom, changed: the service is the same call.
+
     0.10-B (issue #28): the page keeps at most two plans, Before and After. Keep as Before pins the plan on screen and the next plan
     - run or pasted - is After; Compare (PlanCompare) draws PlanDiff's lines. Three actions fill the pair: the settings what-if
     (PlanSettingsPanel: the plan on screen as Before, the same statement again with up to eight allow-listed planner settings as
@@ -60,26 +66,27 @@
 <PageTitle>Plan</PageTitle>
 
 <div class="ms-page ms-plan-page">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Plan</h1>
-    </div>
-
-    @if (SqlEnabled)
-    {
-        <p class="ms-plan-page-lead">
-            Write a statement and see how Postgres plans it - as a tree, as a table of every node, with where the time went and what to
-            change. Explain plans it and runs nothing; Explain analyze runs it, in the same read-only transaction and under the same
-            statement timeout as the SQL console, and rolls back. Or paste a plan Postgres printed elsewhere, as JSON or as text.
-        </p>
-    }
-    else
-    {
-        @* Issue #90: with RunSql off the page speaks only of pasting a plan. *@
-        <p class="ms-plan-page-lead">
-            A plan Postgres printed, as JSON or as text, is drawn here as a tree and as a table of every node, with where the time went
-            and what to change.
-        </p>
-    }
+    @* The lead is the page's About (D55): closed until asked for, word for word. *@
+    <PageHeader Title="Plan" AboutKey="postgres/plan">
+        <About>
+            @if (SqlEnabled)
+            {
+                <p class="ms-plan-page-lead">
+                    Write a statement and see how Postgres plans it - as a tree, as a table of every node, with where the time went and what to
+                    change. Explain plans it and runs nothing; Explain analyze runs it, in the same read-only transaction and under the same
+                    statement timeout as the SQL console, and rolls back. Or paste a plan Postgres printed elsewhere, as JSON or as text.
+                </p>
+            }
+            else
+            {
+                @* Issue #90: with RunSql off the page speaks only of pasting a plan. *@
+                <p class="ms-plan-page-lead">
+                    A plan Postgres printed, as JSON or as text, is drawn here as a tree and as a table of every node, with where the time went
+                    and what to change.
+                </p>
+            }
+        </About>
+    </PageHeader>
 
     @if (!SqlEnabled)
     {
@@ -106,232 +113,292 @@
     else
     {
         <WriteRefusal Refused="@(!mayRunSql)" Capability="@nameof(StudioCapability.RunSql)" />
-
-        <section class="ms-plan-compose" aria-label="Plan a statement">
-            <QueryEditor EditorId="ms-plan-sql"
-                         Label="SQL statement to plan"
-                         Placeholder="select … from … where id = $1"
-                         Rows="8"
-                         Value="@statement"
-                         ValueChanged="OnTextChangedAsync"
-                         OnInput="OnTextInput"
-                         Running="running"
-                         ElapsedMilliseconds="elapsedMilliseconds"
-                         ErrorMessage="@error"
-                         ErrorPosition="errorPosition"
-                         Status="@status"
-                         Disabled="@(!mayRunSql)"
-                         RunLabel="@ModeLabel(mode)"
-                         RunTitle="@ModeTitle(mode)"
-                         ShowSave="false"
-                         OnRun="RunAsync"
-                         OnCancel="CancelAsync" />
-
-            @* 1.0-P3A: the static lint, P22 to P25 - judged from the text as it is written, before any run; it reads nothing. *@
-            @if (Lint is { Count: > 0 } textFindings)
-            {
-                <section class="ms-plan-lint" aria-label="From the statement text">
-                    <h3 class="ms-plan-insights-title">From the statement text, not the plan</h3>
-                    <ul class="ms-plan-insight-list">
-                        @foreach (PlanInsightFinding finding in textFindings)
-                        {
-                            <li class="ms-plan-insight @LintClass(finding)">
-                                <p class="ms-plan-insight-head">
-                                    <a class="ms-plan-insight-code" href="@finding.Insight.DocsUrl" target="_blank" rel="noopener noreferrer">@finding.Insight.Code</a>
-                                    <span class="ms-plan-insight-title">@finding.Insight.Title</span>
-                                    <span class="ms-plan-insight-severity">@finding.Insight.Severity</span>
-                                </p>
-                                <p class="ms-plan-insight-node">@finding.Node</p>
-                                <p class="ms-plan-insight-message">@finding.Message</p>
-                                <p class="ms-plan-insight-remedy">@finding.Remedy</p>
-                            </li>
-                        }
-                    </ul>
-                </section>
-            }
-
-            <div class="ms-plan-choices">
-                <fieldset class="ms-plan-modes">
-                    <legend>Plan</legend>
-                    @ModeRadio(PlanMode.Plan)
-                    @ModeRadio(PlanMode.Analyze)
-                    @ModeRadio(PlanMode.Generic)
-                </fieldset>
-
-                <fieldset class="ms-plan-options">
-                    <legend>Options</legend>
-                    @OptionBox("buffers", "BUFFERS", options.Buffers, static (o, v) => o with { Buffers = v }, NeedsAnalyze("Counts the blocks each node touched"))
-                    @OptionBox("timing", "TIMING", options.Timing, static (o, v) => o with { Timing = v }, NeedsAnalyze("Times each node; off is cheaper on a slow clock"))
-                    @OptionBox("verbose", "VERBOSE", options.Verbose, static (o, v) => o with { Verbose = v }, null)
-                    @OptionBox("settings", "SETTINGS", options.Settings, static (o, v) => o with { Settings = v }, null)
-                    @OptionBox("wal", "WAL", options.Wal, static (o, v) => o with { Wal = v }, NeedsAnalyze("Counts the write-ahead log each node produced"))
-                    @OptionBox("memory", "MEMORY", options.Memory, static (o, v) => o with { Memory = v }, TooOld())
-                    @OptionBox("serialize", "SERIALIZE", options.Serialize, static (o, v) => o with { Serialize = v }, NeedsAnalyze("Times turning the result into what a client receives", TooOld()))
-                </fieldset>
-            </div>
-
-            @if (placeholders > 0)
-            {
-                <fieldset class="ms-plan-params">
-                    <legend>Values for @(placeholders == 1 ? "$1" : "$1 to $" + placeholders.ToString(CultureInfo.InvariantCulture))</legend>
-
-                    @if (mode == PlanMode.Generic)
-                    {
-                        <p class="ms-muted ms-plan-params-note">A generic plan is planned with no values, whatever is typed here.</p>
-                    }
-                    else
-                    {
-                        <p class="ms-muted ms-plan-params-note">
-                            The statement is planned for these values, bound as parameters and read as the type Postgres infers for each
-                            placeholder. They are not put in the address.
-                        </p>
-                    }
-
-                    <div class="ms-plan-param-list">
-                        @for (int i = 0; i < boxes.Count; i++)
-                        {
-                            int index = i;
-                            ParamBox box = boxes[index];
-                            string id = "ms-plan-param-" + (index + 1).ToString(CultureInfo.InvariantCulture);
-
-                            <div class="ms-plan-param" @key="index">
-                                <label class="ms-plan-param-label" for="@id">
-                                    <code>$@((index + 1).ToString(CultureInfo.InvariantCulture))</code>
-                                    @if (index < parameterTypes.Count)
-                                    {
-                                        <span class="ms-plan-param-type">@parameterTypes[index]</span>
-                                    }
-                                </label>
-                                <input id="@id"
-                                       class="ms-input ms-input-mono ms-plan-param-input"
-                                       type="text"
-                                       value="@box.Text"
-                                       disabled="@(box.IsNull || mode == PlanMode.Generic)"
-                                       maxlength="@PlanStatements.MaxValueCharacters"
-                                       @onchange="(ChangeEventArgs args) => box.Text = args.Value?.ToString() ?? string.Empty" />
-                                <label class="ms-plan-param-null">
-                                    <input type="checkbox"
-                                           checked="@box.IsNull"
-                                           disabled="@(mode == PlanMode.Generic)"
-                                           @onchange="(ChangeEventArgs args) => box.IsNull = args.Value is true" />
-                                    <span>NULL</span>
-                                </label>
-                            </div>
-                        }
-                    </div>
-
-                    <p class="ms-plan-params-compare">
-                        <button type="button"
-                                class="ms-btn ms-btn-sm ms-plan-compare-generic"
-                                disabled="@(running || !mayRunSql)"
-                                title="Plans the statement with no values (the generic plan) and for the values above (the custom plan), and draws the two side by side"
-                                @onclick="CompareGenericAsync">
-                            Compare generic and custom
-                        </button>
-                    </p>
-                </fieldset>
-            }
-
-            <div class="ms-plan-timeout">
-                <label class="ms-plan-timeout-label" for="ms-plan-timeout">Statement timeout for this run</label>
-                <input id="ms-plan-timeout"
-                       class="ms-input ms-plan-timeout-input"
-                       type="text"
-                       inputmode="numeric"
-                       value="@timeoutText"
-                       placeholder="@HostTimeoutSeconds"
-                       maxlength="6"
-                       aria-describedby="ms-plan-timeout-note"
-                       @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
-                <span class="ms-muted ms-plan-timeout-unit">seconds</span>
-                <span id="ms-plan-timeout-note" class="ms-muted ms-plan-timeout-note">
-                    At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
-                </span>
-            </div>
-
-            @if (leftOut.Count > 0)
-            {
-                <p class="ms-muted ms-plan-left-out" role="status">
-                    Left out on this server@(serverMajor is { } major ? " (PostgreSQL " + major.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty):
-                    @string.Join(", ", leftOut).
-                </p>
-            }
-
-            <p class="ms-muted ms-query-note">
-                One statement, inside <code>BEGIN; SET TRANSACTION READ ONLY</code> with a statement timeout, always rolled back: a write
-                is refused, and Explain analyze of one is never run. The statement is sent as typed, behind the <code>EXPLAIN</code>
-                that asks for its plan, and every run is audited as a SQL console run.
-            </p>
-        </section>
-
     }
 
-    @* 1.0-P3A: pasting reads nothing, so it is offered whatever the gate above says. *@
+    @* 1.0-P3A: pasting reads nothing, so it is offered whatever the gate says. The workbench (D55): one input with two tabs, one bar, then the plan. *@
     @if (!SqlEnabled || gateKnown)
     {
-        <PlanPaste OnPasted="OnPastedAsync" />
+        <Workbench Class="ms-plan-workbench">
+            <Editor>
+                @if (ConsoleOn)
+                {
+                    <div class="ms-plan-input-tabs" role="tablist" aria-label="Plan input">
+                        @InputTab(PlanInput.Statement, "Statement")
+                        @InputTab(PlanInput.Paste, "Paste a plan")
+                    </div>
 
-        @if (pasteError is not null)
-        {
-            <p class="ms-alert ms-alert-error ms-plan-paste-unreadable" role="alert">@pasteError</p>
-        }
+                    <div id="ms-plan-panel-statement"
+                         class="ms-plan-compose"
+                         role="tabpanel"
+                         aria-labelledby="ms-plan-tab-statement"
+                         hidden="@(input != PlanInput.Statement)">
+                        <QueryEditor @ref="editor"
+                                     Toolbar="false"
+                                     DescribedBy="@statusId"
+                                     ErrorId="@errorId"
+                                     EditorId="ms-plan-sql"
+                                     Label="SQL statement to plan"
+                                     Placeholder="select … from … where id = $1"
+                                     Rows="6"
+                                     Value="@statement"
+                                     ValueChanged="OnTextChangedAsync"
+                                     OnInput="OnTextInput"
+                                     Running="running"
+                                     ElapsedMilliseconds="elapsedMilliseconds"
+                                     ErrorMessage="@error"
+                                     ErrorPosition="errorPosition"
+                                     Disabled="@(!mayRunSql)"
+                                     ShowSave="false"
+                                     OnRun="RunAsync"
+                                     OnCancel="CancelAsync" />
 
-        @if (current is not null || pinned is not null)
-        {
-            @* 0.10-B: at most two plans are kept, Before and After; the next plan that arrives is After. *@
-            <div class="ms-plan-pin" role="group" aria-label="Before and After">
-                @if (current is not null)
+                        @* 1.0-P3A: the static lint, P22 to P25 - judged from the text as it is written, before any run; it reads nothing. *@
+                        @if (Lint is { Count: > 0 } textFindings)
+                        {
+                            <section class="ms-plan-lint" aria-label="From the statement text">
+                                <h3 class="ms-plan-insights-title">From the statement text, not the plan</h3>
+                                <ul class="ms-plan-insight-list">
+                                    @foreach (PlanInsightFinding finding in textFindings)
+                                    {
+                                        <li class="ms-plan-insight @LintClass(finding)">
+                                            <p class="ms-plan-insight-head">
+                                                <a class="ms-plan-insight-code" href="@finding.Insight.DocsUrl" target="_blank" rel="noopener noreferrer">@finding.Insight.Code</a>
+                                                <span class="ms-plan-insight-title">@finding.Insight.Title</span>
+                                                <span class="ms-plan-insight-severity">@finding.Insight.Severity</span>
+                                            </p>
+                                            <p class="ms-plan-insight-node">@finding.Node</p>
+                                            <p class="ms-plan-insight-message">@finding.Message</p>
+                                            <p class="ms-plan-insight-remedy">@finding.Remedy</p>
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+
+                        @* One row: the mode, the options and the timeout. The fieldsets keep their legends, ids and labels; only the layout changed. *@
+                        <div class="ms-plan-choices">
+                            <fieldset class="ms-plan-modes">
+                                <legend>Plan</legend>
+                                @ModeRadio(PlanMode.Plan)
+                                @ModeRadio(PlanMode.Analyze)
+                                @ModeRadio(PlanMode.Generic)
+                            </fieldset>
+
+                            <fieldset class="ms-plan-options">
+                                <legend>Options</legend>
+                                @OptionBox("buffers", "BUFFERS", options.Buffers, static (o, v) => o with { Buffers = v }, NeedsAnalyze("Counts the blocks each node touched"))
+                                @OptionBox("timing", "TIMING", options.Timing, static (o, v) => o with { Timing = v }, NeedsAnalyze("Times each node; off is cheaper on a slow clock"))
+                                @OptionBox("verbose", "VERBOSE", options.Verbose, static (o, v) => o with { Verbose = v }, null)
+                                @OptionBox("settings", "SETTINGS", options.Settings, static (o, v) => o with { Settings = v }, null)
+                                @OptionBox("wal", "WAL", options.Wal, static (o, v) => o with { Wal = v }, NeedsAnalyze("Counts the write-ahead log each node produced"))
+                                @OptionBox("memory", "MEMORY", options.Memory, static (o, v) => o with { Memory = v }, TooOld())
+                                @OptionBox("serialize", "SERIALIZE", options.Serialize, static (o, v) => o with { Serialize = v }, NeedsAnalyze("Times turning the result into what a client receives", TooOld()))
+                            </fieldset>
+
+                            <div class="ms-plan-timeout">
+                                <label class="ms-plan-timeout-label" for="ms-plan-timeout">Statement timeout for this run</label>
+                                <input id="ms-plan-timeout"
+                                       class="ms-input ms-plan-timeout-input"
+                                       type="text"
+                                       inputmode="numeric"
+                                       value="@timeoutText"
+                                       placeholder="@HostTimeoutSeconds"
+                                       maxlength="6"
+                                       @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
+                                <span class="ms-muted ms-plan-timeout-unit">seconds</span>
+                                <InfoHint Label="About the timeout">
+                                    At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
+                                </InfoHint>
+                            </div>
+                        </div>
+
+                        @if (placeholders > 0)
+                        {
+                            <fieldset class="ms-plan-params">
+                                <legend>Values for @(placeholders == 1 ? "$1" : "$1 to $" + placeholders.ToString(CultureInfo.InvariantCulture))</legend>
+
+                                @if (mode == PlanMode.Generic)
+                                {
+                                    <p class="ms-muted ms-plan-params-note">A generic plan is planned with no values, whatever is typed here.</p>
+                                }
+                                else
+                                {
+                                    <p class="ms-muted ms-plan-params-note">
+                                        The statement is planned for these values, bound as parameters and read as the type Postgres infers for each
+                                        placeholder. They are not put in the address.
+                                    </p>
+                                }
+
+                                <div class="ms-plan-param-list">
+                                    @for (int i = 0; i < boxes.Count; i++)
+                                    {
+                                        int index = i;
+                                        ParamBox box = boxes[index];
+                                        string id = "ms-plan-param-" + (index + 1).ToString(CultureInfo.InvariantCulture);
+
+                                        <div class="ms-plan-param" @key="index">
+                                            <label class="ms-plan-param-label" for="@id">
+                                                <code>$@((index + 1).ToString(CultureInfo.InvariantCulture))</code>
+                                                @if (index < parameterTypes.Count)
+                                                {
+                                                    <span class="ms-plan-param-type">@parameterTypes[index]</span>
+                                                }
+                                            </label>
+                                            <input id="@id"
+                                                   class="ms-input ms-input-mono ms-plan-param-input"
+                                                   type="text"
+                                                   value="@box.Text"
+                                                   disabled="@(box.IsNull || mode == PlanMode.Generic)"
+                                                   maxlength="@PlanStatements.MaxValueCharacters"
+                                                   @onchange="(ChangeEventArgs args) => box.Text = args.Value?.ToString() ?? string.Empty" />
+                                            <label class="ms-plan-param-null">
+                                                <input type="checkbox"
+                                                       checked="@box.IsNull"
+                                                       disabled="@(mode == PlanMode.Generic)"
+                                                       @onchange="(ChangeEventArgs args) => box.IsNull = args.Value is true" />
+                                                <span>NULL</span>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+
+                                <p class="ms-plan-params-compare">
+                                    <button type="button"
+                                            class="ms-btn ms-btn-sm ms-plan-compare-generic"
+                                            disabled="@(running || !mayRunSql)"
+                                            title="Plans the statement with no values (the generic plan) and for the values above (the custom plan), and draws the two side by side"
+                                            @onclick="CompareGenericAsync">
+                                        Compare generic and custom
+                                    </button>
+                                </p>
+                            </fieldset>
+                        }
+                    </div>
+                }
+
+                @* The paste tab keeps its text while the visitor is on the other one: it is hidden, never removed. With the console off it is the only input. *@
+                <div id="ms-plan-panel-paste"
+                     class="ms-plan-paste-panel"
+                     role="@(ConsoleOn ? "tabpanel" : null)"
+                     aria-labelledby="@(ConsoleOn ? "ms-plan-tab-paste" : null)"
+                     hidden="@(ConsoleOn && input != PlanInput.Paste)">
+                    <PlanPaste OnPasted="OnPastedAsync" />
+                </div>
+            </Editor>
+            <Actions>
+                @if (running)
+                {
+                    <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
+                }
+                else if (ConsoleOn && input == PlanInput.Statement)
                 {
                     <button type="button"
-                            class="ms-btn ms-btn-sm ms-plan-keep"
-                            disabled="@ReferenceEquals(pinned, current)"
-                            title="Keeps this plan as Before; the next plan this page runs or is given becomes After, and the two are compared"
-                            @onclick="KeepAsBefore">
-                        Keep as Before
+                            class="ms-btn ms-btn-sm ms-btn-primary ms-query-run"
+                            disabled="@(!mayRunSql)"
+                            title="@ModeTitle(mode)"
+                            @onclick="RunClickAsync">
+                        @ModeLabel(mode)
                     </button>
                 }
+            </Actions>
+            <Status>
+                @* One place for what the run did: the editor's aria-describedby names it. *@
+                <span id="@statusId" class="@(running ? "ms-query-running" : "ms-query-status-text")" role="status" aria-live="polite">
+                    @if (running)
+                    {
+                        <text>Running… @elapsedMilliseconds.ToString(CultureInfo.InvariantCulture) ms</text>
+                    }
+                    else if (string.IsNullOrWhiteSpace(error) && !string.IsNullOrWhiteSpace(status))
+                    {
+                        <text>@status</text>
+                    }
+                </span>
 
-                @if (pinned is not null)
+                @if (leftOut.Count > 0)
                 {
-                    <span class="ms-plan-pin-label">Before: <strong>@pinned.Label</strong></span>
-                    <button type="button" class="ms-btn ms-btn-sm ms-plan-clear-before" @onclick="ClearBefore">Clear Before</button>
+                    <span class="ms-muted ms-plan-left-out" role="status">
+                        Left out on this server@(serverMajor is { } major ? " (PostgreSQL " + major.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty):
+                        @string.Join(", ", leftOut).
+                    </span>
                 }
-            </div>
-        }
 
-        @if (current is not null)
-        {
-            <section class="ms-plan-result" aria-label="Plan result">
-                <PlanView Analyzer="true"
-                          PlannedHere="@(current.Request is not null)"
-                          CanAnalyze="@SqlEnabled"
-                          Json="@current.Json"
-                          Text="@current.Text"
-                          PlanFactsValue="@current.Facts"
-                          Caption="@current.Caption"
-                          Label="Query plan"
-                          ExportStatement="@current.ExportStatement"
-                          WhatIf="@WhatIfFor(current)" />
-            </section>
+                @if (ConsoleOn)
+                {
+                    <InfoHint Text="read-only" Label="About the read-only transaction">
+                        One statement, inside <code>BEGIN; SET TRANSACTION READ ONLY</code> with a statement timeout, always rolled back: a write
+                        is refused, and Explain analyze of one is never run. The statement is sent as typed, behind the <code>EXPLAIN</code>
+                        that asks for its plan, and every run is audited as a SQL console run.
+                    </InfoHint>
+                }
+            </Status>
+            <Tools>
+                @if (current is not null || pinned is not null)
+                {
+                    @* 0.10-B: at most two plans are kept, Before and After; the next plan that arrives is After. *@
+                    <div class="ms-plan-pin" role="group" aria-label="Before and After">
+                        @if (current is not null)
+                        {
+                            <button type="button"
+                                    class="ms-btn ms-btn-sm ms-plan-keep"
+                                    disabled="@ReferenceEquals(pinned, current)"
+                                    title="Keeps this plan as Before; the next plan this page runs or is given becomes After, and the two are compared"
+                                    @onclick="KeepAsBefore">
+                                Keep as Before
+                            </button>
+                        }
 
-            @if (current.Request is not null && settingOffers.Count > 0)
-            {
-                <PlanSettingsPanel Offers="@settingOffers" Running="running" Disabled="@(!mayRunSql)" OnPlan="PlanWithSettingsAsync" />
-            }
-        }
-        else if (planUnavailable is not null)
-        {
-            <p class="ms-alert ms-alert-warning ms-plan-unavailable" role="status">@planUnavailable</p>
-        }
+                        @if (pinned is not null)
+                        {
+                            <span class="ms-plan-pin-label">Before: <strong>@pinned.Label</strong></span>
+                            <button type="button" class="ms-btn ms-btn-sm ms-plan-clear-before" @onclick="ClearBefore">Clear Before</button>
+                        }
+                    </div>
+                }
+            </Tools>
+            <Result>
+                @* The error and the paste error are this run's result: they come first. *@
+                <QueryErrorAlert Id="@errorId" Message="@error" Text="@statement" Position="errorPosition" />
 
-        @if (pair is not null)
-        {
-            <PlanCompare BeforePlan="@pair.Before.Plan"
-                         AfterPlan="@pair.After.Plan"
-                         BeforeLabel="@pair.Before.Label"
-                         AfterLabel="@pair.After.Label"
-                         Finding="@pair.Finding" />
-        }
+                @if (pasteError is not null)
+                {
+                    <p class="ms-alert ms-alert-error ms-plan-paste-unreadable" role="alert">@pasteError</p>
+                }
+
+                @if (current is not null)
+                {
+                    <section class="ms-plan-result" aria-label="Plan result">
+                        <PlanView Analyzer="true"
+                                  PlannedHere="@(current.Request is not null)"
+                                  CanAnalyze="@SqlEnabled"
+                                  Json="@current.Json"
+                                  Text="@current.Text"
+                                  PlanFactsValue="@current.Facts"
+                                  Caption="@current.Caption"
+                                  Label="Query plan"
+                                  ExportStatement="@current.ExportStatement"
+                                  WhatIf="@WhatIfFor(current)" />
+                    </section>
+
+                    @if (current.Request is not null && settingOffers.Count > 0)
+                    {
+                        <PlanSettingsPanel Offers="@settingOffers" Running="running" Disabled="@(!mayRunSql)" OnPlan="PlanWithSettingsAsync" />
+                    }
+                }
+                else if (planUnavailable is not null)
+                {
+                    <p class="ms-alert ms-alert-warning ms-plan-unavailable" role="status">@planUnavailable</p>
+                }
+
+                @if (pair is not null)
+                {
+                    <PlanCompare BeforePlan="@pair.Before.Plan"
+                                 AfterPlan="@pair.After.Plan"
+                                 BeforeLabel="@pair.Before.Label"
+                                 AfterLabel="@pair.After.Label"
+                                 Finding="@pair.Finding" />
+                }
+            </Result>
+        </Workbench>
     }
 </div>
 
@@ -360,8 +427,22 @@
         public bool IsNull { get; set; }
     }
 
+    /// <summary>The page's one input has two tabs: the statement to plan and a plan to paste (UX3-PLAN, D55).</summary>
+    private enum PlanInput
+    {
+        Statement,
+        Paste,
+    }
+
+    private readonly string statusId = "ms-plan-status-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string errorId = "ms-plan-error-" + Guid.NewGuid().ToString("N")[..8];
     private readonly CancellationTokenSource lifetime = new();
     private readonly List<ParamBox> boxes = [];
+
+    private QueryEditor? editor;
+
+    /// <summary>The tab on screen, kept while the page lives. With the console off, or no database selected, there is no tablist and the paste box is the whole input.</summary>
+    private PlanInput input = PlanInput.Statement;
 
     private CancellationTokenSource? runCts;
     private CancellationTokenSource? tickCts;
@@ -450,6 +531,35 @@
     public string? OptionsParameter { get; set; }
 
     private bool SqlEnabled => Capabilities.IsEnabled(StudioCapability.RunSql);
+
+    /// <summary>Whether the statement editor, its modes and its bar are drawn: the console is on and there is a database to plan against. Otherwise only the paste box is.</summary>
+    private bool ConsoleOn => SqlEnabled && gateKnown && State.ActiveScope is not null;
+
+    private RenderFragment InputTab(PlanInput tab, string text) => __builder =>
+    {
+        bool selected = input == tab;
+        string name = tab == PlanInput.Statement ? "statement" : "paste";
+
+        <button type="button"
+                role="tab"
+                id="@("ms-plan-tab-" + name)"
+                class="ms-plan-input-tab @(selected ? "ms-plan-input-tab-active" : null)"
+                aria-selected="@(selected ? "true" : "false")"
+                aria-controls="@("ms-plan-panel-" + name)"
+                @key="tab"
+                @onclick="() => input = tab">
+            @text
+        </button>
+    };
+
+    /// <summary>The bar's primary button: the live text is taken from the box first, as the editor's own button does, and the editor raises the run.</summary>
+    private async Task RunClickAsync()
+    {
+        if (editor is not null)
+        {
+            await editor.RunClickAsync();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
