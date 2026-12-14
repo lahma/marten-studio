@@ -233,11 +233,11 @@ public class KafkaLogOnceTests
         DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
         KafkaLogOnce once = new(clock);
 
-        string[] clusterKeys = ["a|unavailable", "auth|a", "index|a", "b|unavailable", "cluster-policy|a|System.InvalidOperationException"];
+        string[] boundedKeys = ["a|unavailable", "auth|a", "index|a", "b|unavailable", "cluster-policy|a|System.InvalidOperationException"];
 
-        foreach (string key in clusterKeys)
+        foreach (string key in boundedKeys)
         {
-            once.ShouldLog(key, KafkaLogKeyKind.Cluster).Should().BeTrue($"{key} is new");
+            once.ShouldLog(key, KafkaLogKeyKind.Bounded).Should().BeTrue($"{key} is new");
         }
 
         for (int key = 0; key < ResourceKeys; key++)
@@ -247,21 +247,21 @@ public class KafkaLogOnceTests
         }
 
         once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys, "the per-resource set is capped");
-        once.ClusterCount.Should().Be(clusterKeys.Length, "no per-resource key took the room of a per-cluster one");
+        once.ClusterCount.Should().Be(boundedKeys.Length, "no per-resource key took the room of a per-cluster one");
 
-        foreach (string key in clusterKeys)
+        foreach (string key in boundedKeys)
         {
-            once.ShouldLog(key, KafkaLogKeyKind.Cluster).Should().BeFalse($"{key} is inside its window and was never evicted");
+            once.ShouldLog(key, KafkaLogKeyKind.Bounded).Should().BeFalse($"{key} is inside its window and was never evicted");
         }
 
-        once.ClusterCount.Should().Be(clusterKeys.Length);
+        once.ClusterCount.Should().Be(boundedKeys.Length);
 
         // The same text under the other kind is another key: the two sets are held apart.
-        once.ShouldLog(clusterKeys[0], KafkaLogKeyKind.Resource).Should().BeTrue();
+        once.ShouldLog(boundedKeys[0], KafkaLogKeyKind.Resource).Should().BeTrue();
 
         // A per-cluster key is first again once its window has passed, like any other.
         clock.Advance(KafkaLogOnce.Window);
-        once.ShouldLog(clusterKeys[0], KafkaLogKeyKind.Cluster).Should().BeTrue();
+        once.ShouldLog(boundedKeys[0], KafkaLogKeyKind.Bounded).Should().BeTrue();
     }
 
     [Theory]
@@ -269,7 +269,7 @@ public class KafkaLogOnceTests
     [InlineData(true)]
     public void A_key_inside_its_window_is_answered_while_another_thread_holds_the_lock(bool perResource)
     {
-        KafkaLogKeyKind kind = perResource ? KafkaLogKeyKind.Resource : KafkaLogKeyKind.Cluster;
+        KafkaLogKeyKind kind = perResource ? KafkaLogKeyKind.Resource : KafkaLogKeyKind.Bounded;
         DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
         KafkaLogOnce once = new(clock);
         once.ShouldLog("hot", kind).Should().BeTrue();

@@ -157,7 +157,7 @@ internal sealed class KafkaIndexPlanner(
         string indexText = KafkaLogValue.Cap(resolver.Name ?? "index")!;
         string kindText = KafkaLogValue.Cap(kind)!;
 
-        if (once.ShouldLog($"index|{clusterText}", KafkaLogKeyKind.Cluster))
+        if (once.ShouldLog($"index|{clusterText}", KafkaLogKeyKind.Bounded))
         {
             KafkaEngineLog.RecordIndexNotAnswered(loggers.Scans, indexText, clusterText, kindText);
         }

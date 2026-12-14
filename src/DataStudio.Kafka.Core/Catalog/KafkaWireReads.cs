@@ -202,7 +202,7 @@ internal sealed class KafkaWireReads(
                 }
 
             case WireError.Unsupported unsupported:
-                if (once.ShouldLog($"{cluster}|unsupported|{unsupported.Api}", KafkaLogKeyKind.Cluster))
+                if (once.ShouldLog($"{cluster}|unsupported|{unsupported.Api}", KafkaLogKeyKind.Bounded))
                 {
                     KafkaEngineLog.ApiUnsupported(logger, cluster, unsupported.Api);
                 }
@@ -212,7 +212,7 @@ internal sealed class KafkaWireReads(
             case WireError.Unavailable:
                 {
                     // An authentication failure is logged once by the client's own error handler (9655).
-                    LogLevel level = KafkaLogOnce.WarningOrDebug(once, $"{cluster}|unavailable", KafkaLogKeyKind.Cluster);
+                    LogLevel level = KafkaLogOnce.WarningOrDebug(once, $"{cluster}|unavailable", KafkaLogKeyKind.Bounded);
                     string callName = call.ToString();
                     string code = error.Code;
                     KafkaEngineLog.ClusterUnavailable(logger, level, cluster, callName, code);

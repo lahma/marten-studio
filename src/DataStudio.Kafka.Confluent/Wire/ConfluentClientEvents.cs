@@ -49,7 +49,7 @@ internal sealed class ConfluentClientEvents(KafkaEngineLoggers loggers, KafkaLog
         if (ConfluentErrors.Map(error, WireCall.Metadata) is WireError.AuthenticationFailed)
         {
             authentication[cluster] = (timeProvider.GetUtcNow(), code);
-            LogLevel level = KafkaLogOnce.WarningOrDebug(once, "auth|" + cluster, KafkaLogKeyKind.Cluster);
+            LogLevel level = KafkaLogOnce.WarningOrDebug(once, "auth|" + cluster, KafkaLogKeyKind.Bounded);
             KafkaEngineLog.AuthenticationFailed(loggers.Clients, level, cluster, code);
             return;
         }

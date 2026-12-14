@@ -8,10 +8,11 @@ namespace DataStudio.Kafka.Core.Logging;
 internal enum KafkaLogKeyKind
 {
     /// <summary>
-    /// A key whose every part besides the cluster's configured key is a constant or comes from a fixed set in code (a call kind, an API name, an
-    /// exception type's name). Their number is bounded by the host's configuration: they are never capped and never evicted before their window ends.
+    /// A key whose every part is the cluster's configured key, a constant, or one of a fixed set in code (a call kind, an API name, an
+    /// exception type's name). Their number is bounded by the host's configuration and the code: they are never capped and never evicted
+    /// before their window ends.
     /// </summary>
-    Cluster,
+    Bounded,
 
     /// <summary>
     /// A key any part of which names a topic, a partition, a group, an offset or anything else a broker or a visitor supplies. Only these are
@@ -25,8 +26,8 @@ internal enum KafkaLogKeyKind
 /// cluster that cannot be reached. A refusal is never a warning, and a page polling at five seconds must not write a line each time.
 /// </summary>
 /// <remarks>
-/// The helper holds two sets of keys, one instance. The <see cref="KafkaLogKeyKind.Cluster" /> keys are kept for their whole window, so that a
-/// burst of per-resource lines can never make a per-cluster Warning repeat. The <see cref="KafkaLogKeyKind.Resource" /> keys are capped at
+/// The helper holds two sets of keys, one instance. The <see cref="KafkaLogKeyKind.Bounded" /> keys are kept for their whole window, so that a
+/// burst of per-resource lines can never make a bounded key's Warning repeat. The <see cref="KafkaLogKeyKind.Resource" /> keys are capped at
 /// <see cref="MaxKeys" />, which is sized against one scan over a topic with thousands of partitions (a key for each of them) so that it does
 /// not churn the set: a key evicted before its window ended can answer "first" once more, which is the side to err on, one more line and never
 /// one fewer.
@@ -39,7 +40,7 @@ internal sealed class KafkaLogOnce(TimeProvider timeProvider)
     /// <summary>The most <see cref="KafkaLogKeyKind.Resource" /> keys the helper remembers at once (about a megabyte at most).</summary>
     public const int MaxKeys = 16_384;
 
-    private readonly ConcurrentDictionary<string, DateTimeOffset> clusterKeys = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> boundedKeys = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset> resourceKeys = new(StringComparer.Ordinal);
 
     /// <summary>Taken by every write, never by a read of a key inside its window; internal so that a test can hold it and prove that.</summary>
@@ -48,8 +49,8 @@ internal sealed class KafkaLogOnce(TimeProvider timeProvider)
     /// <summary>How many <see cref="KafkaLogKeyKind.Resource" /> keys are remembered right now, for a test and for nothing else.</summary>
     internal int ResourceCount => resourceKeys.Count;
 
-    /// <summary>How many <see cref="KafkaLogKeyKind.Cluster" /> keys are remembered right now, for a test and for nothing else.</summary>
-    internal int ClusterCount => clusterKeys.Count;
+    /// <summary>How many <see cref="KafkaLogKeyKind.Bounded" /> keys are remembered right now, for a test and for nothing else.</summary>
+    internal int ClusterCount => boundedKeys.Count;
 
     /// <summary>Whether <paramref name="key" /> was not logged within the window; when it was not, the key is recorded as logged now.</summary>
     /// <param name="key">What is being logged: for example the cluster, the call and the resource.</param>
@@ -82,7 +83,7 @@ internal sealed class KafkaLogOnce(TimeProvider timeProvider)
     {
         ConcurrentDictionary<string, DateTimeOffset> keys = kind switch
         {
-            KafkaLogKeyKind.Cluster => clusterKeys,
+            KafkaLogKeyKind.Bounded => boundedKeys,
             KafkaLogKeyKind.Resource => resourceKeys,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a kind of log key."),
         };

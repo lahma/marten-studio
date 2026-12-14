@@ -319,7 +319,7 @@ internal sealed class KafkaClusterRegistry
         }
 
         // The item is the general words, never a name (event 9677). The Settings page shows the same general words (KafkaRegistryNote.Generic), not Text.
-        LogLevel level = KafkaLogOnce.WarningOrDebug(once, source + "|" + note.What + "|" + note.Reason, KafkaLogKeyKind.Cluster);
+        LogLevel level = KafkaLogOnce.WarningOrDebug(once, source + "|" + note.What + "|" + note.Reason, KafkaLogKeyKind.Bounded);
         KafkaEngineLog.ClusterSourceItemNotListed(logger, level, note.What, source, note.Reason);
     }
 
