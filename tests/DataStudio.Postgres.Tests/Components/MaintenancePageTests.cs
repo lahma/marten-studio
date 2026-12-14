@@ -6,6 +6,7 @@ using DataStudio.Postgres.Components.Pages.Maintenance;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Maintenance;
+using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -77,6 +78,25 @@ public class MaintenancePageTests
         FakeMaintenanceService service = new(view);
         PostgresComponentContext context = await new PostgresComponentContext(services => services.AddSingleton<IMaintenanceService>(service)).ReadyAsync();
         return (context, service);
+    }
+
+    /// <summary>D55: a loading line carries no marker, because the browser tests wait on the marker as the sign that the page has loaded; the settled page has exactly one.</summary>
+    [Fact]
+    public async Task While_the_sweep_runs_there_is_no_main_content_and_once_it_ends_there_is_one()
+    {
+        (PostgresComponentContext context, FakeMaintenanceService service) = await ContextAsync(View());
+        await using PostgresComponentContext disposing = context;
+        service.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var page = context.Render<Maintenance>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-loading-spinner").Should().ContainSingle("the sweep is still running"));
+        page.FindAll("[data-ms-main]").Should().BeEmpty("a loading line is not a main content");
+
+        service.Gate.SetResult();
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
+        page.FindAll(".ms-loading-spinner").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
     }
 
     [Fact]
@@ -328,7 +348,18 @@ public class MaintenancePageTests
 
         public BloatMeasureRow? Measure { get; set; }
 
-        public Task<MaintenanceView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(view);
+        /// <summary>When set, a read waits for it: the page stays in its loading state until a test completes it.</summary>
+        public TaskCompletionSource? Gate { get; set; }
+
+        public async Task<MaintenanceView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
+        {
+            if (Gate is not null)
+            {
+                await Gate.Task.Bounded();
+            }
+
+            return view;
+        }
 
         public Task<BloatMeasureResult> MeasureBloatAsync(StudioScope scope, string schema, string table, CancellationToken cancellationToken = default)
         {

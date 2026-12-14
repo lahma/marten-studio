@@ -73,6 +73,8 @@ public class KafkaSearchWorkbenchTests
         input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-label")!.TextContent.Should().Be("Scope");
         input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-line")!.TextContent.Should().Be("orders · " + KafkaSearchText.WindowLine(new DateTimeOffset(2026, 11, 8, 11, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 8, 13, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc) + " · committed records only", "the window is said as the page words it");
         input.QuerySelectorAll("details.ms-k-scope fieldset").Should().HaveCount(2, "the topics and the window stay in the scope");
+        input.QuerySelector("details.ms-k-scope > .ms-k-scope-body")!.ClassList.Should().Contain("ms-k-scope-grid", "UX3-POLISH-2: the window stands beside the topics");
+        input.QuerySelector("details.ms-k-scope .ms-k-window")!.ClassList.Should().Contain("ms-k-window-box");
         input.QuerySelector("textarea.ms-k-predicate").Should().NotBeNull("the predicate is outside the scope: always visible");
         input.QuerySelector("details.ms-k-scope textarea").Should().BeNull();
         input.QuerySelector("details.ms-k-syntax")!.HasAttribute("open").Should().BeFalse();

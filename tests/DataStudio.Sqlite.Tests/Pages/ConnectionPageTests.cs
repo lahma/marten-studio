@@ -224,6 +224,28 @@ public class ConnectionPageTests
 
         page.Find(".ms-conn-refusal").TextContent.Should().Contain("Your account may not see how this database is connected to");
         page.FindAll("section.ms-section").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: the refusal is the page's main content").Which.ClassList.Should().Contain("ms-conn-refusal");
+    }
+
+    /// <summary>UX3-POLISH-2 6 (D55): a loading line carries no marker, because the browser tests wait on the marker as the sign that the page has loaded; the settled page has exactly one.</summary>
+    [Fact]
+    public async Task While_the_read_runs_there_is_no_main_content_and_once_it_ends_there_is_one()
+    {
+        FakeConnectionReader reader = new(PageFacts.ConnectionRead(description: PageFacts.Description("Data Source=host.db")))
+        {
+            Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(reader);
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForAssertion(() => reader.Reads.Should().BeGreaterThan(0), Wait);
+        page.FindAll(".ms-loading-spinner").Should().ContainSingle("the read is still running");
+        page.FindAll("[data-ms-main]").Should().BeEmpty("a loading line is not a main content");
+
+        reader.Gate.SetResult();
+        page.WaitForElement("section.ms-section", Wait);
+        page.FindAll(".ms-loading-spinner").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
     }
 
     [Fact]
@@ -363,7 +385,7 @@ public class ConnectionPageTests
     }
 
     [Fact]
-    public async Task A_refusal_is_a_visible_line_and_there_is_no_main_content()
+    public async Task A_refusal_is_a_visible_line_and_the_main_content()
     {
         (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(
             new FakeConnectionReader(SqliteConnectionRead.Refused(SqliteWords.ConnectionNotAuthorized, DateTimeOffset.UnixEpoch)));
@@ -372,7 +394,7 @@ public class ConnectionPageTests
         page.WaitForElement(".ms-conn-refusal", Wait);
 
         page.Find(".ms-conn-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
-        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: a settled state draws one main content, and here it is the refusal").Which.ClassList.Should().Contain("ms-conn-refusal");
         page.FindAll(".ms-fact-line").Should().BeEmpty("there is nothing to describe");
     }
 }

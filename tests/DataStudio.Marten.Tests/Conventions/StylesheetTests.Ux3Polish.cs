@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// UX3-POLISH: the pages' leftovers (D55), appended last (D26). The section polishes pages that earlier sections drew, so it names the earlier classes it restyles on purpose, and
+/// UX3-POLISH: the pages' leftovers (D55), appended in cascade order among the page sections, before UX3-BRAND and UX3-LOOK (D26). The section polishes pages that earlier sections drew, so it names the earlier classes it restyles on purpose, and
 /// every other class it declares must be new: a class an earlier rule owns is changed by a later one everywhere it is used.
 /// </summary>
 public partial class StylesheetTests
@@ -49,7 +49,7 @@ public partial class StylesheetTests
         css.Split("/* ===== " + Ux3PolishHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
         css.IndexOf("/* ===== " + Ux3PolishHeader + " ===== */", StringComparison.Ordinal).Should().BeLessThan(
             css.IndexOf("UX3-BRAND: the studio's own look", StringComparison.Ordinal),
-            "it follows the last page section and stands just before UX3-BRAND, which is the section the stylesheet ends with");
+            "it is a page section, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
     }
 
     [Fact]

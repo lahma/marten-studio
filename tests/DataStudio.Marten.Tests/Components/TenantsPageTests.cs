@@ -246,6 +246,7 @@ public class TenantsPageTests
         IRenderedComponent<Tenants> page = context.Render<Tenants>();
 
         page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("Not authorized"));
+        page.FindAll("[data-ms-main]").Should().ContainSingle("the refusal component carries the one marker, and the page draws no second beside it").Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]

@@ -9,10 +9,19 @@ internal sealed class FakeConnectionReader(SqliteConnectionRead read) : ISqliteC
 {
     public int Reads { get; private set; }
 
-    public Task<SqliteConnectionRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    /// <summary>When set, a read waits for it: the page stays in its loading state until a test completes it.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    public async Task<SqliteConnectionRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Reads++;
-        return Task.FromResult(read);
+
+        if (Gate is not null)
+        {
+            await Gate.Task;
+        }
+
+        return read;
     }
 }
 
@@ -27,10 +36,19 @@ internal sealed class FakeStorageReader(SqliteStorageRead read, SqliteTableSizes
 
     public void Release() => gate.TrySetResult();
 
-    public Task<SqliteStorageRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    /// <summary>When set, a read waits for it: the page stays in its loading state until a test completes it.</summary>
+    public TaskCompletionSource? ReadGate { get; set; }
+
+    public async Task<SqliteStorageRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Reads++;
-        return Task.FromResult(read);
+
+        if (ReadGate is not null)
+        {
+            await ReadGate.Task.WaitAsync(cancellationToken);
+        }
+
+        return read;
     }
 
     public async Task<SqliteTableSizesRead> MeasureTablesAsync(StudioScope scope, CancellationToken cancellationToken = default)

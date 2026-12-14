@@ -171,6 +171,7 @@ public sealed class DatabaseModuleBesideAnotherModuleTests
         rig.Routes.WaitForAssertion(() => rig.Routes.Find(".ms-empty-title").TextContent.Should().Be("Not authorized"));
         rig.Context.AuthorizationService.Calls.Count.Should().BeGreaterThan(asked, "the gate was asked again on the way back");
         rig.Bodies.Should().Be(1, "a scope refused while the visitor was away is never read on return");
+        rig.Routes.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55): the refusal drawn instead of the page is the one main content, and the body draws no second").Which.ClassList.Should().Contain("ms-empty");
         rig.Routes.WaitForAssertion(() => rig.Navigation.Uri.Should().Contain("store=default").And.Contain("db=db-a", "the address names the scope again"));
     }
 

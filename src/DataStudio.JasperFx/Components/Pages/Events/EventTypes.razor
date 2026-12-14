@@ -67,11 +67,14 @@
     }
     else if (list?.Error is { } error)
     {
-        <ErrorAlert Message="@error.Display" OnRetry="@(error.CanRetry ? EventCallback.Factory.Create(this, ReloadAsync) : default)" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error.Display" OnRetry="@(error.CanRetry ? EventCallback.Factory.Create(this, ReloadAsync) : default)" />
+        </div>
     }
     else if (list is null || list.Types.Count == 0)
     {
-        <div class="ms-empty">
+        @* An empty state is the page's main content when there is nothing else to lead with (D55). *@
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No event types</p>
             <p class="ms-empty-description">
                 This store registers no event type, and none has been seen in <code>@Settings.StoreText.EventsTable</code>.

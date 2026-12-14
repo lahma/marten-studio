@@ -699,6 +699,55 @@ public sealed class ConnectionPageTests
         page.FindAll(".ms-section").Should().BeEmpty();
         page.FindAll(".ms-fact-line").Should().BeEmpty();
         context.Connection.ApplicationRequests.Should().BeEmpty("a refused visitor is asked nothing further");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: the refusal is the page's main content").Which.ClassList.Should().Contain("ms-conn-refusal");
+    }
+
+    /// <summary>UX3-POLISH-2 6: a read that fails draws its error as the page's one main content.</summary>
+    [Fact]
+    public async Task A_read_that_fails_draws_the_error_as_the_one_main_content()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        context.Connection.Failure = new InvalidOperationException("the read failed");
+
+        IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-error-alert").Should().ContainSingle());
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-error-alert").Should().NotBeNull();
+    }
+
+    /// <summary>UX3-POLISH-2 6 (D55): a loading line carries no marker, because the browser tests wait on the marker as the sign that the page has loaded; the settled page has exactly one.</summary>
+    [Fact]
+    public async Task While_the_read_runs_there_is_no_main_content_and_once_it_ends_there_is_one()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        context.Connection.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
+        page.WaitForAssertion(() => context.Connection.Requests.Should().NotBeEmpty());
+
+        page.FindAll(".ms-loading-spinner").Should().ContainSingle("the read is still running");
+        page.FindAll("[data-ms-main]").Should().BeEmpty("a loading line is not a main content");
+
+        context.Connection.Gate.SetResult();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+        page.FindAll(".ms-loading-spinner").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+    }
+
+    /// <summary>UX3-POLISH-2 6: with no database to read, the empty state is the page's one main content.</summary>
+    [Fact]
+    public async Task With_no_database_selected_the_empty_state_is_the_one_main_content()
+    {
+        PostgresComponentContext context = new();
+        context.Options.SourceAuthorizationPolicy = "source-policy";
+        context.AuthorizationService.Allow(static _ => false);
+        await using PostgresComponentContext owned = await context.ReadyAsync();
+        context.State.ActiveScope.Should().BeNull();
+
+        IRenderedComponent<ConnectionPage> page = context.Render<ConnectionPage>();
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("No database selected"));
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -978,7 +1027,7 @@ public sealed class ConnectionPageTests
         IRenderedComponent<ConnectionPage> refusedPage = denied.Render<ConnectionPage>();
         refusedPage.WaitForAssertion(() => refusedPage.FindAll(".ms-conn-refusal").Should().ContainSingle());
         refusedPage.Find(".ms-conn-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
-        refusedPage.FindAll("[data-ms-main]").Should().BeEmpty("a refused visitor sees no content to lead with");
+        refusedPage.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: a settled state draws one main content, and for a refused visitor it is the refusal").Which.ClassList.Should().Contain("ms-conn-refusal");
     }
 
     [Fact]

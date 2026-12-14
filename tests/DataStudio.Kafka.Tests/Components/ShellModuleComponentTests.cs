@@ -589,6 +589,7 @@ public class ShellModuleComponentTests
         counter.Initialized.Should().Be(0);
         frame.Markup.Should().NotContain("Primary", "a refused cluster is not named");
         frame.Find(".ms-k-trademark").Should().NotBeNull();
+        frame.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55): the refusal drawn instead of the page is the one main content, and no body draws a second").Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -602,6 +603,7 @@ public class ShellModuleComponentTests
 
         frame.WaitForAssertion(() => frame.Find(".ms-empty-title").TextContent.Should().Be("No cluster"));
         counter.Initialized.Should().Be(0);
+        frame.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55): the no-cluster state is the one main content, and no body draws a second").Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -617,6 +619,7 @@ public class ShellModuleComponentTests
 
         frame.WaitForAssertion(() => frame.Find(".ms-empty-title").TextContent.Should().Be("Not authorized"));
         counter.Initialized.Should().Be(0);
+        frame.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55)").Which.ClassList.Should().Contain("ms-empty");
     }
 
     // ---- the disabled-capability notice

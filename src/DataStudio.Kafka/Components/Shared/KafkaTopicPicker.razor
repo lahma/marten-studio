@@ -3,36 +3,51 @@
    filter is this part's own, so typing in it draws this part and not the page. Search and the live tail draw it the same way; Related records chooses among the
    topics of its keys, with no filter, and keeps its own. *@
 
-<fieldset class="ms-k-topics" disabled="@Disabled">
+@* UX3-POLISH-2: a compact chooser. However many topics the cluster has, the picker is one line until it is opened: the chosen topics by name (the first three, then
+   "and N more") and how many are ticked, beside a marker that opens the checklist in place. The fold is a native <details> that martenStudio.remember restores and
+   stores per browser (it is drawn closed, so a first visit gets the result near the top), keyboard accessible by its summary, and its state is never written by Blazor,
+   so ticking a topic does not close it. A topic ticked is said in the summary whether the checklist is open or not. *@
+<fieldset class="ms-k-topics ms-k-topics-box" disabled="@Disabled">
     <legend>Topics</legend>
-    <div class="ms-k-topics-header">
-        <KafkaFilterBox Placeholder="Filter topics" Value="@filter" OnFilterChanged="OnFilterAsync" />
-        <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(Selected.Count)</span>
-    </div>
-    @if (Visible(out int hidden) is { Count: > 0 } shown)
-    {
-        <div class="ms-k-topic-list">
-            @foreach (string name in shown)
+    <details class="ms-k-topics-fold" @key="RememberKey" data-ms-remember="@RememberKey">
+        <summary>
+            @if (Selected.Count > 0)
             {
-                bool isSelected = Selected.Contains(name);
-                <label class="ms-k-topic-option" @key="name">
-                    <input type="checkbox"
-                           checked="@isSelected"
-                           disabled="@(!isSelected && Selected.Count >= KafkaText.MaxSearchTopics)"
-                           @onchange="e => OnToggle.InvokeAsync((name, e.Value is true))" />
-                    <span>@name</span>
-                </label>
+                @* With no topic ticked the count says it ("0 selected"), so the line is left out rather than saying it twice. *@
+                <span class="ms-k-topics-line">@KafkaSearchText.TopicsLine(Selected)</span>
+            }
+            <span class="ms-muted ms-k-topic-count" aria-live="polite">@KafkaText.TopicsSelected(Selected.Count)</span>
+        </summary>
+        <div class="ms-k-topics-body">
+            <div class="ms-k-topics-header">
+                <KafkaFilterBox Placeholder="Filter topics" Value="@filter" OnFilterChanged="OnFilterAsync" />
+            </div>
+            @if (Visible(out int hidden) is { Count: > 0 } shown)
+            {
+                <div class="ms-k-topic-list">
+                    @foreach (string name in shown)
+                    {
+                        bool isSelected = Selected.Contains(name);
+                        <label class="ms-k-topic-option" @key="name">
+                            <input type="checkbox"
+                                   checked="@isSelected"
+                                   disabled="@(!isSelected && Selected.Count >= KafkaText.MaxSearchTopics)"
+                                   @onchange="e => OnToggle.InvokeAsync((name, e.Value is true))" />
+                            <span>@name</span>
+                        </label>
+                    }
+                </div>
+                @if (hidden > 0)
+                {
+                    <p class="ms-muted">@KafkaDisplay.Count(hidden, "more topic matches", "more topics match"); narrow the filter.</p>
+                }
+            }
+            else
+            {
+                <p class="ms-muted">@EmptySentence()</p>
             }
         </div>
-        @if (hidden > 0)
-        {
-            <p class="ms-muted">@KafkaDisplay.Count(hidden, "more topic matches", "more topics match"); narrow the filter.</p>
-        }
-    }
-    else
-    {
-        <p class="ms-muted">@EmptySentence()</p>
-    }
+    </details>
 </fieldset>
 
 @code {
@@ -77,6 +92,9 @@
 
         return [.. Selected.Union(matching.Take(MaxListedTopics), StringComparer.Ordinal).Where(Names.Contains).OrderBy(static x => x, StringComparer.Ordinal).Take(MaxListedTopics + KafkaText.MaxSearchTopics)];
     }
+
+    /// <summary>The key the browser remembers whether the checklist is open under: one a page, because Search and the live tail are separate pages.</summary>
+    private string RememberKey => "kafka.topics." + Verb;
 
     private string EmptySentence() => "No topic to " + Verb + (string.IsNullOrWhiteSpace(filter) ? "." : " matches the filter.");
 }

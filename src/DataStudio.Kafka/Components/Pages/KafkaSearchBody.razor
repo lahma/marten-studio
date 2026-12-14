@@ -71,10 +71,10 @@
                     @* The scope: always rendered open and never changed by Blazor. A search that really starts folds it (scope.FoldAsync), the visitor reopens it by its summary.
                        The window box sets windowProblem as it is computed, which has to happen here and not inside the scope's own render, a later one: the alert below reads it. *@
                     @{ string? windowText = WindowText(); }
-                    <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)">
+                    <KafkaScopeBox @ref="scope" BodyClass="ms-k-scope-grid" Line="@KafkaSearchText.ScopeSummary(selected, ScopeWindow(), includeUncommitted, ignoreIndex && RecordIndex.IsRegistered)">
                         <KafkaTopicPicker Names="@topicNames" Selected="@selected" Verb="search" Disabled="@busy" OnToggle="ToggleTopic" />
 
-                        <fieldset class="ms-k-window" disabled="@busy">
+                        <fieldset class="ms-k-window ms-k-window-box" disabled="@busy">
                             <legend>Window</legend>
                             <div class="ms-k-window-mode" role="radiogroup" aria-label="Window mode">
                                 <label><input type="radio" name="ms-k-window-mode" checked="@(mode == WindowMode.Relative)" @onchange="() => SetMode(WindowMode.Relative)" /> Relative</label>
@@ -117,11 +117,7 @@
 
                         </fieldset>
 
-                        <label class="ms-k-isolation">
-                            <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                            Include uncommitted records
-                            <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-                        </label>
+                        <KafkaIsolationOption Value="@includeUncommitted" Disabled="@busy" ValueChanged="v => includeUncommitted = v" />
 
                         @if (RecordIndex.IsRegistered)
                         {

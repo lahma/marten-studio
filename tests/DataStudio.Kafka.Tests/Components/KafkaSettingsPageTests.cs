@@ -222,4 +222,51 @@ public class KafkaSettingsPageTests
         hint.QuerySelector("[popover]")!.TextContent.Should().Contain("nothing is committed or stored", "the reason is the note, word for word");
         row.QuerySelector("td:last-child")!.TextContent.Should().NotContain("nothing is committed or stored");
     }
+
+    /// <summary>UX3-POLISH-2 4/5: a dotted name wraps after a dot and never inside a word; the soft break reads and copies as nothing.</summary>
+    [Fact]
+    public async Task A_dotted_name_has_a_soft_break_after_each_dot_and_none_inside_a_word()
+    {
+        await using KafkaCatalogRig rig = new(
+            engine: o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092", AllowAutoCreateTopics = false }),
+            studio: o => o.Capabilities.SearchRecords = true,
+            cluster: "settings");
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label='Capabilities'] tbody tr").Should().HaveCount(4));
+
+        // The host's own setting, the option behind a capability, and one of Data Studio's overrides.
+        Row(page, "Your settings", "bootstrap.servers").QuerySelector("code.ms-k-setting-name")!.InnerHtml.Should().Be("bootstrap.<wbr>servers");
+        page.Find("[aria-label='Capabilities'] tbody tr td:last-child code.ms-k-setting-name").InnerHtml.Should().Be("KafkaOptions.<wbr>Capabilities.<wbr>SearchRecords");
+        Row(page, "What Data Studio's clients change", "enable.auto.commit").QuerySelector("code.ms-k-setting-name")!.InnerHtml.Should().Be("enable.<wbr>auto.<wbr>commit");
+
+        // Every soft break stands straight after a dot, so no word is ever offered a break inside it.
+        foreach (IElement name in page.FindAll("code.ms-k-setting-name"))
+        {
+            name.InnerHtml.Replace("<wbr>", string.Empty, StringComparison.Ordinal).Should().Be(name.TextContent, "the break is not text");
+            System.Text.RegularExpressions.Regex.IsMatch(name.InnerHtml, @"(?<!\.)<wbr>").Should().BeFalse("a <wbr> follows a dot only");
+        }
+    }
+
+    /// <summary>UX3-POLISH-2 4/5: each setting's explanation is a hint a keyboard and a touch screen reach, and no cell leans on a tooltip alone.</summary>
+    [Fact]
+    public async Task Every_explanation_on_the_page_is_a_hint_and_not_a_title_on_the_name()
+    {
+        await using KafkaCatalogRig rig = Rig(o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092" }));
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label=\"What Data Studio's clients change\"] tbody tr").Should().NotBeEmpty());
+
+        foreach (IElement row in page.FindAll("table tbody tr"))
+        {
+            foreach (IElement titled in row.QuerySelectorAll("[title]").Where(static x => !x.ClassList.Contains("ms-hint-button")))
+            {
+                titled.Should().BeNull("a setting's explanation is an InfoHint, never a title: found " + titled.OuterHtml);
+            }
+        }
+
+        page.FindAll("[aria-label=\"What Data Studio's clients change\"] tbody tr .ms-hint").Should().NotBeEmpty();
+    }
 }

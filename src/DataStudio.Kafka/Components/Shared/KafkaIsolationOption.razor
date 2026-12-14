@@ -1,0 +1,29 @@
+@* The isolation option of a workbench's scope (UX3-POLISH-2, D55 rule 4): the checkbox, and the note that says what including uncommitted records means as a hint beside it, word for
+   word, instead of a sentence that wrapped under the box and took a line of its own. The scope's one line already says which way it is set, and the plan's note says it again
+   when a run reads past the last stable offset, so nothing the visitor needs is behind the hint. Search, the live tail and Related records draw it the same way. *@
+
+<span class="ms-k-isolation-row">
+    <label class="ms-k-isolation">
+        <input type="checkbox" id="@id" checked="@Value" disabled="@Disabled" aria-describedby="@NoteId" @onchange="e => ValueChanged.InvokeAsync(e.Value is true)" />
+        Include uncommitted records
+    </label>
+    <InfoHint Label="@KafkaSearchText.UncommittedHintLabel" NoteId="@NoteId">@KafkaText.UncommittedHelp</InfoHint>
+</span>
+
+@code {
+    private readonly string id = "isolation-" + Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>Whether uncommitted records are included.</summary>
+    [Parameter]
+    public bool Value { get; set; }
+
+    /// <summary>Raised with the new value; the page keeps it.</summary>
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    /// <summary>Whether the page is busy: the option cannot change while a run reads or a plan waits.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private string NoteId => id + "-note";
+}

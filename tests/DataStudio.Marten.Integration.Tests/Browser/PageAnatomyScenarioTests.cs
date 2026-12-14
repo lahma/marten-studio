@@ -3411,4 +3411,73 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.AssertNoSidewaysScrollAsync("the narrow rail with a folded section wearing two badges");
         });
     }
+
+    // ---- UX3-POLISH-2 (D55): what the verification pass found ---------------------------------------------------------------------
+
+    /// <summary>
+    /// UX3-POLISH-2 1/5: a collection's documents come before the rail's side panels at phone widths. At 390 px the documents table starts above the rail and within the
+    /// first screen, and the document does not scroll sideways; at 1440 px nothing moved: the rail is on the left of the list. Exact pixels are recorded, not asserted.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_collections_documents_come_before_the_side_panels_at_390_px_and_beside_them_at_1440()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-documents-order", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            const string Measure = """
+                () => {
+                    const main = document.querySelector('.ms-doc-main [data-ms-main]');
+                    const rail = document.querySelector('.ms-doc-rail');
+                    const m = main.getBoundingClientRect();
+                    const r = rail.getBoundingClientRect();
+                    return { mainTop: m.top + scrollY, mainLeft: m.left, railTop: r.top + scrollY, railLeft: r.left, railBottom: r.bottom + scrollY, documentHeight: document.documentElement.scrollHeight };
+                }
+                """;
+
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents/customer?size=10"));
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-doc-table tbody tr') !== null", null, Wait);
+            JsonElement wide = await page.EvaluateAsync<JsonElement>(Measure);
+            Record($"documents order, 1440x900: documents top {wide.GetProperty("mainTop").GetDouble():0.#} px, rail top {wide.GetProperty("railTop").GetDouble():0.#} px, rail left {wide.GetProperty("railLeft").GetDouble():0.#} px, list left {wide.GetProperty("mainLeft").GetDouble():0.#} px");
+            wide.GetProperty("railLeft").GetDouble().Should().BeLessThan(wide.GetProperty("mainLeft").GetDouble(), "at 1440 px the rail stands to the left of the list: nothing moved");
+
+            await page.SetViewportSizeAsync(390, 844);
+            await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);
+            JsonElement narrow = await page.EvaluateAsync<JsonElement>(Measure);
+            double top = narrow.GetProperty("mainTop").GetDouble();
+            Record($"documents order, 390x844: documents top {top:0.#} px, rail top {narrow.GetProperty("railTop").GetDouble():0.#} px, rail bottom {narrow.GetProperty("railBottom").GetDouble():0.#} px, document {narrow.GetProperty("documentHeight").GetDouble():0.#} px tall");
+            top.Should().BeLessThan(narrow.GetProperty("railTop").GetDouble(), "at 390 px the documents come first and the side panels after them");
+            top.Should().BeLessThan(480, "the phone's first screen shows documents: the list starts well inside the first screen");
+            await studio.AssertNoSidewaysScrollAsync("the documents list at 390 px");
+
+            studio.AssertClean("the documents order scenario");
+        });
+    }
+
+    /// <summary>UX3-POLISH-2 5/5: the Documents index, with no collection picked, draws one main content (its empty state), and the list pages draw one once loaded.</summary>
+    [BrowserFact]
+    public async Task The_documents_index_the_streams_and_the_event_types_each_draw_one_main_content_once_loaded()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-main-in-every-state", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+
+            foreach ((string name, string address, string ready) in new[]
+            {
+                ("documents index", "marten/documents", ".ms-doc-main .ms-empty-title"),
+                ("streams", "marten/events/streams", "[data-ms-main]"),
+                ("event types", "marten/events/types", "[data-ms-main]"),
+            })
+            {
+                await studio.GoAsync(fixture.Root.StudioUrl(address));
+                await page.Locator(ready).First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+                int visible = await page.EvaluateAsync<int>("() => [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length");
+                Record($"main content in every state, {name}: {visible} visible main content(s)");
+                visible.Should().Be(1, name + " draws exactly one visible main content once it has loaded");
+            }
+
+            studio.AssertClean("the main-content scenario");
+        });
+    }
 }

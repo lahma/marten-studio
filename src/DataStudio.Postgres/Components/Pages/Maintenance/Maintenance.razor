@@ -81,9 +81,7 @@
     @if (!interactive || (loading && view is null))
     {
         @* A static render reads nothing: the sweep starts once the page is interactive. *@
-        <div data-ms-main>
-            <LoadingSpinner />
-        </div>
+        <LoadingSpinner />
     }
     else if (error is { Length: > 0 })
     {

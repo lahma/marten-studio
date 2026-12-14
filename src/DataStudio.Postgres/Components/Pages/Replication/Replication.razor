@@ -61,18 +61,20 @@
     }
     else if (error is { Length: > 0 })
     {
-        <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (view is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a source and database in the header to see its replication.</p>
         </div>
     }
     else if (view.Refusal != ReplicationRefusal.None)
     {
-        <div class="ms-alert ms-alert-warning ms-repl-refusal" role="status">
+        <div class="ms-alert ms-alert-warning ms-repl-refusal" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@view.Reason</p>
             </div>

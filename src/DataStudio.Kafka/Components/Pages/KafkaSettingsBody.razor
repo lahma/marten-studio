@@ -67,7 +67,7 @@
                         @foreach (KafkaSettingRow row in view.Host)
                         {
                             <tr class="ms-table-row" @key="(row.Key, row.Role)">
-                                <td class="ms-table-cell"><code>@row.Key</code></td>
+                                <td class="ms-table-cell"><KafkaSettingName Name="@row.Key" /></td>
                                 <td class="ms-table-cell">
                                     @row.Shown
                                     @if (row.Exposure != KafkaSettingExposure.Shown)
@@ -124,7 +124,7 @@
                         <tr class="ms-table-row" @key="capability">
                             <td class="ms-table-cell">@capability</td>
                             <td class="ms-table-cell">@CapabilityState(capability)</td>
-                            <td class="ms-table-cell"><code>@KafkaCapabilityGuard.OptionFor(capability)</code></td>
+                            <td class="ms-table-cell"><KafkaSettingName Name="@KafkaCapabilityGuard.OptionFor(capability)" /></td>
                         </tr>
                     }
                 </tbody>
@@ -146,7 +146,7 @@
                     {
                         <tr class="ms-table-row" @key="change.Key">
                             <td class="ms-table-cell">
-                                <code>@change.Key</code>
+                                <KafkaSettingName Name="@change.Key" />
                                 <InfoHint Label="@KafkaText.OverrideWhyLabel(change.Key)">@change.Why</InfoHint>
                             </td>
                             <td class="ms-table-cell">@change.EngineValue</td>

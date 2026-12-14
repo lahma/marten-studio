@@ -96,9 +96,7 @@
     @if (!interactive || (loading && view is null))
     {
         @* A static render reads nothing: the read waits for the circuit, so a prerender is never a second read. *@
-        <div data-ms-main>
-            <LoadingSpinner />
-        </div>
+        <LoadingSpinner />
     }
     else if (error is { Length: > 0 })
     {
