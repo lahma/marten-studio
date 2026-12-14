@@ -306,9 +306,44 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
     {
         string path = Path.Combine(directory, name + ".png");
 
+        await AtRestAsync(studio);
         await studio.ScreenshotAsync(path, clip: clip);
 
         Write(name + ".png -> " + path);
+    }
+
+    /// <summary>
+    /// The picture is of the page at rest, as a visitor who arrived and looked would see it: no notification over it, no control under the pointer
+    /// (a click that opened the preferences or ran a refresh leaves the pointer on that button, drawn hovered), every rail at its top (the rail with
+    /// the mark, a list of objects with its first one), and no transition half way, such as the theme's after the picker changed it.
+    /// </summary>
+    private static async Task AtRestAsync(StudioPage studio)
+    {
+        IPage page = studio.Page;
+
+        foreach (ILocator close in await page.Locator(".ms-toast-close").AllAsync())
+        {
+            await close.ClickAsync();
+        }
+
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('.ms-toast').length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+
+        // Off the page: the pointer hovers nothing (a point inside it always hovers something, and some of what it can hover is drawn differently).
+        await page.Mouse.MoveAsync(-1, -1);
+
+        await page.EvaluateAsync(
+            """
+            async () => {
+                for (const e of document.querySelectorAll('.ms-sidebar-inner, .ms-sidebar-nav, [class*="-rail"]')) {
+                    if (e.scrollTop > 0) { e.scrollTop = 0; }
+                }
+                const finite = document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity);
+                await Promise.all(finite.map(a => a.finished.catch(() => null)));
+            }
+            """);
+
+        int hovered = await page.EvaluateAsync<int>("() => document.querySelectorAll('.ms-studio :hover').length");
+        hovered.Should().Be(0, "the pointer is off the page, so the picture shows no control hovered");
     }
 
     private static async Task WaitForRowsAsync(StudioPage studio, string selector, TimeSpan budget)
