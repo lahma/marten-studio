@@ -50,10 +50,12 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    long-lived object a client can drive. `StudioCapabilityGuard.Require(…)` → scope resolution (with
    `WriteAuthorizationPolicy`) → the operation → `audit.Record`, written on failure as well as on success.
    A value a visitor could shape reaches the log only through `StudioLogValue`: escaped, a backslash doubled, a name
-   bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9235, 9236,
+   bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9231, 9235, 9236,
    9245 and 9452 (the one set of shared audit and refusal events: 9200–9205, 9235 and 9236 are `DatabaseLog`'s dispatchers, in `DataStudio.Database.Core`, shared by every database module, and 9223, 9224, 9245 and 9452 are `StudioLog`'s, in the Postgres engine, as 9230 and the Postgres-only events are); 9600–9609 (the Kafka module's audit and refusal events, through `KafkaLog`'s
    wrappers, `KafkaRefusalLogValuesTests`); 9206, 9207, 9209, 9225, 9226 and 9265 (`MartenLog`'s wrappers); 9260–9263
-   (LINQ mode's `Logged*` values); and every Warning that carries a typed route value. `RefusalLogValuesTests` also
+   (LINQ mode's `Logged*` values); and every Warning that carries a typed route value. 9231 (`ScopePolicyFailed`, a `DatabaseLog` template) names the scope
+   as the visitor addressed it, before any registration is found, so its store and database are capped at its one call site, in `StudioAuthorization`, and are not
+   part of its throttle's key; no list of events enforces it, `RefusalLogValuesTests`' template scan holds that call like every other template's. `RefusalLogValuesTests` also
    holds every `[LoggerMessage]` template's call sites, at any level, to it. The one exception is 9204's executed
    statement, which is kept whole up to the circuit's 32 KB receive bound, and by its head and tail beyond it.
    A gated column or piece of evidence withheld from a visitor who asked for something else is not a refusal, and is

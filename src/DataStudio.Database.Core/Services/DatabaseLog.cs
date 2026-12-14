@@ -92,10 +92,12 @@ internal static partial class DatabaseLog
     /// 9231: the host's source policy or write policy (or what it asks - the authentication state, the authorization service) threw
     /// while the studio asked it about <em>one</em> scope, as the gate and every data call do; 9221 is the same fault when the
     /// question was a listing. The request is treated as not authorized: a policy that could not answer has allowed nothing. It is asked on
-    /// every scope change and every data call in every circuit, so it is throttled like 9221 - Warning once per window per source, database
-    /// and kind of failure, Debug after. <c>{Policy}</c> is <c>source</c> or <c>write</c>, the policy that was asked; the line names no
-    /// tenant, user or capability, which a visitor could shape, and the source and database it names are capped through
-    /// <see cref="StudioLogValue" />.
+    /// every scope change and every data call in every circuit, so it is throttled - but not like 9221: the scope is the one the visitor
+    /// addressed, asked about before any registration is found, so what they named is theirs to shape and is <em>not</em> part of the key.
+    /// Warning once per window per policy and kind of failure, whatever store or database was named, Debug after.
+    /// <c>{Policy}</c> is <c>source</c> or <c>write</c>, the policy that was asked; the line names no tenant, user or capability, which a
+    /// visitor could shape, and the store and database it names - the visitor's spelling - reach it only through <see cref="StudioLogValue" />
+    /// (AGENTS.md hard rule 5).
     /// </remarks>
     [LoggerMessage(EventId = 9231, Message = "Data Studio could not ask the {Policy} policy about source {StoreKey}, database {DatabaseId}: the request is treated as not authorized")]
     public static partial void ScopePolicyFailed(this ILogger logger, LogLevel level, Exception exception, string policy, string? storeKey, string? databaseId);

@@ -273,7 +273,9 @@ internal static partial class KafkaLog
     /// 9612: the host's cluster or capability policy (or what it asks - the authentication state, the authorization service) threw while the
     /// module asked it about one cluster, topic or capability; the request is treated as not authorized. The level is the caller's, from
     /// <see cref="KafkaLogOnce" />: Warning once per window per cluster and kind of failure, Debug after. The line names no topic, tenant, user or
-    /// capability, which a visitor could shape.
+    /// capability, which a visitor could shape. The cluster it names is the entry's own, a cluster the host registered and the visitor was
+    /// offered - never a spelling the visitor typed - which is why, unlike the database modules' 9231, the throttle's key keeps it, and it is
+    /// capped all the same.
     /// </summary>
     public static void ClusterPolicyFailed(this ILogger logger, LogLevel level, Exception exception, string policy, string cluster)
     {
