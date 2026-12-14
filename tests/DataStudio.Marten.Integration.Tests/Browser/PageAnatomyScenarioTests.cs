@@ -3233,6 +3233,65 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>
+    /// The head script waits for a panel its toggle was restored before: a panel that arrives later, inside a container that is not itself the panel, is restored by the pass that
+    /// finds it, and nothing is left waiting afterwards, so a later panel with the same id is not restored by a value from before.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_panel_that_arrives_after_its_toggle_is_restored_and_no_stale_value_restores_a_later_one()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-remember-late-panel", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents"));
+            await page.Locator(".ms-sidebar-inner details.ms-rail-fold").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await studio.WaitForInteractiveAsync();
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                async () => {
+                    const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    const before = window.localStorage.getItem('ms_open');
+                    window.localStorage.setItem('ms_open', JSON.stringify({ 'probe:late': 1 }));
+
+                    // The toggle is inserted with no panel in the document: its state is restored and the panel is waited for.
+                    const host = document.createElement('div');
+                    host.innerHTML = '<button type="button" data-ms-toggle="probe:late" aria-controls="probe-late-panel" aria-expanded="false">probe</button>';
+                    document.body.appendChild(host);
+                    await frames();
+                    const toggleOpen = host.querySelector('button').getAttribute('aria-expanded');
+
+                    // The panel arrives later, nested in a container that is not itself the panel.
+                    const later = document.createElement('div');
+                    later.innerHTML = '<section><div id="probe-late-panel" hidden>probe</div></section>';
+                    document.body.appendChild(later);
+                    await frames();
+                    const restored = !document.getElementById('probe-late-panel').hasAttribute('hidden');
+
+                    // The visitor's own choice closes it (the toggle finds the panel); a fresh panel with the same id then arrives, and nothing is left to restore it.
+                    const hidden = window.martenStudio.remember.hide('probe:late');
+                    later.remove();
+                    const fresh = document.createElement('div');
+                    fresh.innerHTML = '<section><div id="probe-late-panel" hidden>probe</div></section>';
+                    document.body.appendChild(fresh);
+                    await frames();
+                    const freshStaysHidden = document.getElementById('probe-late-panel').hasAttribute('hidden');
+
+                    host.remove();
+                    fresh.remove();
+                    if (before === null) { window.localStorage.removeItem('ms_open'); } else { window.localStorage.setItem('ms_open', before); }
+                    return { toggleOpen, restored, hidden, freshStaysHidden };
+                }
+                """);
+
+            m.GetProperty("toggleOpen").GetString().Should().Be("true", "the toggle's stored state is restored when it is inserted");
+            m.GetProperty("restored").GetBoolean().Should().BeTrue("a panel that arrives after its toggle, nested in a container, is restored by the pass that finds it");
+            m.GetProperty("hidden").GetBoolean().Should().BeTrue();
+            m.GetProperty("freshStaysHidden").GetBoolean().Should().BeTrue("nothing waits for the id any more, so a later panel with it is not restored by a value from before");
+            studio.AssertClean("a panel that arrives after its toggle");
+        });
+    }
+
+    /// <summary>
     /// UX3-CHROME 1 below 1024 px: the rail is 56 px wide and a section is its chevron, with a tooltip that names it; the fold works there too, from the keyboard,
     /// and the document does not scroll sideways.
     /// </summary>

@@ -27,8 +27,9 @@ window.martenStudio = window.martenStudio || {};
         const storageKey = "ms_open";
         const limit = 200;
 
-        // The panels a toggle controls that the parser had not reached when the toggle was: id to open. The About's button stands before its panel, so
-        // the panel is restored when it is inserted, which is when this is asked.
+        // The panels a toggle controls that the document did not have yet when the toggle was restored: id to open. The About's button stands before its panel, so
+        // the panel is restored by the pass that finds it in the document (flushWaiting, once a pass). An entry goes when its panel is found, whichever way it is (a
+        // toggle that finds the panel itself drops it as well), and everything left goes when the document has been parsed, so a stale value never restores a later panel.
         const waiting = new Map();
 
         function read() {
@@ -78,6 +79,7 @@ window.martenStudio = window.martenStudio || {};
 
             if (panel) {
                 showPanel(panel, open);
+                waiting.delete(id);
             }
             else if (id !== "") {
                 waiting.set(id, open);
@@ -129,14 +131,9 @@ window.martenStudio = window.martenStudio || {};
             }
         }
 
-        // One element the document has just gained: the element itself when it is a toggle, a fold or a panel a toggle was waiting for, and its subtree only when it has
-        // elements in it, so parsing a large page does not scan the same subtrees again and again (the parser inserts an element before its children).
+        // One element the document has just gained, one of the top-most of its pass (the others are inside it, and its subtree is what the pass looks at): the element
+        // itself when it is a toggle or a fold, and its subtree when it has elements in it.
         function restoreNode(node, state) {
-            if (waiting.size > 0 && node.id && waiting.has(node.id)) {
-                showPanel(node, waiting.get(node.id));
-                waiting.delete(node.id);
-            }
-
             if (node.matches("[data-ms-toggle]")) {
                 restoreToggle(node, state);
             }
@@ -150,10 +147,28 @@ window.martenStudio = window.martenStudio || {};
             }
         }
 
+        // The panels some toggle was waiting for, once a pass: the ones that are in the document now are restored, and the rest keep waiting. There are none or one
+        // or two, so this is a look-up of each and not a test of every inserted node.
+        function flushWaiting() {
+            for (const [id, open] of waiting) {
+                const panel = document.getElementById(id);
+                if (panel) {
+                    showPanel(panel, open);
+                    waiting.delete(id);
+                }
+            }
+        }
+
         function apply() {
             if (document.body) {
                 applyWithin(document.body, read());
             }
+        }
+
+        // The pass once the document is parsed: everything is restored from what is stored, and a panel that never came is no longer waited for.
+        function settle() {
+            apply();
+            waiting.clear();
         }
 
         function start() {
@@ -184,6 +199,7 @@ window.martenStudio = window.martenStudio || {};
                 // the page on screen): no loop.
                 new window.MutationObserver(function (records) {
                     let state = null;
+                    let added = null;
                     for (const record of records) {
                         if (record.type === "attributes") {
                             // data-ms-current moved to or from a fold (the rail's section of the page on screen changed): open the one the visitor arrived in, or give the one they left what is stored.
@@ -197,24 +213,37 @@ window.martenStudio = window.martenStudio || {};
                         }
 
                         for (const node of record.addedNodes) {
-                            if (node.nodeType !== 1) {
-                                continue;
+                            if (node.nodeType === 1) {
+                                added = added || new Set();
+                                added.add(node);
                             }
-
-                            state = state || read();
-                            restoreNode(node, state);
                         }
                     }
+
+                    // Only the top-most of the elements this pass was told about are restored: the parser inserts an element and then its children, in the same pass or the
+                    // next, and an element whose parent is in the set is looked at with that parent's subtree (or, with the parent's own parent, with theirs), so a
+                    // subtree is queried once however many of its elements are new. The parent alone is asked: one that is itself inside another is covered by that
+                    // one, and an element that is no longer in the document is not restored.
+                    if (added !== null) {
+                        state = state || read();
+                        for (const node of added) {
+                            if (node.isConnected && !added.has(node.parentNode)) {
+                                restoreNode(node, state);
+                            }
+                        }
+                    }
+
+                    flushWaiting();
                 }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ms-current"] });
             }
 
             // The safety net: once the document is parsed, whatever the observer did not see (a browser that does not deliver the parser's inserts, a panel whose toggle
             // is stored under a key the page gained late) is restored once.
             if (document.readyState === "loading") {
-                document.addEventListener("DOMContentLoaded", apply, { once: true });
+                document.addEventListener("DOMContentLoaded", settle, { once: true });
             }
             else {
-                apply();
+                settle();
             }
         }
 

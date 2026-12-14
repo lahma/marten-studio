@@ -16958,7 +16958,7 @@ dialog.ms-modal::backdrop {
     color: var(--ms-color-text-secondary);
 }
 
-/* The About: closed until asked for, and remembered per browser (studio.js, martenStudio.remember). */
+/* The About: closed until asked for, and remembered per browser (studio-head.js, martenStudio.remember). */
 .ms-about {
     max-width: 80ch;
     padding: var(--ms-space-sm) var(--ms-space-md);
@@ -18354,7 +18354,7 @@ dialog.ms-modal::backdrop {
     background-color: var(--ms-color-success);
 }
 
-/* Collapsible: an optional panel that remembers whether it is open (studio.js, martenStudio.remember), with the same drawn marker. */
+/* Collapsible: an optional panel that remembers whether it is open (studio-head.js, martenStudio.remember), with the same drawn marker. */
 .ms-collapsible {
     border: 1px solid var(--ms-color-border);
     border-radius: var(--ms-radius-md);

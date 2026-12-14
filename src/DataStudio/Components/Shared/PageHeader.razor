@@ -3,7 +3,7 @@
     a detail page) and the page's About, which stays closed until the visitor asks for it.
 
     The About toggle and its panel are owned by the browser script, not by this component: it renders `aria-expanded="false"`
-    and `hidden` always and never changes them, `martenStudio.remember` (studio.js, on any `data-ms-toggle` button) flips them on a click and keeps what the
+    and `hidden` always and never changes them, `martenStudio.remember` (studio-head.js, on any `data-ms-toggle` button) flips them on a click and keeps what the
     visitor opened, per browser. Blazor does not rewrite an attribute whose rendered value did not change, so a re-render
     leaves what the script did alone.
 *@
