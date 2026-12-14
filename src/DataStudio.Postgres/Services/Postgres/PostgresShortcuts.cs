@@ -30,6 +30,8 @@ internal static class PostgresShortcuts
             [
                 new StudioShortcut("Space", "Open or close the row in place"),
                 new StudioShortcut("Enter", "Open the row's detail page, for a row that has one"),
+                new StudioShortcut(["↑", "↓"], "Previous or next row"),
+                new StudioShortcut(["Home", "End"], "First or last row"),
             ]),
         new(
             "Plan icicle (a frame has focus)",

@@ -20,6 +20,8 @@ internal static class SqliteShortcuts
             [
                 new StudioShortcut("Space", "Open or close the row in place"),
                 new StudioShortcut("Enter", "Open the row's detail page, for a row that has one"),
+                new StudioShortcut(["↑", "↓"], "Previous or next row"),
+                new StudioShortcut(["Home", "End"], "First or last row"),
             ]),
     ];
 }

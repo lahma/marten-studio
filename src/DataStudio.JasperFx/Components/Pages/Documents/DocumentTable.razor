@@ -82,7 +82,8 @@
                 <tr class="ms-doc-row @(row.IsDeleted ? "ms-doc-row-deleted" : null) @(IsSelected(row.Id) ? "ms-doc-row-selected" : null)"
                     @key="row.Id"
                     @onkeydown="args => OnRowKeyAsync(args, row.Id)"
-                    tabindex="0">
+                    tabindex="0"
+                    data-ms-row="">
                     @if (Selectable)
                     {
                         <td class="ms-doc-cell-select">
@@ -90,7 +91,8 @@
                                    class="ms-doc-select"
                                    aria-label="@($"Select {row.Id}")"
                                    checked="@IsSelected(row.Id)"
-                                   @onchange="() => SelectAsync(row.Id)" />
+                                   @onchange="() => SelectAsync(row.Id)"
+                                   @onkeydown:stopPropagation="true" />
                         </td>
                     }
                     <td class="ms-doc-cell-expand">
@@ -98,7 +100,8 @@
                                 class="ms-doc-expander"
                                 aria-expanded="@(IsExpanded(row.Id) ? "true" : "false")"
                                 aria-label="@(IsExpanded(row.Id) ? "Collapse preview" : "Expand preview")"
-                                @onclick="() => ToggleAsync(row.Id)">@(IsExpanded(row.Id) ? "▾" : "▸")</button>
+                                @onclick="() => ToggleAsync(row.Id)"
+                                @onkeydown:stopPropagation="true">@(IsExpanded(row.Id) ? "▾" : "▸")</button>
                     </td>
 
                     @for (int index = 0; index < Page.Columns.Count; index++)
@@ -112,7 +115,7 @@
                                 @* `ms-id-text` clips a 36-character GUID to one line instead of letting it
                                    wrap to four; the whole of it stays in the title. `ms-id-cell` on the
                                    cell is what keeps the badges after it on the same line. *@
-                                <a class="ms-doc-id ms-id-text" href="@HrefFor(row.Id)" title="@row.Id">@row.Id</a>
+                                <a class="ms-doc-id ms-id-text" href="@HrefFor(row.Id)" title="@row.Id" @onkeydown:stopPropagation="true">@row.Id</a>
 
                                 @if (row.IsDeleted)
                                 {

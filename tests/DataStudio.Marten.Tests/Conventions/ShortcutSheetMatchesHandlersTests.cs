@@ -83,21 +83,44 @@ public class ShortcutSheetMatchesHandlersTests
             .Where(static x => !Modifiers.Contains(x, StringComparer.Ordinal))];
 
     [Theory]
-    [InlineData("src/DataStudio/Components/Json/JsonView.razor", "private async Task OnTreeKeyDownAsync", "JSON viewer (a row has focus)", "A letter")]
-    [InlineData("src/DataStudio/Components/Json/JsonSearchBar.razor", "private async Task OnKeyDownAsync", "JSON viewer search box", null)]
-    [InlineData("src/DataStudio.Postgres/Components/Pages/Query/PlanIcicle.razor", "private async Task KeyAsync", "Plan icicle (a frame has focus)", null)]
-    [InlineData("src/DataStudio.Database/Components/Pages/Database/RowGrid.razor", "private async Task OnRowKeyAsync", "Table rows (a row has focus)", null)]
-    [InlineData("src/DataStudio/Components/Shared/MenuButton.razor", "private async Task OnKeyDownAsync", "Menus", null)]
-    [InlineData("src/DataStudio.JasperFx/Components/Pages/Documents/DocumentTable.razor", "private async Task OnRowKeyAsync", "Document lists (a row has focus)", null)]
-    public void The_sheets_group_lists_the_keys_its_handler_answers_to(string file, string signature, string group, string? typedKey)
+    [InlineData("src/DataStudio/Components/Json/JsonView.razor", "private async Task OnTreeKeyDownAsync", "JSON viewer (a row has focus)", "A letter", false)]
+    [InlineData("src/DataStudio/Components/Json/JsonSearchBar.razor", "private async Task OnKeyDownAsync", "JSON viewer search box", null, false)]
+    [InlineData("src/DataStudio.Postgres/Components/Pages/Query/PlanIcicle.razor", "private async Task KeyAsync", "Plan icicle (a frame has focus)", null, false)]
+    [InlineData("src/DataStudio.Database/Components/Pages/Database/RowGrid.razor", "private async Task OnRowKeyAsync", "Table rows (a row has focus)", null, true)]
+    [InlineData("src/DataStudio/Components/Shared/MenuButton.razor", "private async Task OnKeyDownAsync", "Menus", null, false)]
+    [InlineData("src/DataStudio.JasperFx/Components/Pages/Documents/DocumentTable.razor", "private async Task OnRowKeyAsync", "Document lists (a row has focus)", null, true)]
+    public void The_sheets_group_lists_the_keys_its_handler_answers_to(string file, string signature, string group, string? typedKey, bool rowGrid)
     {
         HashSet<string> handled = HandlerKeys(Method(file, signature));
+
+        if (rowGrid)
+        {
+            // A row grid's keys are its Razor handler's (Space, Enter, x) and the shell's rowKeys listener's (the arrows, Home, End, Space; #205).
+            handled.UnionWith(RowKeysScript.Keys());
+        }
+
         HashSet<string> listed = SheetKeys(group);
 
         // A handler key may be one the group spells as a modifier chord (Shift+Enter) or as a typed key.
         listed.Remove(typedKey ?? string.Empty);
 
         handled.Should().BeEquivalentTo(listed, $"'{group}' on the sheet and {file}'s handler are one list");
+    }
+
+    [Fact]
+    public void The_row_keys_listener_answers_to_the_arrows_Home_End_and_Space_and_the_razor_handlers_to_no_arrow()
+    {
+        RowKeysScript.Keys().Should().BeEquivalentTo("↑", "↓", "Home", "End", "Space");
+
+        // The movement is the script's alone: a Razor handler that also moved would move the focus twice.
+        foreach ((string file, string signature) in new[]
+        {
+            ("src/DataStudio.Database/Components/Pages/Database/RowGrid.razor", "private async Task OnRowKeyAsync"),
+            ("src/DataStudio.JasperFx/Components/Pages/Documents/DocumentTable.razor", "private async Task OnRowKeyAsync"),
+        })
+        {
+            HandlerKeys(Method(file, signature)).Should().NotContain(["↑", "↓", "Home", "End"], $"{file}'s handler leaves moving between rows to studio.js");
+        }
     }
 
     [Fact]
