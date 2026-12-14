@@ -12,9 +12,8 @@ comes from the module. A host adds **one database module** (Postgres, Marten, SQ
 
 ## Install and register
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Sqlite --prerelease
+dotnet add package DataStudio.Sqlite
 ```
 
 The package references `DataStudio` (the shell: the mount, the layout, the front page, Activity and the static assets),

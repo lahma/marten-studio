@@ -13,9 +13,8 @@ Fisher does comes from this module. A host adds **one database module** (Postgre
 
 ## Install and register
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Fisher --prerelease
+dotnet add package DataStudio.Fisher
 ```
 
 The package references `DataStudio` (the shell: the mount, the layout, the front page, Activity and the static assets), `DataStudio.Sqlite`,
