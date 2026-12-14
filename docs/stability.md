@@ -4,7 +4,7 @@ Data Studio 3.0 is a stable release, and it is still being shaped: a design that
 release, not carried along. So a release of any size (patch, minor or major) may break what a host compiles against. This page says what little is promised, and
 [docs/upgrading.md](upgrading.md) names every break of a release, with what to write instead.
 
-Data Studio 3.0 is the line for Marten 10 and Wolverine 7, and 2.0.x stays the line for Marten 9 and Wolverine 6.
+Data Studio 3.0 is the line for Marten 10 and Wolverine 7, and 2.0.x stays the line for Marten 9 and Wolverine 6, with security fixes only.
 
 The packages always ship together, at one version, each depending on exactly its own version of the ones below it, and
 each checks at startup that the others are that version. Upgrade them together, and pin the version you tested.
@@ -69,4 +69,4 @@ on an older one upgrades it before it upgrades the studio.
 
 ## Security fixes
 
-In the latest release line only: see [SECURITY.md](../SECURITY.md).
+Which release lines get them is in [SECURITY.md](../SECURITY.md).
