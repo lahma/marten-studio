@@ -17,9 +17,20 @@
    dictionaries never reach this assembly (KafkaReadsNoRawSettingsTests). The configuration is fixed at registration, so there is no refresh. *@
 
 <div class="ms-page ms-k-settings">
-    <div class="ms-page-header">
-        <h1 class="ms-page-title">Cluster settings</h1>
-    </div>
+    @* The page's explanations are its About, word for word (D55): the lead, how a profile is set, how consumer groups are declared, why the clients' settings differ and, where
+       the cluster was listed by a source, what that listing is. What changes how to read a setting stays a line: the shared servers, the missing profile, the master switch. *@
+    <PageHeader Title="Cluster settings" AboutKey="kafka/settings">
+        <About>
+            <p class="ms-muted">@KafkaText.SettingsLead</p>
+            <p class="ms-muted ms-k-profile-hint">@KafkaText.ProfileHint</p>
+            <p class="ms-muted ms-k-groups-hint">@KafkaText.ConsumerGroupsHint</p>
+            <p class="ms-muted">@KafkaText.ClientsChangeLead</p>
+            @if (discovery is { IsEmpty: false })
+            {
+                <p class="ms-muted">@KafkaText.DiscoveryLead</p>
+            }
+        </About>
+    </PageHeader>
 
     @if (error is not null)
     {
@@ -31,7 +42,53 @@
     }
     else
     {
-        <p class="ms-muted">@KafkaText.SettingsLead</p>
+        @if (State.ActiveCluster is { } same && same.SameServersNames(State.AvailableClusters) is { Count: > 0 } sameServers)
+        {
+            @* Two listed clusters with the same bootstrap servers (#72): compared from configuration, never by connecting. Only clusters the visitor may see are named. *@
+            <p class="ms-k-note ms-k-same-servers" role="note">@KafkaText.SameServersLine(sameServers, same.SameServersCanBeLeftOut(State.AvailableClusters))</p>
+        }
+
+        @* The page is a report (D55): the settings the host handed the module are its main content, a table with one row for each, and what is around them follows. *@
+        <section data-ms-main aria-labelledby="ms-settings-your-heading">
+            <h2 class="ms-section-title" id="ms-settings-your-heading">Your settings</h2>
+            <TableScroll Label="Your settings">
+                <table class="ms-table">
+                    <thead>
+                        <tr>
+                            <th>Setting</th>
+                            <th>Value</th>
+                            @if (ShowRole)
+                            {
+                                <th>Role</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (KafkaSettingRow row in view.Host)
+                        {
+                            <tr class="ms-table-row" @key="(row.Key, row.Role)">
+                                <td class="ms-table-cell"><code>@row.Key</code></td>
+                                <td class="ms-table-cell">
+                                    @row.Shown
+                                    @if (row.Exposure != KafkaSettingExposure.Shown)
+                                    {
+                                        <span class="ms-chip ms-k-exposure ms-k-exposure-@ExposureName(row.Exposure)">@ExposureName(row.Exposure)</span>
+                                    }
+                                </td>
+                                @if (ShowRole)
+                                {
+                                    <td class="ms-table-cell">@RoleName(row.Role)</td>
+                                }
+                            </tr>
+                        }
+                        @if (view.Host.Count == 0)
+                        {
+                            <tr><td class="ms-table-cell ms-muted" colspan="@(ShowRole ? 3 : 2)">The application handed Data Studio no settings for this cluster.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </TableScroll>
+        </section>
 
         @if (State.ActiveCluster is { } active)
         {
@@ -39,17 +96,10 @@
                limits sees its own. A cluster with no profile is told so, because nothing else on the page says that its limits are not capped. *@
             <h2 class="ms-section-title">Profile</h2>
             <p class="ms-k-profile">@KafkaText.ProfileSummary(active.Profile, Scanner.LimitsFor(active.Key))</p>
-            <p class="ms-muted ms-k-profile-hint">@KafkaText.ProfileHint</p>
             @if (active.Profile is null)
             {
                 <p class="ms-k-note ms-k-note-warning" role="note">@KafkaText.NoProfileWarning</p>
             }
-        }
-
-        @if (State.ActiveCluster is { } same && same.SameServersNames(State.AvailableClusters) is { Count: > 0 } sameServers)
-        {
-            @* Two listed clusters with the same bootstrap servers (#72): compared from configuration, never by connecting. Only clusters the visitor may see are named. *@
-            <p class="ms-k-note ms-k-same-servers" role="note">@KafkaText.SameServersLine(sameServers, same.SameServersCanBeLeftOut(State.AvailableClusters))</p>
         }
 
         @* The one page that names the option behind a capability (#74): every other page leaves a capability that is off out, or says in one neutral
@@ -81,65 +131,25 @@
             </table>
         </TableScroll>
 
-        <p class="ms-muted ms-k-groups-hint">@KafkaText.ConsumerGroupsHint</p>
-
-        <h2 class="ms-section-title">Your settings</h2>
-        <TableScroll Label="Your settings">
-            <table class="ms-table">
-                <thead>
-                    <tr>
-                        <th>Setting</th>
-                        <th>Value</th>
-                        @if (ShowRole)
-                        {
-                            <th>Role</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (KafkaSettingRow row in view.Host)
-                    {
-                        <tr class="ms-table-row" @key="(row.Key, row.Role)">
-                            <td class="ms-table-cell"><code>@row.Key</code></td>
-                            <td class="ms-table-cell">
-                                @row.Shown
-                                @if (row.Exposure != KafkaSettingExposure.Shown)
-                                {
-                                    <span class="ms-chip ms-k-exposure ms-k-exposure-@ExposureName(row.Exposure)">@ExposureName(row.Exposure)</span>
-                                }
-                            </td>
-                            @if (ShowRole)
-                            {
-                                <td class="ms-table-cell">@RoleName(row.Role)</td>
-                            }
-                        </tr>
-                    }
-                    @if (view.Host.Count == 0)
-                    {
-                        <tr><td class="ms-table-cell ms-muted" colspan="@(ShowRole ? 3 : 2)">The application handed Data Studio no settings for this cluster.</td></tr>
-                    }
-                </tbody>
-            </table>
-        </TableScroll>
-
+        @* Why a setting differs is the row's own note, beside its name, and not a column: a report is one row for each setting that opens in place. *@
         <h2 class="ms-section-title">What Data Studio's clients change</h2>
-        <p class="ms-muted">A read never writes: Data Studio's clients are copies of the settings above with these changes.</p>
         <TableScroll Label="What Data Studio's clients change">
             <table class="ms-table">
                 <thead>
                     <tr>
                         <th>Setting</th>
                         <th>Data Studio's value</th>
-                        <th>Why</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (KafkaSettingOverride change in view.Overrides)
                     {
                         <tr class="ms-table-row" @key="change.Key">
-                            <td class="ms-table-cell"><code>@change.Key</code></td>
+                            <td class="ms-table-cell">
+                                <code>@change.Key</code>
+                                <InfoHint Label="@KafkaText.OverrideWhyLabel(change.Key)">@change.Why</InfoHint>
+                            </td>
                             <td class="ms-table-cell">@change.EngineValue</td>
-                            <td class="ms-table-cell">@change.Why</td>
                         </tr>
                     }
                 </tbody>
@@ -153,7 +163,6 @@
         {
             <section class="ms-k-discovery" aria-label="@KafkaText.DiscoveryHeading(discovery.SourceNames)">
                 <h2 class="ms-section-title">@KafkaText.DiscoveryHeading(discovery.SourceNames)</h2>
-                <p class="ms-muted">@KafkaText.DiscoveryLead</p>
                 @if (discovery.Source is { } listedBy)
                 {
                     <p class="ms-k-discovery-listed">@KafkaText.DiscoveryListed(listedBy)</p>

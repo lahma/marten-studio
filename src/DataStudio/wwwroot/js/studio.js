@@ -1856,10 +1856,24 @@
 
             const folds = root.querySelectorAll("details[data-ms-remember]");
             for (const fold of folds) {
-                const stored = state["details:" + fold.getAttribute("data-ms-remember")];
-                if ((stored === 1 || stored === 0) && fold.open !== (stored === 1)) {
-                    fold.open = stored === 1;
+                restoreFold(fold, state);
+            }
+        }
+
+        // A fold that holds what is on screen (data-ms-current: the rail's section of the page the visitor is on) is open whatever was stored, and
+        // opening it is not the visitor's choice, so nothing is stored. The others take what the browser remembers.
+        function restoreFold(fold, state) {
+            if (fold.hasAttribute("data-ms-current")) {
+                if (!fold.open) {
+                    fold.open = true;
                 }
+
+                return;
+            }
+
+            const stored = state["details:" + fold.getAttribute("data-ms-remember")];
+            if ((stored === 1 || stored === 0) && fold.open !== (stored === 1)) {
+                fold.open = stored === 1;
             }
         }
 
@@ -1886,16 +1900,34 @@
                 const summary = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("summary") : null;
                 const fold = summary ? summary.parentElement : null;
                 if (fold && typeof fold.matches === "function" && fold.matches("details[data-ms-remember]")) {
+                    if (fold.hasAttribute("data-ms-current")) {
+                        // The rail's section of the page on screen stays open: its summary does nothing (and says so with aria-disabled), and nothing is stored.
+                        event.preventDefault();
+                        return;
+                    }
+
                     store("details:" + fold.getAttribute("data-ms-remember"), !fold.open);
                 }
             });
 
             if (typeof window.MutationObserver === "function" && document.body) {
                 // The pass runs in the observer's own microtask, before the browser paints the batch, so a remembered panel is
-                // never seen closed. It only reads and sets attributes, which a childList observer does not see: no loop.
+                // never seen closed. It only reads and sets attributes (open, hidden, aria-expanded), none of which is in the attribute filter,
+                // which names data-ms-current alone (the rail's fold of the page on screen): no loop.
                 new window.MutationObserver(function (records) {
                     let state = null;
                     for (const record of records) {
+                        if (record.type === "attributes") {
+                            // data-ms-current moved to or from a fold (the rail's section of the page on screen changed): open it, or give it back what is stored.
+                            const target = record.target;
+                            if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("details[data-ms-remember]")) {
+                                state = state || read();
+                                restoreFold(target, state);
+                            }
+
+                            continue;
+                        }
+
                         for (const node of record.addedNodes) {
                             if (node.nodeType !== 1) {
                                 continue;
@@ -1910,7 +1942,7 @@
                             }
                         }
                     }
-                }).observe(document.body, { childList: true, subtree: true });
+                }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ms-current"] });
             }
 
             apply();

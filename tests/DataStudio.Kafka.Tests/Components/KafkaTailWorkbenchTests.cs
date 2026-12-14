@@ -551,4 +551,17 @@ public class KafkaTailWorkbenchTests
         result.QuerySelector(".ms-k-pending").Should().BeNull();
         Pending(page).Should().NotBeNull("the form still differs from the rows on screen");
     }
+
+    [Fact]
+    public async Task The_apache_disclaimer_is_the_pages_About_once_the_body_is_drawn_and_the_frame_does_not_say_it_again()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig);
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        IElement toggle = page.Find("button.ms-about-toggle");
+        toggle.GetAttribute("data-ms-toggle").Should().Be("about:kafka/tail");
+        page.Find("#" + toggle.GetAttribute("aria-controls")).TextContent.Trim().Should().Be(KafkaText.Trademark);
+        page.FindAll(".ms-k-trademark").Should().BeEmpty();
+    }
 }

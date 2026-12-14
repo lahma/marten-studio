@@ -59,6 +59,9 @@ internal static class ShellRegistration
         // registration would leave the circuit's container tracking one instance per page visit for the
         // life of the circuit. The page owns the loop it creates.
         services.TryAddScoped<StudioLiveUpdatesFactory>();
+
+        // What the rail last read for its badges, so the front page can show them and read nothing of its own.
+        services.TryAddScoped<StudioRailBadges>();
     }
 }
 

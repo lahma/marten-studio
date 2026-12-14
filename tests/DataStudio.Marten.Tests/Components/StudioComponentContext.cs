@@ -123,6 +123,7 @@ internal class StudioComponentContext : BunitContext
         // Every live page builds its own loop from this, so the circuit's container never tracks one.
         Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
         Services.AddScoped<StudioLiveUpdatesFactory>();
+        Services.AddScoped<StudioRailBadges>();
 
         // 1.2-H-A: Mark on Statements, Storage and Maintenance - the circuit's, so the context's one root is the one circuit.
         Services.AddSingleton<SinceMarks>();

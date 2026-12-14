@@ -5,6 +5,7 @@
 @inject StudioShellDescriptor Shell
 @inject IEnumerable<IStudioModuleRail> Rails
 @inject StudioLiveUpdatesFactory LiveFactory
+@inject StudioRailBadges BadgeBoard
 @inject IJSRuntime JsRuntime
 
 @*
@@ -29,45 +30,71 @@
             @foreach (StudioNavSection section in Shell.Navigation)
             {
                 DrewSection(section.Title);
-                <li class="ms-sidebar-section" @key="section.Title">@section.Title</li>
+                StudioNavItem[] items = [.. section.Items.Where(entry => Shown(section, entry))];
+                bool holdsCurrentPage = items.Any(entry => entry.Route is not null && NavClass(entry, entry.Route).Length > 0);
 
-                @foreach (StudioNavItem item in section.Items.Where(entry => Shown(section, entry)))
-                {
-                    DrewEntry(item.Label);
-                    <li class="ms-nav-item" @key="item.Label">
-                        @if (item.Route is null)
-                        {
-                            @* No @page yet: rendered as a disabled entry rather than omitted, so the
-                               information architecture is visible from the first release and the route
-                               table's fail-fast is not tripped by a template nothing can match. *@
-                            <span class="ms-nav-link ms-nav-link-disabled" aria-disabled="true" title="@ComingSoon">
-                                @Icon(item.Icon)
-                                <span class="ms-nav-link-text">@item.Label</span>
-                            </span>
-                        }
-                        else
-                        {
-                            @* `title` as well as the label: below 1024 px the rail is 56 px wide and the
-                               label is visually hidden (the sr-only technique, so the link keeps its
-                               accessible name), which leaves a sighted mouse user with ten icons and no
-                               way to read what they are. The tooltip is that way. An entry whose one-word
-                               label undersells it - "Tables" is six kinds of object - says more there. *@
-                            <a class="ms-nav-link @NavClass(item, item.Route)" href="@Link(section, item.Route)" title="@(item.Title ?? item.Label)">
-                                @Icon(item.Icon)
-                                <span class="ms-nav-link-text">@item.Label</span>
-                                @if (BadgeFor(item.BadgeKey) is { } badge)
+                @* A section is a native <details> that folds and that the browser remembers (data-ms-remember, restored and stored by martenStudio.remember like a
+                   page's About and a Collapsible). It is drawn open: the script closes what the visitor folded, before the first paint. The section that holds the page on
+                   screen says so in data-ms-current, which the script reads: it is open whatever was stored, is not stored as the visitor's choice, and its summary does not
+                   fold it. Below 1024 px the rail is 56 px wide and a section is its chevron: the same fold, a tooltip with the section's name, and the badges of what it holds
+                   while it is folded. *@
+                <li class="ms-rail-fold-item" @key="section.Title">
+                    <details class="ms-rail-fold" open data-ms-remember="rail:@FoldKey(section)" data-ms-current="@(holdsCurrentPage ? "true" : null)">
+                        <summary class="ms-rail-fold-summary" aria-label="@FoldName(section, items)" title="@section.Title" aria-disabled="@(holdsCurrentPage ? "true" : null)">
+                            <span class="ms-sidebar-section">@section.Title</span>
+                            <span class="ms-rail-fold-badges" aria-hidden="true">
+                                @foreach (StudioNavItem entry in items)
                                 {
-                                    @* A sibling of the label, never part of it: the link's text is what a
-                                       screen reader announces and what every navigation test matches on, and
-                                       a count folded into it would change the name of the page. *@
-                                    <span class="ms-nav-badge @badge.CssClass" title="@badge.TitleNow" aria-label="@badge.TitleNow">
-                                        @badge.Text
-                                    </span>
+                                    @if (BadgeFor(entry.BadgeKey) is { } folded)
+                                    {
+                                        @* What needs attention is never folded away (D55): the badges of the section's entries stand on its summary while it is folded. *@
+                                        <span class="ms-nav-badge @folded.CssClass" title="@entry.Label: @folded.TitleNow" @key="entry.Label">@folded.Text</span>
+                                    }
                                 }
-                            </a>
-                        }
-                    </li>
-                }
+                            </span>
+                            <svg class="ms-rail-fold-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4,2 8,6 4,10" /></svg>
+                        </summary>
+                        <ul class="ms-rail-fold-items">
+                            @foreach (StudioNavItem item in items)
+                            {
+                                DrewEntry(item.Label);
+                                <li class="ms-nav-item" @key="item.Label">
+                                    @if (item.Route is null)
+                                    {
+                                        @* No @page yet: rendered as a disabled entry rather than omitted, so the
+                                           information architecture is visible from the first release and the route
+                                           table's fail-fast is not tripped by a template nothing can match. *@
+                                        <span class="ms-nav-link ms-nav-link-disabled" aria-disabled="true" title="@ComingSoon">
+                                            @Icon(item.Icon)
+                                            <span class="ms-nav-link-text">@item.Label</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @* `title` as well as the label: below 1024 px the rail is 56 px wide and the
+                                           label is visually hidden (the sr-only technique, so the link keeps its
+                                           accessible name), which leaves a sighted mouse user with ten icons and no
+                                           way to read what they are. The tooltip is that way. An entry whose one-word
+                                           label undersells it - "Tables" is six kinds of object - says more there. *@
+                                        <a class="ms-nav-link @NavClass(item, item.Route)" href="@Link(section, item.Route)" title="@(item.Title ?? item.Label)">
+                                            @Icon(item.Icon)
+                                            <span class="ms-nav-link-text">@item.Label</span>
+                                            @if (BadgeFor(item.BadgeKey) is { } badge)
+                                            {
+                                                @* A sibling of the label, never part of it: the link's text is what a
+                                                   screen reader announces and what every navigation test matches on, and
+                                                   a count folded into it would change the name of the page. *@
+                                                <span class="ms-nav-badge @badge.CssClass" title="@badge.TitleNow" aria-label="@badge.TitleNow">
+                                                    @badge.Text
+                                                </span>
+                                            }
+                                        </a>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                </li>
             }
         </ul>
     </nav>
@@ -331,7 +358,32 @@
 
                 badges = merged;
             }
+
+            // What the front page's tiles show: the rail's answer, as it stands, and nothing read again.
+            await BadgeBoard.PublishAsync(badges);
         }
+    }
+
+    /// <summary>The key a section is remembered under: its module and its title, so two modules' sections of one name are two folds. Characters that would make a key ambiguous are dashes.</summary>
+    private static string FoldKey(StudioNavSection section) =>
+        ((section.ModuleKey is null ? string.Empty : section.ModuleKey + "/") + section.Title).Trim().ToLowerInvariant().Replace(' ', '-');
+
+    /// <summary>
+    /// A section's summary is named by one string, so the badges inside it are heard with it and are not lost behind a name that is only the title: the title, then
+    /// each badge's words with the entry it is on.
+    /// </summary>
+    private string FoldName(StudioNavSection section, IEnumerable<StudioNavItem> items)
+    {
+        List<string> parts = [section.Title];
+        foreach (StudioNavItem item in items)
+        {
+            if (BadgeFor(item.BadgeKey) is { } badge)
+            {
+                parts.Add(item.Label + ": " + badge.TitleNow);
+            }
+        }
+
+        return string.Join(", ", parts);
     }
 
     /// <summary>The badge an entry wears right now, or <see langword="null" /> for none: what its module's rail read for the entry's key.</summary>

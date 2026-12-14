@@ -732,6 +732,13 @@ internal static class KafkaText
     public const string DiscoveryLead =
         "Data Studio read the application's configuration once, and started, connected and wrote nothing. Discovery adds no redaction: declare rules for every topic that carries personal data.";
 
+    /// <summary>The Settings page's sentence on what its last table is (a read never writes, D37), in the page's About.</summary>
+    public const string ClientsChangeLead = "A read never writes: Data Studio's clients are copies of the settings above with these changes.";
+
+    /// <summary>The accessible name of the note beside a setting Data Studio's clients change: it says why.</summary>
+    /// <param name="key">The setting's key.</param>
+    public static string OverrideWhyLabel(string key) => "Why Data Studio changes " + key;
+
     /// <summary>What the Settings page says of a cluster a source listed.</summary>
     /// <param name="source">The source's name.</param>
     public static string DiscoveryListed(string source) => "This cluster was listed from the application's " + source + " configuration.";

@@ -150,4 +150,76 @@ public class KafkaSettingsPageTests
         servers.Should().Contain(static x => x.Contains("consumer-broker", StringComparison.Ordinal) && x.Contains("scans", StringComparison.Ordinal));
         servers.Should().Contain(static x => x.Contains("admin-broker", StringComparison.Ordinal) && x.Contains("metadata", StringComparison.Ordinal));
     }
+
+    // ---- D55: the page is a report (UX3-CHROME 4)
+
+    [Fact]
+    public async Task The_pages_explanations_are_its_About_word_for_word_and_closed()
+    {
+        await using KafkaCatalogRig rig = Rig(o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092" }));
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label='Your settings'] tbody tr").Should().NotBeEmpty());
+        page.Find("h1.ms-page-title").TextContent.Trim().Should().Be("Cluster settings");
+        IElement toggle = page.Find("button.ms-about-toggle");
+        toggle.GetAttribute("data-ms-toggle").Should().Be("about:kafka/settings");
+        toggle.GetAttribute("aria-expanded").Should().Be("false");
+        IElement about = page.Find("#" + toggle.GetAttribute("aria-controls"));
+        about.HasAttribute("hidden").Should().BeTrue("the About is rendered closed");
+        about.QuerySelectorAll("p").Select(static x => x.TextContent.Trim()).Should().Equal(
+            KafkaText.SettingsLead, KafkaText.ProfileHint, KafkaText.ConsumerGroupsHint, KafkaText.ClientsChangeLead);
+        page.FindAll(".ms-muted").Where(static x => x.Closest(".ms-about") is null).Select(static x => x.TextContent)
+            .Should().NotContain(x => x.Contains(KafkaText.SettingsLead, StringComparison.Ordinal) || x.Contains(KafkaText.ProfileHint, StringComparison.Ordinal),
+                "nothing stands twice: what moved into the About is not on the page as well");
+    }
+
+    [Fact]
+    public async Task The_settings_are_the_main_content_and_come_before_the_profile_the_capabilities_and_the_clients_table()
+    {
+        await using KafkaCatalogRig rig = Rig(o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092" }));
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label='Your settings'] tbody tr").Should().NotBeEmpty());
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Which;
+        main.QuerySelector("[aria-label='Your settings']").Should().NotBeNull();
+        main.QuerySelector("h2")!.TextContent.Should().Be("Your settings");
+
+        page.FindAll("[role=region][aria-label]").Select(static x => x.GetAttribute("aria-label"))
+            .Where(static x => x is "Your settings" or "Capabilities" or "What Data Studio's clients change")
+            .Should().Equal("Your settings", "Capabilities", "What Data Studio's clients change");
+    }
+
+    [Fact]
+    public async Task A_cluster_with_no_profile_still_says_so_in_a_visible_line_and_a_read_only_studio_says_which_option_did_it()
+    {
+        await using KafkaCatalogRig rig = Rig(o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092" }));
+        rig.Studio.Context.ShellOptions.ReadOnly = true;
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label='Your settings'] tbody tr").Should().NotBeEmpty());
+        IElement warning = page.FindAll("p.ms-k-note-warning").Should().ContainSingle(static x => x.TextContent.Trim() == KafkaText.NoProfileWarning).Which;
+        warning.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice that changes how to read the limits stays visible");
+        IElement readOnly = page.FindAll("p.ms-muted").Single(static x => x.TextContent.Contains("turns every capability off", StringComparison.Ordinal));
+        readOnly.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Why_a_setting_differs_is_a_note_beside_its_name_and_there_is_no_why_column()
+    {
+        await using KafkaCatalogRig rig = Rig(o => o.AddCluster("settings", new ClientConfig { BootstrapServers = "broker-1:9092" }));
+
+        IRenderedComponent<KafkaSettingsPage> page = await OpenAsync(rig);
+
+        page.WaitForAssertion(() => page.FindAll("[aria-label=\"What Data Studio's clients change\"] tbody tr").Should().NotBeEmpty());
+        page.FindAll("[aria-label=\"What Data Studio's clients change\"] thead th").Select(static x => x.TextContent).Should().Equal("Setting", "Data Studio's value");
+
+        IElement row = Row(page, "What Data Studio's clients change", "enable.auto.commit");
+        IElement hint = row.QuerySelector("td:first-child .ms-hint")!;
+        hint.QuerySelector("button")!.GetAttribute("aria-label").Should().Be(KafkaText.OverrideWhyLabel("enable.auto.commit"));
+        hint.QuerySelector("[popover]")!.TextContent.Should().Contain("nothing is committed or stored", "the reason is the note, word for word");
+        row.QuerySelector("td:last-child")!.TextContent.Should().NotContain("nothing is committed or stored");
+    }
 }

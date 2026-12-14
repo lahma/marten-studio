@@ -250,7 +250,7 @@ public class KafkaSearchIndexPageTests
         await SearchForAsync(page, "key = 'needle'");
 
         page.WaitForAssertion(() => Rows(page).Should().Equal("1 / 7"));
-        string[] states = [.. page.FindAll("details.ms-k-progress tbody tr").Select(static x => x.QuerySelectorAll("td")[0].TextContent + "/" + x.QuerySelectorAll("td")[1].TextContent + ": " + x.QuerySelectorAll("td")[7].TextContent)];
+        string[] states = [.. page.FindAll(".ms-k-progress-popover tbody tr").Select(static x => x.QuerySelectorAll("td")[0].TextContent + "/" + x.QuerySelectorAll("td")[1].TextContent + ": " + x.QuerySelectorAll("td")[7].TextContent)];
         states.Should().Equal("orders/0: not read: the record index named nothing here", "orders/1: read to the end of the range the record index named");
     }
 

@@ -2,6 +2,7 @@ using Bunit;
 
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Services;
+using DataStudio.Services.Settings;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -79,6 +80,7 @@ internal sealed class KafkaShellContext : BunitContext
         Services.AddSingleton<StudioActivity>();
         Services.AddSingleton<ToastService>();
         Services.AddSingleton<StudioLiveUpdatesFactory>();
+        Services.AddSingleton<StudioRailBadges>();
 
         // The options objects the test holds, read live by everything that asks for them.
         Services.AddSingleton<IOptions<DataStudioOptions>>(Microsoft.Extensions.Options.Options.Create(ShellOptions));

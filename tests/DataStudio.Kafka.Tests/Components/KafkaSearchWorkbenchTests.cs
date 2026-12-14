@@ -55,6 +55,10 @@ public class KafkaSearchWorkbenchTests
 
     private static IElement Zone(IRenderedComponent<KafkaSearchPage> page, string zone) => page.Find(".ms-workbench-" + zone);
 
+    /// <summary>The progress by partition's button and popover in the bar's tools zone (D55): the table is in the popover, closed until asked for.</summary>
+    private static IReadOnlyList<IElement> ProgressInBar(IRenderedComponent<KafkaSearchPage> page) =>
+        [.. Zone(page, "tools").QuerySelectorAll(".ms-k-progress-popover")];
+
     private static int Folds(KafkaSearchRig rig) => rig.Studio.Context.JSInterop.Invocations.Count(x => x.Identifier == Close);
 
     [Fact]
@@ -166,15 +170,13 @@ public class KafkaSearchWorkbenchTests
         Zone(page, "tools").QuerySelector(".ms-k-export-menu").Should().NotBeNull();
         page.FindAll(".ms-k-status .ms-k-export-menu, [role=status] .ms-k-export-menu, [aria-live] .ms-k-export-menu").Should().BeEmpty("the export stands outside any status or live region");
 
-        // The matches are the result zone's direct child, and the progress closes and goes last.
+        // The matches are the result zone's direct child, and the progress is a button in the bar (D55: under the matches it shortened their scroll region).
         IElement result = Zone(page, "result");
         IElement matches = result.Children.Single(static x => x.ClassList.Contains("ms-table-scroll"));
         matches.GetAttribute("aria-label").Should().Be("Matches");
         matches.PreviousElementSibling!.ClassList.Should().Contain("ms-k-caveats", "the caveats strip is the only thing above the matches");
-        IElement last = result.Children[^1];
-        last.TagName.Should().Be("DETAILS");
-        last.ClassList.Should().Contain("ms-k-progress");
-        last.HasAttribute("open").Should().BeFalse("a finished search's progress is closed");
+        result.QuerySelector(".ms-k-progress, .ms-k-progress-popover").Should().BeNull("no progress stands in the result, under the matches");
+        ProgressInBar(page).Should().NotBeEmpty("the progress by partition is in the bar, closed until asked for");
         page.FindAll(".ms-stat-card").Should().BeEmpty();
         Folds(rig).Should().Be(1);
     }
@@ -407,9 +409,8 @@ public class KafkaSearchWorkbenchTests
             page.WaitForAssertion(() => page.FindAll("table.ms-k-matches tbody tr.ms-table-row").Should().HaveCount(1));
             IElement result = Zone(page, "result");
             result.Children[0].ClassList.Should().Contain("ms-table-scroll", "the matches lead once there is one");
-            IElement last = result.Children[^1];
-            last.ClassList.Should().Contain("ms-k-progress");
-            last.HasAttribute("open").Should().BeFalse("the progress is closed once a match is there to look at");
+            result.QuerySelector(".ms-k-progress").Should().BeNull("the progress is not a disclosure under the matches once a match is there to look at");
+            ProgressInBar(page).Should().NotBeEmpty("it is a button in the bar that opens it in a popover");
             page.FindAll(".ms-k-live").Should().HaveCount(1, "the six numbers are still the bar's");
         }
         finally
@@ -820,5 +821,47 @@ public class KafkaSearchWorkbenchTests
         page.FindAll("table.ms-k-matches, details.ms-k-progress").Should().BeEmpty();
         await page.FindAll("label.ms-k-topic-option").Single(static x => x.TextContent.Trim() == "payments").QuerySelector("input")!.ChangeAsync(new ChangeEventArgs { Value = true });
         Pending(page).Should().BeNull("the line would stand over only the refusal");
+    }
+
+    // ---- UX3-CHROME 5: nothing stands under the matches' scroll region
+
+    [Fact]
+    public async Task The_progress_by_partition_is_a_button_in_the_bar_whose_popover_holds_the_table_and_nothing_stands_under_the_matches()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        await SearchAsync(page);
+
+        page.WaitForAssertion(() => page.FindAll(".ms-k-status-stop").Should().HaveCount(1));
+        IElement tools = Zone(page, "tools");
+        IElement button = tools.QuerySelector("button[popovertarget]")!;
+        button.TextContent.Trim().Should().Be("Progress by partition");
+        IElement popover = tools.QuerySelector(".ms-k-progress-popover")!;
+        popover.GetAttribute("id").Should().Be(button.GetAttribute("popovertarget"));
+        popover.HasAttribute("popover").Should().BeTrue("the platform's popover: light dismissal and Escape");
+        popover.QuerySelector("[role=region][aria-label='Progress by partition'] tbody tr").Should().NotBeNull("the table is the same table");
+        button.GetAttribute("style").Should().Contain("anchor-name: --" + button.GetAttribute("id"));
+        popover.GetAttribute("style").Should().Contain("position-anchor: --" + button.GetAttribute("id"));
+
+        IElement result = Zone(page, "result");
+        result.Children[^1].ClassList.Should().NotContain("ms-k-progress", "nothing follows the matches' scroll region that could shorten it");
+        result.QuerySelector("details.ms-k-progress").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_apache_disclaimer_is_the_pages_About_once_the_body_is_drawn_and_the_frame_does_not_say_it_again()
+    {
+        await using KafkaSearchRig rig = new();
+        Seed(rig);
+        IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig);
+
+        IElement toggle = page.Find("button.ms-about-toggle");
+        toggle.GetAttribute("data-ms-toggle").Should().Be("about:kafka/search");
+        IElement about = page.Find("#" + toggle.GetAttribute("aria-controls"));
+        about.HasAttribute("hidden").Should().BeTrue();
+        about.TextContent.Trim().Should().Be(KafkaText.Trademark, "the line the frame drew under the page is moved word for word");
+        page.FindAll(".ms-k-trademark").Should().BeEmpty("it would stand under the result's scroll region and shorten it");
     }
 }

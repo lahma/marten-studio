@@ -2,52 +2,83 @@
 @using DataStudio.Kafka.Core.Index
 @using DataStudio.Kafka.Core.Scanning
 
-@* Progress by partition, the same table on Search and on Related records: a disclosure the page opens while a run reads and has no match yet, and closes
-   once there is a match to look at. *@
+@* Progress by partition, the same table on Search and on Related records. While a run reads and has no match yet it is a disclosure the page opens, in the result
+   where nothing stands under it; once there is a match it is a button in the workbench's bar that opens the table in a popover (D55), so that it does not stand under
+   the matches and shorten their scroll region. Nothing is lost: the button is in the bar for as long as there is progress to show. *@
 
-<details class="ms-k-progress" open="@Open">
-    <summary>Progress by partition</summary>
-    <TableScroll Label="Progress by partition">
-        <table class="ms-table">
-            <thead>
-                <tr>
-                    <th>Topic</th>
-                    <th>Partition</th>
-                    <th>Of range</th>
-                    <th>Records</th>
-                    <th>Bytes</th>
-                    <th>Matches</th>
-                    <th>Undecidable</th>
-                    <th>State</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (KafkaPartitionProgress partition in Run.Partitions)
-                {
-                    <tr class="ms-table-row" @key="@(partition.Topic + "/" + partition.Partition)">
-                        <td class="ms-table-cell">@partition.Topic</td>
-                        <td class="ms-table-cell">@partition.Partition</td>
-                        <td class="ms-table-cell">
-                            <progress max="100" value="@partition.Percent.ToString("0", CultureInfo.InvariantCulture)"></progress>
-                            @partition.Percent.ToString("0", CultureInfo.InvariantCulture)%
-                        </td>
-                        <td class="ms-table-cell">@KafkaDisplay.Number(partition.Records)</td>
-                        <td class="ms-table-cell">@KafkaDisplay.Bytes(partition.Bytes)</td>
-                        <td class="ms-table-cell">@KafkaDisplay.Number(partition.Matches)</td>
-                        <td class="ms-table-cell">@KafkaDisplay.Number(partition.Undecidable)</td>
-                        <td class="ms-table-cell">@(partition.State is { } state ? KafkaSearchText.State(state, partition.Records, partition.Topic, partition.Partition, Index as KafkaIndexNarrowing) : string.Empty)</td>
+@{
+    RenderFragment table = @<TableScroll Label="Progress by partition">
+            <table class="ms-table">
+                <thead>
+                    <tr>
+                        <th>Topic</th>
+                        <th>Partition</th>
+                        <th>Of range</th>
+                        <th>Records</th>
+                        <th>Bytes</th>
+                        <th>Matches</th>
+                        <th>Undecidable</th>
+                        <th>State</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </TableScroll>
-</details>
+                </thead>
+                <tbody>
+                    @foreach (KafkaPartitionProgress partition in Run.Partitions)
+                    {
+                        <tr class="ms-table-row" @key="@(partition.Topic + "/" + partition.Partition)">
+                            <td class="ms-table-cell">@partition.Topic</td>
+                            <td class="ms-table-cell">@partition.Partition</td>
+                            <td class="ms-table-cell">
+                                <progress max="100" value="@partition.Percent.ToString("0", CultureInfo.InvariantCulture)"></progress>
+                                @partition.Percent.ToString("0", CultureInfo.InvariantCulture)%
+                            </td>
+                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Records)</td>
+                            <td class="ms-table-cell">@KafkaDisplay.Bytes(partition.Bytes)</td>
+                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Matches)</td>
+                            <td class="ms-table-cell">@KafkaDisplay.Number(partition.Undecidable)</td>
+                            <td class="ms-table-cell">@(partition.State is { } state ? KafkaSearchText.State(state, partition.Records, partition.Topic, partition.Partition, Index as KafkaIndexNarrowing) : string.Empty)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </TableScroll>;
+}
+
+@if (InBar)
+{
+    <button type="button" id="@buttonId" class="ms-btn ms-btn-sm" popovertarget="@popoverId" style="anchor-name: @anchorName">Progress by partition</button>
+    <div id="@popoverId" popover="auto" class="ms-k-progress-popover" style="position-anchor: @anchorName">
+        @table
+    </div>
+}
+else
+{
+    <details class="ms-k-progress" open="@Open">
+        <summary>Progress by partition</summary>
+        @table
+    </details>
+}
 
 @code {
+    private readonly string generatedId = "ms-k-progress-" + Guid.NewGuid().ToString("N")[..8];
+
+    private string buttonId => generatedId + "-button";
+
+    private string popoverId => generatedId;
+
+    /// <summary>The CSS dashed identifier the button and its popover share, made from the button's own id.</summary>
+    private string anchorName => "--" + buttonId;
+
     /// <summary>The numbers of the run, a <c>KafkaScanProgress</c>: one row for each partition. Typed <see cref="object" />: the engine's types are internal and a component's parameters are public.</summary>
     [Parameter]
     [EditorRequired]
     public object? Progress { get; set; }
+
+    /// <summary>
+    /// Whether the table is a button in the workbench's bar that opens it in a popover, and not a disclosure in the result: the page sets it once a match is on screen,
+    /// so the table does not stand under the matches and shorten their scroll region (D55).
+    /// </summary>
+    [Parameter]
+    public bool InBar { get; set; }
 
     /// <summary>Whether the disclosure is open: only while a run reads and has no match yet.</summary>
     [Parameter]

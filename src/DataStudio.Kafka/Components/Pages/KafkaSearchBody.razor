@@ -33,7 +33,12 @@
         <span>Search</span>
     </nav>
 
-    <PageHeader Title="Search" />
+    @* The Apache disclaimer every Kafka page ends with is this page's About, word for word, so that it does not stand under the result's scroll region. *@
+    <PageHeader Title="Search" AboutKey="kafka/search">
+        <About>
+            <p class="ms-muted">@KafkaText.Trademark</p>
+        </About>
+    </PageHeader>
 
     @if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
     {
@@ -238,6 +243,12 @@
                                 Estimate="@(planned is { Plan.IsValid: true } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
             </Status>
             <Tools>
+                @if (progress is not null && !ProgressFirst)
+                {
+                    @* Once a match is on screen the progress table is a button in the bar that opens it in a popover: under the matches it shortened their scroll region (D55). *@
+                    <KafkaProgressByPartition Progress="@progress" InBar="true" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
+                }
+
                 @if (matches.Count > 0)
                 {
                     @* One control: the button names the order the matches are in, and the menu offers the three (the current one noted). *@
@@ -349,11 +360,6 @@
                                             RightAccess="@AccessOf(pair.Right)"
                                             OnClose="CloseCompareAsync" />
                     }
-                }
-
-                @if (progress is not null && !ProgressFirst)
-                {
-                    <KafkaProgressByPartition Progress="@progress" Open="false" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                 }
             </Result>
         </Workbench>
