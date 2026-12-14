@@ -283,6 +283,15 @@ public class DeadLettersTests
 
         page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
             .And.Contain("Projections.Errors.ApplyErrors").And.Contain("Parked identities are Marten's own list");
+
+        // The notice changes how to read the list (parked failures are not listed here), so it stays visible: not in the About, not hidden, and where it folds, the folded part is only the
+        // link - the sentence itself is the details' summary, the line that is always there.
+        var sentence = page.Find(".ms-dl-parked-notice");
+        sentence.Closest("[hidden], [popover], .ms-about").Should().BeNull();
+        sentence.ParentElement!.TagName.Should().Be("SUMMARY");
+        var details = sentence.Closest("details")!;
+        details.QuerySelector("summary .ms-dl-parked-link").Should().BeNull();
+        details.QuerySelector(":scope > .ms-dl-parked-link-line .ms-dl-parked-link")!.TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkedLink, "the link to the parked identities is the body");
     }
 
     /// <summary>
@@ -935,5 +944,29 @@ public class DeadLettersTests
         var empty = page.Find("[data-ms-main] .ms-empty-title");
         empty.TextContent.Should().Be("No dead letters");
         empty.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("an empty state is a notice that stays visible");
+    }
+
+    /// <summary>
+    /// Under the module's own ReadOnly the capability is on in the options and off in effect: the notice above the table names ReadOnly, the
+    /// property that refuses it, and the expanded row does not name the capability's option, which is not what refuses it.
+    /// </summary>
+    [Fact]
+    public async Task Under_ReadOnly_the_notice_names_the_read_only_option_and_not_the_capability()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.Options.ReadOnly = true;
+        context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId)], false);
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+
+        var notice = page.Find(".ms-capability-disabled");
+        notice.TextContent.Should().Contain("MartenOptions.ReadOnly");
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the notice is a visible line");
+
+        await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
+
+        page.Find(".ms-dead-letter-actions").TextContent.Should().NotContain("ManageDeadLetters");
+        page.FindAll(".ms-dead-letter-discard").Should().BeEmpty();
     }
 }

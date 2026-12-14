@@ -16,8 +16,9 @@
 
 <PageTitle>Dead letters</PageTitle>
 
-@* UX3-STORE-REPORTS (D55, the list shape): the page's explanations, the parking notice and its link are its About (word for word), then the view bar, the filters and the table,
-   which is the main content. The line that said Discard and Skip need the capability's option stands once, in the expanded row where those controls are, and Rewind is as it was. *@
+@* UX3-STORE-REPORTS (D55, the list shape): the page's explanation is its About (word for word); the parking notice and its link, which change how to read the list, stay lines above
+   the view bar, the filters and the table, which is the main content. The line that said Discard and Skip need the capability's option stands once, in the expanded row where those controls
+   are, and Rewind is as it was. *@
 
 <div class="ms-page">
     <PageHeader Title="Dead letters" AboutKey="store/dead-letters">
@@ -27,15 +28,6 @@
                 <code>DeadLetterEvent</code> document in the event store's own schema. The projection is still
                 stopped or still skipping: discarding the record forgets the failure, it does not fix it.
             </p>
-            @if (!Hidden && !IsGroupedView && shape is { ParksFailures: true })
-            {
-                <p class="ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</p>
-                @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
-                @if (ParkedData.Lists)
-                {
-                    <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
-                }
-            }
         </About>
     </PageHeader>
 
@@ -49,6 +41,19 @@
     }
     else
     {
+    @* The parking notice says that failures the store parks are not listed here: it changes how to read the list, so it stays a line, and it carries the only link to the parked identities. *@
+    @if (!IsGroupedView && shape is { ParksFailures: true })
+    {
+        @* One line that may open: the summary is the notice's sentence, cut to one line while the line is closed and whole when it is open, and the link to the parked identities is its body. *@
+        <details class="ms-dl-parked-details">
+            <summary><span class="ms-muted ms-dl-parked-notice ms-dl-parked-text">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</span></summary>
+            @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
+            @if (ParkedData.Lists)
+            {
+                <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
+            }
+        </details>
+    }
     <DeadLetterViewBar Grouped="@IsGroupedView" Group="@Group" />
     @if (IsGroupedView)
     {
@@ -107,9 +112,10 @@
         <p class="ms-dl-groups-note ms-dl-groups-cut">@DeadLetterGroupText.LettersCut</p>
     }
 
-    @* A module that does not offer the capability at all (Fisher's dead letters are read-only) says so in one line, because no control in a row would: there is no option to name. Where the capability is
-       offered and off, the line that names its option stands in the expanded row, where the controls are. *@
-    @if (!Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters))
+    @* A module that does not offer the capability at all (Fisher's dead letters are read-only), or a studio the host made read-only, says so in one line, because the row's line names the
+       capability's option and neither of those is it: the notice names no option, or names ReadOnly. Where the capability is offered and off on its own, the line that names its option stands in
+       the expanded row, where the controls are. *@
+    @if (!Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters) || Capabilities.ReadOnly)
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" />
     }
@@ -227,10 +233,14 @@
                                         <div class="ms-dead-letter-actions">
                                             @if (!Capabilities.IsEnabled(StudioCapability.ManageDeadLetters))
                                             {
-                                                <span class="ms-muted">
-                                                    Discard and Skip need
-                                                    <code>@Capabilities.OptionFor(StudioCapability.ManageDeadLetters)</code>.
-                                                </span>
+                                                @* Under ReadOnly the line above the table names that option, and this one would name the capability's, which is not what refuses it. *@
+                                                @if (!Capabilities.ReadOnly)
+                                                {
+                                                    <span class="ms-muted">
+                                                        Discard and Skip need
+                                                        <code>@Capabilities.OptionFor(StudioCapability.ManageDeadLetters)</code>.
+                                                    </span>
+                                                }
                                             }
                                             else
                                             {
