@@ -511,6 +511,7 @@
                     <a class="ms-btn ms-btn-sm" href="@queryHref" title="Open the SQL console with a SELECT of this relation written into it">Open in Query</a>
                 }
 
+                @* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@
                 <MenuButton WrapperClass="ms-db-copy-menu"
                             ButtonClass="ms-btn ms-btn-sm ms-db-copy-menu-button"
                             PopoverClass="ms-db-copy-popover"
@@ -518,7 +519,8 @@
                             Text="Copy"
                             Title="Copy this relation's name, or a SELECT of it"
                             Label="@($"Copy from {DatabaseLinks.QualifiedName(relation.Schema, relation.Name)}")"
-                            Items="CopyItems(relation)" />
+                            Items="CopyItems(relation)"
+                            Owner="null" />
             </Actions>
             <Identity>
                 <div class="ms-db-object-meta">

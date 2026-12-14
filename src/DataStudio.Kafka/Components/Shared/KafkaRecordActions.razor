@@ -13,6 +13,7 @@
        aria-describedby: the menu's own button has no such parameter, and a group's description is read when a screen reader enters it. Without a note
        it is a plain span, so a screen reader does not announce a group of one button. *@
     <span class="ms-k-detail-copy-group" role="@(literalTooLong ? "group" : null)" aria-label="@(literalTooLong ? $"Copy as, for {match.Topic} {match.Partition}/{match.Offset}" : null)" aria-describedby="@(literalTooLong ? NoteId : null)">
+        @* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@
         <MenuButton ElementId="@elementId"
                     WrapperClass="ms-k-copy-menu"
                     ButtonClass="ms-btn ms-btn-sm"
@@ -20,7 +21,8 @@
                     Text="Copy as"
                     Title="Copy a search for this record, or a kcat command that reads it"
                     Label="@($"Copy as, for {match.Topic} {match.Partition}/{match.Offset}")"
-                    Items="items" />
+                    Items="items"
+                    Owner="null" />
         @if (literalTooLong)
         {
             <InfoHint Label="@KafkaText.CopyLiteralTooLongLabel" NoteId="@NoteId">@KafkaText.CopyLiteralTooLong</InfoHint>

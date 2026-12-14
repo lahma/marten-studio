@@ -113,9 +113,10 @@
     /// The component whose state the items change, normally the page that draws the menu (<c>Owner="this"</c>). A menu runs an item inside its own
     /// event, so on its own only the menu is drawn afterwards; with an owner the item runs through the owner's event dispatch (the one
     /// <c>EventCallback</c> uses), so the owner is drawn after it like after any handler of its own, with no <c>StateHasChanged</c> in the item.
-    /// Leave it out for a menu whose items change nothing on screen (a copy or a download).
+    /// Required, so a menu cannot be drawn without having said: <c>Owner="null"</c>, with a comment, is for a menu whose items change nothing on
+    /// screen (a copy or a download), and then only the menu is drawn.
     /// </summary>
-    [Parameter]
+    [Parameter, EditorRequired]
     public IHandleEvent? Owner { get; set; }
 
     /// <summary>

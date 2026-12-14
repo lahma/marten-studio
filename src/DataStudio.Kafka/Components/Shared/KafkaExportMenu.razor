@@ -20,13 +20,15 @@
 else if (CurrentMatches.Count > 0)
 {
     <div class="ms-k-export">
+        @* Owner is null on purpose: the export draws this component itself, as it works (Saving…) and when it ends. *@
         <MenuButton WrapperClass="ms-k-export-menu"
                     ButtonClass="ms-btn ms-btn-sm"
                     PopoverClass="ms-k-export-popover"
                     Text="Export"
                     Title="Save these records as a file"
                     Label="Export these records"
-                    Items="Items()" />
+                    Items="Items()"
+                    Owner="null" />
         @if (busy)
         {
             <span class="ms-muted" role="status">Saving…</span>

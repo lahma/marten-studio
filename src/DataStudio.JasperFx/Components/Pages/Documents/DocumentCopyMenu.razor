@@ -13,6 +13,7 @@
     stylesheet are written against.
 *@
 
+@* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@
 <MenuButton ElementId="@ElementId"
             WrapperClass="ms-doc-copy-menu"
             ButtonClass="ms-btn ms-btn-sm ms-doc-copy-menu-button"
@@ -20,7 +21,8 @@
             Text="Copy"
             Title="Copy this document, its id, or a C# record for it"
             Label="@($"Copy from {Label}")"
-            Items="items" />
+            Items="items"
+            Owner="null" />
 
 @code {
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> items = [];

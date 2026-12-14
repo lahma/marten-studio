@@ -373,6 +373,7 @@
                     <a class="ms-btn ms-btn-sm" href="@DatabaseLinks.ToQueryConsole(Descriptor, State.ActiveScope, statement)" title="Open the SQL console with a SELECT of this row written into it">Open in Query</a>
                 }
 
+                @* Owner is null on purpose: Copy puts text on the clipboard and changes nothing on the page. *@
                 <MenuButton WrapperClass="ms-db-copy-menu ms-row-copy-menu"
                             ButtonClass="ms-btn ms-btn-sm ms-db-copy-menu-button"
                             PopoverClass="ms-db-copy-popover"
@@ -380,7 +381,8 @@
                             Text="Copy"
                             Title="Copy this row as JSON, its key, or a WHERE clause that finds it"
                             Label="@($"Copy from row {RowPresentation.KeyTuple(shown, Engine)}")"
-                            Items="CopyItems(row, shown)" />
+                            Items="CopyItems(row, shown)"
+                            Owner="null" />
             </Actions>
             <Identity>
                 <div class="ms-db-object-meta ms-row-detail-meta">
