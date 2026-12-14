@@ -19208,11 +19208,11 @@ dialog.ms-modal::backdrop {
     box-shadow: none;
 }
 
+/* Its overflow stays hidden: the card clips a long identifier in its subtitle at a phone's width, where visible would widen the page. */
 .ms-config-card {
     border: 0;
     border-radius: 0;
     background-color: transparent;
-    overflow: visible;
 }
 
 .ms-database-card {
@@ -19494,7 +19494,8 @@ dialog.ms-modal::backdrop {
 }
 
 /* A focused row of a list draws one ring, in the document list and in the row grid alike: an inset outline (the scroll region clips an outer one), in the
-   hover colour of the accent, which keeps 3:1 against a plain, a hovered and a selected row in both themes (the plain accent is 2.8:1 on a hovered row in dark). */
+   hover colour of the accent, the darker one in the light theme and the lighter one in the dark, which keeps 3:1 against a plain, a hovered and a
+   selected row in both themes (StylesheetTests.Ux3Look reads the values from the theme blocks). */
 .ms-doc-row:focus-visible,
 .ms-row-grid tbody .ms-row-item:focus-visible {
     outline: 2px solid var(--ms-color-primary-hover);
