@@ -82,7 +82,7 @@
 
             @if (view.ListTruncated && !view.UnderPolicy)
             {
-                <p class="ms-muted ms-tenants-truncated">Not every tenant is listed: the list stops at @TenantList.MaxListedTenants.ToString(CultureInfo.InvariantCulture) tenants and at the first @TenantList.MaxTenantedTablesRead.ToString(CultureInfo.InvariantCulture) tables that hold rows per tenant. A tenant that is not listed can be chosen by typing its id.</p>
+                <p class="ms-muted ms-tenants-truncated">Not every tenant is listed: the list stops at @TenantList.MaxListedTenants.ToString(CultureInfo.InvariantCulture) tenants and at the first @TenantList.MaxTenantedTablesRead.ToString(CultureInfo.InvariantCulture) tables that hold rows per tenant.@(TypingPromised(view) ? " A tenant that is not listed can be chosen by typing its id." : string.Empty)</p>
             }
 
             @if (view.EventsNotPerTenant)
@@ -271,6 +271,12 @@
         started = true;
         await LoadAsync();
     }
+
+    /// <summary>
+    /// Whether the header offers a box to type a tenant's id into: its list is the selected database's own, and cut. The overview's own cut covers every database together, so it does not say it,
+    /// and a failed read leaves nothing to choose until it succeeds.
+    /// </summary>
+    private bool TypingPromised(TenantOverview view) => State.AvailableTenants.IsTruncated && !view.ListFailed;
 
     /// <summary>The one sentence the page says for an empty list, by the list's state: a failure first, then "unavailable", then "no tenant yet"; none when the list has none of those states.</summary>
     private (string Class, string Text)? ListNoticeOf(TenantOverview view)

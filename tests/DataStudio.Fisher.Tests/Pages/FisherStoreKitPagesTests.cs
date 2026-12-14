@@ -151,6 +151,7 @@ public sealed class FisherStoreKitPagesTests
         IElement notice = page.Find(".ms-tenants-failed");
         notice.TextContent.Trim().Should().Be("The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.");
         notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+        (notice.CompareDocumentPosition(page.Find("table.ms-tenants-table")) & DocumentPositions.Following).Should().Be(DocumentPositions.Following, "the notice is above the table");
     }
 
     private static TenantRow Row(string tenant) =>

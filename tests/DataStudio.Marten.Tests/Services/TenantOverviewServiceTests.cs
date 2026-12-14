@@ -165,7 +165,10 @@ public class TenantOverviewServiceTests
     {
         await using Harness harness = Harness.CreateFirstFailingSecondListing();
 
-        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+        // Marten does not promise an order of a static tenancy's databases, so the scope names the one that lists nothing.
+        string failing = (await harness.Store.Storage.AllDatabases()).Single(static x => x.Id.Server.Contains("scope2-a", StringComparison.Ordinal)).Id.Identity;
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope with { DatabaseId = failing }, new TenantOverviewRequest(), Token);
 
         overview.ListFailed.Should().BeTrue("the scope's own database could not be read, whatever another one lists");
         overview.Rows.Select(static x => x.TenantId).Should().Equal("globex");
