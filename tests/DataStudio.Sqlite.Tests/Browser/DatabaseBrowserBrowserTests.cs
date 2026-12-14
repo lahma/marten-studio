@@ -153,9 +153,22 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
     /// <summary>The position, among the grid's rows, of the element that has the focus, or -1.</summary>
     private const string FocusedRowIndex = "() => [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].indexOf(document.activeElement)";
 
-    /// <summary>Whether the grid's last row lies wholly inside the window.</summary>
-    private const string LastRowInView =
-        "() => { const r = [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].at(-1).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }";
+    /// <summary>
+    /// Whether the grid's last row lies inside the window, with the numbers that say why not: its rect, the window and the scroll position. One pixel is tolerated: the page scrolls in whole pixels while the
+    /// layout is fractional, so the last row's bottom can be a fraction of a pixel past the window at the furthest scroll.
+    /// </summary>
+    private const string LastRowGeometry = """
+        () => {
+          const r = [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].at(-1).getBoundingClientRect();
+          return JSON.stringify({ top: r.top, bottom: r.bottom, innerHeight, scrollY, inView: r.top >= -1 && r.bottom <= innerHeight + 1 });
+        }
+        """;
+
+    private static async Task<(bool InView, string Geometry)> LastRowAsync(IPage page)
+    {
+        string json = await page.EvaluateAsync<string>(LastRowGeometry);
+        return (json.Contains("\"inView\":true", StringComparison.Ordinal), json);
+    }
 
     [BrowserFact]
     public async Task The_arrow_keys_Home_and_End_move_the_focus_between_rows_and_never_scroll_the_page_or_leave_a_controls_own_keys()
@@ -185,10 +198,12 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
             (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
 
             // The page is taller than the window: the last row is below the fold until End brings it in, by the least that shows it.
-            (await page.EvaluateAsync<bool>(LastRowInView)).Should().BeFalse("the 50 rows are taller than the window, so the last one starts out of view");
+            var before = await LastRowAsync(page);
+            before.InView.Should().BeFalse("the 50 rows are taller than the window, so the last one starts out of view (the premise of this test): " + before.Geometry);
             await page.Keyboard.PressAsync("End");
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "End goes to the last row of the page");
-            (await page.EvaluateAsync<bool>(LastRowInView)).Should().BeTrue("the focused row is scrolled into view");
+            var after = await LastRowAsync(page);
+            after.InView.Should().BeTrue("the focused row is scrolled into view: " + after.Geometry);
 
             await page.Keyboard.PressAsync("ArrowDown");
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "there is no wrap at the end either");
