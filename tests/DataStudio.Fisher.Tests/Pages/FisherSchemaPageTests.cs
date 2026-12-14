@@ -47,8 +47,8 @@ public class FisherSchemaPageTests
         page.Find("[data-state='not-checked'] .ms-empty-description").TextContent.Should().Be(FisherWords.SchemaCheckNote);
         page.Find("[data-badge='status']").TextContent.Should().Be("Not checked");
         page.FindAll("[data-section='compare']").Should().BeEmpty();
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue("there is no preview to apply");
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("Preview the migration first");
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply");
+        page.Find("[data-note='preview-first']").TextContent.Should().Contain("Preview the migration first");
         FisherFileProof.Of(file.Folder).Should().BeEquivalentTo(before, "rendering the page read nothing and wrote nothing");
     }
 
@@ -96,8 +96,8 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
 
         page.Find("[data-section='preview']").TextContent.Should().Contain(FisherWords.SchemaPreviewNote);
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-label").TextContent.Trim().Should().MatchRegex(@"^Apply \d+ change\(s\)$");
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeFalse();
+        page.Find("[data-action='apply']").TextContent.Trim().Should().MatchRegex(@"^Apply \d+ change\(s\)$");
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
 
@@ -143,7 +143,7 @@ public class FisherSchemaPageTests
         page.Find("[data-badge='status']").TextContent.Should().Be("Not created");
         page.Find("[data-note='check']").TextContent.Should().Be(FisherWords.SchemaNotCreated("store.db"));
         page.Find("[data-note='preview']").TextContent.Should().Be(FisherWords.SchemaPreviewNotCreated);
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue();
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue();
         files.Entries().Should().BeEmpty();
     }
 
@@ -155,12 +155,10 @@ public class FisherSchemaPageTests
         (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file));
         await using FisherComponentContext _ = context;
 
-        page.WaitForElement("#ms-schema-more-item-0", Wait);
+        page.WaitForElement(".ms-capability-disabled", Wait);
 
-        // D55: the menu item is drawn and disabled, and its second line names the option (the notice).
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue();
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("FisherOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
+        page.Find(".ms-capability-disabled").TextContent.Should().Contain("Applying schema changes is not enabled").And.Contain("FisherOptions.Capabilities.ApplySchemaChanges");
+        page.FindAll("[data-action='apply']").Should().BeEmpty();
     }
 
     [Fact]
@@ -174,7 +172,7 @@ public class FisherSchemaPageTests
         await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
 
-        await page.InvokeAsync(() => page.Find("#ms-schema-more-item-0").Click());
+        await page.InvokeAsync(() => page.Find("[data-action='apply']").Click());
         page.WaitForElement(".ms-confirm-dialog", Wait);
         page.Find(".ms-confirm-dialog .ms-confirm-label code").TextContent.Should().Be("store.db in default/store.db");
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("rewrites the file").And.Contain("every tenant's tables included").And.Contain("store default, database store.db");
@@ -220,7 +218,7 @@ public class FisherSchemaPageTests
 
         await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeFalse();
         page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
         page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");
 
@@ -228,7 +226,7 @@ public class FisherSchemaPageTests
         await context.State.SetScopeAsync("default", "a", null, Xunit.TestContext.Current.CancellationToken);
         page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not checked"), Wait);
         page.FindAll("[data-section='preview']").Should().BeEmpty();
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue("there is no preview to apply for this file");
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply for this file");
     }
 
     [Fact]
@@ -243,9 +241,9 @@ public class FisherSchemaPageTests
         FisherRoutes.SchemaRoute.Should().Be("fisher/schema");
     }
 
-    /// <summary>UX3-STORE-REPORTS (D55): the header, the About holding the lead word for word, one marked main content, and the apply as the item of More actions.</summary>
+    /// <summary>UX3-STORE-REPORTS (D55): the header, the About holding the lead word for word, one marked main content, and apply as a neutral button where the panel stood.</summary>
     [Fact]
-    public async Task The_page_leads_with_a_header_whose_about_holds_the_lead_and_apply_is_the_item_of_More_actions()
+    public async Task The_page_leads_with_a_header_whose_about_holds_the_lead_and_apply_is_a_neutral_button()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
@@ -259,12 +257,15 @@ public class FisherSchemaPageTests
         page.FindAll("[data-ms-main]").Should().ContainSingle();
         page.Find("[data-ms-main] .ms-schema-toolbar").Should().NotBeNull();
 
-        page.Find("#ms-schema-more-button").TextContent.Should().Contain("More actions");
-        page.FindAll(".ms-schema-toolbar .ms-button-danger").Should().BeEmpty("the danger style is the confirming button's, in its dialog");
+        page.FindAll(".ms-menu-button").Should().BeEmpty("a menu with one item is no menu");
+        page.Find(".ms-schema-apply").ClassList.Should().NotContain("ms-button-danger");
+        page.FindAll(".ms-button-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
+
+        // The caution stays a visible line; what an apply is opens in the hint beside the button.
+        page.Find("[data-note='caution']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+        page.Find(".ms-hint-popover [data-note='apply']").TextContent.Should().Be(FisherWords.SchemaApplyNote);
 
         // The empty state is a notice that stays visible, with the words it had.
-        var empty = page.Find("[data-state='not-checked']");
-        empty.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
-        page.Find("[data-note='apply']").TextContent.Should().Be(FisherWords.SchemaApplyNote);
+        page.Find("[data-state='not-checked']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
     }
 }

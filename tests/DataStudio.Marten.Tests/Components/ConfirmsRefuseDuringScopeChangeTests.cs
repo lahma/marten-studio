@@ -124,8 +124,8 @@ public class ConfirmsRefuseDuringScopeChangeTests
 
         IRenderedComponent<DataStudio.Marten.Components.Pages.Schema.DriftTab> tab = context.Render<DataStudio.Marten.Components.Pages.Schema.DriftTab>();
         tab.FindAll("button").First(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal)).Click();
-        tab.WaitForAssertion(() => tab.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse());
-        tab.Find("#ms-schema-more-item-0").Click();
+        tab.WaitForAssertion(() => tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse());
+        tab.Find(".ms-schema-apply").Click();
         tab.WaitForAssertion(() => tab.FindAll(".ms-confirm-dialog").Should().ContainSingle());
         await tab.Find("#ms-confirm-input").InputAsync(new() { Value = schema.DatabaseIdentity });
 
