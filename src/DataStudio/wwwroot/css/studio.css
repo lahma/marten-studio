@@ -82,8 +82,8 @@
    1. DESIGN TOKENS (Custom Properties)
 
    Edited in place for #206 (a density preference, D26): --ms-control-height is a layout token below, and the
-   .ms-studio[data-density="compact"] block after the dark theme override sets the spacing steps, the row and the
-   control height down one step. Comfortable is the :root values, which are today's.
+   .ms-studio[data-density="compact"] block after the dark theme override sets the spacing steps, the row, the
+   control height and the header height down one step. Comfortable is the :root values, which are today's.
    ========================================================================== */
 
 :root {
@@ -1495,7 +1495,8 @@ body {
 }
 
 .ms-select {
-    padding: var(--ms-space-sm) var(--ms-space-lg) var(--ms-space-sm) var(--ms-space-sm);
+    /* The right edge is the room for the chevron drawn below at 8 px: a literal, so that it does not shrink with the spacing steps in the compact density. */
+    padding: var(--ms-space-sm) 24px var(--ms-space-sm) var(--ms-space-sm);
     border: 1px solid var(--ms-color-border);
     border-radius: var(--ms-radius-md);
     background-color: var(--ms-color-surface);
@@ -15312,7 +15313,7 @@ dialog.ms-modal::backdrop {
    its header stays one row. */
 @media (max-width: 900px) {
     .ms-back-link {
-        width: 32px;
+        width: var(--ms-control-height);
         padding: 0;
     }
 
