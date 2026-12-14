@@ -143,6 +143,8 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   4.5:1 and every edge at least 3:1, measured by the tests on the values the stylesheet declares; and a mark, a D cut into three rows on an accent
   tile, in the rail (beside the wordmark, alone in the narrow rail), on the front page and as the favicon in both themes. The badge text on a
   status fill follows the theme, so the rail's badges read in the dark theme (D56).
+- **Fix, Marten and Fisher modules, Configuration:** a long identifier in a card's title line, such as a document type's table, wraps
+  inside the card on a phone, where it was cut at the card's edge.
 - **Look, every module:** the tokens are used one way everywhere. A table is the one bordered box, and the section, card or scroll region
   round it draws none; a stripe on the left edge is for what asks for attention, in the warning or the danger colour only, and a note is
   a tinted box; uppercase is for column headers alone, so section headings and the Documents table's headers read in sentence case; the
