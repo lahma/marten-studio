@@ -57,6 +57,72 @@ public class SharedPartsTests
     }
 
     [Fact]
+    public void A_note_is_a_hint_after_the_label_and_value_with_its_text_word_for_word_and_nothing_describes_by_it()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "self-hosted")
+            .Add(x => x.Label, "platform")
+            .Add(x => x.LabelFirst, true)
+            .Add(x => x.Note, "self-hosted (no provider marker found)")
+            .Add(x => x.NoteLabel, "About the platform"));
+
+        IElement item = fact.Find("li.ms-fact");
+        item.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("self-hosted (no provider marker found)");
+        item.QuerySelector("button.ms-hint-button")!.GetAttribute("aria-label").Should().Be("About the platform");
+        item.Children.Select(static x => x.ClassList.Contains("ms-hint") ? "hint" : x.ClassList.Contains("ms-fact-label") ? "label" : x.ClassList.Contains("ms-fact-value") ? "value" : "other")
+            .Should().Equal("label", "value", "hint");
+        fact.FindAll("[aria-describedby]").Should().BeEmpty("only a control that names the note is described by it");
+        item.QuerySelector(".ms-hint-popover")!.Id.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void A_note_given_an_id_is_that_panel_so_a_control_can_name_it()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "off")
+            .Add(x => x.Label, "data checksums")
+            .Add(x => x.Note, "Pages are not checksummed.")
+            .Add(x => x.NoteId, "ms-checksums-note"));
+
+        fact.Find(".ms-hint-popover").Id.Should().Be("ms-checksums-note");
+        fact.Find("button.ms-hint-button").GetAttribute("popovertarget").Should().Be("ms-checksums-note");
+        fact.Find("button.ms-hint-button").GetAttribute("aria-label").Should().Be("About this value", "the default name");
+    }
+
+    [Fact]
+    public void A_note_on_a_linked_fact_is_outside_its_link()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "3")
+            .Add(x => x.Label, "chains")
+            .Add(x => x.Href, "sessions?view=blocking")
+            .Add(x => x.Note, "Counted at the last read."));
+
+        fact.Find("a.ms-fact-link").QuerySelector(".ms-hint").Should().BeNull("a click on the note must not follow the link");
+        fact.Find("li.ms-fact > .ms-hint .ms-hint-popover").TextContent.Should().Be("Counted at the last read.");
+        fact.Find("a.ms-fact-link").TextContent.Should().Contain("3").And.Contain("chains");
+    }
+
+    [Fact]
+    public void A_fact_without_a_note_draws_no_hint()
+    {
+        using BunitContext context = new();
+
+        IRenderedComponent<Fact> fact = context.Render<Fact>(parameters => parameters
+            .Add(x => x.Value, "1")
+            .Add(x => x.Label, "stream")
+            .Add(x => x.Note, string.Empty));
+
+        fact.FindAll(".ms-hint").Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_fact_with_no_href_is_not_a_link_whatever_its_callback()
     {
         using BunitContext context = new();

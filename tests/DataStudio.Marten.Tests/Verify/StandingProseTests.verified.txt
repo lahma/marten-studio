@@ -91,7 +91,7 @@ src/DataStudio.Postgres/Components/Pages/Database/ConnectionObservedSection.razo
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionPage.razor: 3
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionSettingsTable.razor: 1
 src/DataStudio.Postgres/Components/Pages/Database/ConnectionWorthALook.razor: 5
-src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor: 14
+src/DataStudio.Postgres/Components/Pages/Database/Sessions.razor: 12
 src/DataStudio.Postgres/Components/Pages/Database/SessionsBlocking.razor: 8
 src/DataStudio.Postgres/Components/Pages/Database/SessionsHolders.razor: 14
 src/DataStudio.Postgres/Components/Pages/Health/HealthPage.razor: 8
@@ -110,11 +110,11 @@ src/DataStudio.Postgres/Components/Pages/Query/PlanSettingsPanel.razor: 3
 src/DataStudio.Postgres/Components/Pages/Query/PlanSummaryStrip.razor: 1
 src/DataStudio.Postgres/Components/Pages/Query/PlanView.razor: 15
 src/DataStudio.Postgres/Components/Pages/Query/WhatIfPanel.razor: 9
-src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor: 16
+src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor: 10
 src/DataStudio.Postgres/Components/Pages/Server/AuroraSection.razor: 15
-src/DataStudio.Postgres/Components/Pages/Server/Server.razor: 17
+src/DataStudio.Postgres/Components/Pages/Server/Server.razor: 14
 src/DataStudio.Postgres/Components/Pages/Server/ServerPlatformSlot.razor: 1
-src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor: 16
+src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor: 15
 src/DataStudio.Postgres/Components/Pages/Statements/StatementsIndexAdvisor.razor: 4
 src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor: 8
 src/DataStudio.Postgres/Components/Shared/AcceptedChecksList.razor: 1

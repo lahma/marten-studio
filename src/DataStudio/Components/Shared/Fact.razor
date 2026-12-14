@@ -2,6 +2,9 @@
     One fact of a `FactLine`: a value and its label, value first unless `LabelFirst`. With an `Href` the value and the label are
     inside one link, and the label is underlined
     at rest, since a link that looks like text is not found. A space stands between the two, so copied text reads "29 streams".
+
+    A `Note` is what the value means when that is more than a tooltip should carry: an `InfoHint` after the label and value, inside the
+    `li` and never inside the link, so the note is one tap or key press away and a click on it never follows the fact's link.
 *@
 
 <li class="ms-fact" title="@Title">
@@ -12,6 +15,10 @@
     else
     {
         <a class="ms-fact-link" href="@Href" @onclick="OnClick">@Body</a>
+    }
+    @if (Note is { Length: > 0 })
+    {
+        <InfoHint Label="@NoteLabel" NoteId="@NoteId">@Note</InfoHint>
     }
 </li>
 
@@ -40,6 +47,25 @@
     /// </summary>
     [Parameter]
     public EventCallback OnClick { get; set; }
+
+    /// <summary>
+    /// A note about the value, as text: what it means, or the whole of a value the fact shows short ("self-hosted (no provider marker found)" for
+    /// "self-hosted"). Drawn as an <c>InfoHint</c> after the label and value, inside the fact and outside its link, so a keyboard and a touch
+    /// screen reach it (a <see cref="Title" /> is neither). Null or empty draws no hint.
+    /// </summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>The note's button's accessible name: what the note is about ("About data checksums"). Used only with a <see cref="Note" />.</summary>
+    [Parameter]
+    public string NoteLabel { get; set; } = "About this value";
+
+    /// <summary>
+    /// Optional: the element id of the note's panel, for a control that names it in <c>aria-describedby</c> (see <c>InfoHint.NoteId</c>). Nothing
+    /// is described by the note unless a control names it, so the fact sets no <c>aria-describedby</c> itself.
+    /// </summary>
+    [Parameter]
+    public string? NoteId { get; set; }
 
     /// <summary>Draws the label before the value ("high water #71").</summary>
     [Parameter]
