@@ -82,11 +82,7 @@
                     <KafkaScopeBox @ref="scope" Line="@KafkaSearchText.ScopeSummary(selected, null, includeUncommitted, false)">
                         <KafkaTopicPicker Names="@topicNames" Selected="@selected" Verb="follow" Disabled="@busy" OnToggle="ToggleTopic" />
 
-                        <label class="ms-k-isolation">
-                            <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                            Include uncommitted records
-                            <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-                        </label>
+                        <KafkaIsolationOption Value="@includeUncommitted" Disabled="@busy" ValueChanged="v => includeUncommitted = v" />
                     </KafkaScopeBox>
 
                     <div class="ms-k-predicate-field">

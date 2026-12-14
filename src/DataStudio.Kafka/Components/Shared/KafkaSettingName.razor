@@ -1,0 +1,19 @@
+@using System.Text.Encodings.Web
+
+@* A setting's name as code (UX3-POLISH-2): a dotted name (allow.auto.create.topics, KafkaOptions.Capabilities.SearchRecords) may break after a dot and never inside a
+   word, so a phone's narrow column wraps it between its parts. The break opportunity is a <wbr> after each dot, which reads and copies as nothing: the text is the name,
+   whole. Every part is encoded, because a name can come from the host's own configuration. *@
+
+<code class="ms-k-setting-name">@((MarkupString)Markup())</code>
+
+@code {
+    /// <summary>The name as the host or the studio wrote it.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    private string Markup()
+    {
+        string[] parts = Name.Split('.');
+        return string.Join("<wbr>", parts.Select((part, index) => HtmlEncoder.Default.Encode(index < parts.Length - 1 ? part + "." : part)));
+    }
+}

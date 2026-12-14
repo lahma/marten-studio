@@ -134,6 +134,35 @@ public class DocumentsPageTests
         page.FindAll(".ms-rail-group").Should().NotBeEmpty();
     }
 
+    /// <summary>UX3-POLISH-2 5/5: the index has no table to lead with, so its empty state is the page's main content, and there is exactly one.</summary>
+    [Fact]
+    public void The_pick_a_collection_state_is_the_main_content()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
+    }
+
+    /// <summary>UX3-POLISH-2 (WCAG 2.4.3, 1.3.2): the list is drawn before the rail, so the reading order and the tab order reach the documents before every pinned, recent and collection link.</summary>
+    [Fact]
+    public void The_list_is_drawn_before_the_rail_in_the_markup()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
+
+        page.Find(".ms-doc-layout").ClassList.Should().NotContain("ms-doc-layout-list-first");
+        var children = page.Find(".ms-doc-layout").Children;
+        children.Select(static x => x.ClassList.Contains("ms-doc-main") ? "list" : x.ClassList.Contains("ms-doc-rail") ? "rail" : "?").Should().Equal("list", "rail");
+        children[0].ClassList.Should().Contain("ms-doc-main-lead");
+        children[1].ClassList.Should().Contain("ms-doc-rail-beside");
+        page.Markup.IndexOf("ms-doc-main ", StringComparison.Ordinal).Should().BeLessThan(page.Markup.IndexOf("ms-doc-rail ", StringComparison.Ordinal), "the list comes before the rail in the document");
+    }
+
     [Fact]
     public void A_list_renders_a_row_per_document_with_a_link_that_carries_the_id_in_the_query_string()
     {

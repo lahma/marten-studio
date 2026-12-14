@@ -6,7 +6,7 @@
 
 <details class="ms-k-scope" open @ref="box">
     <summary><span class="ms-k-scope-label">@KafkaSearchText.ScopeLabel</span> <span class="ms-k-scope-line">@Line</span></summary>
-    <div class="ms-k-scope-body">@ChildContent</div>
+    <div class="@(BodyClass is { Length: > 0 } extra ? "ms-k-scope-body " + extra : "ms-k-scope-body")">@ChildContent</div>
 </details>
 
 @code {
@@ -16,6 +16,10 @@
     [Parameter]
     [EditorRequired]
     public string Line { get; set; } = string.Empty;
+
+    /// <summary>An extra class for the body, for a page whose scope has a box the others do not (Search's window): the body lays its boxes out as the page's class says.</summary>
+    [Parameter]
+    public string? BodyClass { get; set; }
 
     /// <summary>The scope's fields: the topics, the window where a page has one, the options.</summary>
     [Parameter]

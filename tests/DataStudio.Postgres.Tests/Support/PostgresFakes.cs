@@ -67,9 +67,18 @@ internal sealed class FakeStorage : DataStudio.Postgres.Services.Storage.IStorag
 
     public DataStudio.Postgres.Services.Storage.StorageView? View { get; set; }
 
+    /// <summary>When set, a read waits for it: the page stays in its loading state until a test completes it.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
     public async Task<DataStudio.Postgres.Services.Storage.StorageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Requests.Add(scope);
+
+        if (Gate is not null)
+        {
+            await Gate.Task.Bounded();
+        }
+
         return View ??= await BuildAsync(scope);
     }
 
@@ -299,6 +308,9 @@ internal sealed class FakeConnectionInsightService : DataStudio.Postgres.Service
 
     public Exception? Failure { get; set; }
 
+    /// <summary>When set, <see cref="GetAsync" /> waits for it: the page stays in its loading state until a test completes it.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
     public List<StudioScope> Requests { get; } = [];
 
     public List<StudioScope> ApplicationRequests { get; } = [];
@@ -329,13 +341,16 @@ internal sealed class FakeConnectionInsightService : DataStudio.Postgres.Service
         return Failure is not null ? throw Failure : View;
     }
 
-    public Task<DataStudio.Postgres.Services.Connection.ConnectionPageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    public async Task<DataStudio.Postgres.Services.Connection.ConnectionPageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Requests.Add(scope);
 
-        return Failure is not null
-            ? Task.FromException<DataStudio.Postgres.Services.Connection.ConnectionPageView>(Failure)
-            : Task.FromResult(View);
+        if (Gate is not null)
+        {
+            await Gate.Task.Bounded();
+        }
+
+        return Failure is not null ? throw Failure : View;
     }
 
     public Task<DataStudio.Postgres.Services.Connection.ConnectionApplicationsView> GetApplicationsAsync(StudioScope scope, CancellationToken cancellationToken = default)

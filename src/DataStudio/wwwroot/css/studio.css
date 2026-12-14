@@ -16720,12 +16720,6 @@ dialog.ms-modal::backdrop {
     max-width: 100%;
 }
 
-.ms-k-topics-header .ms-k-topic-count {
-    flex: 1 1 12rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
 .ms-k-capabilities td:last-child {
     overflow-wrap: anywhere;
 }
@@ -19255,6 +19249,116 @@ dialog.ms-modal::backdrop {
 
 .ms-lists-feed-types {
     max-height: calc(2 * (1.6 * var(--ms-font-size-xs) + 6px) + 3 * var(--ms-space-xs) + 2px);
+}
+
+/* ===== UX3-POLISH-2: what the verification pass found (D55) ===== */
+
+/* A collection's documents come before the side panels at phone widths (UX3-POLISH-2 1/5), and before them in the markup, so the reading order and the tab order are the
+   visual order (WCAG 2.4.3, 1.3.2): the list is drawn first. Below the rail breakpoint (900 px, where the grid is one column) the one column follows the markup, the list and
+   then the rail. Wherever the grid has two columns (the exact complement of that breakpoint) the rail is placed in the left one, as it stood when it was drawn first. */
+@media not all and (max-width: 900px) {
+    .ms-doc-rail-beside {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .ms-doc-main-lead {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+/* The Kafka topic chooser is one line until it is opened (UX3-POLISH-2 2/5): the chosen topics by name and how many are ticked, beside the summary's marker, whatever the number of
+   topics in the cluster. The checklist opens in place and the browser remembers it (martenStudio.remember). */
+.ms-k-topics-fold > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    min-width: 0;
+    cursor: pointer;
+}
+
+/* The chooser's box gives back some of the padding a box of checkboxes needed: its one line is all it holds until it is opened. */
+/* Doubled to outweigh the form's own "fieldset" rule (0,1,1) without naming its class. */
+.ms-k-topics-box.ms-k-topics-box {
+    padding-block: var(--ms-space-xs) var(--ms-space-sm);
+}
+
+.ms-k-topics-line {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: var(--ms-font-weight-medium);
+    color: var(--ms-color-text);
+}
+
+.ms-k-topics-body {
+    min-width: 0;
+    margin-top: var(--ms-space-sm);
+}
+
+/* Search's scope is a grid where it fits (UX3-POLISH-2 2/5): the topics chooser and the options stand in the first column and the window in the second, which is as tall as
+   the two together, so what used to be a topic box, a window box and a line of options one under another is the height of the window box alone. Below 1100 px (the rail takes
+   240 of it) the boxes are one under another again. The window's mode, presets and sentence wrap as one run, with no gap of their own. */
+.ms-k-scope-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: start;
+    gap: var(--ms-space-sm) var(--ms-space-md);
+}
+
+.ms-k-scope-grid > * {
+    grid-column: 1;
+    min-width: 0;
+}
+
+.ms-k-window-box {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+}
+
+.ms-k-window-box > * {
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+    .ms-k-scope-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ms-k-window-box {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}
+
+/* The chooser's summary draws its own marker: a flex summary is not a list item, so it has none. */
+.ms-k-topics-fold > summary::before {
+    content: "\25B8" / "";
+    flex: none;
+}
+
+.ms-k-topics-fold[open] > summary::before {
+    content: "\25BE" / "";
+}
+
+/* A setting's name breaks after a dot and never inside a word (UX3-POLISH-2 4/5): KafkaSettingName puts a <wbr> after each dot; the earlier rule that lets any cell break
+   anywhere is what cut names mid-word at 390 px. Doubled so that it outweighs that rule's "code" selector (0,1,1) without naming its class. */
+.ms-k-setting-name.ms-k-setting-name {
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+/* The isolation option and its hint stand on one line (UX3-POLISH-2 2/5): the note that wrapped under the checkbox and took a line of its own is a hint beside it. */
+.ms-k-isolation-row {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    min-width: 0;
 }
 
 /* ==========================================================================

@@ -129,11 +129,14 @@
     }
     else if (page?.Error is { } error)
     {
-        <ErrorAlert Message="@error.Display" OnRetry="@(error.CanRetry ? EventCallback.Factory.Create(this, ReloadAsync) : default)" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error.Display" OnRetry="@(error.CanRetry ? EventCallback.Factory.Create(this, ReloadAsync) : default)" />
+        </div>
     }
     else if (shape is { Available: true, EventTablesExist: false })
     {
-        <div class="ms-empty">
+        @* An empty state is the page's main content when there is nothing else to lead with (D55). *@
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">This store has no event storage yet</p>
             <p class="ms-empty-description">
                 @Settings.StoreText.EngineName creates <code>@Settings.StoreText.StreamsTable</code> and <code>@Settings.StoreText.EventsTable</code> the first time something
@@ -143,7 +146,7 @@
     }
     else if (page is null || page.Rows.Count == 0)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No streams</p>
             <p class="ms-empty-description">
                 @(HasFilters

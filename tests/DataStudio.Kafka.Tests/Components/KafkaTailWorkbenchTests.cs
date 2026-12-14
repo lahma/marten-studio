@@ -90,6 +90,7 @@ public class KafkaTailWorkbenchTests
         input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-label")!.TextContent.Should().Be("Scope");
         input.QuerySelector("details.ms-k-scope > summary .ms-k-scope-line")!.TextContent.Should().Be("orders · committed records only", "a tail has no window");
         input.QuerySelectorAll("details.ms-k-scope fieldset").Should().HaveCount(1, "the topics stay in the scope");
+        input.QuerySelector("details.ms-k-scope > .ms-k-scope-body")!.ClassList.Should().NotContain("ms-k-scope-grid", "a tail has no window to stand beside the topics");
         input.QuerySelector("details.ms-k-scope .ms-k-isolation").Should().NotBeNull("so does the isolation");
         input.QuerySelector("textarea.ms-k-predicate").Should().NotBeNull();
         input.QuerySelector("details.ms-k-scope textarea").Should().BeNull("the predicate is outside the scope: always visible");

@@ -32,6 +32,26 @@ public class StoragePageTests
         return (context, context.Render<SqliteStoragePage>());
     }
 
+    /// <summary>D55: a loading line carries no marker, because the browser tests wait on the marker as the sign that the page has loaded; the settled page has exactly one.</summary>
+    [Fact]
+    public async Task While_the_read_runs_there_is_no_main_content_and_once_it_ends_there_is_one()
+    {
+        FakeStorageReader reader = new(PageFacts.StorageRead(), Sizes())
+        {
+            ReadGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(reader);
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForAssertion(() => reader.Reads.Should().BeGreaterThan(0), Wait);
+        page.FindAll(".ms-loading-spinner").Should().ContainSingle("the read is still running");
+        page.FindAll("[data-ms-main]").Should().BeEmpty("a loading line is not a main content");
+
+        reader.ReadGate.SetResult();
+        page.WaitForAssertion(() => page.FindAll(".ms-loading-spinner").Should().BeEmpty(), Wait);
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+    }
+
     [Fact]
     public async Task It_draws_the_files_and_the_pages_over_a_real_file()
     {

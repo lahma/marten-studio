@@ -163,6 +163,7 @@ public class StreamsPageTests
         IRenderedComponent<Streams> page = context.Render<Streams>();
 
         page.Find(".ms-empty-title").TextContent.Should().Be("No streams");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 5/5: an empty state is the main content when nothing else leads").Which.ClassList.Should().Contain("ms-empty");
     }
 
     /// <summary>A store whose event tables were never created is a different empty from no streams.</summary>
@@ -175,6 +176,7 @@ public class StreamsPageTests
         IRenderedComponent<Streams> page = context.Render<Streams>();
 
         page.Find(".ms-empty-title").TextContent.Should().Be("This store has no event storage yet");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 5/5").Which.ClassList.Should().Contain("ms-empty");
     }
 
     /// <summary>A failed read is a value, drawn as an alert with the SQLSTATE, not an empty list.</summary>
@@ -188,6 +190,7 @@ public class StreamsPageTests
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("[08006] connection failure");
         page.FindAll(".ms-error-alert button").Should().NotBeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55): the error is the one main content").Which.QuerySelector(".ms-error-alert").Should().NotBeNull();
 
         using StudioComponentContext fatal = await NewContextAsync();
         fatal.EventData.Streams = StreamPage.Failed(new EventDataError("relation does not exist", "42P01", false));

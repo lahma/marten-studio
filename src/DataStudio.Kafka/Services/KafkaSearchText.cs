@@ -60,12 +60,33 @@ internal static class KafkaSearchText
     /// <summary>The quiet note in the bar's status zone, beside the status element, while the scope or the search text no longer says what the result on screen was read with: it appears and goes with the visitor's own typing, so it is never in the result zone, where it would move every row.</summary>
     public const string PendingChange = "Result of the earlier search";
 
+    /// <summary>The accessible name of the hint beside the isolation option: the note says what including uncommitted records means.</summary>
+    public const string UncommittedHintLabel = "About including uncommitted records";
+
     /// <summary>The scope's summary when no topic is selected.</summary>
     public const string NoTopicSelected = "No topic selected";
 
     /// <summary>The scope's summary names a relative window: <c>last 24 h</c>.</summary>
     /// <param name="label">The preset's own label, as its button says it.</param>
     public static string RelativeWindow(string label) => "last " + label;
+
+    /// <summary>
+    /// The topics as one line, for the scope's line and the topic chooser's summary: the first three by name, sorted as the topic list is, then "and N more", or
+    /// <see cref="NoTopicSelected" />.
+    /// </summary>
+    /// <param name="topics">The selected topics.</param>
+    public static string TopicsLine(IReadOnlyList<string> topics)
+    {
+        ArgumentNullException.ThrowIfNull(topics);
+
+        if (topics.Count == 0)
+        {
+            return NoTopicSelected;
+        }
+
+        string named = string.Join(", ", topics.Order(StringComparer.Ordinal).Take(3));
+        return topics.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $"{named} and {topics.Count - 3} more") : named;
+    }
 
     /// <summary>
     /// The one line a folded scope says: the topics (the first three by name, then "and N more"), the window and the options that are on, joined by
@@ -79,17 +100,7 @@ internal static class KafkaSearchText
     {
         ArgumentNullException.ThrowIfNull(topics);
 
-        List<string> parts = [];
-
-        if (topics.Count == 0)
-        {
-            parts.Add(NoTopicSelected);
-        }
-        else
-        {
-            string named = string.Join(", ", topics.Order(StringComparer.Ordinal).Take(3));
-            parts.Add(topics.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $"{named} and {topics.Count - 3} more") : named);
-        }
+        List<string> parts = [TopicsLine(topics)];
 
         if (window is not null)
         {

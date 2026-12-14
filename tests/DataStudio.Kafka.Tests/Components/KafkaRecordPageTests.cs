@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DataStudio.Kafka.Components.Pages;
@@ -27,6 +29,21 @@ public class KafkaRecordPageTests
         return rig.Studio.Context.Render<KafkaRecordPage>();
     }
 
+    /// <summary>UX3-POLISH-2 6: with the capability off the notice, with its gate paragraph wrapped in one div, is the page's one main content.</summary>
+    [Fact]
+    public async Task With_search_off_the_capability_notice_is_the_one_main_content()
+    {
+        await using KafkaSearchRig rig = new(searchOn: false);
+        Seed(rig, "orders", 3);
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=1");
+
+        page.WaitForAssertion(() => page.FindAll(".ms-capability-disabled").Should().ContainSingle());
+        IElement main = page.FindAll("[data-ms-main]").Should().ContainSingle().Which;
+        main.LocalName.Should().Be("div");
+        main.QuerySelector(".ms-capability-disabled").Should().NotBeNull();
+    }
+
     [Fact]
     public async Task An_invalid_link_makes_no_broker_call()
     {
@@ -37,6 +54,7 @@ public class KafkaRecordPageTests
 
         page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Should().Be("This record link is not valid."));
         rig.BrokerCalls.Should().Be(0);
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: a state with no record still draws one main content").Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -85,6 +103,7 @@ public class KafkaRecordPageTests
 
         page.WaitForAssertion(() => page.FindVisible(".ms-k-note").TextContent.Trim().Should().Be(text));
         page.Markup.Should().NotContain("ms-k-record-detail");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("with no record the sentence that says why is the page's main content").Which.ClassList.Should().Contain("ms-k-note");
     }
 
     [Fact]
@@ -111,6 +130,7 @@ public class KafkaRecordPageTests
 
         page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Should().Be("Topic secret was not found, or is not available to you."));
         page.Markup.Should().NotContain("k1");
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -252,7 +272,7 @@ public class KafkaRecordPageTests
         page.WaitForAssertion(() => page.FindVisible(".ms-k-note").TextContent.Should().Contain("Offset 99 has not been written yet"));
         page.Find("h1.ms-page-title").TextContent.Should().Be("orders · partition 0 · offset 99");
         page.FindAll(".ms-page-identity").Should().BeEmpty();
-        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: with no record, the note that says why is the page's main content").Which.ClassList.Should().Contain("ms-k-note");
         page.FindAll(".ms-page-head-actions a.ms-k-related-link").Should().BeEmpty();
     }
 }

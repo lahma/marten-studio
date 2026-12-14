@@ -24,22 +24,15 @@
 <PageTitle>@(Alias is { Length: > 0 } ? Alias + " — Documents" : "Documents")</PageTitle>
 
 <div class="ms-page ms-doc-page">
+    @* The list is drawn first, so a keyboard or a screen reader reaches the documents before every pinned, recent and collection link (WCAG 2.4.3, 1.3.2); above
+       900 px the stylesheet places the rail in the left column (UX3-POLISH-2), and below it the one column follows the markup. *@
     <div class="ms-doc-layout">
-        <div class="ms-doc-rail">
-            <CollectionsRail Model="rail"
-                             ActiveAlias="@Alias"
-                             Pinned="pinned"
-                             HrefFor="RailHref"
-                             OnTogglePin="TogglePinAsync"
-                             OnExactCount="ExactCountAsync"
-                             OnRetry="ReloadAsync" />
-        </div>
-
-        <div class="ms-doc-main">
+        <div class="ms-doc-main ms-doc-main-lead">
             @if (Alias is null or { Length: 0 })
             {
                 <PageHeader Title="Documents" />
-                <div class="ms-empty">
+                @* The empty state is the page's main content while no collection is picked (D55). *@
+                <div class="ms-empty" data-ms-main>
                     <p class="ms-empty-title">Pick a collection</p>
                     <p class="ms-empty-description">
                         @Settings.StoreText.PickCollectionLead <code>StoreOptions</code>.
@@ -54,6 +47,16 @@
             {
                 @RenderCollection()
             }
+        </div>
+
+        <div class="ms-doc-rail ms-doc-rail-beside">
+            <CollectionsRail Model="rail"
+                             ActiveAlias="@Alias"
+                             Pinned="pinned"
+                             HrefFor="RailHref"
+                             OnTogglePin="TogglePinAsync"
+                             OnExactCount="ExactCountAsync"
+                             OnRetry="ReloadAsync" />
         </div>
     </div>
 </div>

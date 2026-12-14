@@ -12,6 +12,7 @@ using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Tests.Components;
+using DataStudio.Postgres.Tests.Support;
 
 using ReplicationPage = DataStudio.Postgres.Components.Pages.Replication.Replication;
 
@@ -205,6 +206,57 @@ public class ReplicationPageTests
 
         page.FindAll(".ms-repl-section").Should().BeEmpty();
         context.Health.CachedReads.Should().BeEmpty("a refused database shows no findings either");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: the refusal is the page's main content").Which.ClassList.Should().Contain("ms-repl-refusal");
+    }
+
+    /// <summary>UX3-POLISH-2 6: a read that fails draws its error as the page's one main content.</summary>
+    [Fact]
+    public async Task A_read_that_fails_draws_the_error_as_the_one_main_content()
+    {
+        (PostgresComponentContext context, FakeReplicationService service) = await ContextAsync(View(names: true));
+        await using PostgresComponentContext owned = context;
+        service.Failure = new InvalidOperationException("the read failed");
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-error-alert").Should().ContainSingle());
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-error-alert").Should().NotBeNull();
+    }
+
+    /// <summary>UX3-POLISH-2 6 (D55): a loading line carries no marker, because the browser tests wait on the marker as the sign that the page has loaded; the settled page has exactly one.</summary>
+    [Fact]
+    public async Task While_the_read_runs_there_is_no_main_content_and_once_it_ends_there_is_one()
+    {
+        (PostgresComponentContext context, FakeReplicationService service) = await ContextAsync(View(names: true));
+        await using PostgresComponentContext owned = context;
+        service.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => service.Reads.Should().NotBeEmpty());
+
+        page.FindAll(".ms-loading-spinner").Should().ContainSingle("the read is still running");
+        page.FindAll("[data-ms-main]").Should().BeEmpty("a loading line is not a main content");
+
+        service.Gate.SetResult();
+        page.WaitForAssertion(() => page.FindAll(".ms-repl-section").Should().NotBeEmpty());
+        page.FindAll(".ms-loading-spinner").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+    }
+
+    /// <summary>UX3-POLISH-2 6: with no database to read, the empty state is the page's one main content.</summary>
+    [Fact]
+    public async Task With_no_database_selected_the_empty_state_is_the_one_main_content()
+    {
+        PostgresComponentContext context = new(services => services.AddSingleton<IReplicationService>(new FakeReplicationService(View(names: true))));
+        context.Options.SourceAuthorizationPolicy = "source-policy";
+        context.AuthorizationService.Allow(static _ => false);
+        await using PostgresComponentContext owned = await context.ReadyAsync();
+        context.State.ActiveScope.Should().BeNull();
+
+        var page = context.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("No database selected"));
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]
@@ -235,10 +287,21 @@ public class ReplicationPageTests
 
         public TablespaceSize? Size { get; set; }
 
-        public Task<ReplicationView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
+        public Exception? Failure { get; set; }
+
+        /// <summary>When set, a read waits for it: the page stays in its loading state until the test completes it.</summary>
+        public TaskCompletionSource? Gate { get; set; }
+
+        public async Task<ReplicationView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
         {
             Reads.Add(scope);
-            return Task.FromResult(view);
+
+            if (Gate is not null)
+            {
+                await Gate.Task.Bounded();
+            }
+
+            return Failure is not null ? throw Failure : view;
         }
 
         public Task<ReplicationView> GetNumbersAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(view);
@@ -332,7 +395,7 @@ public class ReplicationPageTests
     }
 
     [Fact]
-    public async Task A_refusal_draws_no_main_content_and_stays_visible()
+    public async Task A_refusal_is_the_main_content_and_stays_visible()
     {
         (PostgresComponentContext context, _) = await ContextAsync(ReplicationView.Refused(ReplicationRefusal.StorePolicy, "Your account may not see this database's replication."));
         await using PostgresComponentContext owned = context;
@@ -341,7 +404,7 @@ public class ReplicationPageTests
         page.WaitForAssertion(() => page.FindAll(".ms-repl-refusal").Should().ContainSingle());
 
         page.Find(".ms-repl-refusal").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
-        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 6: a settled state draws one main content, and here it is the refusal").Which.ClassList.Should().Contain("ms-repl-refusal");
     }
 
     // ---------------------------------------------------------------------------------------------------------------

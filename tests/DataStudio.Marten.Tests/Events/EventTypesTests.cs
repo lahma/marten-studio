@@ -139,8 +139,10 @@ public class EventTypesTests
         context.EventData.TypesWithoutCounts = EventTypeList.Failed(
             new EventDataError("permission denied for table mt_events", "42501", false));
 
-        context.Render<EventTypes>().Find(".ms-error-alert").TextContent.Should()
-            .Contain("[42501] permission denied");
+        var page = context.Render<EventTypes>();
+
+        page.Find(".ms-error-alert").TextContent.Should().Contain("[42501] permission denied");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55): the error is the one main content").Which.QuerySelector(".ms-error-alert").Should().NotBeNull();
     }
 
     /// <summary>
@@ -179,7 +181,10 @@ public class EventTypesTests
     {
         using StudioComponentContext context = await NewContextAsync();
 
-        context.Render<EventTypes>().Find(".ms-empty-title").TextContent.Should().Be("No event types");
+        var page = context.Render<EventTypes>();
+
+        page.Find(".ms-empty-title").TextContent.Should().Be("No event types");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 5/5: an empty state is the main content when nothing else leads").Which.ClassList.Should().Contain("ms-empty");
     }
 
     // ---------------------------------------------------------------------------------------------

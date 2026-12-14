@@ -130,11 +130,7 @@
                                 <p class="ms-k-window-text" aria-live="polite">@KafkaSearchText.WindowLine(fromUtc, toUtc, PreferenceZone())</p>
                             </fieldset>
 
-                            <label class="ms-k-isolation">
-                                <input type="checkbox" checked="@includeUncommitted" disabled="@busy" @onchange="e => includeUncommitted = e.Value is true" />
-                                Include uncommitted records
-                                <span class="ms-muted">@KafkaText.UncommittedHelp</span>
-                            </label>
+                            <KafkaIsolationOption Value="@includeUncommitted" Disabled="@busy" ValueChanged="v => includeUncommitted = v" />
                         </KafkaScopeBox>
 
                         @* What the page left out of the scope by itself (the readable declared topics past the default 20, or the ones a link does not name) is said where it is

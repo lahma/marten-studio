@@ -34,6 +34,9 @@ Time
 [StartedLine]
 Search started.
 
+[UncommittedHintLabel]
+About including uncommitted records
+
 [CanContinue(Completed)]
 false
 
@@ -144,6 +147,9 @@ made no progress
 
 [State(NotReached, 1234)]
 stopped before its end
+
+[TopicsLine(["<topics> 1", "<topics> 2"])]
+<topics> 1, <topics> 2
 
 [Not snapshotted: parameters that are objects]
 AllowanceLine(KafkaAllowance allowance)
