@@ -561,7 +561,8 @@ public class KafkaTailWorkbenchTests
 
         IElement toggle = page.Find("button.ms-about-toggle");
         toggle.GetAttribute("data-ms-toggle").Should().Be("about:kafka/tail");
-        page.Find("#" + toggle.GetAttribute("aria-controls")).TextContent.Trim().Should().Be(KafkaText.Trademark);
+        page.Find("#" + toggle.GetAttribute("aria-controls")).QuerySelectorAll("p").Select(static x => x.TextContent.Trim()).Should().Equal(
+            [KafkaText.TailLead, KafkaText.Trademark], "a one-sentence lead on what the page does, then the disclaimer");
         page.FindAll(".ms-k-trademark").Should().BeEmpty();
     }
 }

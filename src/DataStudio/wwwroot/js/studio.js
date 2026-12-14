@@ -1860,8 +1860,9 @@
             }
         }
 
-        // A fold that holds what is on screen (data-ms-current: the rail's section of the page the visitor is on) is open whatever was stored, and
-        // opening it is not the visitor's choice, so nothing is stored. The others take what the browser remembers.
+        // A fold that holds what is on screen (data-ms-current: the rail's section of the page the visitor arrives on) is opened on arrival (a load, or a navigation
+        // that moves the attribute to it) whatever was stored, and that opening is not the visitor's choice, so nothing is stored. The others, and a fold that has
+        // lost the attribute, take what the browser remembers. A visitor's own click on its summary folds it like any other and is stored.
         function restoreFold(fold, state) {
             if (fold.hasAttribute("data-ms-current")) {
                 if (!fold.open) {
@@ -1900,12 +1901,6 @@
                 const summary = target && target.nodeType === 1 && typeof target.closest === "function" ? target.closest("summary") : null;
                 const fold = summary ? summary.parentElement : null;
                 if (fold && typeof fold.matches === "function" && fold.matches("details[data-ms-remember]")) {
-                    if (fold.hasAttribute("data-ms-current")) {
-                        // The rail's section of the page on screen stays open: its summary does nothing (and says so with aria-disabled), and nothing is stored.
-                        event.preventDefault();
-                        return;
-                    }
-
                     store("details:" + fold.getAttribute("data-ms-remember"), !fold.open);
                 }
             });
@@ -1918,7 +1913,7 @@
                     let state = null;
                     for (const record of records) {
                         if (record.type === "attributes") {
-                            // data-ms-current moved to or from a fold (the rail's section of the page on screen changed): open it, or give it back what is stored.
+                            // data-ms-current moved to or from a fold (the rail's section of the page on screen changed): open the one the visitor arrived in, or give the one they left what is stored.
                             const target = record.target;
                             if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("details[data-ms-remember]")) {
                                 state = state || read();

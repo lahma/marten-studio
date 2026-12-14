@@ -53,7 +53,7 @@ public class NavMenuFoldTests
     }
 
     [Fact]
-    public async Task The_section_of_the_page_on_screen_is_marked_and_its_summary_cannot_fold_it_and_no_other_is()
+    public async Task The_section_of_the_page_on_screen_is_marked_and_no_other_is_and_its_summary_folds_like_any_other()
     {
         await using StudioComponentContext context = new();
         IRenderedComponent<NavMenu> nav = await RenderRailAsync(context, "studio/marten/documents");
@@ -63,8 +63,7 @@ public class NavMenuFoldTests
 
         nav.FindAll("details.ms-rail-fold[data-ms-current]").Should().ContainSingle().Which.Should().BeSameAs(holder);
         holder.GetAttribute("data-ms-current").Should().Be("true");
-        holder.QuerySelector("summary")!.GetAttribute("aria-disabled").Should().Be("true", "the summary does nothing and says so");
-        nav.FindAll("summary[aria-disabled]").Should().ContainSingle();
+        nav.FindAll("summary[aria-disabled]").Should().BeEmpty("the current section's summary is a control like any other: folding it is the visitor's choice");
     }
 
     [Fact]
@@ -82,16 +81,15 @@ public class NavMenuFoldTests
         badge.TextContent.Trim().Should().Be("12");
         badge.ClassList.Should().Contain("ms-nav-badge-danger");
         badge.GetAttribute("title").Should().StartWith("Dead letters: ").And.Contain("could not apply");
-        summary.QuerySelector(".ms-rail-fold-badges")!.GetAttribute("aria-hidden").Should().Be("true", "the summary's one name says the badges, so they are not read twice");
-
-        string name = summary.GetAttribute("aria-label")!;
-        name.Should().StartWith(summary.GetAttribute("title")!).And.Contain("Dead letters: ").And.Contain("could not apply");
+        badge.GetAttribute("aria-label").Should().Be(badge.GetAttribute("title"), "a badge is named by its own label, as an entry's badge is, so the summary's name (its content) holds it");
+        summary.QuerySelector(".ms-rail-fold-badges")!.HasAttribute("aria-hidden").Should().BeFalse("the strip is not drawn while the section is open, and read with the summary while it is folded");
+        summary.HasAttribute("aria-label").Should().BeFalse("the name is the summary's content: the title, then the badges");
 
         entry.QuerySelector(".ms-nav-badge")!.TextContent.Trim().Should().Be("12", "the entry itself still wears its badge: the fold's CSS shows one of the two");
     }
 
     [Fact]
-    public async Task A_section_with_no_badge_has_an_empty_badge_slot_and_a_plain_name()
+    public async Task A_section_with_no_badge_has_an_empty_badge_slot_and_is_named_by_its_title()
     {
         await using StudioComponentContext context = new();
         IRenderedComponent<NavMenu> nav = await RenderRailAsync(context);
@@ -99,7 +97,9 @@ public class NavMenuFoldTests
         foreach (IElement summary in nav.FindAll("summary.ms-rail-fold-summary"))
         {
             summary.QuerySelectorAll(".ms-rail-fold-badges .ms-nav-badge").Should().BeEmpty();
-            summary.GetAttribute("aria-label").Should().Be(summary.GetAttribute("title"));
+            summary.HasAttribute("aria-label").Should().BeFalse();
+            summary.QuerySelector(".ms-rail-fold-name")!.TextContent.Trim().Should().Be(summary.GetAttribute("title"), "the 56 px rail hides the heading's text and names the summary by this copy of it");
+            summary.QuerySelector(".ms-sidebar-section")!.TextContent.Trim().Should().Be(summary.GetAttribute("title"));
         }
     }
 
