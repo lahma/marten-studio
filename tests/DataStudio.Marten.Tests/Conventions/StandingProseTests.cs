@@ -42,7 +42,7 @@ public class StandingProseTests
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
     /// number in the baseline only falls.
     /// </summary>
-    private const int Ceiling = 684;
+    private const int Ceiling = 685;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -71,7 +71,13 @@ public class StandingProseTests
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(5));
 
-    /// <summary>A member of an <c>@code</c> block, at the block's own indent: its name is what the rest of the file calls it.</summary>
+    /// <summary>A line that starts a member of an <c>@code</c> block: at the block's own indent, and not a comment, an attribute or a brace.</summary>
+    private static readonly Regex Declaration = new(
+        @"^    (?![\s/\[}{])[^\n]*",
+        RegexOptions.Compiled | RegexOptions.Multiline,
+        TimeSpan.FromSeconds(5));
+
+    /// <summary>A member of an <c>@code</c> block, read from its <see cref="Declaration" /> line: its name is what the rest of the file calls it.</summary>
     private static readonly Regex Member = new(
         @"^    (?![\s/\[}{])(?:[^\n;={}()]*?\s)?(?<name>[A-Za-z_]\w*)\s*(?:\(|=>|=|\{|;|$)",
         RegexOptions.Compiled | RegexOptions.Multiline,
@@ -139,7 +145,13 @@ public class StandingProseTests
     [InlineData("<PageHeader Title=\"x\" About=\"@AboutFragment()\" />\n@code {\n    RenderFragment AboutFragment() => @<p>text</p>;\n}\n", 0)]
     [InlineData("<PageHeader Title=\"x\" About=\"@(tab == 1 ? DriftAbout : null)\" />\n@code {\n    private RenderFragment DriftAbout => @<div><p>a</p><p>b</p></div>;\n    private RenderFragment Other => @<p>c</p>;\n}\n", 1)]
     [InlineData("<Collapsible Title=\"x\" RememberKey=\"k\">@Detail(1)</Collapsible>\n@code {\n    RenderFragment Detail(int n) => @<p>text</p>;\n    RenderFragment Plain() => @<p>b</p>;\n}\n", 1)]
-    [InlineData("<FindingRow Severity=\"info\" Trailing=\"@Chips\">@Body</FindingRow>\n@code {\n    RenderFragment Chips => @<p>a</p>;\n    RenderFragment Body => @<p>b</p>;\n    RenderFragment Else => @<p>c</p>;\n}\n", 1)]
+    // A fold's attributes are drawn in its summary line, which shows while it is closed: only its body is detail.
+    [InlineData("<FindingRow Severity=\"info\" Trailing=\"@Chips\">@Body</FindingRow>\n@code {\n    RenderFragment Chips => @<p>a</p>;\n    RenderFragment Body => @<p>b</p>;\n    RenderFragment Else => @<p>c</p>;\n}\n", 2)]
+    // A member drawn inside a fold and outside it is standing text where it stands.
+    [InlineData("<Collapsible Title=\"x\" RememberKey=\"k\">@Note()</Collapsible>\n@Note()\n@code {\n    RenderFragment Note() => @<p>text</p>;\n}\n", 1)]
+    [InlineData("<PageHeader Title=\"x\" About=\"@Note()\" />\n@Note()\n@code {\n    RenderFragment Note() => @<p>text</p>;\n}\n", 1)]
+    // A declaration the scanner cannot read (a tuple in its type) is not the member above it.
+    [InlineData("<PageHeader Title=\"x\" About=\"@AboutFragment()\" />\n@code {\n    RenderFragment AboutFragment() => @<p>a</p>;\n    RenderFragment<(int A, string B)> Table => data => @<p>b</p>;\n}\n", 1)]
     [InlineData("<pre>text</pre><svg><path d=\"M0\" /></svg><progress></progress><param name=\"x\"><picture></picture>", 0)]
     // A self-closing component opens nothing, so the paragraph after it is not inside it.
     [InlineData("<InfoHint Label=\"x\" /><p>text</p>", 1)]
@@ -200,22 +212,25 @@ public class StandingProseTests
     }
 
     /// <summary>
-    /// The names a file passes to its page header's <c>About</c> (<c>About="@Fragment()"</c>) and draws inside a <c>FindingRow</c> or a
-    /// <c>Collapsible</c> (<c>@Detail(x)</c> in their body or their attributes): a member of the <c>@code</c> block that has one of them is
-    /// that element's own content, written elsewhere, and its paragraphs are exempt as the element's are.
+    /// The names a file passes to its page header's <c>About</c> (<c>About="@Fragment()"</c>) and draws inside the body of a <c>FindingRow</c> or a
+    /// <c>Collapsible</c> (<c>@Detail(x)</c>), and draws nowhere else: a member of the <c>@code</c> block that has one of them is that element's own
+    /// content, written elsewhere, and its paragraphs are exempt as the element's are. Only a fold's body is detail: what its attributes
+    /// reference (<c>Trailing</c>, <c>Summary</c>, <c>Heading</c>) is drawn in its summary line, which shows while it is closed, and a name the
+    /// file also draws outside every fold body and every <c>About</c> is standing text where it stands.
     /// </summary>
     private static HashSet<string> MembersDrawnInDetail(string markup)
     {
-        HashSet<string> names = new(StringComparer.Ordinal);
+        HashSet<string> detail = new(StringComparer.Ordinal);
 
         foreach (Match about in AboutAttribute.Matches(markup))
         {
             foreach (Match identifier in Identifier.Matches(about.Groups["value"].Value))
             {
-                names.Add(identifier.Value);
+                detail.Add(identifier.Value);
             }
         }
 
+        bool[] inBody = new bool[markup.Length];
         List<(string Name, int Start)> open = [];
 
         foreach (Match tag in Tag.Matches(markup))
@@ -232,14 +247,14 @@ public class StandingProseTests
                 int index = open.FindLastIndex(x => x.Name == name);
                 if (index >= 0)
                 {
-                    AddReferences(names, markup[open[index].Start..tag.Index]);
+                    int start = open[index].Start;
+                    AddReferences(detail, markup[start..tag.Index]);
+                    Array.Fill(inBody, true, start, tag.Index - start);
                     open.RemoveRange(index, open.Count - index);
                 }
 
                 continue;
             }
-
-            AddReferences(names, tag.Groups["attributes"].Value);
 
             if (!tag.Groups["attributes"].Value.EndsWith('/'))
             {
@@ -247,7 +262,20 @@ public class StandingProseTests
             }
         }
 
-        return names;
+        System.Text.StringBuilder standing = new(markup.Length);
+        for (int i = 0; i < markup.Length; i++)
+        {
+            if (!inBody[i])
+            {
+                standing.Append(markup[i]);
+            }
+        }
+
+        HashSet<string> drawnStanding = new(StringComparer.Ordinal);
+        AddReferences(drawnStanding, AboutAttribute.Replace(standing.ToString(), string.Empty));
+        detail.ExceptWith(drawnStanding);
+
+        return detail;
     }
 
     private static void AddReferences(HashSet<string> names, string text)
@@ -267,19 +295,23 @@ public class StandingProseTests
         }
     }
 
-    /// <summary>The member of a code block that holds the text at <paramref name="index" />: the last one declared at or before it.</summary>
+    /// <summary>
+    /// The member of a code block that holds the text at <paramref name="index" />: the last declaration at the block's own indent at or before it, or
+    /// <see langword="null" /> when that line is one <see cref="Member" /> cannot read (a tuple in its type): never the member above it.
+    /// </summary>
     private static string? MemberAt(string block, int index)
     {
         string? found = null;
 
-        foreach (Match member in Member.Matches(block))
+        foreach (Match declaration in Declaration.Matches(block))
         {
-            if (member.Index > index)
+            if (declaration.Index > index)
             {
                 break;
             }
 
-            found = member.Groups["name"].Value;
+            Match member = Member.Match(declaration.Value);
+            found = member.Success ? member.Groups["name"].Value : null;
         }
 
         return found;
