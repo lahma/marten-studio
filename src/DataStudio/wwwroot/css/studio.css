@@ -151,7 +151,7 @@
     :root {
         --ms-color-primary: #35c4b7;
         --ms-color-primary-hover: #5eddd0;
-        --ms-color-primary-light: #12403d;
+        --ms-color-primary-light: #0f3633;
         --ms-color-secondary: #8fa0a3;
         --ms-color-secondary-hover: #b2c0c2;
 
@@ -244,7 +244,7 @@ body {
 .ms-studio[data-theme="dark"] {
     --ms-color-primary: #35c4b7;
     --ms-color-primary-hover: #5eddd0;
-    --ms-color-primary-light: #12403d;
+    --ms-color-primary-light: #0f3633;
     --ms-color-secondary: #8fa0a3;
     --ms-color-secondary-hover: #b2c0c2;
 
@@ -2438,8 +2438,8 @@ body {
 
 :root {
     /* --- JSON syntax palette --- */
-    --ms-json-key: #0f766e;
-    --ms-json-string: #b45309;
+    --ms-json-key: #0d6e67;
+    --ms-json-string: #9a4a08;
     --ms-json-number: #1d4ed8;
     --ms-json-boolean: #7c3aed;
     --ms-json-null: #556467;
@@ -2447,7 +2447,7 @@ body {
     --ms-json-brace: #3d4b4e;
     --ms-json-date: #0369a1;
     --ms-json-guid: #6d28d9;
-    --ms-json-url: #2563eb;
+    --ms-json-url: #1d4fc4;
     --ms-json-binary: #9a3412;
 
     /* --- JSON viewer chrome --- */
@@ -2490,7 +2490,7 @@ body {
         --ms-json-binary: #fdba74;
 
         --ms-json-row-hover: #223033;
-        --ms-json-row-focus: #12403d;
+        --ms-json-row-focus: #0f3633;
         --ms-json-guide: #2b3b3e;
         --ms-json-gutter-bg: #0e1415;
         --ms-json-gutter-text: #8fa0a3;
@@ -2512,8 +2512,8 @@ body {
 }
 
 .ms-studio[data-theme="light"] {
-    --ms-json-key: #0f766e;
-    --ms-json-string: #b45309;
+    --ms-json-key: #0d6e67;
+    --ms-json-string: #9a4a08;
     --ms-json-number: #1d4ed8;
     --ms-json-boolean: #7c3aed;
     --ms-json-null: #556467;
@@ -2521,7 +2521,7 @@ body {
     --ms-json-brace: #3d4b4e;
     --ms-json-date: #0369a1;
     --ms-json-guid: #6d28d9;
-    --ms-json-url: #2563eb;
+    --ms-json-url: #1d4fc4;
     --ms-json-binary: #9a3412;
 
     --ms-json-row-hover: #e6ecec;
@@ -2559,7 +2559,7 @@ body {
     --ms-json-binary: #fdba74;
 
     --ms-json-row-hover: #223033;
-    --ms-json-row-focus: #12403d;
+    --ms-json-row-focus: #0f3633;
     --ms-json-guide: #2b3b3e;
     --ms-json-gutter-bg: #0e1415;
     --ms-json-gutter-text: #8fa0a3;
