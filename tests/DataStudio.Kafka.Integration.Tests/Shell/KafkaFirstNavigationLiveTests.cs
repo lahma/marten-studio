@@ -140,7 +140,10 @@ public abstract class KafkaFirstNavigationLiveTests(KafkaFixture kafka)
             plain.GetMetadata(control, TimeSpan.FromSeconds(10));
         }
 
-        Topics(kafka).Should().Contain(control, "the premise: a default admin client's single-topic metadata request creates the topic here");
+        // The broker creates the topic after it has answered the request that asked for it, so the listing is read until it names the topic,
+        // for a bounded time; the premise is asserted on what was last read.
+        (await TopicsOnceListedAsync(kafka, control))
+            .Should().Contain(control, "the premise: a default admin client's single-topic metadata request creates the topic here");
 
         string[] topicsBefore = Topics(kafka);
         string[] groupsBefore = await GroupsAsync(kafka);
@@ -194,6 +197,24 @@ public abstract class KafkaFirstNavigationLiveTests(KafkaFixture kafka)
         Topics(kafka).Should().NotContain("does-not-exist");
         (await GroupsAsync(kafka)).Should().BeEquivalentTo(groupsBefore, "(b) no group was joined and no offset committed");
         (await postgres.SnapshotAsync(Token)).Should().Be(postgresBefore, "(c) nothing was created or written in Postgres");
+    }
+
+    /// <summary>The topics, read until <paramref name="expected" /> is among them or thirty seconds have passed.</summary>
+    private static async Task<string[]> TopicsOnceListedAsync(KafkaFixture kafka, string expected)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+
+        while (true)
+        {
+            string[] topics = Topics(kafka);
+
+            if (topics.Contains(expected, StringComparer.Ordinal) || DateTime.UtcNow > deadline)
+            {
+                return topics;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Token);
+        }
     }
 
     private static string[] Topics(KafkaFixture kafka)
