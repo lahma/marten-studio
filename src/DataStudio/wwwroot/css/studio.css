@@ -4008,9 +4008,11 @@ a.ms-event-chip:focus-visible {
 }
 
 .ms-config-card-subtitle {
+    min-width: 0;
     font-family: var(--ms-font-mono);
     font-size: var(--ms-font-size-xs);
     color: var(--ms-color-text-muted);
+    overflow-wrap: anywhere;
 }
 
 .ms-config-card-body {
@@ -19208,7 +19210,7 @@ dialog.ms-modal::backdrop {
     box-shadow: none;
 }
 
-/* Its overflow stays hidden: the card clips a long identifier in its subtitle at a phone's width, where visible would widen the page. */
+/* A long identifier in a card's subtitle (a document type's table) wraps where it must (.ms-config-card-subtitle), so the card has nothing to clip and the page does not widen at a phone's width. */
 .ms-config-card {
     border: 0;
     border-radius: 0;

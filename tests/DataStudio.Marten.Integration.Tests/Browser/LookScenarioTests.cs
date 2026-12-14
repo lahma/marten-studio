@@ -251,4 +251,42 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the documents list");
         });
     }
+
+    /// <summary>
+    /// A card's subtitle on the Configuration page holds an identifier (a store key, a document type and its table): at a phone's width the
+    /// longest of them wraps inside its card instead of being cut at the card's edge, and the page does not scroll sideways.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_long_identifier_in_a_configuration_cards_subtitle_wraps_inside_the_card_at_390_px()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "look-config-subtitle", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(390, 844);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/config"));
+            await page.Locator(".ms-config-card-subtitle").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            // Open every card, so the document types' subtitles (a type and its table) are drawn too.
+            await page.EvaluateAsync("() => document.querySelectorAll('.ms-config-card details:not([open])').forEach(d => d.open = true)");
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const subtitles = [...document.querySelectorAll('.ms-config-card-subtitle')].filter(e => e.checkVisibility());
+                    const cut = subtitles
+                        .filter(e => e.getBoundingClientRect().right > e.closest('.ms-config-card').getBoundingClientRect().right + 0.5)
+                        .map(e => e.textContent.trim());
+                    const longest = subtitles.reduce((a, e) => Math.max(a, e.textContent.trim().length), 0);
+                    return { count: subtitles.length, longest, cut };
+                }
+                """);
+
+            Record("configuration card subtitles at 390 px: " + m);
+            m.GetProperty("count").GetInt32().Should().BePositive();
+            m.GetProperty("longest").GetInt32().Should().BeGreaterThan(30, "the sample has an identifier longer than a phone's card is wide");
+            m.GetProperty("cut").EnumerateArray().Should().BeEmpty("a subtitle wraps inside its card and is never cut at its edge");
+            await studio.AssertNoSidewaysScrollAsync("the configuration page at 390 px");
+            studio.AssertClean("the configuration page");
+        });
+    }
 }
