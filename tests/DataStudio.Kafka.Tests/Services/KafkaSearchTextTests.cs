@@ -113,6 +113,20 @@ public class KafkaSearchTextTests
     }
 
     [Fact]
+    public void Every_partition_end_state_has_a_sentence_that_is_not_the_members_own_name()
+    {
+        // State() falls back to the member's name for a state it has no words for: a state added without a sentence fails here, by name.
+        foreach (PartitionEndState state in Enum.GetValues<PartitionEndState>())
+        {
+            string words = KafkaSearchText.State(state);
+
+            words.Should().NotBeNullOrWhiteSpace(state.ToString());
+            words.Should().NotBe(state.ToString(), $"{state} needs a sentence of its own in KafkaSearchText.State");
+            KafkaSearchText.State(state, 12).Should().NotBe(state.ToString(), state.ToString());
+        }
+    }
+
+    [Fact]
     public void A_partition_the_driver_stopped_reading_says_it_could_not_be_read_and_makes_the_result_incomplete()
     {
         KafkaSearchText.State(PartitionEndState.Unreadable).Should().Be("could not be read");

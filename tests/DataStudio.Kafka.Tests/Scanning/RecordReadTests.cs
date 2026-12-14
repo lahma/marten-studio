@@ -193,6 +193,27 @@ public class RecordReadTests
     }
 
     [Fact]
+    public async Task A_range_the_driver_stopped_reading_is_Stopped_as_failed_at_once_never_NoRecordAtOffset()
+    {
+        ScriptedReader reader = new();
+        await using ScanFixture fixture = ScanFixture.Create(wrap: wire => new ScriptedWire(wire, _ => reader));
+        string topic = fixture.Topic("unreadable");
+        Seed(fixture, topic, 20);
+
+        // The driver reports that it will not read the partition again; no clock is advanced, so the stall timeout is not what ends it.
+        Task<KafkaRecordRead> read = ReadAsync(fixture, topic, 10);
+        ScanFixture.Until(() => reader.Reads > 0, "the scan's thread is reading");
+        reader.Enqueue(ScanEngineTests.UnreadableFailure(topic, 0));
+
+        KafkaRecordRead result = await read.Bounded();
+
+        result.Status.Should().Be(KafkaRecordReadStatus.Stopped);
+        result.StopReason.Should().Be(KafkaScanStopReason.Failed);
+        result.Text.Should().Be("The read failed. The application's log has the reason.");
+        result.Record.Should().BeNull();
+    }
+
+    [Fact]
     public async Task An_offset_deleted_during_the_read_is_BelowLogStart_with_the_new_log_start()
     {
         ScriptedReader reader = new();
