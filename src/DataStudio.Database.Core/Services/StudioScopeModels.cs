@@ -53,6 +53,12 @@ internal sealed record TenantList(IReadOnlyList<string> Ids, bool IsTruncated, T
     /// <summary>How many tenants the selector will list before it becomes a free-text box.</summary>
     public const int MaxListedTenants = 200;
 
+    /// <summary>
+    /// How many tables that hold rows per tenant a store module reads the tenants from before it stops being exhaustive: a list cut there is marked truncated, as a list cut at
+    /// <see cref="MaxListedTenants" /> is, and the page says both cuts in one sentence.
+    /// </summary>
+    public const int MaxTenantedTablesRead = 16;
+
     /// <summary>Nothing could answer - drawn differently from an empty list.</summary>
     public static TenantList Unavailable { get; } = new([], false, TenantListSource.Unavailable);
 

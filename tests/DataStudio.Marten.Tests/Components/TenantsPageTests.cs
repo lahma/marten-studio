@@ -178,7 +178,7 @@ public class TenantsPageTests
     }
 
     [Fact]
-    public async Task Without_a_policy_the_more_than_two_hundred_sentence_is_said_as_it_always_was()
+    public async Task Without_a_policy_a_cut_list_says_it_is_cut_without_naming_which_count_cut_it()
     {
         (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview
         {
@@ -190,7 +190,7 @@ public class TenantsPageTests
         IRenderedComponent<Tenants> page = context.Render<Tenants>();
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
 
-        page.Find(".ms-tenants-truncated").TextContent.Should().Be("More than 200 tenants: the first 200 by id are listed. Type any other in the header's tenant box.");
+        page.Find(".ms-tenants-truncated").TextContent.Should().Be("Not every tenant is listed: the list stops at 200 tenants and at the first 16 tables that hold rows per tenant. A tenant that is not listed can be chosen by typing its id.");
         page.FindAll(".ms-tenants-policy").Should().BeEmpty();
     }
 
@@ -319,7 +319,7 @@ public class TenantsPageTests
     private const string NothingYetSentence = "No tenant has a row yet in the tables this store keeps per tenant: there is nothing to list.";
 
     private const string FailedSentence =
-        "The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).";
+        "The tenants of this database could not be read: none of them is listed, and none can be chosen until the read succeeds. The application's log says why (event 9219).";
 
     /// <summary>
     /// #215 and D55: an empty list says why, as one visible line where the sentence has always stood - found by its own text and proved outside every fold, because
@@ -365,5 +365,42 @@ public class TenantsPageTests
 
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
         page.FindAll(".ms-tenants-unavailable, .ms-tenants-nothing-yet, .ms-tenants-failed").Should().BeEmpty();
+    }
+
+    /// <summary>#215: a failed database beside a listed one - the notice stands above the table, as a visible line, and the table is still there.</summary>
+    [Fact]
+    public async Task A_failure_is_said_above_the_rows_other_databases_list_and_does_not_replace_them()
+    {
+        (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview
+        {
+            Rows = [FakeTenantOverviewService.Row("globex", "db-b")],
+            ListFailed = true,
+        });
+        await using StudioComponentContext owned = context;
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
+        AngleSharp.Dom.IElement notice = page.Find(".ms-tenants-failed");
+        notice.TextContent.Trim().Should().Be(FailedSentence);
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice is a visible line, never in a fold");
+        (notice.CompareDocumentPosition(page.Find("table.ms-tenants-table")) & AngleSharp.Dom.DocumentPositions.Following).Should().Be(AngleSharp.Dom.DocumentPositions.Following, "the notice is above the table");
+        page.FindAll(".ms-tenants-empty").Should().BeEmpty();
+    }
+
+    /// <summary>#215: Refresh reads from the source - the scope listings' refresh, which clears the discovery cache and reloads the page - not only the page's own reload, which would be handed the cached answer.</summary>
+    [Fact]
+    public async Task Refresh_clears_the_discovery_cache_through_the_scope_listings_refresh_and_reads_the_page_again()
+    {
+        (StudioComponentContext context, FakeTenantOverviewService data) = await StartAsync(static (_, _) => new TenantOverview { ListFailed = true });
+        await using StudioComponentContext owned = context;
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+        page.WaitForAssertion(() => data.Asks.Should().ContainSingle());
+
+        await page.Find("button.ms-tenants-refresh").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        page.WaitForAssertion(() => data.Asks.Should().HaveCount(2, "the page read again"));
+        context.Catalog.InvalidateCount.Should().Be(1, "the catalog, and with it the discovery cache, was cleared first");
     }
 }

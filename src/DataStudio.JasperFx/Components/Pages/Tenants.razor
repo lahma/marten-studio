@@ -82,7 +82,7 @@
 
             @if (view.ListTruncated && !view.UnderPolicy)
             {
-                <p class="ms-muted ms-tenants-truncated">More than @TenantList.MaxListedTenants.ToString(CultureInfo.InvariantCulture) tenants: the first @TenantList.MaxListedTenants.ToString(CultureInfo.InvariantCulture) by id are listed. Type any other in the header's tenant box.</p>
+                <p class="ms-muted ms-tenants-truncated">Not every tenant is listed: the list stops at @TenantList.MaxListedTenants.ToString(CultureInfo.InvariantCulture) tenants and at the first @TenantList.MaxTenantedTablesRead.ToString(CultureInfo.InvariantCulture) tables that hold rows per tenant. A tenant that is not listed can be chosen by typing its id.</p>
             }
 
             @if (view.EventsNotPerTenant)
@@ -111,14 +111,20 @@
             }
         </div>
 
-        @if (ListNoticeOf(view) is { } notice)
+        (string Class, string Text)? notice = ListNoticeOf(view);
+
+        @if (notice is { } said)
         {
-            @* A D55 notice: one visible line where the sentence stood, never in a fold. A failure is not a choice, so it is its own sentence (#215). *@
-            <p class="ms-muted @notice.Class">@notice.Text</p>
+            @* A D55 notice: one visible line, above the table, never in a fold. A failure is not a choice, so it is its own sentence (#215), and it stands above the rows other databases list. *@
+            <p class="ms-muted @said.Class">@said.Text</p>
         }
-        else if (view.Rows.Count == 0)
+
+        @if (view.Rows.Count == 0)
         {
-            <p class="ms-muted ms-tenants-empty">No tenant@(string.IsNullOrEmpty(loadedFilter) ? string.Empty : " starts with that") that you may address.</p>
+            if (notice is null)
+            {
+                <p class="ms-muted ms-tenants-empty">No tenant@(string.IsNullOrEmpty(loadedFilter) ? string.Empty : " starts with that") that you may address.</p>
+            }
         }
         else
         {
@@ -284,7 +290,26 @@
 
     private int? loadedPage;
 
-    private async Task RefreshAsync() => await LoadAsync();
+    /// <summary>
+    /// Refresh reads again, from the source: the scope listings' own refresh clears the discovery cache (a failure is cached like an answer, for a minute) and tells this page the scope
+    /// moved, which reloads it. Reloading alone would be handed the cached answer.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            actionError = null;
+            await State.RefreshScopeListingsAsync(pageCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            actionError = StudioHostFailure.Words(exception, Settings.Text);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task OnScopeChangedAsync()
     {

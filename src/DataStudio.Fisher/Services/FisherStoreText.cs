@@ -153,7 +153,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string TenantListFailedNotice =>
-        "The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.";
+        "The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.";
 
     /// <inheritdoc />
     public override string ConnectionSectionTitle => "Connection";

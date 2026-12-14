@@ -172,12 +172,13 @@
     /// The hint on the free-text tenant box, which only a store with no policy has.
     /// </summary>
     /// <remarks>
-    /// Without a store policy every visitor may see every tenant, and "more than two hundred" is the
-    /// reason there is a box instead of a list. Under one, there is never a box: the number of tenants in
-    /// the store is itself something a tenant should not learn (plan section 4.2).
+    /// Without a store policy every visitor may see every tenant, and a list that is cut - at two hundred
+    /// tenants, or at the tables the store module reads - is the reason there is a box instead of a list; the
+    /// hint names neither cut, since either is true of it (#215). Under a policy there is never a box: the number
+    /// of tenants in the store is itself something a tenant should not learn (plan section 4.2).
     /// </remarks>
     private static string TruncatedTenantHint =>
-        $"More than {TenantList.MaxListedTenants} tenants - type the tenant id";
+        "Not every tenant is listed";
 
     /// <summary>
     /// Whether the tenant in scope is not one the filtered list names - one typed into "Other…", or one a

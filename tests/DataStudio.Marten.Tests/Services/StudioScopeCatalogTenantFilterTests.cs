@@ -230,7 +230,7 @@ public class StudioScopeCatalogTenantFilterTests
         IRenderedComponent<ScopeSelector> selector = context.Render<ScopeSelector>();
 
         selector.WaitForElement("#ms-tenant-select").GetAttribute("title")
-            .Should().Be($"More than {TenantDiscovery.MaxListedTenants} tenants - type the tenant id");
+            .Should().Be("Not every tenant is listed", "a list cut by the table cap is not 'more than 200 tenants'");
     }
 
     /// <summary>A document type that is tenanted per row, so that a tenant selector means something.</summary>

@@ -69,6 +69,46 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         overview.Rows.Select(static x => x.Events.Title).Distinct().Should().Equal("The event store is not kept per tenant.");
     }
 
+    /// <summary>
+    /// #215: a conjoined store where nothing was ever stored lists no tenant, and the overview says "no tenant yet" - but never under a store policy, where a visitor must not be able to tell
+    /// "this database has no tenant rows" from "it has tenants I may not address".
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task An_empty_list_is_no_tenant_yet_without_a_store_policy_and_nothing_special_under_one(bool underPolicy, bool nothingYet)
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "nothing_yet_" + (underPolicy ? "policy" : "open")], Token);
+        string database = owned[0];
+
+        void Configure(StoreOptions options)
+        {
+            options.Connection(database);
+            Documents(options);
+        }
+
+        await using TenancyStudio studio = TenancyStudio.Start(
+            Configure,
+            extra: services => services.AddAuthorizationBuilder().AddPolicy("allow", static policy => policy.RequireAssertion(static _ => true)),
+            studio: options =>
+            {
+                if (underPolicy)
+                {
+                    options.StoreAuthorizationPolicy = "allow";
+                }
+            });
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+
+        TenantOverview overview = await circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>()
+            .GetAsync(Scope, new TenantOverviewRequest(), Token);
+
+        overview.Rows.Should().BeEmpty();
+        overview.ListNothingYet.Should().Be(nothingYet);
+        overview.ListFailed.Should().BeFalse();
+        overview.ListUnavailable.Should().BeFalse();
+        overview.UnderPolicy.Should().Be(underPolicy);
+    }
+
     [PostgresFact]
     public async Task Tenants_in_shared_tables_get_statistics_estimates_and_no_last_event()
     {

@@ -267,7 +267,7 @@ internal sealed class TenantDiscovery
     /// arbitrary, and when more than this many exist the list is marked truncated (a tenant whose rows are
     /// only in a table past the cap can still be typed, instead of being refused as "not a tenant").
     /// </remarks>
-    private const int MaxTenantedTablesQueried = 16;
+    private const int MaxTenantedTablesQueried = TenantList.MaxTenantedTablesRead;
 
     /// <summary>
     /// Every table of <paramref name="store" /> that carries a <c>tenant_id</c> as far as the options go, whether or not it exists yet,
