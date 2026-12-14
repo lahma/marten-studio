@@ -350,8 +350,8 @@ public class DatabaseObjectsPageTests
 
         var page = DatabasePageData.RenderBrowser(context, "schema=" + FakeDatabaseObjects.Quartz);
 
-        page.Find(".ms-page-head h1.ms-page-title").TextContent.Trim().Should().Be("Database", "the schema stands beside the title, not inside it");
-        page.Find(".ms-page-head-title .ms-db-title-schema").TextContent.Trim().Should().Be("quartz");
+        page.Find(".ms-page-head h1.ms-page-title").TextContent.Trim().Should().Be("Database quartz", "the schema is in the heading after the title, so a heading navigator hears it");
+        page.Find("h1.ms-page-title > .ms-page-title-detail").TextContent.Trim().Should().Be("quartz");
         page.FindAll(".ms-about-toggle").Should().BeEmpty("the page says nothing standing that an About would hold");
 
         var main = page.FindAll("[data-ms-main]").Should().ContainSingle().Which;
@@ -370,8 +370,32 @@ public class DatabaseObjectsPageTests
         var page = DatabasePageData.RenderBrowser(context, "schema=" + FakeDatabaseObjects.Legacy);
 
         page.Find(".ms-db-truncated").TextContent.Should().Contain("refine the filter");
-        page.Find(".ms-db-truncated").HasAttribute("hidden").Should().BeFalse();
+        page.Find(".ms-db-truncated").Closest(NotFolded).Should().BeNull("a partial result is drawn, not folded");
         page.FindAll("[data-ms-main] .ms-db-truncated").Should().BeEmpty("a partial result is said beside the table, never inside the main content");
+    }
+
+    /// <summary>What folds or hides: a notice that changes how to read the list (D55) is inside none of them.</summary>
+    private const string NotFolded = "details, [hidden], [popover], .ms-about";
+
+    [Fact]
+    public void A_shut_gate_s_notice_and_a_refused_lists_panel_are_drawn_not_folded()
+    {
+        using var context = DatabasePageData.Context();
+        context.DatabaseObjects.Overview = FakeDatabaseObjects.Overview(DatabaseRefusal.CapabilityOff);
+        context.DatabaseObjects.List = FakeDatabaseObjects.List(new DatabaseObjectQuery(DatabaseObjectCategory.Tables), DatabaseRefusal.CapabilityOff);
+
+        var page = DatabasePageData.RenderBrowser(context);
+
+        page.Find(".ms-db-access").Closest(NotFolded).Should().BeNull("the capability's notice names the property a host sets, and stays visible (D4)");
+
+        using var refused = DatabasePageData.Context();
+        refused.DatabaseObjects.List = DatabaseObjectList.Refused(
+            new DatabaseObjectQuery(DatabaseObjectCategory.Tables, "secret"), DatabaseRefusal.SchemaNotBrowsable, "That schema is not shown.");
+
+        var refusedPage = DatabasePageData.RenderBrowser(refused, "schema=secret");
+
+        refusedPage.Find(".ms-db-refused").TextContent.Should().Contain("That schema is not shown.");
+        refusedPage.Find(".ms-db-refused").Closest(NotFolded).Should().BeNull("the empty state of a refused list is drawn, not folded");
     }
 
     [Fact]
@@ -933,7 +957,7 @@ public class DatabaseObjectsPageTests
         var page = DatabasePageData.RenderBrowser(context, "schema=" + Typed);
 
         PageTitleText(context, page).Should().Be("Database");
-        page.FindAll(".ms-db-title-schema").Should().BeEmpty();
+        page.FindAll(".ms-page-title-detail").Should().BeEmpty();
         page.Find(".ms-page-header").TextContent.Should().NotContain(Typed);
         page.Find(".ms-db-rail-summary").TextContent.Trim().Should().StartWith("All schemas");
         page.Find(".ms-db-rail").TextContent.Should().NotContain(Typed);
@@ -952,7 +976,7 @@ public class DatabaseObjectsPageTests
         var page = DatabasePageData.RenderBrowser(context, "schema=" + FakeDatabaseObjects.Quartz);
 
         PageTitleText(context, page).Should().Be("quartz — Database");
-        page.Find(".ms-db-title-schema").TextContent.Trim().Should().Be("quartz");
+        page.Find("h1.ms-page-title > .ms-page-title-detail").TextContent.Trim().Should().Be("quartz");
         page.Find(".ms-db-rail-summary").TextContent.Trim().Should().StartWith("quartz · ");
     }
 

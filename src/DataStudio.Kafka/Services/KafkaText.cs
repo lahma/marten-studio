@@ -47,7 +47,7 @@ internal static class KafkaText
     public const string ReadFailed = "Could not read from the cluster. The application's log has the reason.";
 
     /// <summary>The accessible name of the line of facts about the cluster (its id, its controller, its brokers) at the top of the Topics page.</summary>
-    public const string ClusterFactsLabel = "About this cluster";
+    public const string ClusterFactsLabel = "Facts of this cluster";
 
     /// <summary>A declared topic metadata does not list.</summary>
     public const string TopicNotListed = "Not listed: it does not exist, or this application's credentials cannot describe it";

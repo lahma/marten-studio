@@ -64,6 +64,7 @@ public class PostgresWordsRenderTests
         page.WaitForAssertion(() => page.FindAll(".ms-db-marten-notice").Should().ContainSingle(
             "the fake catalog lists objects named like Marten's, so the page says where they are browsed"));
         page.Find(".ms-db-marten-notice").TextContent.Should().Contain(PostgresText.Instance.StoreNotice!);
+        page.Find(".ms-db-marten-notice").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the notice says where Marten's rows are read, and stays drawn");
         page.Markup.Should().NotContain("MartenOptions").And.NotContain("Declared by this Marten store");
     }
 

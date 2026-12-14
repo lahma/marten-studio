@@ -100,9 +100,12 @@ public class ActivityTests
         page.ShouldPutEveryTableInALabelledScrollRegion();
     }
 
-    /// <summary>UX3-LISTS-B (D55): the page's explanation is its About, closed until asked for, with the words it always had; the filter is a row of its own.</summary>
+    /// <summary>
+    /// UX3-LISTS-B (D55): the list's scope (this process only, at most MaxEntries) stays one visible line; the rest of the explanation is the
+    /// About, closed until asked for, with the words it always had; the filter is a row of its own.
+    /// </summary>
     [Fact]
-    public void The_rings_explanation_is_the_pages_About_word_for_word_and_the_filter_is_its_own_row()
+    public void The_scope_is_the_one_visible_line_and_the_rest_of_the_explanation_is_the_About_word_for_word()
     {
         using var context = new StudioComponentContext();
         Record(context, "ops", "DeleteDocument", succeeded: true);
@@ -110,7 +113,11 @@ public class ActivityTests
         var page = context.Render<Activity>();
 
         page.Find("h1.ms-page-title").TextContent.Trim().Should().Be("Activity");
-        page.FindAll(".ms-page-header ~ p.ms-muted").Should().BeEmpty("the explanation is no standing paragraph");
+
+        var scope = page.Find(".ms-page > p.ms-muted");
+        string line = string.Join(' ', scope.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        line.Should().Be("The most recent " + StudioActionLogService.MaxEntries + " actions taken through Data Studio in this process, newest first.");
+        scope.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the scope of the list changes how to read it, so it is drawn, not folded");
 
         var toggle = page.Find("button.ms-about-toggle");
         toggle.GetAttribute("data-ms-toggle").Should().Be("about:shell/activity");
@@ -119,19 +126,22 @@ public class ActivityTests
         var about = page.Find("#ms-about-shell-activity");
         about.HasAttribute("hidden").Should().BeTrue("closed until the visitor asks for it");
         string words = string.Join(' ', about.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
-        words.Should().StartWith("The most recent " + StudioActionLogService.MaxEntries + " actions taken through ")
-            .And.Contain(" in this process, newest first. The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211.");
+        words.Should().Be("The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211.");
 
         page.Find(".ms-activity-toolbar input").Should().NotBeNull("the filter stands in a row of its own above the table");
         page.FindAll(".ms-page-header input").Should().BeEmpty("nothing but the title, the actions and the About toggle stand in the header");
     }
 
+    /// <summary>Every state of the page has one main content: the table, or the empty state that stands where it would.</summary>
     [Fact]
-    public void The_table_is_the_one_main_content_and_an_empty_ring_has_none()
+    public void Every_state_has_one_main_content_the_table_or_the_empty_state()
     {
         using var context = new StudioComponentContext();
 
-        context.Render<Activity>().FindAll("[data-ms-main]").Should().BeEmpty("an empty state is no main content");
+        var empty = context.Render<Activity>();
+        var emptyMain = empty.FindAll("[data-ms-main]").Should().ContainSingle().Which;
+        emptyMain.ClassList.Should().Contain("ms-empty");
+        emptyMain.QuerySelector("table").Should().BeNull();
 
         Record(context, "ops", "DeleteDocument", succeeded: true);
         var page = context.Render<Activity>();
@@ -140,21 +150,24 @@ public class ActivityTests
             .Should().NotBeNull("the main content is the table's own labelled scroll region (D25)");
     }
 
-    /// <summary>The notices of D55 that stay: an empty ring says so, and a filter that matches nothing says that, each as a visible line.</summary>
+    /// <summary>The notices of D55 that stay: an empty ring says so, and a filter that matches nothing says that, each drawn and none folded.</summary>
     [Fact]
     public async Task An_empty_state_stays_visible_for_a_ring_with_nothing_and_for_a_filter_with_no_match()
     {
         using var context = new StudioComponentContext();
         var page = context.Render<Activity>();
 
-        page.Find(".ms-empty-description").TextContent.Should().Contain("since this process started");
+        var description = page.Find(".ms-empty-description");
+        description.TextContent.Should().Contain("since this process started");
+        description.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("an empty state is drawn, not folded");
 
         Record(context, "ops", "DeleteDocument", succeeded: true);
         page = context.Render<Activity>();
         await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("nothing like this"));
 
         page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Should().Contain("No recorded action matches that filter."));
-        page.FindAll("[data-ms-main]").Should().BeEmpty();
+        page.Find(".ms-empty-description").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
     }
 
     [Fact]

@@ -11,12 +11,17 @@
     <PageHeader Title="Activity" AboutKey="shell/activity">
         <About>
             <p>
-                The most recent @StudioActionLogService.MaxEntries actions taken through @Settings.ProductName in this
-                process, newest first. The ring is in memory and goes away with the process - the durable record
+                The ring is in memory and goes away with the process - the durable record
                 is in this application's own log, under event ids 9200-9211@(ModuleEvents()).
             </p>
         </About>
     </PageHeader>
+
+    @* The scope of the list (this process only, at most MaxEntries) changes how to read it, so it stays visible (D55); the rest of the explanation is the About. *@
+    <p class="ms-muted">
+        The most recent @StudioActionLogService.MaxEntries actions taken through @Settings.ProductName in this
+        process, newest first.
+    </p>
 
     <div class="ms-activity-toolbar">
         <SearchFilter Placeholder="Filter by action, outcome or user" OnFilterChanged="OnFilterChangedAsync" />
@@ -24,7 +29,7 @@
 
     @if (visible.Count == 0)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">Nothing to show</p>
             <p class="ms-empty-description">
                 @(string.IsNullOrWhiteSpace(filter)

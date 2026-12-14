@@ -69,12 +69,12 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void The_activity_filter_row_wraps_with_a_gap_and_keeps_room_under_it()
+    public void The_activity_filter_row_wraps_with_a_gap_and_adds_no_margin_of_its_own()
     {
         string section = Ux3ListsBSection();
 
         Declaration(".ms-activity-toolbar", "display", section).Should().Be("flex");
         Declaration(".ms-activity-toolbar", "flex-flow", section).Should().Be("row wrap");
-        Declaration(".ms-activity-toolbar", "margin-bottom", section).Should().Be("var(--ms-space-md)");
+        Rule(".ms-activity-toolbar", section).Should().NotContain("margin", "the page's own gap spaces the row");
     }
 }
