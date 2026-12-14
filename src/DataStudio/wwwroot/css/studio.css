@@ -18696,13 +18696,16 @@ dialog.ms-modal::backdrop {
 }
 
 /* The Critical line (#87): one line at the top of the findings that names each Critical finding the visitor may see and links its row. It
-   carries the danger edge the row has, wraps between names, and counts nothing. */
+   carries the danger edge the row has, wraps between names, and counts nothing. It is not a section, so `.ms-section + .ms-section` does not
+   space the first area from it: its own margin is that space, so the first area's heading stands as far below it as every other area's
+   heading stands below the area before. */
 .ms-health-critical-line {
     display: flex;
     flex-flow: row wrap;
     align-items: baseline;
     gap: var(--ms-space-xs) var(--ms-space-md);
     min-width: 0;
+    margin-bottom: var(--ms-space-md);
     padding: var(--ms-space-xs) var(--ms-space-md);
     border-left: 4px solid var(--ms-color-danger);
 }
