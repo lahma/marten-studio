@@ -110,6 +110,15 @@
     public IReadOnlySet<int>? DisabledItems { get; set; }
 
     /// <summary>
+    /// The component whose state the items change, normally the page that draws the menu (<c>Owner="this"</c>). A menu runs an item inside its own
+    /// event, so on its own only the menu is drawn afterwards; with an owner the item runs through the owner's event dispatch (the one
+    /// <c>EventCallback</c> uses), so the owner is drawn after it like after any handler of its own, with no <c>StateHasChanged</c> in the item.
+    /// Leave it out for a menu whose items change nothing on screen (a copy or a download).
+    /// </summary>
+    [Parameter]
+    public IHandleEvent? Owner { get; set; }
+
+    /// <summary>
     /// The DOM id the button's <c>popovertarget</c> points at. Generated per instance when not given, so two
     /// menus on one page never collide.
     /// </summary>
@@ -183,7 +192,19 @@
 
         try
         {
-            await Items[index].OnSelect();
+            Func<Task> offer = Items[index].OnSelect;
+
+            if (Owner is { } owner)
+            {
+                // The offer runs as one of the owner's own event handlers: the owner is drawn after its synchronous part and again when it
+                // completes, exactly as after a handler of its own, so an item that opens a dialog or changes the page's state needs no
+                // render of its own. Without an owner (a menu whose items touch nothing on screen) it runs here, and only this menu renders.
+                await owner.HandleEventAsync(new EventCallbackWorkItem(offer), null);
+            }
+            else
+            {
+                await offer();
+            }
         }
         catch (OperationCanceledException)
         {

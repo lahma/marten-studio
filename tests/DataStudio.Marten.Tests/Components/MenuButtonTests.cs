@@ -303,6 +303,140 @@ public class MenuButtonTests
         Tabindexes(menu).Should().Equal("-1", "0", "-1");
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // UX3-SWEEP: an item runs as a handler of the menu's owner, so the owner is drawn after it
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>A page that owns a menu: its one item changes the page's own state and asks for no render of its own.</summary>
+    private sealed class OwnerPage : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        private int chosen;
+
+        [Microsoft.AspNetCore.Components.Parameter]
+        public bool AsOwner { get; set; } = true;
+
+        [Microsoft.AspNetCore.Components.Parameter]
+        public Func<Task>? Offer { get; set; }
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenElement(0, "output");
+            builder.AddContent(1, "chosen:" + chosen);
+            builder.CloseElement();
+
+            builder.OpenComponent<MenuButton>(2);
+            builder.AddAttribute(3, nameof(MenuButton.ElementId), "owner-menu");
+            builder.AddAttribute(4, nameof(MenuButton.Items), (IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)>)
+            [
+                ("Choose", null, async () =>
+                {
+                    chosen++;
+
+                    if (Offer is { } offer)
+                    {
+                        await offer();
+                    }
+                }),
+            ]);
+
+            if (AsOwner)
+            {
+                builder.AddAttribute(5, nameof(MenuButton.Owner), this);
+            }
+
+            builder.CloseComponent();
+        }
+    }
+
+    [Fact]
+    public async Task An_item_of_a_menu_with_an_owner_draws_the_owner_right_after_the_click_with_no_wait()
+    {
+        using var context = new StudioComponentContext();
+
+        var page = context.Render<OwnerPage>();
+        page.Find("output").TextContent.Should().Be("chosen:0");
+
+        await page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
+
+        page.Find("output").TextContent.Should().Be("chosen:1", "the owner was drawn for the click, as for a handler of its own");
+    }
+
+    [Fact]
+    public async Task An_item_that_changes_state_after_an_await_draws_the_owner_again_when_it_completes()
+    {
+        using var context = new StudioComponentContext();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var page = context.Render<OwnerPage>(parameters => parameters.Add(x => x.Offer, () => gate.Task));
+
+        Task click = page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
+
+        page.Find("output").TextContent.Should().Be("chosen:1", "the part before the await is drawn at once");
+
+        gate.SetResult();
+        await click;
+
+        page.Find("output").TextContent.Should().Be("chosen:1");
+    }
+
+    [Fact]
+    public async Task A_menu_without_an_owner_draws_only_itself_and_the_item_still_runs()
+    {
+        using var context = new StudioComponentContext();
+
+        var page = context.Render<OwnerPage>(parameters => parameters.Add(x => x.AsOwner, false));
+
+        await page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
+
+        page.Find("output").TextContent.Should().Be("chosen:0", "this is the fault the owner removes: the item ran, the page was not drawn");
+    }
+
+    [Fact]
+    public async Task An_item_of_a_menu_with_an_owner_that_fails_still_puts_the_failure_on_screen()
+    {
+        using var context = new StudioComponentContext();
+
+        var page = context.Render<OwnerPage>(parameters => parameters.Add(x => x.Offer, () => Task.FromException(new InvalidOperationException("the owner's item broke"))));
+
+        await page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
+
+        context.Toasts.Messages.Should().ContainSingle(x => x.Message == "the owner's item broke");
+    }
+
+    [Fact]
+    public async Task A_refused_item_of_a_menu_with_an_owner_runs_nothing_and_draws_nothing()
+    {
+        using var context = new StudioComponentContext();
+        List<string> chosen = [];
+        OwnerProbe owner = new();
+
+        var menu = context.Render<MenuButton>(parameters => parameters
+            .Add(x => x.ElementId, "test-menu")
+            .Add(x => x.Items, ThreeItems(chosen))
+            .Add(x => x.DisabledItems, new HashSet<int> { 0 })
+            .Add(x => x.Owner, owner));
+
+        await menu.FindAll(".ms-menu-item")[0].ClickAsync(new MouseEventArgs());
+        chosen.Should().BeEmpty();
+        owner.Handled.Should().Be(0, "a refused item is never dispatched");
+
+        await menu.FindAll(".ms-menu-item")[1].ClickAsync(new MouseEventArgs());
+        chosen.Should().Equal("second");
+        owner.Handled.Should().Be(1, "a usable item is dispatched through the owner, once");
+    }
+
+    /// <summary>An owner that counts what is dispatched through it.</summary>
+    private sealed class OwnerProbe : Microsoft.AspNetCore.Components.IHandleEvent
+    {
+        public int Handled { get; private set; }
+
+        public Task HandleEventAsync(Microsoft.AspNetCore.Components.EventCallbackWorkItem item, object? arg)
+        {
+            Handled++;
+            return item.InvokeAsync(arg);
+        }
+    }
+
     private static List<string> Tabindexes(IRenderedComponent<MenuButton> menu) =>
         [.. menu.FindAll(".ms-menu-item").Select(x => x.GetAttribute("tabindex") ?? string.Empty)];
 

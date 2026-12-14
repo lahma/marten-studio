@@ -27,6 +27,7 @@
 *@
 
 <MenuButton Items="items"
+            Owner="this"
             Text="Snapshot"
             Label="Snapshot of this database, as you see it"
             Title="What your pages show of this database, as JSON or a Markdown report - or compare an earlier snapshot"
@@ -89,23 +90,13 @@
 
         items =
         [
-            ("View JSON", "Open it here, in the JSON viewer", () => RunAsync(ViewAsync)),
-            ("Copy JSON", "Put it on the clipboard", () => RunAsync(CopyAsync)),
-            ("Download JSON", "Save it as a file", () => RunAsync(DownloadAsync)),
-            ("Copy Markdown", "A readable report on the clipboard, for a ticket", () => RunAsync(CopyMarkdownAsync)),
-            ("Download Markdown", "A readable report as a .md file", () => RunAsync(DownloadMarkdownAsync)),
-            ("Compare with an earlier snapshot", "Choose a JSON file this menu saved", () => RunAsync(OpenCompareAsync)),
+            ("View JSON", "Open it here, in the JSON viewer", ViewAsync),
+            ("Copy JSON", "Put it on the clipboard", CopyAsync),
+            ("Download JSON", "Save it as a file", DownloadAsync),
+            ("Copy Markdown", "A readable report on the clipboard, for a ticket", CopyMarkdownAsync),
+            ("Download Markdown", "A readable report as a .md file", DownloadMarkdownAsync),
+            ("Compare with an earlier snapshot", "Choose a JSON file this menu saved", OpenCompareAsync),
         ];
-    }
-
-    /// <summary>
-    /// One item, then this component's render: the menu's items are plain delegates the MenuButton runs, not event callbacks,
-    /// so nothing re-renders the menu's owner on their behalf.
-    /// </summary>
-    private async Task RunAsync(Func<Task> action)
-    {
-        await action();
-        StateHasChanged();
     }
 
     private Task<VisitorSnapshot?> BuildAsync() =>

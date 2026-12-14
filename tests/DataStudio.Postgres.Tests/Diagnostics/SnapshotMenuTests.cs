@@ -231,6 +231,21 @@ public class SnapshotMenuTests
         menu.FindAll(".ms-snapshot-view").Should().BeEmpty();
     }
 
+    /// <summary>The menu's items run as the menu's own handlers: the drawer an item opens is on screen when the click returns, with nothing waited for.</summary>
+    [Fact]
+    public async Task Compare_opens_its_drawer_right_after_the_click_with_no_wait()
+    {
+        (PostgresComponentContext context, _) = await ContextAsync();
+        await using PostgresComponentContext owned = context;
+
+        IRenderedComponent<SnapshotMenu> menu = context.Render<SnapshotMenu>();
+        menu.FindAll(".ms-snapshot-compare").Should().BeEmpty();
+
+        await SelectAsync(menu, "Compare with an earlier snapshot");
+
+        menu.FindAll("section.ms-snapshot-compare").Should().ContainSingle();
+    }
+
     [Fact]
     public async Task Copy_puts_the_json_on_the_clipboard()
     {

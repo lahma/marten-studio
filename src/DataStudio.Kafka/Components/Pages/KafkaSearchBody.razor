@@ -259,7 +259,8 @@
                                     ButtonClass="ms-btn ms-btn-sm"
                                     Text="@KafkaSearchText.SortButton(SortName(sort))"
                                     Label="@KafkaSearchText.SortMenuLabel"
-                                    Items="SortItems()" />
+                                    Items="SortItems()"
+                                    Owner="this" />
                     </div>
 
                     @if (compareKeys.Count > 0)
@@ -1251,13 +1252,11 @@
     // The results
     // ------------------------------------------------------------------------------------------------
 
-    private async Task SetSortAsync(MatchSort next)
+    private Task SetSortAsync(MatchSort next)
     {
         sort = next;
         pageNumber = 1;
-
-        // The menu runs its offer outside this page's own event dispatch: the page is asked to draw the new order.
-        await InvokeAsync(StateHasChanged);
+        return Task.CompletedTask;
     }
 
     private static string SortName(MatchSort order) => order switch

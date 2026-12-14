@@ -308,7 +308,7 @@ public class ProjectionThresholdOptionTests
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
-        IElement thresholds = page.Find("details.ms-projection-thresholds");
+        IElement thresholds = page.Find(".ms-projection-thresholds");
         string text = Regex.Replace(thresholds.TextContent, @"\s+", " ");
 
         text.Should().Contain("MartenOptions.ProjectionThresholds names a shard's projection");
