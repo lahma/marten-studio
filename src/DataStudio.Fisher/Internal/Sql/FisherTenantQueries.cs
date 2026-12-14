@@ -15,7 +15,7 @@ namespace DataStudio.Fisher.Internal.Sql;
 internal static class FisherTenantQueries
 {
     /// <summary>How many tenanted tables the read of tenant ids goes through before it gives up on being exhaustive: the event store's first, then the document tables in name order.</summary>
-    internal const int MaxTenantedTables = 16;
+    internal const int MaxTenantedTables = TenantList.MaxTenantedTablesRead;
 
     /// <summary>The prefix Fisher gives every table of one logical schema: <c>fi_</c> for the default schema, <c>&lt;schema&gt;_fi_</c> for another.</summary>
     /// <param name="schemaName">The store's <c>DatabaseSchemaName</c>.</param>

@@ -267,8 +267,10 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             EventsNotPerTenant = rows.Any(static x => x.Events.Title == EventsNotPerTenantReason),
             UnderPolicy = !string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
             ListUnavailable = ownSource == TenantListSource.Unavailable && candidates.Count == 0,
-            ListFailed = ownSource == TenantListSource.Failed && candidates.Count == 0,
-            ListNothingYet = ownSource == TenantListSource.Queried && ownEmpty && candidates.Count == 0,
+            // The selected database's own read failed: said whatever other databases list, above their rows (#215). It says nothing about tenants, so a policy hides nothing by it.
+            ListFailed = ownSource == TenantListSource.Failed,
+            // "No tenant yet" is never said under a store policy (a visitor must not tell "no tenant rows" from "tenants I may not address") and never beside a cut list.
+            ListNothingYet = ownSource == TenantListSource.Queried && ownEmpty && candidates.Count == 0 && !truncated && string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
             IdsWithoutDatabases = idsWithoutDatabases,
             VolumesShown = anyVolumes,
             VolumesWithheldReason = anyVolumes ? null : withheldReason ?? (await ActivityAsync(scopeDatabase, cancellationToken).ConfigureAwait(false)).Reason,

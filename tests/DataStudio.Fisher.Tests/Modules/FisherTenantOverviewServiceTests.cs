@@ -291,6 +291,20 @@ public class FisherTenantOverviewServiceTests
             overview.Rows.Should().BeEmpty();
         }
 
+        // Under a store policy a visitor must not tell "no tenant rows" from "tenants I may not address": the same empty file says nothing special.
+        using (ServiceProvider host = Host(
+            empty.FileNamed("store.db"),
+            options => options.StoreAuthorizationPolicy = "allow",
+            static services => services.AddAuthorizationBuilder().AddPolicy("allow", static policy => policy.RequireAssertion(static _ => true))))
+        using (IServiceScope scope = host.CreateScope())
+        {
+            TenantOverview overview = await GetAsync(scope);
+
+            overview.UnderPolicy.Should().BeTrue();
+            overview.ListNothingYet.Should().BeFalse("no 'no tenant yet' under a policy: it would tell the visitor there is no tenant row at all");
+            overview.Rows.Should().BeEmpty();
+        }
+
         using TempFiles broken = new();
         await File.WriteAllBytesAsync(broken.FileNamed("store.db"), [.. Enumerable.Repeat((byte) 'x', 4096)], TestContext.Current.CancellationToken);
         using (ServiceProvider host = Host(broken.FileNamed("store.db")))

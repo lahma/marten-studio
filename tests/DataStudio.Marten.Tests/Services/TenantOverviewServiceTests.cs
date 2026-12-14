@@ -156,6 +156,23 @@ public class TenantOverviewServiceTests
         overview.Rows.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// #215: the selected database's own read failed, and another database lists a tenant. The failure is said whatever the others list - the rows of the other database are not a
+    /// complete list of the scope - and the rows are still there.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_database_beside_a_listed_one_is_failed_and_the_other_rows_stay()
+    {
+        await using Harness harness = Harness.CreateFirstFailingSecondListing();
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.ListFailed.Should().BeTrue("the scope's own database could not be read, whatever another one lists");
+        overview.Rows.Select(static x => x.TenantId).Should().Equal("globex");
+        overview.ListUnavailable.Should().BeFalse();
+        overview.ListNothingYet.Should().BeFalse();
+    }
+
     /// <summary>#215: the read that lists the tenants failed (the store is never connected to here), which is not "discovery is off".</summary>
     [Fact]
     public async Task A_failed_discovery_is_its_own_state_and_not_discovery_being_off()
@@ -657,6 +674,25 @@ public class TenantOverviewServiceTests
                 discover,
                 activity,
                 budget);
+
+        /// <summary>A static two-database store whose first database lists no tenant (so its tenant columns are read, and it is never connected to) and whose second lists globex.</summary>
+        public static Harness CreateFirstFailingSecondListing() =>
+            Build(
+                options =>
+                {
+                    options.DatabaseSchemaName = "scope2";
+                    options.MultiTenantedDatabases(tenancy =>
+                    {
+                        tenancy.AddMultipleTenantDatabase(FirstConnection, "tenants-a");
+                        tenancy.AddMultipleTenantDatabase(SecondConnection, "tenants-b").ForTenants("globex");
+                    });
+                    Conjoined(options);
+                },
+                policies: false,
+                known: null,
+                discover: true,
+                activity: false,
+                budget: null);
 
         /// <summary>A static two-database store: acme alone in the first, globex and initech together in the second.</summary>
         public static Harness CreateStatic(

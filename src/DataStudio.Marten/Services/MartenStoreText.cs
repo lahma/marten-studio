@@ -125,7 +125,7 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string TenantListFailedNotice =>
-        "The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).";
+        "The tenants of this database could not be read: none of them is listed, and none can be chosen until the read succeeds. The application's log says why (event 9219).";
 
     /// <inheritdoc />
     public override string ConnectionSectionTitle => MartenConnectionSection.Title;

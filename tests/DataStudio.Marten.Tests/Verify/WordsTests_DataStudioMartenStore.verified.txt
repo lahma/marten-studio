@@ -344,7 +344,7 @@ mt_event_tag_
 mt_dcb_tag_version
 
 [TenantListFailedNotice]
-The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).
+The tenants of this database could not be read: none of them is listed, and none can be chosen until the read succeeds. The application's log says why (event 9219).
 
 [TenantListNothingYetNotice]
 No tenant has a row yet in the tables this store keeps per tenant: there is nothing to list.

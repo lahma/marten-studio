@@ -289,8 +289,10 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             EventsNotPerTenant = rows.Any(static x => x.Events.Title == FisherWords.EventsNotPerTenant),
             UnderPolicy = underPolicy,
             ListUnavailable = rowsSource == TenantListSource.Unavailable && candidates.Count == 0,
-            ListFailed = rowsSource == TenantListSource.Failed && candidates.Count == 0,
-            ListNothingYet = rowsSource == TenantListSource.Queried && rowsEmpty && candidates.Count == 0,
+            // The file's own read failed: said above any rows other files list (#215). It says nothing about tenants, so a policy hides nothing by it.
+            ListFailed = rowsSource == TenantListSource.Failed,
+            // "No tenant yet" is never said under a store policy (a visitor must not tell "no tenant rows" from "tenants I may not address") and never beside a cut list.
+            ListNothingYet = rowsSource == TenantListSource.Queried && rowsEmpty && candidates.Count == 0 && !truncated && !underPolicy,
             IdsWithoutDatabases = false,
             VolumesShown = anyVolumes,
             VolumesWithheldReason = scopeReason,

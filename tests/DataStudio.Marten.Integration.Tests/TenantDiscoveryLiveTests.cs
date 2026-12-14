@@ -230,6 +230,58 @@ public class TenantDiscoveryLiveTests(PostgresFixture fixture) : PostgresTestBas
     }
 
     /// <summary>
+    /// #215, decision 2: filter, <em>then</em> cap. The candidates are <c>mt_streams</c> (which does not exist: no event was ever appended) and seventeen conjoined document types, all of whose tables exist.
+    /// Filtering first leaves seventeen tables, reads the first sixteen and marks the list truncated: sixteen tenants. Capping first would take the first sixteen candidates, <c>mt_streams</c> and fifteen
+    /// document tables, and the list would hold fifteen tenants and no sign that a table was left out.
+    /// </summary>
+    [PostgresFact]
+    public async Task The_cap_is_taken_after_the_tables_that_do_not_exist_are_dropped_not_before()
+    {
+        await using DocumentStore store = DocumentStore.For(options =>
+        {
+            options.Connection(Fixture.ConnectionString);
+            options.DatabaseSchemaName = Schema;
+            options.Events.DatabaseSchemaName = Schema;
+            options.Events.TenancyStyle = TenancyStyle.Conjoined;
+
+            options.Schema.For<D01>().MultiTenanted();
+            options.Schema.For<D02>().MultiTenanted();
+            options.Schema.For<D03>().MultiTenanted();
+            options.Schema.For<D04>().MultiTenanted();
+            options.Schema.For<D05>().MultiTenanted();
+            options.Schema.For<D06>().MultiTenanted();
+            options.Schema.For<D07>().MultiTenanted();
+            options.Schema.For<D08>().MultiTenanted();
+            options.Schema.For<D09>().MultiTenanted();
+            options.Schema.For<D10>().MultiTenanted();
+            options.Schema.For<D11>().MultiTenanted();
+            options.Schema.For<D12>().MultiTenanted();
+            options.Schema.For<D13>().MultiTenanted();
+            options.Schema.For<D14>().MultiTenanted();
+            options.Schema.For<D15>().MultiTenanted();
+            options.Schema.For<D16>().MultiTenanted();
+            options.Schema.For<D17>().MultiTenanted();
+        });
+
+        for (int index = 0; index < 17; index++)
+        {
+            await using IDocumentSession session = store.LightweightSession("t" + (index + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+            session.Store(Activator.CreateInstance(ManyTypes[index])!);
+            await session.SaveChangesAsync(Token);
+        }
+
+        (await TableExistsAsync("mt_streams")).Should().BeFalse("the premise: the first candidate does not exist");
+
+        IMartenDatabase database = (await store.Storage.AllDatabases()).Single();
+
+        TenantList tenants = await CreateDiscovery().DiscoverAsync("default", store, database, [database], Token);
+
+        tenants.Source.Should().Be(TenantListSource.Queried);
+        tenants.Ids.Should().HaveCount(16, "seventeen tables exist and sixteen are read; cap-then-filter would have read fifteen");
+        tenants.IsTruncated.Should().BeTrue("a seventeenth table exists that was not read; cap-then-filter would not know it");
+    }
+
+    /// <summary>
     /// #215, outcome (d): the union itself fails - here a table of the store's own name exists without the <c>tenant_id</c> column a conjoined type needs (42703) - and the failure is its own
     /// state, one Warning with event 9219, and a list that accepts no tenant.
     /// </summary>

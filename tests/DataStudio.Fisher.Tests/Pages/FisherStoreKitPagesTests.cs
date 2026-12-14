@@ -112,7 +112,7 @@ public sealed class FisherStoreKitPagesTests
     [Theory]
     [InlineData("unavailable", "No table of this store holds rows per tenant yet: there is nothing to list.", "ms-tenants-unavailable")]
     [InlineData("nothing yet", "No tenant has a row yet in the tables of this store that keep rows per tenant: there is nothing to list.", "ms-tenants-nothing-yet")]
-    [InlineData("failed", "The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.", "ms-tenants-failed")]
+    [InlineData("failed", "The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.", "ms-tenants-failed")]
     public async Task An_empty_list_says_one_of_three_sentences_in_Fishers_words_and_says_it_where_it_is_seen(string state, string sentence, string cssClass)
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
@@ -134,6 +134,27 @@ public sealed class FisherStoreKitPagesTests
         notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice is a visible line, never in a fold");
         page.FindAll(".ms-tenants-unavailable, .ms-tenants-nothing-yet, .ms-tenants-failed").Should().ContainSingle("exactly one of the three");
     }
+
+    /// <summary>#215: the failure of the file on screen is said above the rows a listing does give, in Fisher's words, as a visible line.</summary>
+    [Fact]
+    public async Task A_failure_is_said_above_the_rows_and_does_not_replace_them()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        TenantOverview overview = new() { ListFailed = true, Rows = [Row("acme")] };
+        await using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options => FisherStoreFile.Configure(options, file.FilePath, tenanted: true),
+            register: services => services.AddScoped<ITenantOverviewService>(_ => new FixedTenantOverview(overview))).ReadyAsync();
+
+        IRenderedComponent<Tenants> page = Page<Tenants>(context, "studio/fisher/tenants");
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
+        IElement notice = page.Find(".ms-tenants-failed");
+        notice.TextContent.Trim().Should().Be("The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.");
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+    }
+
+    private static TenantRow Row(string tenant) =>
+        new("store.db", tenant, TenantPlacement.SharedTables, "Shared tables", new TenantCell("1"), new TenantCell("2"), new TenantCell("3"), new TenantCell("#4"), null, null);
 
     [Fact]
     public async Task The_configuration_page_reads_the_options_back_in_Fishers_words()

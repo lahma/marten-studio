@@ -344,7 +344,7 @@ fi_event_tag_
 fi_dcb_tag_version
 
 [TenantListFailedNotice]
-The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.
+The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.
 
 [TenantListNothingYetNotice]
 No tenant has a row yet in the tables of this store that keep rows per tenant: there is nothing to list.
