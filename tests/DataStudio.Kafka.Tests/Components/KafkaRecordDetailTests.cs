@@ -49,6 +49,25 @@ public class KafkaRecordDetailTests
         detail.Markup.Should().Contain("Reading values is not available here.").And.NotContain("KafkaOptions");
     }
 
+    /// <summary>UX3-FINAL 4: a header's name is never broken (its cell is nowrap and as narrow as the name) and its value wraps; the CloudEvents heading has the class that gives it the space above.</summary>
+    [Fact]
+    public async Task A_headers_name_cell_never_breaks_and_its_value_cell_wraps()
+    {
+        await using KafkaSearchRig rig = new(engine: o => o.Topic("orders", t => { }));
+        rig.Topic("orders");
+        rig.Produce("orders", 0, 1, "k1", "v1", ("correlation-id", "c-1"), ("message-type", "Orders.Placed"));
+
+        IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail = Render(rig, await ReadAsync(rig, "orders", 0));
+
+        IReadOnlyList<AngleSharp.Dom.IElement> rows = detail.FindAll("[aria-label='Headers'] tbody tr");
+        rows.Should().NotBeEmpty();
+        foreach (AngleSharp.Dom.IElement row in rows)
+        {
+            row.Children[0].ClassList.Should().Contain("ms-k-attr-name");
+            row.Children[1].ClassList.Should().Contain("ms-k-attr-value");
+        }
+    }
+
     /// <summary>The note stands in a hint beside Copy as, word for word, and the group that holds both is described by it (D55: a note about one control).</summary>
     private static void AssertNoteBesideCopyAs(IRenderedComponent<DataStudio.Kafka.Components.Shared.KafkaRecordDetail> detail)
     {

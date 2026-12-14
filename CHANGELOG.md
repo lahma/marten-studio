@@ -190,6 +190,20 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   compact, remembered fold with the isolation option on one line, so the results start within 450 px of the top at 1440x900; a Kafka
   setting name breaks only after a dot, never inside a word; and every page has one main content in each of its settled states, the
   empty state, the refusal or the error standing in for it, while a loading line is never one.
+- **Fix, every module:** no element of the studio draws in a browser default font. A button, a field and a select take the font of the
+  studio and `code`, `kbd`, `samp` and `pre` take its code font, by two rules with no specificity that set only the family, so any
+  class that sets its own font still wins; buttons such as the rail's actions, a segmented control, a copy button and an expander drew in
+  Arial, and a bare `code` in `monospace`.
+- **Fix, every module, dark theme:** the alias badge of a Query example is readable (its text was the browser's black on the dark surface)
+  and the event chips that are links in a table (Event types, Event flow) keep their own text colour, which reaches 4.5:1 on their fill in
+  both themes (the table's link colour had been drawn on it, 3.6:1 and 4.3:1 on two fills).
+- **Fix, Kafka module:** on the record page a header's or a CloudEvents attribute's name is never broken inside a word (the name column is
+  as wide as its longest name, the value wraps), the CloudEvents heading has the space above it that Headers has, and Related records
+  with an incomplete address (or an unreadable anchor) has a main content in its empty state.
+- **Fix, Postgres, Marten, SQLite and Fisher modules:** at 390 px, where Relationships draws no diagram, the page's one main content holds
+  the table the visitor sees and not an empty box. On the Fisher module's Dead letters the capability line that says managing is not
+  available is one plain line and the filters stand in one row, so the list starts within 300 px of the top of the quiet page at
+  1440x900 (it was at 378 px).
 
 # 3.0.0-preview.9
 

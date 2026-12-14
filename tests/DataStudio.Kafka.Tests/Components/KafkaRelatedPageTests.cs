@@ -204,6 +204,7 @@ public class KafkaRelatedPageTests
         IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "");
 
         page.Find(".ms-empty").TextContent.Should().Contain(KafkaText.RelatedLinkInvalid);
+        page.FindAll("[data-ms-main]").Should().ContainSingle("the empty state stands in for the main content (D55 rule 1)").Which.ClassList.Should().Contain("ms-empty");
         rig.BrokerCalls.Should().Be(0);
     }
 

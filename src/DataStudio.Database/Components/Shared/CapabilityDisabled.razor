@@ -8,6 +8,13 @@
    mode of every feature-flagged admin UI (D4); a capability the module does not offer has no property, and
    says only that it is not available here. The service refuses regardless of what is rendered. *@
 
+@if (Line && !Offered)
+{
+    @* A capability this module does not offer has no property to name, so its notice is the one sentence and nothing to open: a plain line (D55 rule 4, D4). A capability that is offered and off keeps the box, which names the option a host sets. *@
+    <LineDisclosure Kind="notice" Class="ms-capability-disabled ms-capability-line" Text="@Sentence" />
+}
+else
+{
 <div class="ms-alert ms-alert-info ms-capability-disabled" role="note">
     <div class="ms-alert-content">
         @if (!Offered)
@@ -36,6 +43,7 @@
         }
     </div>
 </div>
+}
 
 @code {
     /// <summary>
@@ -56,6 +64,12 @@
     /// </summary>
     [Parameter]
     public string? Action { get; set; }
+
+    /// <summary>Whether a capability this module does not offer is drawn as one plain line (a page that stands it above its main content) and not as a box. A capability that is offered keeps the box, which names its option.</summary>
+    [Parameter]
+    public bool Line { get; set; }
+
+    private string Sentence => (string.IsNullOrWhiteSpace(Action) ? Capability : Action) + (Offered ? " is not enabled." : " is not available here.");
 
     /// <summary>Whether this module offers the capability at all (<see cref="StudioCapabilityGuard.Offered" />): one it does not offer has no property to name.</summary>
     private bool Offered => Capabilities.Offered.Any(x => string.Equals(x.ToString(), Capability, StringComparison.Ordinal));

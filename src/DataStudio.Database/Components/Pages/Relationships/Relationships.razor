@@ -182,7 +182,8 @@
     }
     else
     {
-        <div data-ms-main>
+        @* The marker holds what the visitor sees at every width: the diagram from 900 px, and below it (where the stylesheet hides the diagram) the table that says the same, so the one marker is never an empty box. *@
+        <div class="ms-rel-main" data-ms-main>
             @if (projection.OverCap)
             {
                 <div class="ms-graph-toomany" role="status">
@@ -196,7 +197,6 @@
             {
                 <RelationshipGraph Model="@projection.Drawn" HrefFor="@CollectionHref" TableHrefFor="@TableHref" />
             }
-        </div>
 
         @* What has no key at all, as chips right under the picture: drawn, a dozen unconnected boxes filled
            the diagram's first column. Only where tables take part in keys, and never in the Documents view,
@@ -237,6 +237,7 @@
                 <p class="ms-schema-note">No foreign key is drawn in this view.</p>
             }
             <RelationshipTable Model="@projection.Drawn" HrefFor="@CollectionHref" TableHrefFor="@TableHref" />
+        </div>
         </div>
 
         @Notes()

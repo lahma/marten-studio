@@ -20,7 +20,7 @@
    the view bar, the filters and the table, which is the main content. The line that said Discard and Skip need the capability's option stands once, in the expanded row where those controls
    are, and Rewind is as it was. *@
 
-<div class="ms-page">
+<div class="ms-page ms-dl-page">
     <PageHeader Title="Dead letters" AboutKey="store/dead-letters">
         <About>
             <p>
@@ -112,7 +112,7 @@
        the expanded row, where the controls are. *@
     @if (!Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters) || Capabilities.ReadOnly)
     {
-        <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" />
+        <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" Line="true" />
     }
 
     @* The main content is one element in every state: the loading line, the error, an empty state or the table with its pager. *@

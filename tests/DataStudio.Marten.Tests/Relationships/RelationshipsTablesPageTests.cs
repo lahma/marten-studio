@@ -332,7 +332,9 @@ public class RelationshipsTablesPageTests
             "a table with no key is listed too - in the schema chosen, when one is");
 
         IElement diagramOrPanel = page.Find(".ms-graph, .ms-graph-toomany");
-        diagramOrPanel.ParentElement!.NextElementSibling!.ClassList.Should().Contain("ms-graph-isolated", "the chips are right under the picture, above the table");
+        diagramOrPanel.NextElementSibling!.ClassList.Should().Contain("ms-graph-isolated", "the chips are right under the picture, above the table, inside the one main content");
+        diagramOrPanel.ParentElement!.HasAttribute("data-ms-main").Should().BeTrue("the marker holds the picture, the chips and the table, so below 900 px, where the picture is not drawn, it holds the table");
+        diagramOrPanel.ParentElement.QuerySelector(".ms-graph-table-panel").Should().NotBeNull();
     }
 
     [Fact]

@@ -104,4 +104,28 @@ public class CapabilityNotOfferedTests
             .Contain("Running SQL is not enabled")
             .And.Contain("PostgresOptions.Capabilities.RunSql");
     }
+
+    /// <summary>UX3-FINAL 7: a capability the module does not offer, where the page asks for a line, is one plain line with the same sentence and no box; one that is offered keeps the box and its property.</summary>
+    [Fact]
+    public void A_line_is_the_same_sentence_without_a_box_for_a_capability_the_module_does_not_offer_and_an_offered_one_keeps_its_box()
+    {
+        using PostgresComponentContext context = new();
+
+        IRenderedComponent<CapabilityDisabled> line = context.Render<CapabilityDisabled>(parameters => parameters
+            .Add(x => x.Capability, nameof(StudioCapability.ManageDeadLetters))
+            .Add(x => x.Action, "Managing dead letters")
+            .Add(x => x.Line, true));
+
+        line.FindAll(".ms-alert").Should().BeEmpty("the line is not a box");
+        AngleSharp.Dom.IElement note = line.Find(".ms-capability-disabled");
+        note.TagName.Should().Be("P");
+        note.TextContent.Should().Be("Managing dead letters is not available here.");
+
+        IRenderedComponent<CapabilityDisabled> offered = context.Render<CapabilityDisabled>(parameters => parameters
+            .Add(x => x.Capability, nameof(StudioCapability.RunSql))
+            .Add(x => x.Action, "Running SQL")
+            .Add(x => x.Line, true));
+
+        offered.Find(".ms-alert .ms-capability-disabled, .ms-alert.ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.RunSql", "a capability that is offered names the option a host sets, in its box");
+    }
 }

@@ -117,7 +117,7 @@ public partial class StylesheetTests
     {
         foreach (Match match in RuleExpression().Matches(source))
         {
-            foreach (string candidate in match.Groups["selectors"].Value.Split(','))
+            foreach (string candidate in SplitSelectors(match.Groups["selectors"].Value))
             {
                 yield return candidate.Trim();
             }
