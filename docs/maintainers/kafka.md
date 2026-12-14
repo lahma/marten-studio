@@ -36,7 +36,8 @@ item label on the composed rail is unique, ignoring case, because the rail keys 
 its label. A module's links carry no database scope, and its entries' `IsShown` read its own options. The rail's credit names each module.
 
 *Scope.* The layout knows a module's page by the matched page's assembly, never by the address. On it, the header draws
-the module's scope selector (the Kafka module's `ClusterSelector`) and no Find box, and the layout neither gates the body on a
+the module's scope selector (the Kafka module's `ClusterSelector`) and the shell's own Find box, which finds pages (#204) and never the
+database's, and the layout neither gates the body on a
 database module's scope nor reads or writes `?store=&db=&tenant=`. A database module's scope stays in memory, untouched, and the
 rail's database links carry it back. The module's own scope is `KafkaState`'s cluster, read from `?cluster=` and written back
 only once interactive and after it was read. A broker-per-tenant cluster is one entry per tenant, carrying its tenant id;

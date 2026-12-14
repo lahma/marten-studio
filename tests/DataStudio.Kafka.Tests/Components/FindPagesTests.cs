@@ -54,13 +54,18 @@ public class FindPagesTests
     {
         using KafkaHarness harness = new();
         await harness.Context.ReadyAsync();
+        harness.Context.Navigate("studio/activity");
         IRenderedComponent<HeaderFind> box = harness.Context.Render<HeaderFind>();
 
         await box.InvokeAsync(() => box.Instance.FindAsync("search"));
-        box.FindAll(".ms-find-hit-title").Select(static x => x.TextContent).Should().NotContain("Search", "the capability is off, so the rail has no Search");
+        harness.Context.CurrentUri.Should().NotContain("kafka/search", "the capability is off, so the rail has no Search and Find cannot open it");
+        box.FindAll(".ms-find-hit-title").Select(static x => x.TextContent).Should().NotContain("Search");
+        harness.Context.Navigate("studio/activity");
 
+        // Topics is the one page the words match, so it opens by itself.
         await box.InvokeAsync(() => box.Instance.FindAsync("topic"));
-        box.FindAll(".ms-find-hit-title").Select(static x => x.TextContent).Should().Contain("Topics");
+        harness.Context.CurrentUri.Should().EndWith(
+            harness.Context.Services.GetRequiredService<StudioRailEntries>().Entries().First(static x => x.Label == "Topics").Href);
     }
 
     [Theory]

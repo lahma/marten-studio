@@ -85,40 +85,40 @@ public class FindPagesTests
 
     // The Page group
 
+    /// <summary>A name or a word of the tooltip that only one entry has: that page opens, with the rail's own link ("locks" is in Sessions' tooltip alone).</summary>
     [Theory]
     [InlineData("sess", "Sessions")]
-    [InlineData("heal", "Health")]
     [InlineData("SESS", "Sessions")]
-    public async Task A_part_of_a_pages_name_offers_the_page_with_its_section_and_the_rails_link(string typed, string expected)
+    [InlineData("heal", "Health")]
+    [InlineData("locks", "Sessions")]
+    public async Task A_part_of_a_pages_name_or_tooltip_that_one_page_has_opens_that_page_with_the_rails_link(string typed, string expected)
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
-        string before = context.CurrentUri;
+        StudioRailEntry entry = context.Services.GetRequiredService<StudioRailEntries>().Entries().First(x => x.Label == expected);
         IRenderedComponent<HeaderFind> box = context.Render<HeaderFind>();
 
         await TypeAsync(box, typed);
 
-        IElement hit = box.FindAll("a.ms-find-hit").First(x => x.QuerySelector(".ms-find-hit-title")!.TextContent == expected);
-        StudioRailEntry entry = context.Services.GetRequiredService<StudioRailEntries>().Entries().First(x => x.Label == expected);
-        hit.GetAttribute("href").Should().Be(entry.Href);
-        hit.QuerySelector(".ms-find-hit-detail")!.TextContent.Should().Be(entry.SectionTitle);
-        box.Find(".ms-find-group-title").TextContent.Should().Be("Page");
-        box.Find(".ms-find-status").TextContent.Should().Be(box.FindAll("a.ms-find-hit").Count == 1 ? "1 result" : box.FindAll("a.ms-find-hit").Count + " results");
-        if (box.FindAll("a.ms-find-hit").Count > 1)
-        {
-            context.CurrentUri.Should().Be(before, "several pages are for the visitor to choose between");
-        }
+        context.CurrentUri.Should().EndWith(entry.Href);
     }
 
+    /// <summary>Several pages are listed with their section and the rail's links, and none opens by itself.</summary>
     [Fact]
-    public async Task A_word_of_the_tooltip_offers_the_page_too()
+    public async Task Several_matching_pages_are_listed_with_their_section_and_the_rails_link_and_none_opens()
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        string before = context.CurrentUri;
+        StudioRailEntry sessions = context.Services.GetRequiredService<StudioRailEntries>().Entries().First(static x => x.Label == "Sessions");
         IRenderedComponent<HeaderFind> box = context.Render<HeaderFind>();
 
-        await TypeAsync(box, "locks");
+        await TypeAsync(box, "s");
 
-        // "Sessions, locks and prepared transactions" is the entry's title; its label does not say "locks".
-        PageLabels(box).Should().Contain("Sessions");
+        IElement hit = box.FindAll("a.ms-find-hit").First(static x => x.QuerySelector(".ms-find-hit-title")!.TextContent == "Sessions");
+        hit.GetAttribute("href").Should().Be(sessions.Href);
+        hit.QuerySelector(".ms-find-hit-detail")!.TextContent.Should().Be(sessions.SectionTitle);
+        box.Find(".ms-find-group-title").TextContent.Should().Be("Page");
+        box.Find(".ms-find-status").TextContent.Should().Be(box.FindAll("a.ms-find-hit").Count + " results");
+        context.CurrentUri.Should().Be(before, "several pages are for the visitor to choose between");
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class FindPagesTests
 
         await TypeAsync(box, "relationships");
 
-        context.CurrentUri.Should().EndWith(only.Href.Split('?')[0] + "?" + only.Href.Split('?')[1], "the one page is opened with the rail's link");
+        context.CurrentUri.Should().EndWith(only.Href, "the one page is opened with the rail's link");
         context.JSInterop.VerifyInvoke("martenStudio.find.dismiss", 1);
     }
 
@@ -186,9 +186,9 @@ public class FindPagesTests
         context.Navigate("studio/postgres/health");
         IRenderedComponent<HeaderFind> box = context.Render<HeaderFind>();
 
-        await TypeAsync(box, "heal");
+        await TypeAsync(box, "h");
 
-        PageLabels(box).Should().Contain("Health");
+        PageLabels(box).Should().Contain("Health", "the page on screen is a page like any other");
     }
 
     [Fact]
@@ -240,10 +240,10 @@ public class FindPagesTests
         box.FindAll("a.ms-find-hit").Select(static x => x.GetAttribute("href")!.Split('?')[0]).Should().NotContain("postgres/query");
         box.FindAll(".ms-find-hit-title").Select(static x => x.TextContent).Should().NotContain("Query");
 
-        // And once the capability is on, the same words offer it: the rail and Find agree.
+        // And once the capability is on, the same words offer it - it is the one page that matches, so it opens: the rail and Find agree.
         context.Options.Capabilities.RunSql = true;
         await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("query"));
-        box.FindAll(".ms-find-hit-title").Select(static x => x.TextContent).Should().Contain("Query");
+        context.CurrentUri.Should().Contain("postgres/query");
     }
 
     // The database's box composes the same frame
@@ -309,7 +309,7 @@ public class FindPagesTests
 
         // The frame answers an Enter with the pages; the database kinds wait for a scope.
         IRenderedComponent<HeaderFind> frame = box.FindComponent<HeaderFind>();
-        await box.InvokeAsync(() => frame.Instance.FindAsync("heal"));
+        await box.InvokeAsync(() => frame.Instance.FindAsync("s"));
 
         documents.Calls.Should().BeEmpty();
         box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page");
@@ -320,12 +320,117 @@ public class FindPagesTests
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
         IRenderedComponent<HeaderFind> box = context.Render<HeaderFind>();
-        await TypeAsync(box, "heal");
+        await TypeAsync(box, "s");
         box.FindAll("[data-ms-find-panel]").Should().ContainSingle();
 
         await box.InvokeAsync(() => box.Instance.CloseAsync());
 
         box.FindAll("[data-ms-find-panel]").Should().BeEmpty();
         box.Find(".ms-find-status").TextContent.Should().BeEmpty();
+    }
+
+    // A search that answers after the visitor has closed the box
+
+    /// <summary>
+    /// The database search of an Enter is still running when the visitor presses Escape, and it answers later (a contributor that ignores its token):
+    /// the answer finds the pages dropped. No exception, and no page is opened for a visitor who closed the box.
+    /// </summary>
+    [Fact]
+    public async Task A_search_that_answers_after_Escape_neither_throws_nor_opens_the_page()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeFindContributor documents = new(10, "Documents")
+        {
+            Behavior = async (_, _, _) =>
+            {
+                started.TrySetResult();
+                await gate.Task.Bounded();
+                return new FindContribution([], "documents", []);
+            },
+        };
+        using PostgresComponentContext context = Context(documents);
+        await context.ReadyAsync();
+        string before = context.CurrentUri;
+        IRenderedComponent<FindBox> box = context.Render<FindBox>();
+        HeaderFind frame = box.FindComponent<HeaderFind>().Instance;
+
+        Task find = box.InvokeAsync(() => frame.FindAsync("relationships"));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        await box.InvokeAsync(() => frame.CloseAsync());
+        gate.SetResult();
+
+        await find.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        context.CurrentUri.Should().Be(before, "the page that matched is not opened after Escape");
+        box.FindAll("a.ms-find-hit").Should().BeEmpty("Escape dropped the pages");
+    }
+
+    [Fact]
+    public async Task The_Page_group_stays_while_the_database_is_searching()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakeFindContributor documents = new(10, "Documents")
+        {
+            Behavior = async (_, _, _) =>
+            {
+                started.TrySetResult();
+                await gate.Task.Bounded();
+                return new FindContribution([FakeFindContributor.Hit(Active, "Document", "1")], "documents", []);
+            },
+        };
+        using PostgresComponentContext context = Context(documents);
+        await context.ReadyAsync();
+        IRenderedComponent<FindBox> box = context.Render<FindBox>();
+        HeaderFind frame = box.FindComponent<HeaderFind>().Instance;
+
+        Task find = box.InvokeAsync(() => frame.FindAsync("health"));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+
+        box.FindAll(".ms-find-busy").Should().ContainSingle("the database is searching");
+        box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page");
+        box.FindAll("a.ms-find-hit").Select(static x => x.QuerySelector(".ms-find-hit-title")!.TextContent).Should().Equal("Health");
+
+        gate.SetResult();
+        await find.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page", "Document");
+    }
+
+    // A navigation closes the box
+
+    [Theory]
+    [InlineData("studio/postgres/sessions")]
+    [InlineData("studio/postgres/health?x=1")]
+    public async Task A_navigation_closes_the_results_and_a_change_of_the_query_alone_does_too(string to)
+    {
+        FakeFindContributor documents = new FakeFindContributor(10, "Documents").Returns("documents", null, FakeFindContributor.Hit(Active, "Document", "health"));
+        using PostgresComponentContext context = Context(documents);
+        await context.ReadyAsync();
+        context.Navigate("studio/postgres/health");
+        IRenderedComponent<FindBox> box = context.Render<FindBox>();
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("health"));
+        box.FindAll(".ms-find-group-title").Should().HaveCount(2, "the page and the document are listed");
+
+        context.Navigate(to);
+
+        box.WaitForAssertion(() => box.FindAll("[data-ms-find-panel]").Should().BeEmpty());
+        box.Find(".ms-find-status").TextContent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_standalone_box_closes_on_a_navigation_too_and_stops_listening_when_it_is_disposed()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        IRenderedComponent<HeaderFind> box = context.Render<HeaderFind>();
+        await TypeAsync(box, "s");
+        box.FindAll("[data-ms-find-panel]").Should().ContainSingle();
+
+        context.Navigate("studio/postgres/sessions");
+
+        box.WaitForAssertion(() => box.FindAll("[data-ms-find-panel]").Should().BeEmpty());
+
+        await box.Instance.DisposeAsync();
+        Action navigate = () => context.Navigate("studio/postgres/health");
+        navigate.Should().NotThrow("a disposed box has unsubscribed");
     }
 }

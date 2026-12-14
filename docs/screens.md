@@ -24,7 +24,7 @@ process. The durable record is your own `ILogger`, under the studio's reserved e
 **The header** - a badge names the environment the host runs in, so nobody mistakes production for a development box. **Find**
 (the header box, `/` or Ctrl+K) is on every page and runs when you press Enter. It goes to a **page** of the studio: type part of
 a name ("sess") and it lists the rail's entries that match, the ones whose label or tooltip has a word starting with what you typed first, and
-opens the page when it is the only match. It offers exactly the entries the rail draws for you, so a page the rail hides (Query while the
+opens the page when it is the only match. It offers exactly the entries the rail draws for you, so a page the rail hides (the Postgres module's Query while the
 SQL console is off) is never offered, and offering a page grants nothing: the page decides as always. On a database module's pages
 it also takes a document id, a stream id or natural key, `#sequence`, a table name or a statement's queryid, listed below the pages: one
 match opens it, several are listed, and a page beside a record opens nothing by itself. Each probe is the read its page makes, under

@@ -42,7 +42,7 @@ src/DataStudio.Database/                 The database kit, a Razor Class Library
                                          (DatabaseFenceTests); its namespace is DataStudio.Database. Its pages are served at the segment the module says
                                          (the descriptor's PagesSegment), so every address is as it was; every type is internal
 src/DataStudio.Database/Components/      The scope query and the kit's component imports (the shell's components are in src/DataStudio/Components/)
-src/DataStudio.Database/Components/Layout/  The scope selector, the scope host and gate and the header's Find box
+src/DataStudio.Database/Components/Layout/  The scope selector, the scope host and gate and the header's Find box (on the shell's frame)
 src/DataStudio.Database/Components/Pages/   The kit's front page and the Query page, which renders the module's own body
 src/DataStudio.Database/Components/Pages/Database/  The database browser: the object lists, the object and row detail, and the rows' grid, filter and columns
 src/DataStudio.Database/Components/Pages/Query/     The SQL console: its panel, editor, examples, result grid, stats strip, plan tree, saved queries and the Query page every database module but Marten renders
@@ -92,7 +92,8 @@ src/DataStudio/Components/               The shared document every root renders,
                                          StudioDisplayComponent, the base of every component that spells a time (ui.md, Time zone)
 src/DataStudio/Components/Json/          The JSON toolkit: viewer, raw view, editor, copy menu, diffs
 src/DataStudio/Components/Layout/        The layout, the rail, the capability chip, the preferences popover, the copy-link button, the
-                                         back-to-application link and the environment badge
+                                         back-to-application link, the environment badge and the header's Find frame (`HeaderFind`, which
+                                         the database kit's Find box composes)
 src/DataStudio/Components/Pages/         Activity: the Activity ring as a page
 src/DataStudio/Components/Shared/        The building blocks every module draws with: TableScroll (D25), CopyButton, the dialogs, menus, the
                                          empty and error states, pagers, ToastHost, ShortcutSheet, and the page parts of D55 (PageHeader,

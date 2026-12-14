@@ -188,6 +188,26 @@ public class FindBoxStoresTests
         box.Find(".ms-find-other").GetAttribute("aria-label").Should().Be("Search in another store");
     }
 
+    /// <summary>#204: the pages that matched stay listed when the search in another store fails; the failure is one more line, not a replacement.</summary>
+    [Fact]
+    public async Task The_Page_group_stays_beside_a_failed_search_in_another_store()
+    {
+        Recording contributor = new();
+        await using StudioComponentContext context = await ReadyAsync(contributor, TwoStores);
+        context.Catalog.ListingThrows.Add("invoicing");
+        IRenderedComponent<FindBox> box = context.Render<FindBox>();
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("s"));
+        box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page");
+        string[] pages = [.. box.FindAll("a.ms-find-hit .ms-find-hit-title").Select(static x => x.TextContent)];
+        pages.Should().NotBeEmpty("the data of this test: a page matches");
+
+        await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
+
+        box.FindAll(".ms-find-error").Should().ContainSingle();
+        box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Page");
+        box.FindAll("a.ms-find-hit .ms-find-hit-title").Select(static x => x.TextContent).Should().Equal(pages);
+    }
+
     /// <summary>1.2-FINAL-FIX: Data Studio keeps its hint, with documents, streams and natural keys in it.</summary>
     [Fact]
     public async Task Marten_Studios_hint_names_documents_streams_and_natural_keys()

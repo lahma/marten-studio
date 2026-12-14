@@ -52,7 +52,7 @@
                 @ErrorContent
             }
 
-            @if ((pages is { Hits.Count: > 0 } && !Busy && Error is null) || HasMore)
+            @if (pages is { Hits.Count: > 0 } || HasMore)
             {
                 <div class="ms-find-panel" data-ms-find-panel>
                     @if (pages is { Hits.Count: > 0 })
@@ -62,7 +62,7 @@
                             <ul class="ms-find-hits">
                                 @foreach (StudioRailEntry hit in pages.Hits)
                                 {
-                                    <li @key="hit.Href">
+                                    <li @key="hit.Label">
                                         <a class="ms-find-hit" href="@hit.Href">
                                             <span class="ms-find-hit-title">@hit.Label</span>
                                             <span class="ms-find-hit-detail">@hit.SectionTitle</span>
@@ -139,6 +139,7 @@
     private PageResult? pages;
     private bool enhanced;
     private bool disposed;
+    private bool subscribed;
 
     private string StatusText
     {
@@ -157,6 +158,14 @@
 
             return MoreStatus ?? "Nothing found";
         }
+    }
+
+    protected override void OnInitialized()
+    {
+        // What was found was found for the page on screen: a navigation - another page, or the same page with another query - closes the box's
+        // results (the way NavMenu and CopyLinkButton follow the location: a synchronous handler that only asks for work on the renderer).
+        Navigation.LocationChanged += OnLocationChanged;
+        subscribed = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -189,19 +198,22 @@
         }
 
         value ??= string.Empty;
-        pages = Match(value);
+        PageResult found = Match(value);
+        pages = found;
         await InvokeAsync(StateHasChanged);
 
         int? more = 0;
         if (SearchMore is not null)
         {
-            more = await SearchMore(value, pages.Hits.Count);
+            more = await SearchMore(value, found.Hits.Count);
         }
 
         // Exactly one hit in all, and it is a page: open it. Beside any other hit nothing opens by itself, and a search that failed has an error to show.
-        if (!disposed && more == 0 && pages.Hits.Count == 1)
+        // Only while these pages are still the ones on screen: Escape, a scope change or a navigation while the database was searching dropped them
+        // (pages is null or another Enter's), and the visitor who closed the box does not have a page opened for them when the search answers.
+        if (!disposed && more == 0 && ReferenceEquals(pages, found) && found.Hits.Count == 1)
         {
-            Navigation.NavigateTo(pages.Hits[0].Href);
+            Navigation.NavigateTo(found.Hits[0].Href);
             await DismissAsync();
         }
     }
@@ -214,6 +226,24 @@
         if (Closed is not null)
         {
             await Closed();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (disposed || (pages is null && !HasMore && !Busy && Error is null))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(CloseAfterNavigationAsync);
+    }
+
+    private async Task CloseAfterNavigationAsync()
+    {
+        if (!disposed)
+        {
+            await CloseAsync();
         }
     }
 
@@ -286,6 +316,12 @@
     public async ValueTask DisposeAsync()
     {
         disposed = true;
+
+        if (subscribed)
+        {
+            Navigation.LocationChanged -= OnLocationChanged;
+            subscribed = false;
+        }
 
         if (enhanced)
         {
