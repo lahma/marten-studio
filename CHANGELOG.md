@@ -1,6 +1,9 @@
-# 3.0.0-preview.10
+# 3.0.0
 
-The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and WolverineFx.Kafka 7.0.0.
+3.0.0 is the stable release of the line for Marten 10, Fisher 2 and WolverineFx.Kafka 7, as fourteen packages at one version: Marten 10.0.0,
+Fisher 2.0.0 and WolverineFx.Kafka 7.0.0 are released, and this is the first 3.0 that needs no `--prerelease`. 2.0.x stays the line for Marten 9
+and Wolverine 6; [docs/upgrading.md](docs/upgrading.md) is the move from 2.x, and the sections of the previews below say what 3.0 is
+and how it changed on the way. Since 3.0.0-preview.9:
 
 - Needs the stable releases: Marten 10.0.0 (`Marten [10.0.0, 11.0.0)`, which brings JasperFx 3.24.0 and Weasel 10.0.1), for the Fisher
   module Fisher 2.0.0 (`[2.0.0, 3.0.0)`) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0 (`[7.0.0, 8.0.0)`, which brings
@@ -760,6 +763,32 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
 - The Configuration page no longer shows sticky connection lifetimes, which Marten 10 removed, and an event table lists Marten 10's
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.
+
+# 2.0.8
+
+2.0.8 fixes T04's remedy for an index built on one partition (the follow-up of issue #178), the database browser's "Show the rows" link of
+a composite foreign key, Clear on Connection › Compare, a finding's prose at 390 px and the restore of an application with Razor components
+on an older .NET 10 SDK. No public type or member moves; the seven packages are at 2.0.8.
+
+- **Fix, Postgres and Marten modules and the engine:** T04 reads the constraint and the foreign keys of an index built on one partition of
+  a partitioned table. A unique or primary-key constraint added to that partition alone is named, and the finding says
+  `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
+  key referencing the partition directly depends on is never reported: of two unique duplicates on the partition, T04 could name that one,
+  which Postgres refuses to drop (#178, since 2.0.7).
+- **Fix, Postgres and Marten modules, database browser:** a foreign-key cell of a composite key offers no "Show the rows" link when another
+  part of the key on the page is NULL or was cut on the server. The link filtered on the remaining parts and showed more rows than the key
+  names; a composite key with a NULL part references no row (MATCH SIMPLE). A part whose column is not on the page still filters on the
+  parts that are (every release since 0.3.0).
+- **Fix, Postgres and Marten modules:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still
+  on its way to the server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached
+  the server, the cleared text was compared all the same, and its answer appeared under the emptied box.
+- **Fix, Postgres and Marten modules:** a finding's prose on the Health, Server and Connection pages (why it matters, the measured values,
+  the caveat and the remedy's explanation) wraps anywhere, so a long setting or object name no longer makes the page scroll sideways at
+  390 px.
+- **Fix, every module:** an application with Razor components of its own restores on any .NET 10 SDK. The shell asked for
+  `Microsoft.AspNetCore.App.Internal.Assets` 10.0.12, a pack the SDK references itself, at its own patch, for a project with `.razor`
+  files: on an SDK older than 10.0.12 the restore failed with NU1605, a package downgrade. The floor is now 10.0.0. An application with no
+  component of its own serves that release's `blazor.web.js` unless it references the pack at a newer version (every release since 0.1.0).
 
 # 2.0.7
 
