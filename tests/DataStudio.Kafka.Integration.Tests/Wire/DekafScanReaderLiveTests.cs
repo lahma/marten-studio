@@ -19,7 +19,7 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 
 /// <summary>
 /// The Dekaf scan reader on a real broker, Kafka 4.4 only (310-D decisions 7 and 8; SPIKE-310 W1, W2 and B1): a deleted offset kills Dekaf's consumer and the reader rebuilds it at its own
-/// tracked offsets, a partition end that races ahead of a slow consumer is held until the partition is read up to it, and a <c>LogAppendTime</c> record has the broker's timestamp (Dekaf 1.30.0). The wire
+/// tracked offsets, a partition end follows every record of its partition for a slow consumer, a reposition delivers nothing from before the new offset, and a <c>LogAppendTime</c> record has the broker's timestamp (Dekaf 1.30.0). The wire
 /// contract on the same driver is <c>WireContractLiveTestsDekaf4</c>.
 /// </summary>
 [Collection(KafkaCollections.V4)]
@@ -250,10 +250,11 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
     }
 
     [Fact]
-    public async Task A_partition_end_is_not_passed_on_while_records_of_that_partition_are_still_to_come_for_a_slow_consumer()
+    public async Task A_partition_end_comes_after_every_record_of_that_partition_for_a_slow_consumer()
     {
-        // W2: with a queue that can hold a partition's tail and a consumer slower than the fetch, Dekaf raised the end while up to 80 % of the records were undelivered (measured: EOF at 5000 after
-        // 1008 delivered). The pacing is the subject of this test, so it sleeps between small reads; the assertion is a condition: at the end of each partition, every record of it was returned.
+        // W2: with a queue that can hold a partition's tail and a consumer slower than the fetch, the end is raised while records of the partition are still prefetched; Dekaf delivers it only after the
+        // consumer reached it (thomhurst/Dekaf#4279, from 1.32.0), and the reader passes it on as it comes. The pacing is the subject of this test, so it sleeps between small reads; the assertion
+        // is a condition: at the end of each partition, every record of it was returned.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
         string topic = cluster.NewTopic("w2");
         await cluster.CreateTopicAsync(topic, 2);
@@ -284,7 +285,7 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
                     delivered[record.Value.Partition]++;
 
                     // A consumer that is slower than the fetch: a pause every few records. 16 ms, not 1: Windows rounds a 1 ms sleep up to its timer tick (about
-                    // 15.6 ms) and Linux does not, and on Linux a consumer that pauses 1 ms keeps up with the fetch, so Dekaf never raised an end early there.
+                    // 15.6 ms) and Linux does not, and on Linux a consumer that pauses 1 ms keeps up with the fetch.
                     if (++reads % 25 == 0)
                     {
                         Thread.Sleep(16);
@@ -297,15 +298,46 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
             }
         }
 
-        // Dekaf 1.32.0 delivers a partition's end after its prefetched records (thomhurst/Dekaf#4279, #4281), so from there the hold is never needed and EarlyEnds is 0: the assertions below still say the end came after every record.
-        if (!LoadedDekaf.IsAtLeast(1, 32, 0))
-        {
-            reader.EarlyEnds.Should().BeGreaterThan(0, "Dekaf raised an end ahead of the records at least once, so the hold was exercised and not merely never needed");
-        }
-
         deliveredAtEnd.Should().HaveCount(2, "both partitions ended");
         deliveredAtEnd[0].Should().Be(Count, "the end of partition 0 came after all its records");
         deliveredAtEnd[1].Should().Be(Count, "the end of partition 1 came after all its records");
+    }
+
+    [Fact]
+    public async Task A_reposition_delivers_nothing_from_before_the_new_offset_and_everything_from_it_once_in_order()
+    {
+        // Reposition is one IncrementalAssign on a partition that is already assigned: what Dekaf had fetched for the old position (prefetched, or in flight) must not reach the scan after it, backwards or forwards,
+        // and the end must be the new range's own.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("reposition");
+        await cluster.CreateTopicAsync(topic, 1);
+        const int Count = 3000;
+        string value = new('x', 512);
+
+        for (int block = 0; block < Count; block += 500)
+        {
+            await cluster.ProduceAsync(topic, 0, [.. Enumerable.Range(block, 500).Select(i => LiveRecords.At(i % 1000, "k", value))]);
+        }
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 0)]);
+
+        // Far enough that the prefetch holds more of the partition behind the consumer.
+        List<WireReadOutcome> first = ReadUntil(reader, static x => Records(x).Any(static r => r.Offset >= 2000));
+        Records(first).Should().Contain(static x => x.Offset >= 2000, "the partition was read well into its log before the first reposition");
+
+        reader.Reposition(new WirePartitionOffset(topic, 0, 1000));
+        List<WireReadOutcome> backwards = ReadUntil(reader, static x => Records(x).Any(static r => r.Offset >= 1100));
+
+        Records(backwards).First().Offset.Should().Be(1000, "the first record after a reposition is the one it names, never one fetched for the old position");
+        Records(backwards).Select(static x => x.Offset).Should().Equal(Enumerable.Range(1000, Records(backwards).Count()).Select(static x => (long) x), "no record from before the new offset, none skipped and none twice");
+        backwards.OfType<WireReadOutcome.PartitionEnd>().Should().BeEmpty("the end of the old range was not carried over");
+
+        reader.Reposition(new WirePartitionOffset(topic, 0, 2900));
+        List<WireReadOutcome> forwards = ReadUntil(reader, static x => x.OfType<WireReadOutcome.PartitionEnd>().Any());
+
+        Records(forwards).Select(static x => x.Offset).Should().Equal(Enumerable.Range(2900, 100).Select(static x => (long) x), "the records from the new offset to the end, once, in order");
+        forwards.OfType<WireReadOutcome.PartitionEnd>().Should().ContainSingle().Which.Offset.Should().Be(Count);
     }
 
     [Fact]
