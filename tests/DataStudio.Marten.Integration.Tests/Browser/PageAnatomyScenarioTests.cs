@@ -3027,6 +3027,24 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
     // ---- UX3-CHROME (D55): the rail's sections fold and are remembered -------------------------------------------------------------
 
+    /// <summary>The address of the shell's script that loads at the end of the body, as Playwright matches it.</summary>
+    private const string StudioScriptUrl = "**/_content/DataStudio/js/studio.js";
+
+    /// <summary>
+    /// Holds studio.js back for 1.5 s. The wait is a timer that completes a task, in the route's handler, which is the only place a delay of the page's own load can be put;
+    /// nothing in the test's flow waits on a clock, and the test waits on its conditions as it always does.
+    /// </summary>
+    private static async Task DelayStudioScriptAsync(IPage page) =>
+        await page.RouteAsync(
+            StudioScriptUrl,
+            async route =>
+            {
+                TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                using Timer timer = new(static state => ((TaskCompletionSource) state!).TrySetResult(), released, 1_500, Timeout.Infinite);
+                await released.Task;
+                await route.ContinueAsync();
+            });
+
     /// <summary>What the browser remembers of the folds (<c>ms_open</c>), read back from the page's text of it.</summary>
     private static JsonElement Stored(JsonElement state) => JsonDocument.Parse(state.GetProperty("stored").GetString()!).RootElement;
 
@@ -3105,10 +3123,14 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                     requestAnimationFrame(sample);
                 })();
                 """);
+            // studio.js, which loads at the end of the body, is held back for 1.5 s, so the prerendered document is parsed and painted long before it could restore
+            // anything: a restore that waits for it draws the fold open for as many frames as the delay holds. What is asked of the page is that it restores from the head.
+            await DelayStudioScriptAsync(page);
             await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
             await studio.WaitForCircuitAsync();
             await studio.WaitForInteractiveAsync();
             await page.WaitForFunctionAsync("() => window.__railFrames && window.__railFrames.length > 5", null, Wait);
+            await page.UnrouteAsync(StudioScriptUrl);
 
             JsonElement reloaded = await page.EvaluateAsync<JsonElement>(RailState);
             reloaded.GetProperty("open")[other].GetBoolean().Should().BeFalse("the fold is remembered");
@@ -3153,6 +3175,60 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             Stored(arrived).GetProperty("details:" + otherKey).GetInt32().Should().Be(0);
 
             studio.AssertClean("the rail's folds");
+        });
+    }
+
+    /// <summary>
+    /// A panel the visitor opened (a page's About, stored as 1) is drawn open from the first frame after a reload, with the script that loads at the end of the body held
+    /// back for 1.5 s: no sampled frame, from the document's start, draws it hidden, so the page does not appear without it and then move down.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_panel_remembered_open_is_never_drawn_hidden_on_a_reload()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-about-early", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            string address = fixture.Root.StudioUrl("postgres/plan?sql=" + Uri.EscapeDataString("select id from studio_sample.mt_doc_customer where id is not null"));
+
+            await studio.GoAsync(address);
+            await page.Locator("#ms-plan-sql").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.EvaluateAsync("() => window.localStorage.removeItem('ms_open')");
+            await page.ReloadAsync();
+            await studio.WaitForInteractiveAsync();
+
+            // The visitor opens it: stored as 1, under the key the toggle carries.
+            string key = (await page.Locator(".ms-about-toggle").GetAttributeAsync("data-ms-toggle"))!;
+            key.Should().NotBeNullOrWhiteSpace();
+            await page.Locator(".ms-about-toggle").ClickAsync();
+            await page.Locator(".ms-about").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+            (await page.EvaluateAsync<int>($"() => JSON.parse(window.localStorage.getItem('ms_open'))[{JsonSerializer.Serialize(key)}]")).Should().Be(1);
+
+            await page.AddInitScriptAsync(
+                """
+                (() => {
+                    window.__aboutFrames = [];
+                    const sample = () => {
+                        const about = document.querySelector('.ms-about');
+                        if (about) { window.__aboutFrames.push(about.hasAttribute('hidden')); }
+                        if (window.__aboutFrames.length < 600) { requestAnimationFrame(sample); }
+                    };
+                    requestAnimationFrame(sample);
+                })();
+                """);
+            await DelayStudioScriptAsync(page);
+            await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+            await studio.WaitForCircuitAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.WaitForFunctionAsync("() => window.__aboutFrames && window.__aboutFrames.length > 5", null, Wait);
+            await page.UnrouteAsync(StudioScriptUrl);
+
+            (await page.Locator(".ms-about-toggle").GetAttributeAsync("aria-expanded")).Should().Be("true", "the About is remembered open");
+            int framesDrawnHidden = await page.EvaluateAsync<int>("() => window.__aboutFrames.filter(hidden => hidden).length");
+            int frames = await page.EvaluateAsync<int>("() => window.__aboutFrames.length");
+            Record($"about: after a reload, {framesDrawnHidden} of {frames} sampled frame(s) drew the remembered About hidden");
+            framesDrawnHidden.Should().Be(0, "the remembered panel is restored before paint: nothing is drawn without it and moved down when it arrives");
+
+            studio.AssertClean("a remembered About");
         });
     }
 

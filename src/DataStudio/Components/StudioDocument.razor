@@ -25,6 +25,14 @@
         nothing and the tab says which studio it is.
     *@
     <link rel="icon" type="image/svg+xml" href="_content/DataStudio/favicon.svg" />
+    @*
+        In the head, and neither deferred nor async, on purpose: this is the one script that has to run before the first paint. It restores what the visitor
+        folded and opened (the rail's sections, a page's About), and a script at the end of the body is reached only after the browser has been free to draw
+        what it has parsed (it paints while it waits for a parser-blocking script, and when the response comes in chunks), so a remembered fold was drawn open
+        and a remembered About hidden, and the page moved a moment later. Its observer is on the document, so each element is restored as the parser inserts it.
+        Relative, like the others, so it resolves against the studio-rooted <base href> above (D24).
+    *@
+    <script src="_content/DataStudio/js/studio-head.js"></script>
     <HeadOutlet @rendermode="RenderMode.InteractiveServer" />
 </head>
 <body>

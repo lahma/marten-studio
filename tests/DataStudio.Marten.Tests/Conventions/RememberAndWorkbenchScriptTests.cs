@@ -7,17 +7,23 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </summary>
 public class RememberAndWorkbenchScriptTests
 {
-    private static readonly string Script =
-        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", "studio.js")).Replace("\r\n", "\n", StringComparison.Ordinal);
+    private static readonly string Script = Read("studio.js");
 
-    /// <summary>The module that starts at <paramref name="declaration" />, up to its closing <c>})();</c>.</summary>
+    /// <summary>The head script: the one that runs before the first paint, and holds the remember module alone.</summary>
+    private static readonly string HeadScript = Read("studio-head.js");
+
+    private static string Read(string name) =>
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", name)).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    /// <summary>The module that starts at <paramref name="declaration" />, up to its closing <c>})();</c>, in the script that defines it.</summary>
     private static string Module(string declaration)
     {
-        int start = Script.IndexOf(declaration, StringComparison.Ordinal);
-        start.Should().BeGreaterThan(-1, $"studio.js should define {declaration}");
-        int end = Script.IndexOf("\n    })();", start, StringComparison.Ordinal);
+        string script = declaration.Contains("martenStudio.remember", StringComparison.Ordinal) ? HeadScript : Script;
+        int start = script.IndexOf(declaration, StringComparison.Ordinal);
+        start.Should().BeGreaterThan(-1, $"the script should define {declaration}");
+        int end = script.IndexOf("\n    })();", start, StringComparison.Ordinal);
         end.Should().BeGreaterThan(start);
-        return Script[start..end];
+        return script[start..end];
     }
 
     [Fact]
@@ -43,6 +49,28 @@ public class RememberAndWorkbenchScriptTests
         remember.Should().NotContain("addEventListener(\"toggle\"", "the browser fires toggle for a <details open> that is merely parsed or inserted");
         remember.Should().Contain("closest(\"summary\")").And.Contain("!fold.open");
         remember.Should().Contain("workbench.refresh()", "a region that appears moves a workbench's result");
+    }
+
+    [Fact]
+    public void Remember_is_defined_in_the_head_script_alone_and_restores_from_the_document_before_the_first_paint()
+    {
+        Script.Should().NotContain("martenStudio.remember = ", "the module is in studio-head.js, in one place");
+        Script.Should().NotContain("ms_open", "the storage item is the head script's");
+        HeadScript.Should().StartWith("/*", "a comment says what the file is for").And.Contain("window.martenStudio = window.martenStudio || {};");
+        HeadScript.IndexOf("window.martenStudio = window.martenStudio || {};", StringComparison.Ordinal)
+            .Should().BeLessThan(HeadScript.IndexOf("window.martenStudio.remember = ", StringComparison.Ordinal));
+
+        string remember = Module("window.martenStudio.remember = window.martenStudio.remember ||");
+        remember.Should().Contain(".observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [\"data-ms-current\"] })",
+            "the parser's inserts are restored in the observer's microtask, which runs before a paint; the body does not exist yet in the head");
+        remember.Should().NotContain("observe(document.body");
+        remember.Should().Contain("DOMContentLoaded", "the safety net runs once the document is parsed");
+        remember.Should().Contain("document.readyState === \"loading\"");
+        remember.Should().Contain("node.firstElementChild", "a subtree is queried only when the inserted element has elements in it");
+        remember.Should().Contain("document.addEventListener(\"click\"");
+        remember.Should().NotContain("applyWithin(node.parentNode", "an inserted element is restored on its own, not by rescanning its parent");
+        HeadScript.Should().NotContain("martenStudio.workbench =", "the workbench is studio.js's, defined later, and asked for behind a guard");
+        remember.Should().Contain("typeof workbench.refresh === \"function\"");
     }
 
     [Fact]
