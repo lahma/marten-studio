@@ -79,7 +79,10 @@
 
         @if (keys.IsEmpty)
         {
-            @KeysSection
+            @* No usable correlation value: the keys and their note are all the page has, so they are its main content (D55 rule 1). *@
+            <div data-ms-main>
+                @KeysSection
+            </div>
         }
         else
         {

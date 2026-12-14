@@ -102,6 +102,19 @@ public class KafkaSettledStatesTests
     }
 
     [Fact]
+    public async Task Related_around_a_record_with_no_correlation_value_is_one_main_holding_its_keys()
+    {
+        await using KafkaSearchRig rig = Rig();
+        rig.Topic("orders.in");
+        rig.Produce("orders.in", 0, 0, null, "v");
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync<KafkaRelatedPage>(rig, "kafka/related", Anchor, ".ms-k-keys");
+
+        OneMain(page, "the keys and their note");
+        page.Find("[data-ms-main]").QuerySelector(".ms-k-keys").Should().NotBeNull("the keys section is what the page has when the record has nothing to correlate by");
+        page.FindAll(".ms-k-search-form").Should().BeEmpty("with no keys there is nothing to search for");
+    }
+
+    [Fact]
     public async Task Related_with_no_address_is_one_main()
     {
         await using KafkaSearchRig rig = Rig();
