@@ -71,6 +71,10 @@ public class KafkaRelatedWorkbenchTests
 
     private static IElement Zone(IRenderedComponent<KafkaRelatedPage> page, string zone) => page.Find(".ms-workbench-" + zone);
 
+    /// <summary>The progress by partition's popover in the bar's tools zone (D55): the table is in it, closed until asked for.</summary>
+    private static IReadOnlyList<IElement> ProgressInBar(IRenderedComponent<KafkaRelatedPage> page) =>
+        [.. Zone(page, "tools").QuerySelectorAll(".ms-k-progress-popover")];
+
     private static int Folds(KafkaSearchRig rig) => rig.Studio.Context.JSInterop.Invocations.Count(x => x.Identifier == Close);
 
     [Fact]
@@ -121,7 +125,9 @@ public class KafkaRelatedWorkbenchTests
         toggle.GetAttribute("aria-expanded").Should().Be("false");
         IElement about = page.Find("#" + toggle.GetAttribute("aria-controls"));
         about.HasAttribute("hidden").Should().BeTrue("the About is rendered closed");
-        about.TextContent.Trim().Should().Be(KafkaText.RelatedLead, "the lead is moved word for word");
+        about.QuerySelector(".ms-k-related-lead")!.TextContent.Trim().Should().Be(KafkaText.RelatedLead, "the lead is moved word for word");
+        about.TextContent.Trim().Should().EndWith(KafkaText.Trademark, "the Apache disclaimer is the About's last line: a line under the result's scroll region shortened it (D55)");
+        page.FindAll(".ms-k-trademark").Should().BeEmpty("the frame leaves the line to the About once the body is drawn");
         page.FindAll(".ms-k-related-lead").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull();
 
         IElement identity = page.Find(".ms-page-identity");
@@ -271,13 +277,14 @@ public class KafkaRelatedWorkbenchTests
         Zone(page, "status").QuerySelector("[role=status] .ms-k-facts").Should().BeNull("the facts stand outside the announced sentence");
         Zone(page, "status").QuerySelector(".ms-k-allowance")!.TextContent.Should().StartWith("Hourly allowance left", "the allowance shows after a run too");
         Zone(page, "actions").QuerySelector(".ms-k-result-actions").Should().BeNull("a completed search has nothing to continue");
-        Zone(page, "tools").Children.Should().BeEmpty();
+        Zone(page, "tools").Children.Select(static x => x.TagName).Should().Equal(["BUTTON", "DIV"], "the progress by partition is a button and its popover in the bar (D55)");
+        ProgressInBar(page).Should().ContainSingle().Which.QuerySelectorAll("tbody tr").Should().NotBeEmpty();
         page.FindAll(".ms-stat-card").Should().BeEmpty();
 
         IElement result = Zone(page, "result");
         IElement matches = result.Children.Single(static x => x.ClassList.Contains("ms-table-scroll") && x.GetAttribute("aria-label") == "Related records");
-        result.Children.Select(static x => x.ClassList.Contains("ms-k-caveats") ? "caveats" : x.ClassList.Contains("ms-k-strip") ? "strip" : x.ClassList.Contains("ms-table-scroll") ? "matches" : x.ClassList.Contains("ms-k-lanes-fold") ? "topics" : x.ClassList.Contains("ms-k-progress") ? "progress" : x.ClassList.Contains("ms-k-duplicates") ? "duplicates" : x.TagName)
-            .Should().Equal(["caveats", "strip", "matches", "topics", "progress"], "the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress");
+        result.Children.Select(static x => x.ClassList.Contains("ms-k-caveats") ? "caveats" : x.ClassList.Contains("ms-k-strip") ? "strip" : x.ClassList.Contains("ms-table-scroll") ? "matches" : x.ClassList.Contains("ms-k-lanes-fold") ? "topics" : x.ClassList.Contains("ms-k-duplicates") ? "duplicates" : x.TagName)
+            .Should().Equal(["caveats", "strip", "matches", "topics"], "the caveats, the timeline with its summary, the matches, then the folded topics: the progress is in the bar");
         matches.PreviousElementSibling!.ClassList.Should().Contain("ms-k-strip", "the matches follow the timeline");
         IElement fold = matches.NextElementSibling!;
         fold.ClassList.Should().Contain("ms-k-lanes-fold");
@@ -286,10 +293,6 @@ public class KafkaRelatedWorkbenchTests
         fold.QuerySelector(":scope > .ms-k-lanes-section > h2")!.TextContent.Should().Be("Topics", "the heading goes into the fold with the lanes");
         fold.QuerySelectorAll("li.ms-k-lane").Should().HaveCount(2);
         result.QuerySelector(".ms-k-strip-lanes")!.QuerySelectorAll(".ms-k-strip-lane").Should().HaveCount(2, "a row for each topic that has a record");
-        IElement last = result.Children[^1];
-        last.TagName.Should().Be("DETAILS");
-        last.ClassList.Should().Contain("ms-k-progress");
-        last.HasAttribute("open").Should().BeFalse("a finished search's progress is closed");
         Folds(rig).Should().Be(1);
     }
 

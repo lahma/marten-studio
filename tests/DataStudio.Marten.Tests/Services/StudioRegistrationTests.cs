@@ -118,6 +118,7 @@ public class StudioRegistrationTests
         // The shell's live-update loop logs in the studio's words: this studio's own log methods, chosen by its product.
         (typeof(StudioLiveLog), ServiceLifetime.Singleton, How.Factory, typeof(StudioLiveLog)),
         (typeof(StudioLiveUpdatesFactory), ServiceLifetime.Scoped, How.Type, typeof(StudioLiveUpdatesFactory)),
+        (typeof(StudioRailBadges), ServiceLifetime.Scoped, How.Type, typeof(StudioRailBadges)),
         (typeof(INavIndicatorService), ServiceLifetime.Scoped, How.Type, typeof(NavIndicatorService)),
 
         // Shell A2b: the database's half of the rail - its links, two entries' conditions and its badges.

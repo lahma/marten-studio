@@ -55,7 +55,7 @@ src/DataStudio.JasperFx/Components/Shapes/ShapeFindingsTable.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaRecordBody.razor: 2
 src/DataStudio.Kafka/Components/Pages/KafkaRelatedBody.razor: 8
 src/DataStudio.Kafka/Components/Pages/KafkaSearchBody.razor: 6
-src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor: 12
+src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor: 7
 src/DataStudio.Kafka/Components/Pages/KafkaTailBody.razor: 6
 src/DataStudio.Kafka/Components/Pages/KafkaTailRows.razor: 2
 src/DataStudio.Kafka/Components/Pages/KafkaTopicBody.razor: 10

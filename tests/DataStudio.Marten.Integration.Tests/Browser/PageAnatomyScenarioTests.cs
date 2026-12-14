@@ -3024,4 +3024,256 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     {
         await MeasureReportAsync("event-flow", "marten/events/flow", "svg.ms-graph-svg", "svg.ms-graph-svg");
     }
+
+    // ---- UX3-CHROME (D55): the rail's sections fold and are remembered -------------------------------------------------------------
+
+    /// <summary>What the browser remembers of the folds (<c>ms_open</c>), read back from the page's text of it.</summary>
+    private static JsonElement Stored(JsonElement state) => JsonDocument.Parse(state.GetProperty("stored").GetString()!).RootElement;
+
+    private const string RailState =
+        """
+        () => {
+            const folds = [...document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold')];
+            return {
+                keys: folds.map(f => f.getAttribute('data-ms-remember')),
+                open: folds.map(f => f.open),
+                current: folds.map(f => f.hasAttribute('data-ms-current')),
+                entriesVisible: folds.map(f => [...f.querySelectorAll('a.ms-nav-link')].filter(a => a.checkVisibility()).length),
+                entries: folds.map(f => f.querySelectorAll('a.ms-nav-link').length),
+                railHeight: document.querySelector('.ms-sidebar-nav').getBoundingClientRect().height,
+                stored: window.localStorage.getItem('ms_open') || '{}',
+            };
+        }
+        """;
+
+    /// <summary>
+    /// UX3-CHROME 1 (D55), in a real browser: every section of the rail is a fold; a fold the visitor makes is stored and stays after a reload, with no frame in
+    /// between that draws it open; the visitor arrives in the section of the page on screen open whatever was stored, and that is not stored; the current section
+    /// folds like any other; going into a folded section opens it without storing, and leaving it gives it back its stored fold; and Enter and Space fold from the
+    /// keyboard. The rail's own height is recorded folded and open. Exact pixels are one font's and are recorded, not asserted.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_rails_sections_fold_are_remembered_and_the_visitor_arrives_in_the_section_of_the_page_on_screen_open()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-rail-folds", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents"));
+            await page.Locator(".ms-sidebar-inner details.ms-rail-fold").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+            JsonElement before = await page.EvaluateAsync<JsonElement>(RailState);
+            string[] keys = [.. before.GetProperty("keys").EnumerateArray().Select(static x => x.GetString()!)];
+            bool[] current = [.. before.GetProperty("current").EnumerateArray().Select(static x => x.GetBoolean())];
+            keys.Should().HaveCountGreaterThan(2).And.OnlyHaveUniqueItems();
+            before.GetProperty("open").EnumerateArray().Should().OnlyContain(static x => x.GetBoolean(), "every section starts open");
+            current.Count(static x => x).Should().Be(1, "exactly the section of the page on screen is marked");
+
+            int other = Array.FindIndex(current, static x => !x);
+            int here = Array.IndexOf(current, true);
+            string otherKey = keys[other];
+            string hereKey = keys[here];
+            Record($"rail folds: {keys.Length} sections, rail list {before.GetProperty("railHeight").GetDouble():0.#} px tall with every section open (was 1,208 for 23 entries)");
+
+            // The current section folds like any other: the click is the visitor's choice, and it is stored.
+            await page.Locator(".ms-sidebar-inner details.ms-rail-fold").Nth(here).Locator(":scope > summary").ClickAsync();
+            JsonElement foldedHere = await page.EvaluateAsync<JsonElement>(RailState);
+            foldedHere.GetProperty("open")[here].GetBoolean().Should().BeFalse("the section of the page on screen folds when the visitor folds it");
+            Stored(foldedHere).GetProperty("details:" + hereKey).GetInt32().Should().Be(0);
+
+            // Another section folds on a click on its summary, its entries are gone from the window, the rail is shorter, and the fold is stored.
+            await page.Locator(".ms-sidebar-inner details.ms-rail-fold").Nth(other).Locator(":scope > summary").ClickAsync();
+            JsonElement folded = await page.EvaluateAsync<JsonElement>(RailState);
+            folded.GetProperty("open")[other].GetBoolean().Should().BeFalse();
+            folded.GetProperty("entriesVisible")[other].GetInt32().Should().Be(0, "a folded section hides its entries");
+            folded.GetProperty("entries")[other].GetInt32().Should().BePositive("the entries are still in the document, so opening it needs no round trip");
+            Stored(folded).GetProperty("details:" + otherKey).GetInt32().Should().Be(0);
+            folded.GetProperty("railHeight").GetDouble().Should().BeLessThan(before.GetProperty("railHeight").GetDouble());
+            Record($"rail folds: two sections folded, rail list {folded.GetProperty("railHeight").GetDouble():0.#} px tall");
+
+            // A reload: the other fold is applied before the first paint, so no frame draws it open (the script samples every frame from the document's start), and the
+            // visitor arrives in the section of the page on screen open, though they folded it: arriving is not a choice, so what is stored stays.
+            await page.AddInitScriptAsync(
+                """
+                (() => {
+                    window.__railFrames = [];
+                    const sample = () => {
+                        const fold = document.querySelector('.ms-sidebar-inner details.ms-rail-fold');
+                        if (fold) { window.__railFrames.push([...document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold')].map(f => f.open)); }
+                        if (window.__railFrames.length < 600) { requestAnimationFrame(sample); }
+                    };
+                    requestAnimationFrame(sample);
+                })();
+                """);
+            await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+            await studio.WaitForCircuitAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.WaitForFunctionAsync("() => window.__railFrames && window.__railFrames.length > 5", null, Wait);
+
+            JsonElement reloaded = await page.EvaluateAsync<JsonElement>(RailState);
+            reloaded.GetProperty("open")[other].GetBoolean().Should().BeFalse("the fold is remembered");
+            reloaded.GetProperty("open")[here].GetBoolean().Should().BeTrue("the visitor arrives in the section of the page on screen open, whatever was stored");
+            Stored(reloaded).GetProperty("details:" + hereKey).GetInt32().Should().Be(0, "that opening is not their choice, so nothing was stored");
+            int framesDrawnOpen = await page.EvaluateAsync<int>($"() => window.__railFrames.filter(f => f[{other}] === true).length");
+            Record($"rail folds: after a reload, {framesDrawnOpen} sampled frame(s) drew the remembered fold open");
+            framesDrawnOpen.Should().Be(0, "the remembered state is applied before paint: nothing shifts when it is restored");
+
+            // Keyboard: the summary takes focus, Enter opens it (stored open), Space folds it again (stored closed).
+            ILocator summary = page.Locator(".ms-sidebar-inner details.ms-rail-fold").Nth(other).Locator(":scope > summary");
+            await summary.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            JsonElement enter = await page.EvaluateAsync<JsonElement>(RailState);
+            enter.GetProperty("open")[other].GetBoolean().Should().BeTrue("Enter opens a fold");
+            Stored(enter).GetProperty("details:" + otherKey).GetInt32().Should().Be(1);
+            await page.Keyboard.PressAsync("Space");
+            JsonElement space = await page.EvaluateAsync<JsonElement>(RailState);
+            space.GetProperty("open")[other].GetBoolean().Should().BeFalse("Space folds it");
+            Stored(space).GetProperty("details:" + otherKey).GetInt32().Should().Be(0);
+
+            // Going into the folded section by one of its entries (which is in the document, folded) opens it without storing; the section the visitor leaves, which they
+            // had folded, goes back to its stored fold.
+            ILocator entry = page.Locator(".ms-sidebar-inner details.ms-rail-fold").Nth(other).Locator("a.ms-nav-link").First;
+            await entry.DispatchEventAsync("click");
+            await page.WaitForFunctionAsync(
+                $"() => document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold[data-ms-current]').length === 1 && document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold')[{other}].hasAttribute('data-ms-current')",
+                null,
+                Wait);
+            JsonElement went = await page.EvaluateAsync<JsonElement>(RailState);
+            went.GetProperty("open")[other].GetBoolean().Should().BeTrue("the section the visitor went into is open");
+            Stored(went).GetProperty("details:" + otherKey).GetInt32().Should().Be(0, "that opening is not remembered as their choice");
+            went.GetProperty("open")[here].GetBoolean().Should().BeFalse("the section the visitor left gets back the fold they stored");
+
+            // Arriving by the address with the fold stored closed: open on arrival.
+            await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+            await studio.WaitForCircuitAsync();
+            await studio.WaitForInteractiveAsync();
+            JsonElement arrived = await page.EvaluateAsync<JsonElement>(RailState);
+            arrived.GetProperty("open")[other].GetBoolean().Should().BeTrue("the visitor arrives in the section of the page on screen open");
+            arrived.GetProperty("open")[here].GetBoolean().Should().BeFalse("and the section they folded, and are not in, stays folded");
+            Stored(arrived).GetProperty("details:" + otherKey).GetInt32().Should().Be(0);
+
+            studio.AssertClean("the rail's folds");
+        });
+    }
+
+    /// <summary>
+    /// UX3-CHROME 1 below 1024 px: the rail is 56 px wide and a section is its chevron, with a tooltip that names it; the fold works there too, from the keyboard,
+    /// and the document does not scroll sideways.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_narrow_rail_keeps_its_folds_as_a_chevron_with_a_name_and_the_keyboard_works()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-rail-narrow", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(900, 800);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents"));
+            await page.Locator(".ms-sidebar-inner details.ms-rail-fold").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-sidebar').getBoundingClientRect().width <= 60", null, Wait);
+
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const folds = [...document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold')];
+                    const summaries = folds.map(f => f.querySelector(':scope > summary'));
+                    return {
+                        width: document.querySelector('.ms-sidebar').getBoundingClientRect().width,
+                        summaries: summaries.map(s => ({ visible: s.checkVisibility(), width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, name: s.querySelector('.ms-rail-fold-name')?.textContent.trim(), title: s.getAttribute('title'), headingVisible: s.querySelector('.ms-sidebar-section').checkVisibility() })),
+                        sideways: document.querySelector('.ms-content').scrollWidth - document.querySelector('.ms-content').clientWidth,
+                    };
+                }
+                """);
+            Record($"rail narrow: rail {m.GetProperty("width").GetDouble():0.#} px wide, {m.GetProperty("summaries").GetArrayLength()} fold summaries of {m.GetProperty("summaries")[0].GetProperty("height").GetDouble():0.#} px");
+            m.GetProperty("width").GetDouble().Should().BeLessThanOrEqualTo(60);
+            foreach (JsonElement summary in m.GetProperty("summaries").EnumerateArray())
+            {
+                summary.GetProperty("visible").GetBoolean().Should().BeTrue("a section is its chevron on the 56 px rail");
+                summary.GetProperty("width").GetDouble().Should().BeLessThanOrEqualTo(60);
+                summary.GetProperty("height").GetDouble().Should().BeGreaterThanOrEqualTo(20, "a target a finger can hit");
+                summary.GetProperty("name").GetString().Should().Be(summary.GetProperty("title").GetString(), "the summary's name on the 56 px rail is the section's title, from its clipped copy");
+                summary.GetProperty("title").GetString().Should().NotBeNullOrWhiteSpace("the tooltip names the section");
+                summary.GetProperty("headingVisible").GetBoolean().Should().BeFalse("the heading's text goes with the rail's own rule");
+            }
+
+            // What the browser's accessibility tree says of the first summary: the section's title, though the heading's text is hidden at this width.
+            string snapshot = await page.Locator(".ms-sidebar-inner details.ms-rail-fold > summary").First.AriaSnapshotAsync();
+            string firstTitle = await page.Locator(".ms-sidebar-inner details.ms-rail-fold > summary").First.GetAttributeAsync("title") ?? string.Empty;
+            snapshot.Should().Contain(firstTitle, "the summary is named by its section on the 56 px rail");
+
+            // A section that does not hold the page folds from the keyboard, and the rail's entries of it go.
+            ILocator other = page.Locator(".ms-sidebar-inner details.ms-rail-fold:not([data-ms-current])").First;
+            await other.Locator(":scope > summary").FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            (await other.EvaluateAsync<bool>("f => f.open")).Should().BeFalse("Enter folds it on the narrow rail too");
+            (await other.Locator("a.ms-nav-link").First.IsVisibleAsync()).Should().BeFalse();
+            await page.Keyboard.PressAsync("Space");
+            (await other.EvaluateAsync<bool>("f => f.open")).Should().BeTrue();
+
+            m.GetProperty("sideways").GetInt32().Should().Be(0);
+            await studio.AssertNoSidewaysScrollAsync("the narrow rail's page");
+            studio.AssertClean("the narrow rail's folds");
+        });
+    }
+
+    /// <summary>
+    /// UX3-CHROME 1 below 1024 px: a folded section that wears two badges (the sample's real ones, and a second, a dot, drawn into the strip when it has only one, so the
+    /// widest strip is measured) stays inside the 56 px rail: nothing is cut by the rail's edge, the summary does not overflow and the document does not scroll sideways.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_folded_section_wearing_two_badges_fits_the_56_px_rail()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-rail-two-badges", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(900, 800);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents"));
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-sidebar').getBoundingClientRect().width <= 60", null, Wait);
+
+            // Operations wears the Health count; a section that wears none is given the sample's own two kinds of badge in its strip, so the test does not depend on the data.
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                async () => {
+                    const folds = [...document.querySelectorAll('.ms-sidebar-inner details.ms-rail-fold:not([data-ms-current])')];
+                    const fold = folds.find(f => f.querySelectorAll(':scope > summary .ms-rail-fold-badges .ms-nav-badge').length > 0) ?? folds[0];
+                    const strip = fold.querySelector(':scope > summary .ms-rail-fold-badges');
+                    const real = strip.querySelectorAll('.ms-nav-badge').length;
+                    while (strip.querySelectorAll('.ms-nav-badge').length < 2) {
+                        const badge = document.createElement('span');
+                        badge.className = strip.querySelectorAll('.ms-nav-badge').length === 0 ? 'ms-nav-badge ms-nav-badge-danger' : 'ms-nav-badge ms-nav-badge-dot ms-nav-badge-warning';
+                        badge.textContent = strip.querySelectorAll('.ms-nav-badge').length === 0 ? '12' : '';
+                        strip.appendChild(badge);
+                    }
+                    fold.open = false;
+                    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    const rail = document.querySelector('.ms-sidebar-inner').getBoundingClientRect();
+                    const summary = fold.querySelector(':scope > summary');
+                    const box = summary.getBoundingClientRect();
+                    const badges = [...strip.querySelectorAll('.ms-nav-badge')].map(b => b.getBoundingClientRect());
+                    const chevron = summary.querySelector('.ms-rail-fold-chevron').getBoundingClientRect();
+                    const content = document.querySelector('.ms-content');
+                    return {
+                        real, count: badges.length,
+                        railLeft: rail.left, railRight: rail.right, summaryLeft: box.left, summaryRight: box.right,
+                        badgesLeft: Math.min(...badges.map(b => b.left)), badgesRight: Math.max(...badges.map(b => b.right)),
+                        chevronLeft: chevron.left, chevronRight: chevron.right,
+                        summaryOverflow: summary.scrollWidth - summary.clientWidth,
+                        railOverflow: document.querySelector('.ms-sidebar-inner').scrollWidth - document.querySelector('.ms-sidebar-inner').clientWidth,
+                        sideways: content.scrollWidth - content.clientWidth,
+                        badgesVisible: [...strip.querySelectorAll('.ms-nav-badge')].every(b => b.checkVisibility()),
+                    };
+                }
+                """);
+
+            Record($"rail narrow, folded section with two badges ({m.GetProperty("real").GetInt32()} real): rail {m.GetProperty("railLeft").GetDouble():0.#}-{m.GetProperty("railRight").GetDouble():0.#}, badges {m.GetProperty("badgesLeft").GetDouble():0.#}-{m.GetProperty("badgesRight").GetDouble():0.#}, chevron {m.GetProperty("chevronLeft").GetDouble():0.#}-{m.GetProperty("chevronRight").GetDouble():0.#}");
+            m.GetProperty("count").GetInt32().Should().Be(2);
+            m.GetProperty("badgesVisible").GetBoolean().Should().BeTrue("a folded section's badges are drawn");
+            m.GetProperty("badgesLeft").GetDouble().Should().BeGreaterThanOrEqualTo(m.GetProperty("railLeft").GetDouble(), "nothing is cut at the rail's left edge");
+            m.GetProperty("chevronRight").GetDouble().Should().BeLessThanOrEqualTo(m.GetProperty("railRight").GetDouble(), "nothing is cut at the rail's right edge");
+            m.GetProperty("badgesRight").GetDouble().Should().BeLessThanOrEqualTo(m.GetProperty("chevronLeft").GetDouble() + 1, "the badges stand before the chevron, not over it");
+            m.GetProperty("summaryOverflow").GetInt32().Should().BeLessThanOrEqualTo(0, "the summary does not overflow");
+            m.GetProperty("railOverflow").GetInt32().Should().BeLessThanOrEqualTo(0, "the rail does not scroll sideways");
+            m.GetProperty("sideways").GetInt32().Should().Be(0);
+            await studio.AssertNoSidewaysScrollAsync("the narrow rail with a folded section wearing two badges");
+        });
+    }
 }

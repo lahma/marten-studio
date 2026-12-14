@@ -41,7 +41,10 @@
         <LoadingSpinner />
     }
 
-    <p class="ms-k-trademark">@KafkaText.Trademark</p>
+    @if (!(TrademarkInPage && access is FrameAccess.Granted && interactive))
+    {
+        <p class="ms-k-trademark">@KafkaText.Trademark</p>
+    }
 </div>
 
 @code {
@@ -61,6 +64,13 @@
     private FrameAccess access = FrameAccess.Unknown;
     private bool interactive;
     private bool disposed;
+
+    /// <summary>
+    /// Whether the page's own body says the disclaimer (in its About), once the body is drawn. A workbench sets it: a line under its result's scroll region shortens the region
+    /// (D55). The frame still says it while the page waits, and where the body is not drawn (a refused or missing cluster).
+    /// </summary>
+    [Parameter]
+    public bool TrademarkInPage { get; set; }
 
     /// <summary>The page's body: created once the cluster policy passed. Its reads start from the cascaded <c>Ready</c> task, never from its own <c>OnInitializedAsync</c>.</summary>
     [Parameter]

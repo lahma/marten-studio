@@ -31,6 +31,7 @@
     <PageHeader Title="Related records" AboutKey="kafka/related" Identity="@IdentityOf()">
         <About>
             <p class="ms-muted ms-k-related-lead">@KafkaText.RelatedLead</p>
+            <p class="ms-muted">@KafkaText.Trademark</p>
         </About>
     </PageHeader>
 
@@ -190,6 +191,13 @@
                                     PendingShown="@HasPendingChange"
                                     Estimate="@(planned is { } estimated ? KafkaSearchText.EstimateText(estimated.Plan.Estimate) : null)" />
                 </Status>
+                <Tools>
+                    @if (progress is not null && !ProgressFirst)
+                    {
+                        @* Once a match is on screen the progress table is a button in the bar that opens it in a popover: under the matches it shortened their scroll region (D55). *@
+                        <KafkaProgressByPartition Progress="@progress" InBar="true" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
+                    }
+                </Tools>
                 <Result>
                     @* The result zone reads: a refused start, the caveats, the timeline with its summary, the matches, then the folded topics and the folded progress. *@
                     @if (refusal is not null)
@@ -278,11 +286,6 @@
                                 </ul>
                             </section>
                         </details>
-                    }
-
-                    @if (progress is not null && !ProgressFirst)
-                    {
-                        <KafkaProgressByPartition Progress="@progress" Open="false" Index="@(result?.Index ?? shownRun?.Plan.Index)" />
                     }
                 </Result>
             </Workbench>

@@ -7,6 +7,9 @@ reads
 [CapabilityForbiddenByProfile]
 forbidden by the profile
 
+[ClientsChangeLead]
+A read never writes: Data Studio's clients are copies of the settings above with these changes.
+
 [ClusterFactsLabel]
 Facts of this cluster
 
@@ -417,6 +420,9 @@ This link named 3 topic(s) you cannot search here; the search below leaves them 
 
 [OpenTransaction(3)]
 An open transaction holds offsets back: the last stable offset is below the high watermark on 3 partitions.
+
+[OverrideWhyLabel("<key>")]
+Why Data Studio changes <key>
 
 [PredicateDidNotParse(3)]
 (a predicate that did not parse, 3 characters)

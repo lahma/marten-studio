@@ -658,8 +658,9 @@ public class ShellModuleComponentTests
 
             IRenderedComponent<IComponent> rendered = harness.Context.Render<DynamicComponent>(p => p.Add(x => x.Type, page));
 
+            // A workbench says it in its About once its body is drawn (TrademarkInPage, D55: a line under the result's scroll region shortened it); every other page, in the frame's line.
             rendered.WaitForAssertion(
-                () => rendered.Find(".ms-k-trademark").TextContent.Should().Contain("Apache Kafka is a trademark of the Apache Software Foundation"),
+                () => rendered.FindAll(".ms-k-trademark, .ms-about").Select(static x => x.TextContent).Should().Contain(static x => x.Contains("Apache Kafka is a trademark of the Apache Software Foundation", StringComparison.Ordinal)),
                 TimeSpan.FromSeconds(10));
         }
     }

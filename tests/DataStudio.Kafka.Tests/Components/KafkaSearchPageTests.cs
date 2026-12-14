@@ -552,7 +552,7 @@ public class KafkaSearchPageTests
         string[] first = Rows(page);
 
         // Partition 0 was started and stopped inside; the others were never reached. Both are the engine's NotReached, and the page tells them apart.
-        string[] states = [.. page.FindAll("details.ms-k-progress tbody tr").Select(static x => x.QuerySelectorAll("td")[7].TextContent.Trim())];
+        string[] states = [.. page.FindAll(".ms-k-progress-popover tbody tr").Select(static x => x.QuerySelectorAll("td")[7].TextContent.Trim())];
         states.Should().HaveCount(3).And.OnlyContain(static x => x == "stopped before its end" || x == "not reached");
         states[0].Should().Be("stopped before its end", "partition 0 was read and the scan stopped inside it");
         page.Find(".ms-k-caveats").TextContent.Should().Contain("orders/0: stopped before its end");

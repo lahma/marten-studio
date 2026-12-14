@@ -204,10 +204,22 @@ what this browser's visitor opened, from one `localStorage` item (`ms_open`) and
 `martenStudio.prefs` falls back to, because it is nothing the server needs on every request. A page that must bring
 a panel up itself calls `martenStudio.remember.show(key)`.
 
+**The rail's sections fold the same way, drawn open.** Each section of the rail is a `<details class="ms-rail-fold">` with
+`data-ms-remember="rail:<module>/<section>"` (the rail's key is the module's and the section's title), rendered open: a visitor
+who never folds sees the rail as it was, and the script closes what was folded before the first paint. The section that holds the
+page on screen carries `data-ms-current`, and `martenStudio.remember` opens it whatever was stored, never stores that opening, and
+does nothing on a click on its summary (`aria-disabled`); when the attribute moves to another section (a navigation) the script
+opens the new one and gives the old one back what is stored. A folded section's summary wears the badges of its entries and its
+accessible name says them (`aria-label`: the title, then each entry and its badge's words), so what needs attention is never folded
+away. Below 1024 px the rail is 56 px wide and a section is its chevron: the same fold, a tooltip with the section's name, the
+heading's text hidden by the rail's own rule, the summary focusable and Enter and Space toggling it. The front page's tiles show
+the badges the rail last read, in words (`StudioRailBadges`, which `NavMenu` publishes after each of its reads and the front page
+only reads: no new read and no poll), and the database kit's home marks the module's home body as its main content.
+
 **What holds it.** `PageAnatomyTests` lists every page as converted or not yet, a list that only shrinks, and checks
 that a converted page marks its main content. `StandingProseTests` counts the standing paragraphs of every component
 (a `<p>` outside an `About`, an `InfoHint`, a dialog and an empty state) in a baseline that only falls. The Marten
-browser suite's `PageAnatomyScenarioTests` measures a converted page in Chromium: that a workbench's result touches
+browser suite's `PageAnatomyScenarioTests` measures a converted page in Chromium: that the rail's folds are remembered and restored before paint, that a workbench's result touches
 its input, how many rows fit, that the document does not scroll while the region does, where a menu opens, and that
 what a visitor folds is still folded after a reload.
 

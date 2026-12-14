@@ -1,0 +1,155 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Components.Layout;
+using DataStudio.Components.Pages;
+using DataStudio.Services.Settings;
+
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DataStudio.Marten.Tests.Components;
+
+/// <summary>
+/// UX3-CHROME 1 and 2 (D55): each section of the rail is a native <c>&lt;details&gt;</c> that folds and that the browser remembers, the section of the page on screen is
+/// marked so the script keeps it open, a folded section's summary still wears its entries' badges, and the front page's tiles wear the same badges in words.
+/// </summary>
+public class NavMenuFoldTests
+{
+    private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
+
+    private static async Task<IRenderedComponent<NavMenu>> RenderRailAsync(StudioComponentContext context, string? uri = null)
+    {
+        context.Catalog.WithStore("default", "Default", databaseIdentities: "localhost.marten");
+        await context.State.EnsureInitializedAsync(Token);
+        if (uri is not null)
+        {
+            context.Navigate(uri);
+        }
+
+        return context.Render<NavMenu>();
+    }
+
+    [Fact]
+    public async Task Every_section_is_a_remembered_details_drawn_open_with_its_heading_inside_the_summary_and_its_entries_in_a_list()
+    {
+        await using StudioComponentContext context = new();
+        IRenderedComponent<NavMenu> nav = await RenderRailAsync(context);
+
+        IReadOnlyList<IElement> folds = nav.FindAll("details.ms-rail-fold");
+        folds.Should().NotBeEmpty();
+        folds.Select(static x => x.GetAttribute("data-ms-remember")).Should().OnlyHaveUniqueItems("a key for each section, so a fold is remembered alone")
+            .And.OnlyContain(static x => x!.StartsWith("rail:", StringComparison.Ordinal));
+        folds.Should().OnlyContain(static x => x.HasAttribute("open"), "the server draws every section open: a visitor who never folds sees the rail as it was");
+
+        foreach (IElement fold in folds)
+        {
+            fold.QuerySelector(":scope > summary.ms-rail-fold-summary > .ms-sidebar-section")!.TextContent.Trim().Should().NotBeEmpty("the heading is in the summary");
+            fold.QuerySelectorAll(":scope > ul.ms-rail-fold-items > li.ms-nav-item").Should().NotBeEmpty("the entries are the summary's list");
+        }
+
+        nav.FindAll(".ms-sidebar-section").Select(static x => x.TextContent.Trim()).Should().Equal(
+            folds.Select(static x => x.QuerySelector("summary")!.GetAttribute("title")!), "the title of a summary is its section's heading, the tooltip on the 56 px rail");
+    }
+
+    [Fact]
+    public async Task The_section_of_the_page_on_screen_is_marked_and_its_summary_cannot_fold_it_and_no_other_is()
+    {
+        await using StudioComponentContext context = new();
+        IRenderedComponent<NavMenu> nav = await RenderRailAsync(context, "studio/marten/documents");
+
+        IElement active = nav.Find("a.ms-nav-link.ms-nav-active");
+        IElement holder = active.Closest("details.ms-rail-fold")!;
+
+        nav.FindAll("details.ms-rail-fold[data-ms-current]").Should().ContainSingle().Which.Should().BeSameAs(holder);
+        holder.GetAttribute("data-ms-current").Should().Be("true");
+        holder.QuerySelector("summary")!.GetAttribute("aria-disabled").Should().Be("true", "the summary does nothing and says so");
+        nav.FindAll("summary[aria-disabled]").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_folded_sections_summary_wears_the_badges_of_its_entries_and_its_name_says_them_in_words()
+    {
+        await using StudioComponentContext context = new();
+        context.NavBadges.DeadLetters = 12;
+        IRenderedComponent<NavMenu> nav = await RenderRailAsync(context, "studio/marten/documents");
+
+        IElement entry = nav.FindAll("a.ms-nav-link").Single(static x => x.QuerySelector(".ms-nav-link-text")!.TextContent.Trim() == "Dead letters");
+        IElement fold = entry.Closest("details.ms-rail-fold")!;
+        IElement summary = fold.QuerySelector(":scope > summary")!;
+
+        IElement badge = summary.QuerySelector(".ms-rail-fold-badges .ms-nav-badge")!;
+        badge.TextContent.Trim().Should().Be("12");
+        badge.ClassList.Should().Contain("ms-nav-badge-danger");
+        badge.GetAttribute("title").Should().StartWith("Dead letters: ").And.Contain("could not apply");
+        summary.QuerySelector(".ms-rail-fold-badges")!.GetAttribute("aria-hidden").Should().Be("true", "the summary's one name says the badges, so they are not read twice");
+
+        string name = summary.GetAttribute("aria-label")!;
+        name.Should().StartWith(summary.GetAttribute("title")!).And.Contain("Dead letters: ").And.Contain("could not apply");
+
+        entry.QuerySelector(".ms-nav-badge")!.TextContent.Trim().Should().Be("12", "the entry itself still wears its badge: the fold's CSS shows one of the two");
+    }
+
+    [Fact]
+    public async Task A_section_with_no_badge_has_an_empty_badge_slot_and_a_plain_name()
+    {
+        await using StudioComponentContext context = new();
+        IRenderedComponent<NavMenu> nav = await RenderRailAsync(context);
+
+        foreach (IElement summary in nav.FindAll("summary.ms-rail-fold-summary"))
+        {
+            summary.QuerySelectorAll(".ms-rail-fold-badges .ms-nav-badge").Should().BeEmpty();
+            summary.GetAttribute("aria-label").Should().Be(summary.GetAttribute("title"));
+        }
+    }
+
+    [Fact]
+    public async Task The_rail_publishes_what_it_read_so_the_front_page_reads_nothing()
+    {
+        await using StudioComponentContext context = new();
+        context.NavBadges.DeadLetters = 12;
+        StudioRailBadges board = context.Services.GetRequiredService<StudioRailBadges>();
+        board.Current.Should().BeEmpty("nothing is read before a rail is drawn");
+
+        await RenderRailAsync(context);
+
+        board.Current.Values.Should().Contain(static x => x.Text == "12");
+    }
+
+    [Fact]
+    public async Task The_front_pages_tile_wears_its_modules_badges_in_words_and_redraws_when_the_rail_reads()
+    {
+        await using StudioComponentContext context = new(Support.SecondModule.AddTo);
+        context.NavBadges.DeadLetters = 12;
+        context.Catalog.WithStore("default", "Default", databaseIdentities: "localhost.marten");
+        await context.State.EnsureInitializedAsync(Token);
+
+        IRenderedComponent<Front> page = context.Render<Front>();
+
+        page.FindAll(".ms-front-tile-badges").Should().BeEmpty("a tile reads nothing: before the rail has, it wears nothing");
+
+        context.Render<NavMenu>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-front-tile-badge").Should().ContainSingle());
+        IElement tile = page.FindAll(".ms-front-tile")[0];
+        IElement badge = tile.QuerySelector(".ms-front-tile-badge")!;
+        badge.QuerySelector(".ms-nav-badge")!.TextContent.Trim().Should().Be("12");
+        badge.QuerySelector(".ms-nav-badge")!.GetAttribute("aria-hidden").Should().Be("true", "the sentence beside it is its name");
+        badge.QuerySelector(".ms-front-tile-badge-text")!.TextContent.Should().Contain("Dead letters: ").And.Contain("could not apply", "the state is said in words, not colour alone");
+        badge.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice that changes how to read the page stays visible");
+        page.FindAll(".ms-front-tile")[^1].QuerySelector(".ms-front-tile-badges").Should().BeNull("another module's tile wears none of this module's badges");
+    }
+
+    [Fact]
+    public async Task The_front_page_has_a_header_and_its_tiles_are_the_main_content()
+    {
+        await using StudioComponentContext context = new(Support.SecondModule.AddTo);
+
+        IRenderedComponent<Front> page = context.Render<Front>();
+
+        page.Find("h1.ms-page-title").TextContent.Trim().Should().NotBeEmpty();
+        page.Find(".ms-page-header").ParentElement!.ClassList.Should().Contain("ms-front");
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-front-tiles");
+        page.FindAll(".ms-about-toggle").Should().BeEmpty("the front page has nothing to explain: no About to open");
+    }
+}

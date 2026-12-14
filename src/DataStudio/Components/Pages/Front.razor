@@ -1,7 +1,10 @@
 @page "/"
+@implements IDisposable
 @inject NavigationManager Navigation
 @inject IShellSettings Settings
 @inject StudioShellDescriptor Descriptor
+@inject IEnumerable<IStudioModuleRail> Rails
+@inject StudioRailBadges BadgeBoard
 
 @*
     The shell's front page, at the mount itself (v2 step 5). It is a page of no module, so the layout draws no scope selector and no gate around it.
@@ -12,8 +15,10 @@
     headers of would get wrong. This component's own redirect is the circuit's: a client-side navigation to the front address, where the browser's own
     address is the base. The front address never draws a page the visitor has to click through.
 
-    With two or more, one tile per module, in module order: the module's name, one sentence and a link to its home. A tile carries no number: a count
-    of documents or topics is a gated read of the module's own, and the front page reads nothing.
+    With two or more, one tile per module, in module order: the module's name, one sentence, the badges the rail wears for the module's entries (what needs
+    attention, in words: a count or a dot with the sentence that says it) and a link to its home. A tile carries no number of its own: a count of documents
+    or topics is a gated read of the module's own, and the front page reads nothing. The badges are what the rail last read (StudioRailBadges): the page
+    asks no module and runs no poll, and a link grants nothing (D44).
 *@
 
 @if (Descriptor.Modules.Count > 1)
@@ -21,17 +26,28 @@
     <PageTitle>@Settings.Title</PageTitle>
 
     <div class="ms-page ms-front">
-        <div class="ms-page-header">
-            <h1 class="ms-page-title">@Settings.Title</h1>
-        </div>
+        <PageHeader Title="@Settings.Title" />
 
-        <ul class="ms-front-tiles" aria-label="Modules">
+        <ul class="ms-front-tiles" aria-label="Modules" data-ms-main>
             @foreach (IStudioModule module in Descriptor.Modules)
             {
                 <li class="ms-front-tile-item" @key="module.Key">
                     <a class="ms-front-tile" href="@StudioLink.To(module.HomeRoute)">
                         <span class="ms-front-tile-name">@module.ProductName</span>
                         <span class="ms-front-tile-summary">@module.Summary</span>
+                        @if (BadgesOf(module) is { Count: > 0 } shown)
+                        {
+                            @* The state in words (a count and the sentence the rail's badge says, with the entry it is on), so colour is never alone. *@
+                            <span class="ms-front-tile-badges">
+                                @foreach ((string label, StudioNavBadge badge) in shown)
+                                {
+                                    <span class="ms-front-tile-badge" @key="label">
+                                        <span class="ms-nav-badge @badge.CssClass" aria-hidden="true">@badge.Text</span>
+                                        <span class="ms-front-tile-badge-text">@label: @badge.TitleNow</span>
+                                    </span>
+                                }
+                            </span>
+                        }
                     </a>
                 </li>
             }
@@ -41,8 +57,45 @@
 
 @code
 {
+    /// <summary>
+    /// The badges the rail wears for a module's entries, by the entry's label, in the rail's order: the entries the rail draws (their own condition and the
+    /// module's), each with the badge the rail last read for it. Nothing is read here.
+    /// </summary>
+    private List<(string Label, StudioNavBadge Badge)> BadgesOf(IStudioModule module)
+    {
+        List<(string, StudioNavBadge)> found = [];
+        IReadOnlyDictionary<string, StudioNavBadge> badges = BadgeBoard.Current;
+        if (badges.Count == 0)
+        {
+            return found;
+        }
+
+        foreach (StudioNavSection section in Descriptor.Navigation.Where(x => string.Equals(x.ModuleKey, module.Key, StringComparison.Ordinal)))
+        {
+            IStudioModuleRail? rail = Rails.FirstOrDefault(x => string.Equals(x.ModuleKey, module.Key, StringComparison.Ordinal));
+            foreach (StudioNavItem item in section.Items)
+            {
+                if (item.BadgeKey is { } key
+                    && (item.IsShown is null || item.IsShown(Settings))
+                    && (rail?.IsShown(item) ?? true)
+                    && badges.TryGetValue(key, out StudioNavBadge? badge))
+                {
+                    found.Add((item.Label, badge));
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private Task OnBadgesChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => BadgeBoard.Changed -= OnBadgesChanged;
+
     protected override void OnInitialized()
     {
+        BadgeBoard.Changed += OnBadgesChanged;
+
         if (Descriptor.Modules.Count != 1)
         {
             return;
