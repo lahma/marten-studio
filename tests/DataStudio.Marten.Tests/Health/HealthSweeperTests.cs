@@ -363,12 +363,12 @@ public class HealthSweeperTests
     public async Task A_check_whose_turn_comes_after_the_sweep_budget_is_not_started()
     {
         await using HealthHarness harness = HealthHarness.Create();
-        harness.Sweeper.SweepBudget = TimeSpan.FromMilliseconds(300);
 
         // Tier by tier (H10): the in-process K90 and K91 first, then the catalog's T90 and C90.
-        // T90 outlives the budget, so C90 - whose turn comes after it - is the one not started.
-        harness.Script.Gather["T90"] = static async (_, token) =>
+        // T90 ends the budget by moving the sweeper's clock past it, so C90 - whose turn comes after it - is the one not started.
+        harness.Script.Gather["T90"] = async (_, token) =>
         {
+            harness.Clock.Advance(TimeSpan.FromMinutes(1));
             await Task.Delay(Timeout.Infinite, token);
             return new ScriptedFacts("T90", [], null);
         };

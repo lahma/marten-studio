@@ -16,13 +16,14 @@ public class HealthCheckStatusReasonTests
     public async Task A_row_carries_the_reason_the_sweep_recorded_for_it()
     {
         await using HealthHarness harness = HealthHarness.Create(studio: static options => options.Capabilities = MartenCapabilities.All(), policies: true);
-        harness.Sweeper.SweepBudget = TimeSpan.FromMilliseconds(300);
 
-        // K90 is the host's choice, K91 runs out of its own time; T90 outlives the sweep's budget, so C90 - whose turn comes after it - is never started.
+        // K90 is the host's choice, K91 runs out of its own time; T90 ends the sweep's budget by moving the sweeper's clock past it, once K90 and K91 have
+        // run, so C90 - whose turn comes after it - is never started.
         harness.Script.Gather["K90"] = static (_, _) => Task.FromException<ScriptedFacts>(new HealthCheckUnavailableException("No extension here."));
         harness.Script.Gather["K91"] = static (_, _) => Task.FromException<ScriptedFacts>(new TimeoutException("The statement timed out."));
-        harness.Script.Gather["T90"] = static async (_, token) =>
+        harness.Script.Gather["T90"] = async (_, token) =>
         {
+            harness.Clock.Advance(TimeSpan.FromMinutes(1));
             await Task.Delay(Timeout.Infinite, token);
             return new ScriptedFacts("T90", [], null);
         };
@@ -48,10 +49,10 @@ public class HealthCheckStatusReasonTests
     public async Task A_row_the_visitor_is_short_of_the_gate_of_carries_no_reason_and_is_not_counted()
     {
         await using HealthHarness harness = HealthHarness.Create(studio: static options => options.KnownTenantIds.Add("acme"), policies: true);
-        harness.Sweeper.SweepBudget = TimeSpan.FromMilliseconds(300);
 
-        harness.Script.Gather["T90"] = static async (_, token) =>
+        harness.Script.Gather["T90"] = async (_, token) =>
         {
+            harness.Clock.Advance(TimeSpan.FromMinutes(1));
             await Task.Delay(Timeout.Infinite, token);
             return new ScriptedFacts("T90", [], null);
         };
