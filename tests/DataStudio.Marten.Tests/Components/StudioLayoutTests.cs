@@ -1456,6 +1456,31 @@ public class StudioLayoutTests
         context.Preferences.SelectedTimeZoneId.Should().Be("UTC");
     }
 
+    /// <summary>
+    /// The density crosses the prerender-to-circuit hand-off as the theme does (#206): persisted state carries it, and it is on the root before any
+    /// <c>martenStudio.prefs.get</c> has answered, so a visitor who chose compact does not see the roomier layout for the length of a round trip.
+    /// </summary>
+    [Fact]
+    public void The_circuit_opens_on_the_density_the_prerender_rendered_before_any_stored_preference_answers()
+    {
+        using var context = new StudioComponentContext();
+        context.WithPersistedState(
+            "DataStudio.Preferences",
+            new { Theme = "light", TimeZoneId = "UTC", Density = "compact" });
+
+        // Held open, never answered: nothing the browser says can be what puts the attribute there.
+        context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.ThemePreferenceKey);
+        context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.DensityPreferenceKey);
+        context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.TimeZonePreferenceKey);
+
+        var layout = context.Render<StudioLayout>(parameters => parameters.Add(x => x.Body, Body));
+
+        layout.Instance.PreferencesLoaded.Should().BeFalse("the browser has not answered");
+        layout.DensityAttribute().Should().Be("compact");
+        layout.ThemeAttribute().Should().Be("light");
+        context.Preferences.SelectedDensity.Should().Be("compact");
+    }
+
     [Fact]
     public void Nothing_persisted_leaves_the_state_as_the_scope_found_it()
     {

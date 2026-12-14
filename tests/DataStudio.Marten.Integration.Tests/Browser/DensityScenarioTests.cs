@@ -17,6 +17,8 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
 
     private static readonly string[] Themes = ["light", "dark"];
 
+    private static readonly string[] Densities = ["comfortable", "compact"];
+
     /// <summary>The streams list: a data table whose rows hold a stream id and its copy button.</summary>
     private const string Streams = "marten/events/streams";
 
@@ -304,6 +306,11 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                         // A header of one row: where the scope selector wraps the bar onto a second row (a phone, on a page with a scope), it is taller than its
                         // token in comfortable as well, and its bottom edge is no longer the brand block's to meet.
                         bool oneRow = headerHeight <= expectedHeader + 0.6;
+                        if (width == 1440)
+                        {
+                            brandOnScreen.Should().BeTrue($"{where}: the rail is on screen at a desktop width, so the line-up check below cannot pass by being skipped");
+                        }
+
                         if (brandOnScreen && oneRow)
                         {
                             Math.Abs(headerBottom - brandBottom).Should().BeLessThanOrEqualTo(1.01, $"{where}: the header's bottom edge and the brand block's are within 1 px");
@@ -330,7 +337,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
-    public async Task An_ms_button_is_the_control_height_in_both_densities()
+    public async Task The_control_height_is_the_floor_of_a_button_in_both_densities()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "density-ms-button", fixture.Root, "admin", async studio =>
         {
@@ -350,6 +357,28 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     "() => { const b = document.createElement('button'); b.className = 'ms-button'; b.style.padding = '0'; b.style.lineHeight = '0'; b.style.border = '0'; document.querySelector('.ms-content').appendChild(b); const h = b.getBoundingClientRect().height; b.remove(); return h; }");
                 Record($"{density}: a .ms-button held open by its min-height only is {height:0.#} px");
                 height.Should().BeApproximately(expected, 0.6, $"the {density} control height");
+            }
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_selects_room_for_its_chevron_is_24_px_in_both_densities()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "density-select", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await OpenAsync(studio, Stores);
+
+            foreach (string density in Densities)
+            {
+                await studio.SetDensityAsync(density);
+                await SettledAsync(page);
+
+                // Computed, so it reads whether or not the popover is open; the chevron is drawn 8 px from the edge and is 12 px wide.
+                string padding = await page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('#ms-theme-select')).paddingRight");
+                Record($"{density}: a select's right padding {padding}");
+                padding.Should().Be("24px", $"{density}: the text stops before the chevron whatever the spacing steps are");
             }
         });
     }

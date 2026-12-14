@@ -101,6 +101,8 @@ one for `DataStudio.StoreKit` beside it, or one for `DataStudio`. Their ids, lev
 
 # Upgrading to 2.0.2
 
+3.0 adds a third preference cookie, `ms_density`, on the studio's own path, written only when a visitor picks a density (Comfortable or Compact, in the gear menu).
+
 ## 2.0.1 → 2.0.2: Marten 10, Wolverine 7 and Confluent.Kafka 4 are refused, with a sentence
 
 Data Studio 2 is built for Marten 9, Wolverine 6 and Confluent.Kafka 2, and 2.0.2 says so instead of failing later at an arbitrary call.
@@ -324,8 +326,7 @@ The Health page and codes still say what they said. The static assets are at `_c
 `{Path}/_content/DataStudio/`: a Content-Security-Policy, WAF rule or proxy allow-list that names `_content/PostgresStudio/` must
 name the new path. Not renamed: the `ms-` CSS prefix, the `martenStudio` script global, the `ms_theme` and `ms_tz` cookies and
 the storage key of the Health page's mutes (so a visitor's theme and mutes survive), and the `schema` value of a health
-snapshot's JSON (`postgresstudio-diagnostics`, so a 1.x snapshot still compares). New in 2.0: the density preference (Comfortable or Compact, in
-the gear menu) is remembered under `ms_density`, a cookie on the studio's path and a `localStorage` item beside `ms_theme` and `ms_tz`.
+snapshot's JSON (`postgresstudio-diagnostics`, so a 1.x snapshot still compares).
 
 ### What needs no change
 

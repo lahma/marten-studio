@@ -71,10 +71,25 @@ public partial class StylesheetTests
         Declaration(".ms-input.ms-search-filter", "min-height").Should().Be("calc(var(--ms-control-height) + 4px)", "36 px at 32 px, as it was");
 
         // No later section re-declares one of these four sizes with a literal: what wins the cascade is the tokenized declaration.
-        foreach (string selector in new[] { ".ms-btn-icon", ".ms-button", ".ms-btn", ".ms-pagination .ms-button", ".ms-input.ms-search-filter" })
+        foreach (string selector in new[] { ".ms-btn-icon", ".ms-pagination .ms-button", ".ms-input.ms-search-filter" })
         {
             Matches(selector).Should().ContainSingle(selector + " is declared once, so the tokenized rule is the one that wins");
         }
+
+        // A plain button is the floor of the token and its height is its padding's: exactly one rule declares a min-height for it, it is the token, and no rule
+        // gives it a height or a width of its own.
+        foreach (string selector in new[] { ".ms-btn", ".ms-button" })
+        {
+            List<string> rules = Matches(selector);
+            rules.Count(static x => Regex.IsMatch(x, @"(?m)^\s*min-height\s*:", RegexOptions.None, TimeSpan.FromSeconds(5))).Should().Be(1, selector + " has one min-height");
+            Declaration(selector, "min-height", rules.Single(static x => x.Contains("min-height", StringComparison.Ordinal))).Should().Be("var(--ms-control-height)");
+            rules.Should().NotContain(static x => Regex.IsMatch(x, @"(?m)^\s*(height|width)\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)), selector + " has no height or width of its own");
+        }
+
+        // The room for a select's chevron (drawn 8 px from the edge) is a literal, so it does not shrink with the spacing steps; and the back link beside the
+        // gear is the gear's width.
+        Declaration(".ms-select", "padding").Should().Be("var(--ms-space-sm) 24px var(--ms-space-sm) var(--ms-space-sm)");
+        MediaBlock("max-width: 900px", ".ms-back-link {").Should().MatchRegex(@"\.ms-back-link \{\s*width: var\(--ms-control-height\);");
     }
 
     [Fact]

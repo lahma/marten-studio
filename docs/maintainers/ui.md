@@ -58,14 +58,16 @@ Blazor app in the process, so a host's own app fetched the studio's from the **s
 `wwwroot/js/studio.js`, loaded by the shell document `StudioDocument.razor` at the end of `<body>`, before
 `blazor.web.js`, with a **relative** `src` that resolves against the studio-rooted `<base href>` to the
 `_content/DataStudio` mirror under the mount path; its global keeps the name `window.martenStudio`. So the
-remembered theme applies to the prerendered markup, and every global exists before the circuit starts. What must run
+remembered theme, and the remembered density beside it (`applyRememberedDensity`, at the same moment and place), apply to the
+prerendered markup, and every global exists before the circuit starts. What must run
 **before the first paint** is a second classic script, `wwwroot/js/studio-head.js`, loaded in the `<head>` (after the
 stylesheet and the icon, before `<HeadOutlet>`, relative like the first, and neither `defer` nor `async`: it blocks
 rendering, which is its whole purpose). It holds `martenStudio.remember` alone, the restore of the remembered folds and
 panels, whose observer is on the document element so that each element the parser inserts is restored in the observer's
 microtask; the browser paints what it has parsed while it waits for a parser-blocking script at the end of the body, and
 a restore that waited for that script drew a remembered rail open and a remembered About hidden, and moved the page when
-it arrived. The remembered theme's fallback stays in `studio.js`: its main path is the cookie the server renders.
+it arrived. The remembered theme's fallback and the remembered density's stay in `studio.js`: the main path of each is the cookie the
+server renders.
 `NoJsInitializerTests` holds both halves: no `*.lib.module.js` under `wwwroot`, and a shell that still asks for both
 scripts, the head one in the head. A studio navigation resets the `<html>` element's attributes, so state the script keeps there lives in JS and an
 observer re-applies it. History: decision-notes.md, D24.
@@ -113,7 +115,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, `UX3-BRAND` (D56), and last `UX3-LOOK` (how the tokens are used, below; tested in `StylesheetTests.Ux3Look`), the one section that restyles classes earlier sections own, on purpose, and declares none of its own. The final verification pass appended `UX3-FINAL` (tested in `StylesheetTests.Ux3Final`) among the page sections, after `UX3-POLISH-2` and before `UX3-BRAND`. The one part of the stylesheet that is not appended is its top: the `@font-face` rules (section 0) and the two font tokens in the token block (D56), which come before everything because everything uses them. The other edit in place is the base font rules after `.ms-studio`: `:where(.ms-studio) :where(button, input, select, textarea)` takes `font-family: inherit` and `:where(.ms-studio) :where(code, kbd, samp, pre)` the code font, with no specificity, so no element draws in a browser default and any class that sets a font still wins (D56; `FisherFinalBrowserTests` walks the Fisher sample for a visible element whose first family is not Plex).
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, `UX3-BRAND` (D56), and last `UX3-LOOK` (how the tokens are used, below; tested in `StylesheetTests.Ux3Look`), the one section that restyles classes earlier sections own, on purpose, and declares none of its own. The final verification pass appended `UX3-FINAL` (tested in `StylesheetTests.Ux3Final`) among the page sections, after `UX3-POLISH-2` and before `UX3-BRAND`. The one part of the stylesheet that is not appended is its top: the `@font-face` rules (section 0), the two font tokens in the token block (D56), the `--ms-control-height` token and the compact density block in section 1 (#206), which come before everything because everything uses them. The other edit in place is the base font rules after `.ms-studio`: `:where(.ms-studio) :where(button, input, select, textarea)` takes `font-family: inherit` and `:where(.ms-studio) :where(code, kbd, samp, pre)` the code font, with no specificity, so no element draws in a browser default and any class that sets a font still wins (D56; `FisherFinalBrowserTests` walks the Fisher sample for a visible element whose first family is not Plex).
 
 ## D55
 
