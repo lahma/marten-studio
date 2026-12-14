@@ -19524,6 +19524,7 @@ dialog.ms-modal::backdrop {
 /* A heading line inside a page's About, for what belongs to one of the page's sections. */
 .ms-about-heading {
     margin: var(--ms-space-sm) 0 0;
+}
 
 /* ===== UX3-LISTS-B: the Activity page's filter row (D55) ===== */
 
