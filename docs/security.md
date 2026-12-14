@@ -75,10 +75,12 @@ Under a store policy the studio's own words never say how many tenants a store h
 offers its filtered list with "Other…". The Tenants page never says "more than 200". With no tenant selected, Find reads
 a conjoined store's documents and streams only in the tenants the header lists for the visitor, and says so in the same
 sentence however many tenants the store has. One thing still follows discovery, and is a known limit: whether a *typed*
-tenant opens. A tenant the policy admits but discovery did not list (one with no data yet, typed into "Other…") is
-refused as not a tenant of the database while discovery found between one and 200 tenants, and is accepted once it
-found more. When discovery found none, every typed tenant is refused. A visitor who types tenant ids their policy allows
-can therefore tell those cases apart. Accepting any admitted id instead would let a typed id reach a dynamic tenancy's
+tenant opens. "Other…" takes a typed id whatever the store holds - one that found no tenant, one that could not be read and
+one that found many are alike - and the id is then resolved like any scope. A tenant the policy admits but discovery did not
+list (one with no data yet, typed into "Other…") is refused as not a tenant of the database while discovery found between
+one and 200 tenants, and is accepted once it found more. When discovery found none, or could not be read, every typed
+tenant is refused in the same words. A visitor who types tenant ids their policy allows can therefore tell a store with
+more than 200 tenants from one with fewer. Accepting any admitted id instead would let a typed id reach a dynamic tenancy's
 database lookup, which is not read-only (hard rule 14), so that change is left for a later release.
 
 With no store policy configured, layers 2 and 3 ask nothing and everything passes. That is deliberate:

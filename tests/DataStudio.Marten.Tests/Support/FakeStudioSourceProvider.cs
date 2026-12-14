@@ -22,6 +22,9 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
     /// <summary>The sources whose database enumeration throws, as an unreachable master database does.</summary>
     public HashSet<string> FailingSources { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The sources whose tenant discovery throws, as a tenant table the host's own role cannot read does.</summary>
+    public HashSet<string> FailingDiscovery { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Adds a source with <paramref name="databaseIdentities" />, in order: the first is an empty <c>?db=</c>'s.</summary>
     public FakeStudioSourceProvider WithSource(string key, params string[] databaseIdentities)
     {
@@ -97,10 +100,12 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
         }
 
         public ValueTask<TenantList> DiscoverTenantsAsync(IStudioDatabase database, IReadOnlyList<IStudioDatabase> all, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(
-                owner.Tenants.TryGetValue((Registration.Key, database.Identity), out string[]? ids)
-                    ? new TenantList(ids, IsTruncated: false, TenantListSource.Descriptor)
-                    : TenantList.Unavailable);
+            owner.FailingDiscovery.Contains(Registration.Key)
+                ? throw new InvalidOperationException("the tenant tables are unreachable")
+                : ValueTask.FromResult(
+                    owner.Tenants.TryGetValue((Registration.Key, database.Identity), out string[]? ids)
+                        ? new TenantList(ids, IsTruncated: false, TenantListSource.Descriptor)
+                        : TenantList.Unavailable);
 
         public ValueTask<ResolvedSource> CompleteAsync(
             StudioScope scope,

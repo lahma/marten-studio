@@ -32,6 +32,14 @@ Kafka module has `ClusterAuthorizationPolicy` and `CapabilityAuthorizationPolicy
 Known limit: under a policy refusing by registered name, a case variant tells a refused source or database from a missing
 one, as matching ignores case.
 
+**Under a store policy every tenant listing is open to a typed id** (task x8k4). The header's tenant list is the tenants the policy
+admits, and the catalog marks every list it hands the state as possibly incomplete (`TenantList.IsTruncated`) - the filtered
+one, one that found no tenant, one that could not be read, one the policy's own handler broke (a list with no tenant asks the
+handler nothing) - so the selector's "Other…" is drawn for each and the state takes what is typed into it, whatever the store
+holds. A typed id is resolved and authorized like any other scope: the policy first, then the module's provider checks it against
+its own unfiltered list, so one the store does not have is refused as not a tenant of its database, and a handler that throws
+stops the resolution. Nothing becomes addressable that was not. With no store policy, nothing changes.
+
 ## The Marten module's reach rule
 
 **A whole-database operation is asked as `(store, database, null)`, unless the database is exclusively the selected tenant's** (`DatabaseReach.IsExclusivelyTenantsAsync`, the Tenants overview's placement through `IsExclusivelyTenants`; the operations are listed under *Reach, not scope* in [sql-and-catalog.md](sql-and-catalog.md#d27)). Four conditions, each a way a database can hold more than its one listed tenant: the tenancy is not pooled by design (sharded); the database is not the tenancy's default database *while an untenanted session can reach it*; its `TenantIds` are exactly `[tenant]` after `AllDatabases()`; no other database of the store is the same physical database.

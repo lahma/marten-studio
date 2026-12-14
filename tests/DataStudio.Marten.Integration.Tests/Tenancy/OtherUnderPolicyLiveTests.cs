@@ -1,0 +1,254 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DataStudio.Marten.Integration.Tests.Tenancy;
+
+/// <summary>
+/// Task x8k4: under a store policy "Other…" takes a typed tenant id whatever the store listed, and the refusal is where every scope's is -
+/// the Marten provider's own check at resolution - never the state's silent drop. Over real Postgres and the real provider.
+/// </summary>
+/// <remarks>
+/// A conjoined store with one database. The three premises: a store whose tenant columns hold no tenant (the list comes back empty), a
+/// store whose tenant tables cannot be read (the list could not be answered), and a host whose policy handler throws for a tenant. In
+/// each the visitor types an id, the state takes it, and resolving it fails closed: the scope is never completed, so no data call reads
+/// for it. A tenant the policy refuses is refused as before, which is the other half of what the visitor can tell apart.
+/// </remarks>
+public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
+{
+    private const string Prefix = "x8k4_other_";
+
+    private const string Typed = "typed-tenant";
+
+    private const string Policy = "OtherUnderPolicy";
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static void Configure(StoreOptions options, string database)
+    {
+        options.Connection(database);
+        options.DatabaseSchemaName = "app";
+        options.Events.DatabaseSchemaName = "app_events";
+        options.Schema.For<TenancyNote>().MultiTenanted();
+        options.Events.AddEventType<TenancyNoteWritten>();
+    }
+
+    private static TenancyStudio StartUnder(string database, Func<MartenStoreResource, bool> policy) => TenancyStudio.Start(
+        options => Configure(options, database),
+        extra: services => services.AddAuthorization(options => options.AddPolicy(
+            Policy,
+            builder => builder.RequireAssertion(context => context.Resource is MartenStoreResource resource && policy(resource)))),
+        studio: options => options.StoreAuthorizationPolicy = Policy);
+
+    private static async Task<StudioState> OpenAsync(IServiceProvider services)
+    {
+        var state = services.GetRequiredService<StudioState>();
+        await state.EnsureInitializedAsync(Token);
+        state.ActiveScope.Should().NotBeNull("the store lists its one database");
+        state.ShowTenantSelector.Should().BeTrue("the store has a conjoined document type");
+
+        return state;
+    }
+
+    /// <summary>What the visitor's pages do with the scope the state took: the gate asks the policy, then every data call resolves.</summary>
+    private static async Task AssertRefusedAtResolutionAsync(IServiceProvider services, StudioState state, string tenant, string reason)
+    {
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, tenant, Token);
+        state.ActiveScope!.TenantId.Should().Be(tenant, "the state takes what is typed: " + reason);
+
+        var resolver = services.GetRequiredService<StudioScopeResolver>();
+        var documents = services.GetRequiredService<IDocumentDataService>();
+
+        KeyNotFoundException refusal = (await FluentActions
+            .Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token))
+            .Should().ThrowAsync<KeyNotFoundException>(reason)).Which;
+
+        // The message every page shows (Documents' ErrorAlert, Query's martenError): the typed id, escaped and bounded, and a real database.
+        refusal.Message.Should().Contain("is not a tenant of database").And.Contain("in Marten store 'default'");
+
+        // A data call goes through the same resolution first, so it throws before it reads anything.
+        await FluentActions
+            .Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token))
+            .Should().ThrowAsync<KeyNotFoundException>("no read runs for a tenant the source does not answer for");
+    }
+
+    [PostgresFact]
+    public async Task A_store_whose_tenant_columns_hold_no_tenant_takes_a_typed_id_and_refuses_it_at_resolution()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "empty"], Token);
+
+        // The schema exists and no document was written: discovery reads the tenant columns and finds none.
+        await using (DocumentStore seed = DocumentStore.For(options => Configure(options, owned[0])))
+        {
+            await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+        }
+
+        ServerSnapshot before = await ServerSnapshot.ReadAsync(owned.ConnectionStrings, Prefix, null, Token);
+
+        await using TenancyStudio studio = StartUnder(owned[0], static _ => true);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+
+        state.AvailableTenants.Ids.Should().BeEmpty();
+        state.AvailableTenants.Source.Should().Be(TenantListSource.Queried, "the premise: discovery answered, with nothing");
+        state.AvailableTenants.IsTruncated.Should().BeTrue("under a policy even an empty list is not claimed to be the whole truth");
+
+        await AssertRefusedAtResolutionAsync(services, state, Typed, "the list is empty, so the provider's own check refuses it");
+
+        before.ShouldBeUnchangedIn(await ServerSnapshot.ReadAsync(owned.ConnectionStrings, Prefix, null, Token));
+    }
+
+    [PostgresFact]
+    public async Task A_store_whose_tenant_tables_cannot_be_read_takes_a_typed_id_and_refuses_it_at_resolution()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "unread"], Token);
+
+        // No schema was ever applied: the tenant tables are not there to read, so the list is the one that could not be answered.
+        await using TenancyStudio studio = StartUnder(owned[0], static _ => true);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+
+        state.AvailableTenants.Ids.Should().BeEmpty();
+        state.AvailableTenants.Source.Should().Be(TenantListSource.Unavailable);
+        state.AvailableTenants.IsTruncated.Should().BeTrue();
+
+        await AssertRefusedAtResolutionAsync(services, state, Typed, "the list could not be read, so the provider's own check refuses it");
+    }
+
+    [PostgresFact]
+    public async Task A_store_that_lists_tenants_refuses_a_typed_stranger_the_same_way()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "listed"], Token);
+        await SeedAsync(owned[0], "acme");
+
+        await using TenancyStudio studio = StartUnder(owned[0], static _ => true);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+
+        state.AvailableTenants.Ids.Should().Equal("acme");
+        string listed = (await FluentActions
+            .Awaiting(async () => await ResolveTypedAsync(services, state, Typed))
+            .Should().ThrowAsync<KeyNotFoundException>()).Which.Message;
+
+        // The same words as for a store that listed none: nothing tells the visitor whether the store listed any tenant at all.
+        listed.Should().Be($"'{Typed}' is not a tenant of database '{state.ActiveScope!.DatabaseId}' in Marten store 'default'.");
+
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "acme", Token);
+        state.ActiveScope.TenantId.Should().Be("acme");
+        _ = await services.GetRequiredService<StudioScopeResolver>().ResolveAsync(state.ActiveScope, null, Token);
+    }
+
+    /// <summary>
+    /// A host whose policy handler throws for a tenant: the catalog lists nothing (9221), the state takes the typed id, and resolution does not
+    /// complete a scope - the exception reaches the caller, never a resolved scope and never data.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_policy_handler_that_throws_for_a_tenant_never_lets_a_typed_id_resolve()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "throws"], Token);
+        await SeedAsync(owned[0], "acme");
+
+        await using TenancyStudio studio = StartUnder(owned[0], static resource => resource.TenantId is null
+            ? true
+            : throw new InvalidOperationException("The host's tenant handler could not reach its directory."));
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+
+        state.AvailableTenants.Ids.Should().BeEmpty("a policy that could not answer has allowed nothing");
+        state.AvailableTenants.IsTruncated.Should().BeTrue();
+
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "acme", Token);
+        state.ActiveScope!.TenantId.Should().Be("acme", "the state takes the typed id; resolution is where it is refused");
+
+        var resolver = services.GetRequiredService<StudioScopeResolver>();
+        var documents = services.GetRequiredService<IDocumentDataService>();
+
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token))
+            .Should().ThrowAsync<InvalidOperationException>("the handler's failure stops the resolution; it is never read as a yes");
+        await FluentActions.Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token))
+            .Should().ThrowAsync<InvalidOperationException>("and no data call reads for that tenant");
+    }
+
+    /// <summary>
+    /// What the visitor can tell apart under a policy, written down so a change to it is a decision: a real tenant the policy refuses is
+    /// "not authorized" (the gate, and the resolver's own refusal), and an id the policy admits that the source does not have is "not a
+    /// tenant of" - the policy is asked first, so neither answer says whether a refused tenant exists.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_tenant_the_policy_refuses_and_a_tenant_the_source_lacks_are_told_apart_by_the_policy_only()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "apart"], Token);
+        await SeedAsync(owned[0], "acme", "globex");
+
+        await using TenancyStudio studio = StartUnder(owned[0], static resource => resource.TenantId is null or "acme" or Typed);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+        var authorization = services.GetRequiredService<StudioAuthorization>();
+        var resolver = services.GetRequiredService<StudioScopeResolver>();
+
+        state.AvailableTenants.Ids.Should().Equal(["acme"], "globex is not the visitor's to see");
+
+        // (b) a real tenant the policy refuses.
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "globex", Token);
+        state.ActiveScope!.TenantId.Should().Be("globex");
+        (await authorization.IsAuthorizedAsync(state.ActiveScope, capability: null, Token)).Should().BeFalse("the page frame draws \"Not authorized\"");
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token)).Should().ThrowAsync<StudioNotAuthorizedException>();
+
+        // (b') a tenant that exists nowhere, which the policy refuses as well: the same answer as (b).
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "umbrella", Token);
+        state.ActiveScope!.TenantId.Should().Be("umbrella");
+        (await authorization.IsAuthorizedAsync(state.ActiveScope, capability: null, Token)).Should().BeFalse();
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token)).Should().ThrowAsync<StudioNotAuthorizedException>();
+
+        // (a) an id the policy admits and the source does not have: the page frame admits it, and the data call says it is not a tenant.
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, Typed, Token);
+        (await authorization.IsAuthorizedAsync(state.ActiveScope!, capability: null, Token)).Should().BeTrue();
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope!, null, Token)).Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    /// <summary>What the message says of an id that is not a tenant: escaped and bounded before the page prints it (and Razor encodes it).</summary>
+    [PostgresFact]
+    public async Task The_refusal_of_a_typed_id_escapes_what_was_typed()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "escaped"], Token);
+
+        await using TenancyStudio studio = StartUnder(owned[0], static _ => true);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+
+        string hostile = "a'b\nc<i>d" + new string('z', 150);
+        string message = (await FluentActions
+            .Awaiting(async () => await ResolveTypedAsync(services, state, hostile))
+            .Should().ThrowAsync<KeyNotFoundException>()).Which.Message;
+
+        message.Should().NotContain("\n", "a line break in a typed id is escaped before it is logged and audited whole");
+        message.Length.Should().BeLessThan(600, "the id and the database are bounded");
+    }
+
+    private static async Task<ResolvedScope> ResolveTypedAsync(IServiceProvider services, StudioState state, string tenant)
+    {
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, tenant, Token);
+        state.ActiveScope!.TenantId.Should().Be(tenant);
+
+        return await services.GetRequiredService<StudioScopeResolver>().ResolveAsync(state.ActiveScope, null, Token);
+    }
+
+    private static async Task SeedAsync(string database, params string[] tenants)
+    {
+        await using DocumentStore seed = DocumentStore.For(options => Configure(options, database));
+        await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+        foreach (string tenant in tenants)
+        {
+            await using IDocumentSession session = seed.LightweightSession(tenant);
+            session.Store(new TenancyNote { Id = Guid.NewGuid(), Text = tenant });
+            await session.SaveChangesAsync(Token);
+        }
+    }
+}

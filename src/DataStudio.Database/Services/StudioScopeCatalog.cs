@@ -504,7 +504,7 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
 
             LogTenantDiscoveryFailed(storeKey, exception);
 
-            return new StoreScopeFacts(cardinality, showTenants, TenantList.Unavailable, null);
+            return new StoreScopeFacts(cardinality, showTenants, MarkedUnderPolicy(TenantList.Unavailable), null);
         }
 
         try
@@ -526,7 +526,7 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
 
             logger.TenantPolicyFailed(level, exception, storeKey, identity);
 
-            return new StoreScopeFacts(cardinality, showTenants, TenantList.Unavailable, null);
+            return new StoreScopeFacts(cardinality, showTenants, MarkedUnderPolicy(TenantList.Unavailable), null);
         }
     }
 
@@ -549,18 +549,20 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
     /// </para>
     /// <para>
     /// <b>A filtered listing is never claimed to be complete</b> (DB-0-fix-2, F7). Under a policy the
-    /// answer is always marked <see cref="TenantList.IsTruncated" />, whether or not discovery hit its cap:
-    /// "there may be tenants this list does not show" is true for every visitor a policy filters, and
-    /// saying it only when discovery found more than two hundred told them that it had. It is also what
-    /// lets <c>ScopeSelector</c> offer the filtered list with an "Other…" entry beside it - the way to reach
-    /// an allowed tenant past the cap - and have <see cref="StudioState.SetScopeAsync" /> accept what is
-    /// typed there, the same way whatever the source holds. What is typed is resolved like any other scope,
-    /// so a tenant the policy refuses is refused by the layout and by every data call; the list the
-    /// visitor is <em>shown</em> still names only the ones it allows.
+    /// answer is always marked <see cref="TenantList.IsTruncated" />, whether or not discovery hit its cap,
+    /// and whether it found no tenant or could not be read (<see cref="DescribeDatabaseAsync" /> marks the
+    /// lists of its two failures the same way): "there may be tenants this list does not show" is true for
+    /// every visitor a policy filters, and saying it only when discovery found more than two hundred, or
+    /// found some, told them that it had. It is also what lets <c>ScopeSelector</c> offer the filtered list
+    /// with an "Other…" entry beside it - the way to reach an allowed tenant past the cap - and have
+    /// <see cref="StudioState.SetScopeAsync" /> accept what is typed there, the same way whatever the
+    /// source holds. What is typed is resolved like any other scope, so a tenant the policy refuses is
+    /// refused by the layout and by every data call, and one the source does not have by the source; the
+    /// list the visitor is <em>shown</em> still names only the ones it allows.
     /// </para>
     /// <para>
     /// A handler that throws is not answered here; <see cref="DescribeAsync" /> logs it as event 9221 and
-    /// lists nothing.
+    /// lists nothing. A list with no tenant in it asks the policy nothing.
     /// </para>
     /// </remarks>
     private async Task<TenantList> FilterTenantsAsync(
@@ -569,9 +571,14 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
         TenantList tenants,
         CancellationToken cancellationToken)
     {
-        if (!authorization.IsEnabled || tenants.Ids.Count == 0)
+        if (!authorization.IsEnabled)
         {
             return tenants;
+        }
+
+        if (tenants.Ids.Count == 0)
+        {
+            return MarkedUnderPolicy(tenants);
         }
 
         List<string> allowed = await authorization
@@ -582,8 +589,15 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return tenants with { Ids = allowed, IsTruncated = true };
+        return MarkedUnderPolicy(tenants with { Ids = allowed });
     }
+
+    /// <summary>
+    /// <paramref name="tenants" /> marked as possibly incomplete when a store policy is configured, and as they are otherwise. Ids and
+    /// source are never touched.
+    /// </summary>
+    private TenantList MarkedUnderPolicy(TenantList tenants) =>
+        authorization.IsEnabled && !tenants.IsTruncated ? tenants with { IsTruncated = true } : tenants;
 
     /// <summary>The databases of one source the visitor may see, one per identity.</summary>
     /// <remarks>
