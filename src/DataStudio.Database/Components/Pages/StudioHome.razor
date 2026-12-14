@@ -18,12 +18,8 @@
 
 @if (homeElsewhere is null)
 {
-    @* The page is its module's home body, and that body is its main content (D55): it carries its own header and its own parts, which the
-       page's packets convert one family at a time. This element only marks it, so a measure of "the first screen" finds the module's overview
-       and nothing stands above it. *@
-    <div data-ms-main>
-        <DynamicComponent Type="Descriptor.HomeComponent" />
-    </div>
+    @* The page is its module's home body (D55): the overview draws its own header and marks its own main content, so this page draws neither. *@
+    <DynamicComponent Type="Descriptor.HomeComponent" />
 }
 
 @code

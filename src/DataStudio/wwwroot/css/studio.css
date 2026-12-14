@@ -19349,6 +19349,8 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     align-items: center;
     gap: var(--ms-space-sm);
+}
+
 /* ===== UX3-CHROME: the rail's folds, the front page's badges, the Kafka progress popover (D55) ===== */
 
 /* The rail's sections fold (UX3-CHROME 1/5). Each section of the rail is a native <details> that martenStudio.remember restores and stores per browser, drawn open: a
