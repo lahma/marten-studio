@@ -226,8 +226,20 @@
         await live.StartAsync(Settings.EffectiveHealthInterval, TickAsync, token);
     }
 
-    /// <summary>The id an address's fragment names, until the page has scrolled to it once.</summary>
+    /// <summary>The id an address's fragment names, until the page has found it and revealed it once.</summary>
     private string? linkedAnchor;
+
+    /// <summary>The read the reveal last looked in, so one read is looked in once.</summary>
+    private ConnectionPageView? revealedIn;
+
+    /// <summary>How many reads the reveal has looked in for an element that was not there; it gives up after <see cref="MaxRevealAttempts" />.</summary>
+    private int revealAttempts;
+
+    /// <summary>
+    /// How many reads are looked in for the element the address names: a card that a later read brings (the health report or the server's own
+    /// answer arriving after the first draw) is still revealed, and an address that names nothing the page draws costs a bounded number of looks.
+    /// </summary>
+    private const int MaxRevealAttempts = 6;
 
     /// <summary>
     /// The element id an address's fragment names, or <see langword="null" /> when it names none: <c>#conn-…</c> only, as every id this
@@ -250,8 +262,10 @@
     /// Once the page is drawn, reveals the element the address's fragment names: every <c>details</c> around it opens (a note card sits in the closed
     /// "Good to know" fold) and the page scrolls to it, through the script the Health page's finding links use. It runs after the render the read causes, because
     /// a browser looks for the fragment when the document arrives, before the circuit has read anything, and finds nothing; and it
-    /// runs once, so a poll that redraws the page does not scroll the visitor back. Only an id the address names goes to the script,
-    /// which looks it up by id and does nothing else with it; an element that is not drawn (a filtered row) is left.
+    /// runs once <b>when the element was found</b>, so a poll that redraws the page does not scroll the visitor back. An element the read
+    /// did not carry (a card that a later read brings, a filtered row) is looked for again in the next read, up to <see cref="MaxRevealAttempts" />
+    /// reads, and a row drawn meanwhile starts open (<c>OpenId</c>); giving up at the first read lost the card for good, since the address was
+    /// spent. Only an id the address names goes to the script, which looks it up by id and does nothing else with it.
     /// </summary>
     private async Task RevealLinkedAnchorAsync()
     {
@@ -260,11 +274,21 @@
             return;
         }
 
-        linkedAnchor = null;
+        if (ReferenceEquals(view, revealedIn) || revealAttempts >= MaxRevealAttempts)
+        {
+            return;
+        }
+
+        revealedIn = view;
+        revealAttempts++;
 
         try
         {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", lifetime.Token, id);
+            // The address is spent only when the element was there to reveal.
+            if (await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", lifetime.Token, id) && linkedAnchor == id)
+            {
+                linkedAnchor = null;
+            }
         }
         catch (OperationCanceledException)
         {
