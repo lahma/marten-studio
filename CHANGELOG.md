@@ -153,6 +153,17 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   list or a row grid draws one inset ring at least 3:1 against a plain, a hovered and a selected row in both themes. Rules no page used
   any more are removed.
 - **Fix, every module:** a section of the rail the visitor folded, and a panel they opened, are restored before the page is first drawn, from a small script in the page's head; on a slow connection the rail was drawn open and folded a moment later, and a remembered About appeared after the page and moved it down.
+- **Pages, every module:** the leftovers of the page-anatomy work. The SQL editor starts at two rows and grows with its text to twelve,
+  then scrolls; a query's error is a light notice whose excerpt is drawn only past the start of the line; the Plan page's timeout stands
+  beside its run button and is disabled while a run is in flight, and its options wrap in even columns on a phone; a running live tail's
+  line has a row of its own and its chips keep their height; a notice is never cut (a table's comment, the Statements window and the Dead
+  letters parking notice are one line that opens, or a whole sentence); the Event feed's follow switch stands in its filter row, and its
+  event-type filter shows two whole rows of chips; and Statements says the studio's own cost in one sentence with a note.
+- **Pages, Marten, Postgres and Kafka modules:** on a phone the Documents list comes before its side panels, and before them in the
+  page's markup too, so the keyboard and a screen reader reach the documents first; Kafka Search and Live tail choose their topics in a
+  compact, remembered fold with the isolation option on one line, so the results start within 450 px of the top at 1440x900; a Kafka
+  setting name breaks only after a dot, never inside a word; and every page has one main content in each of its settled states, the
+  empty state, the refusal or the error standing in for it, while a loading line is never one.
 
 # 3.0.0-preview.9
 
