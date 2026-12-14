@@ -7,6 +7,7 @@ using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -57,7 +58,8 @@ public class StudioScopeCatalogOtherUnderPolicyTests
     private static (StudioScopeCatalog Catalog, StudioAuthorization Authorization, TestStoreAuthorizationService Policies) Build(
         FakeStudioSourceProvider sources,
         bool underPolicy,
-        string scenario)
+        string scenario,
+        CapturingLoggerProvider? logs = null)
     {
         var policies = new TestStoreAuthorizationService();
         if (scenario == "handler threw")
@@ -75,7 +77,7 @@ public class StudioScopeCatalogOtherUnderPolicyTests
             policies,
             users);
 
-        return (new StudioScopeCatalog(sources, authorization, NullLogger<StudioScopeCatalog>.Instance), authorization, policies);
+        return (new StudioScopeCatalog(sources, authorization, logs?.CreateFactory().CreateLogger<StudioScopeCatalog>() ?? NullLogger<StudioScopeCatalog>.Instance), authorization, policies);
     }
 
     /// <summary>Where the list a visitor under a policy is handed came from: the source's own for a list that found none, nothing for the rest.</summary>
@@ -87,27 +89,62 @@ public class StudioScopeCatalogOtherUnderPolicyTests
     [MemberData(nameof(Cases))]
     public async Task Under_a_policy_every_list_that_has_no_tenant_to_show_is_marked_possibly_incomplete(string scenario)
     {
-        (StudioScopeCatalog catalog, _, _) = Build(SourceFor(scenario), underPolicy: true, scenario);
+        (StudioScopeCatalog catalog, _, TestStoreAuthorizationService policies) = Build(SourceFor(scenario), underPolicy: true, scenario);
 
         StoreScopeFacts facts = await catalog.DescribeAsync(Store, Database, Token);
 
         facts.ShowTenantSelector.Should().BeTrue();
+        if (scenario != "handler threw")
+        {
+            // A guard rather than a proof (it holds on the code before this change too): a list with no tenant has no id to ask the handler about.
+            policies.Calls.Should().BeEmpty("there is no id to ask about");
+        }
+
         facts.Tenants.Ids.Should().BeEmpty("the visitor is shown no tenant, as before");
         facts.Tenants.IsTruncated.Should().BeTrue("a list under a policy is never claimed to be the whole truth, whatever the store holds");
         facts.Tenants.Source.Should().Be(SourceOf(scenario), "the mark moves neither the ids nor where the list came from");
     }
 
+    /// <summary>A database that disappeared between the listing and its description: the header is still shown, so its list is marked like any other.</summary>
     [Theory]
-    [InlineData("found none")]
-    [InlineData("never answered")]
-    [InlineData("discovery threw")]
-    public async Task A_list_with_no_tenant_in_it_asks_the_policy_nothing(string scenario)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_list_of_a_database_that_is_gone_is_marked_under_a_policy_only(bool underPolicy)
     {
-        (StudioScopeCatalog catalog, _, TestStoreAuthorizationService policies) = Build(SourceFor(scenario), underPolicy: true, scenario);
+        (StudioScopeCatalog catalog, _, _) = Build(SourceFor("found none"), underPolicy, "found none");
 
-        _ = await catalog.DescribeAsync(Store, Database, Token);
+        StoreScopeFacts facts = await catalog.DescribeAsync(Store, "vanished", Token);
 
-        policies.Calls.Should().BeEmpty("there is no id to ask about, and a handler is never called for none");
+        facts.ShowTenantSelector.Should().BeTrue();
+        facts.Tenants.Ids.Should().BeEmpty();
+        facts.Tenants.Source.Should().Be(TenantListSource.Unavailable);
+        facts.Tenants.IsTruncated.Should().Be(underPolicy);
+    }
+
+    /// <summary>
+    /// A handler that throws for one listed tenant and admits another: the whole list is lost to the handler-failed path (event 9221, once), and
+    /// the state takes the admitted tenant typed into "Other…".
+    /// </summary>
+    [Fact]
+    public async Task A_handler_that_throws_for_one_listed_tenant_lists_nothing_once_and_the_admitted_one_can_be_typed()
+    {
+        var logs = new CapturingLoggerProvider();
+        FakeStudioSourceProvider sources = SourceFor("handler threw");
+        (StudioScopeCatalog catalog, _, TestStoreAuthorizationService policies) = Build(sources, underPolicy: true, "found none", logs);
+        policies.Allow(static resource => resource.TenantId == "globex"
+            ? throw new InvalidOperationException("The host's tenant handler could not reach its directory.")
+            : true);
+
+        StoreScopeFacts facts = await catalog.DescribeAsync(Store, Database, Token);
+
+        facts.Tenants.Ids.Should().BeEmpty();
+        facts.Tenants.IsTruncated.Should().BeTrue();
+        logs.Entries.Where(static x => x.EventId.Id == 9221).Should().ContainSingle();
+
+        var state = new StudioState(catalog, NullLogger<StudioState>.Instance);
+        await state.EnsureInitializedAsync(Token);
+        await state.SetScopeAsync(Store, Database, "acme", Token);
+        state.ActiveScope!.TenantId.Should().Be("acme", "the policy admits it, and the state takes what is typed");
     }
 
     [Fact]

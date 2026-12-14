@@ -486,7 +486,7 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
 
             if (database is null)
             {
-                return new StoreScopeFacts(cardinality, showTenants, TenantList.Unavailable, null);
+                return new StoreScopeFacts(cardinality, showTenants, MarkedUnderPolicy(TenantList.Unavailable), null);
             }
 
             identity = database.Identity;
@@ -556,9 +556,11 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
     /// found some, told them that it had. It is also what lets <c>ScopeSelector</c> offer the filtered list
     /// with an "Other…" entry beside it - the way to reach an allowed tenant past the cap - and have
     /// <see cref="StudioState.SetScopeAsync" /> accept what is typed there, the same way whatever the
-    /// source holds. What is typed is resolved like any other scope, so a tenant the policy refuses is
-    /// refused by the layout and by every data call, and one the source does not have by the source; the
-    /// list the visitor is <em>shown</em> still names only the ones it allows.
+    /// source holds. What is typed is resolved like any other scope: it opens only if the policy and the
+    /// provider's own check both accept it. The policy refuses a tenant in the layout and in every data
+    /// call, and the provider refuses one its own list does not carry while that list is complete (200 or
+    /// fewer). A tenant both accept that this list could not show, because the handler threw for another
+    /// tenant, opens. The list the visitor is <em>shown</em> still names only the ones it allows.
     /// </para>
     /// <para>
     /// A handler that throws is not answered here; <see cref="DescribeAsync" /> logs it as event 9221 and
