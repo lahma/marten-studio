@@ -71,7 +71,7 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
     }
 
     private static string PinnedText(DekafConsumerSettings consumer) =>
-        string.Create(CultureInfo.InvariantCulture, $"{DekafConsumerSettings.PrefetchPipelineDepth}, {DekafConsumerSettings.ConnectionsPerBroker}, {consumer.FetchBufferMemoryBytes / (1024 * 1024)} MiB, {DekafConsumerSettings.CheckCrcs}");
+        string.Create(CultureInfo.InvariantCulture, $"{DekafConsumerSettings.PrefetchPipelineDepth}, {DekafConsumerSettings.ConnectionsPerBroker}, {consumer.FetchBufferMemoryBytes / (1024 * 1024)} MiB, {DekafConsumerSettings.CheckCrcs}, {DekafConsumerSettings.QueuedMinMessages}");
 
     private static string ReconnectText(DekafConsumerSettings consumer) =>
         ((int)consumer.ReconnectBackoff.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " to " + ((int)consumer.ReconnectBackoffMax.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " ms";
@@ -100,7 +100,8 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
             new("default.api.timeout", consumer.ApiTimeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture) + " s", KafkaDekafText.ConnectionNeverOpens),
             new("connections.max.idle.ms", ((int)DekafConnectionSettings.IdleClose.TotalMilliseconds).ToString(CultureInfo.InvariantCulture), KafkaDekafText.IdleClosedFirst),
             new("reconnect.backoff.ms, reconnect.backoff.max.ms", ReconnectText(consumer), KafkaDekafText.ComesBackPatiently),
-            new("prefetch.pipeline.depth, connections.per.broker, fetch.buffer.memory, check.crcs", PinnedText(consumer), KafkaDekafText.DefaultsPinned),
+            new("prefetch.pipeline.depth, connections.per.broker, fetch.buffer.memory, check.crcs, queued.min.messages", PinnedText(consumer), KafkaDekafText.DefaultsPinned),
+            new("max.decompressed.batch.bytes", DekafConsumerSettings.MaxDecompressedBatchBytes.ToString(CultureInfo.InvariantCulture), KafkaDekafText.BatchTooLarge),
             new("interceptors, host handlers and a builder callback", CallbackText(definition), KafkaDekafText.HostCodeNeverRuns),
             new("enable.metrics.push", "false", KafkaDekafText.NoMetricsPush),
         ];

@@ -122,16 +122,16 @@ public class NpgsqlVersionTests
 
         SingleProperty("DataStudioKafkaWolverineExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31 and 1.32.1, which WolverineFx.Kafka 7.0.0-rc.5 to 7.0.0 bring, ask for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), a central pin below it is NU1109, and the rule for floors makes it the adapter's floor");
 
-        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did).
+        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.34.0 asks for 10.0.16 (as 1.35.0 does).
         foreach (string id in abstractionIds)
         {
             ((string?) KafkaRow(id, "DataStudioKafkaDekafDriver").Attribute("Version")).Should().Be("$(DataStudioDekafExtensionsVersion)");
         }
 
-        // Like DataStudioExtensionsFloor and DataStudioExtensionsVersion, three properties (770-L): the Floor is what Dekaf 1.31.0 asks for and what Pack packs the driver with, the Latest is what Dekaf 1.33.0 asks for, and the
+        // Like DataStudioExtensionsFloor and DataStudioExtensionsVersion, three properties (770-L): the Floor is what Dekaf 1.34.0 asks for and what Pack packs the driver with, the Latest is what Dekaf 1.35.0 asks for, and the
         // Version is what is restored: the Latest at the latest-tested pass and the Floor otherwise. Each of the first two is defined once, and the Version by exactly the two lines below.
-        SingleProperty("DataStudioDekafExtensionsFloor").Should().Be("10.0.15", "Dekaf 1.31.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.15");
-        SingleProperty("DataStudioDekafExtensionsLatest").Should().Be("10.0.16", "Dekaf 1.33.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.16");
+        SingleProperty("DataStudioDekafExtensionsFloor").Should().Be("10.0.16", "Dekaf 1.34.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.16");
+        SingleProperty("DataStudioDekafExtensionsLatest").Should().Be("10.0.16", "Dekaf 1.35.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.16");
         PackagesProps.Value.Descendants().Where(static x => x.Name.LocalName == "DataStudioDekafExtensionsVersion")
             .Select(static x => ((string?) x.Attribute("Condition"), x.Value.Trim())).Should().Equal(
                 ("'$(DataStudioDekafVersion)' == '$(DataStudioDekafLatest)'", "$(DataStudioDekafExtensionsLatest)"),

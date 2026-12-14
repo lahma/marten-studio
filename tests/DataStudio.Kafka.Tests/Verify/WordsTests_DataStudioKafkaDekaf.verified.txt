@@ -10,6 +10,9 @@ the authentication given to AddCluster, applied first and checked
 [AuthenticationSet]
 the authentication given to AddCluster (what it holds is never shown)
 
+[BatchTooLarge]
+a record batch that decompresses to more than 100 MiB is more than the driver reads: its partition is reported as failed, the batch is never read and the scan does not skip it
+
 [CallbackRunsChecked]
 a builder callback, run first and checked
 
@@ -29,7 +32,7 @@ a connection that never opens would otherwise wait 60 s
 consumer
 
 [DefaultsPinned]
-Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory
+Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory or turn its prefetch off
 
 [ExplicitNeverInherited]
 explicit, never inherited

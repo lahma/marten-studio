@@ -96,7 +96,8 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
 
     /// <summary>
     /// The admin builder, in the order that makes the driver's settings the last word: the neutral connection (servers, TLS, PLAIN or SCRAM), then the cluster's callback when it has one, then the overrides
-    /// (client id, no metrics push, the engine's request timeout, no auto-creation, Dekaf's metadata refresh interval, the idle close, the reconnect backoffs and the engine's logger). The driver never applies its
+    /// (client id, no metrics push, the engine's request timeout, no auto-creation, Dekaf's metadata refresh interval, the idle close, the reconnect backoffs and the engine's logger), and, for a cluster with a callback, the driver's own
+    /// client-state listener (<see cref="DekafNoClientState" />), so that no listener of the host's runs on this client. The driver never applies its
     /// SASL after the callback, which would clobber a callback's OAuth or MSK IAM. A cluster with no callback takes the same path with no callback.
     /// </summary>
     /// <param name="loggerFactory">The engine's logger adapter.</param>
@@ -127,7 +128,7 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
             (callback as Action<AdminClientBuilder> ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.WrongType)))(builder);
         }
 
-        return builder
+        AdminClientBuilder overridden = builder
             .WithClientId(Endpoint.ClientId)
             .WithMetricsPush(MetricsPush)
             .WithRequestTimeout(RequestTimeout)
@@ -137,6 +138,9 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
             .WithConnectionsMaxIdle(ConnectionsMaxIdle)
             .WithReconnectBackoff(ReconnectBackoff)
             .WithReconnectBackoffMax(ReconnectBackoffMax);
+
+        // A cluster with no callback has no listener to replace, so it is built with none. A callback's own is replaced last (D37).
+        return Endpoint.Callback is null ? overridden : overridden.WithClientStateListener(DekafNoClientState.Instance);
     }
 }
 
@@ -208,6 +212,19 @@ internal sealed record DekafConsumerSettings(
 
     /// <summary>Dekaf's <c>ConsumerOptions.CheckCrcs</c> default: the CRC of every batch is checked, which a callback's <c>ForHighThroughput()</c> turns off.</summary>
     public static bool CheckCrcs => true;
+
+    /// <summary>
+    /// Dekaf's <c>ConsumerOptions.MaxDecompressedBatchBytes</c> default (100 MiB, as librdkafka; Dekaf 1.34.0), set last so that a callback cannot raise what one record batch may decompress to in a scan's memory. Dekaf keeps the default
+    /// in an internal constant, so this is the driver's own copy, and <c>DekafOverridesTests</c> reads Dekaf's from a built consumer and requires the two to be equal. A batch over it is a failed partition (<see cref="DekafErrors.BatchTooLargeCode" />),
+    /// never read.
+    /// </summary>
+    public static int MaxDecompressedBatchBytes => 100 * 1024 * 1024;
+
+    /// <summary>
+    /// Dekaf's <c>ConsumerOptions.QueuedMinMessages</c> default (100,000), set last so that a callback cannot turn prefetch off under a scan (<c>1</c>, the old default, does that, and below Dekaf 1.35.0 can deliver offsets twice after a
+    /// resume). Dekaf keeps the default in an internal constant, so this is the driver's own copy, and <c>DekafOverridesTests</c> reads Dekaf's from a built consumer and requires the two to be equal.
+    /// </summary>
+    public static int QueuedMinMessages => 100_000;
 
     /// <summary>
     /// Dekaf's default of the metadata refresh interval (<c>_metadataMaxAge ?? TimeSpan.FromMinutes(15)</c> in its builder), set last when a callback is present: the builder keeps it outside
@@ -282,6 +299,8 @@ internal sealed record DekafConsumerSettings(
             .WithAdaptiveConnections(MaxConnectionsPerBroker)
             .WithFetchBufferMemory(FetchBufferMemoryBytes)
             .WithCheckCrcs(CheckCrcs)
+            .WithMaxDecompressedBatchBytes(MaxDecompressedBatchBytes)
+            .WithQueuedMinMessages(QueuedMinMessages)
             .WithDefaultApiTimeout(ApiTimeout)
             .WithBootstrapResolveTimeout(BootstrapResolveTimeout)
             .WithConnectionsMaxIdle(ConnectionsMaxIdle)
@@ -294,6 +313,7 @@ internal sealed record DekafConsumerSettings(
             ? overridden
             : overridden
                 .WithRebalanceListener(DekafNoRebalance.Instance)
+                .WithClientStateListener(DekafNoClientState.Instance)
                 .WithAdaptiveFetchSizing(AdaptiveFetchSizing)
                 .WithMetadataMaxAge(MetadataMaxAge)
 

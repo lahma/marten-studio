@@ -72,9 +72,8 @@ refused them in 2.0.2. A cluster can also be declared without naming a client, w
 instead of the Confluent package, and call `kafka.UseDekaf()` where you would call `kafka.UseConfluent()`: a host chooses one driver. It
 reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRAM), so a cluster declared with a `ClientConfig`, a
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver, unless it is a Wolverine 7 host's and its builder callbacks carry them (below). Choose it for a Wolverine 7 host or an image where native code is a
-cost. It needs Dekaf 1.31.0 or later of major version 1 (from `3.0.0-preview.3`; `3.0.0-preview.2` needed 1.30.0), the first with public views of a built client,
-which it reads to check a builder callback, and one that can turn client telemetry off, which every client the driver builds does: a Wolverine 7 host
-is not raised by it (`WolverineFx.Kafka` 7.0.0 pins Dekaf 1.32.1, which is above the driver's floor), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
+cost. It needs Dekaf 1.34.0 or later of major version 1 (earlier previews needed 1.31.0, and `3.0.0-preview.2` 1.30.0): Dekaf 1.34.0 is the first release whose consumer bounds the size of a decompressed batch (`MaxDecompressedBatchBytes`) and the first with a client-state listener (`ClientStateListener`); the driver sets both itself, which it can only do from that release on. It also reads the public views of a built client to check a builder callback and turns client telemetry off in every client it builds. A Wolverine 7 host that adds it
+resolves 1.34.0 or later (`WolverineFx.Kafka` 7.0.0 asks for Dekaf 1.32.1 or later), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 **A Wolverine 7 host's builder callbacks** (from `3.0.0-preview.3`). With the Dekaf driver, `ConfigureConsumerBuilders` and
 `ConfigureAdminClientBuilders` (never the producer's) run on Data Studio's own read-only clients, so the credentials and TLS a host keeps there

@@ -340,6 +340,7 @@ public class DekafOverridesTests
                 "WithBootstrapServers",
                 "WithCheckCrcs",
                 "WithClientId",
+                "WithClientStateListener",
                 "WithConnectionsMaxIdle",
                 "WithConnectionsPerBroker",
                 "WithDefaultApiTimeout",
@@ -348,12 +349,14 @@ public class DekafOverridesTests
                 "WithGroupInstanceId",
                 "WithIsolationLevel",
                 "WithLoggerFactory",
+                "WithMaxDecompressedBatchBytes",
                 "WithMaxPartitionFetchBytes",
                 "WithMetadataMaxAge",
                 "WithMetricsPush",
                 "WithPartitionEof",
                 "WithPrefetchPipelineDepth",
                 "WithQueuedMaxMessagesKbytes",
+                "WithQueuedMinMessages",
                 "WithRebalanceListener",
                 "WithReconnectBackoff",
                 "WithReconnectBackoffMax",
@@ -378,6 +381,7 @@ public class DekafOverridesTests
                 "WithAllowAutoTopicCreation",
                 "WithBootstrapServers",
                 "WithClientId",
+                "WithClientStateListener",
                 "WithConnectionsMaxIdle",
                 "WithLoggerFactory",
                 "WithMetadataMaxAge",
@@ -388,5 +392,42 @@ public class DekafOverridesTests
                 "WithSaslPlain",
                 "WithSaslScramSha256",
                 "WithSaslScramSha512");
+    }
+
+    [Fact]
+    public async Task The_driver_copies_of_dekafs_two_internal_defaults_equal_the_ones_a_bare_consumer_is_built_with()
+    {
+        // Dekaf keeps DefaultMaxDecompressedBatchBytes (100 MiB) and DefaultQueuedMinMessages (100,000) in internal constants, so the driver holds its own copies and a callback cannot move them (D41). A consumer built straight
+        // from Dekaf's builder, with none of the driver's overrides, shows the defaults; a Dekaf that changes one fails here, at the floor and at the latest.
+        await using global::Dekaf.Consumer.IKafkaConsumer<string, byte[]> bare = global::Dekaf.Kafka.CreateConsumer<string, byte[]>().WithBootstrapServers("127.0.0.1:1").Build();
+        global::Dekaf.Consumer.ConsumerOptions options = DekafBuilt.ConsumerOptions(bare);
+
+        DekafConsumerSettings.MaxDecompressedBatchBytes.Should().Be(options.MaxDecompressedBatchBytes);
+        DekafConsumerSettings.QueuedMinMessages.Should().Be(options.QueuedMinMessages);
+        DekafConsumerSettings.MaxDecompressedBatchBytes.Should().Be(100 * 1024 * 1024);
+    }
+
+    [Fact]
+    public void The_decompression_bound_is_above_the_engines_own_fetch_sizes()
+    {
+        // The bound is on a batch after decompression, and a batch is never larger than a fetch compressed: with the bound above the engine's own fetch sizes, a batch that is not hugely compressible is never refused.
+        DekafConsumerSettings settings = Consumer();
+
+        settings.FetchMaxBytes.Should().BeLessThan(DekafConsumerSettings.MaxDecompressedBatchBytes);
+        settings.MaxPartitionFetchBytes.Should().BeLessThan(DekafConsumerSettings.MaxDecompressedBatchBytes);
+    }
+
+    [Fact]
+    public async Task The_consumer_is_built_with_the_bound_and_the_prefetch_floor_of_the_driver_with_a_callback_or_without_one()
+    {
+        foreach (bool withCallback in new[] { false, true })
+        {
+            DekafEndpoint endpoint = Consumer().Endpoint with { Callback = withCallback ? new Action<global::Dekaf.ConsumerBuilder<string, byte[]>>(static b => b.WithMaxDecompressedBatchBytes(1).WithQueuedMinMessages(1)) : null };
+            await using global::Dekaf.Consumer.IKafkaConsumer<string, byte[]> consumer = (Consumer() with { Endpoint = endpoint }).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).Build();
+            global::Dekaf.Consumer.ConsumerOptions options = DekafBuilt.ConsumerOptions(consumer);
+
+            options.MaxDecompressedBatchBytes.Should().Be(DekafConsumerSettings.MaxDecompressedBatchBytes, "callback: " + withCallback);
+            options.QueuedMinMessages.Should().Be(DekafConsumerSettings.QueuedMinMessages, "callback: " + withCallback);
+        }
     }
 }

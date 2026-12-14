@@ -252,6 +252,16 @@ public class DekafScanReaderRulesTests
     }
 
     [Fact]
+    public void A_batch_over_the_decompression_bound_is_a_failure_of_the_partition_it_is_in_and_is_not_fatal()
+    {
+        // The partition comes from the exception's own SkipOffset, so it is named even when the message names none of the assigned partitions, and the other partition is not touched.
+        WireReadOutcome.Failure failure = DekafScanReader.Classify(DekafBuilt.BatchTooLarge("orders", 3, 100, 164), [new WirePartition("orders", 0), new WirePartition("orders", 3)]);
+
+        failure.Partition.Should().Be(new WirePartition("orders", 3));
+        failure.Error.Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false));
+    }
+
+    [Fact]
     public async Task A_partition_less_failure_of_the_reader_ends_the_scan_with_the_failed_stop_reason()
     {
         ScanEngineTests.ScriptedScan scan = await ScanEngineTests.ScriptedScan.StartAsync();

@@ -13,7 +13,7 @@ public class DekafClientGuardTests
 {
     private const string Own = "3.0.0-preview.2";
 
-    private static readonly Version Floor = new(1, 31, 0);
+    private static readonly Version Floor = new(1, 34, 0);
 
     [Fact]
     public void The_Dekaf_this_build_restored_passes_and_so_does_UseDekaf()
@@ -51,9 +51,9 @@ public class DekafClientGuardTests
     }
 
     [Theory]
-    [InlineData("1.31.0")]
-    [InlineData("1.31.1")]
-    [InlineData("1.32.0")]
+    [InlineData("1.34.0")]
+    [InlineData("1.34.1")]
+    [InlineData("1.35.0")]
     [InlineData("1.99.9")]
     public void A_Dekaf_inside_the_range_passes(string loaded)
     {
@@ -67,6 +67,9 @@ public class DekafClientGuardTests
     }
 
     [Theory]
+    [InlineData("1.33.0", "1.33.0")]
+    [InlineData("1.32.1", "1.32.1")]
+    [InlineData("1.31.0", "1.31.0")]
     [InlineData("1.30.0", "1.30.0")]
     [InlineData("1.29.0", "1.29.0")]
     [InlineData("1.25.0", "1.25.0")]
@@ -77,8 +80,8 @@ public class DekafClientGuardTests
         FluentActions.Invoking(() => DekafClientGuard.Ensure(Version.Parse(loaded), Floor, Own))
             .Should().Throw<InvalidOperationException>()
             .WithMessage(
-                $"Data Studio {Own} reads Kafka with Dekaf 1.31.0 up to, but not including, 2.0.0, and this application uses Dekaf {shown}. "
-                + "Use a Dekaf 1.31.0 or later of major version 1 for this Data Studio.");
+                $"Data Studio {Own} reads Kafka with Dekaf 1.34.0 up to, but not including, 2.0.0, and this application uses Dekaf {shown}. "
+                + "Use a Dekaf 1.34.0 or later of major version 1 for this Data Studio.");
     }
 
     [Theory]
@@ -90,14 +93,14 @@ public class DekafClientGuardTests
         FluentActions.Invoking(() => DekafClientGuard.Ensure(Version.Parse(loaded), Floor, Own))
             .Should().Throw<InvalidOperationException>()
             .WithMessage(
-                $"Data Studio {Own} reads Kafka with Dekaf 1.31.0 up to, but not including, 2.0.0, and this application uses Dekaf {shown}. "
-                + "Use a Dekaf 1.31.0 or later of major version 1 for this Data Studio.");
+                $"Data Studio {Own} reads Kafka with Dekaf 1.34.0 up to, but not including, 2.0.0, and this application uses Dekaf {shown}. "
+                + "Use a Dekaf 1.34.0 or later of major version 1 for this Data Studio.");
     }
 
     [Theory]
     [InlineData("1.25.0+Branch.main.Sha.c07c504c.c07c504c", "1.25.0")]
     [InlineData("1.29.0", "1.29.0")]
-    [InlineData("1.31.0-rc.1+abc", "1.31.0")]
+    [InlineData("1.34.0-rc.1+abc", "1.34.0")]
     public void The_version_is_read_from_the_informational_version_before_its_suffixes(string text, string expected)
     {
         DekafClientGuard.ReleaseVersion(text).Should().Be(Version.Parse(expected));
