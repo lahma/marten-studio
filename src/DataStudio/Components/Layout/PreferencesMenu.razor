@@ -29,7 +29,7 @@
         class="ms-button ms-btn-icon ms-preferences-button"
         popovertarget="ms-preferences-popover"
         aria-label="Preferences"
-        title="Preferences: theme, time zone">
+        title="Preferences: theme, density, time zone">
     @* Hand-drawn, like every other icon here: no icon library, ever (AGENTS.md hard rule 3).
 
        A toothed cog, and deliberately not the circle-and-spokes glyph NavMenu draws for
@@ -83,9 +83,21 @@
         </select>
     </div>
 
+    <div class="ms-header-control ms-preferences-control">
+        <label class="ms-header-control-label" for="ms-density-select">Density</label>
+        <select id="ms-density-select"
+                class="ms-select ms-header-select"
+                aria-label="Density"
+                value="@SelectedDensity"
+                @onchange="DensityChanged">
+            <option value="comfortable" selected="@(SelectedDensity == "comfortable")">Comfortable</option>
+            <option value="compact" selected="@(SelectedDensity == "compact")">Compact</option>
+        </select>
+    </div>
+
     <p class="ms-popover-footnote">
-        Both are remembered by this browser alone. Neither changes what the studio reads, only how it
-        is drawn and which zone its timestamps are rendered in.
+        They are remembered by this browser alone. None of them changes what the studio reads, only how it
+        is drawn, how much room it takes and which zone its timestamps are rendered in.
     </p>
 </div>
 
@@ -122,6 +134,10 @@
     [Parameter]
     public string SelectedTheme { get; set; } = "system";
 
+    /// <summary><c>comfortable</c> or <c>compact</c>, as the shell currently has it (#206).</summary>
+    [Parameter]
+    public string SelectedDensity { get; set; } = "comfortable";
+
     /// <summary>The time zone every timestamp in the studio is rendered in.</summary>
     [Parameter]
     public string SelectedTimeZoneId { get; set; } = TimeZoneInfo.Utc.Id;
@@ -143,6 +159,10 @@
     /// </remarks>
     [Parameter]
     public EventCallback<ChangeEventArgs> ThemeChanged { get; set; }
+
+    /// <summary>Raised with the picked density.</summary>
+    [Parameter]
+    public EventCallback<ChangeEventArgs> DensityChanged { get; set; }
 
     /// <summary>Raised with the picked time zone id.</summary>
     [Parameter]

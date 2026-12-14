@@ -465,6 +465,22 @@ internal sealed class StudioPage : IAsyncDisposable
         await ClosePreferencesAsync();
     }
 
+    /// <summary>
+    /// Chooses a density in the gear menu (#206): the same way <see cref="SetThemeAsync" /> chooses a theme, through the popover, waiting for the
+    /// circuit to put the choice on <c>.ms-studio</c>.
+    /// </summary>
+    /// <param name="density"><c>comfortable</c> or <c>compact</c>.</param>
+    public async Task SetDensityAsync(string density)
+    {
+        await OpenPreferencesAsync();
+
+        await Page.SelectOptionAsync("#ms-density-select", density);
+        await Page.Locator(".ms-studio[data-density='" + density + "']").WaitForAsync(
+            new LocatorWaitForOptions { Timeout = 15_000 });
+
+        await ClosePreferencesAsync();
+    }
+
     /// <summary>Opens the preferences popover, or leaves it open if it already is.</summary>
     public async Task OpenPreferencesAsync()
     {

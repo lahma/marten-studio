@@ -104,6 +104,27 @@
         }
     })();
 
+    // The density (#206), applied where and when the theme is, for the same reason: the cookie seeds the prerendered page and this covers a
+    // choice stored only in localStorage. An unknown value is left alone: the server's attribute (comfortable unless the visitor chose
+    // otherwise) stays.
+    (function applyRememberedDensity() {
+        let density = null;
+        try {
+            density = window.martenStudio.prefs.get("ms_density");
+        }
+        catch {
+            return;
+        }
+
+        if (density !== "comfortable" && density !== "compact") {
+            return;
+        }
+
+        for (const element of document.querySelectorAll(".ms-studio")) {
+            element.setAttribute("data-density", density);
+        }
+    })();
+
     window.martenStudio.clipboard = window.martenStudio.clipboard || {
         copyText: async function (text) {
             const normalized = text ?? "";

@@ -50,6 +50,7 @@ public class StudioHeaderTests
         { "ms-tenant-select", "Tenant" },
         { "ms-timezone-select", "Time zone" },
         { "ms-theme-select", "Theme" },
+        { "ms-density-select", "Density" },
     };
 
     [Theory]
@@ -83,7 +84,7 @@ public class StudioHeaderTests
             .Select(x => x.GetAttribute("for") ?? string.Empty)];
 
         labelled.Should().BeEquivalentTo(
-            ["ms-store-select", "ms-database-select", "ms-tenant-select", "ms-timezone-select", "ms-theme-select"],
+            ["ms-store-select", "ms-database-select", "ms-tenant-select", "ms-timezone-select", "ms-theme-select", "ms-density-select"],
             "the stylesheet hides .ms-header-control-label below 900 px, so every label has to be one");
     }
 
@@ -103,7 +104,7 @@ public class StudioHeaderTests
         layout.FindAll(".ms-header > .ms-header-left").Should().ContainSingle();
         layout.FindAll(".ms-header > .ms-header-right").Should().ContainSingle();
         layout.FindAll(".ms-header-left .ms-scope-selector").Should().ContainSingle();
-        layout.FindAll(".ms-header-control").Should().HaveCount(5);
+        layout.FindAll(".ms-header-control").Should().HaveCount(6);
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -130,7 +131,7 @@ public class StudioHeaderTests
             "theme and time zone are behind the gear, not beside the chip");
 
         layout.FindAll(".ms-preferences-popover .ms-header-control").Should().HaveCount(
-            2, "and that is where they went");
+            3, "and that is where they went: the time zone, the theme and the density");
 
         layout.FindAll(".ms-header-right > .ms-chip").Should().ContainSingle(
             "the capability chip stays in the header");
@@ -153,7 +154,7 @@ public class StudioHeaderTests
         button.GetAttribute("type").Should().Be("button");
         button.GetAttribute("aria-label").Should().Be("Preferences");
         button.GetAttribute("title").Should().Be(
-            "Preferences: theme, time zone",
+            "Preferences: theme, density, time zone",
             "a gear on its own says nothing about which preferences");
         button.GetAttribute("popovertarget").Should().Be("ms-preferences-popover");
         button.QuerySelectorAll("svg").Should().ContainSingle("the icon is inline SVG, never a font or a library");
@@ -231,6 +232,12 @@ public class StudioHeaderTests
         popover.QuerySelector("#ms-theme-select").Should().NotBeNull();
         popover.QuerySelectorAll("label[for='ms-timezone-select']").Should().ContainSingle();
         popover.QuerySelectorAll("label[for='ms-theme-select']").Should().ContainSingle();
+        popover.QuerySelector("#ms-density-select").Should().NotBeNull();
+        popover.QuerySelectorAll("label[for='ms-density-select']").Should().ContainSingle();
+        popover.QuerySelector("#ms-density-select")!.ClassName.Should().Be(popover.QuerySelector("#ms-theme-select")!.ClassName, "the density picker is drawn as the theme's");
+
+        List<string> order = [.. popover.QuerySelectorAll("select").Select(static x => x.Id ?? string.Empty)];
+        order.Should().Equal("ms-timezone-select", "ms-theme-select", "ms-density-select");
     }
 
     /// <summary>

@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Http;
 namespace DataStudio.Services;
 
 /// <summary>
-/// What this circuit's visitor chose about how the studio looks and reads: the theme, the time zone every timestamp is spelt in, and
+/// What this circuit's visitor chose about how the studio looks and reads: the theme, the density, the time zone every timestamp is spelt in, and
 /// the clock "today" is taken from.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Scoped, a browser tab's like <c>StudioState</c>, and separate from it since the shell was split from the database: a
-/// preference belongs to the shell and knows no store, database or tenant. The theme and the time zone are seeded from cookies in the
+/// preference belongs to the shell and knows no store, database or tenant. The theme, the density and the time zone are seeded from cookies in the
 /// constructor rather than fetched from <c>localStorage</c> after the first render, so a dark studio renders dark on the server and
 /// there is no flash of the light theme during prerendering.
 /// </para>
@@ -24,9 +24,19 @@ internal sealed class StudioPreferences
     /// <summary>The cookie and <c>localStorage</c> key the time zone is remembered under.</summary>
     public const string TimeZonePreferenceKey = "ms_tz";
 
+    /// <summary>The cookie and <c>localStorage</c> key the density is remembered under (#206).</summary>
+    public const string DensityPreferenceKey = "ms_density";
+
+    /// <summary>The default density, and what any stored value that is not <see cref="CompactDensity" /> reads as.</summary>
+    public const string ComfortableDensity = "comfortable";
+
+    /// <summary>The density that takes the spacing tokens and the table row down a step (#206).</summary>
+    public const string CompactDensity = "compact";
+
     private readonly TimeProvider clock;
 
     private string selectedTheme = "system";
+    private string selectedDensity = ComfortableDensity;
     private string selectedTimeZoneId = StudioTimeZones.CurrentName(TimeZoneInfo.Local.Id);
     private long preferenceVersion;
     private long displayVersion;
@@ -54,6 +64,12 @@ internal sealed class StudioPreferences
             selectedTheme = NormalizeTheme(themeCookie);
         }
 
+        string? densityCookie = httpContext.Request.Cookies[DensityPreferenceKey];
+        if (!string.IsNullOrWhiteSpace(densityCookie))
+        {
+            selectedDensity = NormalizeDensity(densityCookie);
+        }
+
         string? timeZoneCookie = httpContext.Request.Cookies[TimeZonePreferenceKey];
         if (!string.IsNullOrWhiteSpace(timeZoneCookie))
         {
@@ -71,6 +87,13 @@ internal sealed class StudioPreferences
     {
         get => selectedTheme;
         set => Set(ref selectedTheme, NormalizeTheme(value));
+    }
+
+    /// <summary><c>comfortable</c> or <c>compact</c>: how much room the spacing and the table rows take. Anything else reads as comfortable.</summary>
+    public string SelectedDensity
+    {
+        get => selectedDensity;
+        set => Set(ref selectedDensity, NormalizeDensity(value));
     }
 
     /// <summary>The time zone every timestamp is rendered in.</summary>
@@ -167,7 +190,7 @@ internal sealed class StudioPreferences
     }
 
     /// <summary>
-    /// How many times <see cref="SelectedTheme" /> or <see cref="SelectedTimeZoneId" /> has actually
+    /// How many times <see cref="SelectedTheme" />, <see cref="SelectedDensity" /> or <see cref="SelectedTimeZoneId" /> has actually
     /// moved on this circuit.
     /// </summary>
     /// <remarks>
@@ -266,6 +289,9 @@ internal sealed class StudioPreferences
             return TimeZoneInfo.Local.Id;
         }
     }
+
+    private static string NormalizeDensity(string? value) =>
+        string.Equals(value?.Trim(), CompactDensity, StringComparison.OrdinalIgnoreCase) ? CompactDensity : ComfortableDensity;
 
     private static string NormalizeTheme(string? value)
     {

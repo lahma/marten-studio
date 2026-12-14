@@ -216,13 +216,16 @@ case, and a row's or a group's header, a label, a chip, a status word and a colu
 since an identifier is never uppercased. The code font (`--ms-font-mono`) is for identifiers, code and the numbers in tables; a status
 word, a label, a count outside a table and a fact's value take the UI font with tabular figures, while a badge that names a tenant, a subclass or an alias, and
 an event's metadata key, are identifiers and keep the code font. Where a sentence stands in for a value ("could not be determined"), the sentence is
-not set in the code font and the value is. A table row is 32 px (`--ms-row-height`, with `--ms-row-pad` of 3 px above and below its cell, so a 24 px
-copy button fits); a row whose cells are top-aligned (a document's, a grid's, a key and its value) gets the same height from its padding, so its one
+not set in the code font and the value is. A table row is 32 px in the comfortable density and 28 px in the compact one (`--ms-row-height`, with `--ms-row-pad` of 3 px or 2 px above and
+below its cell, so a 24 px copy button fits either); a button, an icon button and a pagination button are `--ms-control-height` (32 px or 28 px) and none is
+lower than 24 px; the density is a preference of the gear menu (#206), `data-density` on `.ms-studio`, and the compact block in section 1 of the stylesheet moves
+tokens only; a row whose cells are top-aligned (a document's, a grid's, a key and its value) gets the same height from its padding, so its one
 line is centred, and a finding row has the same minimum height. `ms-button` is the alias of `ms-btn` in every rule that names either
 (`StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either`), and a link in a table underlines on hover.
 
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
-as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
+as it is, every hideable element doubles the layouts to test, and some boxes are warnings. The density preference is not such a setting: it changes spacing and
+hides nothing. An optional panel folds
 where it stands instead, and the browser remembers it: a button with `data-ms-toggle="<key>"` and `aria-controls`
 shows and hides its region (a page's `About` is one, under `about:<its key>`), and a `<details data-ms-remember>`
 keeps its own state. The server renders such a region closed and never changes that; `martenStudio.remember` opens

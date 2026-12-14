@@ -17,13 +17,18 @@ namespace DataStudio.Postgres.Tests.Shell;
 /// </summary>
 public sealed class StudioPreferencesTests
 {
-    private static StudioPreferences WithCookies(string? theme, string? timeZone, TimeProvider? clock = null)
+    private static StudioPreferences WithCookies(string? theme, string? timeZone, TimeProvider? clock = null, string? density = null)
     {
         DefaultHttpContext http = new();
         List<string> cookies = [];
         if (theme is not null)
         {
             cookies.Add(StudioPreferences.ThemePreferenceKey + "=" + theme);
+        }
+
+        if (density is not null)
+        {
+            cookies.Add(StudioPreferences.DensityPreferenceKey + "=" + density);
         }
 
         if (timeZone is not null)
@@ -43,6 +48,25 @@ public sealed class StudioPreferencesTests
         preferences.SelectedTheme.Should().Be("dark");
         preferences.SelectedTimeZoneId.Should().Be("Asia/Kolkata");
         preferences.PreferenceVersion.Should().Be(0, "seeding is not a preference the visitor expressed");
+    }
+
+    [Fact]
+    public void The_density_is_comfortable_unless_the_cookie_says_compact()
+    {
+        WithCookies(null, null).SelectedDensity.Should().Be("comfortable");
+        WithCookies(null, null, density: "compact").SelectedDensity.Should().Be("compact");
+        WithCookies(null, null, density: "COMPACT").SelectedDensity.Should().Be("compact");
+        WithCookies(null, null, density: "tiny").SelectedDensity.Should().Be("comfortable");
+        WithCookies(null, null, density: "compact").PreferenceVersion.Should().Be(0, "seeding is not a preference the visitor expressed");
+
+        // HttpContextAccessor keeps its context in an AsyncLocal that every instance shares, so the one the cookies above set is cleared first.
+        StudioPreferences preferences = new(new HttpContextAccessor { HttpContext = null });
+        preferences.SelectedDensity = "compact";
+        preferences.PreferenceVersion.Should().Be(1);
+        preferences.SelectedDensity = "tiny";
+        preferences.SelectedDensity.Should().Be("comfortable");
+        preferences.PreferenceVersion.Should().Be(2);
+        preferences.DisplayVersion.Should().Be(0, "a density is no change of the zone");
     }
 
     [Fact]

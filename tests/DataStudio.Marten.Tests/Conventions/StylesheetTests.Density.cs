@@ -1,0 +1,82 @@
+using System.Text.RegularExpressions;
+
+namespace DataStudio.Marten.Tests.Conventions;
+
+/// <summary>
+/// The density preference (#206): one token-only block, in section 1 beside the themes, and the four literal control sizes it needed
+/// tokenized. Comfortable is the <c>:root</c> values, which are the sizes the stylesheet always had.
+/// </summary>
+public partial class StylesheetTests
+{
+    private const string CompactSelector = ".ms-studio[data-density=\"compact\"]";
+
+    [Fact]
+    public void The_compact_block_exists_once_and_declares_exactly_the_density_tokens()
+    {
+        Matches(CompactSelector).Should().ContainSingle("one block, declared once");
+
+        string block = Rule(CompactSelector);
+        List<(string Name, string Value)> declared = [.. Regex.Matches(block, @"(?m)^\s*(?<name>--[a-z0-9-]+)\s*:\s*(?<value>[^;]+);", RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(static m => (m.Groups["name"].Value, m.Groups["value"].Value.Trim()))];
+
+        declared.Should().Equal(
+            [
+                ("--ms-space-sm", "6px"),
+                ("--ms-space-md", "12px"),
+                ("--ms-space-lg", "16px"),
+                ("--ms-space-xl", "24px"),
+                ("--ms-space-2xl", "32px"),
+                ("--ms-row-height", "28px"),
+                ("--ms-row-pad", "2px"),
+                ("--ms-control-height", "28px"),
+            ],
+            "compact moves the spacing steps above the smallest, the row and the control, and nothing else");
+
+        declared.Should().NotContain(static x => x.Name.Contains("color", StringComparison.Ordinal) || x.Name.Contains("shadow", StringComparison.Ordinal) || x.Name.Contains("font", StringComparison.Ordinal),
+            "a colour, a shadow and a font size are the themes' and the type scale's");
+        block.Should().NotContain("--ms-space-xs").And.NotContain("--ms-sidebar").And.NotContain("--ms-header-height");
+        Regex.Matches(block, @"^\s*(?!--)[a-z-]+\s*:", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Should().BeEmpty("it is token-only: no property of its own");
+    }
+
+    [Fact]
+    public void The_compact_block_sits_in_section_one_after_the_dark_theme_override_and_outranks_the_look_sections_row_tokens()
+    {
+        string css = Css.Value;
+        int compact = css.IndexOf(CompactSelector + " {", StringComparison.Ordinal);
+        int dark = css.IndexOf(".ms-studio[data-theme=\"dark\"] {", StringComparison.Ordinal);
+        int sectionTwo = css.IndexOf(".ms-studio {", StringComparison.Ordinal); // section 2's first rule (the sheet is read without its comments)
+
+        compact.Should().BeGreaterThan(dark, "directly after the dark theme override");
+        compact.Should().BeLessThan(sectionTwo, "inside section 1");
+
+        // The attribute selector is more specific than UX3-LOOK's plain .ms-studio, so the row tokens move whichever is declared last.
+        Declaration(".ms-studio", "--ms-row-height", Ux3LookSection()).Should().Be("32px", "comfortable is today's row");
+        Declaration(".ms-studio", "--ms-row-pad", Ux3LookSection()).Should().Be("3px");
+    }
+
+    [Fact]
+    public void The_control_height_is_thirty_two_pixels_on_root_and_the_four_literal_sizes_take_it()
+    {
+        string root = Matches(":root")[0];
+        Regex.IsMatch(root, @"--ms-control-height:\s*32px;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue("comfortable is the 32 px of today");
+        Regex.Matches(Css.Value, @"--ms-control-height:\s*32px;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(1);
+
+        Declaration(".ms-btn", "min-height").Should().Be("var(--ms-control-height)");
+        Declaration(".ms-btn-icon", "width").Should().Be("var(--ms-control-height)");
+        Declaration(".ms-btn-icon", "height").Should().Be("var(--ms-control-height)");
+        Declaration(".ms-pagination .ms-button", "height").Should().Be("var(--ms-control-height)");
+        Declaration(".ms-input.ms-search-filter", "min-height").Should().Be("calc(var(--ms-control-height) + 4px)", "36 px at 32 px, as it was");
+
+        // No later section re-declares one of these four sizes with a literal: what wins the cascade is the tokenized declaration.
+        foreach (string selector in new[] { ".ms-btn-icon", ".ms-button", ".ms-btn", ".ms-pagination .ms-button", ".ms-input.ms-search-filter" })
+        {
+            Matches(selector).Should().ContainSingle(selector + " is declared once, so the tokenized rule is the one that wins");
+        }
+    }
+
+    [Fact]
+    public void No_tokenized_size_and_no_density_rule_is_a_colour()
+    {
+        Regex.IsMatch(Rule(CompactSelector), "#[0-9a-fA-F]{3,8}\\b|\\b(rgb|rgba|hsl|hsla)\\(", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeFalse();
+    }
+}

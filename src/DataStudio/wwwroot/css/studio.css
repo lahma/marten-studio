@@ -80,6 +80,10 @@
 
 /* ==========================================================================
    1. DESIGN TOKENS (Custom Properties)
+
+   Edited in place for #206 (a density preference, D26): --ms-control-height is a layout token below, and the
+   .ms-studio[data-density="compact"] block after the dark theme override sets the spacing steps, the row and the
+   control height down one step. Comfortable is the :root values, which are today's.
    ========================================================================== */
 
 :root {
@@ -161,6 +165,7 @@
     --ms-sidebar-width: 240px;
     --ms-sidebar-collapsed-width: 56px;
     --ms-header-height: 56px;
+    --ms-control-height: 32px;
 }
 
 /* --- Dark mode --- */
@@ -294,6 +299,19 @@ body {
         0 2px 4px -2px rgba(0, 0, 0, 0.3);
     --ms-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
         0 4px 6px -4px rgba(0, 0, 0, 0.3);
+}
+
+/* Compact density (#206): tokens only, and none of a colour, a font size, a rail width or the smallest space step. It is declared on
+   .ms-studio with an attribute, so it outranks UX3-LOOK's plain .ms-studio row tokens whatever the source order. */
+.ms-studio[data-density="compact"] {
+    --ms-space-sm: 6px;
+    --ms-space-md: 12px;
+    --ms-space-lg: 16px;
+    --ms-space-xl: 24px;
+    --ms-space-2xl: 32px;
+    --ms-row-height: 28px;
+    --ms-row-pad: 2px;
+    --ms-control-height: 28px;
 }
 
 /* ==========================================================================
@@ -1000,7 +1018,7 @@ body {
 .ms-pagination .ms-btn,
 .ms-pagination .ms-button {
     min-width: 36px;
-    height: 32px;
+    height: var(--ms-control-height);
     padding: 0 var(--ms-space-sm);
 }
 
@@ -1140,7 +1158,7 @@ body {
     text-decoration: none;
     white-space: nowrap;
     line-height: 1.4;
-    min-height: 32px;
+    min-height: var(--ms-control-height);
     box-shadow: var(--ms-shadow-sm);
 }
 
@@ -1209,8 +1227,8 @@ body {
 }
 
 .ms-btn-icon {
-    width: 32px;
-    height: 32px;
+    width: var(--ms-control-height);
+    height: var(--ms-control-height);
     padding: 0;
     border-radius: var(--ms-radius-sm);
 }
@@ -1221,7 +1239,7 @@ body {
 
 .ms-input.ms-search-filter {
     width: min(100%, 360px);
-    min-height: 36px;
+    min-height: calc(var(--ms-control-height) + 4px);
     padding-left: calc(var(--ms-space-xl) + var(--ms-space-sm));
     padding-right: var(--ms-space-md);
     appearance: none;

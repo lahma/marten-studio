@@ -121,6 +121,11 @@ public static class StudioMarkup
         where TComponent : IComponent =>
         component.Find(".ms-studio").GetAttribute("data-theme") ?? string.Empty;
 
+    /// <summary>The <c>data-density</c> the studio root carries: <c>comfortable</c> or <c>compact</c> (#206).</summary>
+    public static string DensityAttribute<TComponent>(this IRenderedComponent<TComponent> component)
+        where TComponent : IComponent =>
+        component.Find(".ms-studio").GetAttribute("data-density") ?? string.Empty;
+
     /// <summary>
     /// Every data table on the page is inside a scrollable region that a keyboard can reach and a
     /// screen reader can name.
