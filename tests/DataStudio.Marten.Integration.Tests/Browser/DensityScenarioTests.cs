@@ -26,6 +26,9 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
     /// </summary>
     private const string Stores = "marten/stores";
 
+    /// <summary>The Activity page: a page of no module, so its header has no scope selector and stays one row on a phone.</summary>
+    private const string Activity = "activity";
+
     /// <summary>The page's main content starts within this many pixels of the top at 1440 x 900 (D55: a list).</summary>
     private const double AnatomyThreshold = 300;
 
@@ -80,6 +83,72 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>
+    /// A pagination bar with one button, put in the content column and taken out again: the sampled pages show no pagination at the sample data's size, and
+    /// what is measured is the rule's, not the page's.
+    /// </summary>
+    private const string PaginationButton =
+        """
+        () => {
+            const bar = document.createElement('div');
+            bar.className = 'ms-pagination';
+            const button = document.createElement('button');
+            button.className = 'ms-button';
+            button.type = 'button';
+            button.textContent = '1';
+            bar.appendChild(button);
+            document.querySelector('.ms-content').appendChild(bar);
+            const height = button.getBoundingClientRect().height;
+            bar.remove();
+            return height;
+        }
+        """;
+
+    /// <summary>A small button (<c>ms-btn-sm</c>), put in the content column and taken out again, for the same reason as the pagination bar.</summary>
+    private const string SmallButton =
+        """
+        () => {
+            const button = document.createElement('button');
+            button.className = 'ms-btn ms-btn-sm';
+            button.type = 'button';
+            button.textContent = 'Small';
+            document.querySelector('.ms-content').appendChild(button);
+            const height = button.getBoundingClientRect().height;
+            button.remove();
+            return height;
+        }
+        """;
+
+    /// <summary>The header bar, the rail's brand block and what lies outside the header's box: the numbers the line-up scenario judges.</summary>
+    private const string HeaderEdges =
+        """
+        () => {
+            // The rail scrolls its active item into view (Activity's sits low), which carries the brand block up and out: the block's edge is read where it rests.
+            for (const rail of document.querySelectorAll('.ms-sidebar, .ms-sidebar-inner')) { rail.scrollTop = 0; }
+            const header = document.querySelector('.ms-header');
+            const box = header.getBoundingClientRect();
+            const brand = document.querySelector('.ms-sidebar-brand');
+            const brandBox = brand.getBoundingClientRect();
+            const brandOnScreen = brand.checkVisibility() && brandBox.width > 0 && brandBox.right > 0 && brandBox.left < window.innerWidth;
+            const outside = [...header.querySelectorAll('*')]
+                .filter(e => !e.closest('[popover]') && e.checkVisibility() && !(e instanceof SVGElement))
+                .map(e => ({ e, r: e.getBoundingClientRect() }))
+                .filter(x => x.r.width > 1 && x.r.height > 1)
+                .filter(x => x.r.top < box.top - 0.5 || x.r.bottom > box.bottom + 0.5 || x.r.left < box.left - 0.5 || x.r.right > box.right + 0.5)
+                .map(x => x.e.tagName.toLowerCase() + '.' + x.e.className + ' ' + Math.round(x.r.height * 10) / 10 + ' px high, ' + Math.round(x.r.top * 10) / 10 + '..' + Math.round(x.r.bottom * 10) / 10 + ' in ' + Math.round(box.top * 10) / 10 + '..' + Math.round(box.bottom * 10) / 10);
+            return {
+                headerTop: box.top,
+                headerBottom: box.bottom,
+                headerHeight: box.height,
+                brandOnScreen,
+                brandBottom: brandBox.bottom,
+                brandHeight: brandBox.height,
+                outside,
+                scrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            };
+        }
+        """;
+
     /// <summary>The one wait a measurement needs after a choice: the buttons' <c>transition: all</c> has finished, so nobody measures a button on its way.</summary>
     private static Task<IJSHandle> SettledAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.getAnimations().length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
@@ -119,6 +188,8 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     comfortable.GetProperty("density").GetString().Should().Be("comfortable");
                     double comfortableRow = comfortable.GetProperty("rowHeight").GetDouble();
                     double[] comfortablePlain = Numbers(comfortable, "plainButtons");
+                    double comfortableSmall = await page.EvaluateAsync<double>(SmallButton);
+                    double comfortablePagination = await page.EvaluateAsync<double>(PaginationButton);
                     Record($"{width}x{height} {theme} comfortable {Stores}: row {comfortableRow:0.#} px, plain .ms-button [{string.Join(", ", comfortablePlain)}], gear {comfortable.GetProperty("gear").GetDouble():0.#}, main top {comfortable.GetProperty("mainTop").GetDouble():0.#}");
                     comfortableRow.Should().BeApproximately(32, 1, $"{width} {theme}: a comfortable row is 32 px, as it always was");
                     comfortable.GetProperty("gear").GetDouble().Should().BeApproximately(32, 0.6, "the gear button is the comfortable control height");
@@ -130,14 +201,25 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     double compactRow = compact.GetProperty("rowHeight").GetDouble();
                     double[] buttons = Numbers(compact, "buttons");
                     double[] plain = Numbers(compact, "plainButtons");
+                    double small = await page.EvaluateAsync<double>(SmallButton);
+                    double pagination = await page.EvaluateAsync<double>(PaginationButton);
                     double gear = compact.GetProperty("gear").GetDouble();
                     double mainTop = compact.GetProperty("mainTop").GetDouble();
-                    Record($"{width}x{height} {theme} compact {Stores}: row {compactRow:0.#} px, buttons [{string.Join(", ", buttons)}], plain .ms-button [{string.Join(", ", plain)}], gear {gear:0.#}, main top {mainTop:0.#}");
+                    Record($"{width}x{height} {theme} compact {Stores}: row {compactRow:0.#} px, buttons [{string.Join(", ", buttons)}], plain .ms-button [{string.Join(", ", plain)}], .ms-btn-sm {small:0.#} (comfortable {comfortableSmall:0.#}), pagination {pagination:0.#} (comfortable {comfortablePagination:0.#}), gear {gear:0.#}, main top {mainTop:0.#}");
 
                     compactRow.Should().BeApproximately(28, 0.6, $"{width} {theme}: a compact table row is 28 px");
                     compactRow.Should().BeLessThan(comfortableRow, "and it is lower than the comfortable one on the same page");
                     gear.Should().BeApproximately(28, 0.6, "an icon button is the control height");
-                    buttons.Concat([gear]).Should().OnlyContain(static x => x >= 24, $"{width} {theme}: no button is lower than 24 px");
+                    buttons.Concat([gear, pagination]).Should().OnlyContain(static x => x >= 24, $"{width} {theme}: no button is lower than 24 px");
+
+                    // The token sizes the icon button and the pagination button, and is the floor of every other: a small button's own padding and type
+                    // are lower than it, so it is the token's height; a plain button's height is its padding's, so it is lower in compact and no lower than 24 px.
+                    pagination.Should().BeApproximately(28, 0.6, "a pagination button is the control height");
+                    comfortablePagination.Should().BeApproximately(32, 0.6);
+                    small.Should().BeApproximately(28, 0.6, "a small button is the token's height");
+                    comfortableSmall.Should().BeApproximately(32, 0.6);
+                    plain.Should().NotBeEmpty().And.OnlyContain(static x => x >= 24, "a plain button is never lower than 24 px");
+                    plain.Max().Should().BeLessThan(comfortablePlain.Min(), "a plain button is lower in compact than in comfortable, whose height is unchanged");
 
                     JsonElement holding = await page.EvaluateAsync<JsonElement>(RowHoldingACopyButton);
                     Record($"{width}x{height} {theme} compact: a row holding a copy button is {holding.GetProperty("row").GetDouble():0.#} px, the button {holding.GetProperty("button").GetDouble():0.#} px");
@@ -168,6 +250,82 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     await studio.SetDensityAsync("comfortable");
                 }
             }
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_header_and_the_rails_brand_block_line_up_and_nothing_overflows_the_header_in_both_densities_themes_and_widths()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "density-header", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+
+            foreach ((int width, int height) in new[] { (1440, 900), (390, 800) })
+            {
+                await page.SetViewportSizeAsync(width, height);
+
+                foreach (string address in new[] { Stores, Activity })
+                {
+                    if (address == Activity)
+                    {
+                        // Not GoAsync: it waits for a store in the address, and the shell's own Activity page has no scope to carry.
+                        await page.GotoAsync(fixture.Root.StudioUrl(address), new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+                        await studio.WaitForCircuitAsync();
+                        await studio.WaitForInteractiveAsync();
+                        await studio.FontsReadyAsync();
+                    }
+                    else
+                    {
+                        await OpenAsync(studio, address);
+                    }
+
+                foreach (string theme in Themes)
+                {
+                    await studio.SetThemeAsync(theme);
+
+                    foreach ((string density, double expectedHeader) in new[] { ("comfortable", 56d), ("compact", 48d) })
+                    {
+                        await studio.SetDensityAsync(density);
+                        await SettledAsync(page);
+                        JsonElement m = await page.EvaluateAsync<JsonElement>(HeaderEdges);
+
+                        double headerHeight = m.GetProperty("headerHeight").GetDouble();
+                        double headerBottom = m.GetProperty("headerBottom").GetDouble();
+                        bool brandOnScreen = m.GetProperty("brandOnScreen").GetBoolean();
+                        double brandBottom = m.GetProperty("brandBottom").GetDouble();
+                        string[] outside = [.. m.GetProperty("outside").EnumerateArray().Select(static x => x.GetString() ?? string.Empty)];
+                        string where = $"{width}x{height} {address} {theme} {density}";
+                        Record($"{where}: header {headerHeight:0.#} px high, bottom edge {headerBottom:0.#}; rail brand block {m.GetProperty("brandHeight").GetDouble():0.#} px high, bottom edge {brandBottom:0.#}, on screen {brandOnScreen}; outside the header: {outside.Length}");
+
+                        outside.Should().BeEmpty($"{where}: every control's box lies inside the header's box");
+                        m.GetProperty("scrollsSideways").GetBoolean().Should().BeFalse($"{where}: the document does not scroll sideways");
+                        await studio.AssertNoSidewaysScrollAsync($"{Stores} at {where}");
+
+                        // A header of one row: where the scope selector wraps the bar onto a second row (a phone, on a page with a scope), it is taller than its
+                        // token in comfortable as well, and its bottom edge is no longer the brand block's to meet.
+                        bool oneRow = headerHeight <= expectedHeader + 0.6;
+                        if (brandOnScreen && oneRow)
+                        {
+                            Math.Abs(headerBottom - brandBottom).Should().BeLessThanOrEqualTo(1.01, $"{where}: the header's bottom edge and the brand block's are within 1 px");
+                        }
+
+                        if (width == 1440 || address == Activity)
+                        {
+                            headerHeight.Should().BeApproximately(expectedHeader, 0.6, $"{where}: the header is {expectedHeader} px when its controls fit one row");
+                            oneRow.Should().BeTrue();
+                        }
+                        else
+                        {
+                            headerHeight.Should().BeGreaterThanOrEqualTo(expectedHeader - 0.6, $"{where}: the header is at least its token's height (a phone's wraps to two rows)");
+                        }
+                    }
+
+                    await studio.SetDensityAsync("comfortable");
+                }
+                }
+            }
+
+            studio.AssertClean("the header in both densities");
         });
     }
 

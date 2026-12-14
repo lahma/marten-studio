@@ -301,7 +301,8 @@ body {
         0 4px 6px -4px rgba(0, 0, 0, 0.3);
 }
 
-/* Compact density (#206): tokens only, and none of a colour, a font size, a rail width or the smallest space step. It is declared on
+/* Compact density (#206): tokens only, and none of a colour, a font size, a rail width or the smallest space step. The header's 48 px goes with the rail's
+   brand block, whose height is its padding (space-md, 12 px here) round a 24 px mark: 49 px beside the header's 48, the 1 px 57 and 56 are in comfortable. It is declared on
    .ms-studio with an attribute, so it outranks UX3-LOOK's plain .ms-studio row tokens whatever the source order. */
 .ms-studio[data-density="compact"] {
     --ms-space-sm: 6px;
@@ -312,6 +313,7 @@ body {
     --ms-row-height: 28px;
     --ms-row-pad: 2px;
     --ms-control-height: 28px;
+    --ms-header-height: 48px;
 }
 
 /* ==========================================================================
