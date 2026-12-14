@@ -166,18 +166,16 @@ public class SchemaPageTests
         page.FindAll(".ms-sql-keyword").Select(x => x.TextContent).Should().Contain("create");
     }
 
-    /// <summary>D4: a freshly mapped studio is a read-only browser, and the control says which option to set - on the menu item, which is disabled and not left out (D55).</summary>
+    /// <summary>D4: a freshly mapped studio is a read-only browser, and the control says which option to set.</summary>
     [Fact]
-    public void Apply_is_disabled_and_named_when_the_capability_is_off()
+    public void Apply_is_absent_and_named_when_the_capability_is_off()
     {
         using var context = NewContext(out _);
 
         var page = context.Render<SchemaPage>();
 
-        var item = page.Find("#ms-schema-more-item-0");
-        item.HasAttribute("aria-disabled").Should().BeTrue();
-        item.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll(".ms-capability-disabled").Should().BeEmpty("the menu item's second line is the notice");
+        page.FindAll(".ms-capability-disabled").Should().ContainSingle();
+        page.Markup.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
         page.FindAll(".ms-button-danger").Should().BeEmpty();
     }
 
@@ -189,8 +187,7 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
 
         page.FindAll(".ms-capability-disabled").Should().BeEmpty();
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue();
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("Preview the migration first");
+        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
     }
 
     [Fact]
@@ -202,7 +199,7 @@ public class SchemaPageTests
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
-        page.Find("#ms-schema-more-item-0").Click();
+        page.Find(".ms-schema-apply").Click();
 
         // The dialog is up, the confirm button is disabled, and the box says what to type.
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("localhost.marten");
@@ -229,7 +226,7 @@ public class SchemaPageTests
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
-        page.Find("#ms-schema-more-item-0").Click();
+        page.Find(".ms-schema-apply").Click();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is up");
 
         schema.PreviewGate = new TaskCompletionSource<bool>();
@@ -252,7 +249,7 @@ public class SchemaPageTests
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
-        page.Find("#ms-schema-more-item-0").Click();
+        page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("some other database");
 
         page.Find(".ms-confirm-actions .ms-button-danger").IsBlocked().Should().BeTrue();
@@ -274,7 +271,7 @@ public class SchemaPageTests
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
-        page.Find("#ms-schema-more-item-0").Click();
+        page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
         page.Find(".ms-confirm-actions .ms-button-danger").Click();
 
@@ -291,7 +288,7 @@ public class SchemaPageTests
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
-        page.Find("#ms-schema-more-item-0").Click();
+        page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
         page.Find(".ms-confirm-actions .ms-button-danger").Click();
 
@@ -507,12 +504,12 @@ public class SchemaPageTests
 
         page.Find(".ms-schema-destructive").TextContent.Should().Contain("removes or rewrites objects");
         page.TextOfAll(".ms-destructive-kind").Should().Equal("drops an index", "drops a column");
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should()
+        page.Find(".ms-schema-apply").HasAttribute("disabled").Should()
             .BeTrue("nothing may be applied before the destructive statements are acknowledged");
 
         page.Find(".ms-destructive-ack input").Change(true);
 
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
+        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse();
     }
 
     [Fact]
@@ -526,7 +523,7 @@ public class SchemaPageTests
 
         page.FindAll(".ms-schema-destructive").Should().BeEmpty(
             "a box people have to tick for the harmless case is a box nobody reads");
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
+        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse();
     }
 
     /// <summary>
@@ -744,9 +741,9 @@ public class SchemaPageTests
         page.FindAll("[data-ms-main]").Should().ContainSingle();
     }
 
-    /// <summary>Apply is the one item of More actions: neutral toolbar, the danger style only on the dialog's confirming button, and the dialog is there at once.</summary>
+    /// <summary>Apply stands where it did, after the preview it reads, as a neutral button: the danger style is only the dialog's confirming button's. There is no menu with nothing else in it.</summary>
     [Fact]
-    public void Apply_is_the_item_of_More_actions_and_its_dialog_opens_at_once_with_the_danger_style_only_on_its_confirm()
+    public void Apply_is_a_neutral_button_after_the_preview_and_there_is_no_menu()
     {
         using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
         schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
@@ -755,22 +752,26 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
 
-        page.Find("#ms-schema-more-button").TextContent.Should().Contain("More actions");
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-label").TextContent.Should().Be("Apply 1 change(s)");
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse();
-        page.FindAll(".ms-schema-toolbar .ms-button-danger").Should().BeEmpty();
+        page.FindAll(".ms-menu-button").Should().BeEmpty("a menu with one item is no menu");
+        var apply = page.Find(".ms-schema-apply");
+        apply.TextContent.Trim().Should().Be("Apply 1 change(s)");
+        apply.HasAttribute("disabled").Should().BeFalse();
+        apply.ClassList.Should().NotContain("ms-button-danger");
+        page.FindAll(".ms-button-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
+
+        // After the preview's SQL: the words say "the SQL above", and the lock table is read before the button is reached.
+        string markup = page.Markup;
+        markup.IndexOf("ms-schema-apply\"", StringComparison.Ordinal).Should().BeGreaterThan(markup.IndexOf("Migration SQL", StringComparison.Ordinal));
 
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty();
-        page.Find("#ms-schema-more-item-0").Click();
-
-        // No wait: the menu runs the item outside the page's own event, so the page draws itself again (a poll would hide a miss).
+        page.Find(".ms-schema-apply").Click();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle();
         page.Find(".ms-confirm-actions .ms-button-danger").Should().NotBeNull();
     }
 
-    /// <summary>A destructive list has to be acknowledged: until then the item is drawn disabled and says so on its second line; the alert itself stays in view.</summary>
+    /// <summary>A destructive list has to be acknowledged: until then Apply is disabled; the alert itself stays in view.</summary>
     [Fact]
-    public void A_destructive_list_keeps_its_alert_in_view_and_the_item_says_to_acknowledge_it_first()
+    public void A_destructive_list_keeps_its_alert_in_view_and_apply_waits_for_the_tick()
     {
         using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
         schema.Preview = new MigrationPreview("drop index studio.hand_rolled_idx;", 1, [], "Update", null);
@@ -779,21 +780,36 @@ public class SchemaPageTests
         ClickPreview(page);
 
         page.Find(".ms-schema-destructive").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a destructive list is a notice that stays visible");
-        page.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue();
-        page.Find("#ms-schema-more-item-0 .ms-menu-item-detail").TextContent.Should().Contain("acknowledgement");
+        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
     }
 
-    /// <summary>The note about applying opens beside the menu, with the words the standing paragraphs had - and the caution that CreateOrUpdate is not additive is among them (hard rule 14).</summary>
+    /// <summary>The first sentence of the caution stands as a line beside Apply; the rest opens in the hint beside it - and "above" is true there again (hard rule 14).</summary>
     [Fact]
-    public void The_note_about_applying_opens_beside_the_menu_and_keeps_the_not_additive_caution()
+    public void The_first_sentence_of_the_caution_is_a_visible_line_beside_apply_and_the_rest_is_in_the_hint()
     {
         using var context = NewContext(out _, capabilities: true);
 
         var page = context.Render<SchemaPage>();
 
-        var hint = page.Find(".ms-schema-toolbar .ms-hint-popover");
+        var caution = page.Find(".ms-schema-caution");
+        caution.TextContent.Trim().Should().Be("CreateOrUpdate is not additive.");
+        caution.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the caution is a visible line");
+        caution.ParentElement!.QuerySelector(".ms-schema-apply").Should().NotBeNull("beside the Apply button");
+
+        var hint = caution.ParentElement!.QuerySelector(".ms-hint-popover")!;
         hint.TextContent.Should().Contain("Applying runs Marten's own migration for this database only")
-            .And.Contain("CreateOrUpdate is not additive.");
-        page.FindAll(".ms-page p.ms-schema-note, .ms-page p.ms-schema-caution").Should().BeEmpty("neither paragraph stands on the page now");
+            .And.Contain("drop an index or a column");
+    }
+
+    /// <summary>A capability that is off draws the neutral notice with the property, as the control it would have been is not on screen.</summary>
+    [Fact]
+    public void Apply_with_the_capability_off_is_the_notice_that_names_the_option()
+    {
+        using var context = NewContext(out _);
+
+        var page = context.Render<SchemaPage>();
+
+        page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
+        page.FindAll(".ms-schema-apply").Should().BeEmpty();
     }
 }

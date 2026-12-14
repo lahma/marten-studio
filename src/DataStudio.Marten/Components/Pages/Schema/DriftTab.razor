@@ -1,7 +1,6 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using DataStudio.Marten.Services.Configuration
-@using DataStudio.StoreKit.Services.Settings
 @using DataStudio.Marten.Services.Schema
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
@@ -11,7 +10,6 @@
 @inject StudioCapabilityGuard Capabilities
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
-@inject IStoreSettings StoreSettings
 
 @*
     Nothing here runs on navigation, and the reason is stronger than "it is slow".
@@ -30,9 +28,8 @@
     pressing again changes nothing. The apply is refused the same way, to the same visitor.
 *@
 
-@* UX3-STORE-REPORTS (D55): Check schema is the one primary button; Apply is an item of "More actions", drawn disabled with its reason on its second line when it cannot be used (the
-   capability's option, the write policy's refusal, nothing previewed, a destructive list not yet acknowledged), and the note about applying opens beside the menu. The service refuses
-   regardless of what is drawn (hard rule 5), the confirm dialog is the one it was, and nothing runs on navigation (hard rule 14). *@
+@* UX3-STORE-REPORTS (D55): Check schema is the one primary button. Apply stands where it did, after the preview and the lock table it reads, as a neutral button (the danger style is the
+   confirming button's, in its dialog), with its refusal lines; the first sentence of the caution stays a line beside it and the rest of the notes about applying open in the hint. *@
 <div class="ms-schema-toolbar">
     <span class="ms-drift-badge @BadgeClass">@check.BadgeText</span>
     <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="CheckAsync">
@@ -49,32 +46,6 @@
             <span>@progress</span>
         </span>
     }
-    @if (Capabilities.IsEnabled(StudioCapability.ApplySchemaChanges))
-    {
-        <InfoHint Label="About applying schema changes">
-            Applying runs Marten's own migration for <strong>this database only</strong> - but for all of it:
-            <strong>every tenant's</strong> tables and partitions, whichever tenant is selected above, which is why
-            your account needs the write policy for the database as a whole. It runs with
-            <code>AutoCreate.CreateOrUpdate</code> - the same mode the preview above was rendered with, so what
-            runs is what you read. It never uses <code>AutoCreate.All</code>, which would drop and recreate
-            every object Marten manages. The SQL is written to the audit log under event id 9206.
-            <br />
-            <strong><code>CreateOrUpdate</code> is not additive.</strong> It can
-            <strong>drop an index or a column</strong> that exists on a Marten table and is not in
-            <code>StoreOptions</code>, <strong>change a column's type</strong>, <strong>drop and recreate a
-            changed primary key</strong> with <code>CASCADE</code>, and <strong>rebuild a repartitioned
-            table</strong> by copying it out and back. Read the SQL above; the preview is the whole of what
-            runs. To keep an index the configuration does not declare, name it in
-            <code>opts.Schema.For&lt;T&gt;().IgnoreIndex("...")</code> - or
-            <code>opts.Events.IgnoreIndex("...")</code> on an event table.
-        </InfoHint>
-    }
-    <MenuButton Label="@StoreSettings.StoreText.MoreActions"
-                Text="@StoreSettings.StoreText.MoreActions"
-                ElementId="ms-schema-more"
-                WrapperClass="ms-menu-button ms-schema-more"
-                Items="MoreItems()"
-                DisabledItems="DisabledMoreItems" />
 </div>
 
 @if (error is { Length: > 0 })
@@ -197,7 +168,13 @@ else if (previewed)
     }
 }
 
-@if (Capabilities.IsEnabled(StudioCapability.ApplySchemaChanges))
+<h2 class="ms-section-title ms-schema-apply-heading">Apply</h2>
+
+@if (!Capabilities.IsEnabled(StudioCapability.ApplySchemaChanges))
+{
+    <CapabilityDisabled Capability="@nameof(StudioCapability.ApplySchemaChanges)" Action="Applying schema changes" />
+}
+else
 {
     @if (preview.IsDestructive)
     {
@@ -367,6 +344,44 @@ else if (previewed)
         </div>
     }
 
+    @* Disabled and not hidden for a visitor the write policy refuses: "this studio can apply schema
+       changes and your account may not" is a different fact from "this studio cannot apply schema
+       changes". ISchemaDataService refuses regardless (AGENTS.md hard rule 5). The first sentence of the caution is the line
+       beside the button; the rest of what applying does opens in the hint. *@
+    <div class="ms-schema-apply-row">
+        <button type="button"
+                class="ms-button ms-schema-apply"
+                disabled="@(busy || !preview.HasSql || !Acknowledged || !mayApply)"
+                title="@ApplyTitle"
+                @onclick="OpenApplyAsync">
+            Apply @(preview.HasSql ? preview.ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " change(s)" : "changes")
+        </button>
+        <span class="ms-schema-note ms-schema-caution"><strong><code>CreateOrUpdate</code> is not additive.</strong></span>
+        <InfoHint Label="About applying schema changes">
+            Applying runs Marten's own migration for <strong>this database only</strong> - but for all of it:
+            <strong>every tenant's</strong> tables and partitions, whichever tenant is selected above, which is why
+            your account needs the write policy for the database as a whole. It runs with
+            <code>AutoCreate.CreateOrUpdate</code> - the same mode the preview above was rendered with, so what
+            runs is what you read. It never uses <code>AutoCreate.All</code>, which would drop and recreate
+            every object Marten manages. The SQL is written to the audit log under event id 9206.
+            <br />
+            It can
+            <strong>drop an index or a column</strong> that exists on a Marten table and is not in
+            <code>StoreOptions</code>, <strong>change a column's type</strong>, <strong>drop and recreate a
+            changed primary key</strong> with <code>CASCADE</code>, and <strong>rebuild a repartitioned
+            table</strong> by copying it out and back. Read the SQL above; the preview is the whole of what
+            runs. To keep an index the configuration does not declare, name it in
+            <code>opts.Schema.For&lt;T&gt;().IgnoreIndex("...")</code> - or
+            <code>opts.Events.IgnoreIndex("...")</code> on an event table.
+        </InfoHint>
+        <WriteRefusal Refused="!mayApply" Capability="@nameof(StudioCapability.ApplySchemaChanges)" />
+    </div>
+
+    @if (!preview.HasSql)
+    {
+        <p class="ms-schema-note">Preview the migration first; there is nothing to apply until there is.</p>
+    }
+
     @if (applyResult is { } result)
     {
         <div class="ms-alert @(result.Succeeded ? "ms-alert-success" : "ms-alert-error")" role="status">
@@ -455,56 +470,6 @@ else if (previewed)
     private string ApplyTitle => mayApply
         ? "Runs the previewed migration against this database - every tenant's tables included"
         : WritePolicyRefusal.For(StudioCapability.ApplySchemaChanges);
-
-    /// <summary>The reason Apply is refused until the visitor has ticked the acknowledgement of a destructive list, said on the menu item.</summary>
-    private const string AcknowledgeFirst = "Tick the acknowledgement under the destructive statements first.";
-
-    /// <summary>The menu's one offer: Apply, with its label as the button said it, and its second line the reason it cannot be used or what it does.</summary>
-    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MoreItems() =>
-    [
-        (
-            "Apply " + (preview.HasSql ? preview.ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " change(s)" : "changes"),
-            ApplyBlockedReason ?? ApplyTitle,
-            OpenApplyFromMenuAsync
-        ),
-    ];
-
-    private IReadOnlySet<int> DisabledMoreItems => ApplyBlockedReason is null ? new HashSet<int>() : new HashSet<int> { 0 };
-
-    /// <summary>
-    /// Why Apply cannot be used right now, or <see langword="null" /> when it can: the capability's option (D4), the write policy's refusal, nothing previewed yet, a destructive
-    /// list not acknowledged, or a run in progress. Disabled and not hidden for a visitor the write policy refuses: "this studio can apply schema changes and your account may
-    /// not" is a different fact from "this studio cannot apply schema changes". The service refuses regardless (hard rule 5).
-    /// </summary>
-    private string? ApplyBlockedReason =>
-        !Capabilities.IsEnabled(StudioCapability.ApplySchemaChanges)
-            ? !Capabilities.Offered.Contains(StudioCapability.ApplySchemaChanges)
-                ? "Applying schema changes is not available here."
-                : Capabilities.ReadOnly
-                    ? Capabilities.ReadOnlyOptionName + " is true."
-                    : "Requires " + Capabilities.OptionFor(StudioCapability.ApplySchemaChanges)
-            : !mayApply
-                ? WritePolicyRefusal.For(StudioCapability.ApplySchemaChanges)
-                : !preview.HasSql
-                    ? "Preview the migration first; there is nothing to apply until there is."
-                    : !Acknowledged
-                        ? AcknowledgeFirst
-                        : busy
-                            ? "Another action is running."
-                            : null;
-
-    /// <summary>The menu owns the click, so the page is drawn again here, as it is after a handler of its own.</summary>
-    private async Task OpenApplyFromMenuAsync()
-    {
-        try
-        {
-            await OpenApplyAsync();
-        }
-        finally
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-    }
 
     /// <summary>The scope the Apply dialog was opened under: its confirmation acts on this and on nothing else (1.2-FINAL-FIX).</summary>
     private StudioScope? applyScope;

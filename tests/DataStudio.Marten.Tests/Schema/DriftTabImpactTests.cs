@@ -117,9 +117,9 @@ public class DriftTabImpactTests
 
         // The sample script changes a column type, so the apply waits for the destructive tick - and for nothing else: the notes
         // add no gate of their own.
-        tab.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeTrue("the destructive statement has not been acknowledged");
+        tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue("the destructive statement has not been acknowledged");
         tab.Find(".ms-destructive-ack input").Change(true);
-        tab.Find("#ms-schema-more-item-0").HasAttribute("aria-disabled").Should().BeFalse("the notes never gate the apply");
+        tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse("the notes never gate the apply");
     }
 
     /// <summary>1.2-FINAL-FIX: with index-only drift an index statement is printed once, in the lock table, and not again under "Worth knowing".</summary>
@@ -158,7 +158,7 @@ public class DriftTabImpactTests
     }
 
     [Fact]
-    public async Task Apply_is_an_item_of_More_actions_and_the_page_has_no_Apply_heading()
+    public async Task The_Apply_heading_carries_the_class_that_gives_it_air_above()
     {
         MigrationPreview preview = new(Sql, 2, [], "Update", null) { Impact = Impact(withSessions: true) };
         await using StudioComponentContext context = new();
@@ -166,9 +166,7 @@ public class DriftTabImpactTests
 
         IRenderedComponent<DriftTab> tab = await RenderAsync(context, preview);
 
-        tab.FindAll("h2.ms-schema-apply-heading").Should().BeEmpty("Apply is an item of More actions (D55)");
-        tab.Find("#ms-schema-more-item-0 .ms-menu-item-label").TextContent.Should().StartWith("Apply");
-        tab.FindAll(".ms-schema-toolbar .ms-button-danger").Should().BeEmpty("the danger style is the confirming button's, in its dialog");
+        tab.Find("h2.ms-schema-apply-heading").TextContent.Should().Be("Apply");
     }
 
     [Fact]
