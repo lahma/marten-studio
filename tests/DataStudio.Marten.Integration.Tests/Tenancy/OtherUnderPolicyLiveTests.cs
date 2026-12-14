@@ -105,14 +105,27 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
     {
         await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "unread"], Token);
 
-        // No schema was ever applied: the tenant tables are not there to read, so the list is the one that could not be answered.
+        // The table of TenancyNote made by a store that does not keep it per tenant: it exists and has no tenant_id, so the read of the
+        // tenant ids fails. (A table that is not there at all is not a failure: discovery reads only the tables that exist, #215.)
+        await using (DocumentStore single = DocumentStore.For(options =>
+        {
+            options.Connection(owned[0]);
+            options.DatabaseSchemaName = "app";
+            options.Schema.For<TenancyNote>();
+        }))
+        {
+            await using IDocumentSession session = single.LightweightSession();
+            session.Store(new TenancyNote { Id = Guid.NewGuid(), Text = "kept for every tenant" });
+            await session.SaveChangesAsync(Token);
+        }
+
         await using TenancyStudio studio = StartUnder(owned[0], static _ => true);
         await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
         IServiceProvider services = circuit.ServiceProvider;
         StudioState state = await OpenAsync(services);
 
         state.AvailableTenants.Ids.Should().BeEmpty();
-        state.AvailableTenants.Source.Should().Be(TenantListSource.Unavailable);
+        state.AvailableTenants.Source.Should().Be(TenantListSource.Failed);
         state.AvailableTenants.IsTruncated.Should().BeTrue();
 
         await AssertRefusedAtResolutionAsync(services, state, Typed, "the list could not be read, so the provider's own check refuses it");
