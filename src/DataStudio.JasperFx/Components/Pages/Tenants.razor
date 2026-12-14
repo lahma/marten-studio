@@ -30,7 +30,7 @@
 
     @if (State.ActiveScope is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No store selected</p>
             <p class="ms-empty-description">Pick a store in the header to see its tenants.</p>
         </div>
@@ -41,7 +41,10 @@
     }
     else if (loadError is { Length: > 0 })
     {
-        <ErrorAlert Message="@loadError" OnRetry="RefreshAsync" />
+        @* Every settled state has exactly one main content, and an error that stands in for the content is it (D55). *@
+        <div data-ms-main>
+            <ErrorAlert Message="@loadError" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (overview is { Refusal: TenantOverviewRefusal.StorePolicy })
     {
@@ -49,11 +52,13 @@
     }
     else if (overview is { Refusal: TenantOverviewRefusal.Unavailable } unavailable)
     {
-        <ErrorAlert Message="@unavailable.Reason" OnRetry="RefreshAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@unavailable.Reason" OnRetry="RefreshAsync" />
+        </div>
     }
     else if (overview is { KeepsNoTenants: true })
     {
-        <div class="ms-empty ms-tenants-none">
+        <div class="ms-empty ms-tenants-none" data-ms-main>
             <p class="ms-empty-title">This store keeps no data per tenant</p>
             <p class="ms-empty-description">
                 No document type is conjoined (<code>@Settings.StoreText.ConjoinedCall</code>) and neither is the event store.
@@ -115,15 +120,16 @@
 
         @if (notice is { } said)
         {
-            @* A D55 notice: one visible line, above the table, never in a fold. A failure is not a choice, so it is its own sentence (#215), and it stands above the rows other databases list. *@
-            <p class="ms-muted @said.Class">@said.Text</p>
+            @* A D55 notice: one visible line, above the table, never in a fold. A failure is not a choice, so it is its own sentence (#215), and it stands above the rows other databases list.
+               With no row it stands in for the content and is the one main content; above rows it is a notice and the table is. *@
+            <p class="ms-muted @said.Class" data-ms-main="@(view.Rows.Count == 0 ? string.Empty : null)">@said.Text</p>
         }
 
         @if (view.Rows.Count == 0)
         {
             if (notice is null)
             {
-                <p class="ms-muted ms-tenants-empty">No tenant@(string.IsNullOrEmpty(loadedFilter) ? string.Empty : " starts with that") that you may address.</p>
+                <p class="ms-muted ms-tenants-empty" data-ms-main>No tenant@(string.IsNullOrEmpty(loadedFilter) ? string.Empty : " starts with that") that you may address.</p>
             }
         }
         else

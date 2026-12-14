@@ -88,6 +88,7 @@ public sealed class FisherStoreKitPagesTests
             IRenderedComponent<Tenants> page = Page<Tenants>(context, "studio/fisher/tenants");
 
             page.WaitForAssertion(() => page.FindAll(".ms-tenants-none").Should().ContainSingle());
+            page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-tenants-none");
             page.Markup.Should().Contain("This store keeps no data per tenant");
         }
 
@@ -98,6 +99,7 @@ public sealed class FisherStoreKitPagesTests
 
         list.WaitForAssertion(() => list.Markup.Should().Contain(FisherStoreFile.Acme).And.Contain(FisherStoreFile.Globex));
         list.FindAll(".ms-tenants-none").Should().BeEmpty();
+        list.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-tenants-table").Should().NotBeNull();
     }
 
     /// <summary>The overview a Tenants page test says the page is given.</summary>
@@ -133,6 +135,7 @@ public sealed class FisherStoreKitPagesTests
         notice.TextContent.Trim().Should().Be(sentence);
         notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice is a visible line, never in a fold");
         page.FindAll(".ms-tenants-unavailable, .ms-tenants-nothing-yet, .ms-tenants-failed").Should().ContainSingle("exactly one of the three");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("with no row the notice stands in for the content (D55)").Which.ClassList.Should().Contain(cssClass);
     }
 
     /// <summary>#215: the failure of the file on screen is said above the rows a listing does give, in Fisher's words, as a visible line.</summary>
@@ -151,6 +154,8 @@ public sealed class FisherStoreKitPagesTests
         IElement notice = page.Find(".ms-tenants-failed");
         notice.TextContent.Trim().Should().Be("The tenants of this file could not be read: none of them is listed, and none can be chosen until the read succeeds.");
         notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
+        notice.HasAttribute("data-ms-main").Should().BeFalse("above rows the failure is a notice");
+        page.FindAll("[data-ms-main]").Should().ContainSingle("the table is the one main content").Which.QuerySelector("table.ms-tenants-table").Should().NotBeNull();
         (notice.CompareDocumentPosition(page.Find("table.ms-tenants-table")) & DocumentPositions.Following).Should().Be(DocumentPositions.Following, "the notice is above the table");
     }
 
