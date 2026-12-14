@@ -313,4 +313,57 @@ public class TenantsPageTests
 
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().HaveCount(2));
     }
+
+    private const string OffSentence = "Tenant discovery is off and the host listed no tenants (KnownTenantIds): there is nothing to list.";
+
+    private const string NothingYetSentence = "No tenant has a row yet in the tables this store keeps per tenant: there is nothing to list.";
+
+    private const string FailedSentence =
+        "The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).";
+
+    /// <summary>
+    /// #215 and D55: an empty list says why, as one visible line where the sentence has always stood - found by its own text and proved outside every fold, because
+    /// finding the text alone would pass for a sentence inside a closed <c>details</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("off", OffSentence, "ms-tenants-unavailable")]
+    [InlineData("nothing yet", NothingYetSentence, "ms-tenants-nothing-yet")]
+    [InlineData("failed", FailedSentence, "ms-tenants-failed")]
+    public async Task An_empty_list_says_exactly_one_of_three_sentences_and_says_it_where_it_is_seen(string state, string sentence, string cssClass)
+    {
+        (StudioComponentContext context, _) = await StartAsync((_, _) => new TenantOverview
+        {
+            ListUnavailable = state == "off",
+            ListNothingYet = state == "nothing yet",
+            ListFailed = state == "failed",
+        });
+        await using StudioComponentContext owned = context;
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+
+        page.WaitForAssertion(() => page.FindAll("." + cssClass).Should().ContainSingle());
+        AngleSharp.Dom.IElement notice = page.Find("." + cssClass);
+        notice.TextContent.Trim().Should().Be(sentence);
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice is a visible line, never in a fold");
+
+        string text = page.Find(".ms-page").TextContent;
+        foreach (string other in new[] { OffSentence, NothingYetSentence, FailedSentence }.Where(x => x != sentence))
+        {
+            text.Should().NotContain(other, "the page shows exactly one of the three");
+        }
+
+        page.FindAll("tr.ms-table-row").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_list_with_tenants_says_none_of_the_three()
+    {
+        (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview { Rows = [FakeTenantOverviewService.Row("acme")] });
+        await using StudioComponentContext owned = context;
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
+        page.FindAll(".ms-tenants-unavailable, .ms-tenants-nothing-yet, .ms-tenants-failed").Should().BeEmpty();
+    }
 }

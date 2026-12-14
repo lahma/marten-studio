@@ -138,6 +138,18 @@ internal abstract class StoreText
     public virtual string UntenantedCollectionsNote =>
         "A tenant's row counts the collections that are not tenanted only where its database is that tenant's alone; the others are counted on their database's own pages.";
 
+    // ---- The Tenants page's notice for a list that is empty (#215): one of these three, as a visible line ----
+
+    /// <summary>The Tenants page's notice when the list could not be made at all: discovery is off for the module that has a switch, and no table of the store holds rows per tenant for the one that has none.</summary>
+    /// <param name="knownTenantIdsName">The option a host lists its tenants' ids in (<see cref="KnownTenantIdsName" />).</param>
+    public abstract string TenantListUnavailableNotice(string knownTenantIdsName);
+
+    /// <summary>The Tenants page's notice when the tables that hold rows per tenant were read and hold none, or do not exist yet: "no tenant yet", which refuses every typed tenant.</summary>
+    public abstract string TenantListNothingYetNotice { get; }
+
+    /// <summary>The Tenants page's notice when the read that lists the tenants failed: not off, not empty, and no tenant can be chosen until it succeeds.</summary>
+    public abstract string TenantListFailedNotice { get; }
+
     /// <summary>The heading of the connection page's section on how the store uses the connection, which the Configuration page links to.</summary>
     public abstract string ConnectionSectionTitle { get; }
 

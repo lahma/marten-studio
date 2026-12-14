@@ -343,6 +343,12 @@ fi_event_tag_
 [TagVersionTable]
 fi_dcb_tag_version
 
+[TenantListFailedNotice]
+The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.
+
+[TenantListNothingYetNotice]
+No tenant has a row yet in the tables of this store that keep rows per tenant: there is nothing to list.
+
 [TenantPartitionedMarkAll]
  This store numbers its events across every tenant, so there is one mark per database and no tenant has a mark of its own.
 
@@ -564,6 +570,9 @@ The database refused to delete the folded events, which carry DCB tags kept in <
 
 [TagsDeferred("<table>", 1234567)]
 Tags are not shown yet: <table> holds more than 1,234,567 rows (FisherOptions.ExactCountThreshold). Load them to read the tags of the events on the page now; events that arrive later are shown without tags until you load again.
+
+[TenantListUnavailableNotice("<knownTenantIdsName>")]
+No table of this store holds rows per tenant yet: there is nothing to list.
 
 [TenantPartitionedMark("<tenant>")]
  This store numbers its events across every tenant, so tenant <tenant> has no mark of its own.

@@ -343,6 +343,12 @@ true
 [TagVersionTable]
 <TagVersionTable>
 
+[TenantListFailedNotice]
+<TenantListFailedNotice>
+
+[TenantListNothingYetNotice]
+<TenantListNothingYetNotice>
+
 [TenantPartitionedMarkAll]
 <TenantPartitionedMarkAll>
 
@@ -564,6 +570,9 @@ This store has no projection named <projection>, so there is no list of parked i
 
 [TagsDeferred("<table>", 1234567)]
 <TagsDeferred(<table>, 1234567)>
+
+[TenantListUnavailableNotice("<knownTenantIdsName>")]
+<TenantListUnavailableNotice(<knownTenantIdsName>)>
 
 [TenantPartitionedMark("<tenant>")]
 <TenantPartitionedMark(<tenant>)>

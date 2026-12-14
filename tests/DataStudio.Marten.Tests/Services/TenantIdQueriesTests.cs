@@ -37,4 +37,40 @@ public class TenantIdQueriesTests
 
         none.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void The_existing_tables_are_one_catalog_read_over_pairs_unnested_side_by_side()
+    {
+        ExistingTablesQuery query = TenantIdQueries.ExistingTables([("app_events", "mt_streams"), ("app", "mt_doc_note")]);
+
+        query.Sql.Should().Be(
+            "select n.nspname, c.relname\n"
+            + "from pg_catalog.pg_class c\n"
+            + "join pg_catalog.pg_namespace n on n.oid = c.relnamespace\n"
+            + "join rows from (pg_catalog.unnest(@schemas), pg_catalog.unnest(@tables)) as t(schema_name, table_name) on t.schema_name = n.nspname and t.table_name = c.relname\n"
+            + "where c.relkind in ('r', 'p')");
+        query.Schemas.Should().Equal("app_events", "app");
+        query.Tables.Should().Equal("mt_streams", "mt_doc_note");
+        TenantIdQueries.SchemasParameter.Should().Be("schemas");
+        TenantIdQueries.TablesParameter.Should().Be("tables");
+    }
+
+    [Fact]
+    public void The_existing_tables_statement_is_the_same_whatever_the_names_and_never_holds_one()
+    {
+        ExistingTablesQuery query = TenantIdQueries.ExistingTables([("a\"b", "c';drop table x;--")]);
+
+        query.Sql.Should().NotContain("drop").And.NotContain("a\"b").And.NotContain("to_regclass", "to_regclass raises 42501 for a schema the role has no USAGE on");
+        query.Schemas.Should().Equal("a\"b");
+        query.Tables.Should().Equal("c';drop table x;--");
+        query.Sql.Should().Be(TenantIdQueries.ExistingTables([("x", "y")]).Sql);
+    }
+
+    [Fact]
+    public void No_candidate_is_refused_rather_than_asked_about_nothing()
+    {
+        Action none = () => TenantIdQueries.ExistingTables([]);
+
+        none.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

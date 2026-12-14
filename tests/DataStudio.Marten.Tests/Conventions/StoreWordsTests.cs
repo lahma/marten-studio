@@ -18,6 +18,7 @@ public class StoreWordsTests
         ["ProjectionOwnedEditRefusal"] = [["<id>"]],
         ["ProjectionOwnedNote"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
+        ["TenantListUnavailableNotice"] = [["<knownTenantIdsName>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],
         ["AggregateVersionPastEnd"] = [["<streamVersion>", "<version>"]],

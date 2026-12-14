@@ -117,6 +117,17 @@ internal sealed class MartenStoreText : StoreText
     public override string KnownTenantIdsName => "KnownTenantIds";
 
     /// <inheritdoc />
+    public override string TenantListUnavailableNotice(string knownTenantIdsName) =>
+        $"Tenant discovery is off and the host listed no tenants ({knownTenantIdsName}): there is nothing to list.";
+
+    /// <inheritdoc />
+    public override string TenantListNothingYetNotice => "No tenant has a row yet in the tables this store keeps per tenant: there is nothing to list.";
+
+    /// <inheritdoc />
+    public override string TenantListFailedNotice =>
+        "The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).";
+
+    /// <inheritdoc />
     public override string ConnectionSectionTitle => MartenConnectionSection.Title;
 
     /// <inheritdoc />

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Npgsql;
+using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 
@@ -57,20 +58,26 @@ internal sealed class TenantDiscovery
     private readonly IOptions<MartenOptions> options;
     private readonly ILogger<TenantDiscovery> logger;
     private readonly TimeProvider timeProvider;
+    private readonly StudioLogThrottle? throttle;
     private readonly Lock gate = new();
     private readonly Dictionary<(string StoreKey, string DatabaseId), (DateTimeOffset At, TenantList List)> cache = [];
     private long generation;
 
-    public TenantDiscovery(IOptions<MartenOptions> options, ILogger<TenantDiscovery> logger)
-        : this(options, logger, TimeProvider.System)
-    {
-    }
-
-    public TenantDiscovery(IOptions<MartenOptions> options, ILogger<TenantDiscovery> logger, TimeProvider timeProvider)
+    /// <remarks>
+    /// <paramref name="throttle" /> is optional so that a test can build a discovery by hand; the container always supplies it, and without one
+    /// a failed discovery is simply a Warning (<see cref="StudioLogThrottle.LevelOrWarning" />). One constructor with optional parameters, not
+    /// several overloads, because the container takes the longest one it can satisfy and must not stop short of the throttle.
+    /// </remarks>
+    public TenantDiscovery(
+        IOptions<MartenOptions> options,
+        ILogger<TenantDiscovery> logger,
+        TimeProvider? timeProvider = null,
+        StudioLogThrottle? throttle = null)
     {
         this.options = options;
         this.logger = logger;
-        this.timeProvider = timeProvider;
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+        this.throttle = throttle;
     }
 
     /// <summary>
@@ -134,7 +141,7 @@ internal sealed class TenantDiscovery
             }
         }
 
-        TenantList discovered = await DiscoverUncachedAsync(store, database, enumerated, value, cancellationToken).ConfigureAwait(false);
+        TenantList discovered = await DiscoverUncachedAsync(storeKey, store, database, enumerated, value, cancellationToken).ConfigureAwait(false);
 
         lock (gate)
         {
@@ -202,6 +209,7 @@ internal sealed class TenantDiscovery
     }
 
     private async ValueTask<TenantList> DiscoverUncachedAsync(
+        string storeKey,
         IDocumentStore store,
         IMartenDatabase database,
         IReadOnlyList<IMartenDatabase> enumerated,
@@ -226,20 +234,26 @@ internal sealed class TenantDiscovery
 
         // Tier 3: the tenant columns, which are the only place tenant ids exist as data rather than as
         // configuration.
-        List<(string Schema, string Table)> tables = TenantedTables(store, value);
-        if (tables.Count == 0)
+        List<(string Schema, string Table)> candidates = TenantedTables(store, value);
+        if (candidates.Count == 0)
         {
             return TenantList.Unavailable;
         }
 
         try
         {
-            return await QueryAsync(tables, database, value, cancellationToken).ConfigureAwait(false);
+            return await QueryAsync(candidates, database, value, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogDebug(exception, "Data Studio could not query tenant ids from the store's tenanted tables");
-            return TenantList.Unavailable;
+            // A read that failed is not a discovery that is off (#215): the list is empty and complete, so no typed tenant is accepted (the
+            // check is never lifted by a failure), and the page says it failed. The failure is cached like an answer, so a broken database is
+            // not read again on every render, and it is the one event 9219, Warning the first time in a window and Debug after.
+            LogLevel level = StudioLogThrottle.LevelOrWarning(
+                throttle, "Store.Tenants", storeKey, null, StudioLogThrottle.KindOf(exception));
+
+            logger.TenantDiscoveryFailed(level, exception, storeKey);
+            return TenantList.Failed;
         }
     }
 
@@ -248,14 +262,16 @@ internal sealed class TenantDiscovery
     /// </summary>
     /// <remarks>
     /// A store with three hundred conjoined document types would otherwise produce a three-hundred-branch
-    /// union, and the point of this tier is to be cheap. The tables are taken in the order Marten knows
-    /// them, with the event store first, so the cap is deterministic rather than arbitrary.
+    /// union, and the point of this tier is to be cheap. The cap is taken after the filter: the tables that
+    /// exist, in the order Marten knows them with the event store first, so it is deterministic rather than
+    /// arbitrary, and when more than this many exist the list is marked truncated (a tenant whose rows are
+    /// only in a table past the cap can still be typed, instead of being refused as "not a tenant").
     /// </remarks>
     private const int MaxTenantedTablesQueried = 16;
 
     /// <summary>
-    /// Every table of <paramref name="store" /> that carries a <c>tenant_id</c>, quoted, event store
-    /// first.
+    /// Every table of <paramref name="store" /> that carries a <c>tenant_id</c> as far as the options go, whether or not it exists yet,
+    /// event store first. Not capped: the cap is applied to the tables that exist (<see cref="MaxTenantedTablesQueried" />).
     /// </summary>
     private static List<(string Schema, string Table)> TenantedTables(IDocumentStore store, MartenOptions value)
     {
@@ -271,11 +287,6 @@ internal sealed class TenantDiscovery
         Func<Type, bool>? visible = value.IsDocumentTypeVisible;
         foreach (IDocumentType documentType in store.Options.AllKnownDocumentTypes())
         {
-            if (tables.Count >= MaxTenantedTablesQueried)
-            {
-                break;
-            }
-
             if (documentType.TenancyStyle != TenancyStyle.Conjoined
                 || (visible is not null && !visible(documentType.DocumentType)))
             {
@@ -498,18 +509,27 @@ internal sealed class TenantDiscovery
     }
 
     /// <summary>
-    /// One bounded read over every tenanted table, de-duplicated by the database.
+    /// One bounded read over every tenanted table that exists, de-duplicated by the database.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// The tables are filtered first (<see cref="TenantIdQueries.ExistingTables" />, on the same connection and under the same command timeout),
+    /// because under <c>AutoCreate</c> a table exists only after its first use and one missing relation fails a whole union (#215). None of
+    /// the candidates existing is an empty, complete list of source <see cref="TenantListSource.Queried" />: "no tenant yet", which refuses
+    /// every typed tenant. More than <see cref="MaxTenantedTablesQueried" /> that exist, and the first of them are read and the list is marked
+    /// truncated.
+    /// </para>
+    /// <para>
     /// Each branch is capped at <see cref="MaxListedTenants" /> + 1 rows of its own, so the union can
     /// never carry more than the number of tables times that however large the tables are, and the whole
     /// statement is capped again on the way out - "more than two hundred" is then answerable without
     /// counting. <c>CommandTimeout</c> is the studio's <see cref="MartenOptions.QueryTimeout" />,
     /// because a <c>select distinct</c> over a table with no index on <c>tenant_id</c> is a scan and this
     /// runs behind a page that someone is looking at.
+    /// </para>
     /// </remarks>
     private static async ValueTask<TenantList> QueryAsync(
-        IReadOnlyList<(string Schema, string Table)> tables,
+        IReadOnlyList<(string Schema, string Table)> candidates,
         IMartenDatabase database,
         MartenOptions value,
         CancellationToken cancellationToken)
@@ -517,9 +537,26 @@ internal sealed class TenantDiscovery
         await using NpgsqlConnection connection = MartenSourceDatabase.CreateConnection(database, ConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
+        int timeout = (int) Math.Ceiling(value.QueryTimeout.TotalSeconds);
+
+        HashSet<(string Schema, string Table)> existing = await ExistingAsync(connection, candidates, timeout, cancellationToken).ConfigureAwait(false);
+
+        // Filter, then cap: today's order, the tables that exist, the first sixteen of them.
+        List<(string Schema, string Table)> present = [.. candidates.Where(existing.Contains)];
+        if (present.Count == 0)
+        {
+            return new TenantList([], IsTruncated: false, TenantListSource.Queried);
+        }
+
+        bool tablesCapped = present.Count > MaxTenantedTablesQueried;
+        if (tablesCapped)
+        {
+            present.RemoveRange(MaxTenantedTablesQueried, present.Count - MaxTenantedTablesQueried);
+        }
+
         await using NpgsqlCommand command = connection.CreateCommand();
-        command.CommandText = TenantIdQueries.DistinctTenantIds(tables, MaxListedTenants);
-        command.CommandTimeout = (int) Math.Ceiling(value.QueryTimeout.TotalSeconds);
+        command.CommandText = TenantIdQueries.DistinctTenantIds(present, MaxListedTenants);
+        command.CommandTimeout = timeout;
 
         List<string> ids = [];
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SingleResult, cancellationToken).ConfigureAwait(false))
@@ -539,7 +576,32 @@ internal sealed class TenantDiscovery
             ids.RemoveRange(MaxListedTenants, ids.Count - MaxListedTenants);
         }
 
-        return new TenantList(ids, truncated, TenantListSource.Queried);
+        return new TenantList(ids, truncated || tablesCapped, TenantListSource.Queried);
+    }
+
+    /// <summary>The candidates that exist as ordinary or partitioned tables, by one read of the catalog.</summary>
+    private static async ValueTask<HashSet<(string Schema, string Table)>> ExistingAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<(string Schema, string Table)> candidates,
+        int commandTimeout,
+        CancellationToken cancellationToken)
+    {
+        ExistingTablesQuery query = TenantIdQueries.ExistingTables(candidates);
+
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = query.Sql;
+        command.CommandTimeout = commandTimeout;
+        command.Parameters.Add(new NpgsqlParameter(TenantIdQueries.SchemasParameter, NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = query.Schemas });
+        command.Parameters.Add(new NpgsqlParameter(TenantIdQueries.TablesParameter, NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = query.Tables });
+
+        HashSet<(string Schema, string Table)> existing = [];
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SingleResult, cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            existing.Add((reader.GetString(0), reader.GetString(1)));
+        }
+
+        return existing;
     }
 
     /// <inheritdoc cref="TenantList.IsAcceptable" />

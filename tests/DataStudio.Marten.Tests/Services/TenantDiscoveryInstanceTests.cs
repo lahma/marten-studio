@@ -185,7 +185,8 @@ public class TenantDiscoveryInstanceTests
 
         TenantList tenants = await Create().DiscoverAsync("default", store, database, [database], Token);
 
-        tenants.Source.Should().Be(fromDescriptor ? TenantListSource.Descriptor : TenantListSource.Unavailable);
+        // With no tenant registered the scan of the tenanted tables runs against the unreachable database and fails: Failed (#215), not "off".
+        tenants.Source.Should().Be(fromDescriptor ? TenantListSource.Descriptor : TenantListSource.Failed);
         tenants.Ids.Should().HaveCount(listed);
         tenants.IsTruncated.Should().Be(truncated, "a list of more than the selector shows turns it into a free-text box");
         counting.Describes.Should().Be(1, "the describe the tier always made, and nothing more");

@@ -111,9 +111,10 @@
             }
         </div>
 
-        @if (view.ListUnavailable)
+        @if (ListNoticeOf(view) is { } notice)
         {
-            <p class="ms-muted ms-tenants-unavailable">Tenant discovery is off and the host listed no tenants (@Settings.StoreText.KnownTenantIdsName): there is nothing to list.</p>
+            @* A D55 notice: one visible line where the sentence stood, never in a fold. A failure is not a choice, so it is its own sentence (#215). *@
+            <p class="ms-muted @notice.Class">@notice.Text</p>
         }
         else if (view.Rows.Count == 0)
         {
@@ -263,6 +264,20 @@
 
         started = true;
         await LoadAsync();
+    }
+
+    /// <summary>The one sentence the page says for an empty list, by the list's state: a failure first, then "unavailable", then "no tenant yet"; none when the list has none of those states.</summary>
+    private (string Class, string Text)? ListNoticeOf(TenantOverview view)
+    {
+        StoreText words = Settings.StoreText;
+
+        return view switch
+        {
+            { ListFailed: true } => ("ms-tenants-failed", words.TenantListFailedNotice),
+            { ListUnavailable: true } => ("ms-tenants-unavailable", words.TenantListUnavailableNotice(words.KnownTenantIdsName)),
+            { ListNothingYet: true } => ("ms-tenants-nothing-yet", words.TenantListNothingYetNotice),
+            _ => null,
+        };
     }
 
     private int? RequestedPage => PageNumber is { } page ? Math.Max(page - 1, 0) : null;

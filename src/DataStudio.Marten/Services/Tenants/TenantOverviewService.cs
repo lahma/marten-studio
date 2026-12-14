@@ -136,7 +136,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         List<IMartenDatabase> databases = Distinct(listed);
 
         // 1. The tenants, per database, from the enumeration the resolver has made.
-        (List<Candidate> candidates, bool idsWithoutDatabases, bool listUnavailable, bool listTruncated) =
+        (List<Candidate> candidates, bool idsWithoutDatabases, TenantListSource ownSource, bool ownEmpty, bool listTruncated) =
             await ListCandidatesAsync(storeKey, store, resolved, databases, listed, cancellationToken).ConfigureAwait(false);
 
         // 2. The picker's gate, for each (store, database, tenant) - the same question the header asks of its listing.
@@ -266,7 +266,9 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             ListTruncated = truncated && string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
             EventsNotPerTenant = rows.Any(static x => x.Events.Title == EventsNotPerTenantReason),
             UnderPolicy = !string.IsNullOrWhiteSpace(options.Value.StoreAuthorizationPolicy),
-            ListUnavailable = listUnavailable && candidates.Count == 0,
+            ListUnavailable = ownSource == TenantListSource.Unavailable && candidates.Count == 0,
+            ListFailed = ownSource == TenantListSource.Failed && candidates.Count == 0,
+            ListNothingYet = ownSource == TenantListSource.Queried && ownEmpty && candidates.Count == 0,
             IdsWithoutDatabases = idsWithoutDatabases,
             VolumesShown = anyVolumes,
             VolumesWithheldReason = anyVolumes ? null : withheldReason ?? (await ActivityAsync(scopeDatabase, cancellationToken).ConfigureAwait(false)).Reason,
@@ -312,7 +314,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         return distinct;
     }
 
-    private async Task<(List<Candidate> Candidates, bool IdsWithoutDatabases, bool ListUnavailable, bool Truncated)> ListCandidatesAsync(
+    private async Task<(List<Candidate> Candidates, bool IdsWithoutDatabases, TenantListSource OwnSource, bool OwnEmpty, bool Truncated)> ListCandidatesAsync(
         string storeKey,
         IDocumentStore store,
         ResolvedScope resolved,
@@ -328,7 +330,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         if (own.Source == TenantListSource.Configured && databases.Count > 1)
         {
             candidates.AddRange(own.Ids.Select(static x => new Candidate(null, x)));
-            return (candidates, true, false, own.IsTruncated);
+            return (candidates, true, own.Source, own.Ids.Count == 0, own.IsTruncated);
         }
 
         bool truncated = own.IsTruncated;
@@ -360,7 +362,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         HashSet<(string Database, string Tenant)> seen = new(DatabaseTenantComparer.Instance);
         candidates = [.. candidates.Where(x => seen.Add((x.Database?.Id.Identity ?? string.Empty, x.TenantId)))];
 
-        return (candidates, false, own.Source == TenantListSource.Unavailable, truncated);
+        return (candidates, false, own.Source, own.Ids.Count == 0, truncated);
     }
 
     /// <summary>The page requested; or, with none requested, the one that holds the scope's tenant, else the first.</summary>

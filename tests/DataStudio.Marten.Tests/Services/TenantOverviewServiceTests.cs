@@ -151,6 +151,22 @@ public class TenantOverviewServiceTests
         TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
 
         overview.ListUnavailable.Should().BeTrue();
+        overview.ListFailed.Should().BeFalse("discovery being off is a choice, not a failure");
+        overview.ListNothingYet.Should().BeFalse();
+        overview.Rows.Should().BeEmpty();
+    }
+
+    /// <summary>#215: the read that lists the tenants failed (the store is never connected to here), which is not "discovery is off".</summary>
+    [Fact]
+    public async Task A_failed_discovery_is_its_own_state_and_not_discovery_being_off()
+    {
+        await using Harness harness = Harness.Create(Conjoined);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.ListFailed.Should().BeTrue();
+        overview.ListUnavailable.Should().BeFalse();
+        overview.ListNothingYet.Should().BeFalse();
         overview.Rows.Should().BeEmpty();
     }
 

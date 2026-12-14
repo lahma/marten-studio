@@ -33,7 +33,10 @@ internal enum TenantListSource
     Queried,
 
     /// <summary>Nothing could answer. Not the same as "there are none".</summary>
-    Unavailable
+    Unavailable,
+
+    /// <summary>The read that would have answered threw. Not the same as "off" or "there are none": the source is in a state the log explains.</summary>
+    Failed
 }
 
 /// <summary>
@@ -52,6 +55,12 @@ internal sealed record TenantList(IReadOnlyList<string> Ids, bool IsTruncated, T
 
     /// <summary>Nothing could answer - drawn differently from an empty list.</summary>
     public static TenantList Unavailable { get; } = new([], false, TenantListSource.Unavailable);
+
+    /// <summary>
+    /// The read failed: empty and complete, so that <see cref="IsAcceptable" /> refuses every typed tenant (a failure never lifts the check), and
+    /// <see cref="TenantListSource.Failed" />, so that a page can say it was a failure and not a choice.
+    /// </summary>
+    public static TenantList Failed { get; } = new([], false, TenantListSource.Failed);
 
     /// <summary>
     /// Whether <paramref name="tenantId" /> is one the studio will accept for <paramref name="tenants" />: one of the
