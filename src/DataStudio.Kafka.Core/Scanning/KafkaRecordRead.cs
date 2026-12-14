@@ -450,7 +450,11 @@ internal sealed partial class KafkaScanner
                         PartitionEndState.Stalled or PartitionEndState.OffsetGap =>
                             Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(KafkaScanStopReason.Unavailable, limits.MaxScanDuration, null), null, KafkaScanStopReason.Unavailable),
 
-                        // Everything else, a partition the driver stopped reading (Unreadable) among it: the record was not read, and the read says it failed.
+                        // A partition the driver stopped reading for good: the record was not read, and the read says it failed.
+                        PartitionEndState.Unreadable =>
+                            Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(KafkaScanStopReason.Failed, limits.MaxScanDuration, null), null, KafkaScanStopReason.Failed),
+
+                        // Everything else (a refusal, a scan not reached): the same.
                         _ => Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(KafkaScanStopReason.Failed, limits.MaxScanDuration, null), null, KafkaScanStopReason.Failed),
                     };
                 }

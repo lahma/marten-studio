@@ -124,6 +124,9 @@ made no progress
 [State(NotReached)]
 not reached
 
+[State(Unreadable)]
+could not be read
+
 [State(EndOfWindow, 1234)]
 read to the window's end
 
@@ -147,6 +150,9 @@ made no progress
 
 [State(NotReached, 1234)]
 stopped before its end
+
+[State(Unreadable, 1234)]
+could not be read
 
 [TopicsLine(["<topics> 1", "<topics> 2"])]
 <topics> 1, <topics> 2
@@ -320,6 +326,7 @@ Records, Matches
 - orders/1: READ refused
 - orders/2: made no progress
 - orders/3: offsets were deleted
+- orders/4: could not be read
 - 2 offsets of orders/3 (2–4) were removed by retention while the search read them.
 - Not allowed: secret.
 - 5 records had a key that could not be read as text
