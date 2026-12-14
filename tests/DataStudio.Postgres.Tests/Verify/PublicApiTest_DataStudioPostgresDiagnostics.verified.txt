@@ -22,6 +22,10 @@ namespace DataStudio.Postgres
         string GetStudioPath(DataStudio.Postgres.PostgresDatabaseRef database, DataStudio.Postgres.PostgresPage page);
         System.Collections.Generic.IAsyncEnumerable<DataStudio.Postgres.PostgresDatabaseRef> ListDatabasesAsync(System.Threading.CancellationToken cancellationToken = default);
     }
+    public interface IPostgresPoolIdentitySource
+    {
+        System.Collections.Generic.IEnumerable<Npgsql.NpgsqlDataSource> GetDataSources();
+    }
     public enum PostgresActionKind
     {
         ApplicationConfiguration = 0,

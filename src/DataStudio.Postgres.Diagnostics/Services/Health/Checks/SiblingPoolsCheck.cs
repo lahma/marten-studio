@@ -118,7 +118,8 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
                 "Counted from the pool names Npgsql reports to its meter, compared by host, port, database and login. A pool per "
                 + "tenant database is a different database and is not counted. A data source given a Name of its own - or, on Npgsql 11, "
                 + "an Application Name, which names its pool when it has no Name - is counted when "
-                + "the studio resolves it (the one it reads, or one registered with the studio) and no other data source shares the name; "
+                + "the studio resolves it (the one it reads, or one registered with the studio) or a host's IPostgresPoolIdentitySource hands it "
+                + "over (for pools the studio should not browse), and no other data source shares the name; "
                 + "one it does not resolve cannot be compared, and is counted apart as not identified"
                 + (named > 0 ? " (" + named.ToString(CultureInfo.InvariantCulture) + " here)" : string.Empty)
                 + (siblings.NoHost > 0
@@ -180,7 +181,8 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
         if (named > 0)
         {
             string reasons = "a data source named with NpgsqlDataSourceBuilder.Name, or on Npgsql 11 given an Application Name, that the studio "
-                + "does not resolve, or several data sources that share one name";
+                + "does not resolve, or several data sources that share one name; an IPostgresPoolIdentitySource registered for pools the "
+                + "studio should not browse, or listing the data source with the studio where it should be browsed too, lets it identify them";
 
             if (siblings.CutOff > 0)
             {

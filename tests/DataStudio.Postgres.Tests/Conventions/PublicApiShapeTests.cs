@@ -117,11 +117,14 @@ public class PublicApiShapeTests
         Abstract(typeof(IPostgresDatabaseSource)).Should().Equal("GetDataSourceAsync", "ListAsync");
         Abstract(typeof(IPostgresCapacitySource)).Should().Equal("GetCapacityAsync");
 
+        // Issue #209: the host's own named pools, identified for C18 without becoming sources: one member, a plain sequence.
+        Abstract(typeof(IPostgresPoolIdentitySource)).Should().Equal("GetDataSources");
+
         // 1.0 (issue #43): the connection history's store, which a host implements to keep the history durably.
         Abstract(typeof(IPostgresConnectionHistoryStore)).Should().Equal("AppendAsync", "ReadAsync");
 
         Exported().Where(static x => x.IsInterface).Select(static x => x.Name)
-            .Should().BeEquivalentTo(["IPostgresDiagnostics", "IPostgresDatabaseSource", "IPostgresCapacitySource", "IPostgresConnectionHistoryStore"]);
+            .Should().BeEquivalentTo(["IPostgresDiagnostics", "IPostgresDatabaseSource", "IPostgresCapacitySource", "IPostgresPoolIdentitySource", "IPostgresConnectionHistoryStore"]);
 
         static string[] Abstract(Type type) =>
         [

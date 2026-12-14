@@ -760,19 +760,50 @@ the data sources it already resolves - it adds no scan of your container:
   each `AddDataSource(name, ...)` (a keyed registration goes in as `sp => sp.GetRequiredKeyedService<NpgsqlDataSource>(key)`).
   Listing a data source this way **also makes it a source the studio browses and sweeps**, with everything that implies;
 - in a Marten host, the data source of each database the store's tenancy already holds (its primary pool, not a read pool), for
-  each Marten store the application registered. The Marten module has no
-  `AddDataSource` (and `AddPostgresDiagnostics` is refused beside it), so a named pool that no store uses - the host's own
-  `AddNpgsqlDataSource`, Wolverine's standalone persistence - stays not judged for good. Drop its `Name` and its `Application Name`
-  (on Npgsql 11 either names the pool), or accept C18.
+  each Marten store the application registered. The Marten module has no `AddDataSource` (and `AddPostgresDiagnostics` is
+  refused beside it);
+- **the data sources the host hands over with `IPostgresPoolIdentitySource`** (below), asked last and only while a named pool is
+  still unidentified.
+
+**Naming the host's own pools without listing them.** A host that keeps several per-purpose pools to one database as one login, each
+with an `Application Name` of its own, and gives the studio a pool of its own, has pools the studio should judge and should not
+browse. Register an `IPostgresPoolIdentitySource` that returns the data sources the application **already holds**; the studio reads
+only what identifies a pool (the servers, the database and the login, from the connection string, never connecting) and keeps only
+counts. It works the same under `AddPostgres()`, `AddMarten()` and `AddPostgresDiagnostics()`: it is found in the container, so
+no options object has a member for it.
+
+```csharp
+// The pools the application built, keyed by purpose; the studio reads them for C18 and lists none of them.
+builder.Services.AddKeyedSingleton("web/sql", (sp, _) => NpgsqlDataSource.Create(Configure(sp, "web/sql")));
+builder.Services.AddKeyedSingleton("web/orm", (sp, _) => NpgsqlDataSource.Create(Configure(sp, "web/orm")));
+builder.Services.AddSingleton<IPostgresPoolIdentitySource, KeyedPools>();
+
+sealed class KeyedPools(IServiceProvider services) : IPostgresPoolIdentitySource
+{
+    // Return what the container already built: a data source created here would be one more pool, which C18 would then count.
+    public IEnumerable<NpgsqlDataSource> GetDataSources() =>
+    [
+        services.GetRequiredKeyedService<NpgsqlDataSource>("web/sql"),
+        services.GetRequiredKeyedService<NpgsqlDataSource>("web/orm"),
+    ];
+}
+```
+
+The studio asks it only while a sweep has a named pool it could not identify through the data sources above - never at
+registration or startup, never when every pool name already parses - after those sources, under the same `QueryTimeout`, the same
+cap of 256 data sources (these count too) and the same containment: a source that throws, a slow one, a `null` result and a `null`
+element leave their pools "not identified" and break nothing. The data sources it hands over never become a source: they are not in
+the scope picker or the sweep, and no authorization decision is made about them. The studio never opens, browses, sweeps or disposes
+them.
 
 A host's `AddDatabaseSource` is never asked: it is promised to hand over a data source only for a database somebody opens or a
 sweep reaches, so its pools stay not judged too - except the host-listed database being swept itself, which is identified through
 the sweep's target.
 
-A named pool whose data source is one of these is compared by that data source's host, port, database and login and counted like
+A named pool whose data source is one of these (or one the host's `IPostgresPoolIdentitySource` hands over) is compared by that data source's host, port, database and login and counted like
 an unnamed pool, **when exactly one data source reports under the name**. Several under one name - a factory that names every
 tenant's data source alike, a multi-host data source whose every per-host pool reports its name - cannot be told apart and are not
-judged. **A named pool the studio does not resolve is not judged:** the check is still quiet, but it says *"Not judged for N named
+judged. **A named pool the studio does not resolve is not judged** (the ways to have it judged are, in order of fit: register an `IPostgresPoolIdentitySource` for pools the studio should not browse; list the data source with `AddDataSource` where it should be browsed too; or accept C18, and drop its `Name` and `Application Name` where the label in `pg_stat_activity` is not wanted): the check is still quiet, but it says *"Not judged for N named
 pool(s) of this process that the studio cannot identify"* instead of "nothing found", naming the reasons that apply, and when it
 fires the title and the evidence row *Named pools not identified* count them. The walk over the sources is bounded: it stops at
 `QueryTimeout` or after 256 sources, and the pools it did not reach are then said to be "not judged because the studio could not

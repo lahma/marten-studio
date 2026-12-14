@@ -40,6 +40,10 @@ await foreach (PostgresDatabaseRef db in diagnostics.ListDatabasesAsync(ct))
 }
 ```
 
+A host that keeps several named pools to one database as one login registers an `IPostgresPoolIdentitySource` that returns the
+`NpgsqlDataSource`s it already holds, so that C18 can count them without the studio listing them as sources; the studio reads only
+their identity and keeps only counts.
+
 `AddPostgresDiagnostics()` is refused in an application that also calls `AddPostgres()` or `AddMarten()` on the Data Studio
 builder: they register the engine themselves. There are no mutes without a UI, and a finding's studio path is a string
 relative to a mount that does not exist here (`postgres/health?…`; a host that has a studio mounted joins its own mount to

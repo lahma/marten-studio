@@ -109,8 +109,8 @@ shows: **`DataStudio.Postgres`**, everything about a PostgreSQL database rather 
 Sessions, the Health page, the SQL console, Relationships, the router's database half and the shared checks), on the database kit (D51) for the pages and services every database module shows (the browser's pages and rows, the query page, Relationships, the scope selector, state, the capability guard and the audit);
 **`DataStudio.Marten`**, the Marten screens, the Marten checks and the Marten half of every seam, built on the Postgres module; and
 **`DataStudio.Kafka`** (D34); **`DataStudio.Sqlite`** (D52), the SQLite module, on the same database kit; and **`DataStudio.Fisher`** (D54), the module for Fisher stores, on the SQLite module. The Marten module is also built on the **store kit**, `DataStudio.JasperFx` (D53), which holds the pages and services every event-store module shares. The **engines** are `DataStudio.Postgres.Diagnostics`, which needs no UI and no ASP.NET Core
-(the health sweep and its checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource` and
-`IPostgresCapacitySource` and the data-source registry, the SQL builders they need (the first of the three hard-rule-4 folders),
+(the health sweep and its checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource`,
+`IPostgresCapacitySource` and `IPostgresPoolIdentitySource` and the data-source registry, the SQL builders they need (the first of the three hard-rule-4 folders),
 `IPostgresDiagnostics` and its read model (D31), the health-check export, `PostgresDiagnosticsOptions` and `AddPostgresDiagnostics`),
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
@@ -189,7 +189,9 @@ ASP.NET Core) and by `AddPostgres()` and `AddMarten()` (one registration per pro
 modules register it themselves and the engine's own call is refused beside them), lists the databases the studio would list (`ListDatabasesAsync`)
 and returns each one's `PostgresDiagnosticsSnapshot` (`GetSnapshotAsync`): findings by stable code and variant, and
 typed sections for storage, the indexes of the judged tables (`Indexes`, the sweep's own read, no query of its own), statements, settings and extensions, connections and the write-ahead log (`Wal`). `IPostgresDatabaseSource` (D30) and
-`IPostgresCapacitySource`, found in DI to report compute capacity SQL cannot see (Aurora Serverless v2's ACU), point the
+`IPostgresCapacitySource`, found in DI to report compute capacity SQL cannot see (Aurora Serverless v2's ACU), and
+`IPostgresPoolIdentitySource` (issue #209), found in DI to hand over the data sources a host already holds so that C18 can identify its
+named pools - read for identity only, asked last in the walk of `NamedPoolIdentities`, and never a source - point the
 other way. A Marten host reaches it through the Postgres module and the engine its exact pins name (hard rule 7).
 
 *Why public, when D12 keeps the data seam internal.* It is results, not seams: with no `IStudioDatabase`, sweep or check

@@ -362,6 +362,12 @@ mount, `DataStudio.Postgres.Diagnostics` and `AddPostgresDiagnostics()` give the
 say. It is asked once per `HealthInterval` per database and instance, given five seconds, and its answer is shown on the
 Overview, the Health page and the Server page and read by C03 and C11. See [aurora.md](aurora.md).
 
+`IPostgresPoolIdentitySource`, also registered in the container, hands the studio the `NpgsqlDataSource`s the application
+already holds - several per-purpose pools to one database, each with its own `Application Name` - so that C18 can tell where those
+named pools connect (on Npgsql 11 a pool is named after its Application Name). They are read for identity only and never become
+sources the studio lists, browses or sweeps, unlike `AddDataSource`; asked only while a sweep has a named pool it cannot identify.
+It works under `AddPostgres()` and `AddMarten()` alike. See [C18](health/connections.md#c18-several-pools-to-one-database-in-this-process).
+
 ## Logging and audit
 
 Every audited action and every refusal is written to the Activity ring (500 entries, in memory) and to your `ILogger`.

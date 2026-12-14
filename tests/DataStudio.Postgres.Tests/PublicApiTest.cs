@@ -10,9 +10,9 @@ namespace DataStudio.Postgres.Tests;
 /// <remarks>
 /// <para>
 /// The surface is the six registration types - three static classes, two classes and one record, mirroring
-/// The Marten module's - and the six inbound types a host implements or builds: <c>IPostgresDatabaseSource</c>,
-/// <c>IPostgresCapacitySource</c>, <c>PostgresComputeCapacity</c>, <c>PostgresDatabaseRef</c>,
-/// <c>PostgresServerInfo</c> and <c>PostgresPlatformKind</c> - and the diagnostics read model (D31, W5-API): the
+/// The Marten module's - and the seven inbound types a host implements or builds: <c>IPostgresDatabaseSource</c>,
+/// <c>IPostgresCapacitySource</c>, <c>IPostgresPoolIdentitySource</c> (issue #209), <c>PostgresComputeCapacity</c>,
+/// <c>PostgresDatabaseRef</c>, <c>PostgresServerInfo</c> and <c>PostgresPlatformKind</c> - and the diagnostics read model (D31, W5-API): the
 /// <c>IPostgresDiagnostics</c> service, its request, its snapshot, findings and checks, the four sections and their rows, and
 /// five enums. Anything else appearing in the baseline is a mistake rather than a feature (AGENTS.md hard rule 7, D12).
 /// </para>
@@ -98,9 +98,9 @@ public class PublicApiTest
     }
 
     /// <summary>
-    /// The thirty-six public types of the two assemblies, by name, so an extra one fails with its name rather than a diff:
-    /// the studio's five (its options, capabilities, resource, registration and mapping) and the engine's thirty-one - the
-    /// registration, the options it shares as a base, the six inbound types, the twenty of the diagnostics read model (API
+    /// The thirty-seven public types of the two assemblies, by name, so an extra one fails with its name rather than a diff:
+    /// the studio's five (its options, capabilities, resource, registration and mapping) and the engine's thirty-two - the
+    /// registration, the options it shares as a base, the seven inbound types, the twenty of the diagnostics read model (API
     /// design §5.1, and issue #31's <c>PostgresWalSection</c>), the two that link into the studio (issue #24) and the
     /// health-check export (0.11-C).
     /// </summary>
@@ -118,6 +118,7 @@ public class PublicApiTest
             "DataStudio.Postgres.IPostgresConnectionHistoryStore",
             "DataStudio.Postgres.IPostgresDatabaseSource",
             "DataStudio.Postgres.IPostgresDiagnostics",
+            "DataStudio.Postgres.IPostgresPoolIdentitySource",
             "DataStudio.Postgres.PostgresActionKind",
             "DataStudio.Postgres.PostgresCheck",
             "DataStudio.Postgres.PostgresComputeCapacity",

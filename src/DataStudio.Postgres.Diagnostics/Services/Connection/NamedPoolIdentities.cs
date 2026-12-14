@@ -30,7 +30,9 @@ internal sealed record NamedPoolIdentification(IReadOnlyDictionary<string, strin
 /// <c>AddDataSource</c> sources, and the Marten module's stores' databases. <b>Never a host's database source</b>
 /// (<c>IPostgresDatabaseSource</c>): its contract is that the studio asks it for a data source only for a database somebody opens
 /// or a sweep reaches, and a host that builds lazily would have every tenant's built by the first sweep. No new scan of the
-/// container: a data source the studio does not resolve stays unidentified, and C18 says so.
+/// container: a data source the studio does not hold stays unidentified, and C18 says so - unless the host hands it over through
+/// <see cref="IPostgresPoolIdentitySource" /> (issue #209), asked last, in the same scope, under the same budget and cap, and never a
+/// source of the studio: its data sources are read here for their name and identity, and nowhere else.
 /// </para>
 /// <para>
 /// <b>Asked only when needed, bounded, and never able to take the connection checks down.</b> The caller names the pool names it
@@ -98,6 +100,7 @@ internal static class NamedPoolIdentities
 
         Dictionary<string, string> found = new(StringComparer.Ordinal);
         bool cutOff = false;
+        int attempts = 0;
 
         void Take(NpgsqlDataSource? dataSource)
         {
@@ -109,6 +112,19 @@ internal static class NamedPoolIdentities
             {
                 found[name] = identity;
             }
+        }
+
+        // Cut off only when a source beyond the cap exists: the cap's last source being the walk's last is no loss. One cap for
+        // every kind of source this read looks at.
+        bool Admit()
+        {
+            if (attempts++ >= MaxExamined)
+            {
+                cutOff = true;
+                return false;
+            }
+
+            return true;
         }
 
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -124,39 +140,140 @@ internal static class NamedPoolIdentities
             {
                 await using AsyncServiceScope scope = factory.CreateAsyncScope();
 
-                if (scope.ServiceProvider.GetService<IStudioSourceProvider>() is { } provider)
+                // Each walk contains what its own sources throw, so a failing provider does not keep the host's identity sources from
+                // being asked, nor the reverse: what was identified stands, and the rest is not judged.
+                try
                 {
-                    int attempts = 0;
-
-                    await foreach (System.Data.Common.DbDataSource held in provider.HeldDataSourcesAsync(budget.Token).WithCancellation(budget.Token).ConfigureAwait(false))
+                    if (scope.ServiceProvider.GetService<IStudioSourceProvider>() is { } provider)
                     {
-                        // Cut off only when a source beyond the cap exists: the cap's last source being the walk's last is no loss.
-                        if (attempts++ >= MaxExamined)
+                        await foreach (System.Data.Common.DbDataSource held in provider.HeldDataSourcesAsync(budget.Token).WithCancellation(budget.Token).ConfigureAwait(false))
                         {
-                            cutOff = true;
-                            break;
-                        }
+                            if (!Admit())
+                            {
+                                break;
+                            }
 
-                        // Every source of the Postgres and Marten modules holds Npgsql data sources; another kind is not a pool this reads.
-                        Take(held as NpgsqlDataSource);
+                            // Every source of the Postgres and Marten modules holds Npgsql data sources; another kind is not a pool this reads.
+                            Take(held as NpgsqlDataSource);
 
-                        if (found.Count >= wanted.Count)
-                        {
-                            break;
+                            if (found.Count >= wanted.Count)
+                            {
+                                break;
+                            }
                         }
                     }
                 }
+                catch (Exception exception) when (Contained(exception, cancellationToken))
+                {
+                    // The time bound ran out, or a source would not answer (the providers have logged why, throttled). Nothing of the
+                    // exception is kept - it may carry anything.
+                    cutOff |= budget.IsCancellationRequested;
+                }
+
+                // The host's own, after everything the studio holds, and only while a named pool remains: IPostgresPoolIdentitySource.
+                if (found.Count < wanted.Count && !cutOff && !budget.IsCancellationRequested)
+                {
+                    await AskIdentitySourcesAsync(scope.ServiceProvider, budget.Token, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (Contained(exception, cancellationToken))
         {
-            // The time bound ran out, or a source would not answer (the providers have logged why, throttled): what was identified
-            // stands, and the rest is not judged. Nothing of the exception is kept - it may carry anything.
-            cutOff = found.Count < wanted.Count && budget.IsCancellationRequested;
+            // As above, for what the swept data source or the scope itself threw.
+            cutOff |= budget.IsCancellationRequested;
         }
 
         return new NamedPoolIdentification(found, cutOff && found.Count < wanted.Count);
+
+        async Task AskIdentitySourcesAsync(IServiceProvider services, CancellationToken budgetToken, CancellationToken callerToken)
+        {
+            IPostgresPoolIdentitySource[] sources;
+
+            try
+            {
+                sources = [.. services.GetServices<IPostgresPoolIdentitySource>()];
+            }
+            catch (Exception exception) when (Contained(exception, callerToken))
+            {
+                // A registration that cannot be resolved (scoped from the wrong container, a constructor that throws) is no source.
+                return;
+            }
+
+            foreach (IPostgresPoolIdentitySource source in sources)
+            {
+                if (source is null || found.Count >= wanted.Count || budgetToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                try
+                {
+                    // The host's own code, synchronous: on a thread-pool thread, so that one that does not return costs this read no
+                    // more than the budget. It is read no further than the cap allows, a lazy sequence included.
+                    int room = Math.Max(0, MaxExamined - attempts);
+
+                    List<NpgsqlDataSource> held = await Task.Run(() => Materialize(source, room + 1, budgetToken), budgetToken)
+                        .WaitAsync(budgetToken)
+                        .ConfigureAwait(false);
+
+                    foreach (NpgsqlDataSource dataSource in held)
+                    {
+                        if (!Admit())
+                        {
+                            return;
+                        }
+
+                        Take(dataSource);
+
+                        if (found.Count >= wanted.Count)
+                        {
+                            return;
+                        }
+                    }
+                }
+                catch (Exception exception) when (Contained(exception, callerToken))
+                {
+                    // This source would not answer: its pools stay unidentified and the next source is asked - unless the budget is
+                    // over, which the loop's own test sees.
+                    cutOff |= budgetToken.IsCancellationRequested;
+                }
+            }
+        }
     }
+
+    /// <summary>The non-null data sources of <paramref name="source" />, at most <paramref name="limit" /> of them.</summary>
+    private static List<NpgsqlDataSource> Materialize(IPostgresPoolIdentitySource source, int limit, CancellationToken cancellationToken)
+    {
+        List<NpgsqlDataSource> taken = [];
+
+        if (source.GetDataSources() is not { } sequence)
+        {
+            return taken;
+        }
+
+        foreach (NpgsqlDataSource? dataSource in sequence)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (dataSource is null)
+            {
+                continue;
+            }
+
+            taken.Add(dataSource);
+
+            if (taken.Count >= limit)
+            {
+                break;
+            }
+        }
+
+        return taken;
+    }
+
+    /// <summary>Whether this read contains <paramref name="exception" />: everything but the caller's own cancellation.</summary>
+    private static bool Contained(Exception exception, CancellationToken cancellationToken) =>
+        exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 
     private static PropertyInfo? FindNameProperty()
     {
