@@ -1,6 +1,18 @@
 # 3.0.1
 
-3.0.1 is the first patch release of the 3.0 line.
+3.0.1 is the first patch release of the 3.0 line: two changes inside the Kafka engine and its Dekaf driver. Nothing a host writes changes, and no public
+type or member moves; the fourteen packages are at 3.0.1.
+
+- **Fix, Kafka engine, logging:** the helper that writes an expected, repeatable state once per ten minutes (a refusal, an unreachable
+  cluster, an API a broker lacks, a partition the driver stopped reading) remembered every key it had seen within the window, without a
+  limit. It now holds two kinds of key apart: a key made of a cluster and parts fixed in code (an unreachable cluster, an authentication
+  failure, the record index) is kept for its whole window, so a burst of other lines can never make its Warning repeat; a key that names
+  a topic, a partition or a group is one of at most 16,384, a new one at a full helper dropping the expired ones first and otherwise the
+  one logged longest ago, which may then be logged once more.
+- **Kafka, the Dekaf driver:** a partition's end is no longer held back by the driver until that partition's records are delivered;
+  Dekaf has delivered it in that order since 1.32.0, and the driver's floor is 1.34.0. Nothing visible changes. Moving a partition to
+  another offset still unassigns it first: Dekaf's own reassignment of an assigned partition invalidates its fetches before it writes
+  the new position, unlike its Seek, and the unassign keeps a fetch from the old position out of that gap.
 
 # 3.0.0
 
