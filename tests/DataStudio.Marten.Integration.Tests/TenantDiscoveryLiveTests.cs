@@ -1,5 +1,6 @@
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
+using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -86,6 +87,50 @@ public class TenantDiscoveryLiveTests(PostgresFixture fixture) : PostgresTestBas
         tenants.Source.Should().Be(TenantListSource.Queried);
         tenants.Ids.Should().Equal("acme", "globex");
         tenants.IsTruncated.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Issue #215, live: the host that reported it. Documents and events are both conjoined, Marten creates a table on first
+    /// use, documents were stored for two tenants and no event was ever appended, so <c>mt_streams</c> does not exist. One missing
+    /// relation used to fail the whole union (42P01) and the failure was filed as "discovery is off".
+    /// </summary>
+    [PostgresFact]
+    public async Task A_conjoined_event_store_that_never_appended_does_not_hide_the_tenants_of_the_documents()
+    {
+        await using DocumentStore store = CreateConjoinedStore();
+
+        await WriteAsync(store, "acme", "INV-1");
+        await WriteAsync(store, "globex", "INV-2");
+
+        IMartenDatabase database = (await store.Storage.AllDatabases()).Single();
+        (await TableExistsAsync("mt_streams")).Should().BeFalse("the premise: no event was ever appended");
+
+        TenantList tenants = await CreateDiscovery().DiscoverAsync("default", store, database, [database], Token);
+
+        tenants.Source.Should().Be(TenantListSource.Queried);
+        tenants.Ids.Should().Equal("acme", "globex");
+        tenants.IsTruncated.Should().BeFalse();
+    }
+
+    private async Task<bool> TableExistsAsync(string table)
+    {
+        await using Npgsql.NpgsqlConnection connection = await OpenAsync();
+        object? found = await ScalarAsync(connection, $"select to_regclass('{Schema}.{table}') is not null");
+
+        return found is true;
+    }
+
+    /// <summary>Conjoined documents and conjoined events, under the default <c>AutoCreate</c>: a table exists once it has been used.</summary>
+    private DocumentStore CreateConjoinedStore()
+    {
+        return DocumentStore.For(options =>
+        {
+            options.Connection(Fixture.ConnectionString);
+            options.DatabaseSchemaName = Schema;
+            options.Events.DatabaseSchemaName = Schema;
+            options.Events.TenancyStyle = TenancyStyle.Conjoined;
+            options.Schema.For<TenantedInvoice>().MultiTenanted();
+        });
     }
 
     /// <summary>
