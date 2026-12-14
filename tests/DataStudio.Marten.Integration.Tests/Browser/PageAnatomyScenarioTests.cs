@@ -3019,6 +3019,57 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         await MeasureReportAsync("dead-letters", "marten/events/dead-letters", ".ms-event-filters, .ms-empty", "[aria-label='Dead letters table'], .ms-empty", standingRow: ".ms-dl-parked-notice");
     }
 
+    /// <summary>The Dead letters page's filters as the browser lays them out: each label's height and line height, whether the filters share one row, whether each label stands above its box, and whether the page scrolls sideways.</summary>
+    private const string FilterLabelsScript =
+        """
+        () => {
+            const labels = [...document.querySelectorAll('.ms-dl-page .ms-event-filter-label')].filter(e => e.checkVisibility());
+            const filters = [...document.querySelectorAll('.ms-dl-page .ms-event-filter')].filter(e => e.checkVisibility());
+            return {
+                labels: labels.map(e => ({ text: e.textContent.trim(), height: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) })),
+                sameRow: new Set(filters.map(e => Math.round(e.getBoundingClientRect().top))).size === 1,
+                labelsAbove: filters.every(f => f.querySelector('.ms-event-filter-label').getBoundingClientRect().bottom <= f.querySelector('input').getBoundingClientRect().top + 1),
+                sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            };
+        }
+        """;
+
+    /// <summary>
+    /// UX3-FINAL 7: each of the Dead letters page's filter labels is one line tall at 1440 px, where the three filters stand in one row, and at 1024 px, where they are stacked as they were; the
+    /// page does not scroll sideways at either.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_dead_letters_filter_labels_are_one_line_at_1440_and_at_1024()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-dead-letters-filters", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+
+            foreach ((int width, bool inline) in new[] { (1440, true), (1024, false) })
+            {
+                await page.SetViewportSizeAsync(width, 900);
+                await studio.GoAsync(fixture.Root.StudioUrl("marten/events/dead-letters"));
+                await page.Locator(".ms-dl-page .ms-event-filters").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+
+                JsonElement filters = await page.EvaluateAsync<JsonElement>(FilterLabelsScript);
+                filters.GetProperty("labels").GetArrayLength().Should().Be(3, "the three filters are drawn");
+                foreach (JsonElement label in filters.GetProperty("labels").EnumerateArray())
+                {
+                    label.GetProperty("height").GetDouble().Should().BeLessThanOrEqualTo(label.GetProperty("line").GetDouble() + 1, $"'{label.GetProperty("text").GetString()}' is one line at {width} px");
+                }
+
+                filters.GetProperty("labelsAbove").GetBoolean().Should().Be(!inline, $"each label is {(inline ? "beside" : "above")} its box at {width} px");
+                if (inline)
+                {
+                    filters.GetProperty("sameRow").GetBoolean().Should().BeTrue("the three filters stand in one row at 1440 px");
+                }
+                filters.GetProperty("sideways").GetBoolean().Should().BeFalse($"the page does not scroll sideways at {width} px");
+            }
+
+            studio.AssertClean("opening the dead letters page");
+        });
+    }
+
     [BrowserFact]
     public async Task The_event_flow_page_leads_with_its_picture()
     {

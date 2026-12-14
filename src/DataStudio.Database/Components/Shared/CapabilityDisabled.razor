@@ -69,7 +69,8 @@ else
     [Parameter]
     public bool Line { get; set; }
 
-    private string Sentence => (string.IsNullOrWhiteSpace(Action) ? Capability : Action) + (Offered ? " is not enabled." : " is not available here.");
+    /// <summary>The sentence of a line: only a capability the module does not offer is drawn as one (see <see cref="Line" />).</summary>
+    private string Sentence => (string.IsNullOrWhiteSpace(Action) ? Capability : Action) + " is not available here.";
 
     /// <summary>Whether this module offers the capability at all (<see cref="StudioCapabilityGuard.Offered" />): one it does not offer has no property to name.</summary>
     private bool Offered => Capabilities.Offered.Any(x => string.Equals(x.ToString(), Capability, StringComparison.Ordinal));

@@ -37,7 +37,9 @@
 
     @if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
     {
-        <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching related records" />
+        <div data-ms-main>
+            <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching related records" />
+        </div>
     }
     else if (ready && mode == EntryMode.None)
     {
@@ -48,7 +50,9 @@
     }
     else if (error is not null)
     {
-        <ErrorAlert Message="@error" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" />
+        </div>
     }
     else if (loading)
     {

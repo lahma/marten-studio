@@ -178,11 +178,14 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   both themes (the table's link colour had been drawn on it, 3.6:1 and 4.3:1 on two fills).
 - **Fix, Kafka module:** on the record page a header's or a CloudEvents attribute's name is never broken inside a word (the name column is
   as wide as its longest name, the value wraps), the CloudEvents heading has the space above it that Headers has, and Related records
-  with an incomplete address (or an unreadable anchor) has a main content in its empty state.
+  with an incomplete address (or an unreadable anchor) has a main content in its empty state, and Related, Search and Live tail have exactly one
+  in their capability-off, error and note states.
 - **Fix, Postgres, Marten, SQLite and Fisher modules:** at 390 px, where Relationships draws no diagram, the page's one main content holds
-  the table the visitor sees and not an empty box. On the Fisher module's Dead letters the capability line that says managing is not
-  available is one plain line and the filters stand in one row, so the list starts within 300 px of the top of the quiet page at
-  1440x900 (it was at 378 px).
+  the table the visitor sees and not an empty box; its error, no-scope and three empty states (a database with no foreign keys) are each one
+  main content too. The Dead letters page of the Marten and Fisher modules spaces the rows above its list by half the page's gap, and from 1200 px of
+  viewport its three filters stand in one row with each label beside its box on one line; below that they are stacked as they were. The
+  Fisher module, which does not offer managing dead letters, says so in one plain line and its list starts within 300 px of the top of the
+  quiet page at 1440x900 (it was at 378 px).
 
 # 3.0.0-preview.9
 

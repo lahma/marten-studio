@@ -44,19 +44,25 @@
 
     @if (!Capabilities.IsEnabled(KafkaCapability.LiveTail))
     {
-        <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.LiveTail)" Action="@KafkaText.LiveTailAction" />
+        <div data-ms-main>
+            <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.LiveTail)" Action="@KafkaText.LiveTailAction" />
+        </div>
     }
     else if (State.ActiveCluster is { } profiled && Tail.ForbiddenByProfile(profiled))
     {
-        <p class="ms-k-note ms-k-note-warning ms-k-tail-forbidden" role="note">@KafkaText.ProfileForbids(KafkaText.LiveTailAction, profiled)</p>
+        <p class="ms-k-note ms-k-note-warning ms-k-tail-forbidden" role="note" data-ms-main>@KafkaText.ProfileForbids(KafkaText.LiveTailAction, profiled)</p>
     }
     else if (!Capabilities.IsEnabled(KafkaCapability.SearchRecords))
     {
-        <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching records" />
+        <div data-ms-main>
+            <KafkaCapabilityDisabled Capability="@nameof(KafkaCapabilities.SearchRecords)" Action="Searching records" />
+        </div>
     }
     else if (error is not null)
     {
-        <ErrorAlert Message="@error" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" />
+        </div>
     }
     else if (loadingTopics)
     {
