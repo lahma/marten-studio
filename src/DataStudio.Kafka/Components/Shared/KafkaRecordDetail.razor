@@ -99,8 +99,8 @@
                         @foreach (KafkaMatchHeader header in match.Headers)
                         {
                             <tr class="ms-table-row">
-                                <td class="ms-table-cell"><code>@header.Name</code></td>
-                                <td class="ms-table-cell">@FieldCell(header.Value)</td>
+                                <td class="ms-table-cell ms-k-attr-name"><code>@header.Name</code></td>
+                                <td class="ms-table-cell ms-k-attr-value">@FieldCell(header.Value)</td>
                             </tr>
                         }
                     </tbody>
@@ -115,7 +115,7 @@
 
         @if (match.CloudEventMode != CloudEventMode.None)
         {
-            <h3 class="ms-section-title">CloudEvents attributes <span class="ms-chip">@ModeText(match.CloudEventMode)</span></h3>
+            <h3 class="ms-section-title ms-k-attr-heading">CloudEvents attributes <span class="ms-chip">@ModeText(match.CloudEventMode)</span></h3>
             <TableScroll Label="CloudEvents attributes">
                 <table class="ms-table">
                     <thead>
@@ -125,8 +125,8 @@
                         @foreach (KafkaMatchHeader ceAttribute in match.CloudEventAttributes)
                         {
                             <tr class="ms-table-row">
-                                <td class="ms-table-cell"><code>@ceAttribute.Name</code></td>
-                                <td class="ms-table-cell">@FieldCell(ceAttribute.Value)</td>
+                                <td class="ms-table-cell ms-k-attr-name"><code>@ceAttribute.Name</code></td>
+                                <td class="ms-table-cell ms-k-attr-value">@FieldCell(ceAttribute.Value)</td>
                             </tr>
                         }
                     </tbody>

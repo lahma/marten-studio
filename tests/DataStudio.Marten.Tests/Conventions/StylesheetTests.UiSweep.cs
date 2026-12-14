@@ -55,7 +55,8 @@ public partial class StylesheetTests
             "one ':where' and one declaration: the rule sets the colour and nothing else");
 
         Selectors().Where(static x => x.Contains(":where(", StringComparison.Ordinal)).Should().Equal(
-            [":where(.ms-studio a)"], "the whole selector is inside :where(), so it weighs nothing against any other rule");
+            [":where(.ms-studio) :where(button, input, select, textarea)", ":where(.ms-studio) :where(code, kbd, samp, pre)", ":where(.ms-studio a)"],
+            "the whole selector is inside :where(), so it weighs nothing against any other rule: the link rule, and the two base font rules (UX3-FINAL 1, tested in StylesheetTests.Ux3Final)");
     }
 
     /// <summary>

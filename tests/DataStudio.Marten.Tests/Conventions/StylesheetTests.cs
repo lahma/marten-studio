@@ -250,11 +250,29 @@ public partial class StylesheetTests
     }
 
     /// <summary>Every selector the stylesheet declares a rule for, trimmed, one entry per selector.</summary>
+    /// <summary>A selector list split at its top-level commas: the commas inside <c>:where(a, b)</c> do not split it.</summary>
+    private static IEnumerable<string> SplitSelectors(string list)
+    {
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < list.Length; i++)
+        {
+            depth += list[i] == '(' ? 1 : list[i] == ')' ? -1 : 0;
+            if (list[i] == ',' && depth == 0)
+            {
+                yield return list[start..i];
+                start = i + 1;
+            }
+        }
+
+        yield return list[start..];
+    }
+
     private static IEnumerable<string> Selectors()
     {
         foreach (Match match in RuleExpression().Matches(Css.Value))
         {
-            foreach (string candidate in match.Groups["selectors"].Value.Split(','))
+            foreach (string candidate in SplitSelectors(match.Groups["selectors"].Value))
             {
                 string trimmed = candidate.Trim();
                 if (trimmed.Length > 0)
@@ -272,7 +290,7 @@ public partial class StylesheetTests
 
         foreach (Match match in RuleExpression().Matches(source ?? Css.Value))
         {
-            foreach (string candidate in match.Groups["selectors"].Value.Split(','))
+            foreach (string candidate in SplitSelectors(match.Groups["selectors"].Value))
             {
                 if (string.Equals(candidate.Trim(), selector, StringComparison.Ordinal))
                 {

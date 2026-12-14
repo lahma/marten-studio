@@ -167,7 +167,7 @@ public partial class StylesheetTests
         {
             if (match.Groups["body"].Value.Contains("text-transform: none", StringComparison.Ordinal))
             {
-                foreach (string selector in match.Groups["selectors"].Value.Split(','))
+                foreach (string selector in SplitSelectors(match.Groups["selectors"].Value))
                 {
                     reset.Add(selector.Trim());
                 }
@@ -182,7 +182,7 @@ public partial class StylesheetTests
                 continue;
             }
 
-            uppercase.AddRange(match.Groups["selectors"].Value.Split(',').Select(static x => x.Trim()).Where(x => !reset.Contains(x)));
+            uppercase.AddRange(SplitSelectors(match.Groups["selectors"].Value).Select(static x => x.Trim()).Where(x => !reset.Contains(x)));
         }
 
         uppercase.Should().NotBeEmpty("the column headers are still uppercase");
@@ -265,7 +265,7 @@ public partial class StylesheetTests
         foreach (Match match in RuleExpression().Matches(Css.Value))
         {
             // A :not(.ms-btn) says what a rule leaves out, so it is not a use of the class.
-            List<string> selectors = [.. match.Groups["selectors"].Value.Split(',').Select(static x => Regex.Replace(x.Trim(), @":not\([^)]*\)", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5)))];
+            List<string> selectors = [.. SplitSelectors(match.Groups["selectors"].Value).Select(static x => Regex.Replace(x.Trim(), @":not\([^)]*\)", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5)))];
             foreach (string selector in selectors)
             {
                 Match named = Regex.Match(selector, family, RegexOptions.None, TimeSpan.FromSeconds(5));

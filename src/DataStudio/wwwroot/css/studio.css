@@ -311,6 +311,16 @@ body {
     min-height: 100vh;
 }
 
+/* No element of the studio draws in a browser default (D56; UX3-FINAL 1). A form control takes its parent's font and the code elements the code font. The two rules are
+   written with :where so they have no specificity: any class that sets a font-family still wins. Only font-family is set, never the font shorthand, so no size or weight moves. */
+:where(.ms-studio) :where(button, input, select, textarea) {
+    font-family: inherit;
+}
+
+:where(.ms-studio) :where(code, kbd, samp, pre) {
+    font-family: var(--ms-font-mono);
+}
+
 .ms-studio *,
 .ms-studio *::before,
 .ms-studio *::after {
@@ -19361,6 +19371,68 @@ dialog.ms-modal::backdrop {
     align-items: center;
     gap: var(--ms-space-xs);
     min-width: 0;
+}
+
+/* ===== UX3-FINAL: what the final verification pass found (D55, D56) ===== */
+
+/* The font rules (item 1) are edits in place of the base rules where .ms-studio sets its font, and are not here. */
+
+/* A chip that is a link in a table cell keeps the chip's own colours (UX3-FINAL 3): ".ms-table td > a" (accent text) outweighed the chip's colour and drew the accent on the chip's tinted
+   fill, 3.6:1 in the dark theme. The class is repeated to outweigh it, and its hover, without naming the table. The colour is the chip's own, from the themed lightness tokens. */
+.ms-event-chip.ms-event-chip.ms-event-chip {
+    color: hsl(var(--ms-event-hue, 210) var(--ms-event-chip-saturation) var(--ms-event-chip-text-lightness));
+}
+
+/* The alias badge of an example (UX3-FINAL 2) sits in a button, whose own text colour is the browser's and was black on the dark surface: it takes the quiet badge's tokens. */
+.ms-badge.ms-query-example-alias {
+    padding: 2px var(--ms-space-sm);
+    border-radius: var(--ms-radius-sm);
+    background-color: var(--ms-color-surface-alt);
+    color: var(--ms-color-text-secondary);
+}
+
+/* A header's or an attribute's name is never broken (UX3-FINAL 4): its column is as wide as its longest name, the value takes the rest and wraps, and an extreme name scrolls in the
+   table's scroll region (D25). The heading of the second table has the 16 px above it that the heading of the first table has. */
+.ms-k-attr-name {
+    width: 1%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.ms-k-attr-name code {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.ms-k-attr-value {
+    overflow-wrap: anywhere;
+}
+
+.ms-k-attr-heading {
+    margin-top: var(--ms-space-md);
+}
+
+/* Relationships: the one marker holds the diagram, the chips and the table (UX3-FINAL 6), so below 900 px, where the diagram is not drawn, it holds the table. It keeps the page's own gap. */
+.ms-rel-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ms-space-md);
+    min-width: 0;
+}
+
+/* Dead letters (UX3-FINAL 7): the rows above the list are spaced by half the page's gap, and from 900 px a filter's label stands beside its box, so the three filters are one row of a box's
+   height. Nothing is cut and nothing is widened: the filters wrap where they do not fit. */
+.ms-dl-page {
+    gap: var(--ms-space-sm);
+}
+
+@media (min-width: 900px) {
+    .ms-dl-page .ms-event-filter {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--ms-space-sm);
+    }
 }
 
 /* ==========================================================================

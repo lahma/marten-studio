@@ -41,7 +41,7 @@
     }
     else if (ready && mode == EntryMode.None)
     {
-        <div class="ms-empty" role="status">
+        <div class="ms-empty" role="status" data-ms-main>
             <p class="ms-empty-title">Nothing to look for</p>
             <p class="ms-empty-description">@KafkaText.RelatedLinkInvalid</p>
         </div>
@@ -56,14 +56,14 @@
     }
     else if (anchorMissing)
     {
-        <div class="ms-empty" role="status">
+        <div class="ms-empty" role="status" data-ms-main>
             <p class="ms-empty-title">Not found</p>
             <p class="ms-empty-description">@KafkaText.TopicNotAvailable(anchorTopic ?? string.Empty)</p>
         </div>
     }
     else if (anchor is null && anchorNote is not null)
     {
-        <p class="ms-k-note" role="note">@anchorNote</p>
+        <p class="ms-k-note" role="note" data-ms-main>@anchorNote</p>
     }
     else
     {
