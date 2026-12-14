@@ -3,6 +3,7 @@ using DataStudio.Marten.Services;
 using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -279,6 +280,57 @@ public class TenantDiscoveryLiveTests(PostgresFixture fixture) : PostgresTestBas
         tenants.Source.Should().Be(TenantListSource.Queried);
         tenants.Ids.Should().HaveCount(16, "seventeen tables exist and sixteen are read; cap-then-filter would have read fifteen");
         tenants.IsTruncated.Should().BeTrue("a seventeenth table exists that was not read; cap-then-filter would not know it");
+    }
+
+    /// <summary>
+    /// #215, the overview over a list that is cut and empty: seventeen conjoined tables exist and hold no row, so the sixteen that are read find no tenant while a seventeenth is left unread. That is
+    /// not "no tenant yet" - a tenant could be in the table not read - so the overview says the list is cut and never "nothing yet". (<c>TenantDiscovery</c> is sealed and reads a database, so this is
+    /// a live case rather than a unit case.)
+    /// </summary>
+    [PostgresFact]
+    public async Task A_cut_list_that_found_no_tenant_is_cut_and_never_no_tenant_yet()
+    {
+        void Configure(StoreOptions options)
+        {
+            options.Connection(Fixture.ConnectionString);
+            options.DatabaseSchemaName = Schema;
+            options.Events.DatabaseSchemaName = Schema;
+
+            options.Schema.For<D01>().MultiTenanted();
+            options.Schema.For<D02>().MultiTenanted();
+            options.Schema.For<D03>().MultiTenanted();
+            options.Schema.For<D04>().MultiTenanted();
+            options.Schema.For<D05>().MultiTenanted();
+            options.Schema.For<D06>().MultiTenanted();
+            options.Schema.For<D07>().MultiTenanted();
+            options.Schema.For<D08>().MultiTenanted();
+            options.Schema.For<D09>().MultiTenanted();
+            options.Schema.For<D10>().MultiTenanted();
+            options.Schema.For<D11>().MultiTenanted();
+            options.Schema.For<D12>().MultiTenanted();
+            options.Schema.For<D13>().MultiTenanted();
+            options.Schema.For<D14>().MultiTenanted();
+            options.Schema.For<D15>().MultiTenanted();
+            options.Schema.For<D16>().MultiTenanted();
+            options.Schema.For<D17>().MultiTenanted();
+        }
+
+        await using (DocumentStore seed = DocumentStore.For(Configure))
+        {
+            await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+        }
+
+        await using Tenancy.TenancyStudio studio = Tenancy.TenancyStudio.Start(Configure);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+
+        DataStudio.StoreKit.Services.Tenants.TenantOverview overview = await circuit.ServiceProvider
+            .GetRequiredService<DataStudio.StoreKit.Services.Tenants.ITenantOverviewService>()
+            .GetAsync(new StudioScope("default", string.Empty, null), new DataStudio.StoreKit.Services.Tenants.TenantOverviewRequest(), Token);
+
+        overview.Rows.Should().BeEmpty();
+        overview.ListTruncated.Should().BeTrue("a seventeenth table exists that was not read");
+        overview.ListNothingYet.Should().BeFalse("the unread table may hold a tenant");
+        overview.ListFailed.Should().BeFalse();
     }
 
     /// <summary>

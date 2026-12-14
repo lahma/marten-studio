@@ -187,6 +187,10 @@ public class TenantsPageTests
         });
         await using StudioComponentContext owned = context;
 
+        // The header's own list is cut too, so it is a box: the typing sentence is true.
+        context.Catalog.WithTenants("default", new TenantList(["acme"], IsTruncated: true, TenantListSource.Queried));
+        await context.State.RefreshAsync(Token);
+
         IRenderedComponent<Tenants> page = context.Render<Tenants>();
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
 
@@ -402,5 +406,40 @@ public class TenantsPageTests
 
         page.WaitForAssertion(() => data.Asks.Should().HaveCount(2, "the page read again"));
         context.Catalog.InvalidateCount.Should().Be(1, "the catalog, and with it the discovery cache, was cleared first");
+    }
+
+    private const string CutSentence =
+        "Not every tenant is listed: the list stops at 200 tenants and at the first 16 tables that hold rows per tenant.";
+
+    private const string TypingSentence = " A tenant that is not listed can be chosen by typing its id.";
+
+    /// <summary>
+    /// The cut-list paragraph promises a box to type into only where the header has one: the selected database's own list is cut and nothing failed. The overview's own cut covers every
+    /// database together, and a failed read leaves nothing to choose.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, true, true, false)]
+    public async Task The_cut_list_paragraph_promises_typing_only_where_the_header_has_a_box(bool headerListCut, bool overviewCut, bool failed, bool typing)
+    {
+        (StudioComponentContext context, _) = await StartAsync((_, _) => new TenantOverview
+        {
+            Rows = [FakeTenantOverviewService.Row("acme")],
+            ListTruncated = overviewCut || failed,
+            ListFailed = failed,
+        });
+        await using StudioComponentContext owned = context;
+        context.Catalog.WithTenants("default", new TenantList(["acme"], IsTruncated: headerListCut, TenantListSource.Queried));
+        await context.State.RefreshAsync(Token);
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-tenants-truncated").Should().ContainSingle());
+        string text = page.Find(".ms-tenants-truncated").TextContent;
+        text.Should().StartWith(CutSentence);
+        text.Contains(TypingSentence, StringComparison.Ordinal).Should().Be(typing);
+        text.Should().Be(typing ? CutSentence + TypingSentence : CutSentence);
     }
 }
