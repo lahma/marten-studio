@@ -109,6 +109,13 @@ The tenth preview of 3.0.
   4.5:1 and every edge at least 3:1, measured by the tests on the values the stylesheet declares; and a mark, a D cut into three rows on an accent
   tile, in the rail (beside the wordmark, alone in the narrow rail), on the front page and as the favicon in both themes. The badge text on a
   status fill follows the theme, so the rail's badges read in the dark theme (D56).
+- **Look, every module:** the tokens are used one way everywhere. A table is the one bordered box, and the section, card or scroll region
+  round it draws none; a stripe on the left edge is for what asks for attention, in the warning or the danger colour only, and a note is
+  a tinted box; uppercase is for column headers alone, so section headings and the Documents table's headers read in sentence case; the
+  code font is for identifiers, code and the numbers in tables, and a status word, a label or a fact's value takes the UI font with
+  tabular figures. A table row is 32 px, a top-aligned row centres its one line at the same height, and a focused row of the document
+  list or a row grid draws one inset ring at least 3:1 against a plain, a hovered and a selected row in both themes. Rules no page used
+  any more are removed.
 
 # 3.0.0-preview.9
 
