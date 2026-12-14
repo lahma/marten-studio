@@ -161,9 +161,42 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
     /// <summary>The position, among the list's rows, of the element that has the focus, or -1.</summary>
     private const string FocusedDocumentRowIndex = "() => [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].indexOf(document.activeElement)";
 
-    /// <summary>Whether the list's last row lies wholly inside the window.</summary>
-    private const string LastDocumentRowInView =
-        "() => { const r = [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].at(-1).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }";
+    /// <summary>
+    /// The geometry of the list's last row and of every box that can scroll it or cover it, as one line of numbers: the row's rect, the window, the scroll position, the nearest scrolling ancestor and
+    /// the fixed or sticky boxes over the viewport. A failure prints it, so the next one says why. "In view" tolerates one pixel: the page scrolls in whole pixels while the layout is fractional (a table
+    /// head of 34.5 px puts the last row's bottom at 900.0625 in a 900 px window at the furthest scroll), and a fraction of a pixel is not out of view.
+    /// </summary>
+    private const string LastDocumentRowGeometry = """
+        () => {
+          const r = [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].at(-1);
+          const box = r.getBoundingClientRect();
+          const cover = [];
+          for (const e of document.querySelectorAll('body *')) {
+            const p = getComputedStyle(e).position;
+            if (p !== 'fixed' && p !== 'sticky') { continue; }
+            const b = e.getBoundingClientRect();
+            if (b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight) { cover.push(e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + p + ' top=' + b.top.toFixed(1) + ' bottom=' + b.bottom.toFixed(1)); }
+          }
+          let scroller = r.parentElement;
+          while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) { scroller = scroller.parentElement; }
+          const sr = scroller ? scroller.getBoundingClientRect() : null;
+          return JSON.stringify({
+            row: { top: box.top, bottom: box.bottom, height: box.height },
+            innerHeight, scrollY, scrollingElementTop: document.scrollingElement.scrollTop,
+            scroller: scroller ? { tag: scroller.tagName.toLowerCase(), cls: scroller.className, top: sr.top, bottom: sr.bottom, scrollTop: scroller.scrollTop, scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight } : null,
+            behavior: getComputedStyle(scroller ?? document.documentElement).scrollBehavior,
+            cover,
+            fonts: document.fonts.status,
+            inView: box.top >= -1 && box.bottom <= innerHeight + 1
+          });
+        }
+        """;
+
+    private static async Task<(bool InView, string Geometry)> LastDocumentRowAsync(IPage page)
+    {
+        string json = await page.EvaluateAsync<string>(LastDocumentRowGeometry);
+        return (json.Contains("\"inView\":true", StringComparison.Ordinal), json);
+    }
 
     /// <summary>
     /// #205: with a document row itself focused, the arrow keys, Home and End move between rows and the page does not scroll under them
@@ -201,10 +234,12 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
             (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
 
             // The list is taller than the window: the last row is below the fold until End brings it in, by the least that shows it.
-            (await page.EvaluateAsync<bool>(LastDocumentRowInView)).Should().BeFalse("the list is taller than the window, so the last row starts out of view");
+            var before = await LastDocumentRowAsync(page);
+            before.InView.Should().BeFalse("the list is taller than the window, so the last row starts out of view (the premise of this test): " + before.Geometry);
             await page.Keyboard.PressAsync("End");
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "End goes to the last row");
-            (await page.EvaluateAsync<bool>(LastDocumentRowInView)).Should().BeTrue("the focused row is scrolled into view");
+            var after = await LastDocumentRowAsync(page);
+            after.InView.Should().BeTrue("the focused row is scrolled into view: " + after.Geometry);
 
             await page.Keyboard.PressAsync("ArrowDown");
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "there is no wrap at the end either");
