@@ -364,6 +364,7 @@
                         ElementId="ms-stream-more"
                         WrapperClass="ms-menu-button ms-stream-more"
                         Items="MoreItems()"
+                        Owner="this"
                         DisabledItems="DisabledMoreItems" />
         </text>;
 
@@ -382,7 +383,7 @@
         items.Add((
             archiving ? "Archiving…" : "Archive…",
             archiveBlocked ?? "Archive this stream and every one of its events",
-            () => OpenFromMenuAsync(OpenArchiveDialogAsync)));
+            OpenArchiveDialogAsync));
 
         // Drawn once the plan is read (1.1): a stream that is not offered says why on the item, an untyped stream, an archived one, one event,
         // or the read that failed.
@@ -392,7 +393,7 @@
             items.Add((
                 compacting ? "Compacting…" : "Compact…",
                 compactBlocked ?? CompactTitle(compaction),
-                () => OpenFromMenuAsync(OpenCompactDialog)));
+                OpenCompactDialog));
         }
 
         return items;
@@ -417,22 +418,6 @@
             }
 
             return disabled;
-        }
-    }
-
-    /// <summary>
-    /// What selecting a usable menu item does: opens its dialog. The menu owns the click, so the page is drawn again here, as it is after a handler of
-    /// its own.
-    /// </summary>
-    private async Task OpenFromMenuAsync(Func<Task> open)
-    {
-        try
-        {
-            await open();
-        }
-        finally
-        {
-            await InvokeAsync(StateHasChanged);
         }
     }
 

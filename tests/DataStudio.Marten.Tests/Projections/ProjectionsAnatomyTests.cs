@@ -343,8 +343,8 @@ public class ProjectionsAnatomyTests
         // Awaited: the sync Click() returns when the menu's handler has started, not when the page's work behind it is done.
         await page.Find("[data-projection='DailySales'] [role='menuitem']").ClickAsync(new());
 
-        // The refresh interval is an hour, so a page that waits for its next poll to draw the dialog never does within the wait: only a page that renders for the click passes.
-        page.WaitForAssertion(() => page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All"));
+        // The refresh interval is an hour and nothing is waited for: the menu's owner is drawn for the click, so the dialog is there when the click returns.
+        page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All");
         context.ProjectionData.Calls.Should().Contain("Describe:DailySales", "the call the refused item's test looks for under this name");
     }
 

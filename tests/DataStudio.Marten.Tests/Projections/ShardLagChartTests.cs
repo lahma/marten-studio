@@ -274,8 +274,10 @@ public class ShardLagChartTests
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
-        IElement thresholds = page.Find("details.ms-projection-thresholds");
-        thresholds.QuerySelector("summary")!.TextContent.Should().Be("Thresholds that apply");
+        IElement thresholds = page.Find(".ms-projection-thresholds");
+        thresholds.QuerySelector("details.ms-collapsible > summary .ms-collapsible-title")!.TextContent.Should().Be("Thresholds that apply");
+        thresholds.QuerySelector("details.ms-collapsible")!.GetAttribute("data-ms-remember").Should().Be("projections/thresholds");
+        thresholds.QuerySelector("details.ms-collapsible")!.HasAttribute("open").Should().BeFalse("the disclosure is closed until the visitor opens it, as the daemon's details are");
 
         string text = Regex.Replace(thresholds.TextContent, @"\s+", " ");
         text.Should().Contain("amber above 1,000 events behind, red above 100,000");
@@ -295,6 +297,6 @@ public class ShardLagChartTests
         context.ProjectionData.WithProjection("DailySales", sequence: 900);
         await context.ReadyAsync();
 
-        context.Render<Page>().FindAll("details.ms-projection-thresholds").Should().BeEmpty();
+        context.Render<Page>().FindAll(".ms-projection-thresholds").Should().BeEmpty();
     }
 }
