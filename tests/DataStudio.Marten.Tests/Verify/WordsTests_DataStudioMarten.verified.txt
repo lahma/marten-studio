@@ -148,7 +148,7 @@ state = WAITING next_fire_time > 0
 false
 
 [FindHint]
-A document or stream id, a natural key, #sequence, an exact table or view name or a queryid
+A document or stream id, a natural key, #sequence, an exact table or view name, a queryid or a page
 
 [FindLabel]
 Find by id

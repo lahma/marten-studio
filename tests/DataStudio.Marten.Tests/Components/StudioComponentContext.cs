@@ -124,6 +124,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
         Services.AddScoped<StudioLiveUpdatesFactory>();
         Services.AddScoped<StudioRailBadges>();
+        Services.AddScoped<StudioRailEntries>();
 
         // 1.2-H-A: Mark on Statements, Storage and Maintenance - the circuit's, so the context's one root is the one circuit.
         Services.AddSingleton<SinceMarks>();

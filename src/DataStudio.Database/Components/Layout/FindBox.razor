@@ -1,4 +1,6 @@
 @using Microsoft.Extensions.Logging
+@using DataStudio.Components.Layout
+@using DataStudio.Services.Settings
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Find
 @using DataStudio.Database.Services.Database
@@ -12,146 +14,119 @@
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 @inject NavigationManager Navigation
-@inject IJSRuntime JsRuntime
 @inject ILogger<FindBox> Logger
 
 @* Find by id (1.2): one box in the header for a document id, a stream id, a natural key, #sequence, a table or view name or a statement's
-   queryid. It runs on Enter and never while typing (twenty-five primary-key probes per keystroke would be the denial of service D8
+   queryid, and (#204) for a page of the studio. The frame - the toggle, the popover, the field, the status line and the Page group, which is above the
+   groups below - is the shell's HeaderFind, the same one the pages of no database module draw alone; this component fills what is the
+   database's. It runs on Enter and never while typing (twenty-five primary-key probes per keystroke would be the denial of service D8
    warns about); every probe is the read the page its hit opens makes, under that page's gates (FindService).
 
    Wide screens draw the box in the header. Below 1024 px the header shows a magnifier and the box is a native popover on the
    PreferencesMenu pattern: the same markup either way, and the stylesheet decides which. There is no <form> (D23), so Enter is handled in
-   script (studio.js, martenStudio.find) and reaches this component through [JSInvokable] FindAsync with the field's live text, and the
-   field is never bound, so a render never touches what the visitor typed.
+   script (studio.js, martenStudio.find) and reaches the frame through [JSInvokable] FindAsync with the field's live text, and the
+   field is never bound, so a render never touches what the visitor typed. The frame matches the pages first and then asks this component to
+   search the database (SearchAsync), which is done only once there is a scope and a kind to search for: until then the box finds pages alone.
 
    A hit is a link. A link the visitor clicks is followed by the shell, which moves the scope when the link names another store,
    database or tenant; this box never calls SetScopeAsync, and it navigates by itself only when the one hit is in the scope already on
-   screen. *@
+   screen and no page matched (the frame opens the one hit when it is a page). *@
 
-@if (Finder.IsAvailable && State.ActiveScope is not null)
-{
-    <div class="ms-header-find" role="search">
-        <button type="button"
-                class="ms-button ms-btn-icon ms-find-toggle"
-                popovertarget="ms-find-popover"
-                aria-label="@Settings.Text.FindLabel"
-                title="@(Settings.Text.FindLabel + " (/)")">
-            <svg class="ms-find-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="7.5" cy="7.5" r="4.75" />
-                <path d="m11 11 4.5 4.5" />
-            </svg>
-        </button>
-
-        <div id="ms-find-popover" popover="auto" class="ms-popover ms-find-popover">
-            <div class="ms-find">
-                <input @ref="input"
-                       id="ms-find-input"
-                       type="search"
-                       class="ms-input ms-find-input"
-                       placeholder="@(Settings.Text.FindLabel + " (/)")"
-                       aria-label="@Settings.Text.FindLabel"
-                       aria-describedby="ms-find-hint"
-                       autocomplete="off"
-                       spellcheck="false"
-                       enterkeyhint="search" />
-                <span id="ms-find-hint" class="ms-sr-only">@Settings.Text.FindHint</span>
-
-                @* Always in the DOM and changing its text, which is what makes a polite live region announce. *@
-                <div class="ms-find-status" role="status" aria-live="polite">@StatusText</div>
-
-                @if (busy)
+<HeaderFind @ref="frame"
+            Label="@(DatabaseReady ? Settings.Text.FindLabel : StudioShellIdentity.FindLabel)"
+            Hint="@(DatabaseReady ? Settings.Text.FindHint : StudioShellIdentity.FindHint)"
+            SearchMore="@(DatabaseReady ? SearchAsync : null)"
+            Closed="CloseAsync"
+            Busy="busy"
+            SearchingIn="@searchingIn"
+            Error="@error"
+            HasMore="result is not null"
+            MoreHits="@(result?.Hits.Count ?? 0)"
+            MoreStatus="@(result?.Refusal)">
+    <ErrorContent>
+        @if (searchInFailed && OtherStores.Count > 0)
+        {
+            @* Try again is pressing the same button: the failed store is still offered. *@
+            @SearchInButtons()
+        }
+    </ErrorContent>
+    <PanelContent>
+        @* What the database found, drawn in the frame's panel below its Page group. *@
+        @if (result is { } found)
+        {
+            @if (found.Refusal is not null)
+            {
+                <p class="ms-find-note">@found.Refusal</p>
+            }
+            else if (found.Found)
+            {
+                @foreach (IGrouping<string, FindHit> group in found.Hits.GroupBy(static x => x.Kind))
                 {
-                    <p class="ms-find-busy">Searching@(searchingIn is null ? string.Empty : " " + searchingIn)…</p>
-                }
-                else if (error is not null)
-                {
-                    <p class="ms-find-note ms-find-error">@error</p>
-                    @if (searchInFailed && OtherStores.Count > 0)
-                    {
-                        @* Try again is pressing the same button: the failed store is still offered. *@
-                        @SearchInButtons()
-                    }
-                }
-                else if (result is not null)
-                {
-                    <div class="ms-find-panel" data-ms-find-panel>
-                        @if (result.Refusal is not null)
-                        {
-                            <p class="ms-find-note">@result.Refusal</p>
-                        }
-                        else if (result.Found)
-                        {
-                            @foreach (IGrouping<string, FindHit> group in result.Hits.GroupBy(static x => x.Kind))
+                    <div class="ms-find-group" @key="group.Key">
+                        <p class="ms-find-group-title">@group.Key</p>
+                        <ul class="ms-find-hits">
+                            @foreach (FindHit hit in group)
                             {
-                                <div class="ms-find-group" @key="group.Key">
-                                    <p class="ms-find-group-title">@group.Key</p>
-                                    <ul class="ms-find-hits">
-                                        @foreach (FindHit hit in group)
+                                <li @key="hit.Key">
+                                    <a class="ms-find-hit" href="@hit.Url">
+                                        <span class="ms-find-hit-title">@hit.Title</span>
+                                        @if (hit.TenantChip is not null)
                                         {
-                                            <li @key="hit.Key">
-                                                <a class="ms-find-hit" href="@hit.Url">
-                                                    <span class="ms-find-hit-title">@hit.Title</span>
-                                                    @if (hit.TenantChip is not null)
-                                                    {
-                                                        <span class="ms-chip ms-find-chip">@hit.TenantChip</span>
-                                                    }
-                                                    @if (hit.Mark is not null)
-                                                    {
-                                                        <span class="ms-chip ms-chip-warning ms-find-chip">@hit.Mark</span>
-                                                    }
-                                                    @if (hit.Detail is not null)
-                                                    {
-                                                        <span class="ms-find-hit-detail">@hit.Detail</span>
-                                                    }
-                                                </a>
-                                            </li>
+                                            <span class="ms-chip ms-find-chip">@hit.TenantChip</span>
                                         }
-                                    </ul>
-                                </div>
+                                        @if (hit.Mark is not null)
+                                        {
+                                            <span class="ms-chip ms-chip-warning ms-find-chip">@hit.Mark</span>
+                                        }
+                                        @if (hit.Detail is not null)
+                                        {
+                                            <span class="ms-find-hit-detail">@hit.Detail</span>
+                                        }
+                                    </a>
+                                </li>
                             }
-                            @if (result.HitsOmitted > 0)
-                            {
-                                <p class="ms-find-note">and @result.HitsOmitted more not shown. Narrow the value to see them.</p>
-                            }
-                        }
-                        else
-                        {
-                            <p class="ms-find-note">Nothing in @Where(result.Scope, result.TenantsNarrowed) matched "@result.Value".</p>
-                            @if (NameFilterLink(result) is { } browse)
-                            {
-                                @* Find matches whole names and ids; a part of a name is the database browser's filter (its `q` address parameter). *@
-                                <p class="ms-find-note">Find matches whole names and ids. <a class="ms-find-browse" href="@browse">Filter Database › Tables by "@result.Value"</a>.</p>
-                            }
-                        }
-
-                        @if (result.Refusal is null)
-                        {
-                            @if (result.Searched.Count > 0)
-                            {
-                                <p class="ms-find-note">Searched: @string.Join(", ", result.Searched).</p>
-                            }
-                            @foreach (string note in result.Notes)
-                            {
-                                <p class="ms-find-note">@note</p>
-                            }
-                            @if (!result.Found && OtherStores.Count > 0)
-                            {
-                                @SearchInButtons()
-                            }
-                        }
+                        </ul>
                     </div>
                 }
-            </div>
-        </div>
-    </div>
-}
+                @if (found.HitsOmitted > 0)
+                {
+                    <p class="ms-find-note">and @found.HitsOmitted more not shown. Narrow the value to see them.</p>
+                }
+            }
+            else
+            {
+                <p class="ms-find-note">Nothing in @Where(found.Scope, found.TenantsNarrowed) matched "@found.Value".</p>
+                @if (NameFilterLink(found) is { } browse)
+                {
+                    @* Find matches whole names and ids; a part of a name is the database browser's filter (its `q` address parameter). *@
+                    <p class="ms-find-note">Find matches whole names and ids. <a class="ms-find-browse" href="@browse">Filter Database › Tables by "@found.Value"</a>.</p>
+                }
+            }
+
+            @if (found.Refusal is null)
+            {
+                @if (found.Searched.Count > 0)
+                {
+                    <p class="ms-find-note">Searched: @string.Join(", ", found.Searched).</p>
+                }
+                @foreach (string note in found.Notes)
+                {
+                    <p class="ms-find-note">@note</p>
+                }
+                @if (!found.Found && OtherStores.Count > 0)
+                {
+                    @SearchInButtons()
+                }
+            }
+        }
+    </PanelContent>
+</HeaderFind>
 
 @code {
     /// <summary>The most other stores the panel offers.</summary>
     private const int MaxOtherStores = 8;
 
-    private ElementReference input;
-    private DotNetObjectReference<FindBox>? reference;
+    private HeaderFind? frame;
     private FindResult? result;
     private string? error;
     private string? searchingIn;
@@ -159,27 +134,11 @@
     private string? searchedKey;
     private bool searchInFailed;
     private bool busy;
-    private bool enhanced;
     private bool disposed;
     private bool subscribed;
 
-    private string StatusText
-    {
-        get
-        {
-            if (busy || error is not null || result is null)
-            {
-                return string.Empty;
-            }
-
-            if (result.Refusal is not null)
-            {
-                return result.Refusal;
-            }
-
-            return result.Found ? (result.Hits.Count == 1 ? "1 result" : $"{result.Hits.Count} results") : "Nothing found";
-        }
-    }
+    /// <summary>Whether the database's kinds are searched too: a scope to search in and a kind to search for. Until then the box finds pages alone.</summary>
+    private bool DatabaseReady => Finder.IsAvailable && State.ActiveScope is not null;
 
     /// <summary>The other stores the visitor may select, at most eight, shown when nothing was found where they looked.</summary>
     private IReadOnlyList<StoreListing> OtherStores =>
@@ -203,33 +162,11 @@
         subscribed = true;
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Never in prerender (there is no circuit, so no interop) and not before the field exists: the box is drawn only once a scope is.
-        if (enhanced || disposed || !Finder.IsAvailable || State.ActiveScope is null)
-        {
-            return;
-        }
+    /// <summary>The frame's call after it matched the pages: Enter in the box, with the field's live text and how many pages matched.</summary>
+    private Task<int?> SearchAsync(string value, int pageHits) => RunAsync(State.ActiveScope, value, null, pageHits);
 
-        try
-        {
-            reference ??= DotNetObjectReference.Create(this);
-            enhanced = await JsRuntime.InvokeAsync<bool>("martenStudio.find.enhance", new object?[] { input, reference });
-        }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-            // The circuit went away, or there is none yet. The box is on the page; Enter simply does nothing until the script is there.
-        }
-    }
-
-    /// <summary>Enter in the box, with the field's live text. Called by script.</summary>
-    /// <param name="value">What the visitor typed.</param>
-    [JSInvokable]
-    public Task FindAsync(string value) => RunAsync(State.ActiveScope, value, null);
-
-    /// <summary>Escape in the box or on a result: the panel goes, the text and the focus stay. Called by script.</summary>
-    [JSInvokable]
-    public async Task CloseAsync()
+    /// <summary>Escape in the box or on a result: the panel goes, the text and the focus stay. Called by the frame.</summary>
+    private async Task CloseAsync()
     {
         Finder.Cancel();
         result = null;
@@ -271,14 +208,18 @@
             return;
         }
 
-        await RunAsync(scope, lastValue, store.DisplayName);
+        await RunAsync(scope, lastValue, store.DisplayName, 0);
     }
 
-    private async Task RunAsync(StudioScope? scope, string value, string? where)
+    /// <summary>
+    /// Searches the database kinds in <paramref name="scope" />. Answers how many hits it found, or <see langword="null" /> when it found none
+    /// to count (a failure, a refusal, another search owning the panel): the frame opens a lone page only on a clean zero.
+    /// </summary>
+    private async Task<int?> RunAsync(StudioScope? scope, string value, string? where, int pageHits)
     {
         if (scope is null || disposed)
         {
-            return;
+            return null;
         }
 
         lastValue = value ?? string.Empty;
@@ -295,28 +236,35 @@
             FindResult found = await Finder.FindAsync(scope, lastValue, elsewhere: where is not null);
             if (disposed)
             {
-                return;
+                return null;
             }
 
             result = found;
             busy = false;
 
-            // The one hit, in the scope already on screen: open it. In any other scope it is a link the visitor clicks, because the shell
-            // follows a clicked link's scope and never a pushed one's.
-            if (found.Hits.Count == 1 && SameScope(found.Hits[0].Scope, State.ActiveScope))
+            // The one hit, in the scope already on screen, and no page beside it: open it. In any other scope it is a link the visitor clicks,
+            // because the shell follows a clicked link's scope and never a pushed one's. A page that matched is listed beside the hit and
+            // nothing opens by itself.
+            if (found.Hits.Count == 1 && pageHits == 0 && SameScope(found.Hits[0].Scope, State.ActiveScope))
             {
                 Navigation.NavigateTo(found.Hits[0].Url);
-                await DismissAsync();
+                if (frame is not null)
+                {
+                    await frame.DismissAsync();
+                }
             }
+
+            await InvokeAsync(StateHasChanged);
+            return found.Refusal is null ? found.Hits.Count : null;
         }
         catch (OperationCanceledException)
         {
             // A newer Find, or the box going away, owns the panel now.
-            return;
+            return null;
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {
-            return;
+            return null;
         }
         catch (Exception e)
         {
@@ -326,17 +274,7 @@
         }
 
         await InvokeAsync(StateHasChanged);
-    }
-
-    private async Task DismissAsync()
-    {
-        try
-        {
-            await JsRuntime.InvokeVoidAsync("martenStudio.find.dismiss");
-        }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-        }
+        return null;
     }
 
     private async Task OnScopeChangedAsync()
@@ -346,6 +284,13 @@
         result = null;
         error = null;
         busy = false;
+
+        // The pages it found carry this scope's links.
+        if (frame is not null)
+        {
+            await frame.ResetAsync();
+        }
+
         await InvokeAsync(StateHasChanged);
     }
 
@@ -405,7 +350,7 @@
         return name;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         disposed = true;
 
@@ -415,20 +360,6 @@
         }
 
         Finder.Cancel();
-
-        if (enhanced)
-        {
-            try
-            {
-                await JsRuntime.InvokeVoidAsync("martenStudio.find.release", new object?[] { input });
-            }
-            catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-            {
-                // The circuit is gone; so is the field.
-            }
-        }
-
-        reference?.Dispose();
-        reference = null;
+        return ValueTask.CompletedTask;
     }
 }

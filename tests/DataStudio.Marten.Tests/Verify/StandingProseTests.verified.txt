@@ -1,4 +1,4 @@
-src/DataStudio.Database/Components/Layout/FindBox.razor: 9
+src/DataStudio.Database/Components/Layout/FindBox.razor: 7
 src/DataStudio.Database/Components/Pages/Database/DatabaseAccessNotice.razor: 11
 src/DataStudio.Database/Components/Pages/Database/DatabaseDefinitionBody.razor: 1
 src/DataStudio.Database/Components/Pages/Database/DatabaseFunctionsGrid.razor: 2
@@ -129,6 +129,7 @@ src/DataStudio/Components/Json/JsonRawView.razor: 2
 src/DataStudio/Components/Json/JsonView.razor: 2
 src/DataStudio/Components/Json/RoundTripDiff.razor: 3
 src/DataStudio/Components/Layout/CapabilityBanner.razor: 5
+src/DataStudio/Components/Layout/HeaderFind.razor: 2
 src/DataStudio/Components/Layout/NavMenu.razor: 1
 src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1

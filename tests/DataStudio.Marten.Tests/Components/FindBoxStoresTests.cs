@@ -66,7 +66,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, TwoStores);
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         box.Find(".ms-find-status").TextContent.Should().Be("Nothing found");
         box.FindAll(".ms-find-other-store").Select(static x => x.TextContent.Trim()).Should().Equal("Invoicing", "Audit");
@@ -81,7 +81,7 @@ public class FindBoxStoresTests
         StudioScope before = context.State.ActiveScope!;
         string uriBefore = context.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri;
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("INV-77"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
         await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
 
@@ -104,7 +104,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, TwoStores);
         string uriBefore = context.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri;
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("INV-77"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
         await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
 
@@ -124,7 +124,7 @@ public class FindBoxStoresTests
         // The policy-filtered listing the header offers: the store's first database is not among the ones this visitor may see.
         context.Catalog.Databases["invoicing"].RemoveAt(0);
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("INV-77"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
 
         await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().Click());
 
@@ -140,7 +140,7 @@ public class FindBoxStoresTests
             .WithStore("invoicing", "Invoicing", DatabaseCardinality.Single, "billing"));
         context.Catalog.Databases["invoicing"].Clear();
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("INV-77"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
         int asked = contributor.Calls.Count;
 
         await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single().Click());
@@ -158,7 +158,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, TwoStores);
         (policyThrows ? context.Catalog.ListingThrows : context.Catalog.EnumerationFails).Add("invoicing");
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("INV-77"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("INV-77"));
         int asked = contributor.Calls.Count;
 
         await box.InvokeAsync(() => box.FindAll(".ms-find-other-store").Single(static x => x.TextContent.Trim() == "Invoicing").Click());
@@ -182,7 +182,7 @@ public class FindBoxStoresTests
         await context.State.RefreshAsync(Token);
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         box.Find("[data-ms-find-panel]").TextContent.Should().Contain("Nothing in Default › primary (all tenants) matched \"nope\".");
         box.Find(".ms-find-other").GetAttribute("aria-label").Should().Be("Search in another store");
@@ -196,7 +196,7 @@ public class FindBoxStoresTests
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
         string hintId = box.Find("input#ms-find-input").GetAttribute("aria-describedby")!;
-        box.Find("#" + hintId).TextContent.Should().Be("A document or stream id, a natural key, #sequence, an exact table or view name or a queryid");
+        box.Find("#" + hintId).TextContent.Should().Be("A document or stream id, a natural key, #sequence, an exact table or view name, a queryid or a page");
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public class FindBoxStoresTests
         await context.State.RefreshAsync(Token);
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         string panel = box.Find("[data-ms-find-panel]").TextContent;
         panel.Should().Contain("Nothing in Default › primary (your tenants) matched \"nope\".");
@@ -225,7 +225,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, TwoStores);
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         string panel = box.Find("[data-ms-find-panel]").TextContent;
         panel.Should().Contain("Nothing in Default › primary matched \"nope\".");
@@ -246,7 +246,7 @@ public class FindBoxStoresTests
         });
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         box.FindAll(".ms-find-other-store").Should().HaveCount(8);
     }
@@ -258,7 +258,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, static catalog => catalog.WithStore("default", "Default", DatabaseCardinality.Single, "primary"));
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         box.FindAll(".ms-find-other").Should().BeEmpty();
     }
@@ -270,7 +270,7 @@ public class FindBoxStoresTests
         await using StudioComponentContext context = await ReadyAsync(contributor, static catalog => catalog
             .WithStore("default", "Default", DatabaseCardinality.StaticMultiple, "primary", "replica"));
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
         box.FindAll("[data-ms-find-panel]").Should().ContainSingle();
 
         await box.InvokeAsync(() => context.State.SetScopeAsync("default", "replica", null, Token));

@@ -34,26 +34,27 @@ public class StudioLayoutModulePageTests
     }
 
     [Fact]
-    public async Task A_kafka_page_draws_the_cluster_selector_and_no_find_box()
+    public async Task A_kafka_page_draws_the_cluster_selector_and_the_shells_find_box_and_no_database_one()
     {
         using KafkaHarness harness = Harness(withHostModule: true);
 
         IRenderedComponent<StudioRoutes> layout = await RenderAtAsync(harness, "/studio/kafka");
 
         layout.WaitForAssertion(() => layout.FindAll("#ms-cluster-select option").Select(static x => x.TextContent.Trim()).Should().Equal("Primary", "Secondary"));
-        layout.FindAll(".ms-header-find").Should().BeEmpty("another module's search is about that module's scope, which a Kafka page is not about");
+        layout.FindAll("#ms-find-input").Should().ContainSingle("one box on a page: another module's search is about that module's scope, which a Kafka page is not about, so it is the shell's, which finds pages");
+        layout.Find("#ms-find-input").GetAttribute("aria-label").Should().Be("Find a page");
         layout.WaitForAssertion(() => Heading(layout).Should().Be("Kafka topics"));
     }
 
     [Fact]
-    public async Task A_kafka_only_host_draws_no_find_box_on_a_kafka_page()
+    public async Task A_kafka_only_host_draws_the_shells_find_box_on_a_kafka_page()
     {
         using KafkaHarness harness = Harness(withHostModule: false);
 
         IRenderedComponent<StudioRoutes> layout = await RenderAtAsync(harness, "/studio/kafka");
 
         layout.WaitForAssertion(() => Heading(layout).Should().Be("Kafka topics"));
-        layout.FindAll(".ms-header-find").Should().BeEmpty("the Kafka module has no header search, and no other module is composed");
+        layout.FindAll("#ms-find-input").Should().ContainSingle("the Kafka module has no header search, so the shell's box finds pages");
     }
 
     [Fact]
@@ -63,7 +64,8 @@ public class StudioLayoutModulePageTests
 
         IRenderedComponent<StudioRoutes> layout = await RenderAtAsync(harness, "/studio/" + FakeHostModule.PageAddress);
 
-        layout.WaitForAssertion(() => layout.FindAll(".ms-header-find").Should().NotBeEmpty());
+        layout.WaitForAssertion(() => layout.FindAll(".ms-header-find").Should().ContainSingle("the module's own search"));
+        layout.FindAll("#ms-find-input").Should().BeEmpty("the shell's box is drawn only where no module has a search of its own");
         layout.FindAll("#ms-cluster-select").Should().BeEmpty();
     }
 

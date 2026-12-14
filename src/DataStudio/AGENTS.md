@@ -62,9 +62,9 @@ registration order and a host with no module is refused at map time; **modules a
 no root module**: every module's pages sit below a segment of its own under the mount (`{mount}/kafka/…`, `{mount}/marten/…`,
 `{mount}/postgres/…`), a page assembly's compile-time root is one unique segment and the segment it is served at is one segment of one module, never one the shell uses, and the shell's own
 pages - the front page (one tile per module, or a redirect to its home when there is one) and Activity (`{mount}/activity`) -
-are pages of no module, with no scope selector, no header search and no scope gate. Every section title and item label on the composed rail is
+are pages of no module, with no scope selector, no database search and no scope gate (they draw the shell's own Find box, which finds pages: #204). Every section title and item label on the composed rail is
 unique. On a module's page, known by the matched page's assembly and never by the address, the header draws that module's scope selector (and
-the Find box only on a database module's); on the Kafka module's pages the layout neither gates the body on a database module's scope nor reads
+the database's own Find box only on a database module's); on the Kafka module's pages the layout neither gates the body on a database module's scope nor reads
 or writes `?store=&db=&tenant=`, and that scope waits in memory; ids and scope travel in the query string (D9). A module's audit entries carry a
 scope kind and are judged only by the module's own gate; its words, capabilities and trademark line are its own. Full text:
 [kafka.md](../../docs/maintainers/kafka.md#d34).

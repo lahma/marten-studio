@@ -320,6 +320,11 @@ scope's facts, written on the thread pool, can have moved), and calls `martenStu
 differs from the last one revealed for. An address is not in the key (a scope switch changes every address and moves no row,
 so a visitor who has scrolled the rail away is not scrolled back), and a badge never is.
 
+**The rail's entries have one definition, which Find reads.** `StudioRailEntries` (scoped, in the shell) holds which sections and entries are
+shown for a circuit and the link each one wears, with its module's `IStudioModuleRail.Decorate` and `IsShown`; `NavMenu` draws it and the header's
+Find box (`HeaderFind`, the one frame the database kit's `FindBox` also composes) offers it as its Page group, on Enter only, so Find can never
+show or open an entry the rail hides and a page it offers grants nothing (D44). A page with no entry (a detail page, a topic, a record) is not offered.
+
 ## Time zone
 
 **A visitor's default time zone is their browser's, not the server's.** The prerendered document is drawn in the server's zone

@@ -42,25 +42,27 @@ public class FindBoxTests
     }
 
     [Fact]
-    public async Task With_no_kind_registered_nothing_is_drawn_and_no_script_is_asked_for()
+    public async Task With_no_kind_registered_the_box_finds_pages_alone()
     {
         using PostgresComponentContext context = Context();
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
 
-        box.FindAll(".ms-header-find").Should().BeEmpty();
-        context.JSInterop.Invocations.Should().BeEmpty();
+        box.FindAll("#ms-find-input").Should().ContainSingle();
+        box.Find("#ms-find-input").GetAttribute("aria-label").Should().Be("Find a page", "no kind to search for: the box says what it does, which is pages");
+        context.JSInterop.Invocations.Select(static x => x.Identifier).Should().OnlyContain(static x => x == "martenStudio.find.enhance");
     }
 
     [Fact]
-    public void With_no_scope_nothing_is_drawn_and_no_script_is_asked_for()
+    public void With_no_scope_the_box_finds_pages_alone()
     {
         using PostgresComponentContext context = Context(new FakeFindContributor(10, "Any"));
 
         IRenderedComponent<FindBox> box = context.Render<FindBox>();
 
-        box.FindAll(".ms-header-find").Should().BeEmpty();
-        context.JSInterop.Invocations.Should().BeEmpty("the script is asked for after a render with a field to enhance, never before");
+        box.FindAll("#ms-find-input").Should().ContainSingle();
+        box.Find("#ms-find-input").GetAttribute("aria-label").Should().Be("Find a page", "no scope yet: the database kinds wait for one");
+        context.JSInterop.Invocations.Select(static x => x.Identifier).Should().OnlyContain(static x => x == "martenStudio.find.enhance");
     }
 
     [Fact]
@@ -81,7 +83,7 @@ public class FindBoxTests
 
         string hintId = input.GetAttribute("aria-describedby")!;
         box.Find("#" + hintId).TextContent.Should().Be(
-            "An exact table or view name, or a statement's queryid",
+            "An exact table or view name, a statement's queryid or a page",
             "the Postgres module has no documents, streams or natural keys to offer (1.2-FINAL-FIX)");
 
         IElement toggle = box.Find("button.ms-find-toggle");
@@ -99,7 +101,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(new FakeFindContributor(10, "Any"));
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.CloseAsync());
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.CloseAsync());
 
         context.JSInterop.VerifyInvoke("martenStudio.find.enhance", 1);
     }
@@ -117,7 +119,7 @@ public class FindBoxTests
         string before = context.CurrentUri;
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("1"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("1"));
 
         box.FindAll(".ms-find-group-title").Select(static x => x.TextContent).Should().Equal("Document", "Stream");
         IReadOnlyList<IElement> links = box.FindAll("a.ms-find-hit");
@@ -136,7 +138,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(documents);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("42"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("42"));
 
         context.CurrentUri.Should().EndWith("/postgres/document?id=42");
         box.Find("input#ms-find-input").HasAttribute("value").Should().BeFalse("the typed text is the browser's, not the component's");
@@ -155,7 +157,7 @@ public class FindBoxTests
         string before = context.CurrentUri;
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("42"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("42"));
 
         context.CurrentUri.Should().Be(before, "the shell follows the scope of a link that was clicked, never of one that was pushed");
         box.Find("a.ms-find-hit").GetAttribute("href").Should().Be("/postgres/document?id=42");
@@ -172,7 +174,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(documents);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         box.Find(".ms-find-status").TextContent.Should().Be("Nothing found");
         string panel = box.Find("[data-ms-find-panel]").TextContent;
@@ -189,7 +191,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(documents);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("qrtz"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("qrtz"));
 
         string panel = box.Find("[data-ms-find-panel]").TextContent;
         panel.Should().Contain("Find matches whole names and ids.");
@@ -207,7 +209,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(new FakeFindContributor(10, "Tables").Returns("tables and views"));
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync(typed));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync(typed));
 
         box.FindAll("a.ms-find-browse").Should().BeEmpty();
         box.Find("[data-ms-find-panel]").TextContent.Should().NotContain("Find matches whole names");
@@ -220,7 +222,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(tables);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("orders"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("orders"));
 
         box.FindAll("a.ms-find-browse").Should().BeEmpty();
     }
@@ -232,7 +234,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(new FakeFindContributor(10, "Tables").Returns("tables and views"));
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         string panel = box.Find("[data-ms-find-panel]").TextContent;
         // No source is registered in this context, so the header's picker is labelled with the descriptor's word, "Database".
@@ -245,7 +247,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(new FakeFindContributor(10, "Tables").Returns("tables and views"));
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("nope"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("nope"));
 
         context.State.ShowTenantSelector.Should().BeFalse("the premise: a Postgres module source has no tenants");
         string panel = box.Find("[data-ms-find-panel]").TextContent;
@@ -260,7 +262,7 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(documents);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync(new string('x', 600)));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync(new string('x', 600)));
 
         box.Find(".ms-find-status").TextContent.Should().Be("Too long to be an id (512 characters at most).");
         box.Find("[data-ms-find-panel]").TextContent.Should().Contain("Too long to be an id");
@@ -275,10 +277,10 @@ public class FindBoxTests
         using PostgresComponentContext context = Context(documents);
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
-        await box.InvokeAsync(() => box.Instance.FindAsync("x"));
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.FindAsync("zzz"));
         box.FindAll("a.ms-find-hit").Should().HaveCount(2);
 
-        await box.InvokeAsync(() => box.Instance.CloseAsync());
+        await box.InvokeAsync(() => box.FindComponent<HeaderFind>().Instance.CloseAsync());
 
         box.FindAll("[data-ms-find-panel]").Should().BeEmpty();
         box.Find(".ms-find-status").TextContent.Should().BeEmpty();
@@ -292,7 +294,7 @@ public class FindBoxTests
 
         IRenderedComponent<FindBox> box = await RenderReadyAsync(context);
 
-        Func<Task> dispose = async () => await box.Instance.DisposeAsync();
+        Func<Task> dispose = async () => await box.FindComponent<HeaderFind>().Instance.DisposeAsync();
         await dispose.Should().NotThrowAsync();
         context.JSInterop.VerifyInvoke("martenStudio.find.release", 1);
     }

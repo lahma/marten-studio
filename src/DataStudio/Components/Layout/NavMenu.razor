@@ -6,6 +6,7 @@
 @inject IEnumerable<IStudioModuleRail> Rails
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject StudioRailBadges BadgeBoard
+@inject StudioRailEntries RailEntries
 @inject IJSRuntime JsRuntime
 
 @*
@@ -35,7 +36,7 @@
             @foreach (StudioNavSection section in Shell.Navigation)
             {
                 DrewSection(section.Title);
-                StudioNavItem[] items = [.. section.Items.Where(entry => Shown(section, entry))];
+                StudioNavItem[] items = [.. section.Items.Where(entry => RailEntries.IsShown(section, entry))];
                 bool holdsCurrentPage = items.Any(entry => entry.Route is not null && NavClass(entry, entry.Route).Length > 0);
 
                 @* A section is a native <details> that folds and that the browser remembers (data-ms-remember, restored and stored by martenStudio.remember like a
@@ -84,7 +85,7 @@
                                            accessible name), which leaves a sighted mouse user with ten icons and no
                                            way to read what they are. The tooltip is that way. An entry whose one-word
                                            label undersells it - "Tables" is six kinds of object - says more there. *@
-                                        <a class="ms-nav-link @NavClass(item, item.Route)" href="@Link(section, item.Route)" title="@(item.Title ?? item.Label)">
+                                        <a class="ms-nav-link @NavClass(item, item.Route)" href="@RailEntries.Link(section, item.Route)" title="@(item.Title ?? item.Label)">
                                             @Icon(item.Icon)
                                             <span class="ms-nav-link-text">@item.Label</span>
                                             @if (BadgeFor(item.BadgeKey) is { } badge)
@@ -145,15 +146,6 @@
 
         return assembly.GetName().Version?.ToString(3) ?? string.Empty;
     }
-
-    /// <summary>
-    /// Whether an entry is drawn: every one whose descriptor has no condition, and otherwise what the condition says -
-    /// The Marten module's Dead letters entry is absent while the host hides <c>DeadLetterEvent</c>, failing closed, as a
-    /// hidden document type is absent (D27) and the page it would link to says why if it is reached by its address - and
-    /// then what the entry's module says of it, when the module has a rail.
-    /// </summary>
-    private bool Shown(StudioNavSection section, StudioNavItem item) =>
-        (item.IsShown is null || item.IsShown(Settings)) && (RailOf(section)?.IsShown(item) ?? true);
 
     private readonly CancellationTokenSource cancellation = new();
 
@@ -379,24 +371,6 @@
     /// <summary>The badge an entry wears right now, or <see langword="null" /> for none: what its module's rail read for the entry's key.</summary>
     private StudioNavBadge? BadgeFor(string? key) =>
         key is not null && badges.TryGetValue(key, out StudioNavBadge? badge) ? badge : null;
-
-    /// <summary>The rail of the module that contributed <paramref name="section" />, or <see langword="null" /> for a module with none.</summary>
-    private IStudioModuleRail? RailOf(StudioNavSection section) =>
-        section.ModuleKey is null
-            ? null
-            : rails.FirstOrDefault(rail => string.Equals(rail.ModuleKey, section.ModuleKey, StringComparison.Ordinal));
-
-    /// <summary>
-    /// The rail's href for a page: what its module's links carry (the database's: the scope the studio is about, 1.2), or the bare link of a
-    /// module with no rail (D34: its pages are about their own scope, and the host's waits in memory). Read at render, and the rail renders
-    /// again on every location change and, synchronously, whenever the links change (<see cref="IStudioModuleRail.LinksChanged" />), so it is
-    /// never older than the address.
-    /// </summary>
-    private string Link(StudioNavSection section, string subPath)
-    {
-        string href = StudioLink.To(subPath);
-        return RailOf(section) is { } rail ? rail.Decorate(href) : href;
-    }
 
     private void UpdateCurrentRelativePath(string uri)
     {

@@ -148,7 +148,8 @@ The long form is in [`security.md`](security.md). The short form:
   cannot be added to your router (D11).
 - **Keyboard shortcuts are listed, not configurable.** Press `?` outside a text field for the list; the
   keys are the ones each control handles when it has focus, and the only global ones are `?`, Find's `/` and Ctrl+K,
-  and Esc.
+  and Esc. Find's box is on every page and finds the pages the rail draws for you, beside the records of a
+  database module's pages.
   There are no user-defined shortcuts.
 - **No live SQL tail.** It would require replacing your `StoreOptions.Logger`, which is exactly the
   "registration changes host behaviour" failure this project refuses. Every generated grid carries a

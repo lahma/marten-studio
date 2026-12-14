@@ -1,0 +1,305 @@
+@implements IAsyncDisposable
+@inject StudioRailEntries Rail
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+@* The header's Find box (#204), on every page of the studio: the frame - the toggle, the popover, the one field, the status line and the Page group -
+   and nothing a database knows. The shell draws it alone on the pages of no database module (the front page, Activity, Not found, every page of a module with no search of its own); the
+   database kit's FindBox composes this same frame on a database page and fills the parts below the Page group (the database's own groups, busy line and errors).
+   There is exactly one element with id ms-find-input on any page, because exactly one of the two is drawn.
+
+   The Page group is the rail's own entries (StudioRailEntries), read when Enter is pressed: Find offers exactly what the rail draws for this visitor, with the
+   rail's links, so it can never show or open an entry the rail hides (D44, D5: pages in Find grant nothing; the destination authorizes as always). Like the
+   database's kinds it runs on Enter and never while typing: the field is not bound, Enter reaches this component through [JSInvokable] FindAsync with the
+   field's live text (studio.js, martenStudio.find), and a render never touches what the visitor typed. *@
+
+<div class="ms-header-find" role="search">
+    <button type="button"
+            class="ms-button ms-btn-icon ms-find-toggle"
+            popovertarget="ms-find-popover"
+            aria-label="@Label"
+            title="@(Label + " (/)")">
+        <svg class="ms-find-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7.5" cy="7.5" r="4.75" />
+            <path d="m11 11 4.5 4.5" />
+        </svg>
+    </button>
+
+    <div id="ms-find-popover" popover="auto" class="ms-popover ms-find-popover">
+        <div class="ms-find">
+            <input @ref="input"
+                   id="ms-find-input"
+                   type="search"
+                   class="ms-input ms-find-input"
+                   placeholder="@(Label + " (/)")"
+                   aria-label="@Label"
+                   aria-describedby="ms-find-hint"
+                   autocomplete="off"
+                   spellcheck="false"
+                   enterkeyhint="search" />
+            <span id="ms-find-hint" class="ms-sr-only">@Hint</span>
+
+            @* Always in the DOM and changing its text, which is what makes a polite live region announce. *@
+            <div class="ms-find-status" role="status" aria-live="polite">@StatusText</div>
+
+            @if (Busy)
+            {
+                <p class="ms-find-busy">Searching@(SearchingIn is null ? string.Empty : " " + SearchingIn)…</p>
+            }
+            else if (Error is not null)
+            {
+                <p class="ms-find-note ms-find-error">@Error</p>
+                @ErrorContent
+            }
+
+            @if ((pages is { Hits.Count: > 0 } && !Busy && Error is null) || HasMore)
+            {
+                <div class="ms-find-panel" data-ms-find-panel>
+                    @if (pages is { Hits.Count: > 0 })
+                    {
+                        <div class="ms-find-group">
+                            <div class="ms-find-group-title">Page</div>
+                            <ul class="ms-find-hits">
+                                @foreach (StudioRailEntry hit in pages.Hits)
+                                {
+                                    <li @key="hit.Href">
+                                        <a class="ms-find-hit" href="@hit.Href">
+                                            <span class="ms-find-hit-title">@hit.Label</span>
+                                            <span class="ms-find-hit-detail">@hit.SectionTitle</span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    @PanelContent
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The box's accessible name, its placeholder and its toggle's tooltip (with the shortcut).</summary>
+    [Parameter]
+    public string Label { get; set; } = StudioShellIdentity.FindLabel;
+
+    /// <summary>What the box searches for, read by a screen reader with the field.</summary>
+    [Parameter]
+    public string Hint { get; set; } = StudioShellIdentity.FindHint;
+
+    /// <summary>
+    /// A host's own search, run after the pages are matched and shown: its value is what the visitor typed and the number of pages that matched. It answers
+    /// how many hits it found, or <see langword="null" /> when it failed (a failure is never covered by opening a page). A frame with none searches pages only.
+    /// </summary>
+    [Parameter]
+    public Func<string, int, Task<int?>>? SearchMore { get; set; }
+
+    /// <summary>Called when the visitor closes the panel (Escape): the host drops what it found.</summary>
+    [Parameter]
+    public Func<Task>? Closed { get; set; }
+
+    /// <summary>Whether the host is searching: its busy line is drawn in place of its result.</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>Where the host is searching, when it is not the scope on screen ("Searching in Store B…").</summary>
+    [Parameter]
+    public string? SearchingIn { get; set; }
+
+    /// <summary>The host's failure, drawn instead of its result.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>What goes under the host's failure (the buttons that search elsewhere).</summary>
+    [Parameter]
+    public RenderFragment? ErrorContent { get; set; }
+
+    /// <summary>The host's result, drawn in the panel below the Page group: its groups, its notes and the buttons that search elsewhere. Drawn only while <see cref="HasMore" />.</summary>
+    [Parameter]
+    public RenderFragment? PanelContent { get; set; }
+
+    /// <summary>Whether the host has a result to draw below the Page group.</summary>
+    [Parameter]
+    public bool HasMore { get; set; }
+
+    /// <summary>How many hits the host's result holds, which the status line adds to the pages'.</summary>
+    [Parameter]
+    public int MoreHits { get; set; }
+
+    /// <summary>The host's own words for a result with no hit (a refusal), for the status line.</summary>
+    [Parameter]
+    public string? MoreStatus { get; set; }
+
+    private sealed record PageResult(string Value, IReadOnlyList<StudioRailEntry> Hits);
+
+    private ElementReference input;
+    private DotNetObjectReference<HeaderFind>? reference;
+    private PageResult? pages;
+    private bool enhanced;
+    private bool disposed;
+
+    private string StatusText
+    {
+        get
+        {
+            if (Busy || Error is not null || pages is null && !HasMore)
+            {
+                return string.Empty;
+            }
+
+            int total = (pages?.Hits.Count ?? 0) + MoreHits;
+            if (total > 0)
+            {
+                return total == 1 ? "1 result" : $"{total} results";
+            }
+
+            return MoreStatus ?? "Nothing found";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Never in prerender (there is no circuit, so no interop) and not before the field exists.
+        if (enhanced || disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            reference ??= DotNetObjectReference.Create(this);
+            enhanced = await JsRuntime.InvokeAsync<bool>("martenStudio.find.enhance", new object?[] { input, reference });
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // The circuit went away, or there is none yet. The box is on the page; Enter simply does nothing until the script is there.
+        }
+    }
+
+    /// <summary>Enter in the box, with the field's live text. Called by script.</summary>
+    /// <param name="value">What the visitor typed.</param>
+    [JSInvokable]
+    public async Task FindAsync(string value)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        value ??= string.Empty;
+        pages = Match(value);
+        await InvokeAsync(StateHasChanged);
+
+        int? more = 0;
+        if (SearchMore is not null)
+        {
+            more = await SearchMore(value, pages.Hits.Count);
+        }
+
+        // Exactly one hit in all, and it is a page: open it. Beside any other hit nothing opens by itself, and a search that failed has an error to show.
+        if (!disposed && more == 0 && pages.Hits.Count == 1)
+        {
+            Navigation.NavigateTo(pages.Hits[0].Href);
+            await DismissAsync();
+        }
+    }
+
+    /// <summary>Escape in the box or on a result: the panel goes, the text and the focus stay. Called by script.</summary>
+    [JSInvokable]
+    public async Task CloseAsync()
+    {
+        await ResetAsync();
+        if (Closed is not null)
+        {
+            await Closed();
+        }
+    }
+
+    /// <summary>Drops the pages found: what was found was found for the links of another scope.</summary>
+    public async Task ResetAsync()
+    {
+        pages = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// The rail's entries that match <paramref name="value" />: a word of the label or the tooltip that starts with it ranks before one that only
+    /// contains it, ignoring case, and ties keep the rail's order. Blank matches nothing.
+    /// </summary>
+    private PageResult Match(string value)
+    {
+        string text = value.Trim();
+        if (text.Length == 0)
+        {
+            return new PageResult(text, []);
+        }
+
+        List<(StudioRailEntry Entry, int Rank, int Order)> matched = [];
+        int order = 0;
+        foreach (StudioRailEntry entry in Rail.Entries())
+        {
+            int rank = Math.Min(RankOf(entry.Label, text), RankOf(entry.Title, text));
+            if (rank < int.MaxValue)
+            {
+                matched.Add((entry, rank, order));
+            }
+
+            order++;
+        }
+
+        return new PageResult(text, [.. matched.OrderBy(static x => x.Rank).ThenBy(static x => x.Order).Select(static x => x.Entry)]);
+    }
+
+    /// <summary>0 when a word of <paramref name="source" /> starts with <paramref name="text" />, 1 when it only contains it, and no rank when it does not.</summary>
+    private static int RankOf(string source, string text)
+    {
+        int best = int.MaxValue;
+        int at = 0;
+        while ((at = source.IndexOf(text, at, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            if (at == 0 || !char.IsLetterOrDigit(source[at - 1]))
+            {
+                return 0;
+            }
+
+            best = 1;
+            at++;
+        }
+
+        return best;
+    }
+
+    /// <summary>Closes the narrow screens' popover after the box opened a result by itself.</summary>
+    public async Task DismissAsync()
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("martenStudio.find.dismiss");
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+
+        if (enhanced)
+        {
+            try
+            {
+                await JsRuntime.InvokeVoidAsync("martenStudio.find.release", new object?[] { input });
+            }
+            catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+            {
+                // The circuit is gone; so is the field.
+            }
+        }
+
+        reference?.Dispose();
+        reference = null;
+    }
+}

@@ -65,11 +65,17 @@
                     }
                 </div>
                 @* The module's own search (D34), between the context on the left and the actions on the right: the database's is Find by id (1.2),
-                   drawn only with a scope to search in and a kind to search for, a magnifier below 1024 px (see FindBox). A module with none draws
-                   none: the database's contributors search the database's scope, which another module's page is not about. *@
+                   its database kinds drawn only with a scope to search in and a kind to search for, a magnifier below 1024 px (see FindBox). A module with none
+                   gets the shell's box, which finds pages only: the database's contributors search the database's scope, which another module's page is not about. *@
                 @if (currentModule?.HeaderSearch is { } headerSearch)
                 {
                     @Draw(headerSearch)
+                }
+                else
+                {
+                    @* No module search here (the front page, Activity, Not found, a page of a module with none): the shell's own box, which finds pages (#204). A module's box
+                       composes the same frame, so there is one box and one id on any page. *@
+                    <HeaderFind />
                 }
                 <div class="ms-header-right">
                     <CapabilityBanner />

@@ -57,7 +57,7 @@ internal static class PostgresText
         HealthCheckRegistration =
             "services.AddPostgresDiagnostics() or services.AddDataStudio().AddPostgres() as well as AddHealthChecks().AddPostgresDiagnostics()",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
-        FindHint = "An exact table or view name, or a statement's queryid",
+        FindHint = "An exact table or view name, a statement's queryid or a page",
         HostRefusedReadLead = "Postgres refused a read",
         EstimatedRowsTitle = "Estimated from pg_class.reltuples, not counted (D8)",
         EstimatedRowsBadgeTitle = "Estimated from pg_class.reltuples",
