@@ -573,4 +573,4 @@ Every search, every export, every live tail and every record opened is recorded 
 who, the cluster, the topics, the window, the predicate with every redacted value replaced by `<redacted>`, what was read
 and why it stopped. Reading a record's value is recorded separately from the search that found it, once per record per
 session. A visitor sees an entry only if your policies would let them make the same read. A policy of yours that throws while the module asks about one cluster or topic
-refuses that request, as a `false` would, and is written to your log as event 9612 once per ten minutes per cluster and kind of failure, with the exception attached and no topic, tenant or user in the line.
+refuses that request, as a `false` would, and a cluster or topic whose question throws is left out of a list; it is written to your log as event 9612 once per ten minutes per cluster and kind of failure, with the exception attached and no topic, tenant or user in the line.

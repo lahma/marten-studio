@@ -1,7 +1,9 @@
 using System.Security.Claims;
 
 using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
+using DataStudio.Services;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
@@ -136,28 +138,135 @@ public class StudioAuthorizationPolicyFailureTests
         (await harness.Authorization.IsAuthorizedAsync(new ClaimsPrincipal(), Scope, null, Token)).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task A_cancellation_is_not_a_failure_and_propagates()
+    /// <summary>When the token is not the caller's, a handler's own cancellation or timeout is a policy that could not answer.</summary>
+    [Theory]
+    [InlineData(typeof(OperationCanceledException))]
+    [InlineData(typeof(TaskCanceledException))]
+    [InlineData(typeof(TimeoutException))]
+    public async Task A_handlers_own_cancellation_or_timeout_while_the_callers_token_is_not_cancelled_is_a_refusal(Type thrown)
     {
         Harness harness = new(storePolicy: StorePolicy);
-        harness.Policies.Allow(static _ => throw new OperationCanceledException());
+        harness.Policies.Allow(_ => throw (Exception) Activator.CreateInstance(thrown)!);
 
-        Func<Task> ask = async () => await harness.Authorization.IsAuthorizedAsync(Scope, null, Token);
+        (await harness.Authorization.IsAuthorizedAsync(Scope, null, Token)).Should().BeFalse();
+
+        harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9231);
+    }
+
+    /// <summary>
+    /// When the caller's token is cancelled the question is abandoned, whatever was thrown: a handler's scoped service disposed at circuit teardown is
+    /// not a policy failure - no 9231 and no refusal.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(ObjectDisposedException))]
+    [InlineData(typeof(OperationCanceledException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public async Task A_question_abandoned_by_its_caller_propagates_the_cancellation_whatever_was_thrown(Type thrown)
+    {
+        Harness harness = new(storePolicy: StorePolicy);
+        using CancellationTokenSource caller = new();
+        harness.Policies.Allow(_ =>
+        {
+            caller.Cancel();
+            throw (Exception) Activator.CreateInstance(thrown, ["a scoped service of the handler, disposed with the circuit"])!;
+        });
+
+        Func<Task> ask = async () => await harness.Authorization.IsAuthorizedAsync(Scope, null, caller.Token);
 
         await ask.Should().ThrowAsync<OperationCanceledException>();
         harness.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9231);
     }
 
+    /// <summary>
+    /// A listing: an entry whose question throws is not allowed, like a false - dropped, the others listed, 9231 through the same throttle - and a
+    /// handler's fault never reaches the caller (a page would put its words, naming a tenant, on screen).
+    /// </summary>
     [Fact]
-    public async Task A_listing_still_raises_to_its_caller_which_alone_decides_what_to_log()
+    public async Task A_listing_drops_the_entry_whose_question_throws_and_lists_the_others()
+    {
+        Harness harness = new(storePolicy: StorePolicy);
+        harness.Policies.Allow(static resource => resource.TenantId == "globex" ? throw new KeyNotFoundException("The given key 'globex' was not present in the dictionary: " + Secret) : true);
+        StudioScope[] tenants = [Scope with { TenantId = "acme" }, Scope with { TenantId = "globex" }, Scope with { TenantId = "initech" }];
+
+        List<StudioScope> listed = await harness.Authorization.FilterAsync(tenants, static x => x, null, Token);
+
+        listed.Select(static x => x.TenantId).Should().Equal("acme", "initech");
+        harness.Logs.Entries.Where(static x => x.EventId.Id == 9231).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+        harness.Logs.Entries.Should().NotContain(static x => x.Message.Contains("globex", StringComparison.Ordinal) || x.Message.Contains(Secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_listing_with_no_visitor_lists_nothing()
+    {
+        Harness harness = new(storePolicy: StorePolicy, visitor: new ThrowingStateProvider(new InvalidOperationException(Secret)));
+
+        (await harness.Authorization.FilterAsync([Scope], static x => x, null, Token)).Should().BeEmpty();
+        harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9231);
+    }
+
+    [Fact]
+    public async Task A_listing_abandoned_by_its_caller_propagates_the_cancellation()
+    {
+        Harness harness = new(storePolicy: StorePolicy);
+        using CancellationTokenSource caller = new();
+        harness.Policies.Allow(_ =>
+        {
+            caller.Cancel();
+            throw new ObjectDisposedException("a scoped service of the handler");
+        });
+
+        Func<Task> filter = async () => await harness.Authorization.FilterAsync([Scope, Scope], static x => x, null, caller.Token);
+
+        await filter.Should().ThrowAsync<OperationCanceledException>();
+        harness.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9231);
+    }
+
+    /// <summary>The raising variant, which only the scope selector's tenant listing calls, keeps today's all-or-nothing behaviour: the fault reaches its caller.</summary>
+    [Fact]
+    public async Task The_raising_listing_still_raises_to_its_caller_which_alone_decides_what_to_log()
     {
         Harness harness = new(storePolicy: StorePolicy);
         harness.Policies.Allow(static _ => throw new InvalidOperationException(Secret));
 
-        Func<Task> filter = async () => await harness.Authorization.FilterAsync([Scope], static x => x, null, Token);
+        Func<Task> filter = async () => await harness.Authorization.FilterOrThrowAsync([Scope], static x => x, null, Token);
 
         await filter.Should().ThrowAsync<InvalidOperationException>().WithMessage(Secret);
-        harness.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9231, "9221 is the listing's event, written by the catalog");
+        harness.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9231, "9221 is the tenant listing's event, written by the catalog");
+    }
+
+    /// <summary>The name an entry is written under is asked for on the refusal path and never throws, whether the provider fails in the call or in its task.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_name_of_a_visitor_the_provider_cannot_name_is_unknown_and_never_an_exception(bool synchronously)
+    {
+        Harness harness = new(storePolicy: StorePolicy, visitor: new ThrowingStateProvider(new InvalidOperationException(Secret), synchronously));
+
+        (await harness.Authorization.UserNameAsync()).Should().Be("(unknown)");
+    }
+
+    /// <summary>The refusal's own entry: the ring entry and 9203 are written, under the name the provider could not give, for a provider that fails either way.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_refusal_is_written_under_unknown_when_the_provider_cannot_name_the_visitor(bool synchronously)
+    {
+        CapturingLoggerProvider logs = new();
+        ThrowingStateProvider visitor = new(new InvalidOperationException(Secret), synchronously);
+        StudioActionLogService ring = new();
+        StudioState state = new(new FakeStudioScopeCatalog(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioState>.Instance);
+        StudioActionLog audit = new(
+            new StudioActivity(ring, visitor, []),
+            logs.CreateFactory().CreateLogger<StudioActionLog>(),
+            visitor,
+            state,
+            MartenDescriptor.Instance,
+            MartenSpine.Settings());
+
+        audit.RecordScopeDenied(Scope, StorePolicy, "ReadDocument", "customer/42");
+
+        ring.GetLatest().Should().ContainSingle().Which.User.Should().Be("(unknown)");
+        logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9203).Which.Message.Should().Contain("(unknown)");
     }
 
     [Fact]
@@ -195,8 +304,9 @@ public class StudioAuthorizationPolicyFailureTests
         public StudioAuthorization Authorization { get; }
     }
 
-    private sealed class ThrowingStateProvider(Exception failure) : AuthenticationStateProvider
+    private sealed class ThrowingStateProvider(Exception failure, bool synchronously = true) : AuthenticationStateProvider
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() => throw failure;
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
+            synchronously ? throw failure : Task.FromException<AuthenticationState>(failure);
     }
 }

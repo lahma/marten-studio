@@ -85,7 +85,8 @@ The long form is in [`security.md`](security.md). The short form:
   running out of its budget — each is a value the page already shows, logged at `Debug` at most. A real
   anomaly on a path the studio polls every `RefreshInterval` is logged at `Warning` **once per store,
   database and exception type per ten minutes**, and at `Debug` in between, so filter on the event id
-  rather than muting the category:
+  rather than muting the category. The key differs for one event: **9231 is once per policy (source or write) and kind of failure**, whatever store or
+  database was named, because a visitor shapes what the question names; the line still names it, escaped and bounded (the Kafka module's 9612 is once per cluster and kind of failure):
 
   | Id | Event | Logged when |
   |---|---|---|

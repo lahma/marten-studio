@@ -142,15 +142,5 @@ internal sealed class StudioActivity
     /// anything, and blocking on a task here is the one way this could go wrong. An application that
     /// authenticates nobody records the action under <c>anonymous</c>, which is the truth about it.
     /// </remarks>
-    private string UserName()
-    {
-        Task<AuthenticationState> state = authenticationStateProvider.GetAuthenticationStateAsync();
-        if (!state.IsCompletedSuccessfully)
-        {
-            return Unknown;
-        }
-
-        string? name = state.Result.User.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
-    }
+    private string UserName() => StudioVisitor.NameOf(authenticationStateProvider);
 }

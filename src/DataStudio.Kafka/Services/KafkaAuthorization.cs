@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using DataStudio.Kafka.Core.Logging;
+using DataStudio.Services;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -31,8 +32,11 @@ namespace DataStudio.Kafka.Services;
 /// <b>A policy that cannot answer has allowed nothing.</b> When anything the host supplies for <em>one</em> question - the authentication state, the
 /// authorization service, a policy's handler - throws, the answer is <see langword="false" />, written as event 9612 once per window per cluster and kind
 /// of failure (<see cref="KafkaLogOnce" />), with no topic, tenant, user or capability in the line; the services' own refusal path then runs, audit included.
-/// A cancellation is not a failure and propagates. The listings (<see cref="FilterClustersAsync" />, <see cref="FilterTopicsAsync" />) do not convert: a
-/// throw reaches their caller, which shows its neutral failure sentence and lists nothing.
+/// The listings (<see cref="FilterClustersAsync" />, <see cref="FilterTopicsAsync" />) ask the same question once per entry: a cluster or topic whose
+/// question throws is not allowed, like a <see langword="false" />, so it is not listed and 9612 says so once; a principal that cannot be fetched allows nobody.
+/// When the caller's own token is cancelled the question is abandoned and the cancellation propagates, whatever was thrown (<see cref="StudioVisitor.IsOwnCancellation" />);
+/// when it is not, everything thrown is a refusal, a handler's own cancellation or timeout included. The cluster 9612 names is the entry's own, a cluster the host
+/// registered, never a spelling a visitor typed. The name of the visitor for a refusal's entry never throws: <c>(unknown)</c> when the provider cannot say.
 /// </para>
 /// </remarks>
 /// <param name="options">The Kafka module's options.</param>
@@ -86,8 +90,12 @@ internal sealed class KafkaAuthorization(
             ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
             return await AskOneAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, trace, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            // The caller's token was cancelled and something else was thrown (a handler's scoped service, disposed with the circuit): the question
+            // was abandoned, not failed.
+            cancellationToken.ThrowIfCancellationRequested();
+
             Refuse(exception, trace, cluster.Cluster);
             return false;
         }
@@ -117,16 +125,18 @@ internal sealed class KafkaAuthorization(
         {
             return await AskOneAsync(user, cluster, tenantId, topic, capability, trace, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             Refuse(exception, trace, cluster);
             return false;
         }
     }
 
     /// <summary>
-    /// The raw question: the policies against the resource, throwing whatever the host's service throws. The single-resource overloads convert a
-    /// throw into a refusal; the listings call this and let it reach their caller.
+    /// The raw question: the policies against the resource, throwing whatever the host's service throws. The overloads above convert a throw into a
+    /// refusal, and so do the listings, which ask through them.
     /// </summary>
     /// <param name="user">The visitor.</param>
     /// <param name="cluster">The cluster's own key.</param>
@@ -191,10 +201,16 @@ internal sealed class KafkaAuthorization(
             return [.. clusters.Take(limit)];
         }
 
-        ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
+        KafkaClusterEntry[] candidates = [.. clusters];
+
+        if (candidates.Length == 0 || await PrincipalOrNullAsync(candidates[0].Cluster, cancellationToken).ConfigureAwait(false) is not { } user)
+        {
+            return [];
+        }
+
         List<KafkaClusterEntry> allowed = [];
 
-        foreach (KafkaClusterEntry cluster in clusters)
+        foreach (KafkaClusterEntry cluster in candidates)
         {
             if (allowed.Count >= limit)
             {
@@ -203,8 +219,8 @@ internal sealed class KafkaAuthorization(
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            // The raw question: a throw reaches the caller (the state's load), which refuses the cluster and lists nothing.
-            if (await AskOneAsync(user, cluster.Cluster, cluster.TenantId, null, null, new AskTrace(), cancellationToken).ConfigureAwait(false))
+            // A cluster whose question throws is not allowed, like a false: it is not listed and 9612 says so once (the one-question overload).
+            if (await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, null, null, cancellationToken).ConfigureAwait(false))
             {
                 allowed.Add(cluster);
             }
@@ -236,7 +252,11 @@ internal sealed class KafkaAuthorization(
             return [.. topics.Take(limit)];
         }
 
-        ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
+        if (await PrincipalOrNullAsync(cluster.Cluster, cancellationToken).ConfigureAwait(false) is not { } user)
+        {
+            return [];
+        }
+
         List<string> allowed = [];
 
         foreach (string topic in topics)
@@ -248,8 +268,8 @@ internal sealed class KafkaAuthorization(
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            // The raw question, as in FilterClustersAsync: a list that cannot be judged is not listed.
-            if (await AskOneAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, new AskTrace(), cancellationToken).ConfigureAwait(false))
+            // As in FilterClustersAsync: a topic whose question throws is not allowed, not listed, and 9612 says so once.
+            if (await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, cancellationToken).ConfigureAwait(false))
             {
                 allowed.Add(topic);
             }
@@ -281,7 +301,11 @@ internal sealed class KafkaAuthorization(
             return true;
         }
 
-        ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
+        // A provider that cannot say who is asking leaves nobody authorized: not all of them.
+        if (await PrincipalOrNullAsync(cluster.Cluster, cancellationToken).ConfigureAwait(false) is not { } user)
+        {
+            return false;
+        }
 
         if (!await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, null, capability, cancellationToken).ConfigureAwait(false))
         {
@@ -301,13 +325,11 @@ internal sealed class KafkaAuthorization(
         return true;
     }
 
-    /// <summary>Who the circuit belongs to, or <c>anonymous</c>.</summary>
-    public async ValueTask<string> UserNameAsync()
-    {
-        ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
-        string? name = user.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
-    }
+    /// <summary>
+    /// Who the circuit belongs to, <c>anonymous</c> when nothing has said, and <c>(unknown)</c> when the authentication state provider could not answer: the
+    /// name of a refusal's entry is asked for on the refusal path and never throws.
+    /// </summary>
+    public ValueTask<string> UserNameAsync() => StudioVisitor.NameOfAsync(authenticationStateProvider);
 
     private async ValueTask<bool> AskAsync(ClaimsPrincipal user, string policy, KafkaTopicResource resource, CancellationToken cancellationToken)
     {
@@ -321,6 +343,25 @@ internal sealed class KafkaAuthorization(
     {
         AuthenticationState state = await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false);
         return state.User;
+    }
+
+    /// <summary>
+    /// The principal of a sweep, or <see langword="null" /> when the provider could not say (written as 9612 for <paramref name="cluster" />, which allows
+    /// nobody). The caller's cancellation propagates.
+    /// </summary>
+    private async ValueTask<ClaimsPrincipal?> PrincipalOrNullAsync(string cluster, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await PrincipalAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            Refuse(exception, new AskTrace(), cluster);
+            return null;
+        }
     }
 
     private static string? Normalize(string? policy) => string.IsNullOrWhiteSpace(policy) ? null : policy;

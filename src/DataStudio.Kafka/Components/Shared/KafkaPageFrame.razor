@@ -90,7 +90,15 @@
         }
 
         State.ClusterChanged += OnClusterChanged;
-        await UpdateAccessAsync();
+
+        try
+        {
+            await UpdateAccessAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The page is closed: UpdateAccessAsync set Denied before it let go of the failure.
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -131,9 +139,12 @@
                     ? FrameAccess.Granted
                     : FrameAccess.Denied;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch
         {
+            // Any exception, a cancellation included: the previous cluster's answer, which may have been Granted, must not stand while the new
+            // cluster's question failed. Denied is the answer; the failure is rethrown, so nothing is swallowed here (the database's scope gate).
             access = FrameAccess.Denied;
+            throw;
         }
 
         CompleteReadyIfGranted();
