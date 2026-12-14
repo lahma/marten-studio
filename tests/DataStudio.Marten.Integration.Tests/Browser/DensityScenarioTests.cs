@@ -125,8 +125,12 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
     private const string HeaderEdges =
         """
         () => {
-            // The rail scrolls its active item into view (Activity's sits low), which carries the brand block up and out: the block's edge is read where it rests.
+            // The measurement owns the scroll state it reads in. The rail scrolls its active item into view (Activity's sits low), which carries the brand block up
+            // and out; and the document itself can be scrolled a few pixels by the page's own load (FocusOnNavigate focuses the title, and a page long enough to scroll,
+            // as Activity is after earlier scenarios filled its log, moves by the height something above it grew by): the header scrolls with the document and the rail's
+            // brand block, which is sticky, does not. Both are put at rest in this same script, so the rectangles below are read at scroll 0 whatever came before.
             for (const rail of document.querySelectorAll('.ms-sidebar, .ms-sidebar-inner')) { rail.scrollTop = 0; }
+            window.scrollTo(0, 0);
             const header = document.querySelector('.ms-header');
             const box = header.getBoundingClientRect();
             const brand = document.querySelector('.ms-sidebar-brand');
@@ -138,7 +142,25 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                 .filter(x => x.r.width > 1 && x.r.height > 1)
                 .filter(x => x.r.top < box.top - 0.5 || x.r.bottom > box.bottom + 0.5 || x.r.left < box.left - 0.5 || x.r.right > box.right + 0.5)
                 .map(x => x.e.tagName.toLowerCase() + '.' + x.e.className + ' ' + Math.round(x.r.height * 10) / 10 + ' px high, ' + Math.round(x.r.top * 10) / 10 + '..' + Math.round(x.r.bottom * 10) / 10 + ' in ' + Math.round(box.top * 10) / 10 + '..' + Math.round(box.bottom * 10) / 10);
+            const r = e => { if (!e) { return null; } const x = e.getBoundingClientRect(); return [x.left, x.top, x.right, x.bottom].map(v => Math.round(v * 10) / 10).join(','); };
+            const studio = document.querySelector('.ms-studio');
+            const sidebar = document.querySelector('.ms-sidebar');
+            const state = 'header ' + r(header) + '; brand ' + r(brand) + '; sidebar ' + r(sidebar) + ' class=' + (sidebar && sidebar.className) + ' scrollTop=' + (sidebar && sidebar.scrollTop)
+                + '; rail folds ' + [...document.querySelectorAll('.ms-rail-fold')].map(f => f.open ? 'open' : 'shut').join('/')
+                + '; scrollY=' + window.scrollY + ' main.scrollTop=' + (document.querySelector('.ms-main') ? document.querySelector('.ms-main').scrollTop : 'n/a')
+                + '; data-density=' + studio.getAttribute('data-density') + ' data-theme=' + studio.getAttribute('data-theme')
+                + '; fonts=' + document.fonts.status + '; animations=' + document.getAnimations().length
+                + '; cookies=' + document.cookie.split('; ').map(c => c.split('=')[0]).join(',')
+                + '; localStorage=' + Object.keys(window.localStorage).join(',')
+                + '; htmlAttrs=' + [...document.documentElement.attributes].map(a => a.name + '=' + a.value).join(' ')
+                + '; innerWidth=' + window.innerWidth + ' find=' + r(document.querySelector('.ms-header-find'));
             return {
+                state,
+                scrollY: window.scrollY,
+                fontsLoaded: document.fonts.status === 'loaded',
+                density: studio.getAttribute('data-density'),
+                theme: studio.getAttribute('data-theme'),
+                railWidth: sidebar ? sidebar.getBoundingClientRect().width : 0,
                 headerTop: box.top,
                 headerBottom: box.bottom,
                 headerHeight: box.height,
@@ -151,6 +173,30 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>
+    /// The two edges in a document scrolled 11 px, in a state a visitor reaches (a long page that scrolled itself on load): a spacer makes the page long enough
+    /// to scroll, and the header, which is not sticky, goes up with the document while the rail's brand block, which is, stays. What density has to guarantee
+    /// there is only that the distance between the two edges is what it is in the other density.
+    /// </summary>
+    private const string ScrolledEdges =
+        """
+        () => {
+            const spacer = document.createElement('div');
+            spacer.style.height = '3000px';
+            document.querySelector('.ms-content').appendChild(spacer);
+            for (const rail of document.querySelectorAll('.ms-sidebar, .ms-sidebar-inner')) { rail.scrollTop = 0; }
+            window.scrollTo(0, 11);
+            const result = {
+                scrollY: window.scrollY,
+                header: document.querySelector('.ms-header').getBoundingClientRect().bottom,
+                brand: document.querySelector('.ms-sidebar-brand').getBoundingClientRect().bottom,
+            };
+            spacer.remove();
+            window.scrollTo(0, 0);
+            return result;
+        }
+        """;
+
     /// <summary>The one wait a measurement needs after a choice: the buttons' <c>transition: all</c> has finished, so nobody measures a button on its way.</summary>
     private static Task<IJSHandle> SettledAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.getAnimations().length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
@@ -158,6 +204,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
     private static async Task<JsonElement> MeasureAsync(IPage page)
     {
         await SettledAsync(page);
+        await page.EvaluateAsync("() => window.scrollTo(0, 0)");
         return await page.EvaluateAsync<JsonElement>(Measure);
     }
 
@@ -285,11 +332,27 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                 {
                     await studio.SetThemeAsync(theme);
 
+                    double? scrolledGap = null;
+
                     foreach ((string density, double expectedHeader) in new[] { ("comfortable", 56d), ("compact", 48d) })
                     {
                         await studio.SetDensityAsync(density);
+                        await studio.WaitForInteractiveAsync();
+                        await studio.FontsReadyAsync();
                         await SettledAsync(page);
                         JsonElement m = await page.EvaluateAsync<JsonElement>(HeaderEdges);
+
+                        // The preconditions, asserted before anything is judged: the choices this scenario made are the ones on the page, the faces are loaded,
+                        // the document is at rest at the top, and at a desktop width the rail is the expanded one.
+                        string where0 = $"{width}x{height} {address} {theme} {density}";
+                        m.GetProperty("density").GetString().Should().Be(density, where0);
+                        m.GetProperty("theme").GetString().Should().Be(theme, where0);
+                        m.GetProperty("fontsLoaded").GetBoolean().Should().BeTrue(where0 + ": the faces are loaded");
+                        m.GetProperty("scrollY").GetDouble().Should().Be(0, where0 + ": the measurement starts at the top of the document");
+                        if (width == 1440)
+                        {
+                            m.GetProperty("railWidth").GetDouble().Should().BeApproximately(240, 0.6, where0 + ": the rail is the expanded one");
+                        }
 
                         double headerHeight = m.GetProperty("headerHeight").GetDouble();
                         double headerBottom = m.GetProperty("headerBottom").GetDouble();
@@ -313,7 +376,25 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
 
                         if (brandOnScreen && oneRow)
                         {
-                            Math.Abs(headerBottom - brandBottom).Should().BeLessThanOrEqualTo(1.01, $"{where}: the header's bottom edge and the brand block's are within 1 px");
+                            Math.Abs(headerBottom - brandBottom).Should().BeLessThanOrEqualTo(1.01, $"{where}: the header's bottom edge and the brand block's are within 1 px; state: {m.GetProperty("state").GetString()}");
+                        }
+
+                        if (width == 1440 && oneRow)
+                        {
+                            // A scrolled document: the header goes up with it and the sticky brand block does not, so the edges are apart by the scroll and by what they
+                            // are apart by at rest. What density guarantees there is that this distance is the same in both densities.
+                            JsonElement scrolled = await page.EvaluateAsync<JsonElement>(ScrolledEdges);
+                            double gap = scrolled.GetProperty("brand").GetDouble() - scrolled.GetProperty("header").GetDouble();
+                            Record($"{where}: scrolled {scrolled.GetProperty("scrollY").GetDouble():0.#} px, header bottom edge {scrolled.GetProperty("header").GetDouble():0.#}, brand block's {scrolled.GetProperty("brand").GetDouble():0.#}, apart by {gap:0.#}");
+                            scrolled.GetProperty("scrollY").GetDouble().Should().Be(11, $"{where}: the spacer lets the document scroll");
+                            if (scrolledGap is { } comfortableGap)
+                            {
+                                gap.Should().BeApproximately(comfortableGap, 1.01, $"{where}: in a scrolled document the two edges are as far apart in compact as in comfortable");
+                            }
+                            else
+                            {
+                                scrolledGap = gap;
+                            }
                         }
 
                         if (width == 1440 || address == Activity)

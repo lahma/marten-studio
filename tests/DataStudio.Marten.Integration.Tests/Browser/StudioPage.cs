@@ -479,6 +479,12 @@ internal sealed class StudioPage : IAsyncDisposable
             new LocatorWaitForOptions { Timeout = 15_000 });
 
         await ClosePreferencesAsync();
+
+        // The buttons have a `transition: all`: what is on the page is the choice only once those have finished, so no scenario measures a control on its way.
+        await Page.WaitForFunctionAsync(
+            "() => document.getAnimations().length === 0",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 15_000 });
     }
 
     /// <summary>Opens the preferences popover, or leaves it open if it already is.</summary>
