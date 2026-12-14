@@ -17,6 +17,9 @@
     counts, with this browser's mutes taken off; a visitor the page refuses, or a read that failed, gets no line rather than a
     wrong one.
 
+    The Postgres Overview's Server section also shows Connection's own "Database" header fact: the line hands it to the page through
+    OnDatabase, so the glance is asked once for both, never again for the page.
+
     The Overview renders it only once it is interactive, so a prerender reads nothing, and hands it the time of its own latest
     health read as Revision: a new value reads the line again, so it is read once per HealthInterval and never on the poll.
 *@
@@ -47,7 +50,21 @@
     [Parameter]
     public DateTimeOffset? Revision { get; set; }
 
+    /// <summary>
+    /// Raised with Connection's "Database" header fact each time a glance was read - or with <see langword="null" /> when the glance was refused,
+    /// failed or has no such fact - so that a page which shows it asks nothing of its own. Not raised for a read the line dropped.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> OnDatabase { get; set; }
+
     protected override void OnInitialized() => Mutes.Changed += OnMutesChangedAsync;
+
+    private static string? DatabaseOf(ConnectionPageView read) =>
+        read.Header.FirstOrDefault(static x => string.Equals(x.Label, "Database", StringComparison.Ordinal))?.Value;
+
+    /// <summary>Whether a read asked as <paramref name="asked" /> is still the one this line draws, for the scope the circuit is on.</summary>
+    private bool IsCurrent((StudioScope? Scope, DateTimeOffset? Revision) asked) =>
+        !disposed && loaded == asked && State.ActiveScope == asked.Scope;
 
     private Task OnMutesChangedAsync() => InvokeAsync(StateHasChanged);
 
@@ -65,6 +82,13 @@
         }
 
         (StudioScope? Scope, DateTimeOffset? Revision) asked = (scope, Revision);
+
+        // What is drawn is the scope the page is on's: a summary read for another scope is not shown while this one is read.
+        if (loaded.Scope != scope)
+        {
+            view = null;
+        }
+
         loaded = asked;
 
         try
@@ -72,10 +96,12 @@
             // The line shows no peak: it must neither read the history nor record a reveal of application-grade data.
             ConnectionPageView read = await Insights.GetGlanceAsync(scope, lifetime.Token);
 
-            // A read for a scope the Overview has since moved on from is dropped: the newer read draws its own.
-            if (loaded == asked)
+            // A read for a scope the Overview has since moved on from is dropped: the newer read draws its own. The page's scope can move
+            // before this line is handed it (the Overview reloads first), so the circuit's active scope is asked too.
+            if (IsCurrent(asked))
             {
                 view = read;
+                await OnDatabase.InvokeAsync(read.Refusal == ConnectionRefusal.None ? DatabaseOf(read) : null);
             }
         }
         catch (OperationCanceledException)
@@ -84,9 +110,10 @@
         catch (Exception)
         {
             // A line that could not be read is no line: the Overview's own regions say what failed.
-            if (loaded == asked)
+            if (IsCurrent(asked))
             {
                 view = null;
+                await OnDatabase.InvokeAsync(null);
             }
         }
     }
