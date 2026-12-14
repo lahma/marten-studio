@@ -161,10 +161,12 @@
 
                     @if (toolsResult.Succeeded && !toolsResult.HasPlan)
                     {
+                        @* Owner is null on purpose: Export downloads a file and changes nothing on the page. *@
                         <MenuButton Items="ExportItems()"
                                     Text="Export"
                                     Label="Export"
-                                    WrapperClass="ms-menu-button ms-query-export-menu" />
+                                    WrapperClass="ms-menu-button ms-query-export-menu"
+                                    Owner="null" />
                     }
                 }
             </Tools>

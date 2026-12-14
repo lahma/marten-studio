@@ -51,12 +51,14 @@
         {
             @* A rare, destructive action is an item of "More actions" (D55): the item is always drawn and says why it cannot be used on its second line,
                and the dialog it opens is the one that confirms with the danger style. *@
+            @* Owner is null on purpose: Delete is an EventCallback to the page (OnDelete), which draws the page itself. *@
             <MenuButton Label="@Settings.StoreText.MoreActions"
                         Text="@Settings.StoreText.MoreActions"
                         ElementId="ms-doc-more"
                         WrapperClass="ms-menu-button ms-doc-more"
                         Items="MoreItems()"
-                        DisabledItems="DeleteDisabled" />
+                        DisabledItems="DeleteDisabled"
+                        Owner="null" />
         }
 
         @* Said out loud as well as in the buttons' titles: a tooltip does not exist on a touch screen,
