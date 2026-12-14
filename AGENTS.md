@@ -224,7 +224,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D19** Playwright browsers are installed by a Fallout `Browsers` target; locally the browser suite skips with a reason, on CI a missing browser throws | [tests](tests/AGENTS.md) |
 | **D22** `blazor.web.js` reaches the host through a `PackageReference`, not through a copy in this package | [shell](src/DataStudio/AGENTS.md) |
 | **D23** The studio has no forms, so it disables antiforgery on its own endpoints | [shell](src/DataStudio/AGENTS.md) |
-| **D24** The packages ship no Blazor JS initializer; the shell loads `js/studio.js` itself | [shell](src/DataStudio/AGENTS.md) |
+| **D24** The packages ship no Blazor JS initializer; the shell loads `js/studio-head.js` and `js/studio.js` itself | [shell](src/DataStudio/AGENTS.md) |
 | **D25** Every data table sits in its own labelled scroll region, and the shell never scrolls sideways | [shell](src/DataStudio/AGENTS.md) |
 | **D26** The stylesheet's UX sections are appended in cascade order, and later wins on purpose | [shell](src/DataStudio/AGENTS.md) |
 | **D27** The database browser: one capability, one schema filter, and Marten's tables are never read raw | [Postgres](src/DataStudio.Postgres/AGENTS.md) |
