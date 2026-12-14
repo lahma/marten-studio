@@ -106,7 +106,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, and `UX3-BRAND` (D56) last.
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, and `UX3-BRAND` (D56) last. The one part of the stylesheet that is not appended is its top: the `@font-face` rules (section 0) and the two font tokens in the token block (D56), which come before everything because everything uses them.
 
 ## D55
 
@@ -230,14 +230,19 @@ what a visitor folds is still folded after a reload.
 **D56 — The studio ships its own typeface, palette and mark.** The shell looked like the stock slate and blue of any admin
 template; the owner chose its own look from a brand sheet (2026-12-14: typeface pair B, palette 1 and mark X). Three parts, each held by a test:
 
-1. **The typeface is IBM Plex Sans and IBM Plex Mono**, under the SIL Open Font License 1.1, as WOFF2 (latin) in the shell's
+1. **The typeface is IBM Plex Sans and IBM Plex Mono**, under the SIL Open Font License 1.1, as WOFF2 in the shell's
    `src/DataStudio/wwwroot/fonts/`, served under `_content/DataStudio/fonts/` with the licence beside them (`OFL.txt`, the upstream
-   text with IBM's copyright line). Only the weights the stylesheet uses are shipped: Plex Sans 400, 500, 600 and 700 (the values of
-   `--ms-font-weight-normal`, `-medium`, `-semibold` and `-bold`) and Plex Mono 400 and 700, a heavier code weight being the nearest the browser
-   has. `@font-face` rules open `studio.css` (section 0), with `font-display: swap` and a `src` relative to the stylesheet (`../fonts/…`), which is
+   text with IBM's copyright line). **The files are IBM's own, unmodified**: `fonts/split/woff2/IBMPlexSans-{Regular,Medium,SemiBold,Bold,Italic}-Latin1.woff2`
+   from the npm package `@ibm/plex-sans` **2.0.0** and `IBMPlexMono-{Regular,Bold}-Latin1.woff2` from `@ibm/plex-mono` **2.5.0** (both from
+   github.com/IBM/plex), kept under those names, and each `@font-face` carries the `unicode-range` of the same package's `css/ibm-plex-*-default.css`.
+   To update: fetch the new package's tarball from the npm registry, copy the same seven files over, copy the `unicode-range` of each from its default
+   stylesheet, update the two versions here and re-run `StylesheetTests.Brand`. Only the faces the stylesheet uses are shipped: Plex Sans 400, 500, 600
+   and 700 (the values of `--ms-font-weight-normal`, `-medium`, `-semibold` and `-bold`) and its 400 italic (the stylesheet's `font-style: italic`
+   rules, so they are the face's own and not a synthesized slant), and Plex Mono 400 and 700, a heavier code weight being the nearest the browser has
+   (the few italic rules in the code font are still slanted by the browser). The shell package's licence expression is `MIT AND OFL-1.1`. `@font-face` rules open `studio.css` (section 0), with `font-display: swap` and a `src` relative to the stylesheet (`../fonts/…`), which is
    what resolves under the mount and its mirror (D11); `--ms-font-family` and `--ms-font-mono` name the face first and keep the system stacks
    behind it as the fallback. Nothing is fetched from a CDN, and the rules are in the stylesheet that only the studio's own document loads, so
-   nothing reaches a host's page (the first constraint of AGENTS.md). Adding a weight means using it first: `The_fonts_shipped_are_the_faces_declared_and_the_weights_used`
+   nothing reaches a host's page (the first constraint of AGENTS.md). Adding a face means using it first: `The_fonts_shipped_are_the_faces_declared_and_the_weights_used`
    fails a font file no `@font-face` names and a sans weight the stylesheet does not use, or uses without a file.
 2. **The palette is Harbor**: cool grey neutrals with a green cast, one deep teal accent, and the status colours kept apart from it (info is
    blue, running violet), in both themes. The 26 colour tokens were edited in place in the four theme blocks of section 1 and in the two

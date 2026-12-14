@@ -194,13 +194,18 @@ public partial class StylesheetTests
         string css = Css.Value;
         string fonts = RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "fonts");
 
-        List<string> sources = [.. Regex.Matches(css, @"@font-face\s*\{[^}]*?src:\s*url\(""(?<path>[^""]+)""\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["path"].Value)];
-        sources.Should().HaveCount(6, "four sans weights and two mono weights");
-        sources.Should().OnlyContain(static path => path.StartsWith("../fonts/", StringComparison.Ordinal) && path.EndsWith(".woff2", StringComparison.Ordinal),
-            "relative to the stylesheet, so they resolve under _content/DataStudio/ at the mount and its mirror, and no CDN");
+        List<(string Family, string Style, int Weight, string Path)> faces = [.. Regex.Matches(
+                css,
+                @"@font-face\s*\{\s*font-family:\s*""(?<family>[^""]+)"";\s*font-style:\s*(?<style>\w+);\s*font-weight:\s*(?<weight>\d+);[^}]*?src:\s*url\(""(?<path>[^""]+)""\)",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(5))
+            .Select(static m => (m.Groups["family"].Value, m.Groups["style"].Value, int.Parse(m.Groups["weight"].Value, CultureInfo.InvariantCulture), m.Groups["path"].Value))];
+        faces.Should().HaveCount(7, "four sans weights and the sans italic, and two mono weights");
+        faces.Select(static x => x.Path).Should().OnlyContain(static path => path.StartsWith("../fonts/", StringComparison.Ordinal) && path.EndsWith("-Latin1.woff2", StringComparison.Ordinal),
+            "relative to the stylesheet, so they resolve under _content/DataStudio/ at the mount and its mirror, IBM's own split Latin1 files, and no CDN");
 
         string[] shipped = [.. Directory.GetFiles(fonts).Select(static x => Path.GetFileName(x)).Order(StringComparer.Ordinal)];
-        shipped.Should().BeEquivalentTo([.. sources.Select(static x => x["../fonts/".Length..]), "OFL.txt"]);
+        shipped.Should().BeEquivalentTo([.. faces.Select(static x => x.Path["../fonts/".Length..]), "OFL.txt"]);
 
         // The weights the stylesheet asks of the UI face: the tokens' own values and the literals.
         Dictionary<string, int> named = Regex.Matches(css, @"--ms-font-weight-(?<name>[a-z]+):\s*(?<value>\d+);", RegexOptions.None, TimeSpan.FromSeconds(5))
@@ -211,8 +216,9 @@ public partial class StylesheetTests
             used.Add(match.Groups["literal"].Success ? int.Parse(match.Groups["literal"].Value, CultureInfo.InvariantCulture) : named[match.Groups["name"].Value]);
         }
 
-        HashSet<int> sans = [.. Regex.Matches(string.Join("\n", sources), @"ibm-plex-sans-latin-(?<weight>\d+)-normal", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => int.Parse(m.Groups["weight"].Value, CultureInfo.InvariantCulture))];
+        HashSet<int> sans = [.. faces.Where(static x => x.Family == "IBM Plex Sans" && x.Style == "normal").Select(static x => x.Weight)];
         sans.Should().BeEquivalentTo(used, "the UI face ships the weights the stylesheet uses, no more and no fewer");
+        faces.Should().Contain(static x => x.Family == "IBM Plex Sans" && x.Style == "italic" && x.Weight == 400, "the stylesheet's italic rules would otherwise be synthesized");
 
         Regex.IsMatch(css, @"url\(\s*[""']?(?:https?:)?//|@import", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeFalse("nothing is fetched from anywhere but the package");
         Declaration(":root", "--ms-font-family", FirstRoot(css)).Should().StartWith("\"IBM Plex Sans\", ", "the system stack stays behind it as the fallback").And.Contain("sans-serif");

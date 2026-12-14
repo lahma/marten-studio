@@ -299,7 +299,19 @@ internal sealed class StudioPage : IAsyncDisposable
         await WaitForCircuitAsync();
         await WaitForScopeInUrlAsync();
         await WaitForInteractiveAsync();
+        await FontsReadyAsync();
     }
+
+    /// <summary>
+    /// Waits until every face the studio's stylesheet declares (D56) is loaded: a measurement of a page's layout (a budget in pixels, a column's edge)
+    /// is taken in the studio's own typeface, never in the system fallback the browser draws until the faces arrive. It loads the declared faces itself
+    /// rather than waiting for the ones the first render happened to use, so a face first used by a later page is loaded too. A wait on a condition, not a delay.
+    /// </summary>
+    public Task FontsReadyAsync() =>
+        Page.WaitForFunctionAsync(
+            "() => { if (!window.__msFontsReady) { window.__msFontsReady = Promise.all([...document.fonts].map(f => f.load().catch(() => null))).then(() => document.fonts.ready).then(() => true); } return window.__msFontsReady; }",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
 
     /// <summary>
     /// Waits until the circuit has rendered the shell and the studio has asked for navigation interception: the shell's

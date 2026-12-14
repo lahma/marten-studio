@@ -9,7 +9,7 @@
       .slice { stroke: #35c4b7; }
     }
   </style>
-  <rect class="tile" width="32" height="32" rx="7" />
+  <rect class="tile" width="32" height="32" rx="7.5" />
   <path class="d" d="M9 7.5H15.2A8.5 8.5 0 0 1 15.2 24.5H9Z" />
-  <path class="slice" fill="none" stroke-width="2.2" d="M6.5 13.3H26M6.5 18.7H26" />
+  <path class="slice" fill="none" stroke-width="1.9" d="M6.5 13.3H26M6.5 18.7H26" />
 </svg>

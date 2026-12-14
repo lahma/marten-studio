@@ -15,12 +15,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 public partial class StylesheetTests
 {
     private const string DarkMuted = "#8fa0a3";
-    private const string DarkBadge = "#93c5fd";
     private const string LightMuted = "#556467";
-    private const string AdviceSelectorDarkSystem = ".ms-studio:not([data-theme=\"light\"]) .ms-conn-advice";
-    private const string AdviceSelectorDarkTheme = ".ms-studio[data-theme=\"dark\"] .ms-conn-advice";
-    private const string AdviceSelectorLightTheme = ".ms-studio[data-theme=\"light\"] .ms-conn-advice";
-    private const string AdviceSelectorLightSystem = ".ms-studio:not([data-theme=\"dark\"]) .ms-conn-advice";
 
     /// <summary>
     /// The dark values are pinned, in both spellings of "dark", and the section declares nothing for the light theme.
@@ -30,12 +25,10 @@ public partial class StylesheetTests
     {
         string section = Section("1.1-UX-FIX-B Skip link");
 
-        string systemDark = AtRuleBlock("@media (prefers-color-scheme: dark)", ".ms-conn-advice");
+        string systemDark = AtRuleBlock("@media (prefers-color-scheme: dark)", "--ms-color-text-muted: " + DarkMuted);
         Declaration(":root", "--ms-color-text-muted", systemDark).Should().Be(DarkMuted);
-        Declaration(AdviceSelectorDarkSystem, "color", systemDark).Should().Be(DarkBadge);
 
         Declaration(".ms-studio[data-theme=\"dark\"]", "--ms-color-text-muted", section).Should().Be(DarkMuted);
-        Declaration(AdviceSelectorDarkTheme, "color", section).Should().Be(DarkBadge);
 
         Matches(":root", section).Should().ContainSingle(
             "the only :root in the section is the one inside the system-dark media block; a bare one would declare for light");
@@ -55,10 +48,8 @@ public partial class StylesheetTests
 
         string lightSystem = AtRuleBlock("@media not all and (prefers-color-scheme: dark)", ":root");
         Declaration(":root", "--ms-color-text-muted", lightSystem).Should().Be(LightMuted);
-        Declaration(AdviceSelectorLightSystem, "color", lightSystem).Should().Be("var(--ms-color-primary-hover)");
 
         Declaration(".ms-studio[data-theme=\"light\"]", "--ms-color-text-muted", section).Should().Be(LightMuted);
-        Declaration(AdviceSelectorLightTheme, "color", section).Should().Be("var(--ms-color-primary-hover)");
 
         Matches(":root", section).Should().ContainSingle(
             "a bare :root here, later in the file than the system-dark one, would bring the old grey back in dark mode");
@@ -66,7 +57,7 @@ public partial class StylesheetTests
 
         AllSelectors(section).Where(DeclaresFor("dark")).Should().BeEmpty(
             "nothing in the light section may declare for the dark theme");
-        section.Should().NotContain(DarkMuted).And.NotContain(DarkBadge);
+        section.Should().NotContain(DarkMuted);
     }
 
     /// <summary>
@@ -87,14 +78,23 @@ public partial class StylesheetTests
         }
     }
 
-    /// <summary>The advice badge's text is read on the info notice it is drawn on, in each theme.</summary>
+    /// <summary>
+    /// The Connection page's advice badge has no override of its own in either theme (D56): it is the base rule's info colour on the info notice, and that pair
+    /// is measured on the declared tokens in both themes.
+    /// </summary>
     [Fact]
-    public void The_advice_badge_has_the_contrast_of_its_notice_in_both_themes()
+    public void The_advice_badge_is_the_info_colour_on_the_info_notice_in_both_themes()
     {
-        Dictionary<string, Dictionary<string, string>> tokens = ThemeTokens();
+        Matches(".ms-conn-advice").Should().ContainSingle("the badge is drawn by its one rule; a theme override would be the contrast fix the palette made unnecessary");
+        Declaration(".ms-conn-advice", "color").Should().Be("var(--ms-color-info)");
+        Declaration(".ms-conn-advice", "background").Should().Be("var(--ms-color-info-bg)");
+        Regex.Matches(Css.Value, @"\.ms-conn-advice(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(3, "the rule and its hover and focus: no theme-scoped selector names the badge");
 
-        ContrastRatio(tokens["light-explicit"]["primary-hover"], tokens["light-explicit"]["info-bg"]).Should().BeGreaterThanOrEqualTo(4.5);
-        ContrastRatio(DarkBadge, tokens["dark-explicit"]["info-bg"]).Should().BeGreaterThanOrEqualTo(4.5);
+        Dictionary<string, Dictionary<string, string>> tokens = ThemeTokens();
+        foreach (string theme in new[] { "light", "dark" })
+        {
+            ContrastRatio(tokens[theme + "-explicit"]["info"], tokens[theme + "-explicit"]["info-bg"]).Should().BeGreaterThanOrEqualTo(4.5, "the badge's text on its notice in the {0} theme", theme);
+        }
     }
 
     /// <summary>The raw stylesheet from the section's banner to the next banner, comments removed.</summary>
