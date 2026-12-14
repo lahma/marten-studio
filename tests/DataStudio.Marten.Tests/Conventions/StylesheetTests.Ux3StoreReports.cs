@@ -71,19 +71,41 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_apply_row_wraps_so_the_caution_and_the_refusal_fit_a_phone()
+    {
+        string section = Ux3StoreReportsSection();
+
+        Declaration(".ms-schema-apply-row", "display", section).Should().Be("flex");
+        Declaration(".ms-schema-apply-row", "flex-wrap", section).Should().Be("wrap");
+    }
+
+    [Fact]
+    public void The_parking_notice_is_cut_to_one_line_while_closed_and_whole_once_open()
+    {
+        string section = Ux3StoreReportsSection();
+
+        Declaration(".ms-dl-parked-text", "white-space", section).Should().Be("nowrap");
+        Declaration(".ms-dl-parked-text", "text-overflow", section).Should().Be("ellipsis");
+        Declaration(".ms-dl-parked-details[open] > summary .ms-dl-parked-text", "white-space", section).Should().Be("normal");
+    }
+
+    [Fact]
+    public void A_heading_row_puts_the_heading_and_its_hint_side_by_side()
+    {
+        string section = Ux3StoreReportsSection();
+
+        Declaration(".ms-heading-row", "display", section).Should().Be("flex");
+        Declaration(".ms-heading-row", "align-items", section).Should().Be("center");
+    }
+
+    [Fact]
     public void The_dead_letters_bars_give_back_the_margins_that_pushed_the_table_down()
     {
         string section = Ux3StoreReportsSection();
 
-        Declaration(".ms-dl-views-snug", "margin-top", section).Should().Be("0");
+        Declaration(".ms-dl-views-snug", "margin-top", section).Should().Be("calc(-1 * var(--ms-space-xs))");
         Declaration(".ms-dl-views-snug", "margin-bottom", section).Should().Be("0");
         Declaration(".ms-dl-filters-snug", "margin-bottom", section).Should().Be("0");
-        Declaration(".ms-dl-filters-snug", "padding-block", section).Should().Be("var(--ms-space-sm)");
-    }
-
-    [Fact]
-    public void The_apply_outcome_takes_the_whole_wrapping_toolbar_row()
-    {
-        Declaration(".ms-schema-apply-outcome", "flex", Ux3StoreReportsSection()).Should().Be("1 0 100%");
+        Declaration(".ms-dl-filters-snug", "padding-block", section).Should().Be("var(--ms-space-xs)");
     }
 }
