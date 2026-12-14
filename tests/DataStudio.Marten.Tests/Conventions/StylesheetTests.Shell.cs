@@ -151,29 +151,6 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// Six tiles on one row. The Overview's six numbers are one thought, and a 200 px track fitted five
-    /// of them at 1200 px of content and left the sixth alone underneath.
-    /// </summary>
-    /// <remarks>
-    /// The arithmetic is the assertion's reason rather than its subject: six 160 px tracks and five
-    /// 16 px gaps are 1040 px, so a content column of about 1100 px and up holds them all.
-    /// </remarks>
-    [Fact]
-    public void Six_tiles_fit_one_row_on_a_desktop()
-    {
-        List<string> grids = Matches(".ms-stat-grid");
-        grids.Should().HaveCount(2, "one rule for the grid and one for the two-column layout below 1024 px");
-        grids.Should().Contain(
-            x => x.Contains("repeat(auto-fit, minmax(160px, 1fr))", StringComparison.Ordinal),
-            "a 200px track fitted five of the Overview's six tiles and orphaned the sixth");
-
-        string collapsed = MediaBlock("max-width: 1024px", ".ms-stat-grid");
-        Declaration(".ms-stat-grid", "grid-template-columns", collapsed).Should().Be(
-            "repeat(2, 1fr)",
-            "two columns below 1024 px is the rule the narrow layout is built on, and it stays");
-    }
-
-    /// <summary>
     /// The Overview's list rows are two lines on a phone: a sequence and a type, then an id that can be a
     /// 36-character GUID or a whole SQL statement, with the timestamp beside it.
     /// </summary>

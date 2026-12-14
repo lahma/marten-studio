@@ -324,10 +324,6 @@ body {
     min-height: 100vh;
 }
 
-.ms-layout.ms-sidebar-collapsed {
-    grid-template-columns: var(--ms-sidebar-collapsed-width) 1fr;
-}
-
 /* ==========================================================================
    3. SIDEBAR
    ========================================================================== */
@@ -342,10 +338,6 @@ body {
     overflow-x: hidden;
     width: var(--ms-sidebar-width);
     transition: width var(--ms-transition-base);
-}
-
-.ms-sidebar-collapsed .ms-sidebar {
-    width: var(--ms-sidebar-collapsed-width);
 }
 
 .ms-sidebar-brand {
@@ -459,13 +451,6 @@ body {
     align-items: center;
     gap: var(--ms-space-md);
     flex-wrap: wrap;
-}
-
-.ms-header-title {
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-semibold);
-    color: var(--ms-color-text);
-    margin: 0;
 }
 
 .ms-header-control {
@@ -620,15 +605,6 @@ body {
     margin: 0;
 }
 
-.ms-grid {
-    display: grid;
-    gap: var(--ms-space-md);
-}
-
-.ms-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .ms-section {
     background-color: var(--ms-color-surface);
     border: 1px solid var(--ms-color-border);
@@ -657,11 +633,6 @@ body {
     align-items: center;
     flex-wrap: wrap;
     gap: var(--ms-space-sm);
-}
-
-.ms-group-actions {
-    display: flex;
-    margin-bottom: var(--ms-space-sm);
 }
 
 .ms-muted {
@@ -694,17 +665,6 @@ body {
    7. STAT CARDS
    ========================================================================== */
 
-/* 160px, not 200px: the Overview's six tiles are one thought, and at 1200px of content a 200px track
-   fitted five of them and left the sixth alone on a second row. Six 160px tracks and five 16px gaps
-   are 1040px, so they hold one line from about 1100px of content down (UX-5). `auto-fit` rather than
-   `auto-fill` so a row that is short of items still fills its line rather than leaving empty tracks. */
-.ms-stat-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: var(--ms-space-md);
-    margin-bottom: var(--ms-space-lg);
-}
-
 .ms-stat-card {
     --ms-stat-accent: var(--ms-color-info);
     --ms-stat-accent-bg: var(--ms-color-info-bg);
@@ -725,23 +685,20 @@ body {
     transform: translateY(-1px);
 }
 
-.ms-stat-card-header,
-.ms-stat-content {
+.ms-stat-card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--ms-space-sm);
 }
 
-.ms-stat-card-title,
-.ms-stat-label {
+.ms-stat-card-title {
     font-size: var(--ms-font-size-sm);
     color: var(--ms-color-text-secondary);
     font-weight: var(--ms-font-weight-medium);
 }
 
-.ms-stat-card-value,
-.ms-stat-value {
+.ms-stat-card-value {
     font-size: var(--ms-font-size-2xl);
     font-weight: var(--ms-font-weight-bold);
     font-family: var(--ms-font-mono);
@@ -750,8 +707,7 @@ body {
     letter-spacing: -0.02em;
 }
 
-.ms-stat-card-icon,
-.ms-stat-icon {
+.ms-stat-card-icon {
     width: 36px;
     height: 36px;
     border-radius: var(--ms-radius-md);
@@ -762,26 +718,6 @@ body {
     font-size: var(--ms-font-size-lg);
     background-color: var(--ms-stat-accent-bg);
     color: var(--ms-stat-accent);
-}
-
-.ms-stat-icon-success {
-    background-color: var(--ms-color-success-bg);
-    color: var(--ms-color-success);
-}
-
-.ms-stat-icon-warning {
-    background-color: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-}
-
-.ms-stat-icon-danger {
-    background-color: var(--ms-color-danger-bg);
-    color: var(--ms-color-danger);
-}
-
-.ms-stat-icon-info {
-    background-color: var(--ms-color-info-bg);
-    color: var(--ms-color-info);
 }
 
 /* A stat card that is also a link to the page it summarises: the anchor carries no styling of its
@@ -825,30 +761,6 @@ body {
     font-size: var(--ms-font-size-sm);
     line-height: 1;
     max-width: 100%;
-}
-
-.ms-badge-group {
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
-    padding: 3px 6px;
-    border-radius: var(--ms-radius-sm) 0 0 var(--ms-radius-sm);
-    border: 1px solid var(--ms-color-border);
-    border-right: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ms-badge-name {
-    background-color: var(--ms-color-primary-light);
-    color: var(--ms-color-primary);
-    padding: 3px 6px;
-    border-radius: 0 var(--ms-radius-sm) var(--ms-radius-sm) 0;
-    border: 1px solid var(--ms-color-border);
-    font-weight: var(--ms-font-weight-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .ms-copy-badge {
@@ -1041,25 +953,6 @@ body {
     user-select: none;
 }
 
-.ms-table-header th.ms-sortable {
-    cursor: pointer;
-    transition: color var(--ms-transition-fast);
-}
-
-.ms-table-header th.ms-sortable:hover {
-    color: var(--ms-color-text);
-}
-
-.ms-table-header th.ms-sorted-asc::after {
-    content: " \25B2";
-    font-size: 0.6em;
-}
-
-.ms-table-header th.ms-sorted-desc::after {
-    content: " \25BC";
-    font-size: 0.6em;
-}
-
 .ms-table-row,
 .ms-table tbody tr {
     border-bottom: 1px solid var(--ms-color-border);
@@ -1074,16 +967,6 @@ body {
 .ms-table-row:hover,
 .ms-table tbody tr:hover {
     background-color: var(--ms-color-surface-hover);
-}
-
-.ms-table tbody tr.ms-row-link {
-    cursor: pointer;
-}
-
-.ms-table tbody tr.ms-row-link:focus-visible {
-    outline: 2px solid var(--ms-color-primary);
-    outline-offset: -2px;
-    background-color: var(--ms-color-primary-soft);
 }
 
 .ms-table-cell,
@@ -1193,54 +1076,11 @@ body {
     color: var(--ms-color-text-secondary);
 }
 
-.ms-pagination-controls {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-}
-
+.ms-pagination .ms-btn,
 .ms-pagination .ms-button {
     min-width: 36px;
     height: 32px;
     padding: 0 var(--ms-space-sm);
-}
-
-.ms-pagination-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 32px;
-    height: 32px;
-    padding: 0 var(--ms-space-sm);
-    border: 1px solid var(--ms-color-border);
-    background-color: var(--ms-color-surface);
-    color: var(--ms-color-text-secondary);
-    border-radius: var(--ms-radius-sm);
-    font-size: var(--ms-font-size-sm);
-    cursor: pointer;
-    transition: all var(--ms-transition-fast);
-}
-
-.ms-pagination-btn:hover:not(:disabled) {
-    background-color: var(--ms-color-surface-hover);
-    border-color: var(--ms-color-border-strong);
-    color: var(--ms-color-text);
-}
-
-.ms-pagination-btn:focus-visible {
-    outline: 2px solid var(--ms-color-primary);
-    outline-offset: -2px;
-}
-
-.ms-pagination-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.ms-pagination-btn.ms-active {
-    background-color: var(--ms-color-primary);
-    border-color: var(--ms-color-primary);
-    color: var(--ms-color-text-inverse);
 }
 
 /* ==========================================================================
@@ -1464,15 +1304,6 @@ body {
     align-items: center;
 }
 
-.ms-search-icon {
-    position: absolute;
-    left: var(--ms-space-sm);
-    color: var(--ms-color-text-muted);
-    pointer-events: none;
-    width: 16px;
-    height: 16px;
-}
-
 .ms-search .ms-input {
     padding-left: var(--ms-space-xl);
 }
@@ -1506,42 +1337,6 @@ body {
 
 .ms-details-link:hover {
     text-decoration: underline;
-}
-
-.ms-entity-table {
-    table-layout: fixed;
-}
-
-.ms-entity-table th.ms-col-state,
-.ms-entity-table td.ms-col-state {
-    width: 160px;
-    white-space: nowrap;
-}
-
-.ms-entity-table th.ms-col-details,
-.ms-entity-table td.ms-col-details {
-    width: 140px;
-    white-space: nowrap;
-}
-
-.ms-entity-table th.ms-col-actions,
-.ms-entity-table td.ms-col-actions {
-    width: 340px;
-    white-space: nowrap;
-}
-
-.ms-entity-table td.ms-col-key > a {
-    display: inline-block;
-    max-width: 100%;
-}
-
-.ms-entity-table td.ms-col-actions {
-    text-align: right;
-}
-
-.ms-entity-table td.ms-col-actions .ms-actions {
-    justify-content: flex-end;
-    white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1594,10 +1389,6 @@ body {
     font-size: var(--ms-font-size-lg);
     line-height: 1;
     padding: 0;
-}
-
-.ms-scheduler-controls {
-    margin-bottom: var(--ms-space-md);
 }
 
 /* ==========================================================================
@@ -1653,32 +1444,9 @@ body {
     color: var(--ms-color-info);
 }
 
-.ms-alert-icon {
-    flex-shrink: 0;
-    width: 18px;
-    height: 18px;
-    margin-top: 1px;
-}
-
 .ms-alert-content {
     flex: 1;
     min-width: 0;
-}
-
-.ms-alert-dismiss {
-    flex-shrink: 0;
-    background: none;
-    border: none;
-    color: inherit;
-    opacity: 0.6;
-    cursor: pointer;
-    padding: 0;
-    font-size: var(--ms-font-size-lg);
-    line-height: 1;
-}
-
-.ms-alert-dismiss:hover {
-    opacity: 1;
 }
 
 /* ==========================================================================
@@ -1701,67 +1469,12 @@ body {
     border-width: 2px;
 }
 
-.ms-spinner-lg {
-    width: 40px;
-    height: 40px;
-    border-width: 4px;
-}
-
-.ms-spinner-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--ms-space-2xl);
-}
-
 .ms-loading-spinner {
     display: inline-flex;
     align-items: center;
     gap: var(--ms-space-sm);
     color: var(--ms-color-text-secondary);
     padding: var(--ms-space-sm) 0;
-}
-
-/* ==========================================================================
-   18. TAG
-   ========================================================================== */
-
-.ms-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    padding: 2px var(--ms-space-sm);
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-full);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-medium);
-    white-space: nowrap;
-}
-
-.ms-tag-cron {
-    background-color: var(--ms-color-info-bg);
-    border-color: var(--ms-color-info);
-    color: var(--ms-color-info);
-}
-
-.ms-tag-simple {
-    background-color: var(--ms-color-success-bg);
-    border-color: var(--ms-color-success);
-    color: var(--ms-color-success);
-}
-
-.ms-tag-daily {
-    background-color: var(--ms-color-warning-bg);
-    border-color: var(--ms-color-warning);
-    color: var(--ms-color-warning);
-}
-
-.ms-tag-calendar {
-    background-color: var(--ms-color-primary-light);
-    border-color: var(--ms-color-primary);
-    color: var(--ms-color-primary);
 }
 
 /* ==========================================================================
@@ -1776,12 +1489,6 @@ body {
     padding: var(--ms-space-2xl) var(--ms-space-md);
     text-align: center;
     color: var(--ms-color-text-muted);
-}
-
-.ms-empty-icon {
-    font-size: 2.5rem;
-    margin-bottom: var(--ms-space-md);
-    opacity: 0.5;
 }
 
 .ms-empty-title {
@@ -1907,16 +1614,6 @@ body {
     border-bottom: none;
 }
 
-.ms-list-item-main {
-    min-width: 0;
-}
-
-.ms-list-item-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-}
-
 .ms-list li:hover {
     background-color: var(--ms-color-surface-hover);
 }
@@ -1928,61 +1625,6 @@ body {
 
 .ms-list a:hover {
     text-decoration: underline;
-}
-
-.ms-cron-next-fires {
-    margin-top: var(--ms-space-sm);
-}
-
-.ms-cron-next-fires .ms-list li {
-    justify-content: space-between;
-    flex-wrap: wrap;
-}
-
-.ms-job-data-map-editor {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-sm);
-}
-
-/* ==========================================================================
-   22. TOOLTIP
-   ========================================================================== */
-
-.ms-tooltip {
-    position: relative;
-    display: inline-flex;
-}
-
-.ms-tooltip-content {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: var(--ms-space-xs) var(--ms-space-sm);
-    background-color: var(--ms-color-text);
-    color: var(--ms-color-text-inverse);
-    font-size: var(--ms-font-size-xs);
-    border-radius: var(--ms-radius-sm);
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--ms-transition-fast);
-    z-index: 100;
-}
-
-.ms-tooltip-content::after {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 4px solid transparent;
-    border-top-color: var(--ms-color-text);
-}
-
-.ms-tooltip:hover .ms-tooltip-content {
-    opacity: 1;
 }
 
 /* ==========================================================================
@@ -1997,20 +1639,8 @@ body {
     color: var(--ms-color-text-muted);
 }
 
-.ms-text-success {
-    color: var(--ms-color-success);
-}
-
-.ms-text-warning {
-    color: var(--ms-color-warning);
-}
-
 .ms-text-danger {
     color: var(--ms-color-danger);
-}
-
-.ms-text-info {
-    color: var(--ms-color-info);
 }
 
 .ms-truncate {
@@ -2029,31 +1659,6 @@ body {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border-width: 0;
-}
-
-.ms-flex {
-    display: flex;
-}
-
-.ms-flex-col {
-    display: flex;
-    flex-direction: column;
-}
-
-.ms-items-center {
-    align-items: center;
-}
-
-.ms-gap-xs {
-    gap: var(--ms-space-xs);
-}
-
-.ms-gap-sm {
-    gap: var(--ms-space-sm);
-}
-
-.ms-gap-md {
-    gap: var(--ms-space-md);
 }
 
 /* ==========================================================================
@@ -2151,18 +1756,6 @@ body {
         position: relative;
     }
 
-    .ms-stat-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .ms-grid-4 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .ms-live-event {
-        grid-template-columns: 1fr;
-        align-items: flex-start;
-    }
 }
 
 /* ==========================================================================
@@ -3477,6 +3070,7 @@ a.ms-json-url {
 }
 
 /* A disabled control on this page always says why: hover text names the exact option (D4). */
+.ms-daemon-actions .ms-btn[disabled],
 .ms-daemon-actions .ms-button[disabled],
 .ms-projections-table .ms-btn[disabled],
 .ms-projections-table .ms-button[disabled] {
@@ -5326,19 +4920,6 @@ a.ms-event-chip:focus-visible {
     margin-bottom: var(--ms-space-sm);
 }
 
-.ms-doc-detail-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-sm);
-}
-
-.ms-doc-detail-id {
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-text-secondary);
-}
-
 .ms-doc-detail-actions {
     display: flex;
     flex-wrap: wrap;
@@ -5538,11 +5119,6 @@ a.ms-event-chip:focus-visible {
 .ms-query-note {
     font-size: var(--ms-font-size-xs);
     margin: var(--ms-space-xs) 0 var(--ms-space-md);
-}
-
-.ms-query-sql-warning {
-    font-size: var(--ms-font-size-sm);
-    margin-top: var(--ms-space-sm);
 }
 
 .ms-query-empty {
@@ -6870,7 +6446,8 @@ a.ms-event-chip:focus-visible {
         margin-left: 0;
     }
 
-    .ms-doc-detail-actions-group .ms-btn {
+    .ms-doc-detail-actions-group .ms-btn,
+    .ms-doc-detail-actions-group .ms-button {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -10011,11 +9588,6 @@ a.ms-row-ref-key:hover {
    and an invalid-index mark read like the flags already on these tabs.
    ========================================================================== */
 
-/* The Tables tab's note about the new columns, close under the estimates note. */
-.ms-schema-health-note {
-    margin-top: calc(var(--ms-space-xs) * -1);
-}
-
 /* A share past what the advisor would speak about (T06, T07): the number says so, not the cell. */
 .ms-schema-share-high {
     color: var(--ms-color-warning);
@@ -12064,12 +11636,6 @@ a.ms-schema-health-mark:focus-visible {
     margin-top: var(--ms-space-sm);
     color: var(--ms-color-text-secondary);
     font-size: var(--ms-font-size-sm);
-}
-
-.ms-projection-thresholds > summary {
-    cursor: pointer;
-    color: var(--ms-color-text);
-    font-weight: var(--ms-font-weight-medium);
 }
 
 .ms-projection-thresholds-list {
@@ -14267,6 +13833,7 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 @media (max-width: 640px) {
+    .ms-conn-compare-actions .ms-btn,
     .ms-conn-compare-actions .ms-button {
         flex: 1 1 8rem;
     }
@@ -16225,6 +15792,7 @@ dialog.ms-modal::backdrop {
 }
 
 /* A typed confirmation's Confirm while the phrase does not match: aria-disabled, so Tab still lands on it, and drawn as a disabled button. */
+.ms-btn[aria-disabled="true"],
 .ms-button[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
@@ -16232,6 +15800,7 @@ dialog.ms-modal::backdrop {
     box-shadow: none;
 }
 
+.ms-btn-danger[aria-disabled="true"]:hover,
 .ms-button-danger[aria-disabled="true"]:hover {
     background-color: var(--ms-color-danger);
     border-color: var(--ms-color-danger);
@@ -19754,4 +19323,302 @@ dialog.ms-modal::backdrop {
 .ms-front-lockup .ms-page-head {
     flex: 1;
     min-width: 0;
+}
+
+/* ===== UX3-LOOK: how the tokens are used (D55) ===== */
+
+/*
+   This section changes no token's value, adds no component and declares no class of its own: it restyles
+   classes the sheet already declares, on purpose, by source order (D26), so that what the page packets
+   built reads as one thing. Eight items of the plan's "The look, last", in this order:
+
+   1. One level of box. A table is bordered; the section or card that holds it is not.
+   2. A left stripe in a colour only for severity: a finding, a tile that needs attention, a notice.
+   3. Uppercase only for table headers (and the section heading house style, `.ms-section > h2`).
+   4. The code font only for identifiers, code and the numbers in tables; status words and labels take the UI font.
+   5. A table row is 32 px (it was 42).
+   6. A link in a list or a table underlines on hover. (`ms-button` is the alias of `ms-btn` in the buttons'
+      own section, where both were already listed.)
+*/
+
+.ms-studio {
+    --ms-row-height: 32px;
+    --ms-row-pad: 3px;
+}
+
+/* --- 1. One level of box --- */
+
+.ms-section {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.ms-config-card {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    overflow: visible;
+}
+
+.ms-database-card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+/* The scroll region is the box; the table in it draws none of its own. */
+.ms-table-wrap .ms-table {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* --- 2. A stripe is for severity --- */
+
+.ms-daemon-card {
+    border-left-width: 1px;
+}
+
+.ms-daemon-paused,
+.ms-daemon-error {
+    border-left-width: 4px;
+}
+
+/* Healthy and neutral say nothing with a stripe: only what asks for attention does. */
+.ms-daemon-success,
+.ms-daemon-info {
+    border-left-color: var(--ms-color-border);
+}
+
+.ms-operation-succeeded,
+.ms-operation-cancelled {
+    border-left: 1px solid var(--ms-color-border);
+}
+
+.ms-search-strip.ms-verdict-green,
+.ms-s2-chip-usable,
+.ms-snapshot-compare-kind-better {
+    border-left-color: var(--ms-color-border);
+}
+
+.ms-db-refusal {
+    border-left: 0;
+}
+
+.ms-db-rows-card {
+    border-left: 1px solid var(--ms-color-border);
+}
+
+.ms-row-state {
+    border-left: 1px solid var(--ms-color-border);
+}
+
+.ms-row-state-failed {
+    border-left: 3px solid var(--ms-color-danger);
+}
+
+.ms-row-state-refused,
+.ms-row-state-invalid {
+    border-left: 3px solid var(--ms-color-warning);
+}
+
+/* A finding says "info" or "ok" with its dot and its word; the stripe is for the two that ask for attention. */
+.ms-finding-row,
+.ms-health-finding,
+.ms-plan-insight {
+    border-left: 1px solid var(--ms-color-border);
+}
+
+.ms-finding-critical,
+.ms-health-finding-critical,
+.ms-plan-insight-critical {
+    border-left: 4px solid var(--ms-color-danger);
+}
+
+.ms-finding-warning,
+.ms-health-finding-warning,
+.ms-plan-insight-warning {
+    border-left: 4px solid var(--ms-color-warning);
+}
+
+.ms-s2-chip-blocked,
+.ms-blocking-chain-unrooted {
+    border-left-color: var(--ms-color-border);
+}
+
+.ms-whatif-verdict {
+    border-left: 0;
+}
+
+.ms-whatif-unused {
+    border-left: 3px solid var(--ms-color-warning);
+}
+
+.ms-k-topic-group-declared > .ms-k-group-row > th,
+.ms-k-topic-group-other > .ms-k-group-row > th {
+    border-left: 0;
+}
+
+.ms-k-pruned {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.ms-lag-chart-rebuilding .ms-lag-chart-rebuild {
+    border-left: 0;
+}
+
+.ms-conn-compare-verdict {
+    border-left: 0;
+}
+
+.ms-stat-tile {
+    border-left: 1px solid var(--ms-color-border);
+}
+
+.ms-stat-tile-warning {
+    border-left: 4px solid var(--ms-color-warning);
+}
+
+.ms-stat-tile-danger {
+    border-left: 4px solid var(--ms-color-danger);
+}
+
+.ms-stat-card {
+    border-top: 1px solid var(--ms-color-border);
+}
+
+.ms-stat-card-warning,
+.ms-stat-card-error,
+.ms-stat-card-danger {
+    border-top: 3px solid var(--ms-stat-accent);
+}
+
+/* --- 3. Uppercase is for table headers --- */
+
+/* A column header is the one thing uppercased. A row or a group header names a row, a group or an identifier: its words keep their case. */
+.ms-table tbody th,
+.ms-flow-group-row > th,
+.ms-k-topic-group > .ms-k-group-row > th,
+.ms-sidebar-section,
+.ms-header-control-label,
+.ms-capability-state,
+.ms-config-group-title,
+.ms-rail-title,
+.ms-verdict-badge,
+.ms-doc-meta-title,
+.ms-query-drawer-section,
+.ms-write-preview-title,
+.ms-db-section-title,
+.ms-event-tags-label,
+.ms-plan-subplan,
+.ms-plan-insight-severity,
+.ms-plan-key-group-title,
+.ms-plan-dbfact-settings-title,
+.ms-shortcuts-title,
+.ms-find-group-title,
+.ms-finding-severity,
+.ms-health-critical-label {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* What stands inside a house-style heading (a store's key, a chip) keeps its own case: an identifier is never uppercased. */
+.ms-section > h2 > *,
+.ms-ovw-region-head > h2 > * {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* --- 4. The code font is for identifiers, code and the numbers in tables --- */
+
+.ms-stat-card-value,
+.ms-stat-tile-value,
+.ms-fact-value,
+.ms-badge,
+.ms-tab-count,
+.ms-menu-item-detail,
+.ms-event-meta-key,
+.ms-event-card-version,
+.ms-event-card-seq,
+.ms-time-travel-version,
+.ms-query-json-chip,
+.ms-query-json-panel-title,
+.ms-referenced-count,
+.ms-graph-view-count,
+.ms-db-owner-count,
+.ms-row-count,
+.ms-row-count-button,
+.ms-row-paging-parts,
+.ms-stepper-position,
+.ms-stepper-step-version {
+    font-family: var(--ms-font-family);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- 5. A row is 32 px --- */
+
+.ms-table-cell,
+.ms-table td,
+.ms-table tbody th,
+.ms-doc-table td,
+.ms-row-grid td {
+    padding-block: var(--ms-row-pad);
+}
+
+.ms-table-row,
+.ms-table tbody tr,
+.ms-doc-table tbody tr,
+.ms-row-grid tbody tr {
+    height: var(--ms-row-height);
+}
+
+.ms-list li,
+.ms-kv-row,
+.ms-db-fk-list > li {
+    padding-block: var(--ms-row-pad);
+    min-height: var(--ms-row-height);
+}
+
+.ms-finding-row > summary {
+    padding-block: var(--ms-space-xs);
+    min-height: var(--ms-row-height);
+}
+
+/* --- 6. A link in a list or a table underlines on hover --- */
+
+.ms-table a:not(.ms-btn):not(.ms-button):hover,
+.ms-doc-table a:not(.ms-btn):not(.ms-button):hover,
+.ms-list a:not(.ms-btn):not(.ms-button):hover,
+.ms-kv a:not(.ms-btn):not(.ms-button):hover,
+.ms-config-grid a:not(.ms-btn):not(.ms-button):hover,
+.ms-finding-row a:not(.ms-btn):not(.ms-button):hover {
+    text-decoration: underline;
+}
+
+/* One look for a fold on one page: the Projections thresholds panel (a Collapsible in its wrapper) is a hairline like the daemon's fold
+   (.ms-daemon-folded), and its title keeps the text colour and size of a title, not the wrapper's secondary small type. */
+.ms-projection-thresholds > details {
+    border: 0;
+    border-top: 1px solid var(--ms-color-border);
+    border-radius: 0;
+    background-color: transparent;
+}
+
+.ms-projection-thresholds > details > summary {
+    padding-inline: 0;
+}
+
+.ms-projection-thresholds > details > div {
+    padding-inline: 0;
+    border-top: 0;
+}
+
+.ms-projection-thresholds .ms-collapsible-title {
+    color: var(--ms-color-text);
+    font-size: var(--ms-font-size-base);
 }
