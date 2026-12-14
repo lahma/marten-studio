@@ -29,12 +29,13 @@ public partial class StylesheetTests
                 ("--ms-row-height", "28px"),
                 ("--ms-row-pad", "2px"),
                 ("--ms-control-height", "28px"),
+                ("--ms-header-height", "48px"),
             ],
-            "compact moves the spacing steps above the smallest, the row and the control, and nothing else");
+            "compact moves the spacing steps above the smallest, the row, the control and the header, and nothing else");
 
         declared.Should().NotContain(static x => x.Name.Contains("color", StringComparison.Ordinal) || x.Name.Contains("shadow", StringComparison.Ordinal) || x.Name.Contains("font", StringComparison.Ordinal),
             "a colour, a shadow and a font size are the themes' and the type scale's");
-        block.Should().NotContain("--ms-space-xs").And.NotContain("--ms-sidebar").And.NotContain("--ms-header-height");
+        block.Should().NotContain("--ms-space-xs").And.NotContain("--ms-sidebar");
         Regex.Matches(block, @"^\s*(?!--)[a-z-]+\s*:", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Should().BeEmpty("it is token-only: no property of its own");
     }
 
@@ -61,6 +62,8 @@ public partial class StylesheetTests
         Regex.IsMatch(root, @"--ms-control-height:\s*32px;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue("comfortable is the 32 px of today");
         Regex.Matches(Css.Value, @"--ms-control-height:\s*32px;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(1);
 
+        Matches(".ms-header")[0].Should().Contain("min-height: var(--ms-header-height);", "the header bar takes its height from the token the compact block moves");
+        Regex.Matches(Css.Value, @"--ms-header-height:\s*56px;", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(1, "comfortable is the 56 px of today");
         Declaration(".ms-btn", "min-height").Should().Be("var(--ms-control-height)");
         Declaration(".ms-btn-icon", "width").Should().Be("var(--ms-control-height)");
         Declaration(".ms-btn-icon", "height").Should().Be("var(--ms-control-height)");
