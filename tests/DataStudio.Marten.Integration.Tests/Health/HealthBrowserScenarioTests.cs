@@ -222,7 +222,8 @@ public class HealthBrowserScenarioTests(BrowserSuiteFixture fixture)
 
             LocatorBoundingBoxResult? box = await card.BoundingBoxAsync();
             box.Should().NotBeNull();
-            box!.Y.Should().BeInRange(0, 240 - 1, "the card's top edge is in the window: the page scrolled to it");
+            // Scrolled to, the card's top is 0 give or take a fraction of a pixel (a CI run on Linux put it at -0.1875), so under a pixel is allowed.
+            box!.Y.Should().BeInRange(-1, 240 - 1, "the card's top edge is in the window: the page scrolled to it");
 
             // D55: the row the address names arrives opened, and its summary has focus, so a keyboard visitor starts where the link said.
             (await card.GetAttributeAsync("open")).Should().NotBeNull("an address that names a finding opens its row");

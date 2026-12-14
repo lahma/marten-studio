@@ -2376,8 +2376,9 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection#" + id));
             try
             {
+                // Scrolled to, a card's top is 0 give or take a fraction of a pixel (CI's Linux layout put it at -0.19), so the window test allows under a pixel.
                 await page.WaitForFunctionAsync(
-                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && (!f || f.open) && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
+                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && (!f || f.open) && c.getBoundingClientRect().top > -1 && c.getBoundingClientRect().top < window.innerHeight; }",
                     id,
                     Wait);
             }
@@ -2385,7 +2386,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             {
                 // What the page held when the wait ran out, so a failure on a slower machine says which part of the condition did not hold.
                 string held = await page.EvaluateAsync<string>(
-                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return 'url ' + location.href + '; card ' + (c ? 'open=' + c.open + ' top=' + Math.round(c.getBoundingClientRect().top) : 'absent') + '; fold ' + (f ? f.open : 'none') + '; rows ' + [...document.querySelectorAll('#conn-worth details.ms-finding-row')].map(d => d.id).join(','); }",
+                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return 'url ' + location.href + '; card ' + (c ? 'open=' + c.open + ' top=' + c.getBoundingClientRect().top : 'absent') + '; fold ' + (f ? f.open : 'none') + '; rows ' + [...document.querySelectorAll('#conn-worth details.ms-finding-row')].map(d => d.id).join(','); }",
                     id);
                 throw new InvalidOperationException("The card the address names was not revealed: " + held);
             }
