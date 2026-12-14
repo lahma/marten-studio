@@ -11,10 +11,9 @@ Software Foundation.
 
 ## Registration
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka --prerelease
-dotnet add package DataStudio.Kafka.Confluent --prerelease
+dotnet add package DataStudio.Kafka
+dotnet add package DataStudio.Kafka.Confluent
 ```
 
 ```csharp
@@ -47,7 +46,7 @@ module, no diagnostics engine and no Npgsql, and its output folder holds none of
 Search, a record, Related records, the Live tail and Settings.
 
 The Kafka module reads Kafka through a driver package, and 3.0 has two: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka, and **`DataStudio.Kafka.Dekaf`**, over Dekaf (below). A host chooses **one driver per application**, with `UseConfluent()` or `UseDekaf()`, and a second, different one is refused. Add the Confluent driver beside `DataStudio.Kafka` (`dotnet add package
-DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`). A host that reads its
+DataStudio.Kafka.Confluent`); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`). A host that reads its
 clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` or `kafka.UseDekaf()` once (a Wolverine 7 host can take either: the Dekaf driver reads with the client Wolverine 7 already runs); `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
 no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf)."
 
@@ -322,7 +321,7 @@ The cluster selector and the Settings page show each cluster's profile and the l
 
 ## The Dekaf driver
 
-**`DataStudio.Kafka.Dekaf`** is a second driver, over [Dekaf](https://github.com/thomhurst/Dekaf), the client Wolverine 7 itself uses. Add it beside `DataStudio.Kafka` instead of the Confluent driver (`dotnet add package DataStudio.Kafka.Dekaf --prerelease` <!-- preview: remove at 3.0.0 -->); `UseDekaf()` is its call, an extension method in namespace `DataStudio.Kafka`, and a host chooses one driver.
+**`DataStudio.Kafka.Dekaf`** is a second driver, over [Dekaf](https://github.com/thomhurst/Dekaf), the client Wolverine 7 itself uses. Add it beside `DataStudio.Kafka` instead of the Confluent driver (`dotnet add package DataStudio.Kafka.Dekaf`); `UseDekaf()` is its call, an extension method in namespace `DataStudio.Kafka`, and a host chooses one driver.
 
 **Which driver.** Choose Dekaf for a Wolverine 7 host (its own client is Dekaf, so the studio reads with the code and the Dekaf version the application already runs), for a managed image or container where native code is a cost (Dekaf is managed code, with no `librdkafka`), or when you want the studio's reads to never be able to take the process down with a native fault. Choose Confluent when you need what only it reads: the host's own `ClientConfig` (the Dekaf driver reads the neutral connection below, with authentication settings of its own for certificates, OAuth, MSK IAM and GSSAPI), or a broker older than Kafka 3.8. The Kafka module's own rules (a read never writes, no topic created, no offset committed, no group joined, no metrics pushed) hold on both.
 
@@ -379,9 +378,8 @@ from a client. The Dekaf clients your own Wolverine application runs are yours, 
 
 `DataStudio.Kafka.Wolverine` lists the Kafka clusters and topics of the application's Wolverine configuration:
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka.Wolverine --prerelease
+dotnet add package DataStudio.Kafka.Wolverine
 ```
 
 ```csharp

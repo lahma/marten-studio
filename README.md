@@ -1,11 +1,5 @@
 # Data Studio
 
-<!-- preview: remove at 3.0.0 -->
-> **Data Studio 3.0 is in preview** (`3.0.0-preview.9`) and targets Marten 10 and Wolverine 7.
-> Install every package with `--prerelease`, and expect names and options to change before 3.0.0. For Marten 9 and
-> Wolverine 6, stay on 2.0.x. [docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)
-> says what is promised in the meantime.
-
 Data Studio is an admin UI for Marten, PostgreSQL, SQLite, Fisher and Kafka that runs inside your own ASP.NET Core application. It uses
 the document store, data sources and Kafka clusters your app already has, so there is no connection string to hand out
 and no second app to deploy. MIT-licensed, Blazor Server, `net10.0`.
@@ -82,9 +76,8 @@ There are more screenshots in [docs/screenshots.md](https://github.com/lahma/mar
 
 A host runs one database module (Marten, Postgres, SQLite or Fisher), and Kafka beside it: a Marten app with Kafka takes `DataStudio.Marten` and the Kafka packages.
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Marten --prerelease
+dotnet add package DataStudio.Marten
 ```
 
 The fourteen packages are released together at one version and pin each other exactly, so upgrade them together. Any release

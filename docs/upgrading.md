@@ -1,20 +1,15 @@
 # Upgrading to 3.0
 
-<!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.9`), on Marten 10 and Wolverine 7: names and options may still move
-before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
-version exactly.
-
 ## New in `3.0.0-preview.6`: the SQLite module
 
-`DataStudio.Sqlite` is a new package (`dotnet add package DataStudio.Sqlite --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddSqlite()` to the builder `AddDataStudio()`
+`DataStudio.Sqlite` is a new package (`dotnet add package DataStudio.Sqlite`): add `.AddSqlite()` to the builder `AddDataStudio()`
 returned, and nothing else about an existing host changes. A host adds one database module, so `.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused. It brings no native
 SQLite: the library your application already runs is the one that reads, and its SQL console is refused on a SQLite older than 3.50.2 (CVE-2025-6965), with no override
 ([sqlite.md](sqlite.md#the-version-refusal)). In every database module, a foreign-key cell whose composite key has a part the server cut no longer links to "Show the rows".
 
 ## New in `3.0.0-preview.6`: the Fisher module
 
-`DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddFisher()` to the builder `AddDataStudio()`
+`DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher`): add `.AddFisher()` to the builder `AddDataStudio()`
 returned, beside the application's own Fisher registration, and nothing else about an existing host changes. A host adds one database module, so `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()`
 or `.AddMarten()` is refused. It takes Fisher at `[2.0.0, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
 show a page ([fisher.md](fisher.md#a-read-never-provisions)).
@@ -59,7 +54,7 @@ empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` 
 setting named. In 3.0 the Kafka module reads Kafka through a driver package: `DataStudio.Kafka.Confluent` (Confluent.Kafka, librdkafka)
 or, from `3.0.0-preview.2`, `DataStudio.Kafka.Dekaf` (Dekaf, the managed client a Wolverine 7 host already runs).
 
-The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->) beside
+The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent`) beside
 `DataStudio.Kafka`. `AddCluster`, `OAuthBearerTokenRefresh` and the new `UseConfluent()` are extension methods in namespace
 `DataStudio.Kafka`: add `using DataStudio.Kafka;` to a file that calls them. `KafkaEngineOptions.GroupIdPrefix` is now
 `KafkaConfluentOptions.GroupIdPrefix`: `kafka.UseConfluent(o => o.GroupIdPrefix = "…")`. A Wolverine application calls
@@ -68,7 +63,7 @@ cluster source fails to start and says so. Confluent.Kafka 3 and later are refus
 refused them in 2.0.2. A cluster can also be declared without naming a client, with `kafka.AddCluster(key, new KafkaConnection { … })`
 (from `3.0.0-preview.2`): the driver the host chose reads it.
 
-**Choosing the Dekaf driver** (from `3.0.0-preview.2`). Add `DataStudio.Kafka.Dekaf` (`dotnet add package DataStudio.Kafka.Dekaf --prerelease` <!-- preview: remove at 3.0.0 -->)
+**Choosing the Dekaf driver** (from `3.0.0-preview.2`). Add `DataStudio.Kafka.Dekaf` (`dotnet add package DataStudio.Kafka.Dekaf`)
 instead of the Confluent package, and call `kafka.UseDekaf()` where you would call `kafka.UseConfluent()`: a host chooses one driver. It
 reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRAM), so a cluster declared with a `ClientConfig`, a
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver, unless it is a Wolverine 7 host's and its builder callbacks carry them (below). Choose it for a Wolverine 7 host or an image where native code is a

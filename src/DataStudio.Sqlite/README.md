@@ -1,8 +1,7 @@
 # DataStudio.Sqlite
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Sqlite --prerelease
+dotnet add package DataStudio.Sqlite
 ```
 
 The SQLite module of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI for the

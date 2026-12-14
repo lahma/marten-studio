@@ -3,11 +3,10 @@
 The second line is the Confluent.Kafka driver the module reads with, or `DataStudio.Kafka.Dekaf` (a managed-code client, the one Wolverine 7 uses) in its place: one driver to an application. For a Wolverine
 application's clusters and topics, run the last line as well.
 
-<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka --prerelease
-dotnet add package DataStudio.Kafka.Confluent --prerelease
-dotnet add package DataStudio.Kafka.Wolverine --prerelease
+dotnet add package DataStudio.Kafka
+dotnet add package DataStudio.Kafka.Confluent
+dotnet add package DataStudio.Kafka.Wolverine
 ```
 
 The Kafka module of [Data Studio](https://github.com/lahma/marten-studio#readme): a Kafka section inside your own ASP.NET
