@@ -153,6 +153,10 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
     /// <summary>The position, among the grid's rows, of the element that has the focus, or -1.</summary>
     private const string FocusedRowIndex = "() => [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].indexOf(document.activeElement)";
 
+    /// <summary>Whether the grid's last row lies wholly inside the window.</summary>
+    private const string LastRowInView =
+        "() => { const r = [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].at(-1).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }";
+
     [BrowserFact]
     public async Task The_arrow_keys_Home_and_End_move_the_focus_between_rows_and_never_scroll_the_page_or_leave_a_controls_own_keys()
     {
@@ -180,14 +184,23 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "there is no wrap");
             (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
 
+            // The page is taller than the window: the last row is below the fold until End brings it in, by the least that shows it.
+            (await page.EvaluateAsync<bool>(LastRowInView)).Should().BeFalse("the 50 rows are taller than the window, so the last one starts out of view");
             await page.Keyboard.PressAsync("End");
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "End goes to the last row of the page");
+            (await page.EvaluateAsync<bool>(LastRowInView)).Should().BeTrue("the focused row is scrolled into view");
 
             await page.Keyboard.PressAsync("ArrowDown");
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "there is no wrap at the end either");
 
             await page.Keyboard.PressAsync("Home");
             (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "Home goes to the first row");
+
+            // With a modifier down the key is the browser's own: the focused row does not change.
+            await page.Keyboard.PressAsync("Shift+ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "Shift+ArrowDown is not a row move");
+            await page.Keyboard.PressAsync("Control+ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "Ctrl+ArrowDown is not a row move");
 
             // A row opened in place: its preview is not a row, so ArrowDown steps over it.
             await page.Keyboard.PressAsync("Space");

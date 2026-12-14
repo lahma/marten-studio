@@ -161,6 +161,10 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
     /// <summary>The position, among the list's rows, of the element that has the focus, or -1.</summary>
     private const string FocusedDocumentRowIndex = "() => [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].indexOf(document.activeElement)";
 
+    /// <summary>Whether the list's last row lies wholly inside the window.</summary>
+    private const string LastDocumentRowInView =
+        "() => { const r = [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].at(-1).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }";
+
     /// <summary>
     /// #205: with a document row itself focused, the arrow keys, Home and End move between rows and the page does not scroll under them
     /// (nor under Space); a preview row is stepped over; a control inside a row keeps its own keys, Space on its expander opens the
@@ -196,14 +200,23 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "there is no wrap");
             (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
 
+            // The list is taller than the window: the last row is below the fold until End brings it in, by the least that shows it.
+            (await page.EvaluateAsync<bool>(LastDocumentRowInView)).Should().BeFalse("the list is taller than the window, so the last row starts out of view");
             await page.Keyboard.PressAsync("End");
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "End goes to the last row");
+            (await page.EvaluateAsync<bool>(LastDocumentRowInView)).Should().BeTrue("the focused row is scrolled into view");
 
             await page.Keyboard.PressAsync("ArrowDown");
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "there is no wrap at the end either");
 
             await page.Keyboard.PressAsync("Home");
             (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "Home goes to the first row");
+
+            // With a modifier down the key is the browser's own: the focused row does not change.
+            await page.Keyboard.PressAsync("Shift+ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "Shift+ArrowDown is not a row move");
+            await page.Keyboard.PressAsync("Control+ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "Ctrl+ArrowDown is not a row move");
 
             // Space on the row opens its preview and does not scroll the page.
             scrollY = await page.EvaluateAsync<double>("() => window.scrollY");

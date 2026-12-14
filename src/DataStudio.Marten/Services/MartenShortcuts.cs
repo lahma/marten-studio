@@ -4,22 +4,15 @@ namespace DataStudio.Marten.Services;
 
 /// <summary>
 /// The keyboard shortcuts only the Marten pages answer to, for the shortcut sheet (<c>?</c>, 1.2-A11Y). Written from the
-/// handlers: <c>DocumentTable.OnRowKeyAsync</c>, the JSON editor's chords in studio.js (<c>martenStudio.json.enhanceTextarea</c>) and the LINQ
-/// panel's (its predicate box is the SQL editor's <c>enhanceEditor</c>; its Order by box is <c>enhanceRunField</c>).
+/// handlers: the JSON editor's chords in studio.js (<c>martenStudio.json.enhanceTextarea</c>) and the LINQ
+/// panel's (its predicate box is the SQL editor's <c>enhanceEditor</c>; its Order by box is <c>enhanceRunField</c>). The documents list's own group is the store kit's
+/// (<c>DocumentListShortcuts</c>), which <see cref="MartenDescriptor" /> lists ahead of these.
 /// </summary>
 internal static class MartenShortcuts
 {
-    /// <summary>The groups, in the order the sheet lists them after the shared ones.</summary>
+    /// <summary>The groups, in the order the sheet lists them after the store kit's document list group.</summary>
     public static IReadOnlyList<StudioShortcutGroup> Groups { get; } =
     [
-        new(
-            "Document lists (a row has focus)",
-            [
-                new StudioShortcut("Space", "Open or close the row's preview"),
-                new StudioShortcut("x", "Select the row, where the list can select (for a bulk delete)"),
-                new StudioShortcut(["↑", "↓"], "Previous or next row"),
-                new StudioShortcut(["Home", "End"], "First or last row"),
-            ]),
         new(
             "LINQ query (a box has focus)",
             [

@@ -1998,7 +1998,7 @@
     // The same listener moves between rows (issue #205): with a row itself focused and no modifier down, ArrowDown and
     // ArrowUp focus the next and the previous `tr[data-ms-row]` of the same <tbody>, Home and End the first and the last.
     // A row's expanded preview carries no data-ms-row, so it is skipped; there is no wrap, and at an end the key does
-    // nothing (the page still does not scroll). Both grids draw a whole page of rows, so the siblings are all there is.
+    // nothing (the page still does not scroll). With Ctrl, Alt, Meta or Shift down the key is the browser's own. Both grids draw a whole page of rows, so the siblings are all there is.
     window.martenStudio.rowKeys = window.martenStudio.rowKeys || (function () {
         const moves = ["ArrowDown", "ArrowUp", "Home", "End"];
 
@@ -2040,7 +2040,10 @@
                 : null;
 
             if (next && next !== target) {
-                next.focus();
+                // Focus without the browser's own scroll (which would centre a row that is off screen), then bring the row in by
+                // the least that shows it: nothing for a row already in view, one row's worth for the next one down.
+                next.focus({ preventScroll: true });
+                next.scrollIntoView({ block: "nearest", inline: "nearest" });
             }
         });
 
