@@ -221,12 +221,13 @@ public class MaintenancePageTests
         AngleSharp.Dom.IElement about = page.Find(".ms-about");
         about.HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
         about.TextContent.Should().Contain("What autovacuum makes of each table: its dead rows, inserts and changes against the triggers")
+            .And.Contain("Counters read just after a manual VACUUM can be inflated")
             .And.Contain("Each bar is a counter against twice its trigger")
             .And.Contain("PostgreSQL 19's own score");
         page.FindAll(".ms-maint-lead, .ms-maint-legend").Should().OnlyContain(static x => x.Closest(".ms-about") != null, "no standing paragraph holds them any more");
 
-        page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent).Should().Equal("tables judged", "behind", "due", "autovacuum off", "running now", "autovacuum workers busy");
-        page.FindAll(".ms-fact-line .ms-fact-value").Select(static x => x.TextContent).Should().Equal("2", "1", "0", "1", "1", "all");
+        page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent).Should().Equal("tables judged", "behind", "due", "with autovacuum off", "running now", "autovacuum workers busy");
+        page.FindAll(".ms-fact-line .ms-fact-value").Select(static x => x.TextContent).Should().Equal("2", "1", "0", "1", "3", "all"); // the one row listed and the two processes this role cannot see
 
         page.FindAll("[data-ms-main]").Should().ContainSingle("one main content in every state");
         page.Find("[data-ms-main] .ms-maint-table").Should().NotBeNull();
@@ -237,6 +238,54 @@ public class MaintenancePageTests
         page.FindAll("details.ms-collapsible").Should().OnlyContain(static x => !x.HasAttribute("open"), "closed until asked for");
         page.Find(".ms-maint-running").Closest("details").Should().BeNull();
         page.Find(".ms-maint-next").Closest("details").Should().BeNull();
+    }
+
+    /// <summary>
+    /// The status line counts what the page says it counts: every table judged (the listed ones and the "and N more"), and every maintenance process running (the rows, the
+    /// ones on tables the page does not name and the ones this role cannot see), and says autovacuum is off the way the page says it everywhere else.
+    /// </summary>
+    [Fact]
+    public async Task The_status_line_counts_the_tables_cut_and_the_processes_it_cannot_name()
+    {
+        MaintenanceView view = View();
+        view = view with
+        {
+            TablesCut = 150,
+            Workers = view.Workers! with { Autovacuum = false, Saturated = false },
+            Running = new MaintenanceRunningView(true, view.Running.Rows, 2, "Not checked.") { Unnamed = 3 },
+        };
+        (PostgresComponentContext context, FakeMaintenanceService _) = await ContextAsync(view);
+        await using PostgresComponentContext disposing = context;
+
+        var page = context.Render<Maintenance>();
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
+
+        string[] labels = [.. page.FindAll(".ms-fact-line .ms-fact-label").Select(static x => x.TextContent)];
+        string[] values = [.. page.FindAll(".ms-fact-line .ms-fact-value").Select(static x => x.TextContent)];
+        values[labels.ToList().IndexOf("tables judged")].Should().Be("152", "the two listed and the 150 more");
+        values[labels.ToList().IndexOf("running now")].Should().Be("6", "one row, three on tables the page does not name and two it cannot see");
+        labels.Should().Contain("with autovacuum off").And.Contain("autovacuum");
+        page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "autovacuum")
+            .TextContent.Trim().Should().Be("autovacuum off", "the word comes before its state, as everywhere else");
+        page.Find(".ms-maint-workers summary").TextContent.Should().Contain("autovacuum off");
+    }
+
+    /// <summary>The fold's summary says what matters: the counter nearer its forced freeze, and the horizon holder's severity.</summary>
+    [Fact]
+    public async Task The_fold_summaries_name_the_nearer_counter_and_the_severity()
+    {
+        MaintenanceView view = View();
+        MaintenanceForecast xids = view.Freeze!.TransactionIds;
+        MaintenanceForecast multixacts = view.Freeze.Multixacts with { Age = 390_000_000 };
+        (PostgresComponentContext context, FakeMaintenanceService _) = await ContextAsync(view with { Freeze = view.Freeze with { Multixacts = multixacts } });
+        await using PostgresComponentContext disposing = context;
+
+        var page = context.Render<Maintenance>();
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
+
+        xids.Age.Should().BeLessThan(xids.ForcedLine);
+        page.Find(".ms-maint-freeze summary").TextContent.Should().Contain("multixact ids at").And.NotContain("transaction ids at");
+        page.Find(".ms-maint-horizon summary").TextContent.Should().Contain("Nothing holds the vacuum horizon back.");
     }
 
     /// <summary>A notice is proved visible: it is there, and nothing closed, hidden or popped over holds it.</summary>
@@ -253,6 +302,7 @@ public class MaintenancePageTests
         page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(2));
 
         page.Find(selector).Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the " + selector + " notice is a visible line (D55)");
+        page.Find(".ms-maint-measured").TextContent.Should().NotContain("inflated", "the caveat about counters is the About's");
     }
 
     [Fact]

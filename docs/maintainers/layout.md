@@ -422,7 +422,7 @@ tests/DataStudio.Postgres.Integration.Tests/Maintenance/  Live Postgres on autov
 src/DataStudio.Postgres.Diagnostics/Services/Storage/  The Storage page's facts (sizes from relpages, growth over the statistics window, the largest
                                          tables) and the words for a growth not yet known (W5-CAP)
 src/DataStudio.Postgres/Services/Storage/      The Storage page's per-visitor view
-src/DataStudio.Postgres/Components/Pages/Storage/  The Storage page: the tiles and the largest tables
+src/DataStudio.Postgres/Components/Pages/Storage/  The Storage page: the sizes as a line of facts and the largest tables
 tests/DataStudio.Postgres.Tests/Storage/       The statistics window over hand-built histories, the growth arithmetic, the
                                          Storage builder's D27 fence - no database
 tests/DataStudio.Marten.Tests/Storage/         bUnit: the Storage page and its per-visitor view in the Marten module's words

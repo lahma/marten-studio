@@ -54,6 +54,12 @@
                 the table's own storage parameters over the server's settings - with what is running now, the freeze forecast and who
                 holds the vacuum horizon. It changes nothing; the one thing it runs on its own is a bloat measure, when you press it.
             </p>
+            @if (view?.MeasuredAt is not null)
+            {
+                <p class="ms-maint-legend">
+                    Counters read just after a manual VACUUM can be inflated: a backend's pending counts reach the statistics after the VACUUM reset them.
+                </p>
+            }
             @if (view is { TablesRead: true, Tables.Count: > 0 })
             {
                 <p class="ms-maint-legend">
@@ -121,20 +127,20 @@
         {
             @* The status line (D55): what autovacuum is doing, in numbers that link nowhere - the table they count is the page's main content, just below. *@
             <FactLine Label="Autovacuum at a glance">
-                <Fact Value="@SessionText.Number(view.Tables.Count)" Label="@(view.Tables.Count == 1 ? "table judged" : "tables judged")" />
+                <Fact Value="@SessionText.Number(view.Tables.Count + view.TablesCut)" Label="@(view.Tables.Count + view.TablesCut == 1 ? "table judged" : "tables judged")" />
                 <Fact Value="@SessionText.Number(view.Tables.Count(static x => x.Behind))" Label="behind" />
                 <Fact Value="@SessionText.Number(view.Tables.Count(static x => x is { Behind: false, Due: true }))" Label="due" />
                 @if (view.Tables.Count(static x => x.Off is not null) is > 0 and var off)
                 {
-                    <Fact Value="@SessionText.Number(off)" Label="autovacuum off" />
+                    <Fact Value="@SessionText.Number(off)" Label="with autovacuum off" />
                 }
                 @if (view.Running.Read)
                 {
-                    <Fact Value="@SessionText.Number(view.Running.Rows.Count)" Label="running now" />
+                    <Fact Value="@SessionText.Number(view.Running.Rows.Count + view.Running.Unnamed + view.Running.Unseen)" Label="running now" />
                 }
                 @if (view.Workers is { Autovacuum: false })
                 {
-                    <Fact Value="off" Label="autovacuum" />
+                    <Fact Value="off" Label="autovacuum" LabelFirst="true" />
                 }
                 @if (view.Workers is { Saturated: true })
                 {
@@ -145,9 +151,8 @@
 
         @if (view.MeasuredAt is { } measured)
         {
-            <p class="ms-maint-measured ms-pgmon-measured">
-                Read by the health sweep @Preferences.FormatInSelectedTimeZone(measured) (<TimeAgo Timestamp="measured" />). Counters read just
-                after a manual VACUUM can be inflated: a backend's pending counts reach the statistics after the VACUUM reset them.
+            <p class="ms-maint-measured">
+                Read by the health sweep @Preferences.FormatInSelectedTimeZone(measured) (<TimeAgo Timestamp="measured" />).
             </p>
         }
 
@@ -504,7 +509,7 @@
 
         <section class="ms-section ms-maint-freeze">
           <Collapsible Title="Freeze forecast" RememberKey="postgres/maintenance/freeze">
-            <Summary>@(view.Freeze is { } freezeSummary ? "transaction ids at " + Wraparound.Count(freezeSummary.TransactionIds.Age) + " of " + Wraparound.Count(freezeSummary.TransactionIds.ForcedLine) + " before a forced freeze" : "the wraparound read did not finish in this sweep")</Summary>
+            <Summary>@(view.Freeze is { } freezeSummary ? NearerLine(freezeSummary) : "the wraparound read did not finish in this sweep")</Summary>
             <ChildContent>
             @if (view.Freeze is { } freeze)
             {
@@ -560,7 +565,7 @@
 
         <section class="ms-section ms-maint-horizon">
           <Collapsible Title="Vacuum horizon" RememberKey="postgres/maintenance/horizon">
-            <Summary>@(view.Horizon.Finding is { } horizonSummary ? horizonSummary.Finding.Title : view.Horizon.Note ?? "Nothing holds the vacuum horizon back.")</Summary>
+            <Summary>@(view.Horizon.Finding is { } horizonSummary ? HealthPresentation.Label(horizonSummary.Severity) + ": " + horizonSummary.Finding.Title : view.Horizon.Note ?? "Nothing holds the vacuum horizon back.")</Summary>
             <ChildContent>
             @if (view.Horizon.Finding is { } holder)
             {
@@ -757,6 +762,15 @@
         }
 
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The counter nearer to its forced freeze, as a fold's summary: how far it has come, and which counter it is.</summary>
+    private static string NearerLine(MaintenanceFreezeView freeze)
+    {
+        MaintenanceForecast nearer = Fraction(freeze.Multixacts) > Fraction(freeze.TransactionIds) ? freeze.Multixacts : freeze.TransactionIds;
+        return nearer.Noun + " at " + Wraparound.Count(nearer.Age) + " of " + Wraparound.Count(nearer.ForcedLine) + " before a forced freeze";
+
+        static double Fraction(MaintenanceForecast forecast) => forecast.ForcedLine > 0 ? (double) forecast.Age / forecast.ForcedLine : 0;
     }
 
     private async Task MeasureAsync(MaintenanceTableView table)

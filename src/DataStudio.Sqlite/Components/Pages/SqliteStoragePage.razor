@@ -33,6 +33,20 @@
         <About>
             <p class="ms-storage-lead">@SqliteWords.StorageLead</p>
             <p class="ms-storage-estimates">@SqliteWords.FreePagesSentence</p>
+            @if (read is { Refusal: null } described)
+            {
+                @* What the facts of the line are, said once and asked for here (a fact's tooltip is out of reach of a keyboard and a touch screen). *@
+                <p class="ms-storage-estimates">
+                    @if (described.InMemory)
+                    {
+                        <span>@SqliteWords.MemoryHasNoFile</span>
+                    }
+                    else
+                    {
+                        <span>Write-ahead log: the -wal file beside the database. Shared memory: the -shm file beside the database.</span>
+                    }
+                </p>
+            }
         </About>
     </PageHeader>
 
@@ -73,13 +87,13 @@
             <FactLine Label="The files">
                 @if (read.InMemory)
                 {
-                    <Fact Value="@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))" Label="database" Title="@SqliteWords.MemoryHasNoFile" />
+                    <Fact Value="@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))" Label="database" />
                 }
                 else
                 {
                     <Fact Value="@(read.FileBytes is { } file ? SqlCellFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")" Label="database file" />
-                    <Fact Value="@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")" Label="write-ahead log" Title="the -wal file beside the database" />
-                    <Fact Value="@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")" Label="shared memory" Title="the -shm file beside the database" />
+                    <Fact Value="@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")" Label="write-ahead log" />
+                    <Fact Value="@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")" Label="shared memory" />
                 }
             </FactLine>
         </div>
@@ -91,12 +105,12 @@
         else if (facts is not null)
         {
             <FactLine Label="The pages">
-                <Fact Value="@SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes)" Label="in use"
-                      Title="@(Percent(1 - FreeShare(facts)) + " of the pages (" + Number(facts.PageCount - facts.FreelistCount) + " of " + Number(facts.PageCount) + ")")" />
-                <Fact Value="@SqlCellFormat.Bytes(facts.FreeBytes)" Label="free"
-                      Title="@(Percent(FreeShare(facts)) + " of the pages (" + Number(facts.FreelistCount) + " on the freelist)")" />
-                <Fact Value="@(Number(facts.PageSize) + " bytes")" Label="page size" Title="@(Number(facts.PageCount) + " pages")" />
-                <Fact Value="@facts.AutoVacuum" Label="auto_vacuum" LabelFirst="true" Title="@("SQLite " + facts.SqliteVersion)" />
+                <Fact Value="@(SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes) + " (" + Percent(1 - FreeShare(facts)) + ")")" Label="in use" />
+                <Fact Value="@(SqlCellFormat.Bytes(facts.FreeBytes) + " (" + Percent(FreeShare(facts)) + ")")" Label="free" />
+                <Fact Value="@Number(facts.PageCount)" Label="pages" />
+                <Fact Value="@Number(facts.FreelistCount)" Label="on the freelist" />
+                <Fact Value="@(Number(facts.PageSize) + " bytes")" Label="page size" />
+                <Fact Value="@facts.AutoVacuum" Label="auto_vacuum" LabelFirst="true" />
             </FactLine>
 
             <section class="ms-storage-section" aria-labelledby="ms-sqlite-tables">
@@ -122,7 +136,7 @@
 
                         @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
                         {
-                            <p class="ms-storage-withheld" role="note">@sizesRefusal</p>
+                            <p class="ms-storage-withheld" role="note" data-note="sizes-refused">@sizesRefusal</p>
                         }
                         else if (sizes?.Failure is { Length: > 0 } sizesFailure)
                         {

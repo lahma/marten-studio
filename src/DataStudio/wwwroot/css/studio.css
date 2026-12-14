@@ -19419,11 +19419,6 @@ dialog.ms-modal::backdrop {
     padding-bottom: var(--ms-space-xs);
 }
 
-/* The freshness line of the sweep takes the width of the page, so at a desktop width it is one line and not two (72rem cut it). */
-.ms-pgmon-measured {
-    max-width: none;
-}
-
 /* The Measure button and the hint about it stand side by side on the table's own bar. */
 .ms-pgmon-bar {
     display: flex;

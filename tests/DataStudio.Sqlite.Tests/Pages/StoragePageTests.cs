@@ -52,7 +52,12 @@ public class StoragePageTests
         page.Find(".ms-page-identity [data-note='source']").TextContent.Should().Be(path, "the file's path is the page's second line");
         Value(page, "write-ahead log").Should().NotBe("none");
         Value(page, "shared memory").Should().NotBe("none");
-        Fact(page, "free").GetAttribute("title").Should().Contain("0.0%").And.Contain("0 on the freelist");
+        Value(page, "free").Should().Contain("(0.0%)");
+        Value(page, "on the freelist").Should().Be("0");
+        Value(page, "pages").Should().NotBeNullOrEmpty();
+        page.Find(".ms-fact-line[aria-label='The pages']").TextContent.Should().NotContain("SQLite", "the version is the Overview's and the Connection page's");
+        page.FindAll(".ms-fact[title]").Should().BeEmpty("no value or explanation lives only in a tooltip: a fact cannot be focused");
+        page.Find(".ms-about").TextContent.Should().Contain("the -wal file beside the database").And.Contain("the -shm file beside the database");
         Value(page, "page size").Should().EndWith("bytes");
         Value(page, "auto_vacuum").Should().Be("none");
         page.Find(".ms-about .ms-storage-estimates").TextContent.Should().Contain("VACUUM").And.Contain("incremental_vacuum");
@@ -71,6 +76,7 @@ public class StoragePageTests
         page.WaitForElement("[data-note='no-dbstat']", Wait);
 
         page.Find("[data-note='no-dbstat']").TextContent.Should().Be(SqliteWords.NoDbstat).And.Contain("SQLITE_ENABLE_DBSTAT_VTAB");
+        page.Find("[data-note='no-dbstat']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the line is visible");
         page.FindAll("[data-action='measure']").Should().BeEmpty();
         reader.Measurements.Should().Be(0);
     }
@@ -163,6 +169,23 @@ public class StoragePageTests
         page.WaitForElement("[data-note='measurement-failed']", Wait);
 
         page.Find("[data-note='measurement-failed']").TextContent.Should().Be("The measurement stopped after the time allowed (30 s). A larger SqliteOptions.QueryTimeout lets it run longer.");
+        page.Find("[data-note='measurement-failed']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the line is visible");
+        page.FindAll(".ms-storage-table").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_measurement_the_policy_refused_says_so_in_a_visible_line()
+    {
+        SqliteTableSizesRead refused = new(SqliteWords.MeasureNotAuthorized, null, null, DateTimeOffset.UnixEpoch);
+        (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(new FakeStorageReader(PageFacts.StorageRead(), refused));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement("[data-action='measure']", Wait);
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        page.WaitForElement("[data-note='sizes-refused']", Wait);
+
+        page.Find("[data-note='sizes-refused']").TextContent.Should().Be(SqliteWords.MeasureNotAuthorized);
+        page.Find("[data-note='sizes-refused']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the line is visible");
         page.FindAll(".ms-storage-table").Should().BeEmpty();
     }
 
@@ -175,7 +198,8 @@ public class StoragePageTests
 
         page.WaitForAssertion(() => Fact(page, "database"), Wait);
 
-        Fact(page, "database").GetAttribute("title").Should().Contain("no file");
+        page.Find(".ms-about").TextContent.Should().Contain(SqliteWords.MemoryHasNoFile).And.NotContain("-wal file");
+        page.FindAll(".ms-fact[title]").Should().BeEmpty();
         Value(page, "database").Should().Contain("40");
         page.FindAll(".ms-fact").Select(static x => x.QuerySelector(".ms-fact-label")!.TextContent).Should().NotContain(["write-ahead log", "shared memory"]);
     }

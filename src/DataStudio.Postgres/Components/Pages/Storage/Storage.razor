@@ -57,6 +57,26 @@
                 How big this database is, how fast it grows and which tables hold the space - read from the catalog's own estimates,
                 which lock nothing, when this page opens and once per <code>HealthInterval</code> while it stays open.
             </p>
+            @if (view is { Refusal: DatabaseRefusal.None } read)
+            {
+                @* What the numbers of the line are made of: none of it is a notice, so it is asked for here and not drawn beside them. *@
+                bool sizeNote = read.DatabaseBytes is not null && read.DatabaseBytesNotRead is not { Length: > 0 };
+                bool growthNote = read.GrowthPending is not { Length: > 0 };
+
+                @if (sizeNote || growthNote)
+                {
+                    <p class="ms-storage-estimates">
+                        @if (sizeNote)
+                        {
+                            <span>Database size: @("~" + SchemaFormat.Bytes(read.EstimatedDatabaseBytes) + " by the catalog's page counts").</span>
+                        }
+                        @if (growthNote)
+                        {
+                            <span>Growth a day: @("estimated from the rows inserted and deleted since " + Since(read.Window)). Growth a month: @("at the current daily rate, thirty days of it").</span>
+                        }
+                    </p>
+                }
+            }
             <p class="ms-storage-estimates">
                 Sizes are the catalog's page counts, as of each table's last <code>VACUUM</code> or <code>ANALYZE</code>, so they lag
                 the files - TOAST most of all. The exact size of one table is on its page in the database browser, which measures it
@@ -120,16 +140,13 @@
 
         @* The tiles are one line of facts (D55): their notes that explain a number are its tooltip, and the notes that change how to read it are the line under. *@
         <FactLine Label="This database's storage">
-            <Fact Value="@(view.DatabaseBytes is { } bytes ? SchemaFormat.Bytes(bytes) : "not measured")" Label="database size"
-                  Title="@(view.DatabaseBytesNotRead is { Length: > 0 } ? null : "~" + SchemaFormat.Bytes(view.EstimatedDatabaseBytes) + " by the catalog's page counts")" />
+            <Fact Value="@(view.DatabaseBytes is { } bytes ? SchemaFormat.Bytes(bytes) : "not measured")" Label="database size" />
             @if (since is { Ended: null, DatabaseChange: { } change } && mark is { } markedNow)
             {
                 <Fact Value="@change" Label="@("since " + SinceMarkTime.When(Preferences, markedNow.At))" />
             }
-            <Fact Value="@Growth(view.GrowthBytesPerDay)" Label="growth a day" LabelFirst="true"
-                  Title="@(view.GrowthPending ?? "estimated from the rows inserted and deleted since " + Since(view.Window))" />
-            <Fact Value="@Growth(view.GrowthBytesPerMonth)" Label="growth a month" LabelFirst="true"
-                  Title="@(view.GrowthPending ?? "at the current daily rate, thirty days of it")" />
+            <Fact Value="@Growth(view.GrowthBytesPerDay)" Label="growth a day" LabelFirst="true" />
+            <Fact Value="@Growth(view.GrowthBytesPerMonth)" Label="growth a month" LabelFirst="true" />
             <Fact Value="@Since(view.Window)" Label="statistics since" LabelFirst="true" />
             <Fact Value="@SessionText.Number(view.TableCount)" Label="@(view.TableCount == 1 ? "table" : "tables")" />
         </FactLine>
@@ -152,7 +169,10 @@
             {
                 <span class="ms-pgmon-notice" data-notice="window">@("Not available: " + windowNotRead + ".")</span>
             }
-            <span class="ms-pgmon-notice" data-notice="coverage">@Coverage(view)</span>
+            @if (Coverage(view) is { } coverage)
+            {
+                <span class="ms-pgmon-notice" data-notice="coverage">@coverage</span>
+            }
         </p>
 
         <section class="ms-storage-section" aria-labelledby="ms-storage-largest">
@@ -434,9 +454,12 @@
 
     private string Since(StatisticsWindow? window) => window is null ? "–" : Preferences.FormatInSelectedTimeZone(window.Since, "yyyy-MM-dd HH:mm");
 
-    private static string Coverage(StorageView view) => view.Coverage is { Length: > 0 } coverage
+    /// <summary>What was judged, or <see langword="null" /> when the empty main content already says why no table is listed (it is said once).</summary>
+    private static string? Coverage(StorageView view) => view.Coverage is { Length: > 0 } coverage
         ? "Judged: " + coverage + "."
-        : view.TablesNotRead ?? "Every table of the schemas the studio judges, the largest " + StorageFacts.LargestCount.ToString(CultureInfo.InvariantCulture) + " below.";
+        : view.Tables.Count == 0 && view.TablesNotRead is { Length: > 0 }
+            ? null
+            : view.TablesNotRead ?? "Every table of the schemas the studio judges, the largest " + StorageFacts.LargestCount.ToString(CultureInfo.InvariantCulture) + " below.";
 
     /// <summary>Whose design the table is (issue #8 G1), as the API names it: the application's, a library's, or another's.</summary>
     private static string Owner(StorageTableView row) => row.Ownership switch
