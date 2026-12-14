@@ -79,7 +79,7 @@
     {
         <div class="ms-event-filter">
             <span class="ms-event-filter-label">Tenant</span>
-            <span class="ms-mono">@(string.IsNullOrEmpty(TenantId) ? "all tenants" : TenantId)</span>
+            <span class="@(string.IsNullOrEmpty(TenantId) ? null : "ms-mono")">@(string.IsNullOrEmpty(TenantId) ? "all tenants" : TenantId)</span>
         </div>
     }
 

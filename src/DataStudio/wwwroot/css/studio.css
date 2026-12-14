@@ -622,8 +622,6 @@ body {
     font-size: var(--ms-font-size-sm);
     font-weight: var(--ms-font-weight-semibold);
     color: var(--ms-color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     padding-bottom: var(--ms-space-sm);
     border-bottom: 1px solid var(--ms-color-border);
 }
@@ -659,94 +657,6 @@ body {
     margin: 0;
     flex: 1 1 auto;
     min-width: 0;
-}
-
-/* ==========================================================================
-   7. STAT CARDS
-   ========================================================================== */
-
-.ms-stat-card {
-    --ms-stat-accent: var(--ms-color-info);
-    --ms-stat-accent-bg: var(--ms-color-info-bg);
-    background-color: var(--ms-color-surface);
-    border: 1px solid var(--ms-color-border);
-    border-top: 3px solid var(--ms-stat-accent);
-    border-radius: var(--ms-radius-lg);
-    padding: var(--ms-space-md);
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-sm);
-    box-shadow: var(--ms-shadow-sm);
-    transition: box-shadow var(--ms-transition-fast), transform var(--ms-transition-fast);
-}
-
-.ms-stat-card:hover {
-    box-shadow: var(--ms-shadow-md);
-    transform: translateY(-1px);
-}
-
-.ms-stat-card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-sm);
-}
-
-.ms-stat-card-title {
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-text-secondary);
-    font-weight: var(--ms-font-weight-medium);
-}
-
-.ms-stat-card-value {
-    font-size: var(--ms-font-size-2xl);
-    font-weight: var(--ms-font-weight-bold);
-    font-family: var(--ms-font-mono);
-    color: var(--ms-color-text);
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-}
-
-.ms-stat-card-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--ms-radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: var(--ms-font-size-lg);
-    background-color: var(--ms-stat-accent-bg);
-    color: var(--ms-stat-accent);
-}
-
-/* A stat card that is also a link to the page it summarises: the anchor carries no styling of its
-   own, so the card inside it looks the same as one that is not a link. */
-.ms-stat-card-link {
-    display: block;
-    text-decoration: none;
-    color: inherit;
-}
-
-.ms-stat-card-info {
-    --ms-stat-accent: var(--ms-color-info);
-    --ms-stat-accent-bg: var(--ms-color-info-bg);
-}
-
-.ms-stat-card-success {
-    --ms-stat-accent: var(--ms-color-success);
-    --ms-stat-accent-bg: var(--ms-color-success-bg);
-}
-
-.ms-stat-card-warning {
-    --ms-stat-accent: var(--ms-color-warning);
-    --ms-stat-accent-bg: var(--ms-color-warning-bg);
-}
-
-.ms-stat-card-error,
-.ms-stat-card-danger {
-    --ms-stat-accent: var(--ms-color-danger);
-    --ms-stat-accent-bg: var(--ms-color-danger-bg);
 }
 
 /* ==========================================================================
@@ -1298,16 +1208,6 @@ body {
    14. SEARCH / FILTER INPUT
    ========================================================================== */
 
-.ms-search {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.ms-search .ms-input {
-    padding-left: var(--ms-space-xl);
-}
-
 .ms-input.ms-search-filter {
     width: min(100%, 360px);
     min-height: 36px;
@@ -1589,42 +1489,6 @@ body {
 .ms-select:focus {
     border-color: var(--ms-color-primary);
     box-shadow: 0 0 0 3px var(--ms-color-primary-light);
-}
-
-.ms-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-lg);
-    background-color: var(--ms-color-surface);
-    overflow: hidden;
-}
-
-.ms-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-sm);
-    padding: var(--ms-space-sm) var(--ms-space-md);
-    border-bottom: 1px solid var(--ms-color-border);
-}
-
-.ms-list li:last-child {
-    border-bottom: none;
-}
-
-.ms-list li:hover {
-    background-color: var(--ms-color-surface-hover);
-}
-
-.ms-list a {
-    color: var(--ms-color-primary);
-    text-decoration: none;
-}
-
-.ms-list a:hover {
-    text-decoration: underline;
 }
 
 /* ==========================================================================
@@ -9201,13 +9065,6 @@ a.ms-row-ref-key:hover {
     color: var(--ms-color-text-secondary);
 }
 
-.ms-health-summary {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ms-space-xs);
-    margin-bottom: var(--ms-space-md);
-}
-
 .ms-health-summary-line {
     margin: 0;
     font-size: var(--ms-font-size-sm);
@@ -12461,11 +12318,6 @@ a.ms-schema-health-mark:focus-visible {
     width: 100%;
 }
 
-.ms-plan-paste-actions {
-    display: flex;
-    gap: var(--ms-space-sm);
-}
-
 .ms-plan-result {
     display: flex;
     flex-direction: column;
@@ -13910,8 +13762,6 @@ a.ms-schema-health-mark:focus-visible {
 .ms-conn-compare-summary .ms-section-title {
     font-size: var(--ms-font-size-sm);
     color: var(--ms-color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .ms-conn-compare-verdict {
@@ -18878,8 +18728,6 @@ dialog.ms-modal::backdrop {
     font-size: var(--ms-font-size-sm);
     font-weight: var(--ms-font-weight-semibold);
     color: var(--ms-color-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 /* What a store was configured with, and how it connects, are their own pages: one line of links. */
@@ -19330,17 +19178,21 @@ dialog.ms-modal::backdrop {
 /*
    This section changes no token's value, adds no component and declares no class of its own: it restyles
    classes the sheet already declares, on purpose, by source order (D26), so that what the page packets
-   built reads as one thing. Eight items of the plan's "The look, last", in this order:
+   built reads as one thing. Items 1 to 6 of the plan's "The look, last" are here, in this order (item 7, the sweep
+   for dead rules, is deletions in place; item 8, the warning colour, is a token value and the brand section's):
 
    1. One level of box. A table is bordered; the section or card that holds it is not.
-   2. A left stripe in a colour only for severity: a finding, a tile that needs attention, a notice.
-   3. Uppercase only for table headers (and the section heading house style, `.ms-section > h2`).
+   2. A left stripe in a colour only for severity: a finding, a tile that needs attention, a notice. (Not
+      decoration. Three kinds of stripe stay by design and are not in this section: a focus or selection mark, a
+      colour code a legend explains (diff rows, plan heat, graph rows), and a thin guide line.)
+   3. Uppercase only for column headers.
    4. The code font only for identifiers, code and the numbers in tables; status words and labels take the UI font.
    5. A table row is 32 px (it was 42).
-   6. A link in a list or a table underlines on hover. (`ms-button` is the alias of `ms-btn` in the buttons'
+   6. A link in a table or a list underlines on hover. (`ms-button` is the alias of `ms-btn` in the buttons'
       own section, where both were already listed.)
 */
 
+/* The row's height and padding are two layout lengths of this section, written with a fallback where they are used. */
 .ms-studio {
     --ms-row-height: 32px;
     --ms-row-pad: 3px;
@@ -19400,8 +19252,24 @@ dialog.ms-modal::backdrop {
 }
 
 .ms-search-strip.ms-verdict-green,
-.ms-s2-chip-usable,
+.ms-s2-chip-usable {
+    border-left-width: 1px;
+    border-left-color: var(--ms-color-border);
+}
+
+/* The compare's kind column keeps its 3 px so its cells line up; only the colour goes. */
 .ms-snapshot-compare-kind-better {
+    border-left-color: var(--ms-color-border);
+}
+
+/* A note is a tinted box; an info or a success toast is a notice that is not asking for anything. */
+.ms-row-note {
+    border-left: 0;
+}
+
+.ms-toast-info,
+.ms-toast-success {
+    border-left-width: 1px;
     border-left-color: var(--ms-color-border);
 }
 
@@ -19447,6 +19315,7 @@ dialog.ms-modal::backdrop {
 
 .ms-s2-chip-blocked,
 .ms-blocking-chain-unrooted {
+    border-left-width: 1px;
     border-left-color: var(--ms-color-border);
 }
 
@@ -19488,16 +19357,6 @@ dialog.ms-modal::backdrop {
     border-left: 4px solid var(--ms-color-danger);
 }
 
-.ms-stat-card {
-    border-top: 1px solid var(--ms-color-border);
-}
-
-.ms-stat-card-warning,
-.ms-stat-card-error,
-.ms-stat-card-danger {
-    border-top: 3px solid var(--ms-stat-accent);
-}
-
 /* --- 3. Uppercase is for table headers --- */
 
 /* A column header is the one thing uppercased. A row or a group header names a row, a group or an identifier: its words keep their case. */
@@ -19527,22 +19386,20 @@ dialog.ms-modal::backdrop {
     letter-spacing: normal;
 }
 
-/* What stands inside a house-style heading (a store's key, a chip) keeps its own case: an identifier is never uppercased. */
-.ms-section > h2 > *,
-.ms-ovw-region-head > h2 > * {
+/* A table whose columns are identifiers (the console's columns, a document's members) does not uppercase them: the row grid already does not. */
+.ms-query-grid thead th,
+.ms-doc-table thead th {
     text-transform: none;
     letter-spacing: normal;
 }
 
 /* --- 4. The code font is for identifiers, code and the numbers in tables --- */
 
-.ms-stat-card-value,
 .ms-stat-tile-value,
 .ms-fact-value,
 .ms-badge,
 .ms-tab-count,
 .ms-menu-item-detail,
-.ms-event-meta-key,
 .ms-event-card-version,
 .ms-event-card-seq,
 .ms-time-travel-version,
@@ -19560,40 +19417,44 @@ dialog.ms-modal::backdrop {
     font-variant-numeric: tabular-nums;
 }
 
+/* A badge that names something (a tenant, a subclass, an alias) names an identifier, so it keeps the code font the badge's reset took. */
+.ms-badge-tenant,
+.ms-shard-tenant,
+.ms-badge-subclass,
+.ms-query-example-alias {
+    font-family: var(--ms-font-mono);
+}
+
 /* --- 5. A row is 32 px --- */
 
 .ms-table-cell,
 .ms-table td,
-.ms-table tbody th,
-.ms-doc-table td,
-.ms-row-grid td {
-    padding-block: var(--ms-row-pad);
+.ms-table tbody th {
+    padding-block: var(--ms-row-pad, 3px);
 }
 
 .ms-table-row,
-.ms-table tbody tr,
-.ms-doc-table tbody tr,
-.ms-row-grid tbody tr {
-    height: var(--ms-row-height);
+.ms-table tbody tr {
+    height: var(--ms-row-height, 32px);
 }
 
-.ms-list li,
-.ms-kv-row,
-.ms-db-fk-list > li {
-    padding-block: var(--ms-row-pad);
-    min-height: var(--ms-row-height);
+/* A row whose cells are aligned to the top (a document's cells, a grid's, a key and its value) takes its height from its padding: a height would
+   leave the one line of a short row 3 px under the line above and 8 px over the line below. */
+.ms-doc-table td,
+.ms-row-grid td,
+.ms-kv-row {
+    padding-block: calc((var(--ms-row-height, 32px) - 1lh - 1px) / 2);
 }
 
 .ms-finding-row > summary {
     padding-block: var(--ms-space-xs);
-    min-height: var(--ms-row-height);
+    min-height: var(--ms-row-height, 32px);
 }
 
 /* --- 6. A link in a list or a table underlines on hover --- */
 
 .ms-table a:not(.ms-btn):not(.ms-button):hover,
 .ms-doc-table a:not(.ms-btn):not(.ms-button):hover,
-.ms-list a:not(.ms-btn):not(.ms-button):hover,
 .ms-kv a:not(.ms-btn):not(.ms-button):hover,
 .ms-config-grid a:not(.ms-btn):not(.ms-button):hover,
 .ms-finding-row a:not(.ms-btn):not(.ms-button):hover {

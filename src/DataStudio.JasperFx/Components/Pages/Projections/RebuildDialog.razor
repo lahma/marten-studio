@@ -24,11 +24,11 @@
         </div>
         <div class="ms-kv-row">
             <span class="ms-kv-key">Shards restarted</span>
-            <span class="ms-kv-value ms-mono">@(Shards.Count == 0 ? "none" : string.Join(", ", Shards))</span>
+            <span class="ms-kv-value @(Shards.Count == 0 ? null : "ms-mono")">@(Shards.Count == 0 ? "none" : string.Join(", ", Shards))</span>
         </div>
         <div class="ms-kv-row">
             <span class="ms-kv-key">Tables rewritten</span>
-            <span class="ms-kv-value ms-mono">@(Tables.Count == 0 ? "could not be determined" : string.Join(", ", Tables))</span>
+            <span class="ms-kv-value @(Tables.Count == 0 ? null : "ms-mono")">@(Tables.Count == 0 ? "could not be determined" : string.Join(", ", Tables))</span>
         </div>
         @if (EventTypesRead is { Length: > 0 })
         {

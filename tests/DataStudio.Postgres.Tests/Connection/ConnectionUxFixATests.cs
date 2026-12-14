@@ -187,6 +187,6 @@ public sealed class ConnectionUxFixATests
 
         // The Compare disclosure's heading takes the scale `.ms-section > h2` gives the page's other titles.
         int heading = section.IndexOf(".ms-conn-compare-summary .ms-section-title", StringComparison.Ordinal);
-        section[heading..(heading + 220)].Should().Contain("font-size: var(--ms-font-size-sm)").And.Contain("text-transform: uppercase");
+        section[heading..(heading + 220)].Should().Contain("font-size: var(--ms-font-size-sm)").And.NotContain("text-transform", "the house style is sentence case (UX3-LOOK)");
     }
 }

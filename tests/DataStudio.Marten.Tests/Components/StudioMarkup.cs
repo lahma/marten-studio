@@ -12,32 +12,6 @@ namespace DataStudio.Marten.Tests.Components;
 /// </summary>
 public static class StudioMarkup
 {
-    /// <summary>The value shown on the stat card with the given title.</summary>
-    public static string StatCardValue<TComponent>(this IRenderedComponent<TComponent> component, string title)
-        where TComponent : IComponent =>
-        StatCard(component, title).QuerySelector(".ms-stat-card-value")?.TextContent.Trim() ?? string.Empty;
-
-    /// <summary>The classes on the stat card with the given title, which carry its colour.</summary>
-    public static ITokenList StatCardClasses<TComponent>(this IRenderedComponent<TComponent> component, string title)
-        where TComponent : IComponent =>
-        StatCard(component, title).ClassList;
-
-    private static IElement StatCard<TComponent>(IRenderedComponent<TComponent> component, string title)
-        where TComponent : IComponent
-    {
-        foreach (IElement card in component.FindAll(".ms-stat-card"))
-        {
-            if (string.Equals(card.QuerySelector(".ms-stat-card-title")?.TextContent.Trim(), title, StringComparison.Ordinal))
-            {
-                return card;
-            }
-        }
-
-        throw new InvalidOperationException(
-            $"The page rendered no stat card titled '{title}'. It rendered: " +
-            string.Join(", ", component.FindAll(".ms-stat-card-title").Select(x => x.TextContent.Trim())));
-    }
-
     /// <summary>The number or word on the stat link (a tile that is a link) with the given label.</summary>
     public static string StatLinkValue<TComponent>(this IRenderedComponent<TComponent> component, string label)
         where TComponent : IComponent =>

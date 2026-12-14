@@ -197,15 +197,18 @@ documents start collapsed, as the Query page's where and LINQ modes do.
 
 **How the tokens are used (`UX3-LOOK`).** One level of box: a table is bordered, and the section, card and scroll region round it are not
 (`.ms-section`, `.ms-config-card` and `.ms-database-card` draw no border, background or shadow; inside `.ms-table-wrap` the wrap is the box and the
-table draws none). A stripe on the left edge (or the top of a stat card) is for what asks for attention: three pixels or more, and only in the
-warning or the danger colour; an `info` or `ok` finding says so with its dot and its word, and primary, info, success and neutral are never a stripe. Uppercase is for
-column headers (`thead th`), plus the three headings that wear the section house style (`.ms-section > h2`, `.ms-ovw-region-head > h2`, the
-Connection page's compare heading); a row's or a group's header, a label, a chip and a status word are sentence case, and what stands inside a house-style heading
-keeps its own case, since an identifier is never uppercased. The code font (`--ms-font-mono`) is for identifiers, code and the numbers in tables; a status
-word, a label, a count outside a table and a fact's value take the UI font with tabular figures. A table row is 32 px (`--ms-row-height`, with
-`--ms-row-pad` of 3 px above and below its cell, so a 24 px copy button fits); a list item, a key-value row and a finding row have the same minimum
-height. `ms-button` is the alias of `ms-btn` in every rule that names either (`StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either`),
-and a link in a table or list underlines on hover.
+table draws none). A stripe on the left edge is for what asks for attention: three pixels or more, and only in the warning or the danger colour;
+an `info` or `ok` finding says so with its dot and its word, a note is a tinted box, and primary, info, success and neutral are never a stripe. Three
+kinds of bar stay by design and are not decoration: a focus or selection mark, a colour code that a legend explains (diff rows, plan heat, graph
+rows), and a thin guide line. Uppercase is for column headers (`thead th`) alone: a section heading keeps its grey and its hairline and is sentence
+case, and a row's or a group's header, a label, a chip, a status word and a column of identifiers (the console's, a document's members) keep their case,
+since an identifier is never uppercased. The code font (`--ms-font-mono`) is for identifiers, code and the numbers in tables; a status
+word, a label, a count outside a table and a fact's value take the UI font with tabular figures, while a badge that names a tenant, a subclass or an alias, and
+an event's metadata key, are identifiers and keep the code font. Where a sentence stands in for a value ("could not be determined"), the sentence is
+not set in the code font and the value is. A table row is 32 px (`--ms-row-height`, with `--ms-row-pad` of 3 px above and below its cell, so a 24 px
+copy button fits); a row whose cells are top-aligned (a document's, a grid's, a key and its value) gets the same height from its padding, so its one
+line is centred, and a finding row has the same minimum height. `ms-button` is the alias of `ms-btn` in every rule that names either
+(`StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either`), and a link in a table underlines on hover.
 
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds

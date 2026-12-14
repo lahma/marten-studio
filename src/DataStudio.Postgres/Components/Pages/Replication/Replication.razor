@@ -212,7 +212,7 @@
             {
                 <dl class="ms-repl-facts">
                     <dt>Received up to</dt>
-                    <dd class="ms-mono">@(standbyRole.ReceiveLsn ?? "nothing by streaming")</dd>
+                    <dd class="@(standbyRole.ReceiveLsn is null ? null : "ms-mono")">@(standbyRole.ReceiveLsn ?? "nothing by streaming")</dd>
                     <dt>Replayed up to</dt>
                     <dd class="ms-mono">@(standbyRole.ReplayLsn ?? "–")</dd>
                     <dt>Behind what it received</dt>
@@ -280,7 +280,7 @@
                                 <tr @key="i">
                                     <td>@(standby.Name is { } name ? "'" + name + "'" + (standby.User is { } user ? " (role " + user + ")" : string.Empty) : "withheld")</td>
                                     <td>@(standby.Row.Physical ? "physical" : "logical, this database's (not a standby; not judged)")</td>
-                                    <td class="ms-mono">@(view.NamesShown ? standby.Client ?? "local socket" : "withheld")</td>
+                                    <td class="@(view.NamesShown && standby.Client is not null ? "ms-mono" : null)">@(view.NamesShown ? standby.Client ?? "local socket" : "withheld")</td>
                                     <td>@(standby.Row.Readable ? standby.Row.State : "not readable")</td>
                                     <td>@(standby.Row.SyncState ?? "–")</td>
                                     <td class="ms-repl-number">@Bytes(standby.Row.BehindBytes)</td>
@@ -317,7 +317,7 @@
                     <dt>Failed</dt>
                     <dd class="@(archiver.Facts.LastAttemptFailed ? "ms-repl-alert" : null)">@SessionText.Number(archiver.Facts.FailedCount), the last @(archiver.Facts.LastFailedWal ?? "–") @When(archiver.Facts.LastFailedAt, archiver.Facts.LastFailedAgeAtRead)</dd>
                     <dt>Being written</dt>
-                    <dd class="ms-mono">@(archiver.Facts.CurrentWal ?? "not named in recovery")</dd>
+                    <dd class="@(archiver.Facts.CurrentWal is null ? null : "ms-mono")">@(archiver.Facts.CurrentWal ?? "not named in recovery")</dd>
                     <dt>Behind</dt>
                     <dd>@BacklogText(archiver.Facts.Backlog)</dd>
                     <dt>Waiting in pg_wal</dt>
@@ -502,7 +502,7 @@
                             {
                                 <tr @key="tablespace.Name">
                                     <td>@tablespace.Name</td>
-                                    <td class="ms-mono">@(string.IsNullOrEmpty(tablespace.Location) ? "the data directory" : tablespace.Location)</td>
+                                    <td class="@(string.IsNullOrEmpty(tablespace.Location) ? null : "ms-mono")">@(string.IsNullOrEmpty(tablespace.Location) ? "the data directory" : tablespace.Location)</td>
                                     <td>@(tablespace.ThisDatabase ? "yes" : "no")</td>
                                     <td>
                                         <button type="button" class="ms-button ms-btn-sm" disabled="@(measuring is not null)" aria-describedby="ms-repl-measure-note"
