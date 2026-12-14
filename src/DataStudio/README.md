@@ -35,7 +35,7 @@ them, and Activity at `/studio/activity`; each module's pages are under its own 
 `/studio/marten`, `/studio/sqlite`, `/studio/kafka`). It references ASP.NET Core and nothing else: no database driver, no Marten, no Kafka
 client. A host that adds the packages and never calls `MapDataStudio()` is the application it was.
 
-The studio has a look of its own and brings it with it, to its own pages only: IBM Plex Sans and IBM Plex Mono as WOFF2 files under
+The studio has a look of its own and brings it with it, to its own pages only: IBM Plex Sans and IBM Plex Mono (IBM's own WOFF2 files) under
 `_content/DataStudio/fonts/`, with no CDN and the system fonts as the fallback. Both typefaces are copyright IBM Corp. and are
 licensed under the SIL Open Font License 1.1, whose text is `OFL.txt` beside the font files and in this package.
 

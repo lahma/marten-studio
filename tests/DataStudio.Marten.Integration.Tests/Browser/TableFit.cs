@@ -42,8 +42,16 @@ internal static class TableFit
     private static readonly System.Text.Json.JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>Measures the table <paramref name="selector" /> names, in its own scroll region.</summary>
-    public static async Task<Report> MeasureAsync(IPage page, string selector) =>
-        System.Text.Json.JsonSerializer.Deserialize<Report>(await page.EvaluateAsync<string>(Script, selector), Json)!;
+    public static async Task<Report> MeasureAsync(IPage page, string selector)
+    {
+        // In the studio's own typeface (D56): the declared faces loaded, a wait on a condition.
+        await page.WaitForFunctionAsync(
+            "() => { if (!window.__msFontsReady) { window.__msFontsReady = Promise.all([...document.fonts].map(f => f.load().catch(() => null))).then(() => document.fonts.ready).then(() => true); } return window.__msFontsReady; }",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+        return System.Text.Json.JsonSerializer.Deserialize<Report>(await page.EvaluateAsync<string>(Script, selector), Json)!;
+    }
 
     /// <summary>Adds <see cref="WiderMetricsCss" /> to the page.</summary>
     public static Task WidenAsync(IPage page) => page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = WiderMetricsCss });
