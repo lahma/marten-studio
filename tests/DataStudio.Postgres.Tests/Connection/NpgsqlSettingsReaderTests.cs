@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using System.Xml.Linq;
 
 using Npgsql;
 
@@ -189,12 +190,44 @@ public sealed class NpgsqlSettingsReaderTests
     [Fact]
     public void A_newer_Npgsql_than_the_studio_knows_uses_the_newest_table_and_says_so()
     {
-        ConnectionSettings settings = Read("Host=db.example", new FakeEnvironment(("PGAPPNAME", "from-env")), major: 11);
+        ConnectionSettings settings = Read("Host=db.example", new FakeEnvironment(("PGAPPNAME", "from-env")), major: NpgsqlSettingsReader.KnownMajor + 1);
 
         settings.NewerThanStudioKnows.Should().BeTrue();
         settings.Notes.Should().ContainSingle().Which.Should().Contain("newer than the studio knows");
         Row(settings, "Application Name").Origin.Should().Be(ConnectionSettingOrigin.Environment);
-        Read("Host=db.example", major: 10).NewerThanStudioKnows.Should().BeFalse();
+        Read("Host=db.example", major: NpgsqlSettingsReader.KnownMajor).NewerThanStudioKnows.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_connection_string_on_Npgsql_11_gets_no_newer_than_the_studio_knows_note()
+    {
+        // The symptom of #208: Npgsql 11.0.0 (what Marten 10 brings) was reported as newer than the studio knows.
+        ConnectionSettings settings = Read("Host=db.example", new FakeEnvironment(("PGAPPNAME", "from-env")), major: 11);
+
+        settings.NewerThanStudioKnows.Should().BeFalse();
+        settings.Notes.Should().NotContain(static x => x.Contains("newer than the studio knows", StringComparison.Ordinal));
+        Row(settings, "Application Name").Origin.Should().Be(ConnectionSettingOrigin.Environment);
+    }
+
+    [Fact]
+    public void KnownMajor_is_the_major_of_the_latest_tested_Npgsql()
+    {
+        // Mirrors the Marten suite's NpgsqlVersionTests.SingleProperty (private there), over the RepositoryRoot this project links.
+        string latest = XDocument.Load(DataStudio.Marten.Tests.Conventions.RepositoryRoot.Combine("Directory.Packages.props"))
+            .Descendants()
+            .Where(static x => x.Name.LocalName == "DataStudioNpgsqlLatest")
+            .Select(static x => x.Value.Trim())
+            .Should().ContainSingle("Directory.Packages.props defines DataStudioNpgsqlLatest exactly once").Subject;
+
+        NpgsqlSettingsReader.KnownMajor.Should().Be(Version.Parse(latest).Major,
+            "the catalogue is read from the latest Npgsql CI tests, and a lower KnownMajor tells every host on it that it is newer than the studio knows (#208)");
+    }
+
+    [Fact]
+    public void The_loaded_Npgsql_is_not_newer_than_the_catalogue()
+    {
+        // The pass that restores the latest Npgsql fails the day Npgsql 12 is tested, until the catalogue is read from it.
+        NpgsqlSettingsReader.LoadedMajor.Should().BeLessThanOrEqualTo(NpgsqlSettingsReader.KnownMajor);
     }
 
     [Fact]

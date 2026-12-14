@@ -48,9 +48,10 @@ internal sealed record NpgsqlSettingEntry(
 /// </para>
 /// <para>
 /// <b>Environment fallbacks</b> are Npgsql's <c>PostgresEnvironment</c> at the version named (read from the source at
-/// <c>v9.0.4</c> and <c>v10.0.3</c>, 2026-11-03): 9.0.4 reads PGUSER, PGPASSWORD, PGPASSFILE, PGSSLCERT, PGSSLKEY,
+/// <c>v9.0.4</c>, <c>v10.0.3</c> and <c>v11.0.0</c>, 2026-11-03 and 2026-12-14): 9.0.4 reads PGUSER, PGPASSWORD, PGPASSFILE, PGSSLCERT, PGSSLKEY,
 /// PGSSLROOTCERT, PGCLIENTENCODING, PGTZ, PGOPTIONS, PGTARGETSESSIONATTRS and PGSSLNEGOTIATION; 10.0.3 adds PGGSSENCMODE,
-/// PGREQUIREAUTH and PGAPPNAME. A connection string always wins over the environment (<c>Settings.X ?? PostgresEnvironment.X</c>
+/// PGREQUIREAUTH and PGAPPNAME; 11.0.0 reads the same variables as 10.0.3, adds no keyword and removed <c>Multiplexing</c> and
+/// <c>Write Coalescing Buffer Threshold Bytes</c>, which stay in the table for the hosts on 9 and 10 that still set them. A connection string always wins over the environment (<c>Settings.X ?? PostgresEnvironment.X</c>
 /// in <c>NpgsqlConnector</c>), and <c>PGTARGETSESSIONATTRS</c> is read only by the multi-host data source
 /// (<c>NpgsqlMultiHostDataSource.GetTargetSessionAttributes</c>).
 /// </para>

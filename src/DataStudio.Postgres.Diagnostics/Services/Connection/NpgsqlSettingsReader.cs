@@ -31,7 +31,8 @@ namespace DataStudio.Postgres.Services.Connection;
 /// (<see cref="DbConnectionStringBuilder.ShouldSerialize(string)" /> on the canonical name). Not
 /// <see cref="DbConnectionStringBuilder.ContainsKey(string)" />: Npgsql overrides it to answer for every keyword it
 /// <i>knows</i>, set or not (<c>NpgsqlConnectionStringBuilder.GeneratedActions</c>, <c>GeneratedAction.GetCanonical</c>, in
-/// <c>v9.0.4</c> and <c>v10.0.3</c>), so NP-DESIGN §3's "explicit comes from <c>ContainsKey</c>" does not hold.
+/// <c>v9.0.4</c>, <c>v10.0.3</c> and <c>v11.0.0</c>; 11.0.0 reads the same environment variables as 10.0.3, adds no keyword and
+/// removed <c>Multiplexing</c> and <c>Write Coalescing Buffer Threshold Bytes</c>), so NP-DESIGN §3's "explicit comes from <c>ContainsKey</c>" does not hold.
 /// </para>
 /// <para>
 /// <b>The environment</b> is consulted only for the variables the catalogue lists for the loaded Npgsql major, in the order
@@ -42,7 +43,7 @@ namespace DataStudio.Postgres.Services.Connection;
 internal static class NpgsqlSettingsReader
 {
     /// <summary>The newest Npgsql major the catalogue's environment table covers.</summary>
-    public const int KnownMajor = 10;
+    public const int KnownMajor = 11;
 
     private const int MaxValueLength = 256;
 
