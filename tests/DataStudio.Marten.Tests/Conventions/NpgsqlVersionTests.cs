@@ -155,6 +155,16 @@ public class NpgsqlVersionTests
             $"Marten's packages ask for no more than {declared.Values.Max()} ({string.Join(", ", declared.Select(static x => $"{x.Key} >= {x.Value}"))})");
     }
 
+    [Fact]
+    public void The_Npgsql_Marten_resolved_is_not_newer_than_the_Connection_pages_catalogue()
+    {
+        // This project restores the Npgsql that Marten and Weasel bring (it pins none), so this is what a Marten-module host runs on.
+        DataStudio.Postgres.Services.Connection.NpgsqlSettingsReader.LoadedMajor.Should().BeLessThanOrEqualTo(
+            DataStudio.Postgres.Services.Connection.NpgsqlSettingsReader.KnownMajor,
+            "this is the Npgsql Marten resolved, and a Marten 10.x that brings a newer one would make the Connection page say " +
+            "\"newer than the studio knows\" to every Marten host with the catalogue-tie test in DataStudio.Postgres.Tests still green (#208)");
+    }
+
     [Theory]
     [InlineData("""{ "targets": { "net10.0": { "Weasel.Postgresql/9.33.0": { "type": "package", "dependencies": { "Npgsql": "9.0.4" } } } } }""", "Weasel.Postgresql/9.33.0=9.0.4")]
     [InlineData("""{ "targets": { "net10.0": { "A/1.0.0": { "type": "package", "dependencies": { "Npgsql": "[8.0.3, )" } }, "B/1.0.0": { "type": "package", "dependencies": { "Other": "1.0.0" } } } } }""", "A/1.0.0=8.0.3")]
