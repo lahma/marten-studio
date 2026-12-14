@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Globalization;
 using System.Linq.Expressions;
+
+using DataStudio.Services;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -2041,15 +2043,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// </remarks>
     private string UserName()
     {
-        var state = authenticationStateProvider.GetAuthenticationStateAsync();
-
-        if (!state.IsCompletedSuccessfully)
-        {
-            return "(unknown)";
-        }
-
-        var name = state.Result.User.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
+        return StudioVisitor.NameOf(authenticationStateProvider);
     }
 
     /// <summary>

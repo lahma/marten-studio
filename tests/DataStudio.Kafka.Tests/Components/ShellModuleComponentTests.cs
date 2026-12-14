@@ -607,19 +607,30 @@ public class ShellModuleComponentTests
     }
 
     [Fact]
-    public void A_policy_that_throws_closes_the_page()
+    public void A_policy_that_throws_closes_the_page_as_a_policy_that_refuses_does()
     {
+        // 960-H: a policy that cannot answer has allowed nothing - the cluster is not listed, as for a handler that says false, and the page shows
+        // exactly what that shows, with none of the handler's words.
+        string refused;
+
+        using (KafkaHarness refusing = new(static o => o.ClusterAuthorizationPolicy = "kafka-topics"))
+        {
+            refusing.Authorization.AllowKafka(static _ => false);
+            IRenderedComponent<KafkaPageFrame> frame = refusing.Context.Render<KafkaPageFrame>(p => p.Add(x => x.ChildContent, ProbeBody(new Counter())));
+            frame.WaitForAssertion(() => frame.FindAll(".ms-empty-title").Should().ContainSingle());
+            refused = frame.Find(".ms-empty-title").TextContent;
+        }
+
         using KafkaHarness harness = new(static o => o.ClusterAuthorizationPolicy = "kafka-topics");
         Counter counter = new();
-
-        // The state loads the entries through the same policy, so make the first question fail by emptying the entries under a policy that throws.
         harness.Authorization.AllowKafka(static _ => throw new InvalidOperationException("the host's handler failed"));
 
-        IRenderedComponent<KafkaPageFrame> frame = harness.Context.Render<KafkaPageFrame>(p => p.Add(x => x.ChildContent, ProbeBody(counter)));
+        IRenderedComponent<KafkaPageFrame> failing = harness.Context.Render<KafkaPageFrame>(p => p.Add(x => x.ChildContent, ProbeBody(counter)));
 
-        frame.WaitForAssertion(() => frame.Find(".ms-empty-title").TextContent.Should().Be("Not authorized"));
+        failing.WaitForAssertion(() => failing.Find(".ms-empty-title").TextContent.Should().Be(refused));
         counter.Initialized.Should().Be(0);
-        frame.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55)").Which.ClassList.Should().Contain("ms-empty");
+        failing.Markup.Should().NotContain("the host's handler failed");
+        failing.FindAll("[data-ms-main]").Should().ContainSingle("UX3-POLISH-2 (D55)").Which.ClassList.Should().Contain("ms-empty");
     }
 
     // ---- the disabled-capability notice

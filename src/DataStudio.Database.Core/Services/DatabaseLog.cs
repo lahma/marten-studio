@@ -90,8 +90,8 @@ internal static partial class DatabaseLog
 
     /// <remarks>
     /// 9231: the host's source policy or write policy (or what it asks - the authentication state, the authorization service) threw
-    /// while the studio asked it about <em>one</em> scope, as the gate and every data call do; 9221 is the same fault when the
-    /// question was a listing. The request is treated as not authorized: a policy that could not answer has allowed nothing. It is asked on
+    /// while the studio asked it about <em>one</em> scope, as the gate, every data call and each entry of a listing do - the entry is then dropped;
+    /// 9221 is the same fault when the question was the scope selector's tenant listing, which is all or nothing. The request is treated as not authorized: a policy that could not answer has allowed nothing. It is asked on
     /// every scope change and every data call in every circuit, so it is throttled - but not like 9221: the scope is the one the visitor
     /// addressed, asked about before any registration is found, so what they named is theirs to shape and is <em>not</em> part of the key.
     /// Warning once per window per policy and kind of failure, whatever store or database was named, Debug after.

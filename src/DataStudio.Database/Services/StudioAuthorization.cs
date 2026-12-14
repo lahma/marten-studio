@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using DataStudio.Services;
 using DataStudio.Services.Settings;
 using DataStudio.Database.Services.Settings;
 
@@ -140,12 +141,16 @@ internal sealed class StudioAuthorization
     /// service, a handler - is answered <see langword="false" />, and written as event 9231 at the level <see cref="StudioLogThrottle" />
     /// chose (Warning once per window per policy and kind of failure - the store and database, which the visitor shaped, are not in the key -
     /// Debug after), with the exception attached and no tenant, user or capability in the line; the store and database it names go through
-    /// <see cref="StudioLogValue" />. Nothing of the exception reaches a visitor: what they see is what a refused scope shows. A cancellation
-    /// is not a failure and propagates.
+    /// <see cref="StudioLogValue" />. Nothing of the exception reaches a visitor: what they see is what a refused scope shows.
     /// </para>
     /// <para>
-    /// <see cref="FilterAsync{T}" /> does <em>not</em> come through here: it asks <see cref="AskAsync" /> and a throw reaches its caller, the
-    /// scope catalog, which writes 9221 and lists nothing.
+    /// <b>Whose cancellation it is.</b> When the caller's own token is cancelled the question is abandoned and the cancellation propagates, whatever was
+    /// thrown - a handler's scoped service disposed at circuit teardown is not a policy failure: no 9231, no refusal. When the token is not cancelled,
+    /// everything thrown is a refusal, a handler's own <see cref="TaskCanceledException" /> or timeout included (<see cref="StudioVisitor.IsOwnCancellation" />).
+    /// </para>
+    /// <para>
+    /// <see cref="FilterAsync{T}" /> asks this too, once per entry, and drops the entry; <see cref="FilterOrThrowAsync{T}" />, which only the scope
+    /// selector's tenant listing calls, does not come through here: a throw reaches its caller, which writes 9221 and lists nothing.
     /// </para>
     /// </remarks>
     /// <param name="user">The principal, or <see langword="null" /> to fetch it from the authentication state provider.</param>
@@ -172,25 +177,35 @@ internal sealed class StudioAuthorization
 
             return await AskAsync(user, scope, capability, policyName).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
-            // The policy that was asked, as PolicyFor chose it: the write policy for a capability when the host configured one, the source
-            // policy otherwise.
-            string which = capability is not null && !string.IsNullOrWhiteSpace(settings.WritePolicy) ? "write" : "source";
+            // The caller's token was cancelled and something else was thrown (a scoped service of the handler, disposed with the circuit): the
+            // question was abandoned, not failed.
+            cancellationToken.ThrowIfCancellationRequested();
 
-            // The scope is the one the visitor addressed, asked about before any registration is found: what they name is theirs to shape, so
-            // neither the store nor the database is part of the throttle's key, or a visitor naming a new store each time would mint a Warning
-            // each time. One Warning per window per policy and kind of failure, whatever scope was named; the line still names it, capped.
-            LogLevel level = StudioLogThrottle.LevelOrWarning(
-                throttle, "Store.ScopePolicy", which, null, StudioLogThrottle.KindOf(exception));
-
-            string storeKey = StudioLogValue.Cap(scope.StoreKey) ?? string.Empty;
-            string databaseId = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
-
-            logger.ScopePolicyFailed(level, exception, which, storeKey, databaseId);
+            LogFailure(exception, scope, capability);
 
             return false;
         }
+    }
+
+    /// <summary>Writes event 9231 for <paramref name="exception" />: what could not be asked, at the level the throttle chose.</summary>
+    private void LogFailure(Exception exception, StudioScope scope, string? capability)
+    {
+        // The policy that was asked, as PolicyFor chose it: the write policy for a capability when the host configured one, the source
+        // policy otherwise.
+        string which = capability is not null && !string.IsNullOrWhiteSpace(settings.WritePolicy) ? "write" : "source";
+
+        // The scope is the one the visitor addressed, asked about before any registration is found: what they name is theirs to shape, so
+        // neither the store nor the database is part of the throttle's key, or a visitor naming a new store each time would mint a Warning
+        // each time. One Warning per window per policy and kind of failure, whatever scope was named; the line still names it, capped.
+        LogLevel level = StudioLogThrottle.LevelOrWarning(
+            throttle, "Store.ScopePolicy", which, null, StudioLogThrottle.KindOf(exception));
+
+        string storeKey = StudioLogValue.Cap(scope.StoreKey) ?? string.Empty;
+        string databaseId = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
+
+        logger.ScopePolicyFailed(level, exception, which, storeKey, databaseId);
     }
 
     /// <summary>The raw question: the policy against the scope's resource. Throws whatever the host's service throws.</summary>
@@ -230,11 +245,38 @@ internal sealed class StudioAuthorization
     /// refresh to find them: the entry after the last one drawn is the last one worth asking about.
     /// </param>
     /// <param name="cancellationToken">Checked between entries, so a page that went away stops asking.</param>
-    public async ValueTask<List<T>> FilterAsync<T>(
+    /// <remarks>
+    /// <b>An entry whose question throws is not allowed</b>, like a <see langword="false" />: it is dropped and the fault is written as event 9231 through
+    /// the same throttle, and a handler's fault never reaches the caller (a page would otherwise put its words, naming a tenant, on screen). A principal
+    /// that cannot be fetched allows no entry. A cancellation of the caller's token propagates, as in <see cref="IsAuthorizedAsync(StudioScope, string?, CancellationToken)" />.
+    /// </remarks>
+    public ValueTask<List<T>> FilterAsync<T>(
         IReadOnlyList<T> scopes,
         Func<T, StudioScope> scopeOf,
         int? take = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        FilterCoreAsync(scopes, scopeOf, take, raising: false, cancellationToken);
+
+    /// <summary>
+    /// <see cref="FilterAsync{T}" />, except that a fault of the host's policy reaches the caller: all or nothing.
+    /// </summary>
+    /// <remarks>
+    /// Only the scope selector's tenant listing (<c>StudioScopeCatalog</c>) calls it: a listing that could not be judged lists no tenant at all, and the
+    /// catalog writes event 9221 for it. Every other listing drops the entry and goes on.
+    /// </remarks>
+    public ValueTask<List<T>> FilterOrThrowAsync<T>(
+        IReadOnlyList<T> scopes,
+        Func<T, StudioScope> scopeOf,
+        int? take = null,
+        CancellationToken cancellationToken = default) =>
+        FilterCoreAsync(scopes, scopeOf, take, raising: true, cancellationToken);
+
+    private async ValueTask<List<T>> FilterCoreAsync<T>(
+        IReadOnlyList<T> scopes,
+        Func<T, StudioScope> scopeOf,
+        int? take,
+        bool raising,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(scopeOf);
@@ -248,8 +290,26 @@ internal sealed class StudioAuthorization
             return scopes.Count <= limit ? [.. scopes] : [.. scopes.Take(limit)];
         }
 
-        AuthenticationState state = await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false);
+        ClaimsPrincipal user;
 
+        try
+        {
+            user = (await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false)).User;
+        }
+        catch (Exception exception) when (!raising && !StudioVisitor.IsOwnCancellation(exception, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Nobody to ask about: nothing is allowed.
+            if (scopes.Count > 0)
+            {
+                LogFailure(exception, scopeOf(scopes[0]), capability: null);
+            }
+
+            return [];
+        }
+
+        string? policyName = PolicyFor(null);
         List<T> allowed = new(Math.Min(scopes.Count, limit));
         foreach (T candidate in scopes)
         {
@@ -259,11 +319,14 @@ internal sealed class StudioAuthorization
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            // The raw question, not AskOneScopeAsync: a handler that throws while a listing is filtered reaches the caller - the scope
-            // catalog, which writes 9221 and lists nothing - and is not turned into a refusal here (D5).
-            string? policyName = PolicyFor(null);
-            if (string.IsNullOrWhiteSpace(policyName)
-                || await AskAsync(state.User, scopeOf(candidate), null, policyName).ConfigureAwait(false))
+
+            // The raising variant asks the raw question: a handler that throws reaches the caller. The default asks the one-scope question,
+            // which answers false for a fault and writes 9231.
+            bool admitted = raising
+                ? string.IsNullOrWhiteSpace(policyName) || await AskAsync(user, scopeOf(candidate), null, policyName).ConfigureAwait(false)
+                : await AskOneScopeAsync(user, scopeOf(candidate), null, cancellationToken).ConfigureAwait(false);
+
+            if (admitted)
             {
                 allowed.Add(candidate);
             }
@@ -273,14 +336,10 @@ internal sealed class StudioAuthorization
     }
 
     /// <summary>
-    /// Who the circuit belongs to, or <c>anonymous</c> when nothing has said. Used by the audit log.
+    /// Who the circuit belongs to, <c>anonymous</c> when nothing has said, and <c>(unknown)</c> when the authentication state provider could not answer
+    /// (it never throws: the name is asked for on the refusal path). Used by the audit log.
     /// </summary>
-    public async ValueTask<string> UserNameAsync()
-    {
-        AuthenticationState state = await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false);
-        string? name = state.User.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
-    }
+    public ValueTask<string> UserNameAsync() => StudioVisitor.NameOfAsync(authenticationStateProvider);
 
     /// <summary>
     /// Which policy answers for this call: the write policy for a capability, the store policy otherwise,

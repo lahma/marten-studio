@@ -122,13 +122,6 @@ internal sealed class KafkaActionLog(
     /// </summary>
     private string UserName()
     {
-        Task<AuthenticationState> state = authenticationStateProvider.GetAuthenticationStateAsync();
-        if (!state.IsCompletedSuccessfully)
-        {
-            return Unknown;
-        }
-
-        string? name = state.Result.User.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
+        return StudioVisitor.NameOf(authenticationStateProvider);
     }
 }

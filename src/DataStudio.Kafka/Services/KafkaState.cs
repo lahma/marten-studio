@@ -58,8 +58,24 @@ internal sealed class KafkaState(
 
     /// <summary>Loads the entries and reads the address's cluster, once; later calls wait for the same load.</summary>
     /// <param name="cancellationToken">Abandons this caller's wait.</param>
-    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) =>
-        (initialization ??= InitializeAsync()).WaitAsync(cancellationToken);
+    /// <remarks>
+    /// A load that faulted is not kept for the circuit's life: the next call asks again (a transient fault of the first load must not close every
+    /// page until the circuit reconnects). A caller that merely stopped waiting leaves the load as it is.
+    /// </remarks>
+    public async Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
+    {
+        Task load = initialization ??= InitializeAsync();
+
+        try
+        {
+            await load.WaitAsync(cancellationToken);
+        }
+        catch when (load.IsFaulted)
+        {
+            _ = Interlocked.CompareExchange(ref initialization, null, load);
+            throw;
+        }
+    }
 
     private async Task InitializeAsync()
     {

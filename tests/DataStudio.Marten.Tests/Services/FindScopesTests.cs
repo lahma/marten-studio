@@ -130,4 +130,24 @@ public class FindScopesTests
         (await scopes.TenantsAsync(Whole, query, CancellationToken.None))!.Only.Should().Equal("acme");
         (await scopes.ContextAsync(Whole, query, CancellationToken.None)).Should().BeNull("with no event store shape there is no event context");
     }
+
+    /// <summary>
+    /// Packet 960-H: a tenant a hit names whose question throws is a tenant the visitor may not see - dropped, as a false is - and the handler's fault,
+    /// which would name that tenant, reaches nobody.
+    /// </summary>
+    [Fact]
+    public async Task A_hit_in_a_tenant_whose_question_throws_is_not_admitted_and_the_others_are()
+    {
+        TestAuthenticationStateProvider users = new();
+        users.SignIn("tester");
+        TestStoreAuthorizationService policies = new();
+        policies.Allow(static resource => resource.TenantId == "globex" ? throw new KeyNotFoundException("The given key 'globex' was not present in the dictionary") : true);
+        StudioAuthorization authorization = MartenSpine.Authorization(
+            Microsoft.Extensions.Options.Options.Create(new MartenOptions { StoreAuthorizationPolicy = "Visitors" }), policies, users);
+        FindScopes scopes = new(new FakeEventDataService(), Catalog(tenants: null, selector: false), authorization);
+
+        List<string> admitted = await scopes.AdmitAsync(Whole, ["acme", "globex", "initech"], static tenant => tenant, CancellationToken.None);
+
+        admitted.Should().Equal("acme", "initech");
+    }
 }

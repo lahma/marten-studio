@@ -29,17 +29,26 @@ refuses a mapping that answered none of it, because "I forgot to add
 `PostgresOptions.SourceAuthorizationPolicy` asked about a `PostgresResource` in place of the store policy (D30), and the
 Kafka module has `ClusterAuthorizationPolicy` and `CapabilityAuthorizationPolicy` on a `KafkaTopicResource` (D35). A module's options have no
 `AuthorizationPolicy` of their own.
-**A policy that cannot answer has allowed nothing** (960-H). When anything the host supplies for the question - the authentication state, the
-authorization service, a policy's handler - throws, a *listing* (the scope selector's tenants) lists nothing for it and logs event 9221
-(`TenantPolicyFailed`), and a question about *one* scope (the scope gate, every data call, a write policy) answers "not authorized" and
-logs event 9231 (`ScopePolicyFailed`). 9221 is at Warning once per ten minutes per source, database and kind of failure and at Debug in between; 9231 is
-once per ten minutes per policy (source or write) and kind of failure, whatever store or database was named, because the scope it asks about is the one the visitor
-addressed and what they named is theirs to shape: the line names it, through `StudioLogValue`, and the key does not. The visitor sees
-what a refused scope shows, never the handler's exception, and a mutating call is refused before the operation and audited as a refusal. A cancellation
-is not a failure and propagates. A consequence: where the store list asks one question about one scope - a registered source that will not build or whose databases cannot be listed is kept apart only for a visitor
-the policy passes for it - a source whose policy handler throws is not kept apart, while the others are listed, with one 9231; the filtering of a listable source's databases is a listing and
-raises to its caller as before. The Kafka module does the same for a single cluster, topic or capability, as event 9612 (`ClusterPolicyFailed`), once per cluster and
-kind of failure; its listings raise to the page, which says its neutral sentence and lists nothing (D35).
+**A policy that cannot answer has allowed nothing** (960-H). When anything the host supplies for a question - the authentication state, the
+authorization service, a policy's handler - throws, the answer is "not authorized", for a question about *one* scope (the scope gate, every data call, a
+write policy) and for every *entry of a listing* alike: the entry is dropped like a `false`, the others are listed, and the fault is written as event 9231
+(`ScopePolicyFailed`). The one exception is the scope selector's tenant listing, which is all or nothing: a policy that threw while the tenants were judged lists
+no tenant at all and writes event 9221 (`TenantPolicyFailed`), as the x8k4 work documents (`StudioAuthorization.FilterOrThrowAsync`, which only
+`StudioScopeCatalog` calls). So **the visitor sees what a refused scope shows, for every question and every listing, and never the handler's exception** - a page
+cannot put "The given key 'globex' was not present in the dictionary" on screen, naming a tenant the visitor may not know - and a mutating call is refused
+before the operation and audited as a refusal. The name an entry is written under never throws either: a provider that cannot name the visitor is `(unknown)`
+(`StudioVisitor`; `anonymous` still means a principal with no name).
+
+*Cancellation* is the caller's. When the caller's own token is cancelled the question is abandoned and the cancellation propagates, whatever was thrown (a
+handler's scoped service disposed with the circuit is not a policy failure: no 9231, no refusal); when it is not, everything thrown is a refusal, a handler's own
+`TaskCanceledException` or timeout included (`StudioVisitor.IsOwnCancellation`, the rule the source resolver already had).
+
+*How often it is logged.* 9221 is at Warning once per ten minutes per source, database and kind of failure, and at Debug in between. 9231 is once per ten minutes per
+policy (source or write) and kind of failure, whatever store or database was named, because the scope it asks about is the one the visitor addressed and what they
+named is theirs to shape: the line names it, through `StudioLogValue`, and the key does not. A consequence of the listings dropping an entry: a source whose
+policy handler throws is not in the store list (a listable source's databases are dropped, a source that cannot list is not kept apart), while the others are listed.
+The Kafka module does the same for a cluster, a topic or a capability, as event 9612 (`ClusterPolicyFailed`), once per ten minutes per cluster and kind of failure
+(its cluster is the entry's own, not a visitor's spelling); a cluster or topic whose question throws is not listed (D35).
 
 Known limit: under a policy refusing by registered name, a case variant tells a refused source or database from a missing
 one, as matching ignores case.

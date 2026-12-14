@@ -78,9 +78,12 @@ names the topic, and shows it only to a visitor who may read it.
 *A policy that cannot answer has allowed nothing* (960-H, D5). When the authentication state, the authorization service or a policy's handler throws
 while `KafkaAuthorization` is asked about one cluster, topic or capability, the answer is "not authorized": the service's own refusal path runs, audit
 entry included, and event 9612 (`ClusterPolicyFailed`, `KafkaLog`) is written once per ten minutes per cluster and kind of failure
-(`KafkaLogOnce`) at Warning and at Debug in between, with the exception attached and no topic, tenant, user or capability in the line. A cancellation is not a failure. The
-listings (`FilterClustersAsync`, `FilterTopicsAsync`) do not convert: a throw reaches the page, whose neutral failure sentence replaces the list, so a list that
-could not be judged lists nothing.
+(`KafkaLogOnce`) at Warning and at Debug in between, with the exception attached and no topic, tenant, user or capability in the line; the cluster it names is the
+entry's own, never a visitor's spelling. The listings (`FilterClustersAsync`, `FilterTopicsAsync`) ask the same question per entry: a cluster or topic whose question throws is
+not listed and 9612 says so once, and a principal that cannot be fetched allows nobody. Cancellation is the caller's: its own token cancelled abandons the question
+and propagates, whatever was thrown; otherwise everything thrown is a refusal, a handler's own cancellation or timeout included. The name of the visitor for a refusal's
+entry never throws (`(unknown)`). `KafkaState` does not keep a faulted first load of the clusters for the circuit's life, and `KafkaPageFrame` closes the page (Denied)
+whenever its question about the cluster in scope fails, whatever the failure.
 
 `KafkaCapabilities` default to `false` (D4); metadata needs none (K5). The shell's `ReadOnly` (`DataStudioOptions.ReadOnly`) is the one master
 switch for the Kafka module: it turns every Kafka capability off, and the module has no switch of its own (a database module's

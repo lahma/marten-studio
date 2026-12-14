@@ -2,6 +2,7 @@ using System.Globalization;
 
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
@@ -303,16 +304,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
     {
         // Read from the already-completed task, exactly as StudioActionLog does: every caller is a step of a service
         // method and a circuit's authentication state is settled long before a click.
-        Task<AuthenticationState> state = authenticationStateProvider.GetAuthenticationStateAsync();
-
-        if (!state.IsCompletedSuccessfully)
-        {
-            return Unknown;
-        }
-
-        string? name = state.Result.User.Identity?.Name;
-
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
+        return StudioVisitor.NameOf(authenticationStateProvider);
     }
 
     /// <summary>The policy a console refusal names: the write policy, which falls back to the scope policy.</summary>

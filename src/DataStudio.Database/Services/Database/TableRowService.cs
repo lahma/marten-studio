@@ -3,6 +3,7 @@ using System.Text;
 
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Services;
 using DataStudio.Database.Services.Sources;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -2081,18 +2082,7 @@ internal sealed class TableRowService : ITableRowService
     /// </summary>
     private static DatabaseObjectDetail Detail(DatabaseRowGrant grant) => DatabaseObjectAssembler.Detail(grant.Gate, grant.Relation);
 
-    private string UserName()
-    {
-        Task<AuthenticationState> state = authentication.GetAuthenticationStateAsync();
-
-        if (!state.IsCompletedSuccessfully)
-        {
-            return "(unknown)";
-        }
-
-        string? name = state.Result.User.Identity?.Name;
-        return string.IsNullOrWhiteSpace(name) ? "anonymous" : name;
-    }
+    private string UserName() => StudioVisitor.NameOf(authentication);
 
     private static string Target(CatalogRelation relation) => DatabaseAccess.Target(relation.Schema, relation.Name);
 

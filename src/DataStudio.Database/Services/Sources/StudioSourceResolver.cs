@@ -1,3 +1,5 @@
+using DataStudio.Services;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -149,7 +151,7 @@ internal sealed class StudioSourceResolver
         {
             return await source.DatabasesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (!IsOwnCancellation(exception, cancellationToken))
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
             LogLevel level = StudioLogThrottle.LevelOrWarning(
                 throttle, "Store.Databases", registration.Key, null, StudioLogThrottle.KindOf(exception));
@@ -188,7 +190,7 @@ internal sealed class StudioSourceResolver
             throw;
         }
         catch (Exception exception) when (exception is not (KeyNotFoundException or StudioStoreUnavailableException or StudioNotAuthorizedException)
-                                          && !IsOwnCancellation(exception, cancellationToken))
+                                          && !StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
             LogCompletionFailure(registration, exception);
 
@@ -207,10 +209,6 @@ internal sealed class StudioSourceResolver
 
         logger.TenantDiscoveryFailed(level, exception, registration.Key);
     }
-
-    /// <summary>Whether <paramref name="exception" /> is the caller's own token being cancelled: the one thing that is not the host's failure.</summary>
-    private static bool IsOwnCancellation(Exception exception, CancellationToken cancellationToken) =>
-        exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
     /// <summary>
     /// <paramref name="scope" /> by the registered key and the matched identity - or <paramref name="scope" /> itself,

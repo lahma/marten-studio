@@ -40,7 +40,7 @@ a Blazor circuit and the request that created it is long gone by the time a page
 | — | `MartenOptions.ReadOnly`, `DataStudioOptions.ReadOnly` | Nothing mutating exists: in the Marten module, or in every module | Before everything |
 
 A policy that cannot answer has allowed nothing: if your handler (or the authentication state or the authorization service it relies on) throws while the studio asks about one
-store, database or tenant, the visitor is refused as they would be by a `false`, and the fault is written to your log once per ten minutes as event 9231 (9612 in the Kafka module) with the exception attached and no tenant, user or capability in the line; the visitor never sees its text.
+store, database or tenant, the visitor is refused as they would be by a `false` (and an entry of a list, a tenant or a database, is simply left out of it; only the header's tenant picker lists no tenant at all, event 9221), and the fault is written to your log once per ten minutes as event 9231 (9612 in the Kafka module) with the exception attached and no tenant, user or capability in the line; the visitor never sees its text.
 
 Layer 1 can equally be `RequireAuthorization()` on the builder `MapDataStudio()` returns. Both cover
 the studio's pages **and** its Blazor circuit, which is the half that matters most: a page that answers

@@ -583,8 +583,9 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
             return MarkedUnderPolicy(tenants);
         }
 
+        // All or nothing: a policy that threw while the tenants were judged lists no tenant (event 9221, below).
         List<string> allowed = await authorization
-            .FilterAsync(
+            .FilterOrThrowAsync(
                 tenants.Ids,
                 tenantId => new StudioScope(storeKey, databaseId, tenantId),
                 take: null,
