@@ -11,7 +11,7 @@ the authentication given to AddCluster, applied first and checked
 the authentication given to AddCluster (what it holds is never shown)
 
 [BatchTooLarge]
-a record batch that decompresses to more than 100 MiB is more than the driver reads: its partition is reported as failed, the batch is never read and the scan does not skip it
+a record batch that decompresses to more than 100 MiB is more than the driver reads: the driver stops reading that partition, which the scan reports as could not be read; the batch is neither read nor skipped
 
 [CallbackRunsChecked]
 a builder callback, run first and checked

@@ -63,14 +63,14 @@ internal static class KafkaDekafText
     /// <summary>The Settings page's value of a cluster whose authentication was given to <c>AddCluster</c> and is applied by the driver.</summary>
     public const string AuthenticationRunsChecked = "the authentication given to AddCluster, applied first and checked";
 
-    /// <summary>Why the engine pins four of the scan consumer's tuning settings.</summary>
+    /// <summary>Why the engine pins five of the scan consumer's tuning settings (prefetch depth, connections per broker, fetch buffer memory, CRC checks and the queued minimum).</summary>
     public const string DefaultsPinned = "Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory or turn its prefetch off";
 
     /// <summary>Why a cluster's builder callback runs on the studio's clients and its interceptors and handlers do not.</summary>
     public const string HostCodeNeverRuns = "a cluster's builder callback runs first and the studio's settings last, behind a read-only check; no interceptor or handler of the host's runs";
 
     /// <summary>Why the engine sets <c>max.decompressed.batch.bytes</c> and what it does about a batch over it (100 MiB is <c>DekafConsumerSettings.MaxDecompressedBatchBytes</c>, which a test holds equal).</summary>
-    public const string BatchTooLarge = "a record batch that decompresses to more than 100 MiB is more than the driver reads: its partition is reported as failed, the batch is never read and the scan does not skip it";
+    public const string BatchTooLarge = "a record batch that decompresses to more than 100 MiB is more than the driver reads: the driver stops reading that partition, which the scan reports as could not be read; the batch is neither read nor skipped";
 
     /// <summary>Why the engine sets <c>enable.metrics.push</c>.</summary>
     public const string NoMetricsPush = "the studio's clients never appear in the cluster's client metrics (KIP-714 client telemetry is off in every client, admin and scan)";
