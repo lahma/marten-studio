@@ -1,6 +1,6 @@
 # UI, CSS, JS and Blazor
 
-This is the full text of D22 to D26. AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
+This is the full text of D22 to D26, D55 and D56. AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
 
 ## D22
 
@@ -106,7 +106,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts.
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, and `UX3-BRAND` (D56) last.
 
 ## D55
 
@@ -224,6 +224,40 @@ that a converted page marks its main content. `StandingProseTests` counts the st
 browser suite's `PageAnatomyScenarioTests` measures a converted page in Chromium: that the rail's folds are remembered and restored before paint, that a workbench's result touches
 its input, how many rows fit, that the document does not scroll while the region does, where a menu opens, and that
 what a visitor folds is still folded after a reload.
+
+## D56
+
+**D56 — The studio ships its own typeface, palette and mark.** The shell looked like the stock slate and blue of any admin
+template; the owner chose its own look from a brand sheet (2026-12-14: typeface pair B, palette 1 and mark X). Three parts, each held by a test:
+
+1. **The typeface is IBM Plex Sans and IBM Plex Mono**, under the SIL Open Font License 1.1, as WOFF2 (latin) in the shell's
+   `src/DataStudio/wwwroot/fonts/`, served under `_content/DataStudio/fonts/` with the licence beside them (`OFL.txt`, the upstream
+   text with IBM's copyright line). Only the weights the stylesheet uses are shipped: Plex Sans 400, 500, 600 and 700 (the values of
+   `--ms-font-weight-normal`, `-medium`, `-semibold` and `-bold`) and Plex Mono 400 and 700, a heavier code weight being the nearest the browser
+   has. `@font-face` rules open `studio.css` (section 0), with `font-display: swap` and a `src` relative to the stylesheet (`../fonts/…`), which is
+   what resolves under the mount and its mirror (D11); `--ms-font-family` and `--ms-font-mono` name the face first and keep the system stacks
+   behind it as the fallback. Nothing is fetched from a CDN, and the rules are in the stylesheet that only the studio's own document loads, so
+   nothing reaches a host's page (the first constraint of AGENTS.md). Adding a weight means using it first: `The_fonts_shipped_are_the_faces_declared_and_the_weights_used`
+   fails a font file no `@font-face` names and a sans weight the stylesheet does not use, or uses without a file.
+2. **The palette is Harbor**: cool grey neutrals with a green cast, one deep teal accent, and the status colours kept apart from it (info is
+   blue, running violet), in both themes. The 26 colour tokens were edited in place in the four theme blocks of section 1 and in the two
+   later muted-text overrides (`1.1-UX-FIX-B` and `B2`, whose banners still quote the slate values), and the JSON viewer's chrome tokens follow the
+   surfaces. Text on a status fill follows `--ms-color-text-inverse` (the nav badges and the anonymous banner), so a badge passes in the dark
+   theme, where a fixed white did not. **The contrast tests read the stylesheet**: `StylesheetTests.Brand` parses the token values of each theme
+   block (the light and dark system spellings and the two explicit themes, the later declaration winning), asserts the spellings agree and the
+   whole palette is declared, and measures every pair the studio draws (text, secondary and muted text on the page, the surface, the table head and the
+   hover surface; the accent as text and as an edge; button text on the accent; each status as text, on its notice and as an edge; badge text on the
+   danger and warning fills; the control edge) at 4.5:1 for text and 3:1 for an edge. A palette change moves the numbers, and a value that fails fails the test.
+3. **The mark is the sliced D**: a D cut into three rows, on its own accent tile, drawn by hand as one rectangle and two paths on a 32 unit
+   grid (`Components/Shared/BrandMark.razor`; no icon library, no font outline). Its tile is `--ms-color-primary`, its D `--ms-color-text-inverse` and its
+   slices the tile's colour again, by classes of the `UX3-BRAND` section, so it follows the theme. The rail draws it at 24 px beside the wordmark in
+   the wide rail and alone in the 56 px one; the front page draws it at 36 px beside the title; `wwwroot/favicon.svg` is the same drawing with the
+   two themes' accent in its own `style` element (`prefers-color-scheme`), which is the one place a colour is a literal, held equal to the tokens by a
+   test. The wordmark (`BrandWordmark.razor`, "Data Studio" in a monoline alphabet drawn from paths) is used only while the host's title is the
+   default, the one text it can draw; a host's own `Title` is set as text, in the UI face, and the title is the rail's accessible name either way.
+
+Fonts and a hand-drawn mark are not a UI, CSS or icon library under hard rule 3: the studio ships a typeface under an open licence and drawings of
+its own, and nothing in either is a component, a class set or an icon set that a host or the studio takes a dependency on.
 
 ## Menus and the rail
 

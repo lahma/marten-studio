@@ -2,10 +2,18 @@
 <div class="ms-anonymous-banner" role="alert"><strong>This studio is served to anyone (AllowAnonymous)</strong><span>The Kafka pages show the clusters, topics, partitions and consumer groups this application&#x27;s Kafka credentials can describe, and whatever its capabilities read.</span></div>
 
 <!-- rail -->
-<aside class="ms-sidebar" role="navigation" aria-label="Data Studio navigation"><div class="ms-sidebar-inner"><div class="ms-sidebar-brand"><svg class="ms-sidebar-brand-logo" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="14" cy="7" rx="10" ry="4" stroke="currentColor" stroke-width="2"></ellipse>
-            <path d="M4 7v14c0 2.2 4.5 4 10 4s10-1.8 10-4V7" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-            <path d="M4 14c0 2.2 4.5 4 10 4s10-1.8 10-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-        <span class="ms-sidebar-brand-text">Data Studio</span></div>
+<aside class="ms-sidebar" role="navigation" aria-label="Data Studio navigation"><div class="ms-sidebar-inner"><div class="ms-sidebar-brand"><svg class="ms-brand-mark" viewBox="0 0 32 32" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect class="ms-brand-tile" width="32" height="32" rx="7.5"></rect>
+    <path class="ms-brand-d" d="M9 7.5H15.2A8.5 8.5 0 0 1 15.2 24.5H9Z"></path>
+    <path class="ms-brand-slice" d="M6.5 13.3H26M6.5 18.7H26" stroke-width="1.9"></path></svg><span class="ms-sidebar-brand-text"><svg class="ms-brand-wordmark" viewBox="-1.80 -1.80 101.60 15.60" height="15" width="97.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path transform="translate(0.00 0)" d="M0 0H3A6 6 0 0 1 3 12H0Z"></path>
+    <path transform="translate(12.40 0)" d="M7 8.5A3.5 3.5 0 1 0 0 8.5A3.5 3.5 0 1 0 7 8.5M7 5V12"></path>
+    <path transform="translate(22.80 0)" d="M2.2 1V9.6A2.4 2.4 0 0 0 4.6 12M0 5H4.8"></path>
+    <path transform="translate(31.20 0)" d="M7 8.5A3.5 3.5 0 1 0 0 8.5A3.5 3.5 0 1 0 7 8.5M7 5V12"></path>
+    <path transform="translate(48.00 0)" d="M6.4 2.2C5.2 0.2 0.6 0.4 0.6 3.3C0.6 6.4 6.4 5.6 6.4 8.8C6.4 11.9 1.4 12 0.3 9.8"></path>
+    <path transform="translate(58.40 0)" d="M2.2 1V9.6A2.4 2.4 0 0 0 4.6 12M0 5H4.8"></path>
+    <path transform="translate(66.80 0)" d="M0 5V8.5A3.5 3.5 0 0 0 7 8.5M7 5V12"></path>
+    <path transform="translate(77.20 0)" d="M7 8.5A3.5 3.5 0 1 0 0 8.5A3.5 3.5 0 1 0 7 8.5M7 0V12"></path>
+    <path transform="translate(87.60 0)" d="M0 5V12M0 0.9V1"></path>
+    <path transform="translate(91.00 0)" d="M7 8.5A3.5 3.5 0 1 0 0 8.5A3.5 3.5 0 1 0 7 8.5"></path></svg><span class="ms-sr-only">Data Studio</span></span></div>
 
     <nav><ul class="ms-sidebar-nav"><li class="ms-rail-fold-item"><details class="ms-rail-fold" open data-ms-remember="rail:kafka/kafka" data-ms-current="true"><summary class="ms-rail-fold-summary" title="Kafka"><span class="ms-sidebar-section">Kafka</span>
                             <span class="ms-rail-fold-name">Kafka</span>

@@ -148,7 +148,9 @@ public class NavMenuFoldTests
         IRenderedComponent<Front> page = context.Render<Front>();
 
         page.Find("h1.ms-page-title").TextContent.Trim().Should().NotBeEmpty();
-        page.Find(".ms-page-header").ParentElement!.ClassList.Should().Contain("ms-front");
+        page.Find(".ms-page-header").ParentElement!.ClassList.Should().Contain("ms-front-lockup", "the title stands beside the studio's mark (D56)");
+        page.Find(".ms-front-lockup").ParentElement!.ClassList.Should().Contain("ms-front");
+        page.Find(".ms-front-lockup .ms-brand-mark").GetAttribute("aria-hidden").Should().Be("true");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-front-tiles");
         page.FindAll(".ms-about-toggle").Should().BeEmpty("the front page has nothing to explain: no About to open");
     }

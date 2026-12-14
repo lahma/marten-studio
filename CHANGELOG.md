@@ -103,6 +103,12 @@ The tenth preview of 3.0.
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
   the browser.
+- **Look, every module:** the studio has a typeface, a palette and a mark of its own. IBM Plex Sans and IBM Plex Mono (SIL Open Font License
+  1.1, WOFF2, four sans weights and two mono, 120 KB, served from the shell's own assets with the system fonts as the fallback; nothing is fetched
+  from a CDN or loaded into a host's page); the Harbor palette, teal on cool grey, in the light and the dark theme, every text pair at least
+  4.5:1 and every edge at least 3:1, measured by the tests on the values the stylesheet declares; and a mark, a D cut into three rows on an accent
+  tile, in the rail (beside the wordmark, alone in the narrow rail), on the front page and as the favicon in both themes. The badge text on a
+  status fill follows the theme, so the rail's badges read in the dark theme (D56).
 
 # 3.0.0-preview.9
 

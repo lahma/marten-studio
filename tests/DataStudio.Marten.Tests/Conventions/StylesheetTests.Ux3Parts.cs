@@ -88,20 +88,6 @@ public partial class StylesheetTests
         Declaration(".ms-stat-tile", "text-decoration", section).Should().Be("none");
     }
 
-    /// <summary>The numbers of the report: a tile's value is the text colour and its label the secondary text colour, on the surface, in both themes, at rest and hovered (the same: a hover moves the border).</summary>
-    [Theory]
-    [InlineData("#0f172a", "#ffffff", 17.85)]
-    [InlineData("#475569", "#ffffff", 7.58)]
-    [InlineData("#f1f5f9", "#1e293b", 13.35)]
-    [InlineData("#94a3b8", "#1e293b", 5.71)]
-    public void A_stat_tiles_value_and_label_have_the_contrast_the_section_claims(string foreground, string background, double claimed)
-    {
-        double ratio = ContrastRatio(foreground, background);
-
-        Math.Round(ratio, 2).Should().Be(claimed);
-        ratio.Should().BeGreaterThanOrEqualTo(4.5);
-    }
-
     [Fact]
     public void A_finding_rows_summary_wraps_and_is_never_cut_and_its_severity_has_a_colour_each()
     {

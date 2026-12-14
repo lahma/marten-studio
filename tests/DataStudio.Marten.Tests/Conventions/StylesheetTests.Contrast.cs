@@ -14,9 +14,9 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </remarks>
 public partial class StylesheetTests
 {
-    private const string DarkMuted = "#8796ac";
+    private const string DarkMuted = "#8fa0a3";
     private const string DarkBadge = "#93c5fd";
-    private const string LightMuted = "#5e6d83";
+    private const string LightMuted = "#556467";
     private const string AdviceSelectorDarkSystem = ".ms-studio:not([data-theme=\"light\"]) .ms-conn-advice";
     private const string AdviceSelectorDarkTheme = ".ms-studio[data-theme=\"dark\"] .ms-conn-advice";
     private const string AdviceSelectorLightTheme = ".ms-studio[data-theme=\"light\"] .ms-conn-advice";
@@ -30,7 +30,7 @@ public partial class StylesheetTests
     {
         string section = Section("1.1-UX-FIX-B Skip link");
 
-        string systemDark = AtRuleBlock("@media (prefers-color-scheme: dark)", DarkMuted);
+        string systemDark = AtRuleBlock("@media (prefers-color-scheme: dark)", ".ms-conn-advice");
         Declaration(":root", "--ms-color-text-muted", systemDark).Should().Be(DarkMuted);
         Declaration(AdviceSelectorDarkSystem, "color", systemDark).Should().Be(DarkBadge);
 
@@ -69,21 +69,32 @@ public partial class StylesheetTests
         section.Should().NotContain(DarkMuted).And.NotContain(DarkBadge);
     }
 
-    /// <summary>The ratios the two sections' comments claim are the ratios of the values they declare.</summary>
+    /// <summary>
+    /// The two sections' own values (the muted text of each theme and the Connection page's advice badge) read the palette's tokens, so they are measured on
+    /// the surfaces, the page and the notice they are drawn on, as the theme blocks declare them (D56; the sections' banners quote the slate values they replaced).
+    /// </summary>
     [Theory]
-    [InlineData(LightMuted, "#ffffff", 5.26)]
-    [InlineData(LightMuted, "#f8fafc", 5.03)]
-    [InlineData(LightMuted, "#f1f5f9", 4.80)]
-    [InlineData("#1d4ed8", "#dbeafe", 5.49)]
-    [InlineData(DarkMuted, "#1e293b", 4.87)]
-    [InlineData(DarkMuted, "#0f172a", 5.94)]
-    [InlineData(DarkBadge, "#1e3a5f", 6.38)]
-    public void The_contrast_the_sections_claim_is_the_contrast_the_values_have(string foreground, string background, double claimed)
+    [InlineData("light", LightMuted, "text-muted")]
+    [InlineData("dark", DarkMuted, "text-muted")]
+    public void The_muted_text_the_sections_declare_is_the_palettes_and_is_readable_on_every_surface(string theme, string declared, string token)
     {
-        double ratio = ContrastRatio(foreground, background);
+        Dictionary<string, string> tokens = ThemeTokens()[theme + "-explicit"];
 
-        Math.Round(ratio, 2).Should().Be(claimed);
-        ratio.Should().BeGreaterThanOrEqualTo(4.5, "WCAG AA for normal text");
+        tokens[token].Should().Be(declared, "the section's override and the theme block say one colour");
+        foreach (string surface in new[] { "bg", "surface", "surface-alt", "surface-hover" })
+        {
+            ContrastRatio(declared, tokens[surface]).Should().BeGreaterThanOrEqualTo(4.5, "muted text on {0} in the {1} theme, WCAG AA for normal text", surface, theme);
+        }
+    }
+
+    /// <summary>The advice badge's text is read on the info notice it is drawn on, in each theme.</summary>
+    [Fact]
+    public void The_advice_badge_has_the_contrast_of_its_notice_in_both_themes()
+    {
+        Dictionary<string, Dictionary<string, string>> tokens = ThemeTokens();
+
+        ContrastRatio(tokens["light-explicit"]["primary-hover"], tokens["light-explicit"]["info-bg"]).Should().BeGreaterThanOrEqualTo(4.5);
+        ContrastRatio(DarkBadge, tokens["dark-explicit"]["info-bg"]).Should().BeGreaterThanOrEqualTo(4.5);
     }
 
     /// <summary>The raw stylesheet from the section's banner to the next banner, comments removed.</summary>

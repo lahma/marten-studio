@@ -47,8 +47,9 @@ public partial class ShellIconTests
         document.Root.Attribute("viewBox").Should().NotBeNull("an icon scales to the tab");
 
         string[] elements = [.. document.Descendants().Select(static x => x.Name.LocalName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        elements.Should().OnlyContain(static x => x == "svg" || x == "rect" || x == "g" || x == "ellipse" || x == "path",
-            "shapes only: no script, no image, no style, no reference to anything outside the file; found " + string.Join(", ", elements));
+        elements.Should().OnlyContain(static x => x == "svg" || x == "rect" || x == "g" || x == "ellipse" || x == "path" || x == "style",
+            "shapes and one style element only (the dark tab's colours, D56): no script, no image, no reference to anything outside the file; found " + string.Join(", ", elements));
         text.Should().NotContain("href", "nothing outside the file");
+        text.Should().NotContain("@import").And.NotContain("url(", "the style element draws the icon's own shapes and loads nothing");
     }
 }

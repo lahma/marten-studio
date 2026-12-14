@@ -106,6 +106,7 @@ src/DataStudio/Services/Settings/        The module seam: shell settings and des
                                          navigation records, the registration marker
 src/DataStudio/wwwroot/                  static web assets, packed under `_content/DataStudio/`
 src/DataStudio/wwwroot/css/              the one stylesheet, studio.css
+src/DataStudio/wwwroot/fonts/            the studio's own typeface: IBM Plex Sans and Mono as WOFF2, with their SIL OFL licence (D56)
 src/DataStudio/wwwroot/js/               the studio's browser helpers, studio.js, loaded by the shell (never a
                                          Blazor JS initializer - see StudioDocument.razor)
 src/DataStudio.Postgres/                      The Postgres module's Razor Class Library: routes, scope,
