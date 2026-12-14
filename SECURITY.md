@@ -4,12 +4,12 @@
 
 Data Studio's packages ship together, at one version, each pinned exactly to the ones below it: `DataStudio`,
 `DataStudio.Database.Core` and `DataStudio.Database` (from 3.0), `DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite` (from 3.0), `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (from 3.0),
-`DataStudio.Kafka` and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line only.
+`DataStudio.Kafka` and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line (3.x) and in 2.x, the line for Marten 9 and Wolverine 6, which gets security fixes and little else: no new features.
 
 | Version | Supported |
 |---|---|
 | 3.x (latest minor) | Yes |
-| 2.x (latest minor) | Yes |
+| 2.x (latest minor) | Security fixes only |
 | 1.3.x (Marten Studio, Postgres Studio, KStudio) | No: upgrade to 2.x ([docs/upgrading.md](docs/upgrading.md)) |
 | 1.2 and earlier | No |
 | 0.x | No |
