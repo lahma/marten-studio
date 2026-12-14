@@ -296,4 +296,31 @@ public partial class StylesheetTests
         rule.Should().Contain("text-decoration: underline");
         Matches(".ms-kv a:not(.ms-btn):not(.ms-button):hover", section).Should().HaveCount(1);
     }
+
+    /// <summary>A focused row of the documents list draws an inset ring, as the row grid's rows do, and the ring keeps 3:1 against every row it can stand on.</summary>
+    [Fact]
+    public void A_focused_document_row_draws_the_row_grids_inset_ring_which_keeps_three_to_one_in_both_themes()
+    {
+        string section = Ux3LookSection();
+
+        Matches(".ms-doc-row:focus-visible", section).Should().NotBeEmpty();
+        string ring = Matches(".ms-doc-row:focus-visible", section)[0];
+        ring.Should().Contain(".ms-row-grid tbody .ms-row-item:focus-visible", "one ring for a focused row, in both lists");
+        Declaration(".ms-doc-row:focus-visible", "outline", section).Should().Be("2px solid var(--ms-color-primary-hover)");
+        Declaration(".ms-doc-row:focus-visible", "outline-offset", section).Should().Be("-2px", "inset, so the scroll region does not clip it");
+
+        // The rows a ring can stand on: a plain one, a hovered one and a selected one; read from the first palette block of each theme.
+        foreach (string theme in new[] { "light", "dark" })
+        {
+            string palette = Matches($".ms-studio[data-theme=\"{theme}\"]")[0];
+            string Token(string name) => Regex.Match(palette, Regex.Escape(name) + @":\s*(?<value>#[0-9a-fA-F]{6})\s*;", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups["value"].Value;
+
+            string ringColour = Token("--ms-color-primary-hover");
+            ringColour.Should().NotBeEmpty();
+            foreach (string background in new[] { "--ms-color-surface", "--ms-color-surface-hover", "--ms-color-primary-light" })
+            {
+                ContrastRatio(ringColour, Token(background)).Should().BeGreaterThanOrEqualTo(3, $"{theme}: the focus ring on {background} (WCAG 1.4.11)");
+            }
+        }
+    }
 }
