@@ -33,28 +33,44 @@ internal sealed class KafkaLogOnce(TimeProvider timeProvider)
     /// </remarks>
     public static LogLevel WarningOrDebug(KafkaLogOnce once, string key) => once.Acquire(key) ? LogLevel.Warning : LogLevel.Debug;
 
+    /// <remarks>
+    /// "First" is decided by the write that succeeded and by nothing else: a flag set inside <c>AddOrUpdate</c>'s factories would be set by
+    /// every thread whose factory ran, and the add factory runs on more than one thread for one key (the loser's add is retried through the
+    /// update factory, which returns the winner's value and sets nothing back). So the key is added with <c>TryAdd</c> or, once its window has
+    /// passed, replaced with <c>TryUpdate</c> from the very value read, and the thread that loses either race re-reads and finds a fresh
+    /// entry: it is not first, somebody else has just logged. The loop turns again only when a pruned entry vanished between the read and the
+    /// update, so that the key is added instead.
+    /// </remarks>
     private bool Acquire(string key)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
-        bool first = false;
+        bool first;
 
-        lastLogged.AddOrUpdate(
-            key,
-            _ =>
+        while (true)
+        {
+            if (!lastLogged.TryGetValue(key, out DateTimeOffset previous))
             {
-                first = true;
-                return now;
-            },
-            (_, previous) =>
-            {
-                if (now - previous >= Window)
+                if (lastLogged.TryAdd(key, now))
                 {
                     first = true;
-                    return now;
+                    break;
                 }
 
-                return previous;
-            });
+                continue;
+            }
+
+            if (now - previous < Window)
+            {
+                first = false;
+                break;
+            }
+
+            if (lastLogged.TryUpdate(key, now, previous))
+            {
+                first = true;
+                break;
+            }
+        }
 
         if (first && lastLogged.Count > PruneThreshold)
         {
