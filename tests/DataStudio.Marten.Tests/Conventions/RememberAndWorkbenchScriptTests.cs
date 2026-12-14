@@ -1,7 +1,7 @@
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// UX3-KIT: studio.js keeps what a visitor opens and the workbench's measure, at the text level as the repository's other script
+/// UX3-KIT: studio-head.js keeps what a visitor opens (and restores it before the first paint) and studio.js the workbench's measure, at the text level as the repository's other script
 /// tests are: what a browser does with them is for the browser suite, and what must never be there - a cookie, a call to .NET -
 /// is something text can prove.
 /// </summary>
@@ -71,6 +71,24 @@ public class RememberAndWorkbenchScriptTests
         remember.Should().NotContain("applyWithin(node.parentNode", "an inserted element is restored on its own, not by rescanning its parent");
         HeadScript.Should().NotContain("martenStudio.workbench =", "the workbench is studio.js's, defined later, and asked for behind a guard");
         remember.Should().Contain("typeof workbench.refresh === \"function\"");
+    }
+
+    [Fact]
+    public void Remember_restores_only_the_top_most_inserted_elements_and_keeps_no_stale_panel_state()
+    {
+        string remember = Module("window.martenStudio.remember = window.martenStudio.remember ||");
+
+        // One pass: the elements the records name are collected, and one whose parent is also among them is left to that parent's subtree, so a subtree is queried once.
+        remember.Should().Contain("added.add(node)").And.Contain("!added.has(node.parentNode)").And.Contain("node.isConnected");
+        remember.Should().NotContain("node.id && waiting.has", "the panels waited for are looked up once a pass, not asked of every inserted node");
+        remember.Should().Contain("function flushWaiting()").And.Contain("document.getElementById(id)");
+        remember.IndexOf("flushWaiting();", StringComparison.Ordinal).Should().BeGreaterThan(remember.IndexOf("restoreNode(node, state);", StringComparison.Ordinal),
+            "the panels are looked up after the pass has restored the toggles that may wait for them");
+
+        // An entry goes when its panel is found by anyone, and what is left goes when the document is parsed.
+        remember.Should().Contain("showPanel(panel, open);\n                waiting.delete(id);", "a toggle that finds its panel drops the entry, so a stale value cannot restore a later panel");
+        remember.Should().Contain("waiting.clear();");
+        remember.Should().Contain("document.addEventListener(\"DOMContentLoaded\", settle, { once: true });");
     }
 
     [Fact]

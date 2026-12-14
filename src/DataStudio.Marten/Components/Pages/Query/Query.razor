@@ -383,7 +383,7 @@
         {
             @* Issue #88: the SQL mode's lists are the console's, so they are left out while it cannot run; the other modes keep theirs.
                Closed until the visitor opens it with the header's Saved button, or Save… asks for a name; the browser script owns
-               `hidden` (studio.js), and Blazor never changes it. *@
+               `hidden` (studio-head.js), and Blazor never changes it. *@
             <aside id="@SavedQueriesPanel.Id" class="ms-query-side" aria-label="Saved and recent queries" hidden>
                 <SavedQueryDrawer @ref="drawer"
                                   StoreKey="@State.ActiveScope?.StoreKey"

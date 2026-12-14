@@ -44,7 +44,7 @@
         @if (Capabilities.IsEnabled(StudioCapability.RunSql))
         {
             @* Issue #88: saved and recent queries are the console's, so they are left out while the console cannot run. Closed until the
-               visitor opens it with the header's Saved button, or Save… asks for a name; the browser script owns `hidden` (studio.js). *@
+               visitor opens it with the header's Saved button, or Save… asks for a name; the browser script owns `hidden` (studio-head.js). *@
             <aside id="@SavedQueriesPanel.Id" class="ms-query-side" aria-label="Saved and recent queries" hidden>
                 <SavedQueryDrawer @ref="drawer"
                                   StoreKey="@State.ActiveScope?.StoreKey"
