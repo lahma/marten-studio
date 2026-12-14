@@ -56,8 +56,6 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
     /// <summary>The state of that failure: the engine gave none.</summary>
     internal const string ConnectionFailedState = "CONNECTION";
 
-    private const string Unknown = "(unknown)";
-
     private readonly StudioSourceResolver resolver;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioActionLog audit;

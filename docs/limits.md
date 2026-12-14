@@ -86,7 +86,7 @@ The long form is in [`security.md`](security.md). The short form:
   anomaly on a path the studio polls every `RefreshInterval` is logged at `Warning` **once per store,
   database and exception type per ten minutes**, and at `Debug` in between, so filter on the event id
   rather than muting the category. The key differs for one event: **9231 is once per policy (source or write) and kind of failure**, whatever store or
-  database was named, because a visitor shapes what the question names; the line still names it, escaped and bounded (the Kafka module's 9612 is once per cluster and kind of failure):
+  database was named, because a visitor shapes what the question names, so a second store's failure of the same kind is written at `Debug` for the rest of the window; the line still names it, escaped and bounded (the Kafka module's 9612 is once per cluster and kind of failure):
 
   | Id | Event | Logged when |
   |---|---|---|
@@ -103,7 +103,7 @@ The long form is in [`security.md`](security.md). The short form:
   | 9219 | `TenantDiscoveryFailed` | The scope selector could not discover a store's tenants |
   | 9220 | `LiveUpdateHandlerFailed` | A page's own refresh-failure handler threw |
   | 9221 | `TenantPolicyFailed` | The store policy threw while the scope selector filtered a database's tenants |
-  | 9231 | `ScopePolicyFailed` | The source or write policy (or what it asks) threw while the studio asked about one scope: the request is treated as not authorized; `Warning` once per ten minutes per policy and kind of failure, whatever store or database was named |
+  | 9231 | `ScopePolicyFailed` | The source or write policy (or what it asks) threw while the studio asked about one scope: the request is treated as not authorized; `Warning` once per ten minutes per policy and kind of failure, whatever store or database was named; a second store's failure of the same kind is written at `Debug` for the rest of the window |
   | 9222 | `HealthCheckFailed` | A health check failed for a reason nobody chose; one the host's setup rules out is Debug |
   | 9223, 9224 | `HealthActionFailed`, `HealthActionRefused` | A finding's action a visitor pressed failed for an unexpected reason (always Warning, one line per press); or was refused (Debug) |
   | 9246 | `SessionActivityReadFailed` | Database › Sessions could not read the sessions for a reason other than a privilege or a timeout |

@@ -22,9 +22,6 @@ namespace DataStudio.Services;
 /// </remarks>
 internal sealed class StudioActivity
 {
-    /// <summary>Who an entry is recorded under when nothing has said who the circuit belongs to.</summary>
-    private const string Unknown = "(unknown)";
-
     private readonly StudioActionLogService ring;
     private readonly AuthenticationStateProvider authenticationStateProvider;
     private readonly IReadOnlyList<IStudioAuditScopeGate> scopeGates;

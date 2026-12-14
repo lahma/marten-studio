@@ -43,6 +43,7 @@ internal sealed class KafkaState(
     public const string ClusterParameter = "cluster";
 
     private Task? initialization;
+    private bool loadFaulted;
 
     /// <summary>The cluster entry in scope, or <see langword="null" /> when the visitor may see none.</summary>
     public KafkaClusterEntry? ActiveCluster { get; private set; }
@@ -60,10 +61,13 @@ internal sealed class KafkaState(
     /// <param name="cancellationToken">Abandons this caller's wait.</param>
     /// <remarks>
     /// A load that faulted is not kept for the circuit's life: the next call asks again (a transient fault of the first load must not close every
-    /// page until the circuit reconnects). A caller that merely stopped waiting leaves the load as it is.
+    /// page until the circuit reconnects), and when that load succeeds the state notifies, as for a cluster change, so that what drew the clusters
+    /// before (the selector) draws them now. A caller that merely stopped waiting leaves the load as it is.
     /// </remarks>
     public async Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
     {
+        // Only the call that started a load after a fault announces it: the others wait for the same load.
+        bool announces = initialization is null && Volatile.Read(ref loadFaulted);
         Task load = initialization ??= InitializeAsync();
 
         try
@@ -72,8 +76,14 @@ internal sealed class KafkaState(
         }
         catch when (load.IsFaulted)
         {
+            Volatile.Write(ref loadFaulted, true);
             _ = Interlocked.CompareExchange(ref initialization, null, load);
             throw;
+        }
+
+        if (announces && load.IsCompletedSuccessfully && Interlocked.Exchange(ref loadFaulted, false))
+        {
+            await NotifyAsync();
         }
     }
 

@@ -85,8 +85,6 @@ internal sealed class QueryService : IQueryService
     /// <summary>How much of a statement goes into the audit ring's target column (<see cref="SqlConsoleService.AuditTargetLength" />).</summary>
     internal const int AuditTargetLength = SqlConsoleService.AuditTargetLength;
 
-    private const string Unknown = "(unknown)";
-
     private readonly StudioScopeResolver resolver;
     private readonly StudioAuthorization authorization;
     private readonly StudioCapabilityGuard capabilities;

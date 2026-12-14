@@ -26,8 +26,6 @@ internal sealed class KafkaActionLog(
     ILogger<KafkaActionLog> logger,
     AuthenticationStateProvider authenticationStateProvider)
 {
-    private const string Unknown = "(unknown)";
-
     /// <summary>The most characters of a target the ring keeps before an ellipsis, like the SQL console's.</summary>
     internal const int MaxTargetLength = 200;
 
