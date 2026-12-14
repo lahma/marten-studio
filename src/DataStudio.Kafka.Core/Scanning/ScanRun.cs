@@ -669,7 +669,7 @@ internal sealed class ScanRun : IDisposable
 
     /// <summary>
     /// Records were deleted below the position (decision 6.6). The log start is read again, the loss is counted, and the partition goes on from
-    /// the log start: an unassign and an assign, never a seek (SPIKE S3d). When it cannot go on, it ends with <c>OffsetGap</c> and says so.
+    /// the log start through <c>Reposition</c>, never a seek (SPIKE S3d). When it cannot go on, it ends with <c>OffsetGap</c> and says so.
     /// </summary>
     private bool OnOffsetsDeleted(PartitionState p)
     {

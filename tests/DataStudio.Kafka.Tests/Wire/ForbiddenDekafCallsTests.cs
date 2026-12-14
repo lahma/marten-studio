@@ -173,6 +173,7 @@ public class ForbiddenDekafCallsTests
         "IConsumerConfigurationInfo.get_HasInterceptors",
         "IConsumerConfigurationInfo.get_HasRecordFilter",
         "IConsumerPartitions.IncrementalAssign",
+        "IConsumerPartitions.IncrementalUnassign",
         "IConsumerPartitions.Pause",
         "IConsumerPartitions.Resume",
         "IInitializableKafkaClient.InitializeAsync",
