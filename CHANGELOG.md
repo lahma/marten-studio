@@ -72,6 +72,12 @@ The tenth preview of 3.0.
   2,536 px down; the SQLite page's settings start at about 177 px instead of 432. An "advice" link opens the note it names, folded or
   not. Relationships leads with its diagram, about 261 px down instead of 371. A fact longer than its line now breaks inside itself on
   a narrow screen, where it was cut.
+- **Projections and parked identities pages, Marten and Fisher modules:** the daemon is one status line, with a count of paused or
+  failed shards that goes to the first of them, and its controls and explanations fold under it, remembered; the shard table starts
+  about 268 px from the top of a 1440×900 window, where it started 634 px down, and the page no longer scrolls. Rebuild is an item of
+  each row's More actions menu: drawn disabled with its reason when it cannot be used, and opening its confirmation at once. A
+  refusal is said once, on the item; while a rebuild runs that the visitor may not cancel, a line says why there is no Cancel. The
+  parked identities page leads with its list.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
