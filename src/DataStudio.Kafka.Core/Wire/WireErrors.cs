@@ -109,7 +109,11 @@ internal abstract record WireError
     /// <summary>Anything else.</summary>
     /// <param name="FailedCode">The Confluent <c>ErrorCode</c> name.</param>
     /// <param name="IsFatal">Whether the client cannot go on.</param>
-    public sealed record Failed(string FailedCode, bool IsFatal) : WireError
+    /// <param name="PartitionAbandoned">
+    /// Whether the driver will not read the partition this failure names again (the Dekaf driver's batch over the decompression bound): the scan then ends that partition as <c>Unreadable</c> at once. Only a failure that
+    /// carries a partition and says this is acted on; a non-fatal failure of a driver that keeps the partition readable leaves it as it is.
+    /// </param>
+    public sealed record Failed(string FailedCode, bool IsFatal, bool PartitionAbandoned = false) : WireError
     {
         /// <inheritdoc />
         public override string Code => FailedCode;

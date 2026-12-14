@@ -187,6 +187,12 @@ internal enum PartitionEndState
 
     /// <summary>The scan stopped before the partition finished.</summary>
     NotReached,
+
+    /// <summary>
+    /// The driver stopped reading the partition and will not read it again in this scan, because of what is in it (the Dekaf driver's batch that decompresses to more than it reads, <c>WireError.Failed.PartitionAbandoned</c>):
+    /// what is past that point was not read, so a negative is not proven there (D38). Last, so that no value moves.
+    /// </summary>
+    Unreadable,
 }
 
 /// <summary>Why a start was refused (decision 9.7). A refusal is a value, never a queue.</summary>

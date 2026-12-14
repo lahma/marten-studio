@@ -373,6 +373,8 @@ public class LogLevelsTests
             "librdkafka declared a client fatally failed; the client is unusable until it is rebuilt."),
         ["src/DataStudio.Kafka.Core/Logging/KafkaEngineLog.Clients.cs : 9663 ShutdownTimedOut"] = (Verdict.Fault,
             "Scans did not stop within 10 s of shutdown; an operation ended half-done, once per host stop."),
+        ["src/DataStudio.Kafka.Core/Logging/KafkaEngineLog.Scans.cs : 9683 PartitionUnreadable"] = (Verdict.Throttled,
+            "The Dekaf driver stopped reading a partition for good (a batch it will not decompress); scans and tails repeat over the same partition, so Warning once per cluster, topic, partition and code per ten minutes, Debug in between, with no value in the line."),
         ["src/DataStudio.Kafka.Core/Logging/KafkaEngineLog.Scans.cs : 9668 ScanFailed"] = (Verdict.VisitorAction,
             "A scan a visitor started ended with an unexpected exception; one line per scan, exception kind only, and the page says the same."),
 

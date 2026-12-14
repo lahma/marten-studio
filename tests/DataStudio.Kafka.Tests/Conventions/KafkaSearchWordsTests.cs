@@ -72,6 +72,7 @@ public class KafkaSearchWordsTests
                 new KafkaPartitionResult("orders", 1, 0, 10, 10, PartitionEndState.NotAuthorized, 0, 0, 0, 0, 0),
                 new KafkaPartitionResult("orders", 2, 0, 10, 6, PartitionEndState.Stalled, 6, 60, 0, 0, 0),
                 new KafkaPartitionResult("orders", 3, 0, 10, 10, PartitionEndState.OffsetGap, 8, 80, 0, 0, 0),
+                new KafkaPartitionResult("orders", 4, 0, 10, 5, PartitionEndState.Unreadable, 5, 50, 0, 0, 0),
             ],
             Notes = [new WindowNote.CompactedTopic("orders"), new WindowNote.IncludesUncommitted()],
             Gaps = [new KafkaScanGap("orders", 3, 2, 4, 2)],

@@ -258,7 +258,7 @@ public class DekafScanReaderRulesTests
         WireReadOutcome.Failure failure = DekafScanReader.Classify(DekafBuilt.BatchTooLarge("orders", 3, 100, 164), [new WirePartition("orders", 0), new WirePartition("orders", 3)]);
 
         failure.Partition.Should().Be(new WirePartition("orders", 3));
-        failure.Error.Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false));
+        failure.Error.Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false, PartitionAbandoned: true));
     }
 
     [Fact]
