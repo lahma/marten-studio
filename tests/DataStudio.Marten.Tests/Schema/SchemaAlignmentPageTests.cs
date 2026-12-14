@@ -128,9 +128,12 @@ public class SchemaAlignmentPageTests
         var page = RenderTab(context, "tables");
 
         page.Find(".ms-schema-partitions").TextContent.Trim().Should().Be("partitioned");
-        page.Find(".ms-schema-partition-note").TextContent.Should()
+        // A figure that was withheld is a partial result: it stays a visible line, and is not in the hint that explains the columns.
+        var withheld = page.Find("p.ms-schema-partition-note");
+        withheld.TextContent.Should()
             .Contain("MartenOptions.Capabilities.BrowseDatabase")
             .And.Contain("number of tenants");
+        withheld.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll("tbody tr").Should().ContainSingle("a partitioned table is one row, whatever its partitions");
     }
 

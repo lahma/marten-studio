@@ -58,8 +58,9 @@
 
                 @if (configuration.Store.Connections.Count > 0)
                 {
-                    <h3 class="ms-config-group-title">
-                        Connections and sessions
+                    @* The hint stands beside the heading, never inside it: the note and its link would inherit the heading's case and spacing, and the heading's name would gain the hint. *@
+                    <div class="ms-heading-row">
+                        <h3 class="ms-config-group-title">Connections and sessions</h3>
                         <InfoHint Label="About connections and sessions">
                             What this application told @Settings.StoreText.EngineName about connecting.
                             @* The link's clause is the module's: a store module with no connection page says no more than what it was told. *@
@@ -69,7 +70,7 @@
                                 explains how each one affects the pool.</text>
                             }
                         </InfoHint>
-                    </h3>
+                    </div>
                     <div class="ms-config-grid" id="config-connections">
                         @foreach (ConfigurationValue value in configuration.Store.Connections)
                         {
@@ -192,13 +193,13 @@
 
                 @if (configuration.Features.Count > 0)
                 {
-                    <h3 class="ms-config-group-title">
-                        Newer than the studio's floor
+                    <div class="ms-heading-row">
+                        <h3 class="ms-config-group-title">Newer than the studio's floor</h3>
                         <InfoHint Label="About what is newer than the studio's floor">
                             What the studio uses when the host's @Settings.StoreText.EngineName has it, and does without when it does not. The health
                             advisor's remedies name these versions.
                         </InfoHint>
-                    </h3>
+                    </div>
                     <TableScroll Label="Runtime features table">
                         <table class="ms-table">
                             <thead>

@@ -442,17 +442,21 @@ public class EventFlowPageTests
         page.Find("[data-ms-main]").QuerySelector("table.ms-flow-table").Should().NotBeNull("the tables are inside the main content");
     }
 
-    /// <summary>The note on tag types opens beside its heading, with the words it had.</summary>
+    /// <summary>The note on tag types opens in a row beside its heading, with the words it had; the heading itself holds no hint, so its name and its case are its own.</summary>
     [Fact]
-    public void The_tag_types_note_is_a_hint_beside_its_heading()
+    public void The_tag_types_note_is_a_hint_in_a_row_beside_its_heading()
     {
-        using StudioComponentContext context = NewContext();
+        using StudioComponentContext context = NewContext(EventFlowFixtures.Sample() with
+        {
+            TagTypes = [new EventTagTypeModel("StudentId", "student", typeof(Guid), "Student", "mt_event_tag_student")],
+        });
 
         IRenderedComponent<FlowPage> page = Render(context);
 
-        foreach (var heading in page.FindAll("h2.ms-section-title").Where(static x => x.TextContent.Contains("Tag types", StringComparison.Ordinal)))
-        {
-            heading.QuerySelector(".ms-hint-popover")!.TextContent.Should().Contain("A DCB tag is attached to each event when it is appended");
-        }
+        var heading = page.FindAll("h2.ms-section-title").Where(static x => x.TextContent.Contains("Tag types", StringComparison.Ordinal)).Should().ContainSingle().Subject;
+        heading.TextContent.Trim().Should().Be("Tag types");
+        heading.QuerySelector(".ms-hint, .ms-hint-popover").Should().BeNull("the hint is not inside the heading");
+        heading.ParentElement!.ClassList.Should().Contain("ms-heading-row");
+        heading.ParentElement.QuerySelector(".ms-hint-popover")!.TextContent.Should().Contain("A DCB tag is attached to each event when it is appended");
     }
 }

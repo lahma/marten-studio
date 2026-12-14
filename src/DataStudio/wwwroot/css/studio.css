@@ -19430,21 +19430,70 @@ dialog.ms-modal::backdrop {
 
 /* ===== UX3-STORE-REPORTS: Configuration, Schema, Dead letters and Event flow are lists and reports (D55) ===== */
 
-/* What an apply says about itself (its outcome, or the service's refusal) stands under the Schema toolbar, on a line of its own: the apply menu is the toolbar's last item, so the
-   alert it raises is a flex item of the same wrapping row and takes the whole row. */
-.ms-schema-apply-outcome {
-    flex: 1 0 100%;
-    margin: 0;
+/* Apply, the first sentence of its caution, the hint with the rest and its refusal stand in one wrapping row under the notes they follow. */
+.ms-schema-apply-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-md);
+}
+
+/* A heading and the hint that explains its section stand side by side in one row; the hint is never inside the heading, whose case, spacing and accessible name are its own. */
+.ms-heading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+}
+
+/* The parking notice is one line that may open: its summary is the sentence, cut to one line with an ellipsis while it is closed and whole once it is open, and the link to the
+   parked identities is the body. A page that said it in two paragraphs started its table at 419 px at 1440x900. */
+.ms-dl-parked-details {
+    margin: 0 0 calc(-1 * var(--ms-space-xs));
+    font-size: var(--ms-font-size-sm);
+}
+
+/* A flex summary draws no list marker, and a block child of a list-item summary wraps under it: the marker is drawn here, in front of the sentence on its one line. */
+.ms-dl-parked-details > summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+    cursor: pointer;
+    min-width: 0;
+}
+
+.ms-dl-parked-details > summary::before {
+    content: "\25B8";
+    flex: none;
+}
+
+.ms-dl-parked-details[open] > summary::before {
+    content: "\25BE";
+}
+
+.ms-dl-parked-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-dl-parked-details[open] > summary .ms-dl-parked-text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
 }
 
 /* The Dead letters page stacks its view tabs, its filters and the table, and the page already spaces its blocks by one gap: the tabs and the filters give back the margins they
    added to it and the filters their padding, so the table starts on the first screen (D55, within 300 px of the top at 1440x900). */
 .ms-dl-views-snug {
-    margin-top: 0;
+    margin-top: calc(-1 * var(--ms-space-xs));
     margin-bottom: 0;
 }
 
 .ms-dl-filters-snug {
-    padding-block: var(--ms-space-sm);
+    padding-block: var(--ms-space-xs);
     margin-bottom: 0;
 }

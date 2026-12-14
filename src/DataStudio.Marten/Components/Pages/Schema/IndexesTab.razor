@@ -91,16 +91,16 @@ else
         {
             <span class="ms-schema-health-count"><strong>@redundant</strong> redundant</span>
         }
+        @* UX3-STORE-REPORTS (D55): where the marks come from opens beside the counts that carry them. *@
+        @if (HasMarks)
+        {
+            <InfoHint Label="About the marks">
+                The invalid, redundant and unused marks are the health advisor's, from its last check
+                @(marksMeasuredAt is { } at ? "(" + Preferences.FormatInSelectedTimeZone(at) + ")" : string.Empty); each links to
+                the finding, with what it is based on and what to change.
+            </InfoHint>
+        }
     </div>
-
-    @if (HasMarks)
-    {
-        <p class="ms-schema-note ms-schema-health-note">
-            The invalid, redundant and unused marks are the health advisor's, from its last check
-            @(marksMeasuredAt is { } at ? "(" + Preferences.FormatInSelectedTimeZone(at) + ")" : string.Empty); each links to
-            the finding, with what it is based on and what to change.
-        </p>
-    }
 
     @if (indexes.WouldBeDroppedCount > 0)
     {
@@ -122,11 +122,13 @@ else
 
     @if (indexes.Missing.Count > 0)
     {
-        <h2 class="ms-section-title">Declared but missing</h2>
-        <p class="ms-schema-note">
-            The store's configuration asks for these and the database does not have them. The Drift tab
-            will show the same thing as pending changes.
-        </p>
+        <div class="ms-heading-row">
+            <h2 class="ms-section-title">Declared but missing</h2>
+            <InfoHint Label="About the declared but missing indexes">
+                The store's configuration asks for these and the database does not have them. The Drift tab
+                will show the same thing as pending changes.
+            </InfoHint>
+        </div>
         <TableScroll Label="Declared but missing indexes table">
             <table class="ms-table">
                 <thead>
@@ -154,14 +156,16 @@ else
 
     @if (indexes.Unindexed.Count > 0)
     {
-        <h2 class="ms-section-title">Collections with only a primary key</h2>
-        <p class="ms-schema-note">
-            Every filter on one of these is a sequential scan over the whole table. Each line below is the
-            <code>StoreOptions</code> registration that would add an index, in the order worth trying them:
-            a computed index on the property being filtered, a duplicated column when that property is
-            also sorted or joined on, a GIN index for containment queries across the whole document, and
-            the <code>mt_last_modified</code> index that only helps a "recently changed" listing.
-        </p>
+        <div class="ms-heading-row">
+            <h2 class="ms-section-title">Collections with only a primary key</h2>
+            <InfoHint Label="About the collections with only a primary key">
+                Every filter on one of these is a sequential scan over the whole table. Each line below is the
+                <code>StoreOptions</code> registration that would add an index, in the order worth trying them:
+                a computed index on the property being filtered, a duplicated column when that property is
+                also sorted or joined on, a GIN index for containment queries across the whole document, and
+                the <code>mt_last_modified</code> index that only helps a "recently changed" listing.
+            </InfoHint>
+        </div>
 
         @foreach (UnindexedCollection collection in indexes.Unindexed)
         {

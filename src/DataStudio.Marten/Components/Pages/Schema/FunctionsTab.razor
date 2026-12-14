@@ -75,12 +75,12 @@ else
         {
             <span><strong>@WithheldCount</strong> @(WithheldCount == 1 ? "body" : "bodies") withheld</span>
         }
+        @* UX3-STORE-REPORTS (D55): how a body is read opens beside the counts; a body withheld stays a line in its own row. *@
+        <InfoHint Label="About the function bodies">
+            A body is read when its row is opened. Marten's own are shown to everybody; the body of a routine
+            Marten does not own is the application's code, and is shown only past the database browser's gate.
+        </InfoHint>
     </div>
-
-    <p class="ms-schema-note">
-        A body is read when its row is opened. Marten's own are shown to everybody; the body of a routine
-        Marten does not own is the application's code, and is shown only past the database browser's gate.
-    </p>
 
     <SearchFilter Placeholder="Filter by name" OnFilterChanged="OnFilterChangedAsync" />
 
