@@ -31,8 +31,9 @@ namespace DataStudio.Postgres;
 /// or a <see langword="null" /> element leaves the pools it would have identified "not identified" and breaks nothing.
 /// </para>
 /// <para>
-/// <b>Register it as a singleton, and do not block.</b> It is called on a thread-pool thread and given up at the budget, and it is
-/// asked by one caller at a time: while an earlier call has not returned it is not asked again. It may be asked on every sweep of
+/// <b>Register it as a singleton, and do not block.</b> It is called on a thread-pool thread and given up at the budget, and while an
+/// earlier call of a source of the same type has not returned, no source of that type is asked: the read waits for it within its
+/// budget. It may be asked on every sweep of
 /// every database: return what you already hold, without blocking and without building one.
 /// </para>
 /// <para>New members are added only as default interface members.</para>

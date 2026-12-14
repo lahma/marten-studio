@@ -532,6 +532,78 @@ public sealed class NamedPoolSiblingsTests
     }
 
     [Fact]
+    public async Task Two_overlapping_walks_over_a_healthy_source_both_count_the_pool_and_neither_is_cut_off()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        using ManualResetEventSlim release = new(false);
+        IdentitySource source = new(scheduler) { Gate = release };
+
+        await using ReadRig rig = new(unnamed, [PoolOf(unnamed), PoolOf(scheduler)], null, s => s.AddSingleton<IPostgresPoolIdentitySource>(source));
+
+        try
+        {
+            Task<Read> first = Task.Run(() => rig.ReadAsync(), Token);
+            SpinWait.SpinUntil(() => source.Calls == 1, TimeSpan.FromSeconds(30)).Should().BeTrue("the first walk's ask is running");
+
+            // The second walk finds the first's ask running and waits for it; or, if it is late, finds nothing running. Either way it asks itself.
+            Task<Read> second = Task.Run(() => rig.ReadAsync(), Token);
+
+            release.Set();
+
+            Read[] reads = await Task.WhenAll(first, second);
+
+            foreach (Read read in reads)
+            {
+                read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0), "a healthy source that two walks overlap on leaves neither walk cut off");
+            }
+
+            source.Calls.Should().Be(2, "each walk asked for itself; an answer is never another walk's");
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
+    [Fact]
+    public async Task A_walk_whose_budget_ends_while_the_first_ask_is_still_running_is_cut_off_and_never_calls_the_source()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        using ManualResetEventSlim release = new(false);
+        IdentitySource blocked = new(scheduler) { Gate = release };
+
+        await using ReadRig rig = new(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler)],
+            o => o.QueryTimeout = TimeSpan.FromSeconds(1),
+            s => s.AddSingleton<IPostgresPoolIdentitySource>(blocked));
+
+        try
+        {
+            Task<Read> first = Task.Run(() => rig.ReadAsync(), Token);
+            SpinWait.SpinUntil(() => blocked.Calls == 1, TimeSpan.FromSeconds(30)).Should().BeTrue("the first walk's ask is running, and stays so");
+
+            Task<Read> waiter = Task.Run(() => rig.ReadAsync(), Token);
+
+            Read[] reads = await Task.WhenAll(first, waiter);
+
+            foreach (Read read in reads)
+            {
+                read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1), "the budget ended before it had asked and been answered");
+            }
+
+            blocked.Calls.Should().Be(1, "the waiter never called the source: one thread is parked, not two");
+            rig.Asks.Running.Should().Be(1);
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
+    [Fact]
     public async Task A_source_that_throws_after_it_was_abandoned_raises_no_unobserved_task_exception()
     {
         await using NpgsqlDataSource unnamed = Source(null, Own);
@@ -540,7 +612,16 @@ public sealed class NamedPoolSiblingsTests
         IdentitySource late = new(scheduler) { Gate = release, Throws = new InvalidOperationException("S3NT1NEL-abandoned-failure") };
         ConcurrentQueue<string> unobserved = new();
 
-        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args) => unobserved.Enqueue(args.Exception.ToString());
+        // The event is process-wide and other classes run beside this one: only what carries this test's own sentinel is its.
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args)
+        {
+            string text = args.Exception.ToString();
+
+            if (text.Contains("S3NT1NEL-abandoned-failure", StringComparison.Ordinal))
+            {
+                unobserved.Enqueue(text);
+            }
+        }
 
         TaskScheduler.UnobservedTaskException += OnUnobserved;
 
@@ -692,7 +773,7 @@ public sealed class NamedPoolSiblingsTests
 
         HealthFinding finding = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(2, 200, 1))).Findings.Should().ContainSingle().Subject;
 
-        finding.Caveat.Should().Contain("A named pool the studio does not resolve is identified by registering an IPostgresPoolIdentitySource that returns the data source. Several pools");
+        finding.Caveat.Should().Contain("A named pool the studio does not resolve can be identified by registering an IPostgresPoolIdentitySource that returns the data source. Several pools");
         finding.Caveat.Should().NotContain("share one name (", "nor is the remedy said to fix a shared name");
         finding.Caveat.Should().NotContain("listing the data source");
         finding.Caveat.Should().NotContain("MartenOptions").And.NotContain("AddMarten");
