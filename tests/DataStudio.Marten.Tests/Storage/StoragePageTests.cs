@@ -189,6 +189,16 @@ public class StoragePageTests
         VisibleNotice(page, "coverage");
         page.Find("[data-ms-main]").QuerySelector(".ms-storage-table").Should().NotBeNull("the largest tables are the page's main content");
 
+        // No value or explanation lives only in a tooltip (a fact cannot be focused): the sentences are the About's, word for word.
+        page.FindAll(".ms-fact[title]").Should().BeEmpty();
+        page.Find(".ms-about").TextContent.Should().Contain("Database size: ~360 MiB by the catalog's page counts")
+            .And.Contain("Growth a day: estimated from the rows inserted and deleted since")
+            .And.Contain("Growth a month: at the current daily rate, thirty days of it");
+        foreach (string notice in new[] { ".ms-storage-withheld", ".ms-storage-measured" })
+        {
+            page.Find(notice).Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the " + notice + " line is visible");
+        }
+
         string[] firstCells = [.. page.FindAll(".ms-storage-table tbody tr td:first-child").Select(static x => x.TextContent.Trim())];
         firstCells.Should().Equal("public.orders", WithheldNames.Token, "quartz.qrtz_triggers");
         string[] owners = [.. page.FindAll(".ms-storage-table tbody tr td:nth-child(2)").Select(static x => x.TextContent.Trim())];
@@ -404,6 +414,41 @@ public class StoragePageTests
         VisibleNotice(page, "window");
         page.FindAll(".ms-storage-table tbody tr").Should().ContainSingle("the tables are read without the window");
         page.FindAll(".ms-error-alert").Should().BeEmpty("a missing window is a note, not a failed page");
+    }
+
+    /// <summary>A size the read could not take says so in a visible line, and the About does not claim an estimate for it.</summary>
+    [Fact]
+    public async Task A_database_size_that_was_not_read_says_so_in_a_visible_line()
+    {
+        StorageView read = await Service(Hiding()).ShowAsync(Facts(TimeSpan.FromDays(3)), new StudioScope("default", "localhost.marten", null),
+            static () => Task.FromResult<DatabaseGate?>(Gate()));
+        FakeStorageService storage = new() { View = read with { DatabaseBytes = null, DatabaseBytesNotRead = "the size could not be read (SQLSTATE 42501)" } };
+        await using StudioComponentContext context = await ContextAsync(storage);
+
+        var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        page.Find(".ms-fact .ms-fact-value").TextContent.Should().Be("not measured");
+        page.Find("[data-notice='size']").TextContent.Should().Be("the size could not be read (SQLSTATE 42501)");
+        VisibleNotice(page, "size");
+        page.Find(".ms-about").TextContent.Should().NotContain("Database size:");
+    }
+
+    /// <summary>With no table to list, why is said once: in the main content, and not again as a coverage notice.</summary>
+    [Fact]
+    public async Task Why_no_table_is_listed_is_said_once()
+    {
+        StorageView read = await Service(Hiding()).ShowAsync(Facts(TimeSpan.FromDays(3)), new StudioScope("default", "localhost.marten", null),
+            static () => Task.FromResult<DatabaseGate?>(Gate()));
+        FakeStorageService storage = new() { View = read with { Tables = [], TablesNotRead = "the tables could not be read (SQLSTATE 42501)", Coverage = null } };
+        await using StudioComponentContext context = await ContextAsync(storage);
+
+        var page = context.Render<DataStudio.Postgres.Components.Pages.Storage.Storage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        page.Markup.Split("the tables could not be read (SQLSTATE 42501)").Length.Should().Be(2, "the sentence is drawn once");
+        page.Find("[data-ms-main]").TextContent.Should().Contain("the tables could not be read (SQLSTATE 42501)");
+        page.FindAll("[data-notice='coverage']").Should().BeEmpty();
     }
 
     [Fact]
