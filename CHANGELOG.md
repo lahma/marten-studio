@@ -81,6 +81,19 @@ The tenth preview of 3.0.
 - **Activity, the database browser's object list and the Kafka home page:** the three lists share the header every page has and lead
   with their table, about 200 to 260 px from the top of a 1440×900 window. Activity keeps in sight that it lists only this process's
   last 500 actions; the object list's heading names its schema; a Kafka cluster's id, controller and brokers are one line of facts.
+- **Sessions, Statements, Server and Replication pages, Postgres and Marten modules:** monitors: one line of facts, tiles for what
+  needs attention (sessions waiting for a lock, prepared transactions waiting, a replication finding) that say their state in words
+  and go to it, then the main table: Sessions' sessions start about 320 px from the top of a 1440×900 window instead of 709, Server's
+  settings at 284 instead of 605. A long value is shown short with the whole of it in a hint (a provider's full name, the server's
+  build), never in a tooltip alone; Blocking's counts and Replication's findings joined the status line.
+- **Storage, Maintenance and SQLite storage pages:** monitors too: Storage's table starts about 256 px from the top instead of 653,
+  Maintenance's 270 instead of 403, SQLite's 278 instead of 701. Maintenance's status line counts every table judged and every
+  process running, including those this role cannot see, and says "autovacuum off" when the server has it off; its forecasts fold
+  under a line that names the nearer limit.
+- **Configuration, Schema, Dead letters and Event flow pages, Marten and Fisher modules:** they lead with their content
+  (Configuration at 128 px instead of 240, Dead letters at about 267 instead of 556, Event flow at 238 instead of 488). A setting's
+  explanation is a hint beside its name; Apply stays a button after the migration SQL and the table of what it will lock, with the
+  caution that `CreateOrUpdate` is not additive in sight; Dead letters keeps in sight that parked and paused failures are not listed.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
