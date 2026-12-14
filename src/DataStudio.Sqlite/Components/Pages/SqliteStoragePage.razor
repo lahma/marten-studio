@@ -82,7 +82,7 @@
         SqliteStorageFacts? facts = read.Facts;
         bool tablesShown = read.Failure is not { Length: > 0 } && facts is not null;
 
-        @* The tiles are lines of facts (D55): a tile's note that explains a number is its tooltip. With no table section below, the files are the page's main content. *@
+        @* The tiles are lines of facts (D55): what explains a number is the page's About, never a tooltip alone. With no table section below, the files are the page's main content. *@
         <div data-ms-main="@(tablesShown ? null : "")">
             <FactLine Label="The files">
                 @if (read.InMemory)
@@ -107,7 +107,7 @@
             <FactLine Label="The pages">
                 <Fact Value="@(SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes) + " (" + Percent(1 - FreeShare(facts)) + ")")" Label="in use" />
                 <Fact Value="@(SqlCellFormat.Bytes(facts.FreeBytes) + " (" + Percent(FreeShare(facts)) + ")")" Label="free" />
-                <Fact Value="@Number(facts.PageCount)" Label="pages" />
+                <Fact Value="@Number(facts.PageCount)" Label="@(facts.PageCount == 1 ? "page" : "pages")" />
                 <Fact Value="@Number(facts.FreelistCount)" Label="on the freelist" />
                 <Fact Value="@(Number(facts.PageSize) + " bytes")" Label="page size" />
                 <Fact Value="@facts.AutoVacuum" Label="auto_vacuum" LabelFirst="true" />

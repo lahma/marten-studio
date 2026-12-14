@@ -138,7 +138,7 @@
             <p class="ms-mark-note ms-muted" role="note">@caveat</p>
         }
 
-        @* The tiles are one line of facts (D55): their notes that explain a number are its tooltip, and the notes that change how to read it are the line under. *@
+        @* The tiles are one line of facts (D55): what explains a number is the page's About, never a tooltip alone, and the notes that change how to read it are the line under. *@
         <FactLine Label="This database's storage">
             <Fact Value="@(view.DatabaseBytes is { } bytes ? SchemaFormat.Bytes(bytes) : "not measured")" Label="database size" />
             @if (since is { Ended: null, DatabaseChange: { } change } && mark is { } markedNow)

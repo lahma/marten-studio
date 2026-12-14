@@ -19349,6 +19349,7 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     align-items: center;
     gap: var(--ms-space-sm);
+}
 
 /* ===== UX3-PG-MONITORS-A: Sessions, Statements, Server and Replication as monitors (D55) ===== */
 
