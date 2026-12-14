@@ -17,8 +17,10 @@ public partial class StylesheetTests
         start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
 
         int end = css.IndexOf("*/", start, StringComparison.Ordinal);
+        int next = css.IndexOf("\n/* =====", end, StringComparison.Ordinal);
 
-        return CommentExpression().Replace(css[(end + 2)..], string.Empty);
+        // A section appended after this one (UX3-LOOK) is not this one's.
+        return CommentExpression().Replace(next < 0 ? css[(end + 2)..] : css[(end + 2)..next], string.Empty);
     }
 
     private static string BeforeUx3Brand()
@@ -30,13 +32,13 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void The_UX3_BRAND_section_is_appended_once_and_last()
+    public void The_UX3_BRAND_section_is_appended_once_and_after_UX3_CHROME()
     {
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
 
         css.Split(Ux3BrandBanner, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
         int banner = css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal);
-        css.IndexOf("\n/* ====", banner + 10, StringComparison.Ordinal).Should().BeLessThan(0, "nothing is appended after it: D26, a section is appended in cascade order");
+        banner.Should().BeGreaterThan(css.IndexOf("/* ===== " + Ux3ChromeHeader + " ===== */", StringComparison.Ordinal), "D26: a section is appended, so it comes after the sections it follows (a later one, UX3-LOOK, follows it in turn)");
         css.Should().NotContain(".ms-sidebar-brand-logo", "the old logo's rule went with its markup");
     }
 

@@ -31,14 +31,14 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void The_UX3_LOOK_section_is_appended_once_after_UX3_CHROME()
+    public void The_UX3_LOOK_section_is_appended_once_after_UX3_BRAND_and_last()
     {
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
 
-        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("/* ===== " + Ux3ChromeHeader + " ===== */", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
+        int look = css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal);
+        look.Should().BeGreaterThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "D26: LOOK is how the tokens are used and BRAND's are the values, so LOOK is appended after it and BRAND's value wins where they meet");
         css.Split("/* ===== " + Ux3LookHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
+        css.IndexOf("\n/* =====", look + 10, StringComparison.Ordinal).Should().BeLessThan(0, "nothing is appended after it");
     }
 
     [Fact]

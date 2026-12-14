@@ -230,9 +230,14 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
                     row.tabIndex = -1;
                     row.focus({ focusVisible: true });
                     const style = getComputedStyle(row);
+                    const probe = document.createElement('span');
+                    probe.style.color = 'var(--ms-color-primary-hover)';
+                    row.closest('.ms-studio').appendChild(probe);
+                    const expected = getComputedStyle(probe).color;
+                    probe.remove();
                     const rect = row.getBoundingClientRect();
                     const region = row.closest('.ms-table-wrap').getBoundingClientRect();
-                    return { focused: document.activeElement === row, width: style.outlineWidth, style: style.outlineStyle, offset: style.outlineOffset, colour: style.outlineColor, insideRegion: rect.left >= region.left && rect.right <= region.right };
+                    return { focused: document.activeElement === row, width: style.outlineWidth, style: style.outlineStyle, offset: style.outlineOffset, colour: style.outlineColor, insideRegion: rect.left >= region.left && rect.right <= region.right, expected };
                 }
                 """);
 
@@ -241,6 +246,7 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
             m.GetProperty("style").GetString().Should().Be("solid");
             m.GetProperty("width").GetString().Should().Be("2px");
             m.GetProperty("offset").GetString().Should().Be("-2px", "inset, so the scroll region's edge does not clip it");
+            m.GetProperty("colour").GetString().Should().Be(m.GetProperty("expected").GetString(), "the ring is the palette's hover shade of the accent, whatever the palette's value");
             m.GetProperty("insideRegion").GetBoolean().Should().BeTrue();
             studio.AssertClean("the documents list");
         });
