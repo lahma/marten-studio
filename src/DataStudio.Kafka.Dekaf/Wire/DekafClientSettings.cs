@@ -215,8 +215,8 @@ internal sealed record DekafConsumerSettings(
 
     /// <summary>
     /// Dekaf's <c>ConsumerOptions.MaxDecompressedBatchBytes</c> default (100 MiB, as librdkafka; Dekaf 1.34.0), set last so that a callback cannot raise what one record batch may decompress to in a scan's memory. Dekaf keeps the default
-    /// in an internal constant, so this is the driver's own copy, and <c>DekafOverridesTests</c> reads Dekaf's from a built consumer and requires the two to be equal. A batch over it is a failed partition (<see cref="DekafErrors.BatchTooLargeCode" />),
-    /// never read.
+    /// in an internal constant, so this is the driver's own copy, and <c>DekafOverridesTests</c> reads Dekaf's from a built consumer and requires the two to be equal. A batch over it makes the driver stop reading that partition (<see cref="DekafErrors.BatchTooLargeCode" />),
+    /// which the scan reports as could not be read: the batch is neither read nor skipped.
     /// </summary>
     public static int MaxDecompressedBatchBytes => 100 * 1024 * 1024;
 

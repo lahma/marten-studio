@@ -34,7 +34,7 @@ internal static class DekafErrors
 
     /// <summary>
     /// The code of a record batch that decompresses to more than the consumer's <c>MaxDecompressedBatchBytes</c> (<see cref="DekafConsumerSettings.MaxDecompressedBatchBytes" />, Dekaf 1.34.0): a failure of the
-    /// partition the batch is in, not fatal (the other partitions are read on), and one the scan does not skip. The words are <c>KafkaDekafText.BatchTooLarge</c>.
+    /// partition the batch is in, not fatal (the other partitions are read on): the driver stops reading that partition, which the scan reports as could not be read, and the batch is neither read nor skipped. The words are <c>KafkaDekafText.BatchTooLarge</c>.
     /// </summary>
     public const string BatchTooLargeCode = "BatchTooLarge";
 

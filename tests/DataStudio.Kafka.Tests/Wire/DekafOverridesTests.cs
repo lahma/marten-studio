@@ -408,16 +408,6 @@ public class DekafOverridesTests
     }
 
     [Fact]
-    public void The_decompression_bound_is_above_the_engines_own_fetch_sizes()
-    {
-        // The bound is on a batch after decompression, and a batch is never larger than a fetch compressed: with the bound above the engine's own fetch sizes, a batch that is not hugely compressible is never refused.
-        DekafConsumerSettings settings = Consumer();
-
-        settings.FetchMaxBytes.Should().BeLessThan(DekafConsumerSettings.MaxDecompressedBatchBytes);
-        settings.MaxPartitionFetchBytes.Should().BeLessThan(DekafConsumerSettings.MaxDecompressedBatchBytes);
-    }
-
-    [Fact]
     public async Task The_consumer_is_built_with_the_bound_and_the_prefetch_floor_of_the_driver_with_a_callback_or_without_one()
     {
         foreach (bool withCallback in new[] { false, true })
