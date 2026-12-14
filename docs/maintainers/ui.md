@@ -106,7 +106,7 @@ order; `1.2-FIND` re-declares
 `1.2-HEADER`'s phone gaps on purpose (the Find box needs them), and `1.2-UX` (the UI sweep's fixes) re-declares the
 Projections table's widths, `1.2-POLISH`'s Triggers name wrapping and the Overview's stat cards; `1.2-FINAL` and
 `1.2-FINAL-FIX-4` re-declare the Projections table again (seven columns, the version and shard count in the name cell).
-The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, and `UX3-BRAND` (D56) last. The one part of the stylesheet that is not appended is its top: the `@font-face` rules (section 0) and the two font tokens in the token block (D56), which come before everything because everything uses them.
+The Kafka module's sections are headed `KS-…` (`KS-SHELL` to `KS-PUI`, with classes prefixed `ms-k-`; D34), after the Marten ones, then `V2-C`, the shell's front page with one tile per module. The page-anatomy work (D55) appends `UX3-KIT` (the shared page parts, tested in `StylesheetTests.Ux3Kit`), `UX3-PARTS` (the fact line, stat links, finding row and collapsible, tested in `StylesheetTests.Ux3Parts`) and then one `UX3-…` section for each family of pages it converts, `UX3-BRAND` (D56), and last `UX3-LOOK` (how the tokens are used, below; tested in `StylesheetTests.Ux3Look`), the one section that restyles classes earlier sections own, on purpose, and declares none of its own. The one part of the stylesheet that is not appended is its top: the `@font-face` rules (section 0) and the two font tokens in the token block (D56), which come before everything because everything uses them.
 
 ## D55
 
@@ -194,6 +194,18 @@ what the model already displays, so it shows nothing the open tree would not: at
 It is `aria-hidden` (a screen reader hears the key, the count and the expanded state), is cut by the row's edge, and
 its class is `ms-json-peek`: `ms-json-preview` is the Documents list's own capped viewer. It is what lets rows of
 documents start collapsed, as the Query page's where and LINQ modes do.
+
+**How the tokens are used (`UX3-LOOK`).** One level of box: a table is bordered, and the section, card and scroll region round it are not
+(`.ms-section`, `.ms-config-card` and `.ms-database-card` draw no border, background or shadow; inside `.ms-table-wrap` the wrap is the box and the
+table draws none). A stripe on the left edge (or the top of a stat card) is for what asks for attention: three pixels or more, and only in the
+warning or the danger colour; an `info` or `ok` finding says so with its dot and its word, and primary, info, success and neutral are never a stripe. Uppercase is for
+column headers (`thead th`), plus the three headings that wear the section house style (`.ms-section > h2`, `.ms-ovw-region-head > h2`, the
+Connection page's compare heading); a row's or a group's header, a label, a chip and a status word are sentence case, and what stands inside a house-style heading
+keeps its own case, since an identifier is never uppercased. The code font (`--ms-font-mono`) is for identifiers, code and the numbers in tables; a status
+word, a label, a count outside a table and a fact's value take the UI font with tabular figures. A table row is 32 px (`--ms-row-height`, with
+`--ms-row-pad` of 3 px above and below its cell, so a 24 px copy button fits); a list item, a key-value row and a finding row have the same minimum
+height. `ms-button` is the alias of `ms-btn` in every rule that names either (`StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either`),
+and a link in a table or list underlines on hover.
 
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. An optional panel folds
