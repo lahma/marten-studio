@@ -112,7 +112,7 @@ public class KafkaCaveatToneTests
     [Fact]
     public void A_partition_that_was_not_read_to_its_end_is_a_warning()
     {
-        foreach (PartitionEndState state in new[] { PartitionEndState.NotAuthorized, PartitionEndState.OffsetGap, PartitionEndState.Stalled, PartitionEndState.NotReached })
+        foreach (PartitionEndState state in new[] { PartitionEndState.NotAuthorized, PartitionEndState.OffsetGap, PartitionEndState.Stalled, PartitionEndState.NotReached, PartitionEndState.Unreadable })
         {
             KafkaSearchText.CaveatsOf(Result(state: state)).Warnings.Should().Be(1, state.ToString());
         }

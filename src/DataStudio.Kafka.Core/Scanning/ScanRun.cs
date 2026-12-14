@@ -9,6 +9,8 @@ using DataStudio.Kafka.Core.Redaction;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Core.Windows;
 
+using Microsoft.Extensions.Logging;
+
 namespace DataStudio.Kafka.Core.Scanning;
 
 /// <summary>
@@ -634,12 +636,23 @@ internal sealed class ScanRun : IDisposable
 
                 return false;
 
+            case WireError.Failed { IsFatal: false, PartitionAbandoned: true } abandoned when failure.Partition is { } known:
+                // The driver will not read this partition again: it ends as Unreadable at once, in a scan and in a tail, and never as one that "made no progress" later or, in a tail, as live for ever (D38).
+                if (partitions.TryGetValue(known, out PartitionState? unreadable) && unreadable.State is null)
+                {
+                    LogUnreadable(unreadable, abandoned.FailedCode);
+                    Finish(unreadable, PartitionEndState.Unreadable);
+                    PausePartition(unreadable);
+                }
+
+                return false;
+
             case WireError.Failed { IsFatal: true } or WireError.AuthenticationFailed or WireError.NotAuthorized:
                 stopReason = KafkaScanStopReason.Failed;
                 return true;
 
             default:
-                // Non-fatal, and the client's own error handler has logged it.
+                // Non-fatal, and the client's own error handler has logged it: a failure that names no partition, or one the driver does not say it abandoned, changes nothing.
                 return false;
         }
     }
@@ -768,6 +781,15 @@ internal sealed class ScanRun : IDisposable
         }
     }
 
+    private void LogUnreadable(PartitionState p, string code)
+    {
+        string clusterText = KafkaLogValue.Cap(cluster)!;
+        string topicText = KafkaLogValue.Cap(p.Range.Topic)!;
+        string codeText = KafkaLogValue.Cap(code)!;
+        LogLevel level = KafkaLogOnce.WarningOrDebug(inputs.Once, $"unreadable|{clusterText}|{topicText}|{p.Range.Partition}|{codeText}");
+        KafkaEngineLog.PartitionUnreadable(inputs.Loggers.Scans, level, topicText, p.Range.Partition, clusterText, codeText);
+    }
+
     private void LogStalled(PartitionState p)
     {
         string topicText = KafkaLogValue.Cap(p.Range.Topic)!;
@@ -808,6 +830,12 @@ internal sealed class ScanRun : IDisposable
             }
 
             p.State = state;
+
+            // A tail's partition that stopped being read is no longer "live", whatever it reported before.
+            if (state == PartitionEndState.Unreadable)
+            {
+                p.CaughtUp = false;
+            }
 
             if (state == PartitionEndState.EndOfWindow)
             {

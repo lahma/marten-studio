@@ -1,5 +1,6 @@
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -273,6 +274,50 @@ public class TailRunTests
         result.StopReason.Should().Be(KafkaScanStopReason.Cancelled);
         result.Partitions.Single(static x => x.Partition == 0).State.Should().Be(PartitionEndState.Stalled);
         result.Partitions.Single(static x => x.Partition == 1).State.Should().Be(PartitionEndState.NotReached);
+    }
+
+    [Fact]
+    public async Task A_caught_up_partition_the_driver_abandoned_is_unreadable_at_once_and_is_no_longer_live()
+    {
+        ScriptedTail tail = await ScriptedTail.StartAsync(partitions: 2);
+        await using ScriptedTail guard = tail;
+
+        tail.Reader.Enqueue(End(tail.Topic, 0, 10));
+        tail.Reader.Enqueue(End(tail.Topic, 1, 10));
+        tail.Handle.UntilCaughtUp();
+        tail.Handle.Progress.Partitions.Should().OnlyContain(static x => x.CaughtUp, "both are live before the failure");
+
+        // Only a second of the clock passes: the stall timeout (15 s) cannot be what ends the partition.
+        tail.Reader.Enqueue(ScanEngineTests.UnreadableFailure(tail.Topic, 0));
+        PassStallCheck(tail, TimeSpan.FromSeconds(1));
+
+        KafkaPartitionProgress unreadable = tail.Handle.Progress.Partitions.Single(static x => x.Partition == 0);
+        unreadable.State.Should().Be(PartitionEndState.Unreadable);
+        unreadable.CaughtUp.Should().BeFalse("it was live, and nothing is read from it any more: a silent negative otherwise");
+        unreadable.Percent.Should().Be(0);
+        KafkaSearchText.State(unreadable.State!.Value, unreadable.Records).Should().Be("could not be read", "the tail's chip for the partition says so");
+
+        KafkaPartitionProgress live = tail.Handle.Progress.Partitions.Single(static x => x.Partition == 1);
+        (live.State, live.CaughtUp).Should().Be((null, true));
+        tail.Handle.IsRunning.Should().BeTrue("the other partition is still live");
+        tail.Fixture.Logs.Entries.Where(static x => x.EventId.Id == 9683).Should().ContainSingle();
+
+        tail.Handle.Stop();
+        KafkaScanResult result = await tail.Handle.Result.Bounded();
+        result.Partitions.Single(static x => x.Partition == 0).State.Should().Be(PartitionEndState.Unreadable);
+    }
+
+    [Fact]
+    public async Task A_tail_whose_every_partition_is_unreadable_stops_failed()
+    {
+        ScriptedTail tail = await ScriptedTail.StartAsync();
+        await using ScriptedTail guard = tail;
+
+        tail.Reader.Enqueue(ScanEngineTests.UnreadableFailure(tail.Topic, 0));
+
+        KafkaScanResult result = await tail.Handle.Result.Bounded();
+        result.StopReason.Should().Be(KafkaScanStopReason.Failed);
+        result.Partitions.Single().State.Should().Be(PartitionEndState.Unreadable);
     }
 
     [Fact]

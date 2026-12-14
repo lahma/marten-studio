@@ -329,6 +329,7 @@ internal static class KafkaSearchText
         PartitionEndState.OffsetGap => "offsets were deleted",
         PartitionEndState.Stalled => "made no progress",
         PartitionEndState.NotReached => "not reached",
+        PartitionEndState.Unreadable => "could not be read",
         _ => state.ToString(),
     };
 
@@ -369,7 +370,7 @@ internal static class KafkaSearchText
         // What was not read comes first, so that the strip's first lines are the decisive ones (a strip of three lines scrolls): the partitions that were not read to their end,
         // what retention removed, and what was refused. Then the per-record counts, then the group's refusals and the window's own notes.
         foreach (KafkaPartitionResult partition in result.Partitions.Where(static x =>
-                     x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.NotReached))
+                     x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.NotReached or PartitionEndState.Unreadable))
         {
             caveats.Add(KafkaCaveatKind.PartitionNotRead, $"{partition.Topic}/{partition.Partition}: {State(partition.State, partition.Records)}");
         }

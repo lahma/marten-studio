@@ -961,7 +961,7 @@ Not available: the cluster did not answer (Local_Transport)
 [Describe(Unavailable { Kind = Unavailable, Code = TimedOutTls, UnavailableCode = TimedOutTls, Retriable = True })]
 Not available: the cluster did not answer (TimedOut). A host that cannot be reached and a listener that does not speak TLS look the same here: check the servers and the cluster's use.tls.
 
-[Describe(Failed { Kind = Failed, Code = Local_Fail, FailedCode = Local_Fail, IsFatal = False })]
+[Describe(Failed { Kind = Failed, Code = Local_Fail, FailedCode = Local_Fail, IsFatal = False, PartitionAbandoned = False })]
 Not available: Local_Fail
 
 [Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Topic, ResourceName = orders.v1 })]

@@ -154,11 +154,11 @@ public class DekafErrorMappingTests
         tooLarge.ErrorCode.Should().BeNull("Dekaf raises it with no error code, so it must not fall to the opaque type name");
         tooLarge.SkipOffset.Should().NotBeNull();
         DekafErrors.IsCodecFailure(tooLarge).Should().BeFalse("it is no missing codec, so it must not end the scan");
-        DekafErrors.Map(tooLarge, WireCall.Fetch, "orders").Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false));
+        DekafErrors.Map(tooLarge, WireCall.Fetch, "orders").Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false, PartitionAbandoned: true), "the driver stops reading the partition, and says so, so that the scan ends it Unreadable");
         DekafErrors.BatchTooLargeCode.Should().Be("BatchTooLarge");
 
         // Anti-vacuity: a consume failure with no skip offset is still the opaque one.
-        DekafErrors.Map(new ConsumeException("plain"), WireCall.Fetch, "orders").Should().Be(new WireError.Failed("ConsumeException", IsFatal: false));
+        DekafErrors.Map(new ConsumeException("plain"), WireCall.Fetch, "orders").Should().Be(new WireError.Failed("ConsumeException", IsFatal: false), "no other failure says a partition was abandoned");
     }
 
     [Fact]

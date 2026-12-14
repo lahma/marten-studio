@@ -64,7 +64,7 @@ internal static class DekafErrors
             AuthenticationException => new WireError.AuthenticationFailed(CodeOf(exception) ?? DekafErrorCode.SaslAuthenticationFailed.ToString()),
 
             // A batch over the bound: Dekaf's ConsumeException carries no error code and a SkipOffset (the offset after the batch, which this driver never seeks to), and its inner exception is internal to Dekaf.
-            ConsumeException { SkipOffset: not null } => new WireError.Failed(BatchTooLargeCode, IsFatal: false),
+            ConsumeException { SkipOffset: not null } => new WireError.Failed(BatchTooLargeCode, IsFatal: false, PartitionAbandoned: true),
             KafkaException { ErrorCode: { } code } => Map(code, call, resourceName, partition, position, IsCodecFailure(exception)),
             ConsumeException when IsCodecFailure(exception) => new WireError.Failed("UnsupportedCompressionType", IsFatal: true),
             _ => new WireError.Failed(exception.GetType().Name, IsFatal: false),

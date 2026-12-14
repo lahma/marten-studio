@@ -56,7 +56,7 @@ committed no offset and left no group. Full text: [kafka.md](../../docs/maintain
 offsets-for-times at `from`, which is exact; its end is offsets-for-times at `to` plus a margin under `CreateTime`, and at
 `to` under `LogAppendTime`; a record matches only if its own timestamp is in the window (a record with no timestamp, one of an old format, counts undecidable), so the margin widens the scan,
 never the window. Under `read_committed` a partition stops at its last stable offset and says so. Records lost to
-retention before or during a scan, records past the margin, undecidable records, pruned partitions and every stop are
+retention before or during a scan, records past the margin, undecidable records, pruned partitions, a partition the driver stopped reading for good (`Unreadable`, "could not be read", logged as 9683) and every stop are
 reported as values, so "no match" is said only of what was read. A scan stops for exactly one `KafkaScanStopReason` and
 keeps an exact per-partition cursor. Full text: [kafka.md](../../docs/maintainers/kafka.md#d38).
 

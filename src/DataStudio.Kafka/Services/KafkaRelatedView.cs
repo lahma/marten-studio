@@ -255,7 +255,7 @@ internal static class KafkaRelatedView
             return "stopped: " + result.StopReason;
         }
 
-        KafkaPartitionResult? other = partitions.FirstOrDefault(static x => x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.StoppedAtLso);
+        KafkaPartitionResult? other = partitions.FirstOrDefault(static x => x.State is PartitionEndState.NotAuthorized or PartitionEndState.OffsetGap or PartitionEndState.Stalled or PartitionEndState.StoppedAtLso or PartitionEndState.Unreadable);
 
         return other is null ? "read" : "read, but " + KafkaSearchText.State(other.State);
     }

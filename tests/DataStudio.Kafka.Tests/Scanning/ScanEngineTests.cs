@@ -159,6 +159,10 @@ public class ScanEngineTests
             },
         };
 
+    /// <summary>What the Dekaf driver reports for a batch over its decompression bound: a non-fatal failure that names the partition and says the driver will not read it again.</summary>
+    internal static WireReadOutcome.Failure UnreadableFailure(string topic, int partition) =>
+        new(new WireError.Failed("BatchTooLarge", IsFatal: false, PartitionAbandoned: true), new WirePartition(topic, partition));
+
     private static readonly IReadOnlyDictionary<PartitionEndState, Func<Task<KafkaScanResult>>> EndScenarios =
         new Dictionary<PartitionEndState, Func<Task<KafkaScanResult>>>
         {
@@ -234,6 +238,13 @@ public class ScanEngineTests
                 await using ScriptedScan guard = scan;
                 ScanFixture.Until(() => scan.Reader.Reads > 0, "the scan reads");
                 scan.Fixture.Clock.Advance(TimeSpan.FromSeconds(16));
+                return await scan.Handle.Result.Bounded();
+            },
+            [PartitionEndState.Unreadable] = async () =>
+            {
+                ScriptedScan scan = await ScriptedScan.StartAsync();
+                await using ScriptedScan guard = scan;
+                scan.Reader.Enqueue(UnreadableFailure(scan.Topic, 0));
                 return await scan.Handle.Result.Bounded();
             },
             [PartitionEndState.NotReached] = async () =>

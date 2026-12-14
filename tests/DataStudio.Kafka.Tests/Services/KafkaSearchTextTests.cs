@@ -113,6 +113,23 @@ public class KafkaSearchTextTests
     }
 
     [Fact]
+    public void A_partition_the_driver_stopped_reading_says_it_could_not_be_read_and_makes_the_result_incomplete()
+    {
+        KafkaSearchText.State(PartitionEndState.Unreadable).Should().Be("could not be read");
+        KafkaSearchText.State(PartitionEndState.Unreadable, 12).Should().Be("could not be read", "it is told from a partition the scan stopped inside only by NotReached");
+
+        // The result of a search over such a partition lists it among what was not read, so that a negative is not proven there (D38).
+        KafkaScanResult result = new(
+            Guid.Empty, KafkaScanStopReason.Completed, TimeSpan.FromSeconds(1),
+            [new KafkaPartitionResult("orders", 3, 0, 10, 4, PartitionEndState.Unreadable, 4, 40, 0, 0, 0)],
+            4, 40, 0, 0, 0, 0, 0, new Dictionary<KafkaUnknownReason, long>(), [], [], [], new KafkaScanCursor([]), new DecodeCounters(), new DecodeCounters());
+        KafkaCaveatList caveats = KafkaSearchText.CaveatsOf(result);
+
+        caveats.IsWarning.Should().BeTrue();
+        caveats.Sentences.Should().Contain(static x => x.Contains("orders/3: could not be read", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_short_window_shows_times_only()
     {
         TimeZoneInfo helsinki = TimeZoneInfo.FindSystemTimeZoneById("Europe/Helsinki");

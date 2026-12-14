@@ -220,7 +220,7 @@ retired admin client open a little longer. A read that never completed would hol
 (a list-offsets read that has to look the topic up in metadata, twice that), and a new caller must be bounded too.
 
 **Logging.** Engine events are 9650 to 9699, under the `DataStudio.Kafka.Core.*` categories; librdkafka's own log lines go to
-9656 at Debug, never to stderr; the Dekaf driver's own client lines go to 9682 at Debug, with a template that names Dekaf (D49: one template per event). An event carries cluster keys, topic names, partitions, offsets, counts, codes and
+9656 at Debug, never to stderr; the Dekaf driver's own client lines go to 9682 at Debug, with a template that names Dekaf (D49: one template per event); a partition the driver stopped reading for good is 9683 ("Data Studio stopped reading {Topic}[{Partition}] of Kafka cluster {Cluster}: {Code}", through `KafkaLogOnce`). An event carries cluster keys, topic names, partitions, offsets, counts, codes and
 exception kinds only - never a predicate, a literal, a key, a header or a value - and every string through `KafkaLogValue`,
 a port of `StudioLogValue` held equal to it by `KafkaLogValueParityTests`.
 
@@ -351,7 +351,7 @@ call per kind across every partition of every topic:
 What is reported as a value, never as silence: **retention** before the scan ("records before T are gone"); offsets
 **deleted during** the scan (`auto.offset.reset=error` raises the gap, the engine counts the lost offsets and reads on
 from the new log start); records **outside the window** or **without a timestamp**; **undecidable** records, by reason;
-**stalled** or **refused** partitions; a **compacted** topic ("a time-window search can miss superseded keys and sees
+**stalled**, **refused** or **unreadable** partitions (`PartitionEndState.Unreadable`: the driver stopped reading the partition for good, `WireError.Failed.PartitionAbandoned`, which only the Dekaf driver sets and only for a batch that decompresses to more than it reads; it ends at once, in a scan and in a live tail, where it stops counting as live, and the result says "could not be read", so a negative is not proven there; event **9683**, Warning once per cluster, topic, partition and code per ten minutes and Debug in between); a **compacted** topic ("a time-window search can miss superseded keys and sees
 tombstones"); **tiered storage** ("older records are slower and may cost more"); pruned partitions (M3). "No match" is
 said only of what was read.
 
@@ -359,7 +359,7 @@ A scan ends for exactly one reason:
 
 | `KafkaScanStopReason` | When |
 |---|---|
-| `Completed` | every partition reached its end, or ended stalled, refused or with a gap |
+| `Completed` | every partition reached its end, or ended stalled, refused, unreadable or with a gap |
 | `MatchLimit` | the most matches were kept |
 | `ByteBudget`, `RecordBudget` | the scan's bytes or records were spent |
 | `OwnerBudget` | the owner's hourly bytes were spent |
