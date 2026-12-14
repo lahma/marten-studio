@@ -44,15 +44,10 @@
     @* The parking notice says that failures the store parks are not listed here: it changes how to read the list, so it stays a line, and it carries the only link to the parked identities. *@
     @if (!IsGroupedView && shape is { ParksFailures: true })
     {
-        @* One line that may open: the summary is the notice's sentence, cut to one line while the line is closed and whole when it is open, and the link to the parked identities is its body. *@
-        <details class="ms-dl-parked-details">
-            <summary><span class="ms-muted ms-dl-parked-notice ms-dl-parked-text">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</span></summary>
-            @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
-            @if (ParkedData.Lists)
-            {
-                <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
-            }
-        </details>
+        @* One line that may open (the same shape the grouped view gives it): the sentence is the summary, and the link to the parked identities, only where the store module lists them, is the body. *@
+        <DeadLetterParkingNotice Sentence="@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)"
+                                 LinkHref="@(ParkedData.Lists ? ParkedHref : null)"
+                                 LinkText="@Settings.StoreText.DeadLetterParkedLink" />
     }
     <DeadLetterViewBar Grouped="@IsGroupedView" Group="@Group" />
     @if (IsGroupedView)
