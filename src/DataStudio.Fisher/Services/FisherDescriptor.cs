@@ -93,6 +93,7 @@ internal static class FisherDescriptor
             PagesSegment = sqlite.PagesSegment,
             HomeComponent = sqlite.HomeComponent,
             Shortcuts = sqlite.Shortcuts,
+            ExtraShortcuts = DataStudio.StoreKit.Services.Documents.DocumentListShortcuts.Groups,
             SessionsLink = sqlite.SessionsLink,
             SqlText = sqlite.SqlText,
             IsSystemSchema = sqlite.IsSystemSchema,

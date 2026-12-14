@@ -183,7 +183,7 @@ public class DocumentsPageTests
     }
 
     [Fact]
-    public void Every_document_row_takes_focus_and_carries_data_ms_row_so_the_shell_moves_between_rows_on_the_arrow_keys()
+    public async Task Every_document_row_takes_focus_and_carries_data_ms_row_so_the_shell_moves_between_rows_on_the_arrow_keys()
     {
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail();
@@ -195,11 +195,25 @@ public class DocumentsPageTests
 
         var page = Render(context, "customer");
 
-        foreach (var row in page.FindAll("tr.ms-doc-row"))
+        var rows = page.FindAll("tr.ms-doc-row");
+        rows.Should().HaveCount(2);
+
+        foreach (var row in rows)
         {
             row.GetAttribute("tabindex").Should().Be("0");
             row.GetAttribute("data-ms-row").Should().NotBeNull("studio.js moves the focus, and keeps the browser's own Space and arrows off a row, by this");
         }
+
+        // A moved focus announces the row by its document's id and says whether its preview is open, as a row of the database browser does.
+        rows[0].GetAttribute("aria-label").Should().Be("1");
+        rows[1].GetAttribute("aria-label").Should().Be("2");
+        rows.Should().OnlyContain(x => x.GetAttribute("aria-expanded") == "false");
+
+        await page.Find("tr.ms-doc-row .ms-doc-expander").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        var opened = page.FindAll("tr.ms-doc-row");
+        opened[0].GetAttribute("aria-expanded").Should().Be("true", "its preview is open");
+        opened[1].GetAttribute("aria-expanded").Should().Be("false");
     }
 
     [Fact]

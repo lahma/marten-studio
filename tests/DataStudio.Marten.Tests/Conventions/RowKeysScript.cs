@@ -14,7 +14,8 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </remarks>
 internal static class RowKeysScript
 {
-    private static readonly Dictionary<string, string> Spelling = new(StringComparer.Ordinal)
+    /// <summary>How a handler or a script spells a key and how the sheet does; the one copy the convention tests share.</summary>
+    internal static readonly Dictionary<string, string> Spelling = new(StringComparer.Ordinal)
     {
         ["ArrowUp"] = "↑",
         ["ArrowDown"] = "↓",
@@ -24,6 +25,35 @@ internal static class RowKeysScript
         [" "] = "Space",
         ["Spacebar"] = "Space",
     };
+
+    /// <summary>
+    /// The key names a Razor handler compares against (the literals of its body: one character, or one capitalised word), as the sheet spells them. For the suites that cannot link the Marten suite's convention test.
+    /// </summary>
+    public static HashSet<string> HandlerKeys(string relativeFile, string signature)
+    {
+        string text = File.ReadAllText(RepositoryRoot.Combine(relativeFile.Split('/'))).Replace("\r\n", "\n", StringComparison.Ordinal);
+        int start = text.IndexOf(signature, StringComparison.Ordinal);
+        int end = start < 0 ? -1 : text.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+
+        if (start < 0 || end <= start)
+        {
+            throw new InvalidOperationException($"{relativeFile} should still contain '{signature}'.");
+        }
+
+        HashSet<string> keys = new(StringComparer.Ordinal);
+
+        foreach (Match literal in Regex.Matches(text[start..end], "\"((?:[^\"\\\\]|\\\\.)*)\""))
+        {
+            string value = literal.Groups[1].Value;
+
+            if (value.Length == 1 || Regex.IsMatch(value, "^[A-Z][A-Za-z]+$"))
+            {
+                keys.Add(Spelling.GetValueOrDefault(value, value));
+            }
+        }
+
+        return keys;
+    }
 
     /// <summary>The keys the listener handles, as the sheet spells them.</summary>
     public static HashSet<string> Keys()

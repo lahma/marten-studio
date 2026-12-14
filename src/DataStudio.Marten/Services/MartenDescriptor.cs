@@ -95,7 +95,7 @@ internal static class MartenDescriptor
         SourceNoun = "Marten store",
         SourceLabel = "Store",
         ExposedContent = "every document, event stream and schema in this process",
-        ExtraShortcuts = MartenShortcuts.Groups,
+        ExtraShortcuts = [.. DataStudio.StoreKit.Services.Documents.DocumentListShortcuts.Groups, .. MartenShortcuts.Groups],
         CreateResource = static (scope, capability) => scope.ToResource(capability),
     };
 

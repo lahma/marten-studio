@@ -29,19 +29,10 @@ public class ShortcutSheetMatchesHandlersTests
 {
     private static readonly string[] Modifiers = ["Ctrl", "Shift", "Alt", "Cmd"];
 
-    /// <summary>How a handler spells a key and how the sheet does.</summary>
-    private static readonly Dictionary<string, string> Spelling = new(StringComparer.Ordinal)
-    {
-        ["ArrowUp"] = "↑",
-        ["ArrowDown"] = "↓",
-        ["ArrowLeft"] = "←",
-        ["ArrowRight"] = "→",
-        ["Escape"] = "Esc",
-        [" "] = "Space",
-        ["Spacebar"] = "Space",
-    };
+    /// <summary>How a handler spells a key and how the sheet does: <see cref="RowKeysScript.Spelling" />, the one copy.</summary>
+    private static Dictionary<string, string> Spelling => RowKeysScript.Spelling;
 
-    private static readonly IReadOnlyList<StudioShortcutGroup> All = [.. StudioShortcuts.Shared, .. PostgresShortcuts.Groups, .. MartenShortcuts.Groups];
+    private static readonly IReadOnlyList<StudioShortcutGroup> All = [.. StudioShortcuts.Shared, .. PostgresShortcuts.Groups, .. DocumentListShortcuts.Groups, .. MartenShortcuts.Groups];
 
     private static string Source(string relativePath) =>
         File.ReadAllText(RepositoryRoot.Combine(relativePath.Split('/'))).Replace("\r\n", "\n", StringComparison.Ordinal);
