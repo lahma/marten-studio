@@ -23,9 +23,7 @@ public sealed class FisherFindAndActivityBrowserTests(BrowserSuiteFixture fixtur
             await OpenAsync(studio, string.Empty);
 
             await FindAsync(studio, CustomerId);
-            ILocator hit = studio.Page.Locator(".ms-find-panel a.ms-find-hit").Filter(new LocatorFilterOptions { HasText = "customer" });
-            await VisibleAsync(hit);
-            await hit.First.ClickAsync();
+            // The one hit, in the scope on screen, opens by itself, and the box's results are closed with it (#204).
             await studio.Page.WaitForURLAsync(x => x.Contains("documents/customer/doc", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = Timeout });
             await ShowsAsync(Content(studio), "customer3@example.test");
         });
@@ -39,9 +37,7 @@ public sealed class FisherFindAndActivityBrowserTests(BrowserSuiteFixture fixtur
             await OpenAsync(studio, "?tenant=acme");
 
             await FindAsync(studio, StreamId);
-            ILocator stream = studio.Page.Locator(".ms-find-panel a.ms-find-hit").Filter(new LocatorFilterOptions { HasText = "Stream" });
-            await VisibleAsync(stream);
-            await stream.First.ClickAsync();
+            // The one hit, in the tenant already in scope, opens by itself (#204).
             await studio.Page.WaitForURLAsync(x => x.Contains("events/streams/s", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = Timeout });
             await ShowsAsync(Content(studio), "Timeline");
         });

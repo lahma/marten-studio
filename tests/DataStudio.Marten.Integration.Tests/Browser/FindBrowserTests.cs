@@ -276,15 +276,11 @@ public class FindBrowserTests(BrowserSuiteFixture fixture)
             await page.Locator("#ms-find-input").FillAsync("health");
             await page.Keyboard.PressAsync("Enter");
 
-            // One match opens by itself; where the words match several pages, they are listed and the visitor picks the one named Health.
-            ILocator pick = page.Locator("[data-ms-find-panel] a.ms-find-hit", new PageLocatorOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("^Health") });
-            await page.WaitForFunctionAsync("() => location.pathname.endsWith('/health') || !!document.querySelector('[data-ms-find-panel] a.ms-find-hit')", null, Wait);
-            if (!page.Url.Contains("/health", StringComparison.Ordinal))
-            {
-                await pick.First.ClickAsync();
-            }
-
-            await studio.WaitForLocationAsync("location.pathname.includes('/health')");
+            // Health is the one page the words match, so it opens by itself, and the box it leaves behind is closed.
+            await studio.WaitForLocationAsync("location.pathname.endsWith('/postgres/health')");
+            await WaitForTheBoxAsync(studio);
+            (await page.Locator("[data-ms-find-panel]").CountAsync()).Should().Be(0, "a navigation closes the box's results");
+            (await page.EvaluateAsync<bool>("() => document.getElementById('ms-find-popover').matches(':popover-open')")).Should().BeFalse();
 
             studio.AssertNoPageFetch("opening a page Find offered");
             studio.AssertClean("finding a page from a page of no module");
@@ -321,5 +317,27 @@ public class FindBrowserTests(BrowserSuiteFixture fixture)
             (await page.Locator("#ms-find-input").IsVisibleAsync()).Should().BeTrue();
             await studio.AssertNoSidewaysScrollAsync("Activity with its Find popover open at 390 px");
             studio.AssertClean("opening the Find popover on a page of no module at 390 px");
+        });
+
+    /// <summary>Following a page that was listed closes the box: the same box stays on the next database page, and its results do not.</summary>
+    [BrowserFact]
+    public Task Following_a_listed_page_closes_the_popover_and_clears_the_results() =>
+        RunAsync("marten-find-pages-follow", async studio =>
+        {
+            IPage page = studio.Page;
+
+            await studio.GoAsync(fixture.Root.StudioUrl("marten"));
+            await WaitForTheBoxAsync(studio);
+
+            await page.Locator("#ms-find-input").FillAsync("s");
+            await page.Keyboard.PressAsync("Enter");
+            ILocator schema = page.Locator("[data-ms-find-panel] a.ms-find-hit", new PageLocatorOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("^Schema") });
+            await schema.First.WaitForAsync();
+
+            await schema.First.ClickAsync();
+            await studio.WaitForLocationAsync("location.pathname.endsWith('/marten/schema')");
+
+            await page.WaitForFunctionAsync("() => !document.querySelector('[data-ms-find-panel]') && !document.getElementById('ms-find-popover').matches(':popover-open')", null, Wait);
+            studio.AssertClean("following a page Find listed");
         });
 }
