@@ -206,7 +206,7 @@ public class ConfigurationConnectionRowsTests
         // With the module's connection slot the sentence names the page: the link sits between its two clauses (REVIEW-3F nit 2).
         // The group's note opens beside its title (D55): the hint's panel holds the sentence.
         var groupRow = page.Find("#config-connections").PreviousElementSibling!;
-        groupRow.ClassList.Should().Contain("ms-heading-row");
+        groupRow.ClassList.Should().Contain("ms-heading-row").And.Contain("ms-heading-row-group", "the row takes the space above a group heading");
         groupRow.QuerySelector("h3")!.QuerySelector(".ms-hint, .ms-hint-popover").Should().BeNull("the hint is beside the heading, not inside it");
         var groupHint = groupRow.QuerySelector(".ms-hint-popover")!;
         string sentence = string.Join(' ', groupHint.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));

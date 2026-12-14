@@ -59,7 +59,7 @@
                 @if (configuration.Store.Connections.Count > 0)
                 {
                     @* The hint stands beside the heading, never inside it: the note and its link would inherit the heading's case and spacing, and the heading's name would gain the hint. *@
-                    <div class="ms-heading-row">
+                    <div class="ms-heading-row ms-heading-row-group">
                         <h3 class="ms-config-group-title">Connections and sessions</h3>
                         <InfoHint Label="About connections and sessions">
                             What this application told @Settings.StoreText.EngineName about connecting.
@@ -193,7 +193,7 @@
 
                 @if (configuration.Features.Count > 0)
                 {
-                    <div class="ms-heading-row">
+                    <div class="ms-heading-row ms-heading-row-group">
                         <h3 class="ms-config-group-title">Newer than the studio's floor</h3>
                         <InfoHint Label="About what is newer than the studio's floor">
                             What the studio uses when the host's @Settings.StoreText.EngineName has it, and does without when it does not. The health

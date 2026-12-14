@@ -33,8 +33,9 @@ src/DataStudio.JasperFx/Components/Pages/Documents/DocumentPreviewRow.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Documents/DocumentToolbar.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Documents/ReferencedBy.razor: 2
 src/DataStudio.JasperFx/Components/Pages/Events/AggregateTimeTravel.razor: 4
-src/DataStudio.JasperFx/Components/Pages/Events/DeadLetterGroups.razor: 4
-src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor: 4
+src/DataStudio.JasperFx/Components/Pages/Events/DeadLetterGroups.razor: 3
+src/DataStudio.JasperFx/Components/Pages/Events/DeadLetterParkingNotice.razor: 1
+src/DataStudio.JasperFx/Components/Pages/Events/DeadLetters.razor: 3
 src/DataStudio.JasperFx/Components/Pages/Events/EventCard.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Events/EventFlow.razor: 4
 src/DataStudio.JasperFx/Components/Pages/Events/EventTagsNote.razor: 1
@@ -131,4 +132,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 597
+total: 596

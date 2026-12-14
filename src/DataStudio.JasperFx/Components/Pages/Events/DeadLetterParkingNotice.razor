@@ -1,0 +1,27 @@
+@*
+    The parking notice, in the one shape both views of the Dead letters page give it (D55): a notice that changes how to read the list stays a line, and it may open. The summary is the
+    sentence, cut to one line while the line is closed and whole when it is open; the body is the link to the parked identities, where the store module lists them. Primitives only: the
+    Razor compiler emits a public component class, and a public parameter cannot have an internal type.
+*@
+
+<details class="ms-dl-parked-details">
+    <summary><span class="ms-muted ms-dl-parked-notice ms-dl-parked-text">@Sentence</span></summary>
+    @if (LinkHref is not null)
+    {
+        <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@LinkHref">@LinkText</a></p>
+    }
+</details>
+
+@code {
+    /// <summary>The notice's sentence, from the store module's words.</summary>
+    [Parameter, EditorRequired]
+    public string Sentence { get; set; } = string.Empty;
+
+    /// <summary>The link to the parked identities, or <see langword="null" /> where the store module lists none.</summary>
+    [Parameter]
+    public string? LinkHref { get; set; }
+
+    /// <summary>The link's text.</summary>
+    [Parameter]
+    public string? LinkText { get; set; }
+}

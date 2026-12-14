@@ -19442,14 +19442,24 @@ dialog.ms-modal::backdrop {
 /* A heading and the hint that explains its section stand side by side in one row; the hint is never inside the heading, whose case, spacing and accessible name are its own. */
 .ms-heading-row {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--ms-space-xs);
+}
+
+/* Configuration's group headings carry the space above them that the page's own group headings have; the row, which holds the heading and its hint, takes that space and the heading none
+   (the earlier rule that gives a group heading no space above it as the first child of its box matched the heading as the first child of the row). */
+.ms-heading-row-group {
+    margin: var(--ms-space-md) 0 var(--ms-space-xs);
+}
+
+.ms-heading-row-group > * {
+    margin: 0;
 }
 
 /* The parking notice is one line that may open: its summary is the sentence, cut to one line with an ellipsis while it is closed and whole once it is open, and the link to the
    parked identities is the body. A page that said it in two paragraphs started its table at 419 px at 1440x900. */
 .ms-dl-parked-details {
-    margin: 0 0 calc(-1 * var(--ms-space-xs));
+    margin: 0;
     font-size: var(--ms-font-size-sm);
 }
 
@@ -19463,12 +19473,12 @@ dialog.ms-modal::backdrop {
 }
 
 .ms-dl-parked-details > summary::before {
-    content: "\25B8";
+    content: "\25B8" / "";
     flex: none;
 }
 
 .ms-dl-parked-details[open] > summary::before {
-    content: "\25BE";
+    content: "\25BE" / "";
 }
 
 .ms-dl-parked-text {
@@ -19489,7 +19499,7 @@ dialog.ms-modal::backdrop {
 /* The Dead letters page stacks its view tabs, its filters and the table, and the page already spaces its blocks by one gap: the tabs and the filters give back the margins they
    added to it and the filters their padding, so the table starts on the first screen (D55, within 300 px of the top at 1440x900). */
 .ms-dl-views-snug {
-    margin-top: calc(-1 * var(--ms-space-xs));
+    margin-top: 0;
     margin-bottom: 0;
 }
 

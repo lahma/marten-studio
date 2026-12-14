@@ -336,7 +336,14 @@ public class DeadLetterGroupsTests
         context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
         context.EventData.Groups = FakeEventDataService.GroupList();
 
-        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice);
+        var grouped = Render(context, GroupedUri);
+        var sentence = grouped.Find(".ms-dl-parked-notice");
+        sentence.TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice);
+
+        // The notice has one shape in both views: the sentence is the summary of a details, never in a hidden part.
+        sentence.Closest("[hidden], [popover], .ms-about").Should().BeNull();
+        sentence.ParentElement!.TagName.Should().Be("SUMMARY");
+        sentence.Closest("details")!.ClassList.Should().Contain("ms-dl-parked-details");
     }
 
     [Fact]
