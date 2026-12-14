@@ -87,6 +87,12 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
 - **Documents, Streams, Event types, Tenants, Stores and the event feed, Marten and Fisher modules:** the six list pages share the header
   every page has and lead with their table: Tenants' table starts about 250 px from the top of a 1440×900 window instead of 362, and
   Event types' about 132 px instead of 215. Tenants' filter is one row, and the sentences that say what a list covers stay in sight.
+- **Fix, Marten module, tenants:** one tenanted table that did not exist yet (an event store nothing was appended to, a document type
+  never stored) failed the read of every tenant id: the selector offered only "All tenants" and the Tenants page said "Tenant discovery
+  is off" while discovery was on. The tables that exist are found first and only they are read, and the cap of 16 tables is taken after
+  that. A read that fails is said as a failure above the rows, with event 9219 in the log, and on the Fisher module too; a store with no
+  tenant row yet says so; a list that is cut says where it stops, and offers typing an id only where the header has the box. The page's
+  Refresh reads the tenants again (#215, since 0.1.0).
 - **Health page, Postgres and Marten modules:** the page is a report. A status line gives the counts by severity, each linking to the
   first finding of its severity, and when the checks ran; the critical findings are named and linked in one line; then each finding is
   one row that opens in place. On the Marten sample the findings start 132 px from the top of a 1440×900 window instead of about
