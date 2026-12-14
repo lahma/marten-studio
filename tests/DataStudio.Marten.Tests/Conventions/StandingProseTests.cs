@@ -11,8 +11,15 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <c>About</c>, closed until asked for, and a note about one control in an <c>InfoHint</c>. A <c>&lt;p&gt;</c> is
 /// standing text unless it sits inside one of those, inside a dialog, inside an empty state (an element with the
 /// class <c>ms-empty</c>), or is itself an empty state's title or description. This test counts the ones that are,
-/// per <c>.razor</c> file, with Razor comments and the <c>@code</c> block removed first, and pins the counts in a
-/// Verify baseline, one line per file and a last line with the total.
+/// per <c>.razor</c> file, with Razor comments removed first, and pins the counts in a Verify baseline, one line per
+/// file and a last line with the total.
+/// </para>
+/// <para>
+/// A <c>@code</c> block is read for the markup it holds, as the markup around it is: a paragraph in a render fragment
+/// (<c>RenderFragment F() =&gt; @&lt;div&gt;…&lt;/div&gt;;</c>, <c>__builder =&gt; { &lt;p&gt;…&lt;/p&gt; }</c>) is standing text as much as
+/// one in the page's own markup, with the same exemptions. Code is not markup, so a tag opens markup in a block only
+/// where Razor's transition puts one: after a <c>{</c>, <c>}</c>, <c>;</c>, <c>&gt;</c> or an <c>@</c>, never straight after an
+/// identifier (a generic's <c>&lt;</c>), a quote (a string that holds markup) or a comment's text.
 /// </para>
 /// <para>
 /// The counts only fall. A converting packet moves a page's prose into its <c>About</c> or an <c>InfoHint</c>,
@@ -30,7 +37,7 @@ public class StandingProseTests
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
     /// number in the baseline only falls.
     /// </summary>
-    private const int Ceiling = 591;
+    private const int Ceiling = 712;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -89,6 +96,15 @@ public class StandingProseTests
     [InlineData("@* <p>text</p> *@", 0)]
     [InlineData("<!-- <p>text</p> -->", 0)]
     [InlineData("<p>kept</p>\n@code {\n    private string x = \"<p>no</p>\";\n    void F() { if (true) { } }\n}\n", 1)]
+    // A render fragment written in @code is markup too (its generics, its strings and its comments are not).
+    [InlineData("@code {\n    RenderFragment F() => @<div><p>text</p></div>;\n}\n", 1)]
+    [InlineData("@code {\n    RenderFragment F() => __builder =>\n    {\n        <p>a</p>\n        <p>b</p>\n    };\n}\n", 2)]
+    [InlineData("@code {\n    RenderFragment F() => @<About><p>text</p></About>;\n}\n", 0)]
+    [InlineData("@code {\n    RenderFragment F() => @<div class=\"ms-empty\"><p>text</p></div>;\n}\n", 0)]
+    [InlineData("@code {\n    RenderFragment F() => @<ConfirmDialog Title=\"x\"><p>text</p></ConfirmDialog>;\n}\n", 0)]
+    [InlineData("@code {\n    RenderFragment F() => @<About><p>a</p></About>;\n    RenderFragment G() => @<p>b</p>;\n}\n", 1)]
+    [InlineData("@code {\n    private List<string> x = new(); // <p>no</p>\n    private string y = \"<p>no</p>\";\n    private Func<Task> z;\n}\n", 0)]
+    [InlineData("<p>a</p>\n@code {\n    RenderFragment F() => @<p>b</p>;\n}\n", 2)]
     [InlineData("<pre>text</pre><svg><path d=\"M0\" /></svg><progress></progress><param name=\"x\"><picture></picture>", 0)]
     // A self-closing component opens nothing, so the paragraph after it is not inside it.
     [InlineData("<InfoHint Label=\"x\" /><p>text</p>", 1)]
@@ -140,16 +156,33 @@ public class StandingProseTests
     /// <returns>The count.</returns>
     private static int CountStandingParagraphs(string markup)
     {
-        string source = RemoveCodeBlocks(HtmlComment.Replace(RazorComment.Replace(markup, string.Empty), string.Empty));
+        string source = HtmlComment.Replace(RazorComment.Replace(markup, string.Empty), string.Empty);
+        (string outside, List<string> blocks) = SplitCodeBlocks(source);
 
+        return CountIn(outside, inCode: false) + blocks.Sum(static block => CountIn(block, inCode: true));
+    }
+
+    /// <summary>
+    /// Walks the tags of a text, with a stack. In markup every tag is one. In a <c>@code</c> block a tag counts only where markup starts
+    /// (no element is open and the character before it is one Razor's transition follows), and goes on until its root closes; the generics,
+    /// comparisons and strings of the code around it are not tags.
+    /// </summary>
+    private static int CountIn(string source, bool inCode)
+    {
         int count = 0;
         List<(string Name, bool Exempt)> open = [];
 
         foreach (Match tag in Tag.Matches(source))
         {
             string name = tag.Groups["name"].Value;
+            bool closing = tag.Groups["close"].Value.Length > 0;
 
-            if (tag.Groups["close"].Value.Length > 0)
+            if (inCode && open.Count == 0 && (closing || !StartsMarkup(source, tag.Index)))
+            {
+                continue;
+            }
+
+            if (closing)
             {
                 // Pop back to the matching name; a mismatch means the walk lost the thread, and leaving the
                 // stack alone can only exempt a paragraph, never count one that is exempt.
@@ -185,18 +218,34 @@ public class StandingProseTests
         return count;
     }
 
-    /// <summary>
-    /// Removes each <c>@code { ... }</c> block, found by matching braces over a copy with its comments and
-    /// string literals blanked, so a brace in a string does not end the block early.
-    /// </summary>
-    private static string RemoveCodeBlocks(string source)
+    /// <summary>Whether the tag at <paramref name="index" /> of a code block starts markup: the character before it, past white space, is one a transition follows.</summary>
+    private static bool StartsMarkup(string source, int index)
     {
+        for (int i = index - 1; i >= 0; i--)
+        {
+            if (!char.IsWhiteSpace(source[i]))
+            {
+                return source[i] is '{' or '}' or ';' or '>' or '@';
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Splits the text into what is outside every <c>@code { ... }</c> block and the text of each block, found by matching braces over a copy with its
+    /// comments and string literals blanked, so a brace in a string does not end the block early.
+    /// </summary>
+    private static (string Outside, List<string> Blocks) SplitCodeBlocks(string source)
+    {
+        List<string> blocks = [];
+
         while (true)
         {
             Match start = CodeBlock.Match(source);
             if (!start.Success)
             {
-                return source;
+                return (source, blocks);
             }
 
             int open = start.Index + start.Length - 1;
@@ -217,6 +266,7 @@ public class StandingProseTests
                 }
             }
 
+            blocks.Add(source[open..end]);
             source = source[..start.Index] + source[end..];
         }
     }
