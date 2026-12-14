@@ -292,7 +292,7 @@ public class DocumentsPageTests
 
         var page = Render(context, "customer");
 
-        page.TextOfAll(".ms-column-chooser-label").Should().Contain(["id", "last modified", "Name", "Email"]);
+        page.TextOfAll(".ms-column-chooser-label").Should().Contain(["Id", "Last modified", "Name", "Email"]);
     }
 
     [Fact]
@@ -431,7 +431,7 @@ public class DocumentsPageTests
         links[0].Should().Contain("tenant=acme").And.Contain("id=shared");
         links[1].Should().Contain("tenant=globex").And.Contain("id=shared");
         links[2].Should().NotContain("tenant=");
-        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "tenant", "last modified");
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("Collection", "Id", "Tenant", "Last modified");
         page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
         page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.TextContent.Trim()).Should().Equal("shared", "shared", "plain");
     }
@@ -469,7 +469,7 @@ public class DocumentsPageTests
 
         var page = Render(context, CollectionAliases.Recent);
 
-        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "last modified");
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("Collection", "Id", "Last modified");
         page.FindAll(".ms-recent-tenant").Should().BeEmpty();
     }
 

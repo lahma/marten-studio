@@ -354,7 +354,7 @@ public class DocumentDataServiceLiveTests(DocumentDataServiceLiveTests.Fixture f
             Scope, "auditnote", new DocumentListRequest(), TestContext.Current.CancellationToken);
 
         page.AvailableColumns.Select(x => x.Label).Should().Contain(
-            ["last modified", "created at", "causation", "correlation", "modified by", "headers"]);
+            ["Last modified", "Created at", "Causation", "Correlation", "Modified by", "Headers"]);
 
         DocumentDetailResult detail = await documents.Service.GetDocumentAsync(
             Scope, "auditnote", page.Rows[0].Id, TestContext.Current.CancellationToken);

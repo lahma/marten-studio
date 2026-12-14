@@ -143,7 +143,7 @@ internal static class DocumentColumnKeys
     /// <summary>The header text for a column.</summary>
     public static string LabelFor(DocumentColumn column) => column switch
     {
-        DocumentColumn.Id => "id",
+        DocumentColumn.Id => "Id",
         DocumentColumn.Metadata metadata => MetadataLabel(metadata.Column),
         DocumentColumn.Duplicated duplicated => duplicated.ColumnName,
         DocumentColumn.JsonPath path => path.Label,
@@ -169,19 +169,19 @@ internal static class DocumentColumnKeys
     /// </summary>
     private static string MetadataLabel(DocumentMetadataColumn column) => column switch
     {
-        DocumentMetadataColumn.IsSoftDeleted => "deleted",
-        DocumentMetadataColumn.SoftDeletedAt => "deleted at",
-        DocumentMetadataColumn.Version => "version",
-        DocumentMetadataColumn.Revision => "revision",
-        DocumentMetadataColumn.LastModified => "last modified",
-        DocumentMetadataColumn.CreatedAt => "created at",
-        DocumentMetadataColumn.TenantId => "tenant",
+        DocumentMetadataColumn.IsSoftDeleted => "Deleted",
+        DocumentMetadataColumn.SoftDeletedAt => "Deleted at",
+        DocumentMetadataColumn.Version => "Version",
+        DocumentMetadataColumn.Revision => "Revision",
+        DocumentMetadataColumn.LastModified => "Last modified",
+        DocumentMetadataColumn.CreatedAt => "Created at",
+        DocumentMetadataColumn.TenantId => "Tenant",
         DocumentMetadataColumn.DotNetType => ".NET type",
-        DocumentMetadataColumn.DocumentType => "doc type",
-        DocumentMetadataColumn.CausationId => "causation",
-        DocumentMetadataColumn.CorrelationId => "correlation",
-        DocumentMetadataColumn.LastModifiedBy => "modified by",
-        DocumentMetadataColumn.Headers => "headers",
+        DocumentMetadataColumn.DocumentType => "Doc type",
+        DocumentMetadataColumn.CausationId => "Causation",
+        DocumentMetadataColumn.CorrelationId => "Correlation",
+        DocumentMetadataColumn.LastModifiedBy => "Modified by",
+        DocumentMetadataColumn.Headers => "Headers",
         _ => column.ToString(),
     };
 }
