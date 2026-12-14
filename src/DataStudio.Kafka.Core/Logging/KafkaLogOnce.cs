@@ -38,8 +38,8 @@ internal sealed class KafkaLogOnce(TimeProvider timeProvider)
     /// every thread whose factory ran, and the add factory runs on more than one thread for one key (the loser's add is retried through the
     /// update factory, which returns the winner's value and sets nothing back). So the key is added with <c>TryAdd</c> or, once its window has
     /// passed, replaced with <c>TryUpdate</c> from the very value read, and the thread that loses either race re-reads and finds a fresh
-    /// entry: it is not first, somebody else has just logged. The loop turns again only when a pruned entry vanished between the read and the
-    /// update, so that the key is added instead.
+    /// entry: it is not first, somebody else has just logged. The loop turns again whenever another thread's add, update or prune won; the next pass decides from what is
+    /// there now.
     /// </remarks>
     private bool Acquire(string key)
     {

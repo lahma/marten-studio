@@ -171,7 +171,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
 
             // The engine's own report that a cluster could not be reached (9654) is a Warning once within ten minutes and Debug afterwards, by design (D36); it is the only line above Debug a broker roll costs the host.
             loud.Should().OnlyContain(static x => x.EventId.Id == 9654, "nothing a client of the driver wrote, and nothing else of the engine's, reaches a host that alerts on Warning or Error: " + logged);
-            loud.Length.Should().BeLessThanOrEqualTo(1, "the engine says it once: " + logged);
+            loud.Should().ContainSingle(static x => x.EventId.Id == 9654 && x.Level == LogLevel.Warning, "the engine says it once, and an operator must see it once: " + logged);
             clientLines.Should().NotBeEmpty("Dekaf writes lines while its broker is away, and the capture must see them: " + logged);
         }
     }
