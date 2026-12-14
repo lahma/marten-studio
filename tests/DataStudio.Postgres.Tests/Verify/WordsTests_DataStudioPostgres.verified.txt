@@ -147,7 +147,7 @@ state = WAITING next_fire_time > 0
 false
 
 [FindHint]
-An exact table or view name, or a statement's queryid
+An exact table or view name, a statement's queryid or a page
 
 [FindLabel]
 Find by id

@@ -119,6 +119,7 @@ public class StudioRegistrationTests
         (typeof(StudioLiveLog), ServiceLifetime.Singleton, How.Factory, typeof(StudioLiveLog)),
         (typeof(StudioLiveUpdatesFactory), ServiceLifetime.Scoped, How.Type, typeof(StudioLiveUpdatesFactory)),
         (typeof(StudioRailBadges), ServiceLifetime.Scoped, How.Type, typeof(StudioRailBadges)),
+        (typeof(StudioRailEntries), ServiceLifetime.Scoped, How.Type, typeof(StudioRailEntries)),
         (typeof(INavIndicatorService), ServiceLifetime.Scoped, How.Type, typeof(NavIndicatorService)),
 
         // Shell A2b: the database's half of the rail - its links, two entries' conditions and its badges.

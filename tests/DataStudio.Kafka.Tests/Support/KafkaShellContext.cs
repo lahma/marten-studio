@@ -81,6 +81,7 @@ internal sealed class KafkaShellContext : BunitContext
         Services.AddSingleton<ToastService>();
         Services.AddSingleton<StudioLiveUpdatesFactory>();
         Services.AddSingleton<StudioRailBadges>();
+        Services.AddSingleton<StudioRailEntries>();
 
         // The options objects the test holds, read live by everything that asks for them.
         Services.AddSingleton<IOptions<DataStudioOptions>>(Microsoft.Extensions.Options.Options.Create(ShellOptions));

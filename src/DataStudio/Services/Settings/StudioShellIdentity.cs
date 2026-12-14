@@ -9,6 +9,12 @@ internal static class StudioShellIdentity
     /// <summary>The product's name in a sentence: the sidebar's accessible name and the rail's credit.</summary>
     public const string ProductName = "Data Studio";
 
+    /// <summary>The header's Find box on a page with no database module's scope (the front page, Activity, a page of a module with no search of its own): its accessible name, placeholder and tooltip.</summary>
+    public const string FindLabel = "Find a page";
+
+    /// <summary>What that box searches for, read with its field.</summary>
+    public const string FindHint = "A page's name";
+
     /// <summary>The startup guard's name for the endpoints the shell maps.</summary>
     public const string Surface = "Data Studio";
 

@@ -25,7 +25,7 @@ internal static class MartenText
         OptionsRegistration = "services.AddDataStudio().AddMarten(options => ...)",
         HealthCheckRegistration = "services.AddDataStudio().AddMarten() as well as AddHealthChecks().AddMartenDiagnostics()",
         ScopeDeniedEntry = "Not authorized for this store, database or tenant.",
-        FindHint = "A document or stream id, a natural key, #sequence, an exact table or view name or a queryid",
+        FindHint = "A document or stream id, a natural key, #sequence, an exact table or view name, a queryid or a page",
         HostRefusedReadLead = "Postgres refused a read",
         EstimatedRowsTitle = "Estimated from pg_class.reltuples, not counted (D8)",
         EstimatedRowsBadgeTitle = "Estimated from pg_class.reltuples",

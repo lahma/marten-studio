@@ -269,7 +269,8 @@ Every database-wide page asks the source policy about the database as a whole. A
 what one does.
 
 **Find**, the box in the header (`/` or Ctrl+K), takes a table or view name (or `schema.name`) or a statement's
-queryid and looks for it in the selected source and database: one match opens it, several are listed. Each probe is the
+queryid and looks for it in the selected source and database: one match opens it, several are listed. It also takes the name of a
+page of the studio and lists it above the rest (the entries of the rail you see, never one it hides). Each probe is the
 read of the page it opens, under that page's gate - a name only among what the database browser lists for you, a queryid
 only among the statements the last sweep read, with `ViewDatabaseActivity` - so nothing withheld answers or is counted.
 Find starts no sweep and records nothing of its own.

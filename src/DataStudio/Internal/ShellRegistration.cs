@@ -62,6 +62,9 @@ internal static class ShellRegistration
 
         // What the rail last read for its badges, so the front page can show them and read nothing of its own.
         services.TryAddScoped<StudioRailBadges>();
+
+        // What the rail shows this circuit, in one place: the rail draws it and Find's Page group offers it (#204).
+        services.TryAddScoped<StudioRailEntries>();
     }
 }
 

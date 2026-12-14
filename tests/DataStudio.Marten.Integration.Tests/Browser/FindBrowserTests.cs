@@ -29,6 +29,14 @@ public class FindBrowserTests(BrowserSuiteFixture fixture)
         return (await ids.First.GetAttributeAsync("title"))!;
     }
 
+    /// <summary>The Activity page, which is no module's and so carries no scope in its address: <c>GoAsync</c> waits for one.</summary>
+    private async Task GoToPageOfNoModuleAsync(StudioPage studio)
+    {
+        await studio.Page.GotoAsync(fixture.Root.StudioUrl("activity"), new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await studio.WaitForCircuitAsync();
+        await studio.WaitForInteractiveAsync();
+    }
+
     private static Task<bool> FocusIsInTheBoxAsync(IPage page) =>
         page.EvaluateAsync<bool>("() => document.activeElement && document.activeElement.id === 'ms-find-input'");
 
@@ -244,5 +252,74 @@ public class FindBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.AssertNoSidewaysScrollAsync("the page after a find at 390 px");
             studio.AssertClean("using the Find popover at 390 px");
+        });
+
+    /// <summary>
+    /// #204: Find also goes to the studio's pages, on every page. The shell's own box is drawn on a page of no module (Activity here: this host composes one
+    /// module, so its front page redirects to the module's home), with the same shortcut and the same ids, and the one page that matches opens.
+    /// </summary>
+    [BrowserFact]
+    public Task On_a_page_of_no_module_slash_goes_to_the_shells_box_and_a_page_name_opens_the_page() =>
+        RunAsync("marten-find-pages-activity", async studio =>
+        {
+            IPage page = studio.Page;
+
+            await GoToPageOfNoModuleAsync(studio);
+            await WaitForTheBoxAsync(studio);
+
+            (await page.Locator("#ms-find-input").CountAsync()).Should().Be(1, "one box, one id, on any page");
+            (await page.Locator("#ms-find-input").GetAttributeAsync("aria-label")).Should().Be("Find a page");
+
+            await page.Locator("body").PressAsync("/");
+            (await FocusIsInTheBoxAsync(page)).Should().BeTrue("/ goes to the box on every page");
+
+            await page.Locator("#ms-find-input").FillAsync("health");
+            await page.Keyboard.PressAsync("Enter");
+
+            // One match opens by itself; where the words match several pages, they are listed and the visitor picks the one named Health.
+            ILocator pick = page.Locator("[data-ms-find-panel] a.ms-find-hit", new PageLocatorOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("^Health") });
+            await page.WaitForFunctionAsync("() => location.pathname.endsWith('/health') || !!document.querySelector('[data-ms-find-panel] a.ms-find-hit')", null, Wait);
+            if (!page.Url.Contains("/health", StringComparison.Ordinal))
+            {
+                await pick.First.ClickAsync();
+            }
+
+            await studio.WaitForLocationAsync("location.pathname.includes('/health')");
+
+            studio.AssertNoPageFetch("opening a page Find offered");
+            studio.AssertClean("finding a page from a page of no module");
+        });
+
+    [BrowserFact]
+    public Task At_390_px_a_page_of_no_module_has_the_magnifier_and_does_not_scroll_sideways() =>
+        RunAsync("marten-find-pages-phone", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(390, 844);
+
+            await GoToPageOfNoModuleAsync(studio);
+            await WaitForTheBoxAsync(studio);
+
+            (await page.Locator(".ms-find-toggle").IsVisibleAsync()).Should().BeTrue("the toggle is reachable");
+            (await page.Locator("#ms-find-input").IsVisibleAsync()).Should().BeFalse("collapsed, the box is not in the header");
+            await studio.AssertNoSidewaysScrollAsync("Activity at 390 px with the Find toggle");
+
+            bool[] fits = await page.EvaluateAsync<bool[]>(
+                """
+                () => {
+                  const width = document.documentElement.clientWidth;
+                  const t = document.querySelector('.ms-find-toggle').getBoundingClientRect();
+                  return [t.left >= -0.5 && t.right <= width + 0.5 && t.width > 0, document.documentElement.scrollWidth <= document.documentElement.clientWidth];
+                }
+                """);
+            fits[0].Should().BeTrue("the toggle is inside the window");
+            fits[1].Should().BeTrue("the page does not scroll sideways");
+
+            await page.Locator(".ms-find-toggle").ClickAsync();
+            await page.WaitForFunctionAsync("() => document.getElementById('ms-find-popover').matches(':popover-open')", null, Wait);
+            (await FocusIsInTheBoxAsync(page)).Should().BeFalse("a click on the toggle opens the popover; the field is there to be typed in");
+            (await page.Locator("#ms-find-input").IsVisibleAsync()).Should().BeTrue();
+            await studio.AssertNoSidewaysScrollAsync("Activity with its Find popover open at 390 px");
+            studio.AssertClean("opening the Find popover on a page of no module at 390 px");
         });
 }

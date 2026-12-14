@@ -83,7 +83,7 @@ country = "FI" id > 100
 true
 
 [FindHint]
-A document or stream id, a natural key, #sequence or an exact table or view name
+A document or stream id, a natural key, #sequence, an exact table or view name or a page
 
 [FindLabel]
 Find by id
