@@ -257,6 +257,53 @@ public class FisherTenantOverviewServiceTests
         other.Rows.Single(static x => x.TenantId == "acme").Documents.Text.Should().Be("2", "the rows are the same on every database's page");
     }
 
+    /// <summary>
+    /// #215: an empty list is one of three states, each its own flag. A file with no table per tenant yet is Unavailable, a file with the tables and no row is "no tenant yet", and
+    /// a file whose tenant columns cannot be read is a failure - not the first state, and not an empty file.
+    /// </summary>
+    [Fact]
+    public async Task An_empty_list_is_unavailable_nothing_yet_or_failed_and_never_two_of_them()
+    {
+        using TempFiles absent = new();
+        absent.Touch("store.db");
+        using (ServiceProvider host = Host(absent.FileNamed("store.db")))
+        using (IServiceScope scope = host.CreateScope())
+        {
+            TenantOverview overview = await GetAsync(scope);
+
+            overview.ListUnavailable.Should().BeTrue("the file has no table that holds rows per tenant");
+            (overview.ListFailed, overview.ListNothingYet).Should().Be((false, false));
+        }
+
+        using TempFiles empty = new();
+        await using (DocumentStore store = DocumentStore.For(options => FisherStoreFile.Configure(options, empty.FileNamed("store.db"), tenanted: true)))
+        {
+            await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+        }
+
+        using (ServiceProvider host = Host(empty.FileNamed("store.db")))
+        using (IServiceScope scope = host.CreateScope())
+        {
+            TenantOverview overview = await GetAsync(scope);
+
+            overview.ListNothingYet.Should().BeTrue("the tables exist and hold no row");
+            (overview.ListUnavailable, overview.ListFailed).Should().Be((false, false));
+            overview.Rows.Should().BeEmpty();
+        }
+
+        using TempFiles broken = new();
+        await File.WriteAllBytesAsync(broken.FileNamed("store.db"), [.. Enumerable.Repeat((byte) 'x', 4096)], TestContext.Current.CancellationToken);
+        using (ServiceProvider host = Host(broken.FileNamed("store.db")))
+        using (IServiceScope scope = host.CreateScope())
+        {
+            TenantOverview overview = await GetAsync(scope);
+
+            overview.ListFailed.Should().BeTrue("a file that is not a database cannot be read, which is not 'no table holds rows per tenant'");
+            (overview.ListUnavailable, overview.ListNothingYet).Should().Be((false, false));
+            overview.Rows.Should().BeEmpty();
+        }
+    }
+
     private static Action<StoreOptions> ConfigureTenantFiles(TempFiles files, bool withLater = true) =>
         options =>
         {

@@ -11,7 +11,9 @@ using DataStudio.StoreKit.Components.Pages;
 using DataStudio.StoreKit.Components.Pages.Documents;
 using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.StoreKit.Components.Pages.Projections;
+using DataStudio.Database.Services;
 using DataStudio.StoreKit.Services;
+using DataStudio.StoreKit.Services.Tenants;
 
 namespace DataStudio.Fisher.Tests.Pages;
 
@@ -96,6 +98,41 @@ public sealed class FisherStoreKitPagesTests
 
         list.WaitForAssertion(() => list.Markup.Should().Contain(FisherStoreFile.Acme).And.Contain(FisherStoreFile.Globex));
         list.FindAll(".ms-tenants-none").Should().BeEmpty();
+    }
+
+    /// <summary>The overview a Tenants page test says the page is given.</summary>
+    private sealed class FixedTenantOverview(TenantOverview overview) : ITenantOverviewService
+    {
+        public Task<TenantOverview> GetAsync(StudioScope scope, TenantOverviewRequest request, CancellationToken cancellationToken = default) => Task.FromResult(overview);
+    }
+
+    /// <summary>
+    /// #215 and D55: an empty list says why in Fisher's words, one sentence, as a visible line - proved outside every fold, never by finding the text alone.
+    /// </summary>
+    [Theory]
+    [InlineData("unavailable", "No table of this store holds rows per tenant yet: there is nothing to list.", "ms-tenants-unavailable")]
+    [InlineData("nothing yet", "No tenant has a row yet in the tables of this store that keep rows per tenant: there is nothing to list.", "ms-tenants-nothing-yet")]
+    [InlineData("failed", "The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.", "ms-tenants-failed")]
+    public async Task An_empty_list_says_one_of_three_sentences_in_Fishers_words_and_says_it_where_it_is_seen(string state, string sentence, string cssClass)
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        TenantOverview overview = new()
+        {
+            ListUnavailable = state == "unavailable",
+            ListNothingYet = state == "nothing yet",
+            ListFailed = state == "failed",
+        };
+        await using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options => FisherStoreFile.Configure(options, file.FilePath, tenanted: true),
+            register: services => services.AddScoped<ITenantOverviewService>(_ => new FixedTenantOverview(overview))).ReadyAsync();
+
+        IRenderedComponent<Tenants> page = Page<Tenants>(context, "studio/fisher/tenants");
+
+        page.WaitForAssertion(() => page.FindAll("." + cssClass).Should().ContainSingle());
+        IElement notice = page.Find("." + cssClass);
+        notice.TextContent.Trim().Should().Be(sentence);
+        notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice is a visible line, never in a fold");
+        page.FindAll(".ms-tenants-unavailable, .ms-tenants-nothing-yet, .ms-tenants-failed").Should().ContainSingle("exactly one of the three");
     }
 
     [Fact]

@@ -229,6 +229,28 @@ public class FisherTenancyReaderTests
         tenants.Source.Should().Be(TenantListSource.Queried);
     }
 
+    /// <summary>#215: a file that cannot be read is a failure (event 9801 at its own level), not "no tenanted table"; it is empty and complete, so no typed tenant is accepted.</summary>
+    [Fact]
+    public async Task A_file_that_cannot_be_read_answers_Failed_and_refuses_every_typed_tenant()
+    {
+        using TempFiles files = new();
+        await File.WriteAllBytesAsync(files.FileNamed("broken.db"), [.. Enumerable.Repeat((byte) 'x', 4096)], TestContext.Current.CancellationToken);
+        await using DocumentStore store = DocumentStore.For(options =>
+        {
+            options.Connection(files.ConnectionStringFor("broken.db"));
+            options.Schema.For<Sighting>().MultiTenanted();
+        });
+
+        FisherFile file = (await Reader.ListAsync("default", store, TestContext.Current.CancellationToken)).Files.Single();
+        file.Exists.Should().BeTrue("the premise: it is there, and unreadable");
+
+        TenantList tenants = await Reader.DiscoverRowTenantsAsync("default", store, file, TestContext.Current.CancellationToken);
+
+        tenants.Should().BeSameAs(TenantList.Failed);
+        tenants.IsTruncated.Should().BeFalse();
+        TenantList.IsAcceptable(tenants, "anyone").Should().BeFalse();
+    }
+
     /// <summary>
     /// A store that keeps no tenant in its rows is never asked: its streams table has a tenant column all the same, and a file with a stream in it answers the default tenant, which
     /// is no tenant of the store's. The source's own gate keeps that out of the selector.

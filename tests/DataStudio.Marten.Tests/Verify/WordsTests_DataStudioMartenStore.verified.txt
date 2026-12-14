@@ -343,6 +343,12 @@ mt_event_tag_
 [TagVersionTable]
 mt_dcb_tag_version
 
+[TenantListFailedNotice]
+The tenants could not be read from this database, so none is listed and no tenant can be chosen until the read succeeds. The application's log says why (event 9219).
+
+[TenantListNothingYetNotice]
+No tenant has a row yet in the tables this store keeps per tenant: there is nothing to list.
+
 [TenantPartitionedMarkAll]
  This store numbers its events per tenant (UseTenantPartitionedEvents): Marten moves every tenant's own mark, in every database it reaches.
 
@@ -564,6 +570,9 @@ Postgres refused to delete the folded events: they carry DCB tags, and <table> r
 
 [TagsDeferred("<table>", 1234567)]
 Tags are not shown yet: <table> holds more than 1,234,567 rows (MartenOptions.ExactCountThreshold), and a tag table is keyed by value rather than by event, so finding one page's tags reads the whole table. Load them to pay that once, for the events on the page now; events that arrive later are shown without tags until you load again.
+
+[TenantListUnavailableNotice("<knownTenantIdsName>")]
+Tenant discovery is off and the host listed no tenants (<knownTenantIdsName>): there is nothing to list.
 
 [TenantPartitionedMark("<tenant>")]
  This store numbers its events per tenant (UseTenantPartitionedEvents): Marten moves tenant <tenant>'s own mark, and no other tenant's.

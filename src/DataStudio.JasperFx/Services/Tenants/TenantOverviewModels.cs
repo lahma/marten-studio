@@ -127,8 +127,17 @@ internal sealed record TenantOverview
     /// <summary>The store policy filters the listing, so it is never claimed to be complete.</summary>
     public bool UnderPolicy { get; init; }
 
-    /// <summary>Tenant discovery is off and the host listed none: there is nothing to list.</summary>
+    /// <summary>
+    /// The list could not be made and nothing failed: the module's discovery is off and the host listed none, or no table of the store holds rows per tenant (or its file does not exist yet).
+    /// The page says which in <c>StoreText.TenantListUnavailableNotice</c>. At most one of this, <see cref="ListFailed" /> and <see cref="ListNothingYet" /> is set.
+    /// </summary>
     public bool ListUnavailable { get; init; }
+
+    /// <summary>The read that lists the tenants failed (#215): no tenant is listed or can be chosen until it succeeds, and the page says so in <c>StoreText.TenantListFailedNotice</c> instead of calling it a choice.</summary>
+    public bool ListFailed { get; init; }
+
+    /// <summary>The tables that hold rows per tenant were read and hold none, or do not exist yet: "no tenant yet" (<c>StoreText.TenantListNothingYetNotice</c>).</summary>
+    public bool ListNothingYet { get; init; }
 
     /// <summary>Some rows are the host's <c>KnownTenantIds</c> on a store with several databases, placed in none.</summary>
     public bool IdsWithoutDatabases { get; init; }

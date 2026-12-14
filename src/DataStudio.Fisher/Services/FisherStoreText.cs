@@ -144,6 +144,18 @@ internal sealed class FisherStoreText : StoreText
     public override bool SharedDatabaseHoldsUntenantedCollections => false;
 
     /// <inheritdoc />
+    /// <remarks>Fisher has no discovery switch: its list is unavailable when no table of the store holds rows per tenant or the file does not exist yet, so the option's name is not said.</remarks>
+    public override string TenantListUnavailableNotice(string knownTenantIdsName) =>
+        "No table of this store holds rows per tenant yet: there is nothing to list.";
+
+    /// <inheritdoc />
+    public override string TenantListNothingYetNotice => "No tenant has a row yet in the tables of this store that keep rows per tenant: there is nothing to list.";
+
+    /// <inheritdoc />
+    public override string TenantListFailedNotice =>
+        "The tenants could not be read from this file, so none is listed and no tenant can be chosen until the read succeeds.";
+
+    /// <inheritdoc />
     public override string ConnectionSectionTitle => "Connection";
 
     /// <inheritdoc />

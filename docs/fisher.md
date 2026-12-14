@@ -69,7 +69,9 @@ after ten seconds.
 Each **database** of a store is one SQLite file, named by its identity and its file name, never by its connection string. How a store spreads its data
 over files is read from its options, and the Overview and Stores pages say it in words:
 
-- **One database, no tenants**, or **tenants in one database in shared tables** (conjoined: a tenant is a value in the rows, so the Tenants page lists them).
+- **One database, no tenants**, or **tenants in one database in shared tables** (conjoined: a tenant is a value in the rows, so the Tenants page lists them). A file with
+  no table that holds rows per tenant, or with such tables and no row yet, lists no tenant and the page says which; a file that cannot be read says that, and no
+  tenant can be typed in until the read succeeds.
 - **A database per tenant**, either named when the store was configured, or kept in a **registry table** (the tenants table of a SQLite file), or
   **one file each in a folder** (a directory tenant source), or from a **tenant source of the application's own**, whose files the studio does not ask to list
   (only what the source answers for the default tenant, without asking anything, is there).

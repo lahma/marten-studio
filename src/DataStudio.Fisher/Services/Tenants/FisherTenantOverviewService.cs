@@ -148,7 +148,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         // 1. The tenants, per file, from one listing of the tenancy.
         FisherTenancyListing listing = await reader.ListAsync(storeKey, store, cancellationToken).ConfigureAwait(false);
         List<FisherFile> files = Distinct(listing.Files);
-        (List<Candidate> candidates, bool listUnavailable, bool listTruncated) =
+        (List<Candidate> candidates, TenantListSource? rowsSource, bool rowsEmpty, bool listTruncated) =
             await ListCandidatesAsync(storeKey, store, resolved, files, rowsPerTenant, listing.IsTruncated, cancellationToken).ConfigureAwait(false);
 
         // 2. The picker's gate, for each (store, database, tenant): the same question the header asks of its listing.
@@ -288,7 +288,9 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             ListTruncated = truncated && !underPolicy,
             EventsNotPerTenant = rows.Any(static x => x.Events.Title == FisherWords.EventsNotPerTenant),
             UnderPolicy = underPolicy,
-            ListUnavailable = listUnavailable && candidates.Count == 0,
+            ListUnavailable = rowsSource == TenantListSource.Unavailable && candidates.Count == 0,
+            ListFailed = rowsSource == TenantListSource.Failed && candidates.Count == 0,
+            ListNothingYet = rowsSource == TenantListSource.Queried && rowsEmpty && candidates.Count == 0,
             IdsWithoutDatabases = false,
             VolumesShown = anyVolumes,
             VolumesWithheldReason = scopeReason,
@@ -337,7 +339,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     /// The tenants of every file the store policy admits for the database as a whole: those the tenancy places in the file, and - for the scope's own file only, so that no tenant-column scan runs in
     /// N files - the tenant ids found in its rows.
     /// </summary>
-    private async Task<(List<Candidate> Candidates, bool ListUnavailable, bool Truncated)> ListCandidatesAsync(
+    private async Task<(List<Candidate> Candidates, TenantListSource? RowsSource, bool RowsEmpty, bool Truncated)> ListCandidatesAsync(
         string storeKey,
         IDocumentStore store,
         FisherResolvedScope resolved,
@@ -348,7 +350,8 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     {
         List<Candidate> candidates = [];
         bool truncated = listingTruncated;
-        bool unavailable = false;
+        TenantListSource? rowsSource = null;
+        bool rowsEmpty = false;
 
         foreach (FisherFile file in files)
         {
@@ -368,7 +371,8 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             else if (own && rowsPerTenant)
             {
                 TenantList rows = await discovery.RowTenantsAsync(storeKey, store, file, cancellationToken).ConfigureAwait(false);
-                unavailable |= rows.Source == TenantListSource.Unavailable;
+                rowsSource = rows.Source;
+                rowsEmpty = rows.Ids.Count == 0;
                 truncated |= rows.IsTruncated;
                 candidates.AddRange(rows.Ids.Select(x => new Candidate(file, x)));
             }
@@ -377,7 +381,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         // A tenant listed twice is one row: the page keys its rows by (database, tenant), and two siblings under one @key end the circuit.
         HashSet<(string Database, string Tenant)> seen = new(DatabaseTenantComparer.Instance);
 
-        return ([.. candidates.Where(x => seen.Add((x.File.Identity, x.TenantId)))], unavailable, truncated);
+        return ([.. candidates.Where(x => seen.Add((x.File.Identity, x.TenantId)))], rowsSource, rowsEmpty, truncated);
     }
 
     /// <summary>The page requested; or, with none requested, the one that holds the scope's tenant, else the first.</summary>

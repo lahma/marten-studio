@@ -37,6 +37,7 @@ public class FisherStoreWordsTests
         ["ProjectionOwnedEditRefusal"] = [["<id>"]],
         ["ProjectionOwnedNote"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
+        ["TenantListUnavailableNotice"] = [["<knownTenantIdsName>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],
         ["AggregateVersionPastEnd"] = [["<streamVersion>", "<version>"]],

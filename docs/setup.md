@@ -303,8 +303,16 @@ resolves that scope and re-asks `StoreAuthorizationPolicy` about it.
   lookup table, and on a single database with `Events.UseTenantPartitionedEvents` the tenants Marten has
   registered, including ones with no data yet; and, when `DiscoverTenantIds` allows it, a bounded
   `select distinct` over every table in the store that has a tenant column, capped at 201 rows and cached for
-  a minute. Past 200 tenants the selector becomes a free-text box, because a picker that silently omits
-  tenants is worse than no picker. The selector says which tier answered. A tenant-partitioned database lists
+  a minute. Only the tables that exist are read: Marten creates a table when it is first used, so a store that
+  has never appended an event has no `mt_streams`, and a document type never stored has no table, and neither
+  hides the tenants of the others. A store where none of those tables exists yet lists no tenant, and says "No
+  tenant has a row yet"; it refuses every tenant typed in, because no tenant exists to open. Past 200 tenants,
+  or when more than sixteen of those tables exist (the first sixteen are read), the selector becomes a free-text
+  box, because a picker that silently omits tenants is worse than no picker. When the read itself fails (a
+  table the role may not read, a database that cannot be reached) the Tenants page says the tenants could not
+  be read, no tenant can be chosen until the read succeeds, and the application's log carries the reason as
+  event 9219; that is a different statement from discovery being switched off, and a failure is cached for the
+  same minute as an answer. The selector says which tier answered. A tenant-partitioned database lists
   only tenants registered in `mt_tenant_partitions`: a tenant whose rows are only in a conjoined document type
   that opts out of partitioning (`[DoNotPartition]` / `DisablePartitioningIfAny`) is not listed, and a link
   naming it is refused until the tenant is registered. Tenants shows the same tenants the selector offers, placed in

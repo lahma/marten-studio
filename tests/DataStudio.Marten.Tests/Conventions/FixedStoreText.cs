@@ -40,6 +40,9 @@ internal sealed class FixedStoreText : StoreText
     public override string NoStoreAuthorized => "<NoStoreAuthorized>";
     public override string ConjoinedCall => "<ConjoinedCall>";
     public override string KnownTenantIdsName => "<KnownTenantIdsName>";
+    public override string TenantListUnavailableNotice(string knownTenantIdsName) => "<TenantListUnavailableNotice(" + string.Join(", ", new object?[] { knownTenantIdsName }) + ")>";
+    public override string TenantListNothingYetNotice => "<TenantListNothingYetNotice>";
+    public override string TenantListFailedNotice => "<TenantListFailedNotice>";
     public override string ConnectionSectionTitle => "<ConnectionSectionTitle>";
     public override string DuplicatedFieldCall => "<DuplicatedFieldCall>";
     public override string OptimisticConcurrencyFlagTitle => "<OptimisticConcurrencyFlagTitle>";

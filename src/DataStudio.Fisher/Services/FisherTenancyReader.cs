@@ -240,7 +240,7 @@ internal sealed class FisherTenancyReader
 
     /// <summary>
     /// The tenants of <paramref name="file" /> that are values of a tenant column, by the file's own columns, bounded at <see cref="TenantList.MaxListedTenants" />. A file that does not exist
-    /// is not opened and answers <see cref="TenantList.Unavailable" />, and so does one that cannot be read (logged at Debug).
+    /// is not opened and answers <see cref="TenantList.Unavailable" />; one that cannot be read answers <see cref="TenantList.Failed" /> (#215: a failure is not "no tenanted table"), logged as event 9801 at its level.
     /// </summary>
     /// <param name="storeKey">The store's key.</param>
     /// <param name="store">The store.</param>
@@ -267,7 +267,7 @@ internal sealed class FisherTenancyReader
         {
             string type = exception.GetType().Name;
             logger.TenantIdsUnreadable(storeKey, file.Identity, type);
-            return TenantList.Unavailable;
+            return TenantList.Failed;
         }
     }
 
