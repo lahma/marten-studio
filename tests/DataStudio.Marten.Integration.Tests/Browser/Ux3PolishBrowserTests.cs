@@ -383,6 +383,19 @@ public class Ux3PolishBrowserTests(BrowserSuiteFixture fixture)
                     const tops = [...filters.querySelectorAll(':scope > .ms-event-filter')].map(e => Math.round(e.getBoundingClientRect().top));
                     const measure = () => ({ rows: new Set([...filters.querySelectorAll(':scope > .ms-event-filter')].map(e => Math.round(e.getBoundingClientRect().bottom))).size, mainTop: main.getBoundingClientRect().top, filtersHeight: filters.getBoundingClientRect().height });
                     const plain = measure();
+                    // The type chips' box holds two whole rows of chips: the bottom of the second row lies inside the box, under its border.
+                    const typesBox = document.querySelector('.ms-lists-feed-types');
+                    const chipLabels = [...typesBox.querySelectorAll('.ms-event-filter-type')];
+                    const chipTops = [...new Set(chipLabels.map(l => Math.round(l.getBoundingClientRect().top)))].sort((a, b) => a - b);
+                    const secondRow = chipTops.length > 1 ? chipLabels.filter(l => Math.round(l.getBoundingClientRect().top) === chipTops[1]) : [];
+                    const boxRect = typesBox.getBoundingClientRect();
+                    const chips = {
+                        rows: chipTops.length,
+                        secondRowBottom: secondRow.length ? Math.max(...secondRow.map(l => l.getBoundingClientRect().bottom)) : -1,
+                        boxInnerBottom: boxRect.bottom - parseFloat(getComputedStyle(typesBox).borderBottomWidth),
+                        boxHeight: boxRect.height,
+                        chipHeight: chipLabels[0].getBoundingClientRect().height,
+                    };
                     // The DCB tag filter and the tenant cell, as EventFilters draws them (the sample's store has neither).
                     const tag = document.createElement('div');
                     tag.className = 'ms-event-filter ms-event-tag-filter';
@@ -398,11 +411,15 @@ public class Ux3PolishBrowserTests(BrowserSuiteFixture fixture)
                     return {
                         followInFilterRow: follow.closest('.ms-event-filters') !== null,
                         followBarOutsideFilters: [...document.querySelectorAll('.ms-page > .ms-follow-bar')].length,
-                        plain, full, filterCells: tops.length,
+                        plain, full, filterCells: tops.length, chips,
                     };
                 }
                 """);
             Record("  cells: " + await page.EvaluateAsync<string>("() => [...document.querySelectorAll('.ms-event-filters > .ms-event-filter')].map(e => { const b = e.getBoundingClientRect(); return e.className.replace('ms-event-filter', 'f') + '@' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); }).join(' | ') + ' filters ' + Math.round(document.querySelector('.ms-event-filters').getBoundingClientRect().height)"));
+            JsonElement chipsBox = m.GetProperty("chips");
+            Record($"event feed type chips: {chipsBox.GetProperty("rows").GetInt32()} row(s) in a {chipsBox.GetProperty("boxHeight").GetDouble():0.#} px box (a chip is {chipsBox.GetProperty("chipHeight").GetDouble():0.#} px), the second row ends at {chipsBox.GetProperty("secondRowBottom").GetDouble():0.#} px of {chipsBox.GetProperty("boxInnerBottom").GetDouble():0.#}");
+            chipsBox.GetProperty("rows").GetInt32().Should().BeGreaterThanOrEqualTo(2, "the sample has enough event types for two rows of chips");
+            chipsBox.GetProperty("secondRowBottom").GetDouble().Should().BeLessThanOrEqualTo(chipsBox.GetProperty("boxInnerBottom").GetDouble(), "the second row of chips is whole inside the box, not cut by it");
             JsonElement plain = m.GetProperty("plain");
             JsonElement full = m.GetProperty("full");
             Record($"event feed at 1440x900: filters {plain.GetProperty("rows").GetInt32()} row(s), {plain.GetProperty("filtersHeight").GetDouble():0.#} px, rows start at {plain.GetProperty("mainTop").GetDouble():0.#} px (was a filter block and a follow bar of their own); with a tag filter and a tenant: {full.GetProperty("rows").GetInt32()} row(s), rows start at {full.GetProperty("mainTop").GetDouble():0.#} px");

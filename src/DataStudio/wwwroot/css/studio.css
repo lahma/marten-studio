@@ -19245,18 +19245,20 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-xs) var(--ms-space-sm);
 }
 
-/* The feed's filters, with a tag filter and a tenant drawn, are two rows: the gap between the rows is one step smaller than the columns', the box's own padding is one step smaller, and the type chips'
-   box is 3.5 rem (two rows of chips, scrolling past them: the IBM Plex chips are 24 px tall), so the first row of events starts on the first screen (D55 rule 1). */
+/* The feed's filters, with a tag filter and a tenant drawn, are two rows: the gap between the rows is one step smaller than the columns' and the box's own padding is one step smaller, so the first row
+   of events starts on the first screen (D55 rule 1). The type chips' box holds exactly two whole rows of chips and scrolls past them: a chip (.ms-event-chip) is its line height (1.6 of the extra-small
+   font) plus its 2 px padding and 1 px border on both sides, and the box is two of them with the gap between, the padding on both sides and its own border (3 steps of the extra-small spacing and 2 px). */
 .ms-lists-feed-filters {
     row-gap: var(--ms-space-xs);
     padding-block: var(--ms-space-xs);
 }
 
 .ms-lists-feed-types {
-    max-height: 3.5rem;
+    max-height: calc(2 * (1.6 * var(--ms-font-size-xs) + 6px) + 3 * var(--ms-space-xs) + 2px);
 }
 
-/* ===================================================================   UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
+/* ==========================================================================
+   UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
 
    Everything that is a token edit was made in place: the typeface (section 0 above and the two font tokens), the Harbor palette in the
    four theme blocks and in the JSON viewer's chrome tokens, and the text on a status fill, which now follows --ms-color-text-inverse (the
