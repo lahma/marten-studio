@@ -19489,6 +19489,7 @@ dialog.ms-modal::backdrop {
     margin-left: var(--ms-space-xs);
     font-weight: var(--ms-font-weight-normal);
     vertical-align: middle;
+}
 
 /* ===== UX3-PROJECTIONS: the Projections page's status line and its folded daemon panel (D55) ===== */
 
