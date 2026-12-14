@@ -2358,14 +2358,24 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection"));
             await page.Locator("#conn-settings tbody tr").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
-            ILocator note = page.Locator("#conn-worth > .ms-collapsible details.ms-finding-row").First;
-            string id = (await note.GetAttributeAsync("id"))!;
-            id.Should().StartWith("conn-card-", "the sample has a note card in the fold");
-            (await page.Locator("#conn-worth > .ms-collapsible").GetAttributeAsync("open")).Should().BeNull("the fold starts closed");
+            // Which notes the server earns depends on how it is reached (a socket host, a pooler, the server's own timeout): a local Docker
+            // gives the sample a note card in the "Good to know" fold, CI's runner may give it none. The address path is the same either way,
+            // so with no note card the test names a "Worth a look" card, which starts closed too; the fold's own opening is proved in bUnit.
+            ILocator notes = page.Locator("#conn-worth > .ms-collapsible details.ms-finding-row");
+            bool inFold = await notes.CountAsync() > 0;
+            ILocator card = inFold ? notes.First : page.Locator("#conn-worth details.ms-finding-row").First;
+            string id = (await card.GetAttributeAsync("id", new LocatorGetAttributeOptions { Timeout = 30_000 }))!;
+            id.Should().StartWith("conn-card-", "the sample has a card to name");
+            Record($"connection note card: {id}, in the folded notes: {inFold}");
+            (await card.GetAttributeAsync("open")).Should().BeNull("the card starts closed");
+            if (inFold)
+            {
+                (await page.Locator("#conn-worth > .ms-collapsible").GetAttributeAsync("open")).Should().BeNull("the fold starts closed");
+            }
 
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection#" + id));
             await page.WaitForFunctionAsync(
-                "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && f.open && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
+                "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && (!f || f.open) && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
                 id,
                 Wait);
 
