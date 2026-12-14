@@ -169,6 +169,8 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   4.5:1 and every edge at least 3:1, measured by the tests on the values the stylesheet declares; and a mark, a D cut into three rows on an accent
   tile, in the rail (beside the wordmark, alone in the narrow rail), on the front page and as the favicon in both themes. The badge text on a
   status fill follows the theme, so the rail's badges read in the dark theme (D56).
+- **Marten and Fisher modules, Documents:** the most recently modified documents are listed under "Recently modified" on the rail, in their
+  page's heading and in the browser tab, where the rail showed the pseudo-collection's key `_recent`; the page's address is unchanged.
 - **Fix, Marten and Fisher modules, Configuration:** a long identifier in a card's title line, such as a document type's table, wraps
   inside the card on a phone, where it was cut at the card's edge.
 - **Look, every module:** the tokens are used one way everywhere. A table is the one bordered box, and the section, card or scroll region

@@ -88,10 +88,10 @@
 
     private string? loadError;
 
-    /// <summary>1.2-SHAPE: the alias whose shape check is open, or <see langword="null" />.</summary>
     /// <summary>Whether the page shows the <c>_recent</c> pseudo-collection, which is drawn under the store's own label and never under its key.</summary>
     private bool IsRecent => string.Equals(Alias, CollectionAliases.Recent, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>1.2-SHAPE: the alias whose shape check is open, or <see langword="null" />.</summary>
     private string? shapeAlias;
 
     private Task OpenShapesAsync()
