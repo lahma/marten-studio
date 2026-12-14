@@ -234,4 +234,100 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
         string everything = string.Join('\n', finding.Title, finding.WhyItMatters, finding.Caveat, finding.Remedy!.Code, string.Join('\n', finding.Evidence.Select(static x => x.Label + x.Value)));
         everything.Should().NotContain("i56-scheduler").And.NotContain("Host=").And.NotContain("Password");
     }
+
+    /// <summary>
+    /// Issue #209: a host keeps four pools to one database as one login, one <c>Application Name</c> each, and gives the studio a pool
+    /// of its own that the studio lists. On Npgsql 11 each pool is named after its Application Name, which says nothing of where it
+    /// connects, so C18 says "not judged" for them; the host's <see cref="IPostgresPoolIdentitySource" /> hands the studio those
+    /// data sources - they are never listed - and C18 adds the five ceilings. Below Npgsql 11 a pool without a <c>Name</c> is named by
+    /// its connection string, which names the Application Name too and parses: C18 judges the five either way, and the identity source
+    /// is never asked.
+    /// </summary>
+    [PostgresFact]
+    public async Task C18_judges_four_application_named_pools_of_the_host_once_it_registers_an_identity_source_and_never_lists_them()
+    {
+        bool at11 = NpgsqlSettingsReader.LoadedMajor >= 11;
+
+        MatrixServer server = await matrix.IsolatedServerAsync(17, "i209-pools");
+        server.SkipIfUnavailable();
+
+        List<NpgsqlDataSource> pools = [];
+
+        try
+        {
+            foreach (string purpose in (string[]) ["web/sql", "web/orm", "web/scheduler", "web/monitor"])
+            {
+                NpgsqlConnectionStringBuilder builder = new(server.ConnectionString(MatrixRole.App)) { ApplicationName = purpose };
+                NpgsqlDataSource pool = NpgsqlDataSource.Create(builder.ConnectionString);
+                pools.Add(pool);
+
+                await using NpgsqlConnection warm = await pool.OpenConnectionAsync(Token);
+                await using NpgsqlCommand command = new("select 1", warm);
+                await command.ExecuteScalarAsync(Token);
+            }
+
+            HeldPools identity = new(pools);
+
+            await using (MatrixHost without = await MatrixHost.CreateAsync(server, MatrixRole.App))
+            {
+                HealthCheckResult result = PostureHost.Result(await without.SweepAsync(HealthSweepKind.Regular), "C18");
+
+                result.Outcome.Should().Be(HealthCheckOutcome.Checked, result.Problem?.Reason);
+
+                if (at11)
+                {
+                    result.Findings.Should().BeEmpty("the four pools are named after their Application Names, which the studio cannot identify");
+                    result.Note.Should().MatchRegex(@"Not judged for ([4-9]|[1-9][0-9]+) named pool\(s\) of this process that the studio cannot identify");
+                }
+                else
+                {
+                    result.Findings.Should().ContainSingle("below Npgsql 11 the pools are named by their connection strings, which parse");
+                }
+            }
+
+            await using MatrixHost with = await MatrixHost.CreateAsync(
+                server,
+                MatrixRole.App,
+                services: s => s.AddSingleton<IPostgresPoolIdentitySource>(identity));
+
+            HealthCheckResult counted = PostureHost.Result(await with.SweepAsync(HealthSweepKind.Regular), "C18");
+
+            counted.Outcome.Should().Be(HealthCheckOutcome.Checked, counted.Problem?.Reason);
+            HealthFinding finding = counted.Findings.Should().ContainSingle().Subject;
+            finding.Evidence.Should().Contain(x => x.Label == "Pools to this database as this login" && x.Value == "5", "the four of the host and the studio's own");
+            finding.Evidence.Should().Contain(x => x.Label == "Maximum Pool Size, added up" && x.Value == "500 connections at most from 5 pools");
+
+            if (at11)
+            {
+                identity.Calls.Should().BeGreaterThan(0, "the pools' names do not parse, so the studio asked the host");
+            }
+            else
+            {
+                identity.Calls.Should().Be(0, "every pool name parses: the identity source is not asked");
+            }
+
+            string everything = string.Join('\n', finding.Title, finding.WhyItMatters, finding.Caveat, finding.Remedy!.Code, string.Join('\n', finding.Evidence.Select(static x => x.Label + x.Value)));
+            everything.Should().NotContain("web/").And.NotContain("Host=").And.NotContain("Password");
+        }
+        finally
+        {
+            foreach (NpgsqlDataSource pool in pools)
+            {
+                await pool.DisposeAsync();
+            }
+        }
+    }
+
+    private sealed class HeldPools(IReadOnlyList<NpgsqlDataSource> pools) : IPostgresPoolIdentitySource
+    {
+        private int calls;
+
+        public int Calls => Volatile.Read(ref calls);
+
+        public IEnumerable<NpgsqlDataSource> GetDataSources()
+        {
+            Interlocked.Increment(ref calls);
+            return pools;
+        }
+    }
 }

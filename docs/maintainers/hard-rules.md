@@ -87,9 +87,9 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    - **`DataStudio.Postgres.Diagnostics`** (`PublicApiTest_DataStudioPostgresDiagnostics.verified.txt`, beside the module's),
      which lists type by type `PostgresDiagnosticsServiceCollectionExtensions` (`AddPostgresDiagnostics`),
      `PostgresDiagnosticsHealthChecksBuilderExtensions` (`AddPostgresDiagnostics` on `IHealthChecksBuilder`),
-     `PostgresDiagnosticsOptions`, the six inbound types
-     (`IPostgresDatabaseSource`, `IPostgresCapacitySource`, `PostgresComputeCapacity`, `PostgresDatabaseRef`,
-     `PostgresServerInfo`, `PostgresPlatformKind`: two interfaces and their records), the D31 read model
+     `PostgresDiagnosticsOptions`, the seven inbound types
+     (`IPostgresDatabaseSource`, `IPostgresCapacitySource`, `IPostgresPoolIdentitySource`, `PostgresComputeCapacity`, `PostgresDatabaseRef`,
+     `PostgresServerInfo`, `PostgresPlatformKind`: three interfaces and their records), the D31 read model
      (including `PostgresPageLink` and `PostgresPage`) and the connection history's four:
      `PostgresConnectionHistoryServiceCollectionExtensions` (`AddPostgresConnectionHistory`),
      `PostgresConnectionHistoryOptions`, `IPostgresConnectionHistoryStore` - an interface a host implements, so a member

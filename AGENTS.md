@@ -134,7 +134,7 @@ The rules that hold in every directory are whole here. The others are in their a
    `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource`, `SqliteResource`); the Fisher module's one static class, two classes and one record (`AddFisher`, `FisherOptions`, `FisherCapabilities`,
    `FisherStoreResource`; `PublicApiTest_DataStudioFisher.verified.txt`); and the engine's
    (`DataStudio.Postgres.Diagnostics`) is `AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`,
-   the six inbound types (`IPostgresDatabaseSource`, `IPostgresCapacitySource` and their records), the D31 read model and the
+   the seven inbound types (`IPostgresDatabaseSource`, `IPostgresCapacitySource` and their records, and `IPostgresPoolIdentitySource`), the D31 read model and the
    connection history's four (`AddPostgresConnectionHistory`, its options, `IPostgresConnectionHistoryStore` and
    `PostgresConnectionSample`). `DataStudio.Kafka.Core`'s is its own (its registration types, its extension points, and D50's
    `IKafkaDiagnostics` with its read model, which is extend-only like D31's), `DataStudio.Kafka.Confluent`'s is one static class and one class
@@ -299,8 +299,8 @@ kit to the Postgres, Marten and SQLite modules, from the Postgres module to the 
 `DataStudio.Kafka.Core` to the Kafka module, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
 snapshot-tested: the shell's two static classes and two classes; the Postgres module's one static class, two classes and one record; the Marten
 module's two static classes, two classes and two records; the Kafka module's one static class, two classes and one record; the Fisher module's one static class, two classes and one record; the core's, the database kit's and the store kit's nothing at all; the engine's
-`AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`, the six inbound types (`IPostgresDatabaseSource`,
-`IPostgresCapacitySource` and their records), the D31 read model and the connection history's four types. Full text:
+`AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`, the seven inbound types (`IPostgresDatabaseSource`,
+`IPostgresCapacitySource` and their records, and `IPostgresPoolIdentitySource`), the D31 read model and the connection history's four types. Full text:
 [architecture.md](docs/maintainers/architecture.md#d12).
 
 **D20 — The public API snapshot excludes `ComponentBase`-derived types.** Otherwise every markup edit is a contract

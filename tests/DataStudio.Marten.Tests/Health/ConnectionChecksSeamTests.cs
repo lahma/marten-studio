@@ -1,9 +1,18 @@
+using System.Diagnostics.Metrics;
+
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using Marten;
+
+using Npgsql;
+
 using DataStudio.Postgres;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Connection;
+using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
@@ -98,5 +107,68 @@ public class ConnectionChecksSeamTests
         };
 
         HealthService.MuteKeyOf("default", "db", finding).Should().Be(muteKey);
+    }
+
+    /// <summary>
+    /// Issue #209: the engine asks the host's <see cref="IPostgresPoolIdentitySource" /> under <c>AddMarten()</c> as under
+    /// <c>AddPostgres()</c>: a named pool the Marten store never held is identified through it and counted by C18, and
+    /// <c>MartenOptions</c> gained no member for it.
+    /// </summary>
+    [Fact]
+    public async Task A_named_pool_known_only_through_an_identity_source_is_counted_under_AddMarten()
+    {
+        const string Own = "Host=127.0.0.1;Port=1;Database=orders;Username=app;Timeout=1";
+
+        await using NpgsqlDataSource swept = new NpgsqlDataSourceBuilder(Own).Build();
+        await using NpgsqlDataSource scheduler = new NpgsqlDataSourceBuilder(Own + ";Application Name=scheduler") { Name = "scheduler-pool" }.Build();
+
+        string meterName = "DataStudio.Marten.Tests.Identity." + Guid.NewGuid().ToString("N");
+        using Meter meter = new(meterName);
+        NpgsqlPoolInstruments names = NpgsqlPoolInstruments.UpToNpgsql9;
+        string[] reported = [NamedPoolIdentities.NameOf(swept)!, "scheduler-pool"];
+        meter.CreateObservableUpDownCounter(names.Usage, () => reported.SelectMany(pool => new[]
+        {
+            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "idle")),
+            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "used")),
+        }));
+        meter.CreateObservableUpDownCounter(names.Max, () => reported.Select(pool => new Measurement<int>(100, new KeyValuePair<string, object?>(names.PoolNameTag, pool))));
+
+        ServiceCollection collection = new();
+        collection.AddLogging();
+        collection.AddMarten(options =>
+        {
+            options.Connection("Host=marten-209.invalid;Port=5432;Database=np209;Username=svc");
+            options.DatabaseSchemaName = "np209_unit";
+        });
+        collection.AddSingleton(new SessionPoolObserver(meterName));
+        collection.AddSingleton<IPostgresPoolIdentitySource>(new HeldSources(scheduler));
+        collection.AddDataStudio().AddMarten();
+
+        await using ServiceProvider root = collection.BuildServiceProvider();
+
+        StudioSourceRegistration registration = new("default", "Default", StudioSourceKind.DataSource);
+        ResolvedSource resolved = new(new StudioScope("default", "default", null), registration, new DataSourceOnly(swept));
+
+        ConnectionFacts facts = await root.GetRequiredService<IConnectionFactsSource>().GetAsync(resolved, TestContext.Current.CancellationToken);
+
+        facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0), "the named pool is identified through the host's identity source, which the Marten store never held");
+    }
+
+    private sealed class HeldSources(params NpgsqlDataSource[] dataSources) : IPostgresPoolIdentitySource
+    {
+        public IEnumerable<NpgsqlDataSource> GetDataSources() => dataSources;
+    }
+
+    private sealed class DataSourceOnly(NpgsqlDataSource dataSource) : IStudioDatabase
+    {
+        public string Identity => "default";
+
+        public string Name => "orders";
+
+        public string Server => "127.0.0.1:1";
+
+        public System.Data.Common.DbDataSource? DataSource => dataSource;
+
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
     }
 }

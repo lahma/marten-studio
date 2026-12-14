@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using DataStudio.Database.Services.Health;
@@ -344,6 +345,213 @@ public sealed class NamedPoolSiblingsTests
         finding.Evidence.Should().NotContain(static x => x.Label.StartsWith("Named pools", StringComparison.Ordinal), "none was left out");
     }
 
+    // ----------------------------------------------------------------------------------------------
+    // IPostgresPoolIdentitySource (issue #209): identified, never listed
+    // ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_named_pool_known_only_through_an_identity_source_is_counted_and_C18_judges_it()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource identity = new(scheduler);
+
+        Read read = await ReadAsync(unnamed, [PoolOf(unnamed), PoolOf(scheduler)], services: s => s.AddSingleton<IPostgresPoolIdentitySource>(identity));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+        identity.Calls.Should().Be(1);
+
+        HealthFinding finding = Verdict(read.Facts).Findings.Should().ContainSingle().Subject;
+        finding.Evidence.Should().Contain(x => x.Label == "Pools to this database as this login" && x.Value == "2");
+        finding.Evidence.Should().NotContain(static x => x.Label.StartsWith("Named pools", StringComparison.Ordinal), "none was left out");
+    }
+
+    [Fact]
+    public async Task Two_identity_sources_are_both_asked_until_every_named_pool_is_identified()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        await using NpgsqlDataSource orm = Source("orm-pool", Own + ";Application Name=orm");
+        await using NpgsqlDataSource later = Source("later-pool", Own + ";Application Name=later");
+        IdentitySource first = new(scheduler);
+        IdentitySource second = new(orm);
+        IdentitySource third = new(later);
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler), PoolOf(orm)],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(first).AddSingleton<IPostgresPoolIdentitySource>(second).AddSingleton<IPostgresPoolIdentitySource>(third));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(3, 300, 0));
+        first.Calls.Should().Be(1);
+        second.Calls.Should().Be(1);
+        third.Calls.Should().Be(0, "every named pool was identified before it: nothing is asked beyond what is needed");
+    }
+
+    [Fact]
+    public async Task An_identity_source_is_not_asked_when_every_pool_name_parses_nor_at_registration()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        // Not an Application Name: Npgsql 11 reports an unnamed data source's pool under its application name when it has one.
+        await using NpgsqlDataSource sibling = Source(null, Own + ";Command Timeout=7");
+        IdentitySource identity = new() { Throws = new InvalidOperationException("S3NT1NEL identity source") };
+
+        Read read = await ReadAsync(unnamed, [PoolOf(unnamed), PoolOf(sibling)], services: s => s.AddSingleton<IPostgresPoolIdentitySource>(identity));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+        identity.Calls.Should().Be(0, "neither registration, the container's build nor a read whose names all parse asks it");
+    }
+
+    [Fact]
+    public async Task An_identity_source_that_throws_is_contained_and_the_next_one_is_still_asked()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource broken = new() { Throws = new InvalidOperationException("the host's source failed") };
+        IdentitySource good = new(scheduler);
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler), "ghost"],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(broken).AddSingleton<IPostgresPoolIdentitySource>(good));
+
+        broken.Calls.Should().Be(1);
+        good.Calls.Should().Be(1);
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 1), "the ghost stays not identified, and nothing else broke");
+    }
+
+    [Fact]
+    public async Task An_identity_source_that_cannot_be_resolved_is_no_source()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), "ghost"],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(_ => throw new InvalidOperationException("the host's constructor failed")));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1));
+    }
+
+    [Fact]
+    public async Task A_slow_identity_source_is_cut_off_by_QueryTimeout_and_the_pools_it_would_have_identified_are_said_not_identified_in_time()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource slow = new(scheduler) { Slow = TimeSpan.FromSeconds(4) };
+        IdentitySource after = new(scheduler);
+
+        Stopwatch watch = Stopwatch.StartNew();
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler)],
+            configure: o => o.QueryTimeout = TimeSpan.FromSeconds(1),
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(slow).AddSingleton<IPostgresPoolIdentitySource>(after));
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "the read does not wait for a source that outlasts the budget");
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
+        after.Calls.Should().Be(0, "the budget is over: no source is asked after it");
+    }
+
+    [Fact]
+    public async Task A_null_result_and_a_null_element_of_an_identity_source_are_ignored()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource none = new() { ReturnsNull = true };
+        IdentitySource holes = new(null, scheduler, null);
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler)],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(none).AddSingleton<IPostgresPoolIdentitySource>(holes));
+
+        none.Calls.Should().Be(1);
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+    }
+
+    [Fact]
+    public async Task The_identity_sources_share_the_walks_cap_the_last_admitted_source_is_looked_at_and_the_next_is_cut_off()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource other = Source("someone-elses", "Host=127.0.0.1;Port=1;Database=reports;Username=app;Timeout=1");
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+
+        // The studio's own sources use all but one of the cap: the identity source's first data source is the last one admitted.
+        CountingProvider room = new() { Yields = other, YieldCount = NamedPoolIdentities.MaxExamined - 1 };
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler)],
+            services: s => s.AddScoped<IStudioSourceProvider>(_ => room).AddSingleton<IPostgresPoolIdentitySource>(new IdentitySource(scheduler)));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+
+        // All of the cap is used: the identity source's data source is beyond it.
+        CountingProvider full = new() { Yields = other, YieldCount = NamedPoolIdentities.MaxExamined };
+        IdentitySource beyond = new(scheduler);
+        read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), PoolOf(scheduler)],
+            services: s => s.AddScoped<IStudioSourceProvider>(_ => full).AddSingleton<IPostgresPoolIdentitySource>(beyond));
+
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
+    }
+
+    [Fact]
+    public async Task An_identity_source_is_read_no_further_than_the_cap_allows()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource other = Source("someone-elses", "Host=127.0.0.1;Port=1;Database=reports;Username=app;Timeout=1");
+        int produced = 0;
+        IEnumerable<NpgsqlDataSource> Endless()
+        {
+            while (true)
+            {
+                Interlocked.Increment(ref produced);
+                yield return other;
+            }
+        }
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), "ghost"],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(new LazySource(Endless)));
+
+        // The studio's own provider held one (the data source the application registered), so the cap has MaxExamined - 1 left.
+        produced.Should().Be(NamedPoolIdentities.MaxExamined, "the sequence is read until a data source beyond the cap shows up, and no further");
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
+    }
+
+    [Fact]
+    public async Task An_identity_sources_data_sources_never_become_sources_of_the_studio()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource identity = new(scheduler);
+
+        ServiceCollection collection = new();
+        collection.AddLogging();
+        collection.AddSingleton(unnamed);
+        collection.AddSingleton<IPostgresPoolIdentitySource>(identity);
+        collection.AddDataStudio().AddPostgres();
+
+        await using ServiceProvider provider = collection.BuildServiceProvider();
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        IStudioSourceProvider sources = scope.ServiceProvider.GetRequiredService<IStudioSourceProvider>();
+
+        sources.Registrations().Should().ContainSingle("the picker lists the one data source the application registered, never the identity source's");
+
+        List<System.Data.Common.DbDataSource> held = [];
+
+        await foreach (System.Data.Common.DbDataSource dataSource in sources.HeldDataSourcesAsync(Token))
+        {
+            held.Add(dataSource);
+        }
+
+        held.Should().NotContain(scheduler);
+        identity.Calls.Should().Be(0, "listing the studio's sources, like registering, never asks an identity source");
+    }
+
     [Fact]
     public async Task A_named_source_the_studio_does_not_resolve_is_not_judged_and_the_verdict_says_so()
     {
@@ -605,8 +813,10 @@ public sealed class NamedPoolSiblingsTests
     // D33: nothing the map holds leaves the reader
     // ----------------------------------------------------------------------------------------------
 
-    [Fact]
-    public async Task No_pool_name_connection_string_host_or_password_of_a_named_source_reaches_the_facts_the_finding_the_export_or_the_logs()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task No_pool_name_connection_string_host_or_password_of_a_named_source_reaches_the_facts_the_finding_the_export_or_the_logs(bool throughIdentitySource)
     {
         const string Name = "S3NT1NEL-pool-name";
         const string Host = "s3nt1nel-host.invalid";
@@ -618,12 +828,25 @@ public sealed class NamedPoolSiblingsTests
         await using NpgsqlDataSource target = Source("S3NT1NEL-target-name", sentinelString);
         await using NpgsqlDataSource sibling = Source(Name, sentinelString + ";Application Name=S3NT1NEL-app");
 
+        // The sibling is the studio's own source, or is known to the studio only through an identity source (issue #209), and a second
+        // identity source fails with the sentinel in its message: none of it may be said.
         Read read = await ReadAsync(
             target,
             [PoolOf(target), PoolOf(sibling), Ghost],
-            configure: o => o
-                .AddDataSource("sibling", _ => sibling)
-                .AddDataSource("broken", _ => throw new InvalidOperationException("the host's factory failed")));
+            configure: o =>
+            {
+                o.AddDataSource("broken", _ => throw new InvalidOperationException("the host's factory failed"));
+
+                if (!throughIdentitySource)
+                {
+                    o.AddDataSource("sibling", _ => sibling);
+                }
+            },
+            services: throughIdentitySource
+                ? s => s
+                    .AddSingleton<IPostgresPoolIdentitySource>(new IdentitySource { Throws = new InvalidOperationException("S3NT1NEL identity failure " + Host) })
+                    .AddSingleton<IPostgresPoolIdentitySource>(new IdentitySource(sibling))
+                : null);
 
         // The broken source is the studio's own warning (9210), so the captured logs are not empty.
         read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 1), "the sentinel sources are identified and counted, the ghost is not");
@@ -766,6 +989,43 @@ public sealed class NamedPoolSiblingsTests
                 await Task.Yield();
             }
         }
+    }
+
+    /// <summary>An identity source over stated data sources, recording how often it was asked.</summary>
+    private sealed class IdentitySource(params NpgsqlDataSource?[] dataSources) : IPostgresPoolIdentitySource
+    {
+        private int calls;
+
+        public int Calls => Volatile.Read(ref calls);
+
+        public Exception? Throws { get; init; }
+
+        public TimeSpan Slow { get; init; }
+
+        public bool ReturnsNull { get; init; }
+
+        public IEnumerable<NpgsqlDataSource> GetDataSources()
+        {
+            Interlocked.Increment(ref calls);
+
+            if (Throws is not null)
+            {
+                throw Throws;
+            }
+
+            if (Slow > TimeSpan.Zero)
+            {
+                Thread.Sleep(Slow);
+            }
+
+            return ReturnsNull ? null! : (IEnumerable<NpgsqlDataSource>)(object)dataSources;
+        }
+    }
+
+    /// <summary>An identity source over a lazy sequence.</summary>
+    private sealed class LazySource(Func<IEnumerable<NpgsqlDataSource>> sequence) : IPostgresPoolIdentitySource
+    {
+        public IEnumerable<NpgsqlDataSource> GetDataSources() => sequence();
     }
 
     /// <summary>A host's database source over stated data sources, recording which it was asked to hand over.</summary>

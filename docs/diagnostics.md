@@ -17,6 +17,11 @@ behind your own authorization, a background job. You do not need to map the stud
 use it - an application can register the studio for the API alone - and a host with no UI at all registers
 `AddPostgresDiagnostics()` instead.
 
+A host that keeps several named pools to one database as one login, and does not want each listed as a source, also registers an
+`IPostgresPoolIdentitySource` returning the data sources it already holds, so that C18 can count them; see
+[C18](health/connections.md#c18-several-pools-to-one-database-in-this-process). It is read for identity only, and works the same
+under `AddPostgresDiagnostics()`, `AddPostgres()` and `AddMarten()`.
+
 ```csharp
 // The Postgres module: an admin database and one database per tenant.
 builder.Services.AddSingleton<TenantDatabases>();          // your own IPostgresDatabaseSource
