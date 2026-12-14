@@ -1,3 +1,7 @@
+# 3.0.1
+
+3.0.1 is the first patch release of the 3.0 line.
+
 # 3.0.0
 
 3.0.0 is the stable release of the line for Marten 10, Fisher 2 and WolverineFx.Kafka 7, as fourteen packages at one version: Marten 10.0.0,

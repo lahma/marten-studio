@@ -299,7 +299,7 @@ component's members is not a break: components are public only because Razor mak
 BOM and say why in its comment), reviewed the same way; a suppression that is no longer needed fails `Pack` (the SDK's default,
 `ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it: the Postgres and the Marten modules' files, for the Razor components that moved into the database kit and
 the store kit in 3.0.0-preview.6, went when the baseline moved to `3.0.0-preview.6`, and 3.0's break against 2.0.2 was suppressed until the baseline moved
-to `3.0.0-preview.1`. Four projects have one today, against `3.0.0-preview.9`, for the Razor components the 3.0 page-anatomy work removed or reshaped since it (the shell, the database kit, the Postgres module and the store kit); each entry is a component or a member of one, and each file goes when the baseline moves past `3.0.0-preview.9`.
+to `3.0.0-preview.1`; the shell's, the database kit's, the Postgres module's and the store kit's, for the Razor components the 3.0 page-anatomy work removed or reshaped after `3.0.0-preview.9`, went when the baseline moved to `3.0.0`. No project has one today.
 
 The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All fourteen packages are consumed
 by `PackageReference`; there is nothing a user could usefully download, and attaching a copy of a .nupkg
