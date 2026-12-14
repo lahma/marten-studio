@@ -199,7 +199,8 @@ internal static class NamedPoolIdentities
                 return;
             }
 
-            // The container's own: one ask at a time per source type, so a source that never returns parks one thread, not one a read.
+            // The container's own: one ask at a time per source type, so a source that never returns parks one thread, not one a read; a
+            // walk that finds one running waits for it, within its budget.
             PoolIdentityAsks asks = context.Services.GetService<PoolIdentityAsks>() ?? new PoolIdentityAsks();
 
             foreach (IPostgresPoolIdentitySource? source in sources)
@@ -218,16 +219,9 @@ internal static class NamedPoolIdentities
                 {
                     // The host's own code, synchronous: on a thread-pool thread, waited for until the budget. It is read no further than
                     // the cap allows, a lazy sequence included.
-                    Task<PoolIdentityAnswer>? ask = asks.TryAsk(source, Math.Max(0, MaxExamined - attempts) + 1, budgetToken);
-
-                    if (ask is null)
-                    {
-                        // An earlier ask of this source type has not returned: not asked again, and its pools are not identified in time.
-                        cutOff = true;
-                        continue;
-                    }
-
-                    PoolIdentityAnswer answer = await ask.WaitAsync(budgetToken).ConfigureAwait(false);
+                    // After any earlier ask of this source type has returned, within the budget: a budget that ends first leaves this
+                    // source's pools "not identified in time" (the catch below).
+                    PoolIdentityAnswer answer = await asks.AskAsync(source, Math.Max(0, MaxExamined - attempts) + 1, budgetToken).ConfigureAwait(false);
 
                     if (answer.Failure is not null)
                     {

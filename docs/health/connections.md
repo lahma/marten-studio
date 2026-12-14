@@ -778,7 +778,7 @@ builder.Services.AddKeyedSingleton("web/sql", (sp, _) => NpgsqlDataSource.Create
 builder.Services.AddKeyedSingleton("web/orm", (sp, _) => NpgsqlDataSource.Create(Configure(sp, "web/orm")));
 builder.Services.AddSingleton<IPostgresPoolIdentitySource, KeyedPools>();
 
-// A singleton: it is asked by one caller at a time, on a thread-pool thread, and given up at the sweep's QueryTimeout.
+// A singleton: it is asked on a thread-pool thread, one call of its type at a time, and given up at the sweep's QueryTimeout.
 sealed class KeyedPools(IServiceProvider services) : IPostgresPoolIdentitySource
 {
     // The data sources are built once, at composition. Resolving a keyed singleton the application has not used yet builds its
@@ -795,8 +795,8 @@ sealed class KeyedPools(IServiceProvider services) : IPostgresPoolIdentitySource
 The studio asks it only while a sweep has a named pool it could not identify through the data sources above - never at
 registration or startup, never when every pool name already parses - after those sources, under the same `QueryTimeout`, the same
 cap of 256 data sources (these count too) and the same containment: a source that throws, a slow one, a `null` result and a `null`
-element leave their pools "not identified" and break nothing. It is asked by one caller at a time: while an earlier call of a source
-has not returned it is not asked again, and its pools are said to be not identified in time. The data sources it hands over never become a source: they are not in
+element leave their pools "not identified" and break nothing. While an earlier call of a source of the same type has not returned, no source of that type is asked: the read waits for it
+within its budget, and its pools are said to be not identified in time only if the budget ends first. The data sources it hands over never become a source: they are not in
 the scope picker or the sweep, and no authorization decision is made about them. The studio never opens, browses, sweeps or disposes
 them.
 
