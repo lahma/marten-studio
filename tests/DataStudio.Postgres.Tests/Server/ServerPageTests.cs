@@ -188,7 +188,7 @@ public class ServerPageTests
         var page = context.Render<ServerPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
 
-        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("self-hosted").And.Contain("data checksums");
+        page.Find(".ms-fact-line").TextContent.Should().Contain("PostgreSQL 17.11").And.Contain("platform self-hosted").And.Contain("data checksums");
 
         var fold = page.Find("details.ms-collapsible");
         fold.HasAttribute("open").Should().BeFalse("detail on request");
@@ -280,5 +280,27 @@ public class ServerPageTests
 
         page.FindAll("details.ms-collapsible").Should().BeEmpty("there are no grants to fold");
         page.FindAll(".ms-s2-grants").Should().BeEmpty();
+    }
+
+    public static TheoryData<string> PlatformKinds => new(Enum.GetNames<PostgresPlatformKind>());
+
+    [Theory]
+    [MemberData(nameof(PlatformKinds))]
+    public async Task Every_platform_is_a_short_fact_that_fits_a_phones_column_with_its_full_name_in_its_hint(string kindName)
+    {
+        PostgresPlatformKind kind = Enum.Parse<PostgresPlatformKind>(kindName);
+        PostgresPlatform platform = Platform(kind);
+        ServerPageView view = View() with { Server = new PostgresServerFacts(Now, 170011, "17.11", platform) };
+        (PostgresComponentContext context, _) = await ContextAsync(view);
+        await using PostgresComponentContext owned = context;
+
+        var page = context.Render<ServerPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-fact-line").Should().ContainSingle());
+
+        var fact = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "platform");
+        string value = fact.QuerySelector(".ms-fact-value")!.TextContent;
+        value.Length.Should().BeLessThanOrEqualTo(12, "a fact never wraps, and a 271 px column holds the label, the value and the hint");
+        value.Should().NotContain(" for PostgreSQL").And.NotContain("(no provider marker found)");
+        fact.QuerySelector(".ms-hint-popover")!.TextContent.Should().StartWith(platform.Name, "the full name is the hint's");
     }
 }

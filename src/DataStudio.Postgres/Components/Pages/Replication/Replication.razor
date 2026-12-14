@@ -84,7 +84,7 @@
             <Fact LabelFirst="true" Label="PostgreSQL" Value="@ServerFactText.VersionNumber(view.Server?.Version)" Title="@view.Server?.Version" />
             @if (view.Server is { } server)
             {
-                <HintFact LabelFirst="true" Label="platform" Value="@ServerFactText.Platform(server.Platform)" Note="@ServerFactText.PlatformNote(server.Platform)" HintLabel="About the platform" />
+                <Fact LabelFirst="true" Label="platform" Value="@ServerFactText.Platform(server.Platform)" Note="@ServerFactText.PlatformNote(server.Platform)" NoteLabel="About the platform" />
             }
             <Fact LabelFirst="true" Label="this server is" Value="@RoleText(view.Role.Value)" />
             <Fact Value="@(view.Slots.Value is { } slotCount ? SessionText.Number(slotCount.Total) : "–")" Label="slots" />
@@ -99,7 +99,7 @@
             <Fact LabelFirst="true" Label="archiving" Value="@ArchivingText(view.Archiver)" />
             @if (view.ReadsAs is { } readsAs)
             {
-                <HintFact LabelFirst="true" Label="read as role" Value="@readsAs" Note="@("Read as role " + readsAs + ", a member of " + view.MemberOf + ".")" HintLabel="About the role this page is read as" />
+                <Fact LabelFirst="true" Label="read as role" Value="@readsAs" Note="@("Read as role " + readsAs + ", a member of " + view.MemberOf + ".")" NoteLabel="About the role this page is read as" />
             }
         </FactLine>
 
@@ -113,7 +113,7 @@
                               Href="@HealthLinks.ToFinding(Descriptor.SourceQueryParameter, State.ActiveScope, finding)"
                               Value="@finding.Code"
                               Label="@(HealthPresentation.Label(finding.Severity) + ": " + finding.Finding.Title)"
-                              Tone="@(finding.Severity == HealthSeverity.Critical ? "danger" : "warning")" />
+                              Tone="@ToneOf(finding.Severity)" />
                 }
 
                 <InfoHint Label="About these findings">
@@ -760,6 +760,14 @@
         {
             <p class="ms-repl-note">Only @SessionText.Number(status.Instances.Count) of @SessionText.Number(status.Total) rows were read.</p>
         }
+    };
+
+    /// <summary>A tile wears a tone only when something is wrong (D55): critical is danger, a warning is warning, and an informational finding is plain.</summary>
+    internal static string ToneOf(HealthSeverity severity) => severity switch
+    {
+        HealthSeverity.Critical => "danger",
+        HealthSeverity.Warning => "warning",
+        _ => string.Empty,
     };
 
     private static string RoleText(ReplicationRole? role) => role switch

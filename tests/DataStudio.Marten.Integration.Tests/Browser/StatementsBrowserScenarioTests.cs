@@ -28,7 +28,7 @@ public class StatementsBrowserScenarioTests(BrowserSuiteFixture browsers, Statem
 
     /// <summary>The statements table leads the page, below only its notices and controls, and the page does not scroll sideways at 390 and 375 px.</summary>
     [BrowserFact]
-    public async Task The_statements_table_leads_within_300_px_and_does_not_scroll_sideways_at_390()
+    public async Task The_statements_table_leads_within_300_px_less_its_optional_notices_and_does_not_scroll_sideways_at_390_and_375()
     {
         string database = await StatementsLive.CreateDatabaseAsync(server.ConnectionString, "browser_statements");
 
@@ -59,6 +59,9 @@ public class StatementsBrowserScenarioTests(BrowserSuiteFixture browsers, Statem
                         documentHeight: document.documentElement.scrollHeight,
                         visibleMains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
                         title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
+                        optionalAbove: [...document.querySelectorAll('.ms-page > .ms-stmts-basis, .ms-page > .ms-stmts-withheld, .ms-page > .ms-mark-alert')]
+                            .filter(e => e.checkVisibility())
+                            .reduce((sum, e) => sum + e.getBoundingClientRect().height + parseFloat(getComputedStyle(e.parentElement).rowGap || '0'), 0),
                         above: [...document.querySelectorAll('.ms-page > *')]
                             .filter(e => e.checkVisibility() && (e.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && !e.contains(main))
                             .map(e => e.matches('.ms-page-head, .ms-stmts-window, .ms-stmts-basis, .ms-stmts-withheld, .ms-stmts-controls, .ms-mark-alert, .ms-stmts-status') ? 'ok' : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')),
@@ -76,11 +79,14 @@ public class StatementsBrowserScenarioTests(BrowserSuiteFixture browsers, Statem
             m.GetProperty("title").GetString().Should().Be("Statements");
             m.GetProperty("visibleMains").GetInt32().Should().Be(1);
 
-            // The two lines that say what window the numbers count over are notices that change how to read the table (D55), and stay: with them (three lines
-            // and two on a window the statement checks have not watched twice yet) the table starts below 300 px. What stands above it is the header, those
-            // notices and the table's own controls, and nothing else; the budget for a page that leads with such notices is the orchestrator's to state.
+            // The window line, the table's controls and the header are the page's own and stand above the table within the budget. The notices that appear only
+            // sometimes (the statistics basis, a withheld text, a mark that no longer holds) are not counted against it, each with the page's gap: the
+            // budget is for the page without them, and they are what the visitor needs to read when they appear.
+            double optional = m.GetProperty("optionalAbove").GetDouble();
+            Record($"  optional notices above the table: {optional:0.#} px, so the budget is measured on {top - optional:0.#} px");
             m.GetProperty("above").EnumerateArray().Select(static x => x.GetString()).Should().OnlyContain(static x => x == "ok", "only the header, the notices and the controls stand above the table");
-            top.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(450, "the statements start on the first screen");
+            top.Should().BeGreaterThan(0);
+            (top - optional).Should().BeLessThanOrEqualTo(300, "the statements start on the first screen, less the optional notices above them");
 
             foreach (int width in PhoneWidths)
             {

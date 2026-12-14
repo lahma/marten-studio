@@ -379,12 +379,11 @@ public class ReplicationPageTests
 
         page.FindAll("p.ms-repl-note").Select(static x => x.TextContent).Should().NotContain(static x => x.StartsWith("Read as role", StringComparison.Ordinal));
 
-        if (view.ReadsAs is { } readsAs)
-        {
-            var fact = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "read as role");
-            fact.QuerySelector(".ms-fact-value")!.TextContent.Should().Be(readsAs);
-            fact.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("Read as role " + readsAs + ", a member of " + view.MemberOf + ".");
-        }
+        view.ReadsAs.Should().NotBeNull("the fixture reads as a role, so the fact is there to assert");
+        string readsAs = view.ReadsAs!;
+        var fact = page.FindAll(".ms-fact-line .ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")?.TextContent == "read as role");
+        fact.QuerySelector(".ms-fact-value")!.TextContent.Should().Be(readsAs);
+        fact.QuerySelector(".ms-hint-popover")!.TextContent.Should().Be("Read as role " + readsAs + ", a member of " + view.MemberOf + ".");
     }
 
     [Fact]
@@ -405,5 +404,35 @@ public class ReplicationPageTests
         tile.Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         page.FindAll(".ms-repl-finding").Should().BeEmpty("a finding is a tile now, not an alert box above the page");
         page.Find(".ms-stat-tiles .ms-hint-popover").TextContent.Should().Contain("From the health advisor's check at");
+    }
+
+    [Theory]
+    [InlineData("Critical", "ms-stat-tile-danger")]
+    [InlineData("Warning", "ms-stat-tile-warning")]
+    [InlineData("Info", null)]
+    public async Task A_tile_wears_a_tone_only_when_something_is_wrong(string severityName, string? toneClass)
+    {
+        HealthSeverity severity = Enum.Parse<HealthSeverity>(severityName);
+
+        PostgresComponentContext context = new(services => services.AddSingleton<IReplicationService>(new FakeReplicationService(View(names: true, [ReplicationViewTests.Standby()]))));
+        context.WithAllCapabilities();
+        context.Health.WithFindings(FakeHealthService.Finding("R02", severity, "A standby is a little behind", HealthArea.Replication));
+        await using PostgresComponentContext owned = await context.ReadyAsync();
+
+        var page = owned.Render<ReplicationPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-stat-tile").Should().ContainSingle());
+
+        var classes = page.Find(".ms-stat-tile").ClassList;
+
+        if (toneClass is null)
+        {
+            classes.Should().NotContain(static x => x.StartsWith("ms-stat-tile-", StringComparison.Ordinal), "an informational finding is not something wrong");
+        }
+        else
+        {
+            classes.Should().Contain(toneClass);
+        }
+
+        page.Find(".ms-stat-tile").TextContent.Should().Contain(DataStudio.Postgres.Components.Pages.Health.HealthPresentation.Label(severity), "the severity is said in words as well");
     }
 }
