@@ -51,10 +51,12 @@ public class DekafCallbackClassificationTests
     }
 
     /// <summary>
-    /// <c>ConsumerOptions</c>' public settings at Dekaf 1.31.0 (79). Neutralized: set last by <c>DekafConsumerSettings.CreateBuilder</c>, a rebalance listener because Dekaf calls one that implements
-    /// <c>IPartitionStopListener</c> from the close of any consumer, adaptive fetch sizing because no builder call turns it off, so it is bounded by the engine's own sizes (D41), and <c>GroupInstanceId</c> because
-    /// no public view shows it. Shown: <c>BootstrapServers</c>, <c>GroupId</c> and <c>RecordFilter</c>. Harmless: commit, rebalance and poll settings are read only by a group member, and the scan reads raw batches,
-    /// so deserializers and the retry policy never run; fetch tuning is bounded by the overridden sizes. BuildRefuses: an offset reset for new partitions (KIP-1327) with no group.
+    /// <c>ConsumerOptions</c>' public settings at Dekaf 1.34.0, the floor (82). Neutralized: set last by <c>DekafConsumerSettings.CreateBuilder</c>, a rebalance listener because Dekaf calls one that implements
+    /// <c>IPartitionStopListener</c> from the close of any consumer, a client-state listener (1.34.0) because Dekaf calls it on a background task for every change of a client's connectivity, which would run the host's code on the
+    /// studio's clients (D37), adaptive fetch sizing because no builder call turns it off, so it is bounded by the engine's own sizes (D41), <c>MaxDecompressedBatchBytes</c> (1.34.0) so that a callback cannot raise what one record batch
+    /// may decompress to (D41), <c>QueuedMinMessages</c> so that a callback cannot turn prefetch off under a scan, <c>MetadataMaxAgeMs</c> (1.33.0, thomhurst/Dekaf#4588, which <c>Build()</c> copies from the builder's <c>_metadataMaxAge</c> that the driver
+    /// sets last), and <c>GroupInstanceId</c> because no public view shows it. Shown: <c>BootstrapServers</c>, <c>GroupId</c> and <c>RecordFilter</c>. Harmless: commit, rebalance and poll settings are read only by a group member, and the scan reads
+    /// raw batches, so deserializers and the retry policy never run; fetch tuning is bounded by the overridden sizes. BuildRefuses: an offset reset for new partitions (KIP-1327) with no group.
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerClasses = Table(
         (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider AwsMskIamConfig"),
@@ -62,61 +64,32 @@ public class DekafCallbackClassificationTests
         (DekafPropertyClass.Connection, "ClientDnsLookup RequestTimeoutMs MetadataRecoveryStrategy MetadataClusterCheckEnabled MetadataRecoveryRebootstrapTriggerMs Proxy"),
         (DekafPropertyClass.Neutralized, "ClientId AutoOffsetReset IsolationLevel EnablePartitionEof AllowAutoCreateTopics EnableMetricsPush RebalanceListener ConsumerAwareRebalanceListener EnableAdaptiveFetchSizing AdaptiveFetchSizingOptions"),
         (DekafPropertyClass.Neutralized, "FetchMaxBytes MaxPartitionFetchBytes QueuedMaxMessagesKbytes FetchBufferMemoryBytes PrefetchPipelineDepth ConnectionsPerBroker EnableAdaptiveConnections MaxConnectionsPerBroker CheckCrcs"),
+        (DekafPropertyClass.Neutralized, "ClientStateListener MaxDecompressedBatchBytes QueuedMinMessages MetadataMaxAgeMs"),
         (DekafPropertyClass.Neutralized, "DefaultApiTimeoutMs BootstrapResolveTimeoutMs ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs GroupInstanceId"),
         (DekafPropertyClass.Harmless, "GroupRemoteAssignor ClientRack OffsetCommitMode AutoCommitIntervalMs EnableAutoOffsetStore OffsetStoreTiming SessionTimeoutMs HeartbeatIntervalMs RebalanceTimeoutMs"),
         (DekafPropertyClass.Harmless, "AutoOffsetResetDuration MaxPollRecords MaxPollIntervalMs"),
         (DekafPropertyClass.Harmless, "PartitionStopTimeout CommitObserver RetryPolicy RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
-        (DekafPropertyClass.Harmless, "FetchMinBytes FetchMaxWaitMs EnableFetchSessions QueuedMinMessages"),
+        (DekafPropertyClass.Harmless, "FetchMinBytes FetchMaxWaitMs EnableFetchSessions"),
         (DekafPropertyClass.Shown, "BootstrapServers GroupId RecordFilter"),
         (DekafPropertyClass.BuildRefuses, "AutoOffsetResetNewPartitions AutoOffsetResetNewPartitionsDuration"));
-
-    /// <summary>
-    /// <c>ConsumerOptions</c>' public settings that Dekaf 1.33.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): <c>MetadataMaxAgeMs</c>
-    /// (thomhurst/Dekaf#4588), which <c>Build()</c> copies from the builder's <c>_metadataMaxAge</c>. The driver sets that field last through <c>WithMetadataMaxAge</c>, so what a callback said is replaced: neutralized.
-    /// </summary>
-    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerClassesSince133 = Table(
-        (DekafPropertyClass.Neutralized, "MetadataMaxAgeMs"));
-
-    /// <summary>Every public setting of <c>ConsumerOptions</c> that is classified, at any Dekaf the suites run on.</summary>
-    internal static IReadOnlyDictionary<string, DekafPropertyClass> ConsumerAllClasses { get; } =
-        ConsumerClasses.Concat(ConsumerClassesSince133).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
 
     /// <summary><c>ConsumerOptions</c>' internal settings (what a builder can reach beyond its public surface): <c>Interceptors</c> is shown by <c>IConsumerConfigurationInfo.HasInterceptors</c>.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClasses = Table(
         (DekafPropertyClass.Shown, "Interceptors"),
-        (DekafPropertyClass.Harmless, "AdditionalRebalanceListeners DnsResolver IsAutoTuned IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"));
+        (DekafPropertyClass.Harmless, "AdditionalRebalanceListeners DnsResolver IsAutoTuned IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"),
 
-    /// <summary>
-    /// <c>ConsumerOptions</c>' internal settings that Dekaf 1.32.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): three flags that say whether
-    /// <c>FetchBufferMemoryBytes</c>, <c>MaxConnectionsPerBroker</c> and <c>QueuedMaxMessagesKbytes</c> were set, which only Dekaf's dependency-injection registration reads (the two builders never do). The three settings are classified
-    /// above as neutralized (the driver sets their values itself), and a flag changes no setting and is read by no builder, so each is harmless.
-    /// </summary>
-    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClassesSince132 = Table(
+        // Three flags that say whether FetchBufferMemoryBytes, MaxConnectionsPerBroker and QueuedMaxMessagesKbytes were set (Dekaf 1.32.0), which only Dekaf's dependency-injection registration reads (the two builders never do).
+        // The three settings are classified above as neutralized (the driver sets their values itself), and a flag changes no setting, so each is harmless.
         (DekafPropertyClass.Harmless, "IsFetchBufferMemoryConfigured IsMaxConnectionsPerBrokerConfigured IsQueuedMaxMessagesKbytesConfigured"));
 
-    /// <summary>Every internal setting of <c>ConsumerOptions</c> that is classified, at any Dekaf the suites run on.</summary>
-    internal static IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalAllClasses { get; } =
-        ConsumerInternalClasses.Concat(ConsumerInternalClassesSince132).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
-
-    /// <summary><c>AdminClientOptions</c>' public settings at Dekaf 1.31.0 (37). The admin client has no group at all, and its auto-creation is a setting of the metadata layer, neutralized by the builder's last word.</summary>
+    /// <summary><c>AdminClientOptions</c>' public settings at Dekaf 1.34.0, the floor (39). The admin client has no group at all, and its auto-creation is a setting of the metadata layer, neutralized by the builder's last word. <c>MetadataMaxAgeMs</c> (1.33.0, thomhurst/Dekaf#4588) is copied by <c>Build()</c> from the builder's <c>_metadataMaxAge</c>, which the driver sets last; <c>ClientStateListener</c> (1.34.0) is replaced last by the driver's own, as the consumer's is.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminClasses = Table(
         (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider OAuthBearerToken AwsMskIamConfig"),
         (DekafPropertyClass.Connection, "ConnectionTimeout ConnectionTimeoutMax EnableTcpKeepAlive TcpKeepAliveTime TcpKeepAliveInterval TcpKeepAliveRetryCount"),
         (DekafPropertyClass.Connection, "ClientDnsLookup BootstrapResolveTimeoutMs MetadataRecoveryStrategy MetadataClusterCheckEnabled MetadataRecoveryRebootstrapTriggerMs Proxy"),
-        (DekafPropertyClass.Neutralized, "ClientId RequestTimeoutMs EnableMetricsPush ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs"),
+        (DekafPropertyClass.Neutralized, "ClientId RequestTimeoutMs EnableMetricsPush ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs MetadataMaxAgeMs ClientStateListener"),
         (DekafPropertyClass.Harmless, "RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
         (DekafPropertyClass.Shown, "BootstrapServers BootstrapControllers"));
-
-    /// <summary>
-    /// <c>AdminClientOptions</c>' public settings that Dekaf 1.33.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): <c>MetadataMaxAgeMs</c>
-    /// (thomhurst/Dekaf#4588), which <c>Build()</c> copies from the builder's <c>_metadataMaxAge</c>. The driver sets that field last through <c>WithMetadataMaxAge</c>, so what a callback said is replaced: neutralized.
-    /// </summary>
-    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminClassesSince133 = Table(
-        (DekafPropertyClass.Neutralized, "MetadataMaxAgeMs"));
-
-    /// <summary>Every public setting of <c>AdminClientOptions</c> that is classified, at any Dekaf the suites run on.</summary>
-    internal static IReadOnlyDictionary<string, DekafPropertyClass> AdminAllClasses { get; } =
-        AdminClasses.Concat(AdminClassesSince133).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
 
     /// <summary><c>AdminClientOptions</c>' internal settings: flags that say whether a value was set.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminInternalClasses = Table(
@@ -147,15 +120,15 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_public_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(ConsumerAllClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(ConsumerClasses.Keys, StringComparer.Ordinal)];
 
-        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of ConsumerClasses (or of ConsumerClassesSince133) is a setting a callback could set that nobody has judged: read what it does, then classify it as connection, neutralized, shown, harmless or refused by Build(). Unclassified: " + string.Join(", ", unclassified));
+        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of ConsumerClasses  is a setting a callback could set that nobody has judged: read what it does, then classify it as connection, neutralized, shown, harmless or refused by Build(). Unclassified: " + string.Join(", ", unclassified));
     }
 
     [Fact]
     public void Every_internal_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(ConsumerInternalAllClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(ConsumerInternalClasses.Keys, StringComparer.Ordinal)];
 
         unclassified.Should().BeEmpty("the internal members of ConsumerOptions are what a builder can reach beyond its public surface (Interceptors is one): classify each. Unclassified: " + string.Join(", ", unclassified));
     }
@@ -163,7 +136,7 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_public_and_internal_setting_of_the_admin_options_is_classified()
     {
-        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(AdminAllClasses.Keys, StringComparer.Ordinal)];
+        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(AdminClasses.Keys, StringComparer.Ordinal)];
         string[] internalOnes = [.. Names(typeof(AdminClientOptions), Internal).Except(AdminInternalClasses.Keys, StringComparer.Ordinal)];
 
         publicOnes.Should().BeEmpty("an AdminClientOptions setting no class names: " + string.Join(", ", publicOnes));

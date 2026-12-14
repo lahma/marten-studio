@@ -73,10 +73,10 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
 
-        // 310-F decision 7, 400-W: WolverineFx.Kafka 7.0.0 pins Dekaf 1.32.1, above the driver's floor (rc.6 to rc.9 the same, rc.5 pinned 1.31.0, the floor, and rc.4 1.25.0, which the driver raised), which is what this process loads. Wolverine 7's producer, its
-        // KIP-848 listener and the engine's own clients all run on that Dekaf, so a Wolverine 7 host on the driver's floor or later is proven by this test and not assumed.
+        // 310-F decision 7, 400-W, 940-K: WolverineFx.Kafka 7.0.0 asks for Dekaf 1.32.1 as a minimum (rc.6 to rc.9 the same, rc.5 asked for 1.31.0 and rc.4 for 1.25.0), below the driver's floor, so a Wolverine 7 host that adds the driver loads the floor or a later Dekaf, which is what this
+        // process loads. Wolverine 7's producer, its KIP-848 listener and the engine's own clients all run on that Dekaf, so a Wolverine 7 host on the driver's floor or later is proven by this test and not assumed.
         string? dekafVersion = typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        DekafClientGuard.ReleaseVersion(dekafVersion).Should().BeGreaterThanOrEqualTo(new Version(1, 31, 0), "the Dekaf this test runs on is the driver's floor or later, which Wolverine 7.0.0 pins (loaded: " + dekafVersion + ")");
+        DekafClientGuard.ReleaseVersion(dekafVersion).Should().BeGreaterThanOrEqualTo(DekafClientGuard.Floor(typeof(DekafClientGuard).Assembly), "the Dekaf this test runs on is the driver's floor or later, which Wolverine 7.0.0 accepts (loaded: " + dekafVersion + ")");
 
         string service = "wolv7-" + label + "-" + broker.RunId;
 

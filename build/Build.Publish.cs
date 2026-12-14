@@ -368,7 +368,7 @@ partial class Build
 
             // DataStudio.Kafka.Dekaf depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaDekafPinsCoreExactly) and on Dekaf and its three codec packages at the Dekaf floor (a minimum, as
             // NuGet reads a bare version: KafkaDekafPackOnlyAtTheDekafFloor holds the pack at it). The three Microsoft.Extensions.* abstractions are CPM's transitive pinning at the driver's own
-            // rows (DataStudioKafkaDekafDriver, 10.0.15: what Dekaf's net10.0 asset asks for, a dependency's raise under the rule for floors), so DataStudio.Kafka.Core's and the Confluent driver's stay at 10.0.0 and the adapter's has its own. No shell, no
+            // rows (DataStudioKafkaDekafDriver, 10.0.16: what Dekaf's net10.0 asset asks for, a dependency's raise under the rule for floors), so DataStudio.Kafka.Core's and the Confluent driver's stay at 10.0.0 and the adapter's has its own. No shell, no
             // Kafka module, no Confluent, no Wolverine and no database package: the fence is KafkaDekafFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
                 new Dictionary<string, string>

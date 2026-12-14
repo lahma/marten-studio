@@ -88,6 +88,22 @@ public class DekafCallbackCheckTests
         }
     }
 
+    /// <summary>A host's client-state listener: Dekaf calls it on a background task for every change of a client's connectivity, which would run the host's code on the studio's clients.</summary>
+    private sealed class StateListener : global::Dekaf.Diagnostics.IClientStateListener
+    {
+        public void OnBrokerStateChanged(global::Dekaf.Diagnostics.BrokerStateChange change)
+        {
+        }
+
+        public void OnConnectivityChanged(global::Dekaf.Diagnostics.ClientConnectivityChange change)
+        {
+        }
+
+        public void OnFatalError(global::Dekaf.Errors.KafkaException exception)
+        {
+        }
+    }
+
     private sealed class Rebalance : IRebalanceListener
     {
         public ValueTask OnPartitionsAssignedAsync(IEnumerable<TopicPartition> partitions, CancellationToken cancellationToken) => ValueTask.CompletedTask;
@@ -177,7 +193,8 @@ public class DekafCallbackCheckTests
             .WithQueuedMaxMessagesKbytes(1_000_000).WithPrefetchPipelineDepth(8).WithConnectionsPerBroker(6).WithFetchBufferMemory(1L << 30).WithCheckCrcs(false)
             .WithAdaptiveConnections(50).WithDefaultApiTimeout(TimeSpan.FromMinutes(5)).WithBootstrapResolveTimeout(TimeSpan.FromMinutes(5)).WithConnectionsMaxIdle(TimeSpan.FromHours(5))
             .WithReconnectBackoff(TimeSpan.FromSeconds(30)).WithReconnectBackoffMax(TimeSpan.FromMinutes(5)).WithGroupInstanceId("static-member")
-            .WithRebalanceListener(new StopListener()).ForHighThroughput().WithMetadataMaxAge(TimeSpan.FromSeconds(1)));
+            .WithRebalanceListener(new StopListener()).ForHighThroughput().WithMetadataMaxAge(TimeSpan.FromSeconds(1))
+            .WithClientStateListener(new StateListener()).WithMaxDecompressedBatchBytes(int.MaxValue).WithQueuedMinMessages(1));
 
         IKafkaConsumer<string, byte[]> expected = plain.CreateBuilder(NullLoggerFactory.Instance).Build();
         IKafkaConsumer<string, byte[]> actual = hostile.CreateBuilder(NullLoggerFactory.Instance).Build();
@@ -190,12 +207,16 @@ public class DekafCallbackCheckTests
             List<string> notOverridden = [];
             List<string> unclassified = [];
 
-            // Four settings are overridden on a cluster with a callback only, to values a cluster without one never has (checked by name below): the listeners, the adaptive sizing switch and its options.
-            string[] byName = [nameof(ConsumerOptions.RebalanceListener), nameof(ConsumerOptions.ConsumerAwareRebalanceListener), nameof(ConsumerOptions.EnableAdaptiveFetchSizing), nameof(ConsumerOptions.AdaptiveFetchSizingOptions)];
+            // Five settings are overridden on a cluster with a callback only, to values a cluster without one never has (checked by name below): the listeners, the adaptive sizing switch and its options.
+            string[] byName =
+            [
+                nameof(ConsumerOptions.RebalanceListener), nameof(ConsumerOptions.ConsumerAwareRebalanceListener), nameof(ConsumerOptions.ClientStateListener),
+                nameof(ConsumerOptions.EnableAdaptiveFetchSizing), nameof(ConsumerOptions.AdaptiveFetchSizingOptions),
+            ];
 
             foreach (PropertyInfo property in typeof(ConsumerOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (!DekafCallbackClassificationTests.ConsumerAllClasses.TryGetValue(property.Name, out DekafPropertyClass @class))
+                if (!DekafCallbackClassificationTests.ConsumerClasses.TryGetValue(property.Name, out DekafPropertyClass @class))
                 {
                     unclassified.Add(property.Name);
                     continue;
@@ -214,6 +235,9 @@ public class DekafCallbackCheckTests
 
             options.RebalanceListener.Should().BeSameAs(DekafNoRebalance.Instance, "the host's listener is replaced, whatever it implements");
             options.ConsumerAwareRebalanceListener.Should().BeNull();
+            options.ClientStateListener.Should().BeSameAs(DekafNoClientState.Instance, "the host's client-state listener is replaced, so none of the host's code runs on the studio's client");
+            options.MaxDecompressedBatchBytes.Should().Be(DekafConsumerSettings.MaxDecompressedBatchBytes, "a callback cannot raise what one record batch may decompress to");
+            options.QueuedMinMessages.Should().Be(DekafConsumerSettings.QueuedMinMessages, "a callback cannot turn prefetch off under a scan");
             options.EnableAdaptiveFetchSizing.Should().BeTrue("ForHighThroughput turns it on and no builder call turns it off: the driver bounds it instead");
             AssertSizingIsTheEngines(options.AdaptiveFetchSizingOptions, hostile);
         }
@@ -274,6 +298,7 @@ public class DekafCallbackCheckTests
             ConsumerOptions options = DekafBuilt.ConsumerOptions(consumer);
 
             options.RebalanceListener.Should().BeNull();
+            options.ClientStateListener.Should().BeNull();
             options.EnableAdaptiveFetchSizing.Should().BeFalse();
             options.AdaptiveFetchSizingOptions.Should().BeNull();
         }
@@ -379,6 +404,29 @@ public class DekafCallbackCheckTests
         options.ConnectionsMaxIdleMs.Should().Be(180_000);
         ((IAdminClientConfigurationInfo) client).AllowAutoTopicCreation.Should().BeFalse("Dekaf's metadata layer creates a topic on a single-topic metadata request by default; WithAllowAutoTopicCreation(false) is the last word");
         DekafBuilt.AdminMetadataOptions(client).MetadataRefreshInterval.Should().Be(TimeSpan.FromMinutes(15), "a callback's shorter refresh interval would make the background refresh poll the broker");
+    }
+
+    [Fact]
+    public async Task The_admin_clients_client_state_listener_is_the_drivers_own_when_a_callback_sets_one_and_none_otherwise()
+    {
+        await using IAdminClient hostile = BuildAdmin(AdminSettings(static b => b.WithClientStateListener(new StateListener())));
+        await using IAdminClient plain = BuildAdmin(AdminSettings(callback: null));
+
+        DekafBuilt.AdminOptions(hostile).ClientStateListener.Should().BeSameAs(DekafNoClientState.Instance, "the host's listener is replaced last, so none of the host's code runs on the studio's client");
+        DekafBuilt.AdminOptions(plain).ClientStateListener.Should().BeNull("a cluster with no callback has none to replace and is built with none");
+    }
+
+    [Fact]
+    public async Task Anti_vacuity_a_bare_builder_given_the_same_calls_keeps_the_callbacks_listeners()
+    {
+        // Without the driver's last-word calls the callback's listener stands, so the two tests above are the driver's doing.
+        StateListener listener = new();
+        await using IAdminClient admin = global::Dekaf.Kafka.CreateAdminClient().WithBootstrapServers("127.0.0.1:1").WithClientStateListener(listener).Build();
+        await using IKafkaConsumer<string, byte[]> consumer = global::Dekaf.Kafka.CreateConsumer<string, byte[]>().WithBootstrapServers("127.0.0.1:1").WithClientStateListener(listener).WithMaxDecompressedBatchBytes(int.MaxValue).Build();
+
+        DekafBuilt.AdminOptions(admin).ClientStateListener.Should().BeSameAs(listener);
+        DekafBuilt.ConsumerOptions(consumer).ClientStateListener.Should().BeSameAs(listener);
+        DekafBuilt.ConsumerOptions(consumer).MaxDecompressedBatchBytes.Should().Be(int.MaxValue);
     }
 
     [Fact]

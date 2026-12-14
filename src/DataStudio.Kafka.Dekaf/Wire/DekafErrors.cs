@@ -32,6 +32,12 @@ internal static class DekafErrors
     /// <summary>The code of a metadata refresh that failed against every endpoint after the first read: an outage, which is not a failure of the call.</summary>
     public const string MetadataRefreshFailedCode = "MetadataRefreshFailed";
 
+    /// <summary>
+    /// The code of a record batch that decompresses to more than the consumer's <c>MaxDecompressedBatchBytes</c> (<see cref="DekafConsumerSettings.MaxDecompressedBatchBytes" />, Dekaf 1.34.0): a failure of the
+    /// partition the batch is in, not fatal (the other partitions are read on), and one the scan does not skip. The words are <c>KafkaDekafText.BatchTooLarge</c>.
+    /// </summary>
+    public const string BatchTooLargeCode = "BatchTooLarge";
+
     /// <summary>The refusal of a broker older than Kafka 3.8, which has no DescribeTopicPartitions: the sentence the engine shows for <see cref="WireError.Unsupported" /> of this call.</summary>
     public const string NeedsKafka38 = "DescribeTopicPartitions: the Dekaf driver needs Kafka 3.8 or later";
 
@@ -56,6 +62,9 @@ internal static class DekafErrors
             _ when exception.GetType().FullName == MetadataRefreshFailedTypeName => new WireError.Unavailable(MetadataRefreshFailedCode, Retriable: true),
             KafkaTimeoutException or BootstrapResolutionException => new WireError.Unavailable(exception.GetType().Name, Retriable: true),
             AuthenticationException => new WireError.AuthenticationFailed(CodeOf(exception) ?? DekafErrorCode.SaslAuthenticationFailed.ToString()),
+
+            // A batch over the bound: Dekaf's ConsumeException carries no error code and a SkipOffset (the offset after the batch, which this driver never seeks to), and its inner exception is internal to Dekaf.
+            ConsumeException { SkipOffset: not null } => new WireError.Failed(BatchTooLargeCode, IsFatal: false),
             KafkaException { ErrorCode: { } code } => Map(code, call, resourceName, partition, position, IsCodecFailure(exception)),
             ConsumeException when IsCodecFailure(exception) => new WireError.Failed("UnsupportedCompressionType", IsFatal: true),
             _ => new WireError.Failed(exception.GetType().Name, IsFatal: false),

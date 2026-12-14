@@ -50,6 +50,27 @@ internal static class DekafBuilt
     public static ConsumerOptions ConsumerOptions(IKafkaConsumer<string, byte[]> consumer) =>
         (ConsumerOptions) Field(typeof(KafkaConsumer<string, byte[]>), "_options", consumer);
 
+    /// <summary>
+    /// The exception Dekaf's consumer raises for a record batch that decompresses to more than <c>MaxDecompressedBatchBytes</c>: the <c>ConsumeException</c> Dekaf's own <c>ForRecordBatchReadFailure</c> makes from its internal
+    /// <c>DecompressedBatchTooLargeException</c> (no error code, <c>SkipOffset</c> set). Both are internal, so it is made by reflection, in test code only, and fails with a sentence naming the member when a Dekaf moves it.
+    /// </summary>
+    /// <param name="topic">The topic.</param>
+    /// <param name="partition">The partition.</param>
+    /// <param name="baseOffset">The batch's first offset.</param>
+    /// <param name="nextOffset">The offset after the batch's last record.</param>
+    public static global::Dekaf.Errors.ConsumeException BatchTooLarge(string topic, int partition, long baseOffset, long nextOffset)
+    {
+        Assembly dekaf = typeof(global::Dekaf.Errors.ConsumeException).Assembly;
+        Type tooLarge = dekaf.GetType("Dekaf.Compression.DecompressedBatchTooLargeException")
+            ?? throw new InvalidOperationException("Dekaf has no DecompressedBatchTooLargeException: the floor moved, so read its source again.");
+        object inner = Activator.CreateInstance(tooLarge, [baseOffset, nextOffset, DataStudio.Kafka.Dekaf.Wire.DekafConsumerSettings.MaxDecompressedBatchBytes, new InvalidOperationException("too large")])
+            ?? throw new InvalidOperationException("Dekaf's DecompressedBatchTooLargeException was not made.");
+        MethodInfo make = typeof(global::Dekaf.Errors.ConsumeException).GetMethod("ForRecordBatchReadFailure", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Dekaf's ConsumeException has no ForRecordBatchReadFailure: the floor moved, so read its source again.");
+
+        return (global::Dekaf.Errors.ConsumeException) make.Invoke(null, [topic, partition, inner, true])!;
+    }
+
     private static object Field(Type type, string name, object target) =>
         type.GetField(name, NonPublic)?.GetValue(target)
         ?? throw new InvalidOperationException($"Dekaf's {type.Name} has no field {name}: the floor moved, so read its source again.");

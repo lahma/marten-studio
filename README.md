@@ -91,7 +91,7 @@ The fourteen packages are released together at one version and pin each other ex
 may change what your code compiles against, so pin the version you tested
 ([docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)). Depending on the module, they need
 `Marten` (floor `10.0.0`, below 11), `Npgsql` (floor `9.0.4`), `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, no native SQLite), `Fisher` (`[2.0.0, 3.0.0)`), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor
-`1.31.0`). PostgreSQL 15 to 19 are tested. [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules)
+`1.34.0`). PostgreSQL 15 to 19 are tested. [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules)
 explains what each package brings.
 
 ## Quick start

@@ -35,7 +35,7 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// <para>
 /// <b>B1, <c>LogAppendTime</c>.</b> Since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a <c>LogAppendTime</c> record carries the broker's time (the batch's maximum timestamp, which is every
 /// record's under KIP-32), so it is reported as <see cref="WireTimestampType.LogAppendTime" /> with those milliseconds and is judged against the window like any other (D38). Under 1.25 to 1.29 it carried
-/// the producer's <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209) and was reported with none; the floor is 1.31.0, so that case no longer exists here.
+/// the producer's <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209) and was reported with none; the floor is 1.34.0, so that case no longer exists here.
 /// </para>
 /// </remarks>
 internal sealed class DekafScanReader : IWireScanReader
@@ -179,7 +179,7 @@ internal sealed class DekafScanReader : IWireScanReader
         }
 
         // Unassign first, then assign: below Dekaf 1.32.1 (fixed by thomhurst/Dekaf#4387), IncrementalAssign on a partition that is already assigned reports the new offset
-        // but goes on fetching from the old position, and the 1.31.0 floor is below it, so the partition is released before it is given the new one.
+        // but goes on fetching from the old position; the floor is above that fix, so this step is no longer needed, and removing it is a change of its own (940-K leaves it).
         Mapped(() =>
         {
             consumer.Partitions.IncrementalUnassign([new DekafTopicPartition(partition.Topic, partition.Partition)]);
@@ -503,9 +503,14 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <param name="assigned">The partitions the reader has assigned.</param>
     internal static WireReadOutcome.Failure Classify(Exception exception, IEnumerable<WirePartition> assigned)
     {
-        WirePartition? partition = exception is LogTruncationException truncation && truncation.TruncationOffsets.Count == 1
-            ? new WirePartition(truncation.TruncationOffsets[0].Topic, truncation.TruncationOffsets[0].Partition)
-            : DekafPartitionNames.Find(exception.Message, assigned);
+        WirePartition? partition = exception switch
+        {
+            LogTruncationException { TruncationOffsets.Count: 1 } truncation => new WirePartition(truncation.TruncationOffsets[0].Topic, truncation.TruncationOffsets[0].Partition),
+
+            // A batch over the decompression bound names its partition in SkipOffset itself.
+            ConsumeException { SkipOffset: { } skip } => new WirePartition(skip.Topic, skip.Partition),
+            _ => DekafPartitionNames.Find(exception.Message, assigned),
+        };
 
         WireError error = DekafErrors.Map(exception, WireCall.Fetch, partition?.Topic, partition);
 

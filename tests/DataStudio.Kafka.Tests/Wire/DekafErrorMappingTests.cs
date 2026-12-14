@@ -147,6 +147,28 @@ public class DekafErrorMappingTests
     }
 
     [Fact]
+    public void A_batch_that_decompresses_to_more_than_the_bound_is_a_failure_of_its_own_and_never_fatal()
+    {
+        ConsumeException tooLarge = DekafBuilt.BatchTooLarge("orders", 3, 100, 164);
+
+        tooLarge.ErrorCode.Should().BeNull("Dekaf raises it with no error code, so it must not fall to the opaque type name");
+        tooLarge.SkipOffset.Should().NotBeNull();
+        DekafErrors.IsCodecFailure(tooLarge).Should().BeFalse("it is no missing codec, so it must not end the scan");
+        DekafErrors.Map(tooLarge, WireCall.Fetch, "orders").Should().Be(new WireError.Failed("BatchTooLarge", IsFatal: false));
+        DekafErrors.BatchTooLargeCode.Should().Be("BatchTooLarge");
+
+        // Anti-vacuity: a consume failure with no skip offset is still the opaque one.
+        DekafErrors.Map(new ConsumeException("plain"), WireCall.Fetch, "orders").Should().Be(new WireError.Failed("ConsumeException", IsFatal: false));
+    }
+
+    [Fact]
+    public void The_sentence_that_says_what_a_batch_over_the_bound_is_names_the_bound_the_driver_reads()
+    {
+        // The sentence is a constant of the words type, and the bound a constant of the settings: one says the other's number.
+        DataStudio.Kafka.Dekaf.KafkaDekafText.BatchTooLarge.Should().Contain(DekafConsumerSettings.MaxDecompressedBatchBytes / (1024 * 1024) + " MiB");
+    }
+
+    [Fact]
     public void Anything_else_is_a_failure_named_by_its_code_or_its_type()
     {
         DekafErrors.Map(DekafErrorCode.InvalidRequest, WireCall.ListOffsets).Should().Be(new WireError.Failed("InvalidRequest", IsFatal: false));
