@@ -187,13 +187,13 @@ public class EngineLogEventsTests
         DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
         KafkaLogOnce once = new(clock);
 
-        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Cluster).Should().Be(LogLevel.Warning);
-        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Cluster).Should().Be(LogLevel.Debug);
-        KafkaLogOnce.WarningOrDebug(once, "other", KafkaLogKeyKind.Cluster).Should().Be(LogLevel.Warning);
+        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Bounded).Should().Be(LogLevel.Warning);
+        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Bounded).Should().Be(LogLevel.Debug);
+        KafkaLogOnce.WarningOrDebug(once, "other", KafkaLogKeyKind.Bounded).Should().Be(LogLevel.Warning);
 
         clock.Advance(TimeSpan.FromMinutes(10));
-        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Cluster).Should().Be(LogLevel.Warning);
-        once.ShouldLog("x", KafkaLogKeyKind.Cluster).Should().BeTrue();
-        once.ShouldLog("x", KafkaLogKeyKind.Cluster).Should().BeFalse();
+        KafkaLogOnce.WarningOrDebug(once, "k", KafkaLogKeyKind.Bounded).Should().Be(LogLevel.Warning);
+        once.ShouldLog("x", KafkaLogKeyKind.Bounded).Should().BeTrue();
+        once.ShouldLog("x", KafkaLogKeyKind.Bounded).Should().BeFalse();
     }
 }

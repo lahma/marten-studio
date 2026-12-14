@@ -382,7 +382,7 @@ internal sealed class KafkaAuthorization(
     private void Refuse(Exception exception, AskTrace trace, string cluster)
     {
         string key = "cluster-policy|" + cluster + "|" + (exception.GetType().FullName ?? exception.GetType().Name);
-        LogLevel level = once is null ? LogLevel.Warning : KafkaLogOnce.WarningOrDebug(once, key, KafkaLogKeyKind.Cluster);
+        LogLevel level = once is null ? LogLevel.Warning : KafkaLogOnce.WarningOrDebug(once, key, KafkaLogKeyKind.Bounded);
 
         logger.ClusterPolicyFailed(level, exception, trace.Policy, cluster);
     }
