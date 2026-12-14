@@ -1,18 +1,18 @@
 using Microsoft.AspNetCore.Components;
 
-namespace DataStudio.Kafka.Services;
+namespace DataStudio.Services;
 
 /// <summary>
-/// The event dispatch of a workbench body that does not draw itself again for a keystroke: the browser already shows the text of the predicate box, so the whole
-/// page (its topic list, its open details, its rows) is not rendered for each key. A body keeps one of these and implements <c>IHandleEvent.HandleEventAsync</c>
-/// with <see cref="HandleAsync" />; the handler of the keystroke calls <see cref="Request" /> during its own event.
+/// The event dispatch of a component that does not draw itself again for an event whose handler changed nothing a render would show: a keystroke the browser
+/// already shows (a text box's own text) and a key the page ignores. A component keeps one of these and implements <c>IHandleEvent.HandleEventAsync</c>
+/// with <see cref="HandleAsync" />; the handler calls <see cref="Request" /> during its own event, on every path where it changed nothing.
 /// </summary>
 /// <remarks>
 /// The request is set during the event, and read and cleared by <see cref="HandleAsync" /> before that event returns, so it never outlives its event and can
 /// swallow no other render (one that a timer, a batch or a navigation asks for). Everything else is as <c>ComponentBase</c> dispatches an event: a render after
 /// the handler, another after an awaited one, a quiet return on cancellation and a fault that propagates.
 /// </remarks>
-internal sealed class KafkaRenderSkip
+internal sealed class StudioRenderSkip
 {
     private bool requested;
 

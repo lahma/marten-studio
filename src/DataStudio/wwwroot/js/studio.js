@@ -1612,6 +1612,11 @@
             /* Whether the visitor's last input was a key - for a caller that needs to know rather than style. */
             isKeyboard: function () {
                 return keyboard;
+            },
+            /* Records a key as the last input, for a listener that stops a key before this one's own sees it (rowKeys). */
+            noteKey: function () {
+                keyboard = true;
+                reflect();
             }
         };
     })();
@@ -2028,16 +2033,20 @@
     // the page by a screen - because Razor decides `@onkeydown:preventDefault` when the component renders,
     // not per key, and preventing every key would take Tab away from the row. So this stops Space and the
     // row-moving keys below and nothing else, and only when the row itself has the focus: a link, a button or a field inside a row
-    // keeps every key it had. One capture-free listener on the document, idempotent like everything here.
+    // keeps every key it had. One capture listener on the window, idempotent like everything here.
     //
     // The same listener moves between rows (issue #205): with a row itself focused and no modifier down, ArrowDown and
     // ArrowUp focus the next and the previous `tr[data-ms-row]` of the same <tbody>, Home and End the first and the last.
     // A row's expanded preview carries no data-ms-row, so it is skipped; there is no wrap, and at an end the key does
     // nothing (the page still does not scroll). With Ctrl, Alt, Meta or Shift down the key is the browser's own. Both grids draw a whole page of rows, so the siblings are all there is.
+    //
+    // Those four keys are the script's alone, so it also stops them before Blazor's delegated listener sees them: the circuit would
+    // otherwise get a message per key for a handler that does nothing with it. The listener is on the window, in the capture phase, so
+    // it runs first whatever order the scripts registered in. Space, Enter and every key on a control inside a row still reach Blazor.
     window.martenStudio.rowKeys = window.martenStudio.rowKeys || (function () {
         const moves = ["ArrowDown", "ArrowUp", "Home", "End"];
 
-        document.addEventListener("keydown", function (event) {
+        window.addEventListener("keydown", function (event) {
             const space = event.key === " " || event.key === "Spacebar";
             if (!space && moves.indexOf(event.key) < 0) {
                 return;
@@ -2058,6 +2067,12 @@
             }
 
             event.preventDefault();
+            event.stopPropagation();
+
+            // The modality listener (a capture listener on the document) is below the window and would not see the key now.
+            if (window.martenStudio.inputModality && typeof window.martenStudio.inputModality.noteKey === "function") {
+                window.martenStudio.inputModality.noteKey();
+            }
 
             const body = target.parentElement;
             if (!body) {
@@ -2080,7 +2095,7 @@
                 next.focus({ preventScroll: true });
                 next.scrollIntoView({ block: "nearest", inline: "nearest" });
             }
-        });
+        }, true);
 
         return {};
     })();

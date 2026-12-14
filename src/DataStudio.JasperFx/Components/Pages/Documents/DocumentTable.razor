@@ -2,6 +2,7 @@
 @using System.Text.Json
 @using DataStudio.Services.Json
 @inherits DataStudio.Components.StudioDisplayComponent
+@implements IHandleEvent
 @inject StudioPreferences Preferences
 @inject IStoreSettings Settings
 
@@ -378,9 +379,18 @@
     private async Task ToggleAsync(string id) => await OnToggleExpand.InvokeAsync(id);
 
     /// <summary>
+    /// A key the row's handler ignores renders nothing: the script moves the focus on the arrows, Home and End by itself, and a letter changes
+    /// nothing on screen, so drawing the whole table again for it was a render and a round trip for no change. Every other event renders as
+    /// <c>ComponentBase</c> does: <see cref="StudioRenderSkip" /> skips only an event whose handler asked.
+    /// </summary>
+    private readonly StudioRenderSkip renderSkip = new();
+
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => renderSkip.HandleAsync(callback, arg, StateHasChanged);
+
+    /// <summary>
     /// Space opens the preview, the way the chevron does, and <c>x</c> selects the row. The key handler is
     /// on the row rather than on the document, so it never fights the search box or the JSON viewer's own
-    /// keys.
+    /// keys. Any other key changes nothing, so it asks that the event does not render the table.
     /// </summary>
     private async Task OnRowKeyAsync(KeyboardEventArgs args, string id)
     {
@@ -394,6 +404,9 @@
         if (Selectable && string.Equals(args.Key, "x", StringComparison.OrdinalIgnoreCase))
         {
             await SelectAsync(id);
+            return;
         }
+
+        renderSkip.Request();
     }
 }

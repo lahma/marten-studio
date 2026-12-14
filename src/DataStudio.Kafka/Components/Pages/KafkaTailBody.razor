@@ -500,8 +500,8 @@
         }
     }
 
-    /// <summary>The keystroke's own render is skipped (the browser already shows the text) and never the next one: see <see cref="KafkaRenderSkip" />.</summary>
-    private readonly KafkaRenderSkip renderSkip = new();
+    /// <summary>The keystroke's own render is skipped (the browser already shows the text) and never the next one: see <see cref="StudioRenderSkip" />.</summary>
+    private readonly StudioRenderSkip renderSkip = new();
 
     Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => renderSkip.HandleAsync(callback, arg, StateHasChanged);
 

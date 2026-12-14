@@ -9,6 +9,7 @@
 @inject ITableRowService Rows
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
+@implements IHandleEvent
 @inject StudioPreferences Preferences
 @inject NavigationManager Navigation
 @inject IDatabaseSettings Settings
@@ -637,6 +638,7 @@
     {
         if (args.CtrlKey || args.AltKey || args.MetaKey || args.ShiftKey)
         {
+            renderSkip.Request();
             return;
         }
 
@@ -648,7 +650,19 @@
         {
             Navigation.NavigateTo(href);
         }
+        else
+        {
+            // A key the row does nothing for (the script moves the focus on the arrows, Home and End by itself) changes nothing to draw.
+            renderSkip.Request();
+        }
     }
+
+    /// <summary>
+    /// Only an event whose handler asked is not rendered (a key the row ignores); every other event renders as <c>ComponentBase</c> does. See <see cref="StudioRenderSkip" />.
+    /// </summary>
+    private readonly StudioRenderSkip renderSkip = new();
+
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => renderSkip.HandleAsync(callback, arg, StateHasChanged);
 
     // ------------------------------------------------------------------------------------------------
     // The JSON panel
