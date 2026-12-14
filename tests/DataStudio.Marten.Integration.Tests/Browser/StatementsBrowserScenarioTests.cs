@@ -59,7 +59,7 @@ public class StatementsBrowserScenarioTests(BrowserSuiteFixture browsers, Statem
                         documentHeight: document.documentElement.scrollHeight,
                         visibleMains: [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length,
                         title: document.querySelector('.ms-page-head .ms-page-title')?.textContent ?? '',
-                        optionalAbove: [...document.querySelectorAll('.ms-page > .ms-stmts-basis, .ms-page > .ms-stmts-withheld, .ms-page > .ms-mark-alert')]
+                        optionalAbove: [...document.querySelectorAll('.ms-page > .ms-stmts-window, .ms-page > .ms-stmts-basis, .ms-page > .ms-stmts-withheld, .ms-page > .ms-mark-alert')]
                             .filter(e => e.checkVisibility())
                             .reduce((sum, e) => sum + e.getBoundingClientRect().height + parseFloat(getComputedStyle(e.parentElement).rowGap || '0'), 0),
                         above: [...document.querySelectorAll('.ms-page > *')]
@@ -79,14 +79,14 @@ public class StatementsBrowserScenarioTests(BrowserSuiteFixture browsers, Statem
             m.GetProperty("title").GetString().Should().Be("Statements");
             m.GetProperty("visibleMains").GetInt32().Should().Be(1);
 
-            // The window line, the table's controls and the header are the page's own and stand above the table within the budget. The notices that appear only
-            // sometimes (the statistics basis, a withheld text, a mark that no longer holds) are not counted against it, each with the page's gap: the
-            // budget is for the page without them, and they are what the visitor needs to read when they appear.
+            // The header and the table's controls are the page's own and stand above the table within the budget. The notices are not counted against
+            // it, each with the page's gap (D55 rule 1: the budget is measured on the quiet page): the window line, whose length follows how long the
+            // counters have run (three lines on a sample started a minute ago), the statistics basis, a withheld text and a mark that no longer holds.
             double optional = m.GetProperty("optionalAbove").GetDouble();
             Record($"  optional notices above the table: {optional:0.#} px, so the budget is measured on {top - optional:0.#} px");
             m.GetProperty("above").EnumerateArray().Select(static x => x.GetString()).Should().OnlyContain(static x => x == "ok", "only the header, the notices and the controls stand above the table");
             top.Should().BeGreaterThan(0);
-            (top - optional).Should().BeLessThanOrEqualTo(300, "the statements start on the first screen, less the optional notices above them");
+            (top - optional).Should().BeLessThanOrEqualTo(300, "the statements start on the first screen, less the notices above them");
 
             foreach (int width in PhoneWidths)
             {
