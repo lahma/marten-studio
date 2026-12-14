@@ -2374,10 +2374,21 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             }
 
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/connection#" + id));
-            await page.WaitForFunctionAsync(
-                "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && (!f || f.open) && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
-                id,
-                Wait);
+            try
+            {
+                await page.WaitForFunctionAsync(
+                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return !!c && c.open && (!f || f.open) && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().top < window.innerHeight; }",
+                    id,
+                    Wait);
+            }
+            catch (TimeoutException)
+            {
+                // What the page held when the wait ran out, so a failure on a slower machine says which part of the condition did not hold.
+                string held = await page.EvaluateAsync<string>(
+                    "(id) => { const c = document.getElementById(id); const f = c && c.closest('.ms-collapsible'); return 'url ' + location.href + '; card ' + (c ? 'open=' + c.open + ' top=' + Math.round(c.getBoundingClientRect().top) : 'absent') + '; fold ' + (f ? f.open : 'none') + '; rows ' + [...document.querySelectorAll('#conn-worth details.ms-finding-row')].map(d => d.id).join(','); }",
+                    id);
+                throw new InvalidOperationException("The card the address names was not revealed: " + held);
+            }
 
             studio.AssertClean("an address that names a note card");
         });

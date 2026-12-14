@@ -82,6 +82,7 @@ public sealed class ConnectionPageTests
     public async Task A_fragment_the_page_names_is_scrolled_to_once_after_the_view_is_drawn(string fragment, string id)
     {
         await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        FoundElement(context);
         context.Navigate("studio/postgres/database/connection" + fragment);
 
         IRenderedComponent<ConnectionPage> page = Open(context);
@@ -110,6 +111,10 @@ public sealed class ConnectionPageTests
 
         ScrollInvocations(context).Should().BeEmpty("only an id the page itself draws (conn-…) goes to the script");
     }
+
+    /// <summary>The script found the element the address names (it answers <c>true</c>): the address is spent. Without this the browser's script is not there and answers <c>false</c>, an element not found.</summary>
+    private static void FoundElement(PostgresComponentContext context) =>
+        context.JSInterop.Setup<bool>("martenStudio.health.revealFinding", _ => true).SetResult(true);
 
     private static List<Bunit.JSRuntimeInvocation> ScrollInvocations(PostgresComponentContext context) =>
         [.. context.JSInterop.Invocations.Where(static x => x.Identifier == "martenStudio.health.revealFinding")];
@@ -1006,6 +1011,7 @@ public sealed class ConnectionPageTests
     public async Task An_address_that_names_a_note_card_reveals_it_through_the_script_that_opens_every_fold_around_it()
     {
         await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false))));
+        FoundElement(context);
         context.Navigate("studio/postgres/database/connection#conn-card-hint-local");
         IRenderedComponent<ConnectionPage> page = Open(context);
 
@@ -1014,12 +1020,62 @@ public sealed class ConnectionPageTests
         ScrollInvocations(context)[0].Arguments.Should().Equal(["conn-card-hint-local"]);
     }
 
+    /// <summary>
+    /// CI's cause: a card the address names that the first read does not carry (the health report, or the server's own answer, arriving after the first
+    /// draw) was looked for once, the address was spent, and the card a later read brought was drawn closed for good. The address stays until the element
+    /// was found: the later read's card starts open and is revealed.
+    /// </summary>
+    [Fact]
+    public async Task A_card_the_first_read_lacks_and_a_later_read_brings_is_still_the_one_the_address_names()
+    {
+        await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=db.example;SSL Mode=VerifyFull", Observed())));
+        context.Navigate("studio/postgres/database/connection#conn-card-hint-local");
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        // The script looked in the first read and did not find the card (it answers false).
+        page.WaitForAssertion(() => ScrollInvocations(context).Should().ContainSingle());
+        page.FindAll("details#conn-card-hint-local").Should().BeEmpty("the first read has no such card");
+
+        // A later read brings it (a socket host's note, in the fold): it starts open, and the script is asked again, and this time finds it.
+        context.Connection.View = View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false)));
+        FoundElement(context);
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+
+        page.WaitForAssertion(() => page.Find("details#conn-card-hint-local").HasAttribute("open").Should().BeTrue("the address still names it"));
+        page.WaitForAssertion(() => ScrollInvocations(context).Should().HaveCount(2));
+        ScrollInvocations(context)[1].Arguments.Should().Equal(["conn-card-hint-local"]);
+
+        // Found, the address is spent: one more read does not look again.
+        await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+        page.WaitForAssertion(() => context.Connection.Requests.Count.Should().BeGreaterThan(2));
+        ScrollInvocations(context).Should().HaveCount(2, "a read that redraws the page does not scroll the visitor back");
+    }
+
+    [Fact]
+    public async Task An_address_naming_nothing_the_page_draws_is_looked_for_in_a_bounded_number_of_reads()
+    {
+        await using PostgresComponentContext context = await ContextAsync(DefaultView());
+        context.Navigate("studio/postgres/database/connection#conn-card-nowhere");
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        for (int i = 0; i < 10; i++)
+        {
+            int before = context.Connection.Requests.Count;
+            await page.InvokeAsync(() => page.Find(".ms-conn-actions button").Click());
+            page.WaitForAssertion(() => context.Connection.Requests.Count.Should().BeGreaterThan(before));
+            context.Connection.View = DefaultView();
+        }
+
+        ScrollInvocations(context).Count.Should().BeInRange(1, 6, "a card that is never there costs a few looks, not one a read for ever");
+    }
+
     [Fact]
     public async Task A_click_on_a_rows_advice_link_that_points_into_the_folded_notes_reveals_the_card()
     {
         await using PostgresComponentContext context = await ContextAsync(View(Facts("Host=/var/run/postgresql;SSL Mode=Disable", Observed(ssl: false))));
         IRenderedComponent<ConnectionPage> page = Open(context);
 
+        FoundElement(context);
         IElement advice = page.Find("tr#conn-row-host a.ms-conn-advice");
         advice.GetAttribute("href").Should().EndWith("#conn-card-hint-local", "the link keeps its address");
         page.Find("details#conn-card-hint-local").Closest(".ms-collapsible")!.HasAttribute("open").Should().BeFalse("the note is in the closed fold");
