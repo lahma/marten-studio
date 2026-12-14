@@ -211,4 +211,38 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
             studio.AssertClean("the rows");
         });
     }
+
+    [BrowserFact]
+    public async Task A_focused_document_row_draws_an_inset_ring_that_the_scroll_region_does_not_clip()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "look-row-ring", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents/customer?size=10"));
+            await page.WaitForFunctionAsync("() => document.querySelector('tr.ms-doc-row') !== null", null, Wait);
+
+            // The row is not focusable until the keyboard packet makes it so: the ring is a rule, so give the row a tab stop for the measurement and ask for the keyboard's focus.
+            JsonElement m = await page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const row = document.querySelector('tr.ms-doc-row');
+                    row.tabIndex = -1;
+                    row.focus({ focusVisible: true });
+                    const style = getComputedStyle(row);
+                    const rect = row.getBoundingClientRect();
+                    const region = row.closest('.ms-table-wrap').getBoundingClientRect();
+                    return { focused: document.activeElement === row, width: style.outlineWidth, style: style.outlineStyle, offset: style.outlineOffset, colour: style.outlineColor, insideRegion: rect.left >= region.left && rect.right <= region.right };
+                }
+                """);
+
+            Record("document row focus ring: " + m);
+            m.GetProperty("focused").GetBoolean().Should().BeTrue();
+            m.GetProperty("style").GetString().Should().Be("solid");
+            m.GetProperty("width").GetString().Should().Be("2px");
+            m.GetProperty("offset").GetString().Should().Be("-2px", "inset, so the scroll region's edge does not clip it");
+            m.GetProperty("insideRegion").GetBoolean().Should().BeTrue();
+            studio.AssertClean("the documents list");
+        });
+    }
 }

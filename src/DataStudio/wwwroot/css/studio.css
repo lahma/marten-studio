@@ -19492,3 +19492,11 @@ dialog.ms-modal::backdrop {
     color: var(--ms-color-text);
     font-size: var(--ms-font-size-base);
 }
+
+/* A focused row of a list draws one ring, in the document list and in the row grid alike: an inset outline (the scroll region clips an outer one), in the
+   hover colour of the accent, which keeps 3:1 against a plain, a hovered and a selected row in both themes (the plain accent is 2.8:1 on a hovered row in dark). */
+.ms-doc-row:focus-visible,
+.ms-row-grid tbody .ms-row-item:focus-visible {
+    outline: 2px solid var(--ms-color-primary-hover);
+    outline-offset: -2px;
+}
