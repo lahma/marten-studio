@@ -67,7 +67,7 @@ internal static class ConnectionHints
             hints.Add(new(
                 ConnectionHintIds.Multiplexing,
                 "Multiplexing",
-                "Multiplexing is experimental and changes connection semantics: two commands of one NpgsqlConnection can reach two server processes, so session state, session-level advisory locks and temporary tables do not hold (the notes on K04 and C10 apply). Npgsql's development branch has removed it.",
+                "Multiplexing is experimental and changes connection semantics: two commands of one NpgsqlConnection can reach two server processes, so session state, session-level advisory locks and temporary tables do not hold (the notes on K04 and C10 apply). Npgsql 11 removed it.",
                 "Multiplexing=false",
                 "builder.ConnectionStringBuilder.Multiplexing = false;"));
         }
