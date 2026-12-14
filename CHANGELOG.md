@@ -58,6 +58,9 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   with the count in its heading, and wears the warning colours only when something was not read or could not be judged. A live tail's
   bar stays one line while it reads, its buttons wrap on a narrow screen when it pauses, and a resumed tail says that it resumed, or
   that it jumped to now.
+- **Fix, Kafka module:** when two reads of a cluster failed at the same moment (a group's description and its offsets while the broker
+  was away), the engine wrote Warning 9654 twice where it says it once per window: the helper that decides who logs first answered
+  "first" to both callers. Exactly one of any number of concurrent callers is first now.
 - **JSON viewer, every module:** a collapsed object or array shows one line, the start of its members and then their count, and a
   click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
   the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
