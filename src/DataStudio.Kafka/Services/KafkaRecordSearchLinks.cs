@@ -150,7 +150,7 @@ internal sealed class KafkaRecordSearchLinks(IServiceProvider services) : IStudi
         KafkaEngineLoggers? loggers = services.GetService<KafkaEngineLoggers>();
         string kind = exception.GetType().Name;
 
-        if (loggers is null || (once is not null && !once.ShouldLog("find-link|" + kind)))
+        if (loggers is null || (once is not null && !once.ShouldLog("find-link|" + kind, KafkaLogKeyKind.Cluster)))
         {
             return;
         }

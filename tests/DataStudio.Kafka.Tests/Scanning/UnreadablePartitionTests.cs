@@ -69,8 +69,8 @@ public class UnreadablePartitionTests
 
         KafkaLogOnce once = first.Fixture.Provider.GetRequiredService<KafkaLogOnce>();
 
-        once.ShouldLog($"unreadable|{EngineHarness.ClusterKey}|{first.Topic}|0|BatchTooLarge").Should().BeFalse("the key of the first scan's line is held for ten minutes, so the next scan's line is Debug");
-        once.ShouldLog($"unreadable|{EngineHarness.ClusterKey}|{first.Topic}|1|BatchTooLarge").Should().BeTrue("another partition has its own key");
+        once.ShouldLog($"unreadable|{EngineHarness.ClusterKey}|{first.Topic}|0|BatchTooLarge", KafkaLogKeyKind.Resource).Should().BeFalse("the key of the first scan's line is held for ten minutes, so the next scan's line is Debug");
+        once.ShouldLog($"unreadable|{EngineHarness.ClusterKey}|{first.Topic}|1|BatchTooLarge", KafkaLogKeyKind.Resource).Should().BeTrue("another partition has its own key");
         first.Fixture.Logs.Entries.Where(static x => x.EventId.Id == 9683).Select(static x => x.Level).Should().Equal(LogLevel.Warning);
     }
 

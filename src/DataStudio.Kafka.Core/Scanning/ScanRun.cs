@@ -503,7 +503,7 @@ internal sealed class ScanRun : IDisposable
         string topicText = KafkaLogValue.Cap(topic.Topic)!;
         string clusterText = KafkaLogValue.Cap(cluster)!;
 
-        if (inputs.Once.ShouldLog($"payload|{clusterText}|{topicText}|{rule}"))
+        if (inputs.Once.ShouldLog($"payload|{clusterText}|{topicText}|{rule}", KafkaLogKeyKind.Resource))
         {
             string kind = rule.StartsWith('$') ? "JsonPath" : "Pattern";
             string failure = redacted.Failure.ToString();
@@ -518,7 +518,7 @@ internal sealed class ScanRun : IDisposable
         string topicText = KafkaLogValue.Cap(topic.Topic)!;
         string clusterText = KafkaLogValue.Cap(cluster)!;
 
-        if (inputs.Once.ShouldLog($"decoder|{clusterText}|{topicText}|{decoder}"))
+        if (inputs.Once.ShouldLog($"decoder|{clusterText}|{topicText}|{decoder}", KafkaLogKeyKind.Resource))
         {
             string kind = exception.GetType().Name;
             KafkaEngineLog.DecoderFailed(inputs.Loggers.Scans, decoder, topicText, clusterText, kind);
@@ -786,7 +786,7 @@ internal sealed class ScanRun : IDisposable
         string clusterText = KafkaLogValue.Cap(cluster)!;
         string topicText = KafkaLogValue.Cap(p.Range.Topic)!;
         string codeText = KafkaLogValue.Cap(code)!;
-        LogLevel level = KafkaLogOnce.WarningOrDebug(inputs.Once, $"unreadable|{clusterText}|{topicText}|{p.Range.Partition}|{codeText}");
+        LogLevel level = KafkaLogOnce.WarningOrDebug(inputs.Once, $"unreadable|{clusterText}|{topicText}|{p.Range.Partition}|{codeText}", KafkaLogKeyKind.Resource);
         KafkaEngineLog.PartitionUnreadable(inputs.Loggers.Scans, level, topicText, p.Range.Partition, clusterText, codeText);
     }
 
