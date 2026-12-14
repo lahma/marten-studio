@@ -66,6 +66,11 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   table and its key, in the heading) or the object, one identity line holds its facts, and the row's values or the object's tab
   follow at once, about 225 px from the top of a 1440×900 window. A view's or a SQLite table's definition note is in the page's About
   on the Definition tab; a row named by its rowid says so on its identity line.
+- **Keyboard, the database browser's rows and the documents list:** ↑ and ↓ move the focus to the previous and the next row, Home and
+  End to the first and the last, while a row itself has the focus and no modifier is down; a row out of view scrolls in, and the page
+  does not move otherwise. The `?` sheet lists them, and Fisher's sheet now lists the documents list's keys, which it left out. A
+  document row is announced by its id and says whether its preview is open. Space on a document row's expander or checkbox opened and
+  closed the preview in one press; each now does its own thing only, and `x` selects a row while the row itself has the focus (#205).
 - **Stream, Time travel and Document pages, Marten and Fisher modules:** the three pages are details: the heading names the
   stream or the document (its id inside the heading, a copy button beside a stream's), one identity line holds its facts, and the
   timeline, the stepper or the JSON follows about 170 px from the top of a 1440×900 window, where a stream's timeline started 654 px
