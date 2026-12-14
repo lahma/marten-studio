@@ -65,6 +65,11 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   click on that line opens it. The line shows only what the open tree would show, cut shorter, and a screen reader hears the key and
   the count as before. A row looks selected only while its viewer has focus, where every collapsed row of a page of one-row viewers
   looked selected.
+- **Density, every module:** the gear menu has a Density preference beside the theme, Comfortable (as before) or Compact, remembered by
+  the browser as the theme is (a cookie on the studio's own path, `ms_density`, and local storage, so the first paint is already right).
+  Compact lowers the spacing steps above the smallest, a table row from 32 to 28 px, the icon, small and pagination buttons from 32 to
+  28 px and the header from 56 to 48 px; a plain button goes from 36 to 32 px. No colour, font size or rail width moves, a row still
+  holds its 24 px copy button, and nothing is hidden (#206).
 - **Row and Table pages, Postgres, Marten and SQLite modules:** the Row and Table pages are details: the title names the row (its
   table and its key, in the heading) or the object, one identity line holds its facts, and the row's values or the object's tab
   follow at once, about 225 px from the top of a 1440×900 window. A view's or a SQLite table's definition note is in the page's About
