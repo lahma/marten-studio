@@ -183,6 +183,26 @@ public class DocumentsPageTests
     }
 
     [Fact]
+    public void Every_document_row_takes_focus_and_carries_data_ms_row_so_the_shell_moves_between_rows_on_the_arrow_keys()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Page = FakeDocuments.Page(rows:
+        [
+            FakeDocuments.Row("1"),
+            FakeDocuments.Row("2"),
+        ]);
+
+        var page = Render(context, "customer");
+
+        foreach (var row in page.FindAll("tr.ms-doc-row"))
+        {
+            row.GetAttribute("tabindex").Should().Be("0");
+            row.GetAttribute("data-ms-row").Should().NotBeNull("studio.js moves the focus, and keeps the browser's own Space and arrows off a row, by this");
+        }
+    }
+
+    [Fact]
     public void A_deleted_row_and_a_tenanted_row_carry_badges()
     {
         using var context = new DocumentsComponentContext();

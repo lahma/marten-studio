@@ -174,6 +174,9 @@ public class SqliteKitPagesTests
                 .Select(static x => x is " " or "Spacebar" ? "Space" : x),
         ];
 
+        // The grid's arrows, Home and End are the shell's rowKeys listener's (studio.js, #205): the sheet lists the handler's keys plus the script's, both ways.
+        handled.UnionWith(RowKeysScript.Keys());
+
         StudioShortcutGroup group = SqliteShortcuts.Groups.Should().ContainSingle().Which;
         group.Title.Should().Be("Table rows (a row has focus)");
         HashSet<string> listed = [.. group.Shortcuts.SelectMany(static x => x.Chords)];

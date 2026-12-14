@@ -158,6 +158,82 @@ public class StudioScenarioTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>The position, among the list's rows, of the element that has the focus, or -1.</summary>
+    private const string FocusedDocumentRowIndex = "() => [...document.querySelectorAll('.ms-doc-table tbody tr.ms-doc-row')].indexOf(document.activeElement)";
+
+    /// <summary>
+    /// #205: with a document row itself focused, the arrow keys, Home and End move between rows and the page does not scroll under them
+    /// (nor under Space); a preview row is stepped over; a control inside a row keeps its own keys, Space on its expander opens the
+    /// preview once, and the arrow keys on its id link move no row focus.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_arrow_keys_Home_and_End_move_the_focus_between_document_rows_and_a_control_keeps_its_own_keys()
+    {
+        await RunAsync("documents-arrow-keys", fixture.Root, "admin", async studio =>
+        {
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents/customer"));
+
+            ILocator rows = studio.Page.Locator(".ms-doc-table tbody tr.ms-doc-row");
+            await rows.First.WaitForAsync();
+
+            int count = await rows.CountAsync();
+            count.Should().BeGreaterThan(3, "the seeder writes 25 customers");
+
+            IPage page = studio.Page;
+            ILocator previews = page.Locator(".ms-doc-preview-row");
+
+            await rows.Nth(0).FocusAsync();
+            double scrollY = await page.EvaluateAsync<double>("() => window.scrollY");
+
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(1, "ArrowDown moves to the next row");
+            (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY, "the browser's own scroll is stopped while a row has the focus");
+
+            await page.Keyboard.PressAsync("ArrowUp");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0);
+
+            await page.Keyboard.PressAsync("ArrowUp");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "there is no wrap");
+            (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
+
+            await page.Keyboard.PressAsync("End");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "End goes to the last row");
+
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(count - 1, "there is no wrap at the end either");
+
+            await page.Keyboard.PressAsync("Home");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0, "Home goes to the first row");
+
+            // Space on the row opens its preview and does not scroll the page.
+            scrollY = await page.EvaluateAsync<double>("() => window.scrollY");
+            await page.Keyboard.PressAsync("Space");
+            await Assertions.Expect(previews).ToHaveCountAsync(1);
+            (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY, "Space on a focused row does not scroll the page");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(0);
+
+            // The open row's preview is not a row: ArrowDown steps over it.
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(1, "the preview is skipped");
+            (await page.EvaluateAsync<bool>("() => document.activeElement.previousElementSibling.classList.contains('ms-doc-preview-row')"))
+                .Should().BeTrue("the second row is the one after the preview");
+
+            // Space on a row's own expander opens that preview once: the key must not also reach the row's handler (a second toggle would close it again).
+            await rows.Nth(2).Locator(".ms-doc-expander").FocusAsync();
+            await page.Keyboard.PressAsync("Space");
+            await Assertions.Expect(previews).ToHaveCountAsync(2);
+
+            // A link inside a row keeps its own keys: ArrowDown on it moves no row focus.
+            await rows.Nth(1).Locator("a.ms-doc-id").FocusAsync();
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<bool>("() => document.activeElement.matches('tr.ms-doc-row a.ms-doc-id')")).Should().BeTrue();
+            (await page.EvaluateAsync<int>(FocusedDocumentRowIndex)).Should().Be(-1);
+            await Assertions.Expect(previews).ToHaveCountAsync(2);
+
+            studio.AssertClean("moving between document rows with the arrow keys");
+        });
+    }
+
     // ------------------------------------------------------------------------------------------------
     // 3. The query screen, Mode A
     // ------------------------------------------------------------------------------------------------

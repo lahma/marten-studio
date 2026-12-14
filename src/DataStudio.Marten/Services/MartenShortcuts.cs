@@ -17,6 +17,8 @@ internal static class MartenShortcuts
             [
                 new StudioShortcut("Space", "Open or close the row's preview"),
                 new StudioShortcut("x", "Select the row, where the list can select (for a bulk delete)"),
+                new StudioShortcut(["↑", "↓"], "Previous or next row"),
+                new StudioShortcut(["Home", "End"], "First or last row"),
             ]),
         new(
             "LINQ query (a box has focus)",

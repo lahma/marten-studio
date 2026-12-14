@@ -2026,18 +2026,56 @@
     // The database browser's row grid (DB-5): a focused row opens in place on Space, which the circuit
     // hears through the row's own @onkeydown. What it cannot do is stop the browser's own Space - scrolling
     // the page by a screen - because Razor decides `@onkeydown:preventDefault` when the component renders,
-    // not per key, and preventing every key would take Tab away from the row. So this stops Space and
-    // nothing else, and only when the row itself has the focus: a link, a button or a field inside a row
+    // not per key, and preventing every key would take Tab away from the row. So this stops Space and the
+    // row-moving keys below and nothing else, and only when the row itself has the focus: a link, a button or a field inside a row
     // keeps every key it had. One capture-free listener on the document, idempotent like everything here.
+    //
+    // The same listener moves between rows (issue #205): with a row itself focused and no modifier down, ArrowDown and
+    // ArrowUp focus the next and the previous `tr[data-ms-row]` of the same <tbody>, Home and End the first and the last.
+    // A row's expanded preview carries no data-ms-row, so it is skipped; there is no wrap, and at an end the key does
+    // nothing (the page still does not scroll). Both grids draw a whole page of rows, so the siblings are all there is.
     window.martenStudio.rowKeys = window.martenStudio.rowKeys || (function () {
+        const moves = ["ArrowDown", "ArrowUp", "Home", "End"];
+
         document.addEventListener("keydown", function (event) {
-            if (event.key !== " " && event.key !== "Spacebar") {
+            const space = event.key === " " || event.key === "Spacebar";
+            if (!space && moves.indexOf(event.key) < 0) {
                 return;
             }
 
             const target = event.target;
-            if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("tr[data-ms-row]")) {
+            if (!target || target.nodeType !== 1 || typeof target.matches !== "function" || !target.matches("tr[data-ms-row]")) {
+                return;
+            }
+
+            if (space) {
                 event.preventDefault();
+                return;
+            }
+
+            if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const body = target.parentElement;
+            if (!body) {
+                return;
+            }
+
+            const rows = Array.prototype.filter.call(body.children, function (child) {
+                return child.matches("tr[data-ms-row]");
+            });
+            const at = rows.indexOf(target);
+            const next = event.key === "Home" ? rows[0]
+                : event.key === "End" ? rows[rows.length - 1]
+                : event.key === "ArrowDown" ? rows[at + 1]
+                : event.key === "ArrowUp" ? rows[at - 1]
+                : null;
+
+            if (next && next !== target) {
+                next.focus();
             }
         });
 

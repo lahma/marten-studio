@@ -150,6 +150,67 @@ public sealed class DatabaseBrowserBrowserTests(BrowserSuiteFixture fixture) : S
         });
     }
 
+    /// <summary>The position, among the grid's rows, of the element that has the focus, or -1.</summary>
+    private const string FocusedRowIndex = "() => [...document.querySelectorAll('.ms-row-grid tbody tr.ms-row-item')].indexOf(document.activeElement)";
+
+    [BrowserFact]
+    public async Task The_arrow_keys_Home_and_End_move_the_focus_between_rows_and_never_scroll_the_page_or_leave_a_controls_own_keys()
+    {
+        await AdminAsync("rows-arrow-keys", async studio =>
+        {
+            await OpenObjectAsync(studio, "orders", "rows");
+
+            ILocator rows = GridRows(studio);
+            await HasCountAsync(rows, 50);
+
+            IPage page = studio.Page;
+
+            // The row itself has the focus: ArrowDown moves it to the next row and the window does not scroll under the key.
+            await rows.Nth(0).FocusAsync();
+            double scrollY = await page.EvaluateAsync<double>("() => window.scrollY");
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(1, "ArrowDown moves to the next row");
+            (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY, "the browser's own scroll is stopped while a row has the focus");
+
+            await page.Keyboard.PressAsync("ArrowUp");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0);
+
+            // At the first row ArrowUp does nothing: no wrap, and no scroll.
+            await page.Keyboard.PressAsync("ArrowUp");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "there is no wrap");
+            (await page.EvaluateAsync<double>("() => window.scrollY")).Should().Be(scrollY);
+
+            await page.Keyboard.PressAsync("End");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "End goes to the last row of the page");
+
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(49, "there is no wrap at the end either");
+
+            await page.Keyboard.PressAsync("Home");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "Home goes to the first row");
+
+            // A row opened in place: its preview is not a row, so ArrowDown steps over it.
+            await page.Keyboard.PressAsync("Space");
+            await HasCountAsync(page.Locator(".ms-row-grid tbody tr.ms-row-preview-row"), 1);
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(0, "opening a row in place leaves the focus on it");
+
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(1, "the open row's preview is skipped");
+            (await page.EvaluateAsync<bool>("() => document.activeElement.previousElementSibling.classList.contains('ms-row-preview-row')"))
+                .Should().BeTrue("the second row is the one after the preview");
+
+            // A control inside a row keeps its own keys: ArrowDown on a link moves no row focus.
+            ILocator link = rows.Nth(1).Locator("a.ms-row-open-link");
+            await link.FocusAsync();
+            await page.Keyboard.PressAsync("ArrowDown");
+            (await page.EvaluateAsync<bool>("() => document.activeElement.matches('tr.ms-row-item a.ms-row-open-link')"))
+                .Should().BeTrue("a link's own ArrowDown is not the grid's");
+            (await page.EvaluateAsync<int>(FocusedRowIndex)).Should().Be(-1);
+
+            studio.AssertClean("moving between the rows of a table with the arrow keys");
+        });
+    }
+
     [BrowserFact]
     public async Task A_row_of_a_table_with_no_key_is_named_by_its_rowid_and_its_references_render()
     {
