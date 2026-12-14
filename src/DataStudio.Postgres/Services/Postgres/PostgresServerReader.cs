@@ -22,8 +22,8 @@ internal sealed record PostgresServerRead(PostgresServerFacts? Facts, string? Fa
 internal interface IPostgresServerReader
 {
     /// <summary>
-    /// The server's version and platform for <paramref name="scope" />'s database - asked of the scope policy alone, as
-    /// S01's facts are (D29's <c>None</c> gate). Never throws but for cancellation and a refused scope.
+    /// The server's version and platform for <paramref name="scope" />'s database - asked of the source policy with no tenant, the
+    /// <c>Database</c> gate and the question Database › Connection asks. Never throws but for cancellation and a refused scope.
     /// </summary>
     /// <param name="scope">The visitor's scope.</param>
     /// <param name="refresh">Read again whatever is remembered: the page's Refresh.</param>

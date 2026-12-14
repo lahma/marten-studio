@@ -71,6 +71,9 @@ The tenth preview of 3.0.
   connections), each saying its state in a word as well as a colour; then one line of facts, linked to their lists; then the main
   content, about 255 px from the top of a 1440×900 window on the Marten overview, where it started 624 px down. The store's
   configuration block is two links, to Configuration and Connection, which show everything it showed.
+- **Fix, Postgres module, Overview:** the Server section's Database row is the database Database › Connection says the connection
+  reaches (its header's Database fact, read once with the connection line), where it printed the data source's own name; it is left out
+  while that is not read, or is refused, failed or names no database (#210, since 2.0.0-beta.1).
 - **Connection and Relationships pages, Postgres, Marten, SQLite and Fisher modules:** a Connection page is a report: its identity is
   one line of facts, what is worth a look is one row per finding that opens in place, then the settings, each with its explanation in
   a hint beside its name. The Postgres page's report starts about 241 px from the top of a 1440×900 window, where its settings started

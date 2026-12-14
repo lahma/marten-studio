@@ -3,6 +3,7 @@ using Bunit;
 using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
+using DataStudio.Postgres.Services.Connection;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -153,6 +154,147 @@ public class PostgresOverviewAnatomyTests
 
         page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("could not check"));
         Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
+    }
+
+    /// <summary>
+    /// #210: the Server section's "Database" row is what Database › Connection's header strip says the connection reaches - read
+    /// through the glance the Overview's connection line already asks for - not the source's name, which the scope selector shows.
+    /// </summary>
+    [Fact]
+    public async Task The_Database_row_is_the_database_Connections_header_names_not_the_sources_name()
+    {
+        await using PostgresComponentContext context = await ServerOfSourceAsync(Glance("app_check"));
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => DatabaseRow(page).Should().Be("app_check"));
+        context.State.ActiveScope!.DatabaseId.Should().Be("app", "the source's own name is what the scope carries");
+        page.FindAll(".ms-pg-overview-facts .ms-kv-value").Select(static x => x.TextContent.Trim()).Should().NotContain("app");
+    }
+
+    [Fact]
+    public async Task A_header_that_says_not_set_reads_not_set_in_the_Database_row()
+    {
+        await using PostgresComponentContext context = await ServerOfSourceAsync(Glance("not set"));
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => DatabaseRow(page).Should().Be("not set"));
+    }
+
+    [Theory]
+    [InlineData("not answered yet")]
+    [InlineData("refused")]
+    [InlineData("failed")]
+    public async Task With_no_glance_to_draw_from_there_is_no_Database_row_and_the_rest_of_the_Server_section_is_drawn(string state)
+    {
+        await using PostgresComponentContext context = await ServerOfSourceAsync(
+            state == "refused" ? ConnectionPageView.Refused(ConnectionRefusal.StorePolicy, "no") : Glance("app_check"));
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        if (state == "failed")
+        {
+            context.Connection.Failure = new InvalidOperationException("the glance could not be read");
+        }
+        else if (state == "not answered yet")
+        {
+            context.Connection.Hold = hold;
+        }
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-facts").Should().ContainSingle());
+        page.WaitForAssertion(() => context.Connection.GlanceRequests.Should().NotBeEmpty());
+
+        page.FindAll(".ms-pg-overview-facts .ms-kv-key").Select(static x => x.TextContent.Trim()).Should().Equal("Platform");
+
+        if (state != "not answered yet")
+        {
+            // The read settled with nothing to draw (the line is absent too): this is "answered with nothing", not "never answered".
+            context.Connection.GlanceRequests.Should().NotBeEmpty();
+            page.WaitForAssertion(() => page.FindAll(".ms-overview-connection").Should().BeEmpty());
+        }
+
+        // A held glance that then answers draws the row; the others never do.
+        hold.TrySetResult();
+
+        if (state == "not answered yet")
+        {
+            page.WaitForAssertion(() => DatabaseRow(page).Should().Be("app_check"));
+        }
+        else
+        {
+            page.FindAll(".ms-pg-overview-facts .ms-kv-key").Select(static x => x.TextContent.Trim()).Should().Equal("Platform");
+        }
+    }
+
+    [Fact]
+    public async Task The_glance_is_asked_once_for_the_line_and_the_row_together()
+    {
+        await using PostgresComponentContext context = await ServerOfSourceAsync(Glance("app_check"));
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => DatabaseRow(page).Should().Be("app_check"));
+        page.WaitForAssertion(() => page.FindAll(".ms-overview-connection").Should().ContainSingle());
+        context.Connection.GlanceRequests.Should().ContainSingle("one read serves the connection line and the Database row");
+        context.Connection.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_glance_of_the_scope_the_visitor_left_never_names_its_database_beside_the_new_scopes_server()
+    {
+        TaskCompletionSource releaseApp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseReporting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using PostgresComponentContext context = new();
+        context.Options.AddDataSource("app", _ => context.DataSource).AddDataSource("reporting", _ => context.DataSource);
+        context.Connection.GlanceAnswer = async scope =>
+        {
+            await (scope.StoreKey == "app" ? releaseApp : releaseReporting).Task;
+            return Glance(scope.StoreKey == "app" ? "app_check" : "reporting_db");
+        };
+        await context.ReadyAsync();
+        await context.State.SetScopeAsync("app", "app", null, Xunit.TestContext.Current.CancellationToken);
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => context.Connection.GlanceRequests.Select(static x => x.StoreKey).Should().Contain("app"));
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-facts").Should().ContainSingle());
+
+        // The visitor changes scope and the page is still reloading (its health read is held), so the line has not been handed the new scope yet.
+        context.Health.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task switching = context.State.SetScopeAsync("reporting", "reporting", null, Xunit.TestContext.Current.CancellationToken);
+        context.State.ActiveScope!.StoreKey.Should().Be("reporting");
+
+        // The old scope's glance answers now: its database is no part of the new scope's page, nor is its summary the line's.
+        releaseApp.SetResult();
+        await page.InvokeAsync(static () => { });
+        page.FindAll(".ms-overview-connection").Should().BeEmpty("the old scope's summary is not drawn against the new scope");
+        DatabaseRow(page).Should().BeNull("the glance of the scope the visitor left must not be drawn beside the new scope's server");
+
+        context.Health.Hold.SetResult();
+        await switching;
+        releaseReporting.SetResult();
+        page.WaitForAssertion(() => DatabaseRow(page).Should().Be("reporting_db"));
+        page.FindAll(".ms-pg-overview-facts .ms-kv-value").Select(static x => x.TextContent.Trim()).Should().NotContain("app_check");
+    }
+
+    private static ConnectionPageView Glance(string database) =>
+        new() { Header = [new("Database", database, "conn-database"), new("Role", "app", "conn-role")] };
+
+    private static string? DatabaseRow(Bunit.IRenderedComponent<StudioHome> page) =>
+        page.FindAll(".ms-pg-overview-facts .ms-kv-row").SingleOrDefault(static x => x.QuerySelector(".ms-kv-key")!.TextContent.Trim() == "Database")
+            ?.QuerySelector(".ms-kv-value")!.TextContent.Trim();
+
+    /// <summary>A context whose active source is <c>app</c>, whose Connection glance is the one given.</summary>
+    private static async Task<PostgresComponentContext> ServerOfSourceAsync(ConnectionPageView glance)
+    {
+        PostgresComponentContext context = new();
+        context.Connection.View = glance;
+        context.Options.AddDataSource("app", _ => context.DataSource);
+        await context.ReadyAsync();
+        await context.State.SetScopeAsync("app", "app", null, Xunit.TestContext.Current.CancellationToken);
+        return context;
     }
 
     private static AngleSharp.Dom.IElement Tile(Bunit.IRenderedComponent<StudioHome> page, string label) =>

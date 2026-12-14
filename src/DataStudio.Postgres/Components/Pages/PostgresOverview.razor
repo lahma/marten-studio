@@ -34,7 +34,9 @@
     so it has no @page of its own.
 
     Every number here comes through a service another screen already reads it with, under that screen's gate: the
-    server's version and platform through S01's own statement (the scope policy alone, D29's None gate), the schemas and
+    server's version and platform through S01's own statement (the source policy asked with no tenant: the Database gate, the
+    question Database › Connection asks), the Server section's Database row from Connection's own header fact, through the
+    glance the connection line below already reads (Connection's service and gate, read once for both), the schemas and
     their objects through the database browser (structure is free for BrowsableSchemas, the rest counted and never
     named, D27), the sizes from its estimates (reltuples and relpages: a list locks nothing it lists), the connections
     from Sessions' summary (the database-wide gate, never anybody's statement, and like Sessions itself read at
@@ -216,7 +218,7 @@
             @* 1.1-NP3: one line about how the application connects, a link to Database › Connection; read once interactive. *@
             @if (started)
             {
-                <ConnectionGlanceLine Revision="health?.MeasuredAt" />
+                <ConnectionGlanceLine Revision="health?.MeasuredAt" OnDatabase="OnGlanceDatabaseAsync" />
             }
         </section>
 
@@ -246,10 +248,15 @@
                         <dt class="ms-kv-key">Platform</dt>
                         <dd class="ms-kv-value">@facts.Platform.Name</dd>
                     </div>
-                    <div class="ms-kv-row">
-                        <dt class="ms-kv-key">Database</dt>
-                        <dd class="ms-kv-value ms-mono">@State.ActiveScope.DatabaseId</dd>
-                    </div>
+                    @* What Database › Connection's header says the connection reaches, not the source's name, which the scope selector shows;
+                       no row while that glance has not answered, or was refused or failed: never a wrong or a placeholder name. *@
+                    @if (glanceDatabase is { } connectedDatabase)
+                    {
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Database</dt>
+                            <dd class="ms-kv-value ms-mono">@connectedDatabase</dd>
+                        </div>
+                    }
                 </dl>
 
                 @* Which instance answered and its capacity (issue #8 A1, A8): the Health report's, through the database-wide gate. *@
@@ -297,6 +304,13 @@
 </div>
 
 @code {
+    /// <summary>The glance the connection line read, kept for the Database row (one read serves both).</summary>
+    private Task OnGlanceDatabaseAsync(string? database)
+    {
+        glanceDatabase = database;
+        return Task.CompletedTask;
+    }
+
     /// <summary>How many health findings the list shows before it points at the Health page.</summary>
     private const int TopFindingCount = 3;
 
@@ -315,6 +329,7 @@
 
     private PostgresServerRead? server;
     private string? serverError;
+    private string? glanceDatabase;
     private DatabaseBrowserOverview? overview;
     private DatabaseObjectList? tables;
     private string? tablesError;
@@ -507,6 +522,7 @@
         tables = null;
         sessions = null;
         health = null;
+        glanceDatabase = null;
         activity = [];
 
         if (started)

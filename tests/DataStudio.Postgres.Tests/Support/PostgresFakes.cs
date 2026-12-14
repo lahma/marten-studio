@@ -306,13 +306,27 @@ internal sealed class FakeConnectionInsightService : DataStudio.Postgres.Service
     /// <summary>Every scope the Overview's line asked the glance of (no peak).</summary>
     public List<StudioScope> GlanceRequests { get; } = [];
 
-    public Task<DataStudio.Postgres.Services.Connection.ConnectionPageView> GetGlanceAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    /// <summary>When set, a glance waits for it - the glance that has not answered yet.</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    /// <summary>When set, answers a glance in place of <see cref="View" /> - to hold one scope's glance and let another's through.</summary>
+    public Func<StudioScope, Task<DataStudio.Postgres.Services.Connection.ConnectionPageView>>? GlanceAnswer { get; set; }
+
+    public async Task<DataStudio.Postgres.Services.Connection.ConnectionPageView> GetGlanceAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         GlanceRequests.Add(scope);
 
-        return Failure is not null
-            ? Task.FromException<DataStudio.Postgres.Services.Connection.ConnectionPageView>(Failure)
-            : Task.FromResult(View);
+        if (GlanceAnswer is { } answer)
+        {
+            return await answer(scope);
+        }
+
+        if (Hold is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        return Failure is not null ? throw Failure : View;
     }
 
     public Task<DataStudio.Postgres.Services.Connection.ConnectionPageView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
