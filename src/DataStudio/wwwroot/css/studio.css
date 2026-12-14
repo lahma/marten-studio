@@ -7283,14 +7283,6 @@ a.ms-event-chip:focus-visible {
    The page and the rail
    -------------------------------------------------------------------------- */
 
-.ms-db-title-schema {
-    margin-left: var(--ms-space-sm);
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-medium);
-    color: var(--ms-color-text-secondary);
-}
-
 .ms-db-rail-collapse {
     display: block;
 }
@@ -19541,5 +19533,4 @@ dialog.ms-modal::backdrop {
     flex-flow: row wrap;
     align-items: center;
     gap: var(--ms-space-sm);
-    margin-bottom: var(--ms-space-md);
 }

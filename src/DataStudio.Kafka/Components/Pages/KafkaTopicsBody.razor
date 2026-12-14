@@ -40,7 +40,8 @@
             @if (cluster?.Description is { IsAvailable: true } description)
             {
                 <FactLine Label="@KafkaText.ClusterFactsLabel">
-                    <Fact LabelFirst="true" Label="Cluster id" Value="@(description.Value.ClusterId ?? "unknown")" />
+                    @* The id is cut by the line's edge on a phone when it is long (Redpanda's is 45 characters), so the whole fact says it in its title. *@
+                    <Fact LabelFirst="true" Label="Cluster id" Value="@(description.Value.ClusterId ?? "unknown")" Title="@description.Value.ClusterId" />
                     @if (description.Value.ControllerId is { } controller)
                     {
                         <Fact LabelFirst="true" Label="controller broker" Value="@controller.ToString(System.Globalization.CultureInfo.InvariantCulture)" />

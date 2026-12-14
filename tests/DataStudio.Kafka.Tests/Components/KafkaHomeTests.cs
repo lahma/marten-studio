@@ -198,6 +198,8 @@ public class KafkaHomeTests
         string[] texts = [.. facts.QuerySelectorAll("li.ms-fact").Select(static x => System.Text.RegularExpressions.Regex.Replace(x.TextContent.Trim(), @"\s+", " "))];
         texts.Should().HaveCountGreaterThanOrEqualTo(3);
         texts[0].Should().StartWith("Cluster id ");
+        string id = texts[0]["Cluster id ".Length..];
+        facts.QuerySelector("li.ms-fact")!.GetAttribute("title").Should().Be(id, "a long id is cut by the line's edge on a phone, so the whole fact carries it whole in its title");
         texts[1].Should().StartWith("controller ");
         texts[^1].Should().MatchRegex(@"^\d+ brokers?$");
         page.Find(".ms-k-cluster-strip").QuerySelector(".ms-k-cluster-facts").Should().BeNull();
@@ -217,10 +219,35 @@ public class KafkaHomeTests
         IRenderedComponent<KafkaHome> page = await OpenAsync(rig);
 
         page.WaitForAssertion(() => page.Find(".ms-k-cluster-strip .ms-k-note").TextContent.Should().NotBeNullOrWhiteSpace());
-        page.Find(".ms-k-cluster-strip .ms-k-note").HasAttribute("hidden").Should().BeFalse();
+        page.Find(".ms-k-cluster-strip .ms-k-note").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a cluster that could not be read is said, not folded");
         page.FindAll(".ms-k-cluster-strip .ms-fact-line").Should().BeEmpty("no fact is drawn for what could not be read");
 
-        page.Find("[data-ms-main] td.ms-muted").TextContent.Should().Contain("No topics are visible to this application's credentials.");
+        IElement empty = page.Find("[data-ms-main] td.ms-muted");
+        empty.TextContent.Should().Contain("No topics are visible to this application's credentials.");
+        empty.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("an empty state is drawn, not folded");
+    }
+
+    /// <summary>The refresh error is the outcome of the page's own poll: one line, drawn above the table, never folded.</summary>
+    [Fact]
+    public async Task A_failed_refresh_says_so_in_one_visible_line()
+    {
+        await using KafkaCatalogRig rig = new();
+        rig.Topic("orders", 1, 1);
+
+        IRenderedComponent<KafkaHome> page = await OpenAsync(rig);
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().ContainSingle());
+
+        IRenderedComponent<KafkaTopicsBody> body = page.FindComponent<KafkaTopicsBody>();
+        await page.InvokeAsync(async () =>
+        {
+            System.Reflection.MethodInfo failed = typeof(KafkaTopicsBody).GetMethod("OnLiveFailedAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            await (Task) failed.Invoke(body.Instance, [new InvalidOperationException("the poll failed")])!;
+        });
+
+        IElement line = page.Find(".ms-k-refresh-error");
+        line.TextContent.Should().Be(KafkaText.CouldNotRefresh);
+        line.GetAttribute("role").Should().Be("status");
+        line.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the outcome of the page's own refresh is drawn, not folded");
     }
 
     [Fact]

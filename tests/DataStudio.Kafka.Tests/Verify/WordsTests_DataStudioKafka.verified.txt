@@ -8,7 +8,7 @@ reads
 forbidden by the profile
 
 [ClusterFactsLabel]
-About this cluster
+Facts of this cluster
 
 [ClusterNotAuthorized]
 You are not authorized to view this cluster. Pick another one from the cluster list above.
