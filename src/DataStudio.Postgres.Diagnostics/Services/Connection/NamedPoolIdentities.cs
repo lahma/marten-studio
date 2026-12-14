@@ -199,24 +199,44 @@ internal static class NamedPoolIdentities
                 return;
             }
 
-            foreach (IPostgresPoolIdentitySource source in sources)
+            // The container's own: one ask at a time per source type, so a source that never returns parks one thread, not one a read.
+            PoolIdentityAsks asks = context.Services.GetService<PoolIdentityAsks>() ?? new PoolIdentityAsks();
+
+            foreach (IPostgresPoolIdentitySource? source in sources)
             {
-                if (source is null || found.Count >= wanted.Count || budgetToken.IsCancellationRequested)
+                if (found.Count >= wanted.Count || budgetToken.IsCancellationRequested)
                 {
                     break;
                 }
 
+                if (source is null)
+                {
+                    continue;
+                }
+
                 try
                 {
-                    // The host's own code, synchronous: on a thread-pool thread, so that one that does not return costs this read no
-                    // more than the budget. It is read no further than the cap allows, a lazy sequence included.
-                    int room = Math.Max(0, MaxExamined - attempts);
+                    // The host's own code, synchronous: on a thread-pool thread, waited for until the budget. It is read no further than
+                    // the cap allows, a lazy sequence included.
+                    Task<PoolIdentityAnswer>? ask = asks.TryAsk(source, Math.Max(0, MaxExamined - attempts) + 1, budgetToken);
 
-                    List<NpgsqlDataSource> held = await Task.Run(() => Materialize(source, room + 1, budgetToken), budgetToken)
-                        .WaitAsync(budgetToken)
-                        .ConfigureAwait(false);
+                    if (ask is null)
+                    {
+                        // An earlier ask of this source type has not returned: not asked again, and its pools are not identified in time.
+                        cutOff = true;
+                        continue;
+                    }
 
-                    foreach (NpgsqlDataSource dataSource in held)
+                    PoolIdentityAnswer answer = await ask.WaitAsync(budgetToken).ConfigureAwait(false);
+
+                    if (answer.Failure is not null)
+                    {
+                        // Read and dropped: nothing of it is kept or logged - it may carry anything.
+                        cutOff |= budgetToken.IsCancellationRequested;
+                        continue;
+                    }
+
+                    foreach (NpgsqlDataSource dataSource in answer.DataSources)
                     {
                         if (!Admit())
                         {
@@ -230,45 +250,21 @@ internal static class NamedPoolIdentities
                             return;
                         }
                     }
+
+                    // Null elements used up the look: what lay beyond was not seen.
+                    if (answer.More)
+                    {
+                        cutOff = true;
+                        return;
+                    }
                 }
                 catch (Exception exception) when (Contained(exception, callerToken))
                 {
-                    // This source would not answer: its pools stay unidentified and the next source is asked - unless the budget is
-                    // over, which the loop's own test sees.
+                    // The budget ran out while waiting: its pools stay unidentified, and the loop's own test ends the walk.
                     cutOff |= budgetToken.IsCancellationRequested;
                 }
             }
         }
-    }
-
-    /// <summary>The non-null data sources of <paramref name="source" />, at most <paramref name="limit" /> of them.</summary>
-    private static List<NpgsqlDataSource> Materialize(IPostgresPoolIdentitySource source, int limit, CancellationToken cancellationToken)
-    {
-        List<NpgsqlDataSource> taken = [];
-
-        if (source.GetDataSources() is not { } sequence)
-        {
-            return taken;
-        }
-
-        foreach (NpgsqlDataSource? dataSource in sequence)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (dataSource is null)
-            {
-                continue;
-            }
-
-            taken.Add(dataSource);
-
-            if (taken.Count >= limit)
-            {
-                break;
-            }
-        }
-
-        return taken;
     }
 
     /// <summary>Whether this read contains <paramref name="exception" />: everything but the caller's own cancellation.</summary>

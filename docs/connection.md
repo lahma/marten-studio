@@ -90,8 +90,8 @@ and Database › Sessions match the database's own pool by that name, so a named
 a pool in memory, from the data sources the studio already resolves - the one this page is about, the Postgres module's
 `AddDataSource` sources and the Marten module's stores' databases - and keeps only counts, as above. A named pool the studio does not
 resolve, several pools that share one name, and a pool the bounded walk did not reach are **not judged**: C18 says "Not judged for N
-named pool(s)" rather than "nothing found". The Marten module cannot be told about a data source no store uses; drop its `Name`, or
-accept C18. See [C18](health/connections.md#c18-several-pools-to-one-database-in-this-process).
+named pool(s)" rather than "nothing found". A data source no store uses - which a Marten host cannot list - is handed to the studio by registering an
+`IPostgresPoolIdentitySource` that returns it: it is read for identity only and never becomes a source. See [C18](health/connections.md#c18-several-pools-to-one-database-in-this-process).
 
 Tests run a data source made entirely of sentinel strings through every one of those places and fail if one appears.
 
