@@ -209,6 +209,9 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   viewport its three filters stand in one row with each label beside its box on one line; below that they are stacked as they were. The
   Fisher module, which does not offer managing dead letters, says so in one plain line and its list starts within 300 px of the top of the
   quiet page at 1440x900 (it was at 378 px).
+- **Docs:** the pictures in the README and in `docs/screenshots.md` are retaken with 3.0's look, all 24 of them, at 1440 px; the
+  capture tests that take the Marten module's fourteen now photograph a page at rest: no notification over it, no control under the
+  pointer, every rail at its top and no transition half way.
 
 # 3.0.0-preview.9
 

@@ -1,6 +1,6 @@
 ---
 title: Data Studio UX - every page leads with what you came for
-status: in-progress
+status: done
 created: 2026-12-12
 summary: Restructure the studio's pages so the main content is on the first screen, a result sits directly under what produced it, explanations open on request and each element has one weight. Answers the "looks machine made" feedback, which is about layout priority more than about looks.
 ---
@@ -202,7 +202,7 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 - [x] 5. LINQ mode: `LinqQueryPanel.razor`. With it the Query page is converted in all three modes (measured: 44 px from the input to the grid). LINQ mode gets no Export: it never had one, and adding it would be a new way for data to leave the studio. Order by stands on the filter row (the grid's top moved from 446 px to 375 px), and its rows start collapsed with the same one-line preview as the where mode's: 10 documents on the first screen (its pager and the members' line take the room of two), where 3 stood.
 - [x] 6. Plan: `PlanPage.razor`. The statement and the pasted plan become two tabs of one input, the options one row, the plan directly below (measured: 4 px under the bar, 406 px from the top). After steps 5 and 6 the editor's old toolbar shape and the old stats strip had no user left and were deleted; the same cleanup paired every label of the filter row with its control, so that nothing is stranded or pushed out at phone widths.
 - [x] 7. Kafka Search, Tail and Related: `KafkaSearchBody.razor`, `KafkaTailBody.razor`, `KafkaRelatedBody.razor`. Three packets: Search sets the pattern (measured in a browser: its matches moved from about 1,490 px to 424 px), Tail and Related follow it. All three are merged, each after the Opus reviewer's rounds (Search three, Related two, Tail one). The cleanup and polish packets are merged too, after four more rounds: the three pages share their status, progress table, caveats strip, topic picker and plan-notes filter; Related folds its topic cards below the matches under a one-line summary; a line says when the result on screen is of an earlier search; and a sentence that says why a tail paused or what was not read is never cut. A last packet made a match a record of two lines, its facts and then its chips: 57 px where it was 117, so a search that stops at 50 matches shows 6 whole records where it showed 4; the caveats strip shows three whole lines and warns only when something was not read; a changed form is said in the bar, and typing moves nothing. The last browser pass measured the three pages on what `main` became (Related records: the first match at 491 px, the document does not scroll).
-- [ ] 8. The owner shows the new Query page to the person who gave the feedback. Their answer is read before phase 2 starts.
+- [ ] 8. The owner shows the new Query page to the person who gave the feedback. Their answer is read before phase 2 starts. Left to the owner: it is not an implementation step, and phases 2 to 4 went ahead in parallel at the owner's request (2026-12-14).
 
 **Left by phase 1.** The last browser pass (2026-12-12) found these, each for the step named:
 
@@ -229,20 +229,20 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 
 - [x] 14. The rail's sections fold and are remembered, and the section of the page on screen is always open. The front page's tiles show each module's badges.
 - [x] 15. The brand sheet: a page artifact with the typeface pairs, the palettes and the marks. The owner picks one of each. Picked by the owner on 2026-12-14: typeface pair B (IBM Plex Sans and IBM Plex Mono), palette 1 Harbor, mark X (the sliced D).
-- [ ] 16. Apply the pick: the fonts with their licence file in `src/DataStudio/wwwroot/fonts/`, `@font-face` and the two font tokens in `studio.css`; the palette's tokens in both themes, with `StylesheetTests.Contrast` measured again; the mark in `NavMenu.razor`, `Front.razor` and `favicon.svg`. Recorded as a design decision of its own.
-- [ ] 17. The look: one appended section `UX3-LOOK` with the token-use changes listed under *The look, last*, and a last sweep for rules the earlier steps left dead.
-- [ ] 18. Retake `docs/screenshots/` in both themes, update the pictures the READMEs use, and write the CHANGELOG entry.
+- [x] 16. Apply the pick: the fonts with their licence file in `src/DataStudio/wwwroot/fonts/`, `@font-face` and the two font tokens in `studio.css`; the palette's tokens in both themes, with `StylesheetTests.Contrast` measured again; the mark in `NavMenu.razor`, `Front.razor` and `favicon.svg`. Recorded as a design decision of its own (D56). Merged in #225, with IBM's own WOFF2 files and the package licence `MIT AND OFL-1.1`.
+- [x] 17. The look: one appended section `UX3-LOOK` with the token-use changes listed under *The look, last*, and a last sweep for rules the earlier steps left dead. Merged in #227, after the page packets' last fixes (#235, #236) and before a final browser pass over all 134 pages in both themes and both widths, whose findings are #240: no element in a browser default font, the dark contrast fixes, one main content in every settled state, and the remembered folds restored before the first paint (#234).
+- [x] 18. Retake `docs/screenshots/` in both themes, update the pictures the READMEs use, and write the CHANGELOG entry.
 
 ## How it is verified
 
-- [ ] `PageAnatomyTests` (source scan): every `@page` component is listed as converted or not yet, and a converted page's markup marks its main content `data-ms-main`. The browser test checks that exactly one is visible.
-- [ ] `PageAnatomyScenarioTests` (browser, 1440×900): every page's main content starts within 300 px with at most 30 standing words above it. On a workbench the result starts within 48 px of its input and within 450 px of the top: its input stands above it by design.
-- [ ] SQL console: a 25-row result shows at least 12 rows on the first screen (2 today).
-- [ ] Stream: the timeline starts within 200 px (654 today). Health with the sample's findings is at most 1,200 px tall when folded (9,457 today), and a finding's link opens it.
-- [ ] `StandingProseTests`: the count of standing paragraphs per component (a `<p>` outside `About`, an `InfoHint`, a dialog and an empty state), as a baseline that may only fall: 703 in 132 components when the guard was added. A converted page keeps one at most, plus its warnings.
-- [ ] No warning lost: the reviewer checks each step against the kept notices (the anonymous banner, `WriteRefusal`, `CapabilityDisabled` and its property name, the console's tenant chip, Kafka's coverage notice, the capped chips).
-- [ ] `.\build.ps1 Test` passes: all ten suites. Changed Verify baselines are read and accepted, never hand-edited (hard rule 7).
-- [ ] `studio-ui-verifier` reports every page at 1440×900 and 390×844 in both themes with no console error.
+- [x] `PageAnatomyTests` (source scan): every `@page` component is listed as converted or not yet, and a converted page's markup marks its main content `data-ms-main`. The browser test checks that exactly one is visible.
+- [x] `PageAnatomyScenarioTests` (browser, 1440×900): every page's main content starts within 300 px with at most 30 standing words above it. On a workbench the result starts within 48 px of its input and within 450 px of the top: its input stands above it by design.
+- [x] SQL console: a 25-row result shows at least 12 rows on the first screen (2 before; 14 measured, and the browser test asserts at least 12).
+- [x] Stream: the timeline starts within 200 px (654 before; the browser test asserts it). Health with the sample's findings is at most 1,200 px tall when folded (9,457 before; 900 px measured with six findings folded, the first at 132 px), and a finding's link opens it.
+- [x] `StandingProseTests`: the count of standing paragraphs per component (a `<p>` outside `About`, an `InfoHint`, a dialog and an empty state), as a baseline that may only fall: 703 in 132 components when the guard was added. A converted page keeps one at most, plus its warnings. 683 at the end.
+- [x] No warning lost: the reviewer checks each step against the kept notices (the anonymous banner, `WriteRefusal`, `CapabilityDisabled` and its property name, the console's tenant chip, Kafka's coverage notice, the capped chips).
+- [x] `.\build.ps1 Test` passes: all ten suites. Changed Verify baselines are read and accepted, never hand-edited (hard rule 7).
+- [x] `studio-ui-verifier` reports every page at 1440×900 and 390×844 in both themes with no console error.
 
 ## Decisions
 
