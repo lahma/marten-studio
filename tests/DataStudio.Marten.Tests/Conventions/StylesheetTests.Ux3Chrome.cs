@@ -85,8 +85,8 @@ public partial class StylesheetTests
 
         Regex.IsMatch(section, @"(?m)^\.ms-rail-fold-badges\s*\{[^}]*margin-left:\s*auto", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue("the badges stand at the summary's end, before the chevron");
         Declaration(".ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-badges", "display", section).Should().Be("none");
+        section.Should().NotContain("aria-disabled", "the section of the page on screen folds like any other: the visitor's choice, stored");
         Regex.IsMatch(section, @"(?m)^\.ms-rail-fold-summary\s*\{[^}]*cursor:\s*pointer", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeTrue("a summary is a control");
-        Declaration(".ms-rail-fold-summary[aria-disabled=\"true\"]", "cursor", section).Should().Be("default", "the section of the page on screen cannot be folded");
     }
 
     /// <summary>The 56 px rail keeps the fold: the summary is drawn (never hidden) and the heading text goes with the rail's own rule.</summary>
@@ -96,6 +96,9 @@ public partial class StylesheetTests
         string narrow = MediaBlock("max-width: 1024px", ".ms-rail-fold-summary");
 
         Declaration(".ms-rail-fold-summary", "justify-content", narrow).Should().Be("center");
+        Declaration(".ms-rail-fold-name", "display", narrow).Should().Be("block", "the copy of the title that names the summary is clipped, not removed, on the 56 px rail");
+        Declaration(".ms-rail-fold-name", "clip", narrow).Should().Contain("rect(0");
+        Declaration(".ms-rail-fold-name", "display", Ux3ChromeSection().Split("@media (max-width: 1024px)")[0]).Should().Be("none", "at any other width the heading's own text is the name");
         narrow.Should().NotContain("display: none", "the fold is the only way into a section on the 56 px rail");
     }
 

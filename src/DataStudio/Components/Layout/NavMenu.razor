@@ -35,20 +35,23 @@
 
                 @* A section is a native <details> that folds and that the browser remembers (data-ms-remember, restored and stored by martenStudio.remember like a
                    page's About and a Collapsible). It is drawn open: the script closes what the visitor folded, before the first paint. The section that holds the page on
-                   screen says so in data-ms-current, which the script reads: it is open whatever was stored, is not stored as the visitor's choice, and its summary does not
-                   fold it. Below 1024 px the rail is 56 px wide and a section is its chevron: the same fold, a tooltip with the section's name, and the badges of what it holds
+                   screen says so in data-ms-current, which the script reads: the visitor arrives in it open whatever was stored, and that opening is not stored as their choice;
+                   folding it is their choice and is stored, like any other. Below 1024 px the rail is 56 px wide and a section is its chevron: the same fold, a tooltip with the section's name, and the badges of what it holds
                    while it is folded. *@
                 <li class="ms-rail-fold-item" @key="section.Title">
                     <details class="ms-rail-fold" open data-ms-remember="rail:@FoldKey(section)" data-ms-current="@(holdsCurrentPage ? "true" : null)">
-                        <summary class="ms-rail-fold-summary" aria-label="@FoldName(section, items)" title="@section.Title" aria-disabled="@(holdsCurrentPage ? "true" : null)">
+                        <summary class="ms-rail-fold-summary" title="@section.Title">
                             <span class="ms-sidebar-section">@section.Title</span>
-                            <span class="ms-rail-fold-badges" aria-hidden="true">
+                            @* The 56 px rail hides the heading's text (the rail's own rule), so the summary's name is this copy of it there; at any other width it is not drawn. *@
+                            <span class="ms-rail-fold-name">@section.Title</span>
+                            @* The summary's name is its content: the title, then each badge by its own label, as an entry's badge is named. The strip is not drawn while the section is open (the entries wear them), so the name holds the badges only while it is folded. *@
+                            <span class="ms-rail-fold-badges">
                                 @foreach (StudioNavItem entry in items)
                                 {
                                     @if (BadgeFor(entry.BadgeKey) is { } folded)
                                     {
                                         @* What needs attention is never folded away (D55): the badges of the section's entries stand on its summary while it is folded. *@
-                                        <span class="ms-nav-badge @folded.CssClass" title="@entry.Label: @folded.TitleNow" @key="entry.Label">@folded.Text</span>
+                                        <span class="ms-nav-badge @folded.CssClass" title="@entry.Label: @folded.TitleNow" aria-label="@entry.Label: @folded.TitleNow" @key="entry.Label">@folded.Text</span>
                                     }
                                 }
                             </span>
@@ -367,24 +370,6 @@
     /// <summary>The key a section is remembered under: its module and its title, so two modules' sections of one name are two folds. Characters that would make a key ambiguous are dashes.</summary>
     private static string FoldKey(StudioNavSection section) =>
         ((section.ModuleKey is null ? string.Empty : section.ModuleKey + "/") + section.Title).Trim().ToLowerInvariant().Replace(' ', '-');
-
-    /// <summary>
-    /// A section's summary is named by one string, so the badges inside it are heard with it and are not lost behind a name that is only the title: the title, then
-    /// each badge's words with the entry it is on.
-    /// </summary>
-    private string FoldName(StudioNavSection section, IEnumerable<StudioNavItem> items)
-    {
-        List<string> parts = [section.Title];
-        foreach (StudioNavItem item in items)
-        {
-            if (BadgeFor(item.BadgeKey) is { } badge)
-            {
-                parts.Add(item.Label + ": " + badge.TitleNow);
-            }
-        }
-
-        return string.Join(", ", parts);
-    }
 
     /// <summary>The badge an entry wears right now, or <see langword="null" /> for none: what its module's rail read for the entry's key.</summary>
     private StudioNavBadge? BadgeFor(string? key) =>

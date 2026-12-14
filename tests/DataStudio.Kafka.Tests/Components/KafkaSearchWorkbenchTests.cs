@@ -861,7 +861,8 @@ public class KafkaSearchWorkbenchTests
         toggle.GetAttribute("data-ms-toggle").Should().Be("about:kafka/search");
         IElement about = page.Find("#" + toggle.GetAttribute("aria-controls"));
         about.HasAttribute("hidden").Should().BeTrue();
-        about.TextContent.Trim().Should().Be(KafkaText.Trademark, "the line the frame drew under the page is moved word for word");
+        about.QuerySelectorAll("p").Select(static x => x.TextContent.Trim()).Should().Equal(
+            [KafkaText.SearchLead, KafkaText.Trademark], "a one-sentence lead on what the page does, then the line the frame drew under the page, moved word for word");
         page.FindAll(".ms-k-trademark").Should().BeEmpty("it would stand under the result's scroll region and shorten it");
     }
 }

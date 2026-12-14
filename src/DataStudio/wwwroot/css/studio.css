@@ -19352,7 +19352,7 @@ dialog.ms-modal::backdrop {
 /* ===== UX3-CHROME: the rail's folds, the front page's badges, the Kafka progress popover (D55) ===== */
 
 /* The rail's sections fold (UX3-CHROME 1/5). Each section of the rail is a native <details> that martenStudio.remember restores and stores per browser, drawn open: a
-   visitor who never folds sees the rail as it was. The section that holds the page on screen is open whatever was stored and its summary does nothing. The title inside the
+   visitor who never folds sees the rail as it was. A visitor arrives in the section that holds the page on screen with it open, whatever was stored (and that is not stored); folding it is their choice, stored like any other. The title inside the
    summary is the rail's own section heading, whose rules (uppercase, muted, and hidden below 1024 px) are unchanged. */
 .ms-rail-fold-item {
     list-style: none;
@@ -19377,11 +19377,13 @@ dialog.ms-modal::backdrop {
     border-radius: var(--ms-radius-md);
 }
 
-.ms-rail-fold-summary[aria-disabled="true"] {
-    cursor: default;
+/* What needs attention is never folded away: while the section is folded its summary wears the badges of its entries, and while it is open the entries wear them. */
+/* The summary's name on the 56 px rail, where the heading's text is hidden by the rail's own rule: a copy of the title that is not drawn at any other width, and that
+   the narrow rule below hides the way the rail's names are (clipped, so it still names the summary). */
+.ms-rail-fold-name {
+    display: none;
 }
 
-/* What needs attention is never folded away: while the section is folded its summary wears the badges of its entries, and while it is open the entries wear them. */
 .ms-rail-fold-badges {
     display: inline-flex;
     align-items: center;
@@ -19404,10 +19406,6 @@ dialog.ms-modal::backdrop {
     transform: rotate(90deg);
 }
 
-.ms-rail-fold-summary[aria-disabled="true"] .ms-rail-fold-chevron {
-    opacity: 0.4;
-}
-
 .ms-rail-fold-items {
     margin: 0;
     padding: 0;
@@ -19420,6 +19418,20 @@ dialog.ms-modal::backdrop {
     .ms-rail-fold-summary {
         justify-content: center;
         padding: var(--ms-space-xs) 0;
+        position: relative;
+    }
+
+    .ms-rail-fold-name {
+        display: block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
     }
 
     .ms-rail-fold-badges,
