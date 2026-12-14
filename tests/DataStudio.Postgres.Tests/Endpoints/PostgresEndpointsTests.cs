@@ -59,6 +59,7 @@ public class PostgresEndpointsTests
             ["_framework/blazor.web.js"] = "// blazor.web.js"u8.ToArray(),
             ["_content/DataStudio/css/studio.css"] = ":root { }"u8.ToArray(),
             ["_content/DataStudio/js/studio.js"] = "// studio.js"u8.ToArray(),
+            ["_content/DataStudio/js/studio-head.js"] = "// studio-head.js"u8.ToArray(),
             ["_content/DataStudio/favicon.svg"] = "<svg xmlns=\"http://www.w3.org/2000/svg\" />"u8.ToArray(),
         });
 

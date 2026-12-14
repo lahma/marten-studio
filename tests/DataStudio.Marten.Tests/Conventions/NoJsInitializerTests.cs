@@ -37,6 +37,9 @@ public class NoJsInitializerTests
     /// <summary>The script the shell loads instead, as an asset path and as a file.</summary>
     private const string HelperScript = "_content/DataStudio/js/studio.js";
 
+    /// <summary>The script that runs before the first paint, which the shell loads in the head.</summary>
+    private const string HeadScript = "_content/DataStudio/js/studio-head.js";
+
     [Fact]
     public void No_static_web_asset_is_named_like_a_Blazor_JS_initializer()
     {
@@ -106,6 +109,7 @@ public class NoJsInitializerTests
     public void The_shell_loads_the_helpers_itself_from_a_studio_rooted_path()
     {
         File.Exists(Path.Combine(WebRoot, "js", "studio.js")).Should().BeTrue("the asset the shell asks for is the file the package ships");
+        File.Exists(Path.Combine(WebRoot, "js", "studio-head.js")).Should().BeTrue("the head script the shell asks for is the file the package ships");
 
         // The shared document every studio's root component renders (0.5, PS-1a): the shell's root component is its root only.
         string shell = File.ReadAllText(
@@ -122,5 +126,16 @@ public class NoJsInitializerTests
         shell.IndexOf(HelperScript, StringComparison.Ordinal)
             .Should().BeLessThan(shell.IndexOf("_framework/blazor.web.js", StringComparison.Ordinal),
                 "blazor.web.js starts the circuit that calls these helpers, so they are defined first");
+
+        // The head script: in the head, after the stylesheet and the icon and before the head outlet, relative, and neither deferred nor async - it blocks rendering, which is
+        // its whole purpose (what a visitor folded is restored before the first paint). The helpers stay at the end of the body.
+        shell.Should().Contain($"<script src=\"{HeadScript}\"></script>", "a script with defer or async would not run before the first paint");
+        shell.Should().NotContain($"\"/{HeadScript}\"", "an absolute path ignores the mount path");
+        int head = shell.IndexOf(HeadScript, StringComparison.Ordinal);
+        head.Should().BeGreaterThan(shell.IndexOf("css/studio.css", StringComparison.Ordinal));
+        head.Should().BeGreaterThan(shell.IndexOf("favicon.svg", StringComparison.Ordinal));
+        head.Should().BeLessThan(shell.IndexOf("<HeadOutlet @rendermode", StringComparison.Ordinal));
+        head.Should().BeLessThan(shell.IndexOf("</head>", StringComparison.Ordinal), "it is in the head");
+        shell.IndexOf(HelperScript, StringComparison.Ordinal).Should().BeGreaterThan(shell.IndexOf("<body>", StringComparison.Ordinal), "the helpers stay at the end of the body");
     }
 }

@@ -39,9 +39,9 @@ in `Components/`, so the component endpoints say `.DisableAntiforgery()` and a h
 `app.UseAntiforgery()` still serves them. A screen that grows a real form brings the token back, scoped to that
 endpoint. Full text: [ui.md](../../docs/maintainers/ui.md#d23).
 
-**D24 — The packages ship no Blazor JS initializer; the shell loads `js/studio.js` itself.** A file named
+**D24 — The packages ship no Blazor JS initializer; the shell loads `js/studio-head.js` and `js/studio.js` itself.** A file named
 `*.lib.module.js` in a package's `wwwroot` would be loaded into every Blazor app in the process (issue #2), so the shell
-document `StudioDocument.razor` loads the shell's classic `js/studio.js` itself, with a relative `src`.
+document `StudioDocument.razor` loads the shell's classic `js/studio-head.js` in the head (what must run before the first paint: the remembered folds and panels) and `js/studio.js` at the end of the body, each with a relative `src`.
 `NoJsInitializerTests` holds both halves. Full text: [ui.md](../../docs/maintainers/ui.md#d24).
 
 **D25 — Every data table sits in its own labelled scroll region, and the shell never scrolls sideways.** A `<table

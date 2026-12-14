@@ -362,6 +362,8 @@ public class StudioEndpointsTest
             // script and asset mirror under Path, and the document base is what points the browser there.
             body.Should().Contain("<base href=\"/studio/\"");
             body.Should().Contain("<script src=\"_content/DataStudio/js/studio.js\">");
+            body.Should().Contain("<script src=\"_content/DataStudio/js/studio-head.js\"></script>", "the script that restores what a visitor folded runs in the head, before the first paint");
+            body.IndexOf("studio-head.js", StringComparison.Ordinal).Should().BeLessThan(body.IndexOf("<body", StringComparison.Ordinal));
             body.Should().Contain("<script src=\"_framework/blazor.web.js\">");
             body.Should().Contain("<link rel=\"stylesheet\" href=\"_content/DataStudio/css/studio.css\"");
             body.Should().Contain("<link rel=\"icon\" type=\"image/svg+xml\" href=\"_content/DataStudio/favicon.svg\"", "the document names its own icon (issue #33)");
@@ -500,6 +502,7 @@ public class StudioEndpointsTest
                 ["_framework/blazor.web.js"] = "// blazor.web.js"u8.ToArray(),
                 ["_content/DataStudio/css/studio.css"] = ":root { }"u8.ToArray(),
                 ["_content/DataStudio/js/studio.js"] = "// marten-studio.js"u8.ToArray(),
+                ["_content/DataStudio/js/studio-head.js"] = "// studio-head.js"u8.ToArray(),
                 ["_content/DataStudio/favicon.svg"] = "<svg xmlns=\"http://www.w3.org/2000/svg\" />"u8.ToArray(),
             }));
 
@@ -526,6 +529,11 @@ public class StudioEndpointsTest
             helpers.StatusCode.Should().Be(HttpStatusCode.OK);
             helpers.Content.Headers.ContentType!.MediaType.Should().Be("text/javascript");
             (await helpers.Content.ReadAsByteArrayAsync(Token)).Should().NotBeEmpty();
+
+            using var head = await client.GetAsync(new Uri("/ops/marten/_content/DataStudio/js/studio-head.js", UriKind.Relative), Token);
+            head.StatusCode.Should().Be(HttpStatusCode.OK);
+            head.Content.Headers.ContentType!.MediaType.Should().Be("text/javascript");
+            (await head.Content.ReadAsByteArrayAsync(Token)).Should().NotBeEmpty();
 
             // The icon the document names (issue #33), under the mount path's mirror like the other two.
             using var icon = await client.GetAsync(new Uri("/ops/marten/_content/DataStudio/favicon.svg", UriKind.Relative), Token);
