@@ -19351,150 +19351,6 @@ dialog.ms-modal::backdrop {
     gap: var(--ms-space-sm);
 }
 
-/* ===== UX3-CHROME: the rail's folds, the front page's badges, the Kafka progress popover (D55) ===== */
-
-/* The rail's sections fold (UX3-CHROME 1/5). Each section of the rail is a native <details> that martenStudio.remember restores and stores per browser, drawn open: a
-   visitor who never folds sees the rail as it was. A visitor arrives in the section that holds the page on screen with it open, whatever was stored (and that is not stored); folding it is their choice, stored like any other. The title inside the
-   summary is the rail's own section heading, whose rules (uppercase, muted, and hidden below 1024 px) are unchanged. */
-.ms-rail-fold-item {
-    list-style: none;
-}
-
-.ms-rail-fold-summary {
-    display: flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    padding-right: var(--ms-space-md);
-    cursor: pointer;
-    list-style: none;
-}
-
-.ms-rail-fold-summary::-webkit-details-marker {
-    display: none;
-}
-
-.ms-rail-fold-summary:focus-visible {
-    outline: 2px solid var(--ms-color-primary);
-    outline-offset: -2px;
-    border-radius: var(--ms-radius-md);
-}
-
-/* What needs attention is never folded away: while the section is folded its summary wears the badges of its entries, and while it is open the entries wear them. */
-/* The summary's name on the 56 px rail, where the heading's text is hidden by the rail's own rule: a copy of the title that is not drawn at any other width, and that
-   the narrow rule below hides the way the rail's names are (clipped, so it still names the summary). */
-.ms-rail-fold-name {
-    display: none;
-}
-
-.ms-rail-fold-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    margin-left: auto;
-}
-
-.ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-badges {
-    display: none;
-}
-
-.ms-rail-fold-chevron {
-    flex: none;
-    color: var(--ms-color-text-muted);
-    transition: transform var(--ms-transition-fast);
-}
-
-.ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-chevron {
-    margin-left: auto;
-    transform: rotate(90deg);
-}
-
-.ms-rail-fold-items {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-/* On the 56 px rail a section is its chevron, with a tooltip that names it and, folded, the badges of what it holds: the same fold, the same memory, and the same keys
-   (the summary is focusable, Enter and Space toggle). The section heading's own text is hidden here by the rail's rule, and the summary's accessible name is the aria-label. */
-@media (max-width: 1024px) {
-    .ms-rail-fold-summary {
-        justify-content: center;
-        padding: var(--ms-space-xs) 0;
-        position: relative;
-    }
-
-    .ms-rail-fold-name {
-        display: block;
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border-width: 0;
-    }
-
-    .ms-rail-fold-badges,
-    .ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-chevron {
-        margin-left: 0;
-    }
-}
-
-/* The front page's tiles wear the rail's badges (UX3-CHROME 2/5): the count or dot, and the sentence that says it, in words, so colour is never alone. */
-.ms-front-tile-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ms-space-xs) var(--ms-space-md);
-    margin-top: var(--ms-space-xs);
-}
-
-.ms-front-tile-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-front-tile-badge-text {
-    overflow-wrap: anywhere;
-}
-
-/* Search and Related records show the progress by partition from a button in the workbench's bar (UX3-CHROME 5/5), in a popover hung from the button, so the table does not
-   stand under the matches and shorten their scroll region. The platform popover brings light dismissal and Escape; browsers without anchor positioning get the platform's
-   centred popover, which is a worse place and not a broken one. */
-.ms-k-progress-popover {
-    width: min(60rem, calc(100vw - 2rem));
-    max-width: none;
-    max-height: min(70vh, 32rem);
-    overflow: auto;
-    padding: var(--ms-space-sm);
-    border: 1px solid var(--ms-color-border-strong);
-    border-radius: var(--ms-radius-lg);
-    background-color: var(--ms-color-surface);
-    color: var(--ms-color-text);
-    box-shadow: var(--ms-shadow-lg);
-    font-size: var(--ms-font-size-sm);
-}
-
-.ms-k-progress-popover::backdrop {
-    background-color: transparent;
-}
-
-@supports (anchor-name: --ms-supported) {
-    .ms-k-progress-popover:popover-open {
-        position: fixed;
-        inset: auto;
-        margin: 0;
-        top: anchor(bottom);
-        right: anchor(right);
-        margin-top: var(--ms-space-xs);
-        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    }
-}
-
 /* ===== UX3-PG-MONITORS-A: Sessions, Statements, Server and Replication as monitors (D55) ===== */
 
 /* A section's heading and the hint that explains its table stand on one line and wrap together when there is no room: the hint is a sibling of the
@@ -19651,4 +19507,148 @@ dialog.ms-modal::backdrop {
 .ms-dl-filters-snug {
     padding-block: var(--ms-space-xs);
     margin-bottom: 0;
+}
+
+/* ===== UX3-CHROME: the rail's folds, the front page's badges, the Kafka progress popover (D55) ===== */
+
+/* The rail's sections fold (UX3-CHROME 1/5). Each section of the rail is a native <details> that martenStudio.remember restores and stores per browser, drawn open: a
+   visitor who never folds sees the rail as it was. A visitor arrives in the section that holds the page on screen with it open, whatever was stored (and that is not stored); folding it is their choice, stored like any other. The title inside the
+   summary is the rail's own section heading, whose rules (uppercase, muted, and hidden below 1024 px) are unchanged. */
+.ms-rail-fold-item {
+    list-style: none;
+}
+
+.ms-rail-fold-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    padding-right: var(--ms-space-md);
+    cursor: pointer;
+    list-style: none;
+}
+
+.ms-rail-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.ms-rail-fold-summary:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: -2px;
+    border-radius: var(--ms-radius-md);
+}
+
+/* What needs attention is never folded away: while the section is folded its summary wears the badges of its entries, and while it is open the entries wear them. */
+/* The summary's name on the 56 px rail, where the heading's text is hidden by the rail's own rule: a copy of the title that is not drawn at any other width, and that
+   the narrow rule below hides the way the rail's names are (clipped, so it still names the summary). */
+.ms-rail-fold-name {
+    display: none;
+}
+
+.ms-rail-fold-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    margin-left: auto;
+}
+
+.ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-badges {
+    display: none;
+}
+
+.ms-rail-fold-chevron {
+    flex: none;
+    color: var(--ms-color-text-muted);
+    transition: transform var(--ms-transition-fast);
+}
+
+.ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-chevron {
+    margin-left: auto;
+    transform: rotate(90deg);
+}
+
+.ms-rail-fold-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* On the 56 px rail a section is its chevron, with a tooltip that names it and, folded, the badges of what it holds: the same fold, the same memory, and the same keys
+   (the summary is focusable, Enter and Space toggle). The section heading's own text is hidden here by the rail's rule, and the summary's accessible name is the aria-label. */
+@media (max-width: 1024px) {
+    .ms-rail-fold-summary {
+        justify-content: center;
+        padding: var(--ms-space-xs) 0;
+        position: relative;
+    }
+
+    .ms-rail-fold-name {
+        display: block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+    }
+
+    .ms-rail-fold-badges,
+    .ms-rail-fold[open] > .ms-rail-fold-summary .ms-rail-fold-chevron {
+        margin-left: 0;
+    }
+}
+
+/* The front page's tiles wear the rail's badges (UX3-CHROME 2/5): the count or dot, and the sentence that says it, in words, so colour is never alone. */
+.ms-front-tile-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ms-space-xs) var(--ms-space-md);
+    margin-top: var(--ms-space-xs);
+}
+
+.ms-front-tile-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    font-size: var(--ms-font-size-sm);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-front-tile-badge-text {
+    overflow-wrap: anywhere;
+}
+
+/* Search and Related records show the progress by partition from a button in the workbench's bar (UX3-CHROME 5/5), in a popover hung from the button, so the table does not
+   stand under the matches and shorten their scroll region. The platform popover brings light dismissal and Escape; browsers without anchor positioning get the platform's
+   centred popover, which is a worse place and not a broken one. */
+.ms-k-progress-popover {
+    width: min(60rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: min(70vh, 32rem);
+    overflow: auto;
+    padding: var(--ms-space-sm);
+    border: 1px solid var(--ms-color-border-strong);
+    border-radius: var(--ms-radius-lg);
+    background-color: var(--ms-color-surface);
+    color: var(--ms-color-text);
+    box-shadow: var(--ms-shadow-lg);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-k-progress-popover::backdrop {
+    background-color: transparent;
+}
+
+@supports (anchor-name: --ms-supported) {
+    .ms-k-progress-popover:popover-open {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        top: anchor(bottom);
+        right: anchor(right);
+        margin-top: var(--ms-space-xs);
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
 }

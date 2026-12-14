@@ -94,6 +94,11 @@ The tenth preview of 3.0.
   (Configuration at 128 px instead of 240, Dead letters at about 267 instead of 556, Event flow at 238 instead of 488). A setting's
   explanation is a hint beside its name; Apply stays a button after the migration SQL and the table of what it will lock, with the
   caution that `CreateOrUpdate` is not additive in sight; Dead letters keeps in sight that parked and paused failures are not listed.
+- **The rail, the front page and the Kafka settings page:** each section of the rail folds, and the browser remembers it; the section
+  of the page on screen opens when the visitor arrives in it, and a folded section still shows its badges. The front page's tiles
+  show each module's badges, in words. The Kafka settings page is a report, each setting's explanation a hint beside it. Search,
+  Live tail and Related records keep their result region whole: a scan's progress is a button in the bar, the trademark line is in
+  the page's About, and a 50-match search shows 7 whole records where it showed 6.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
