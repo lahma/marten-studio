@@ -33,6 +33,14 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   variables as 10, adds no keyword and removed `Multiplexing` and `Write Coalescing Buffer Threshold Bytes`; the Multiplexing hint
   says Npgsql 11 removed it. Tests now hold the catalogue to the latest Npgsql the build tests against and to the one Marten
   resolves, so the next major cannot leave it behind (#208, since 2.0.2).
+- **Fix, every database module and the Kafka module, authorization:** a policy whose handler throws (or whose authentication state or
+  authorization service does) is now a refusal, as a `false` would be. Asked about one scope, cluster or topic, the studio answers "not
+  authorized": the page frame cannot keep the previous scope's answer, a data page shows the standard not-authorized words and none of
+  the handler's, and a write is refused before it runs and audited as a refusal, under the name `(unknown)` when the visitor's name
+  cannot be read. In a listing, an entry whose question throws is left out, and the exception no longer becomes a page's error text; the
+  header's tenant list still lists none when its policy fails (event 9221). The fault is logged as event 9231 (9612 in the Kafka module)
+  with the exception attached, a Warning once per ten minutes per policy and kind of failure. A request the visitor abandoned is not a
+  failure and logs nothing.
 - **Pages, every module:** a page leads with what the visitor came for. Its explanations are in its About panel and a control's note
   in a hint beside the control, which is also the control's description for a screen reader; a notice that changes how to read the
   screen stays in sight as one line. The pages below are the first ones built this way.
