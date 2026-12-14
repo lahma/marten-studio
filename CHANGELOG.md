@@ -138,6 +138,10 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   show each module's badges, in words. The Kafka settings page is a report, each setting's explanation a hint beside it. Search,
   Live tail and Related records keep their result region whole: a scan's progress is a button in the bar, the trademark line is in
   the page's About, and a 50-match search shows 7 whole records where it showed 6.
+- **Find, every module:** Find (`/` or Ctrl+K) is in the header of every page, the front page, Activity and the Kafka pages included,
+  and also goes to the studio's pages: type part of a page's name and press Enter. One match and nothing else opens it; beside a
+  database hit the pages are listed first and nothing opens by itself. Find offers exactly the entries the rail draws for the visitor,
+  so it grants nothing a page does not check, and the box closes when a page is opened (#204).
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
