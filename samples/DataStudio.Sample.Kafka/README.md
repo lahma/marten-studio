@@ -107,7 +107,7 @@ The demo lowers `Limits.MaxMatches` to 50 and `Limits.ConfirmAboveRecords` to 5,
 The sample also hosts a small [Wolverine](https://wolverinefx.net) application on topics of its own, so that the seed above and its walk-throughs stay as
 they were. It listens on `checkout.v1` (consumer group `DataStudio.Sample`) and publishes to `checkout.confirmed.v1`, with Wolverine's native
 dead-letter topic `wolverine-dead-letter-queue`. At start, when `checkout.confirmed.v1` is empty, the application's own sender (`CheckoutSender`)
-puts 25 `PlaceCheckout` commands on `checkout.v1`, keyed by the order id (`chk-0001` to `chk-0025`), alternately for tenant `acme` and tenant `globex`.
+puts 25 `PlaceCheckout` commands on `checkout.v1`, keyed by the order id (`chk-0001` to `chk-0025`), alternately for tenant `acme` and tenant `globex`. The listener's group begins at the earliest offset (`BeginAtEarliest()`), because Dekaf's default is the latest and the group's first assignment can land after the first command, which would then be skipped.
 `PlaceCheckoutHandler` stores a `CheckoutOrder` document in the demo's Marten store, **in the command's tenant**, and returns a `CheckoutConfirmed`
 that Wolverine cascades to `checkout.confirmed.v1`. Command `chk-0007` is delivered twice - the sender produces its record again, headers
 included - so the topic holds 26 commands, the store 25 documents and `checkout.confirmed.v1` 26 confirmations.

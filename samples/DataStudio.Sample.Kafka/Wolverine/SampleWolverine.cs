@@ -77,7 +77,10 @@ public static class SampleWolverine
         options.Discovery.IncludeAssembly(typeof(PlaceCheckoutHandler).Assembly);
 
         options.UseKafka(bootstrapServers).AutoProvision();
-        options.ListenToKafkaTopic(CheckoutTopic).EnableNativeDeadLetterQueue();
+
+        // A new consumer group begins at the earliest offset, not at Dekaf's default of the latest: the sender publishes as soon as the topic exists and the listener's first assignment can land after
+        // it, so a command sent before that would be skipped, and the sample would hold 26 commands and no document.
+        options.ListenToKafkaTopic(CheckoutTopic).BeginAtEarliest().EnableNativeDeadLetterQueue();
         options.PublishMessage<CheckoutConfirmed>().ToKafkaTopic(ConfirmedTopic);
     }
 }
