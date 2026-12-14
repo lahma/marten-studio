@@ -303,11 +303,11 @@ public class DocumentDefaultColumnsTests
         var page = context.Render<ListPage>(parameters => parameters.Add(x => x.Alias, "customer"));
 
         page.TextOfAll(".ms-doc-table thead th")
-            .Should().Equal("Expand", "id", "last modified", "email", "size");
+            .Should().Equal("Expand", "Id", "Last modified", "email", "Size");
 
         // The chooser is the other half of "not shown" rather than "not available".
         page.TextOfAll(".ms-column-chooser-label")
-            .Should().Contain(["id", "version", "last modified", ".NET type", "email"]);
+            .Should().Contain(["Id", "Version", "Last modified", ".NET type", "email"]);
     }
 
     /// <summary>

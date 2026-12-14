@@ -67,7 +67,7 @@ public partial class StylesheetTests
             .ToList();
         classes.Should().NotBeEmpty();
 
-        // A marker class that markup wears and no earlier rule styled (an alias badge) is allowed: it exists, and this section is its first rule.
+        // A marker class that markup wears in a class attribute and no earlier rule styled (an alias badge) is allowed: it exists, and this section is its first rule.
         string markup = string.Join(
             '\n',
             Directory.EnumerateFiles(RepositoryRoot.Combine("src"), "*.razor", SearchOption.AllDirectories)
@@ -77,7 +77,7 @@ public partial class StylesheetTests
         foreach (string name in classes)
         {
             bool declared = Regex.IsMatch(earlier, @"\." + Regex.Escape(name) + @"(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5))
-                || markup.Contains(name, StringComparison.Ordinal);
+                || Regex.IsMatch(markup, @"class\s*=\s*""[^""]*(?<![\w-])" + Regex.Escape(name) + @"(?![\w-])", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(5));
             declared.Should().BeTrue($"'.{name}' is only restyled here: a class this section invents would be a typo");
         }
     }
@@ -141,6 +141,11 @@ public partial class StylesheetTests
         }
 
         Declaration(".ms-row-note", "border-left", section).Should().Be("0", "a note is a tinted box, not a stripe");
+
+        // A Kafka note is a hairline box; only its warning variant is a bar, and it is set after the note so it wins.
+        Declaration(".ms-k-note", "border-left-width", section).Should().Be("1px");
+        Declaration(".ms-k-note-warning", "border-left-width", section).Should().Be("3px");
+        section.IndexOf(".ms-k-note-warning {", StringComparison.Ordinal).Should().BeGreaterThan(section.IndexOf(".ms-k-note {", StringComparison.Ordinal));
 
         Declaration(".ms-stat-tile", "border-left", section).Should().Be("1px solid var(--ms-color-border)", "a neutral tile has no accent");
         Declaration(".ms-finding-row", "border-left", section).Should().Be("1px solid var(--ms-color-border)", "info and ok say so with their dot and word");

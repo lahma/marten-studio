@@ -19273,6 +19273,15 @@ dialog.ms-modal::backdrop {
     border-left-color: var(--ms-color-border);
 }
 
+/* A Kafka note is a plain box; only its warning variant is a bar (its colour is the variant's own). */
+.ms-k-note {
+    border-left-width: 1px;
+}
+
+.ms-k-note-warning {
+    border-left-width: 3px;
+}
+
 .ms-db-refusal {
     border-left: 0;
 }
