@@ -306,8 +306,8 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
     [Fact]
     public async Task A_reposition_delivers_nothing_from_before_the_new_offset_and_everything_from_it_once_in_order()
     {
-        // Reposition is one IncrementalAssign on a partition that is already assigned: what Dekaf had fetched for the old position (prefetched, or in flight) must not reach the scan after it, backwards or forwards,
-        // and the end must be the new range's own.
+        // After a reposition, backwards or forwards, nothing below the new offset reaches the scan, everything from it does once and in order, and the end is the new range's own, when the old range was already
+        // delivered. It cannot catch a prefetch that starts while Dekaf moves the partition: that window is closed by the unassign before the assign, and no test here can aim at it.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
         string topic = cluster.NewTopic("reposition");
         await cluster.CreateTopicAsync(topic, 1);

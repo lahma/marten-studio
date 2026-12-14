@@ -77,8 +77,8 @@ internal interface IWireScanReader : IDisposable
     void Resume(IReadOnlyList<WirePartition> partitions);
 
     /// <summary>
-    /// Moves one partition to a new position after an out-of-range failure. It is an unassign followed by an assign, never a seek:
-    /// a seek on a partition in that state throws (SPIKE S3d).
+    /// Moves one partition to a new position, the scan's way of going on after a failure at the old one and of jumping over a range it need not read. After it returns, no record and no end from before
+    /// the new offset is returned for that partition, and nothing from the new offset on is skipped. It is never a seek: a seek on a partition that failed out of range throws (SPIKE S3d).
     /// </summary>
     /// <param name="position">The partition and the offset to continue at.</param>
     void Reposition(WirePartitionOffset position);

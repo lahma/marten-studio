@@ -29,8 +29,8 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// partitions already reported as failed.
 /// </para>
 /// <para>
-/// <b>W2, a partition end follows its records.</b> Dekaf delivers a partition's end only after the consumer's position has reached it (the records the partition's prefetch buffer still holds are
-/// delivered first, however slow the consumer), so the end is passed on in the order it came, and the reader keeps no hold of its own.
+/// <b>W2, a partition end follows its records.</b> Dekaf 1.32.0 (its fix of #4279) holds a partition's end while the partition has queued fetches or its position is below the end, so the end comes after
+/// the records the prefetch buffer still held however slow the consumer is, and the reader passes it on in the order it came, with no hold of its own.
 /// </para>
 /// <para>
 /// <b>B1, <c>LogAppendTime</c>.</b> Since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a <c>LogAppendTime</c> record carries the broker's time (the batch's maximum timestamp, which is every
@@ -173,9 +173,14 @@ internal sealed class DekafScanReader : IWireScanReader
             return;
         }
 
-        // One assign, with no unassign before it: Dekaf's IncrementalAssign on a partition that is already assigned drops what it fetched for it and moves its positions to the new offset.
-        // A partition is assigned as a new one only on a consumer that never owned it (Assign, and Rebuild with the Resume after it), so no record of an earlier ownership can be waiting.
-        Mapped(() => consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset(partition.Topic, partition.Partition, position.Offset)]));
+        // Unassign first, then assign. Dekaf's IncrementalAssign of a partition that is already assigned bumps the partition's fetch epoch before it writes the new fetch position (its Seek writes the position
+        // first), so a prefetch that starts in between carries the new epoch with the old offset, and can deliver records of the old position and never fetch the range up to it. Unassigning first removes the
+        // partition's fetch position before the epoch moves, so such a fetch is skipped and dropped. It can go once the floor is a Dekaf that sets the fetch position before it bumps the epoch.
+        Mapped(() =>
+        {
+            consumer.Partitions.IncrementalUnassign([new DekafTopicPartition(partition.Topic, partition.Partition)]);
+            consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset(partition.Topic, partition.Partition, position.Offset)]);
+        });
     }
 
     /// <inheritdoc />
