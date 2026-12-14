@@ -63,8 +63,9 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
             await studio.Page.SetViewportSizeAsync(1280, 800);
 
             await studio.GoAsync(fixture.Root.StudioUrl(
-                "postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("Version > 0") + "&orderby=" + Uri.EscapeDataString("NoSuchMember desc")));
+                "postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("Version > 0") + "&orderby=" + Uri.EscapeDataString("Version, NoSuchMember desc")));
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            // The refusals name a member in the middle of the text, not at its first column: an excerpt at column 0 is not drawn (UX3-POLISH), as it would only repeat the editor's line.
             await studio.Page.Locator(".ms-query-run").ClickAsync();
             // The ordering's alert, found as a screen reader finds it: through the box's own aria-describedby.
             await studio.Page.WaitForFunctionAsync(
@@ -76,7 +77,7 @@ public class PolishBrowserTests(BrowserSuiteFixture fixture)
             await order.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             (await order.BoundingBoxAsync())!.Width.Should().BeGreaterThanOrEqualTo(ExcerptFloor, "the Order-by's excerpt is not squeezed by its message");
 
-            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("NoSuchMember > 0")));
+            await studio.GoAsync(fixture.Root.StudioUrl("postgres/query?mode=linq&target=events&predicate=" + Uri.EscapeDataString("Version > 0 and NoSuchMember > 0")));
             await studio.Page.Locator("#ms-query-linq-where").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-query-run").ClickAsync();
             ILocator predicate = studio.Page.Locator(".ms-workbench-result .ms-query-error .ms-query-caret");

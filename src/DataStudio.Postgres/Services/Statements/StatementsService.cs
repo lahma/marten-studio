@@ -176,6 +176,12 @@ internal sealed record StatementsView
     /// <summary>The window, in words: "over the last 25 min the statement checks watched (…)", or since when the counters count.</summary>
     public string? WindowText { get; init; }
 
+    /// <summary>
+    /// The last sentences of <see cref="WindowText" /> that explain it rather than say it - when a window appears and what runs the checks - or
+    /// <see langword="null" /> for a window the checks watched. The page draws <see cref="WindowText" /> without it as the notice and this as the note beside it.
+    /// </summary>
+    public string? WindowNote { get; init; }
+
     /// <summary>What the statistics window says about the server's counters, when it bounds the window - or <see langword="null" />.</summary>
     public string? Basis { get; init; }
 
@@ -1645,6 +1651,7 @@ internal sealed class StatementsService : IStatementsService
             Status = Status(read, text),
             Watched = read.Watched,
             WindowText = read.State == StatementsState.Read ? WindowText(read) : null,
+            WindowNote = read.State == StatementsState.Read ? WindowNote(read) : null,
             Basis = BasisText(read),
             Caveat = read.State == StatementsState.Read ? Caveat(read, text) : null,
             TotalExecMs = read.TotalExecMs,
@@ -1669,8 +1676,16 @@ internal sealed class StatementsService : IStatementsService
     /// </summary>
     internal static string? Status(StatementFacts read, StudioText text) => StatementStatusText.Of(read, text);
 
-    /// <summary>The window, in words.</summary>
+    /// <summary>The window, in words: what it covers, and then, for counters since they began, why there is no window yet.</summary>
     internal static string WindowText(StatementFacts read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+
+        return WindowNote(read) is { } note ? WindowLead(read) + " " + note : WindowLead(read);
+    }
+
+    /// <summary>The first sentence of the window: the period the totals cover.</summary>
+    internal static string WindowLead(StatementFacts read)
     {
         ArgumentNullException.ThrowIfNull(read);
 
@@ -1686,9 +1701,19 @@ internal sealed class StatementsService : IStatementsService
               + "(pg_stat_statements_info.stats_reset), later for a statement it evicted and saw again"
             : "since its counters began, at a time this pg_stat_statements does not record (it is older than 1.9)";
 
-        return "Each statement's totals " + since + ". A window appears once the statement checks have run twice: they run when "
-            + "this page is opened or refreshed, or the Health page's statement checks are run, and a run is reused for five "
-            + "minutes.";
+        return "Each statement's totals " + since + ".";
+    }
+
+    /// <summary>The sentence that explains a window the checks have not watched yet, or <see langword="null" /> for one they have.</summary>
+    internal static string? WindowNote(StatementFacts read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+
+        return read.Watched && read.From is not null && read.To is not null
+            ? null
+            : "A window appears once the statement checks have run twice: they run when "
+              + "this page is opened or refreshed, or the Health page's statement checks are run, and a run is reused for five "
+              + "minutes.";
     }
 
     /// <summary>What the statistics window says about the server's counters, when it bounds the window.</summary>

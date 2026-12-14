@@ -248,6 +248,14 @@ public class StatementsServiceTests
             History(StatementsTestFacts.Sample(TimeSpan.FromMinutes(25), 1_000, (1, 10, 1_000)), StatementsTestFacts.Sample(TimeSpan.Zero, 2_000, (1, 20, 2_000))));
 
         StatementsService.WindowText(watched).Should().StartWith("Over the last 25 min the statement checks watched (2026-10-26 11:35:00 UTC to 2026-10-26 12:00:00 UTC)");
+
+        // UX3-POLISH: the page draws the first sentence as the notice and the explanation as its note: together they are the text as it always was, word for word.
+        StatementsService.WindowLead(since).Should().StartWith("Each statement's totals since its counters began").And.EndWith(".", "the lead ends at its own sentence")
+            .And.NotContain("A window appears once");
+        StatementsService.WindowNote(since).Should().StartWith("A window appears once the statement checks have run twice");
+        StatementsService.WindowText(since).Should().Be(StatementsService.WindowLead(since) + " " + StatementsService.WindowNote(since));
+        StatementsService.WindowNote(watched).Should().BeNull("a window the checks watched needs no explanation");
+        StatementsService.WindowText(watched).Should().Be(StatementsService.WindowLead(watched));
     }
 
     /// <summary>

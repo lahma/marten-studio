@@ -97,4 +97,77 @@ public class QueryEditorHostedTests
             .Add(x => x.Text, "select 1"));
         noPosition.FindAll(".ms-query-caret").Should().BeEmpty();
     }
+
+    /// <summary>UX3-POLISH: a box with a <c>MaxRows</c> above its <c>Rows</c> grows with its text between the two; one without stays at its rows, as every other editor does.</summary>
+    [Fact]
+    public async Task A_box_with_a_cap_grows_between_its_rows_and_the_cap_and_one_without_stays_put()
+    {
+        await using PostgresComponentContext context = new();
+
+        IRenderedComponent<QueryEditor> fixedBox = context.Render<QueryEditor>(parameters => parameters.Add(x => x.Rows, 2));
+        fixedBox.Find(".ms-query-editor").ClassList.Should().NotContain("ms-query-editor-grows");
+        fixedBox.Find("#ms-query-editor").HasAttribute("data-ms-grows").Should().BeFalse();
+        fixedBox.Find("#ms-query-editor").HasAttribute("style").Should().BeFalse();
+
+        IRenderedComponent<QueryEditor> growing = context.Render<QueryEditor>(parameters => parameters.Add(x => x.Rows, 2).Add(x => x.MaxRows, 12));
+        growing.Find(".ms-query-editor").ClassList.Should().Contain("ms-query-editor-grows");
+        growing.Find("#ms-query-editor").GetAttribute("rows").Should().Be("2", "two rows where the browser cannot size it to its text");
+        growing.Find("#ms-query-editor").GetAttribute("data-ms-grows").Should().Be("true");
+        growing.Find("#ms-query-editor").GetAttribute("style").Should().Be("--ms-editor-min-rows: 2; --ms-editor-max-rows: 12;");
+
+        // The refused mark and the growing class are both kept on the wrapper.
+        growing.Render(parameters => parameters.Add(x => x.Refused, true).Add(x => x.ErrorMessage, "no"));
+        growing.Find(".ms-query-editor").ClassList.Should().Contain(["ms-query-editor-refused", "ms-query-editor-grows"]);
+
+        IRenderedComponent<QueryEditor> capBelowRows = context.Render<QueryEditor>(parameters => parameters.Add(x => x.Rows, 6).Add(x => x.MaxRows, 4));
+        capBelowRows.Find("#ms-query-editor").HasAttribute("data-ms-grows").Should().BeFalse("a cap that is not above the rows asks for no growth");
+    }
+
+    /// <summary>
+    /// UX3-POLISH: every error the alert draws is the outcome of the visitor's own action, a light notice: the surface and a danger edge, the message and the excerpt in one place and no danger fill class.
+    /// </summary>
+    [Fact]
+    public async Task An_error_is_a_light_notice_with_the_message_and_its_excerpt_and_no_danger_fill()
+    {
+        await using PostgresComponentContext context = new();
+
+        IRenderedComponent<QueryErrorAlert> alert = context.Render<QueryErrorAlert>(parameters => parameters
+            .Add(x => x.Message, "column \"nope\" does not exist")
+            .Add(x => x.Text, "select nope from t")
+            .Add(x => x.Position, 7));
+
+        AngleSharp.Dom.IElement box = alert.Find(".ms-query-error");
+        box.ClassList.Should().Contain(["ms-alert", "ms-query-outcome"]);
+        box.ClassList.Should().NotContain("ms-alert-error", "an error of the visitor's own action is a danger edge, not a danger fill");
+        box.GetAttribute("role").Should().Be("alert");
+        box.QuerySelector(".ms-query-outcome-message")!.TextContent.Should().Be("column \"nope\" does not exist", "every word that says why stays");
+        box.QuerySelectorAll(".ms-query-outcome-excerpt.ms-query-caret").Should().ContainSingle().Which.TextContent.Should().StartWith("select nope from t");
+        box.TextContent.Split("select nope from t").Length.Should().Be(2, "the statement is said once, beside its caret");
+    }
+
+    /// <summary>An error at the start of its line has no excerpt: it would only repeat the editor's own line. From the second column on it has one, on the line the caret is on.</summary>
+    [Fact]
+    public async Task The_excerpt_is_drawn_only_when_the_caret_is_past_the_start_of_its_line()
+    {
+        await using PostgresComponentContext context = new();
+
+        IRenderedComponent<QueryErrorAlert> atStart = context.Render<QueryErrorAlert>(parameters => parameters
+            .Add(x => x.Message, "this one starts with 'delete'")
+            .Add(x => x.Text, "delete from t")
+            .Add(x => x.Position, 0));
+        atStart.Find(".ms-query-outcome-message").TextContent.Should().Be("this one starts with 'delete'");
+        atStart.FindAll(".ms-query-caret").Should().BeEmpty("at column 0 the excerpt only repeats the editor's first line");
+
+        IRenderedComponent<QueryErrorAlert> atLineStart = context.Render<QueryErrorAlert>(parameters => parameters
+            .Add(x => x.Message, "no")
+            .Add(x => x.Text, "select 1\nfrom t")
+            .Add(x => x.Position, 9));
+        atLineStart.FindAll(".ms-query-caret").Should().BeEmpty("the start of the second line is the start of a line too");
+
+        IRenderedComponent<QueryErrorAlert> later = context.Render<QueryErrorAlert>(parameters => parameters
+            .Add(x => x.Message, "no")
+            .Add(x => x.Text, "select 1\nfrom t")
+            .Add(x => x.Position, 14));
+        later.Find(".ms-query-caret").TextContent.Should().StartWith("from t");
+    }
 }

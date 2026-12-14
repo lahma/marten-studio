@@ -71,12 +71,16 @@ public class PlanWorkbenchTests
 
         IElement input = bench.QuerySelector(".ms-workbench-input")!;
         input.QuerySelector("#ms-plan-sql")!.GetAttribute("rows").Should().Be("6");
-        input.QuerySelectorAll(".ms-plan-modes, .ms-plan-options, .ms-plan-timeout, #ms-plan-paste").Should().HaveCount(4, "the statement, the choices and the paste box are one input");
+        input.QuerySelectorAll(".ms-plan-modes, .ms-plan-options, #ms-plan-paste").Should().HaveCount(3, "the statement, the choices and the paste box are one input");
+        input.QuerySelector(".ms-plan-timeout").Should().BeNull("the timeout acts on the run, so it stands in the bar beside the button that starts it (UX3-POLISH)");
+        bench.QuerySelector(".ms-workbench-actions > .ms-plan-timeout")!.QuerySelector("#ms-plan-timeout").Should().NotBeNull();
         page.FindAll(".ms-query-editor-toolbar, .ms-query-editor-status, .ms-query-note, .ms-plan-timeout-note, .ms-plan-page > .ms-plan-paste").Should().BeEmpty();
 
-        // The choices stand in one row under the editor, in the order the page always had.
+        // The choices stand in one row under the editor, in the order the page always had; the timeout is the bar's, after the button.
         input.QuerySelector(".ms-plan-choices")!.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-plan-", StringComparison.Ordinal)))
-            .Should().Equal("ms-plan-modes", "ms-plan-options", "ms-plan-timeout");
+            .Should().Equal("ms-plan-modes", "ms-plan-options");
+        bench.QuerySelector(".ms-workbench-actions")!.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-", StringComparison.Ordinal)))
+            .Should().Equal("ms-btn", "ms-plan-timeout");
     }
 
     [Fact]
@@ -120,8 +124,15 @@ public class PlanWorkbenchTests
         page.FindAll(".ms-workbench-actions .ms-query-run").Should().BeEmpty();
         page.Find(".ms-workbench-status .ms-query-running").TextContent.Should().Contain("Running…");
 
+        // UX3-POLISH: the timeout's cell is the same one while the statement runs, its box disabled, so the bar does not jump between the two states; the value is what was typed.
+        page.Find(".ms-workbench-actions > .ms-plan-timeout #ms-plan-timeout").HasAttribute("disabled").Should().BeTrue("a run in flight has its timeout");
+        page.FindAll(".ms-workbench-actions > .ms-plan-timeout").Should().ContainSingle();
+        page.Find(".ms-workbench-actions .ms-plan-timeout-label").TextContent.Should().Be("Timeout");
+        page.Find(".ms-workbench-actions .ms-plan-timeout-unit").TextContent.Should().Be("s");
+
         context.SqlConsole.PlanGate.SetResult();
         await running;
+        page.WaitForAssertion(() => page.Find("#ms-plan-timeout").HasAttribute("disabled").Should().BeFalse("the box is free again once the run is over"), Wait);
     }
 
     [Fact]
@@ -495,7 +506,7 @@ public class PlanWorkbenchTests
 
         // The statement tab: Explain, and no paste hint.
         page.FindAll(".ms-workbench-actions .ms-btn-primary").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Explain");
-        page.FindAll(".ms-workbench-actions .ms-hint, .ms-plan-paste-draw").Should().BeEmpty();
+        page.FindAll(".ms-workbench-actions > .ms-hint, .ms-plan-paste-draw").Should().BeEmpty("the hint of the timeout is the timeout's, inside its own cell");
 
         // The paste tab: Draw the plan and "What can be pasted", the same bar, and no row of the box's own.
         page.Find("#ms-plan-tab-paste").Click();

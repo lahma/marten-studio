@@ -46,6 +46,29 @@ public class ObjectDetailPageTests
                 x => x.Should().StartWith("postgres/database?schema=quartz&kind=tables"));
     }
 
+    /// <summary>UX3-POLISH: the comment is data of the object, not a notice: one line that may open, its whole text the line's own, so a long one never pushes the tabs down.</summary>
+    [Fact]
+    public void A_comment_is_one_line_that_may_open_with_its_whole_text_and_a_table_without_one_draws_no_line()
+    {
+        const string Comment = "The triggers of the scheduler, one row each, with the state the scheduler last left them in. Read it with the job details.";
+        using var context = DatabasePageData.Context();
+        DatabaseObjectDetail plain = FakeDatabaseObjects.Detail("quartz", "qrtz_triggers");
+        context.DatabaseObjects.Detail = plain with { Relation = plain.Relation! with { Comment = Comment } };
+
+        var page = DatabasePageData.RenderObject(context, "quartz", "qrtz_triggers");
+
+        IElement line = page.Find(".ms-db-object-comment");
+        line.TagName.Should().Be("DETAILS");
+        line.ClassList.Should().Contain("ms-line-disclosure");
+        line.HasAttribute("open").Should().BeFalse("closed, it is one line");
+        line.QuerySelector(":scope > summary > .ms-line-disclosure-text")!.TextContent.Should().Be(Comment, "the whole comment is the line's content, cut by the stylesheet and whole once it is open");
+        line.TextContent.Should().Be(Comment, "nothing else is said in it");
+        line.Closest(".ms-about, [hidden], [popover]").Should().BeNull();
+
+        using var quiet = DatabasePageData.Context();
+        DatabasePageData.RenderObject(quiet, "quartz", "qrtz_triggers").FindAll(".ms-db-object-comment").Should().BeEmpty();
+    }
+
     [Fact]
     public void A_browsable_table_opens_on_its_rows_and_the_slot_is_handed_the_relation()
     {

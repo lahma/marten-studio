@@ -79,16 +79,6 @@ public partial class StylesheetTests
         Declaration(".ms-schema-apply-row", "flex-wrap", section).Should().Be("wrap");
     }
 
-    [Fact]
-    public void The_parking_notice_is_cut_to_one_line_while_closed_and_whole_once_open()
-    {
-        string section = Ux3StoreReportsSection();
-
-        Declaration(".ms-dl-parked-text", "white-space", section).Should().Be("nowrap");
-        Declaration(".ms-dl-parked-text", "text-overflow", section).Should().Be("ellipsis");
-        Declaration(".ms-dl-parked-details[open] > summary .ms-dl-parked-text", "white-space", section).Should().Be("normal");
-    }
-
     /// <summary>No negative margin: the quiet page's budget is met by what a bar gives back, never by pulling a block over the one above it.</summary>
     [Fact]
     public void The_section_pulls_no_block_over_its_neighbour()
@@ -113,16 +103,6 @@ public partial class StylesheetTests
 
         Declaration(".ms-heading-row-group", "margin", section).Should().Be("var(--ms-space-md) 0 var(--ms-space-xs)");
         Declaration(".ms-heading-row-group > *", "margin", section).Should().Be("0");
-    }
-
-    /// <summary>The disclosure marker of the parking notice is drawn with an empty alternative text, so a screen reader does not read the glyph.</summary>
-    [Fact]
-    public void The_parking_notice_markers_have_an_empty_alternative_text()
-    {
-        string section = Ux3StoreReportsSection();
-
-        Declaration(".ms-dl-parked-details > summary::before", "content", section).Should().Be("\"\\25B8\" / \"\"");
-        Declaration(".ms-dl-parked-details[open] > summary::before", "content", section).Should().Be("\"\\25BE\" / \"\"");
     }
 
     [Fact]

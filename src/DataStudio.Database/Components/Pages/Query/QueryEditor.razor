@@ -21,9 +21,11 @@
     ErrorId names), and DescribedBy names the bar's status text.
 *@
 
-<div class="@(Marked ? "ms-query-editor ms-query-editor-refused" : "ms-query-editor")">
+<div class="@WrapperClass">
     <textarea @ref="textArea"
               id="@EditorId"
+              data-ms-grows="@(MaxRows > Rows ? "true" : null)"
+              style="@GrowStyle"
               aria-invalid="@(Marked ? "true" : null)"
               class="ms-query-editor-input ms-input ms-input-mono"
               rows="@Rows"
@@ -120,9 +122,16 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
-    /// <summary>How tall the textarea is, in rows.</summary>
+    /// <summary>How tall the textarea is, in rows; with <see cref="MaxRows" /> set, how tall it is when its text is short.</summary>
     [Parameter]
     public int Rows { get; set; } = 8;
+
+    /// <summary>
+    /// The most rows a box that grows with its text reaches (UX3-POLISH): from <see cref="Rows" /> it is as tall as its text, and past this it scrolls
+    /// inside itself. Zero, or not more than <see cref="Rows" />, keeps the box at <see cref="Rows" />, as it always was.
+    /// </summary>
+    [Parameter]
+    public int MaxRows { get; set; }
 
     /// <summary>The element id, so a test and a label can find this editor among several.</summary>
     [Parameter]
@@ -145,14 +154,48 @@
 
     private bool Marked => Refused && !string.IsNullOrWhiteSpace(ErrorMessage);
 
+    private bool Grows => MaxRows > Rows;
+
+    private string WrapperClass =>
+        (Marked, Grows) switch
+        {
+            (true, true) => "ms-query-editor ms-query-editor-refused ms-query-editor-grows",
+            (true, false) => "ms-query-editor ms-query-editor-refused",
+            (false, true) => "ms-query-editor ms-query-editor-grows",
+            _ => "ms-query-editor",
+        };
+
+    // The two bounds are the box's own rows, in the line height the stylesheet gives it: the stylesheet adds the padding (UX3-POLISH).
+    private string? GrowStyle =>
+        Grows
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"--ms-editor-min-rows: {Rows}; --ms-editor-max-rows: {MaxRows};")
+            : null;
+
     // The status text the host named, and the error's own alert while the host draws one: the box is described by both.
     private string? DescribedById =>
         !string.IsNullOrWhiteSpace(ErrorMessage) && !string.IsNullOrWhiteSpace(ErrorId)
             ? string.IsNullOrWhiteSpace(DescribedBy) ? ErrorId : DescribedBy + " " + ErrorId
             : DescribedBy;
 
+    // The text the box was last sized for, where the browser does not size it by itself (the script does nothing where it does).
+    private string? sizedFor;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (registered && Grows && !string.Equals(sizedFor, Value, StringComparison.Ordinal))
+        {
+            // The server put other text in the box (an example, a saved query): the typed text sizes the box in the browser, this does not.
+            sizedFor = Value;
+
+            try
+            {
+                await JsRuntime.InvokeAsync<bool>("martenStudio.query.autosize", new object?[] { textArea });
+            }
+            catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
+            {
+            }
+        }
+
         if (!firstRender || registered)
         {
             return;

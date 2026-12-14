@@ -80,31 +80,34 @@
 
     @if (!interactive || (loading && view is null))
     {
-        @* A static render reads nothing: the read waits for the circuit, so a prerender is never a statement sweep. *@
+        @* A static render reads nothing: the read waits for the circuit, so a prerender is never a statement sweep. The loading line carries no marker: the browser tests wait on [data-ms-main] as the
+           sign that the page has loaded (D55 rule 1), and every settled state below carries exactly one. *@
         <LoadingSpinner />
     }
     else if (error is { Length: > 0 })
     {
-        <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        <div data-ms-main><ErrorAlert Message="@error" OnRetry="RefreshAsync" /></div>
     }
     else if (view is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No database selected</p>
             <p class="ms-empty-description">Pick a database in the header to see its statements.</p>
         </div>
     }
     else if (view.Refusal is DatabaseRefusal.CapabilityOff or DatabaseRefusal.ReadOnly)
     {
-        <CapabilityDisabled Capability="@nameof(StudioCapability.ViewDatabaseActivity)" Action="Statements" />
-        <p class="ms-muted ms-stmts-gate">
-            Statements are other programs' source text and the work of other sessions, so this page is shown only with
-            ViewDatabaseActivity on and the write policy allowing it for this database - as Database › Sessions' details are.
-        </p>
+        <div data-ms-main>
+            <CapabilityDisabled Capability="@nameof(StudioCapability.ViewDatabaseActivity)" Action="Statements" />
+            <p class="ms-muted ms-stmts-gate">
+                Statements are other programs' source text and the work of other sessions, so this page is shown only with
+                ViewDatabaseActivity on and the write policy allowing it for this database - as Database › Sessions' details are.
+            </p>
+        </div>
     }
     else if (view.Refusal != DatabaseRefusal.None)
     {
-        <div class="ms-alert ms-alert-warning ms-stmts-refusal" role="status">
+        <div class="ms-alert ms-alert-warning ms-stmts-refusal" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@view.Reason</p>
             </div>
@@ -112,7 +115,8 @@
     }
     else if (view.State != StatementsState.Read)
     {
-        <div class="ms-alert ms-alert-info ms-stmts-status" role="status">
+        @* The empty state stands where the statements would be, so it is the main content. *@
+        <div class="ms-alert ms-alert-info ms-stmts-status" role="status" data-ms-main>
             <div class="ms-alert-content">
                 <p>@view.Status</p>
             </div>
@@ -144,14 +148,25 @@
 
         @if (view.MarkedAt is { } markedAt)
         {
-            <p class="ms-stmts-window ms-stmts-window-marked ms-mon-line">
-                Since your mark at @SinceMarkTime.When(Preferences, markedAt) (@TableText.Span(view.MarkSpan ?? TimeSpan.Zero)): each statement's change since
-                then, and its share of every statement's.
-            </p>
+            @* The window is a notice (D55): the sentence that says what the totals cover is drawn whole and wraps; it is never cut and never in a fold. *@
+            <div class="ms-stmts-window ms-stmts-window-marked ms-mon-line ms-stmts-window-row">
+                <LineDisclosure Kind="notice"
+                                Text="@($"Since your mark at {SinceMarkTime.When(Preferences, markedAt)} ({TableText.Span(view.MarkSpan ?? TimeSpan.Zero)}): each statement's change since then, and its share of every statement's.")" />
+            </div>
         }
-        else
+        else if (view.WindowText is { Length: > 0 } windowText)
         {
-            <p class="ms-stmts-window ms-mon-line">@view.WindowText</p>
+            @* The first sentence is the notice; the sentence that explains a window the checks have not watched yet is its note, word for word. *@
+            string windowLead = view.WindowNote is { Length: > 0 } windowNote && windowText.EndsWith(windowNote, StringComparison.Ordinal)
+                ? windowText[..^windowNote.Length].TrimEnd()
+                : windowText;
+            <div class="ms-stmts-window ms-mon-line ms-stmts-window-row">
+                <LineDisclosure Kind="notice" Text="@windowLead" />
+                @if (view.WindowNote is { Length: > 0 } explanation && windowLead.Length < windowText.Length)
+                {
+                    <InfoHint Label="About the window">@explanation</InfoHint>
+                }
+            </div>
         }
 
         @if (view.Basis is { Length: > 0 } basis)
@@ -780,7 +795,8 @@
     {
         @if (shown.StudioCost is { } cost)
         {
-            <p class="ms-stmts-studio">@StudioLine(cost, shown.StudioCostText)</p>
+            @* The studio's own cost is one sentence (UX3-POLISH), as the Health page's line reads; what the meter counts and which of the studio's statements the list holds is the note beside it, word for word. *@
+            <p class="ms-stmts-studio">@StudioLine(cost)<InfoHint Label="About the studio's own cost">@shown.StudioCostText</InfoHint></p>
         }
 
         @foreach (HealthStatement statement in shown.Statements)
@@ -805,11 +821,11 @@
         sort = by == StatementRanking.StorageReads ? StatementSort.StorageReads : StatementSort.TotalTime;
     }
 
-    /// <summary>"The studio itself: 1.50 s of database time over 12 connections to this database in the last 5 minutes. …"</summary>
-    private static string StudioLine(StudioCost cost, string? covers) =>
+    /// <summary>"The studio itself: 1.50 s of database time over 12 connections to this database in the last 5 minutes."</summary>
+    private static string StudioLine(StudioCost cost) =>
         "The studio itself: " + cost.Total.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture) + " s of database time over "
         + SessionText.Count(cost.Connections, "connection") + " to this database in the last "
-        + ((int) cost.Window.TotalMinutes).ToString(CultureInfo.InvariantCulture) + " minutes. " + covers;
+        + ((int) cost.Window.TotalMinutes).ToString(CultureInfo.InvariantCulture) + " minutes.";
 
     /// <summary>A share of the window's execution time: a bar and its percentage, or a dash when there is none.</summary>
     private static RenderFragment ShareCell(double? share) => __builder =>

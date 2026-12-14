@@ -133,6 +133,15 @@ public class ListPagesStoreAnatomyTests
         follow.QuerySelector(".ms-follow-state")!.TextContent.Trim().Should().NotBeEmpty("the live state stays visible as one line");
         NotFolded(follow, "the follow line");
         follow.CompareDocumentPosition(timeline).Should().HaveFlag(DocumentPositions.Following, "the follow line is above the rows it describes");
+
+        // UX3-POLISH: the follow switch stands in the filter row, so the page has no bar of its own for it and the rows start higher.
+        follow.Closest(".ms-event-filters").Should().NotBeNull("the follow switch is a cell of the filter row");
+        follow.ParentElement!.ClassList.Should().Contain("ms-event-filter-trailing");
+        page.FindAll(".ms-page > .ms-follow-bar").Should().BeEmpty("no bar of its own under the filters");
+        follow.QuerySelector("input[type=checkbox]")!.ParentElement!.TextContent.Trim().Should().Be("Follow");
+        page.Find(".ms-event-filters").Children.Select(static x => x.ClassList.Contains("ms-event-filter-trailing")).ToList()
+            .IndexOf(true).Should().Be(page.Find(".ms-event-filters").Children.Length - 2, "the switch stands just before Clear filters");
+        page.Find(".ms-event-filters").Children[^1].TextContent.Trim().Should().Be("Clear filters");
     }
 
     // ------------------------------------------------------------------------------------------------

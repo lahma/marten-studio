@@ -7,11 +7,13 @@
 
 @if (!string.IsNullOrWhiteSpace(Message))
 {
-    <div id="@Id" class="ms-alert ms-alert-error ms-query-error" role="alert">
-        <div class="ms-query-error-message">@Message</div>
+    @* Every error this alert draws - a statement the guard refuses, one Postgres rejects, a clause or a predicate that does not parse - is the outcome of the visitor's own action and not an alarm
+       about the page (D55): a light notice with a danger edge, never a danger fill (UX3-POLISH). The message says what went wrong, once, and the caret's excerpt, where there is one, stands beside it. *@
+    <div id="@Id" class="ms-alert ms-query-error ms-query-outcome" role="alert">
+        <div class="ms-query-error-message ms-query-outcome-message">@Message</div>
         @if (caretSource is not null)
         {
-            <pre class="ms-code ms-query-caret"><code>@caretSource
+            <pre class="ms-code ms-query-caret ms-query-outcome-excerpt"><code>@caretSource
 @caretLine</code></pre>
         }
     </div>
@@ -66,6 +68,12 @@
         if (position == 0)
         {
             start = 0;
+        }
+
+        // A caret at the start of its line points at nothing the editor's own line does not already show: the excerpt would only repeat it (UX3-POLISH), so it is drawn from the second column on.
+        if (position - start == 0)
+        {
+            return;
         }
 
         // 1.0-HARD: a long line is cut to a window around the caret, so the caret is on screen at any width.

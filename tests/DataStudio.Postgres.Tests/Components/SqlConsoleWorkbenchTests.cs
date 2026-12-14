@@ -34,7 +34,11 @@ public class SqlConsoleWorkbenchTests
         bench.HasAttribute("data-ms-workbench").Should().BeTrue();
         bench.Children.Select(static x => x.ClassList.First(static c => c.StartsWith("ms-workbench-", StringComparison.Ordinal)))
             .Should().Equal("ms-workbench-input", "ms-workbench-bar", "ms-workbench-result");
-        bench.QuerySelector(".ms-workbench-input #ms-query-sql")!.GetAttribute("rows").Should().Be("6");
+        IElement sql = bench.QuerySelector(".ms-workbench-input #ms-query-sql")!;
+        sql.GetAttribute("rows").Should().Be("2", "a short statement is two rows (it was six, UX3-POLISH)");
+        sql.GetAttribute("data-ms-grows").Should().Be("true", "and the box grows with its text from there");
+        sql.GetAttribute("style").Should().Be("--ms-editor-min-rows: 2; --ms-editor-max-rows: 12;", "to twelve rows, then it scrolls inside itself");
+        sql.ParentElement!.ClassList.Should().Contain("ms-query-editor-grows");
         bench.QuerySelector(".ms-workbench-result")!.HasAttribute("data-ms-main").Should().BeTrue();
         panel.FindAll(".ms-query-editor-toolbar, .ms-query-editor-hint, .ms-query-kbd, .ms-query-stats, .ms-query-note").Should().BeEmpty(
             "the buttons are the bar's and the hints are their titles");

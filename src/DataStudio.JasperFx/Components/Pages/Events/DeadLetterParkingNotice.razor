@@ -1,16 +1,19 @@
 @*
-    The parking notice, in the one shape both views of the Dead letters page give it (D55): a notice that changes how to read the list stays a line, and it may open. The summary is the
-    sentence, cut to one line while the line is closed and whole when it is open; the body is the link to the parked identities, where the store module lists them. Primitives only: the
-    Razor compiler emits a public component class, and a public parameter cannot have an internal type.
+    The parking notice, in the one shape both views of the Dead letters page give it (D55): a notice that changes how to read the list stays a line, whole and never cut, and where the store module lists
+    parked identities its link is the body that opens. It is the shell's notice-kind LineDisclosure. Primitives only: the Razor compiler emits a public component class, and a public parameter cannot have
+    an internal type.
 *@
 
-<details class="ms-dl-parked-details">
-    <summary><span class="ms-muted ms-dl-parked-notice ms-dl-parked-text">@Sentence</span></summary>
-    @if (LinkHref is not null)
-    {
+@if (LinkHref is not null)
+{
+    <LineDisclosure Kind="notice" Class="ms-dl-parked-notice" Text="@Sentence">
         <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@LinkHref">@LinkText</a></p>
-    }
-</details>
+    </LineDisclosure>
+}
+else
+{
+    <LineDisclosure Kind="notice" Class="ms-dl-parked-notice" Text="@Sentence" />
+}
 
 @code {
     /// <summary>The notice's sentence, from the store module's words.</summary>

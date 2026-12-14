@@ -18932,46 +18932,6 @@ dialog.ms-modal::backdrop {
     margin: 0;
 }
 
-/* The parking notice is one line that may open: its summary is the sentence, cut to one line with an ellipsis while it is closed and whole once it is open, and the link to the
-   parked identities is the body. A page that said it in two paragraphs started its table at 419 px at 1440x900. */
-.ms-dl-parked-details {
-    margin: 0;
-    font-size: var(--ms-font-size-sm);
-}
-
-/* A flex summary draws no list marker, and a block child of a list-item summary wraps under it: the marker is drawn here, in front of the sentence on its one line. */
-.ms-dl-parked-details > summary {
-    display: flex;
-    align-items: baseline;
-    gap: var(--ms-space-xs);
-    cursor: pointer;
-    min-width: 0;
-}
-
-.ms-dl-parked-details > summary::before {
-    content: "\25B8" / "";
-    flex: none;
-}
-
-.ms-dl-parked-details[open] > summary::before {
-    content: "\25BE" / "";
-}
-
-.ms-dl-parked-text {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ms-dl-parked-details[open] > summary .ms-dl-parked-text {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-}
-
 /* The Dead letters page stacks its view tabs, its filters and the table, and the page already spaces its blocks by one gap: the tabs and the filters give back the margins they
    added to it and the filters their padding, so the table starts on the first screen (D55, within 300 px of the top at 1440x900). */
 .ms-dl-views-snug {
@@ -19128,8 +19088,175 @@ dialog.ms-modal::backdrop {
     }
 }
 
-/* ==========================================================================
-   UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
+/* ===== UX3-POLISH: the pages' leftovers (D55) ===== */
+
+/* A section that polishes pages the earlier sections drew re-declares some of their classes on purpose (D26): the stylesheet test names each one it restyles, and every other class here is new. */
+
+/* The SQL editor grows with its text: two rows when it is short, as tall as its text up to twelve rows, then it scrolls inside itself. Where the browser sizes a textarea to its text by itself
+   (field-sizing) the browser does it, with no script and no round trip; where it does not, studio.js sets the height from the typed text and these bounds hold it. The bounds are the
+   box's own rows in its own line height, and its padding. */
+.ms-query-editor-grows .ms-query-editor-input {
+    box-sizing: border-box;
+    field-sizing: content;
+    min-height: calc(var(--ms-editor-min-rows, 2) * 1lh + 2 * var(--ms-space-sm));
+    max-height: calc(var(--ms-editor-max-rows, 12) * 1lh + 2 * var(--ms-space-sm));
+    overflow-y: auto;
+}
+
+/* Every error the query alert draws (a statement refused, a clause that does not parse, a predicate Postgres rejects) is the outcome of the visitor's own action and not an alarm about the page,
+   so it is a light notice and not a danger fill: the surface, a neutral border and a danger edge, the message in the text colour, and the excerpt with its caret beside it where the caret is past the
+   start of its line. The words are the same; only the weight changed (colour is never alone: the message says what went wrong). */
+.ms-query-outcome {
+    background-color: var(--ms-color-surface);
+    border-color: var(--ms-color-border);
+    border-left: 3px solid var(--ms-color-danger);
+    color: var(--ms-color-text);
+}
+
+.ms-query-outcome-message {
+    color: var(--ms-color-text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ms-query-outcome-excerpt {
+    color: var(--ms-color-text-secondary);
+}
+
+/* The Plan page's options at a phone's width: each group is a grid of even columns under its legend, so the wrap is the same on every row and the last row is the only short one. */
+@media (max-width: 639.98px) {
+    .ms-plan-workbench .ms-plan-modes,
+    .ms-plan-workbench .ms-plan-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+        align-items: center;
+        gap: var(--ms-space-xs) var(--ms-space-sm);
+    }
+
+    .ms-plan-workbench .ms-plan-modes > legend,
+    .ms-plan-workbench .ms-plan-options > legend {
+        float: none;
+        grid-column: 1 / -1;
+    }
+
+    .ms-plan-workbench .ms-plan-mode,
+    .ms-plan-workbench .ms-plan-option {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .ms-plan-workbench .ms-plan-choices > * {
+        flex: 1 1 100%;
+    }
+}
+
+/* A running live tail's line at a phone's width: the status and the live line are two rows of the bar, and the line has the row to itself, full width, still one line cut by an ellipsis (a running
+   status may be cut, a sentence that says why never is: that one is the status's, which wraps). The chips stand on a row of their own after it, on one line that does not wrap, and the row keeps
+   its height whether or not there is a chip, so the bar does not change height as a tail runs (D55, the decision beside .ms-k-tail-bar). It was 240 px of a 286 px bar, beside the chips. */
+@media (max-width: 639.98px) {
+    .ms-k-workbench .ms-k-tail-bar {
+        flex-wrap: wrap;
+        flex-basis: 100%;
+    }
+
+    .ms-k-workbench .ms-k-tail-live {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        row-gap: var(--ms-space-xs);
+    }
+
+    .ms-k-workbench .ms-k-tail-line {
+        flex: 1 1 100%;
+    }
+
+    .ms-k-workbench .ms-k-tail-chips {
+        flex: 1 1 100%;
+        align-items: center;
+        min-height: 1.75rem;
+    }
+}
+
+/* The shell's LineDisclosure, in its two kinds. A datum (text from the object: a comment) is one line cut by an ellipsis while it is closed, whole once it is open, with what follows it as the body.
+   A notice (the studio's own sentence that changes how to read the screen) is drawn whole, wraps and is never cut: with a body, the sentence is the summary and only the body opens. A flex summary
+   draws no list marker, and a block child of a list-item summary wraps under it: the marker is drawn here, in front of the sentence. */
+.ms-line-disclosure {
+    font-size: var(--ms-font-size-sm);
+    min-width: 0;
+}
+
+.ms-line-disclosure > summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ms-space-xs);
+    cursor: pointer;
+    min-width: 0;
+}
+
+.ms-line-disclosure > summary::before {
+    content: "\25B8" / "";
+    flex: none;
+}
+
+.ms-line-disclosure[open] > summary::before {
+    content: "\25BE" / "";
+}
+
+.ms-line-disclosure-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ms-line-disclosure[open] > summary .ms-line-disclosure-text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+}
+
+.ms-line-disclosure-notice {
+    margin: 0;
+}
+
+.ms-line-disclosure-notice .ms-line-disclosure-text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* A page's notice line with a note beside it (the Statements window): the sentence and the hint stand on one row that wraps. */
+.ms-stmts-window-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ms-space-xs) var(--ms-space-sm);
+}
+
+/* The Event feed's follow switch stands in the filter row, after the checkboxes: its own cell, never wider than the row, and the state, the pending pill and the high-water mark wrap inside it. */
+.ms-event-filter-trailing {
+    flex: 0 1 auto;
+}
+
+.ms-event-filter-trailing .ms-follow-bar {
+    margin: 0;
+    gap: var(--ms-space-xs) var(--ms-space-sm);
+}
+
+/* The feed's filters, with a tag filter and a tenant drawn, are two rows: the gap between the rows is one step smaller than the columns', the box's own padding is one step smaller, and the type chips'
+   box is 3.5 rem (two rows of chips, scrolling past them: the IBM Plex chips are 24 px tall), so the first row of events starts on the first screen (D55 rule 1). */
+.ms-lists-feed-filters {
+    row-gap: var(--ms-space-xs);
+    padding-block: var(--ms-space-xs);
+}
+
+.ms-lists-feed-types {
+    max-height: 3.5rem;
+}
+
+/* ===================================================================   UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
 
    Everything that is a token edit was made in place: the typeface (section 0 above and the two font tokens), the Harbor palette in the
    four theme blocks and in the JSON viewer's chrome tokens, and the text on a status fill, which now follows --ms-color-text-inverse (the
