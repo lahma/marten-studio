@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using DataStudio.Database.Services.Health;
@@ -282,47 +281,80 @@ public sealed class NamedPoolSiblingsTests
         Action<PostgresDiagnosticsOptions>? configure = null,
         Action<IServiceCollection>? services = null)
     {
-        string meterName = "DataStudio.Postgres.Tests.Named." + Guid.NewGuid().ToString("N");
-        using Meter meter = new(meterName);
+        await using ReadRig rig = new(target, reported, configure, services);
 
-        NpgsqlPoolInstruments names = NpgsqlPoolInstruments.UpToNpgsql9;
-        meter.CreateObservableUpDownCounter(names.Usage, () => reported.SelectMany(pool => new[]
+        return await rig.ReadAsync();
+    }
+
+    /// <summary>One container, read as often as a test wants: what is kept across reads (the asks in flight) is the container's.</summary>
+    private sealed class ReadRig : IAsyncDisposable
+    {
+        private readonly NpgsqlDataSource target;
+        private readonly Meter meter;
+        private readonly CapturingProvider logs = new();
+        private readonly ServiceProvider provider;
+
+        public ReadRig(
+            NpgsqlDataSource target,
+            string[] reported,
+            Action<PostgresDiagnosticsOptions>? configure,
+            Action<IServiceCollection>? services)
         {
-            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "idle")),
-            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "used")),
-        }));
-        meter.CreateObservableUpDownCounter(names.Max, () => reported.Select(pool => new Measurement<int>(100, new KeyValuePair<string, object?>(names.PoolNameTag, pool))));
+            this.target = target;
 
-        CapturingProvider logs = new();
+            string meterName = "DataStudio.Postgres.Tests.Named." + Guid.NewGuid().ToString("N");
+            meter = new Meter(meterName);
 
-        ServiceCollection collection = new();
-        collection.AddLogging(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
-        collection.AddSingleton(new SessionPoolObserver(meterName));
-        collection.AddSingleton(target);
-        services?.Invoke(collection);
-        collection.AddPostgresDiagnostics(configure);
+            NpgsqlPoolInstruments names = NpgsqlPoolInstruments.UpToNpgsql9;
+            meter.CreateObservableUpDownCounter(names.Usage, () => reported.SelectMany(pool => new[]
+            {
+                new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "idle")),
+                new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "used")),
+            }));
+            meter.CreateObservableUpDownCounter(names.Max, () => reported.Select(pool => new Measurement<int>(100, new KeyValuePair<string, object?>(names.PoolNameTag, pool))));
 
-        await using ServiceProvider provider = collection.BuildServiceProvider();
-        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+            ServiceCollection collection = new();
+            collection.AddLogging(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
+            collection.AddSingleton(new SessionPoolObserver(meterName));
+            collection.AddSingleton(target);
+            services?.Invoke(collection);
+            collection.AddPostgresDiagnostics(configure);
 
-        DataSourceOnly database = new(target);
-        ResolvedSource resolved = new(new StudioScope("default", "default", null), new StudioSourceRegistration("default", "Default", StudioSourceKind.DataSource), database);
-        await using HealthConnection connection = new(database);
+            provider = collection.BuildServiceProvider();
+        }
 
-        HealthCheckContext context = new(
-            resolved,
-            scope.ServiceProvider.GetRequiredService<IDiagnosticsSettings>(),
-            NoStudioRuntime.Instance,
-            scope.ServiceProvider,
-            new HealthSqlRunner(connection, new ReadOnlySqlOptions(), null),
-            ConnectionCheckFacts.At,
-            new HealthSweepMemo(),
-            Token);
+        /// <summary>The asks of the identity sources still running in this container.</summary>
+        public PoolIdentityAsks Asks => provider.GetRequiredService<PoolIdentityAsks>();
 
-        ConnectionFacts facts = await ConnectionFacts.ReadAsync(context, Token);
-        facts.Siblings.Should().NotBeNull("the observer is the test's, and the data source's identity parses");
+        public async Task<Read> ReadAsync()
+        {
+            await using AsyncServiceScope scope = provider.CreateAsyncScope();
 
-        return new Read(facts, logs.Text());
+            DataSourceOnly database = new(target);
+            ResolvedSource resolved = new(new StudioScope("default", "default", null), new StudioSourceRegistration("default", "Default", StudioSourceKind.DataSource), database);
+            await using HealthConnection connection = new(database);
+
+            HealthCheckContext context = new(
+                resolved,
+                scope.ServiceProvider.GetRequiredService<IDiagnosticsSettings>(),
+                NoStudioRuntime.Instance,
+                scope.ServiceProvider,
+                new HealthSqlRunner(connection, new ReadOnlySqlOptions(), null),
+                ConnectionCheckFacts.At,
+                new HealthSweepMemo(),
+                Token);
+
+            ConnectionFacts facts = await ConnectionFacts.ReadAsync(context, Token);
+            facts.Siblings.Should().NotBeNull("the observer is the test's, and the data source's identity parses");
+
+            return new Read(facts, logs.Text());
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await provider.DisposeAsync();
+            meter.Dispose();
+        }
     }
 
     [Fact]
@@ -438,19 +470,232 @@ public sealed class NamedPoolSiblingsTests
     {
         await using NpgsqlDataSource unnamed = Source(null, Own);
         await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
-        IdentitySource slow = new(scheduler) { Slow = TimeSpan.FromSeconds(4) };
+        using ManualResetEventSlim release = new(false);
+        IdentitySource slow = new(scheduler) { Gate = release };
         IdentitySource after = new(scheduler);
 
-        Stopwatch watch = Stopwatch.StartNew();
+        try
+        {
+            // The source is gated on an event that nothing sets until the end: it never returns within the budget, however fast the machine.
+            Read read = await ReadAsync(
+                unnamed,
+                [PoolOf(unnamed), PoolOf(scheduler)],
+                configure: o => o.QueryTimeout = TimeSpan.FromSeconds(1),
+                services: s => s.AddSingleton<IPostgresPoolIdentitySource>(slow).AddSingleton<IPostgresPoolIdentitySource>(after));
+
+            read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
+            slow.Calls.Should().Be(1);
+            after.Calls.Should().Be(0, "the budget is over: no source is asked after it");
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
+    [Fact]
+    public async Task A_source_that_never_returns_is_asked_by_one_caller_at_a_time_and_again_once_it_has_returned()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        using ManualResetEventSlim release = new(false);
+        IdentitySource blocked = new(scheduler) { Gate = release };
+        string[] reported = [PoolOf(unnamed), PoolOf(scheduler)];
+
+        await using ReadRig rig = new(
+            unnamed,
+            reported,
+            o => o.QueryTimeout = TimeSpan.FromSeconds(1),
+            s => s.AddSingleton<IPostgresPoolIdentitySource>(blocked));
+
+        try
+        {
+            Read first = await rig.ReadAsync();
+            first.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1), "the budget gave it up");
+            blocked.Calls.Should().Be(1);
+            rig.Asks.Running.Should().Be(1, "its thread is still blocked in the host's code");
+
+            Read second = await rig.ReadAsync();
+            second.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1), "not asked again, and its pool is not identified in time");
+            blocked.Calls.Should().Be(1, "one call at a time: no second thread is parked");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        SpinWait.SpinUntil(() => rig.Asks.Running == 0, TimeSpan.FromSeconds(30)).Should().BeTrue("the abandoned ask finishes once the source returns, and is removed");
+
+        Read third = await rig.ReadAsync();
+        third.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+        blocked.Calls.Should().Be(2, "once it has returned it is asked again");
+    }
+
+    [Fact]
+    public async Task A_source_that_throws_after_it_was_abandoned_raises_no_unobserved_task_exception()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        using ManualResetEventSlim release = new(false);
+        IdentitySource late = new(scheduler) { Gate = release, Throws = new InvalidOperationException("S3NT1NEL-abandoned-failure") };
+        ConcurrentQueue<string> unobserved = new();
+
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args) => unobserved.Enqueue(args.Exception.ToString());
+
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+
+        try
+        {
+            await using ReadRig rig = new(
+                unnamed,
+                [PoolOf(unnamed), PoolOf(scheduler)],
+                o => o.QueryTimeout = TimeSpan.FromSeconds(1),
+                s => s.AddSingleton<IPostgresPoolIdentitySource>(late));
+
+            Read read = await rig.ReadAsync();
+            read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
+
+            release.Set();
+            SpinWait.SpinUntil(() => rig.Asks.Running == 0, TimeSpan.FromSeconds(30)).Should().BeTrue("the abandoned ask threw and ended");
+
+            for (int i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            unobserved.Should().BeEmpty("what an abandoned source threw is read and dropped, never left to the finalizer");
+            read.Logs.Should().NotContain("S3NT1NEL-abandoned-failure", "and never logged");
+        }
+        finally
+        {
+            release.Set();
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+    }
+
+    [Fact]
+    public async Task A_null_source_is_skipped_and_the_sources_after_it_are_still_asked()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scheduler = Source("scheduler-pool", Own + ";Application Name=scheduler");
+        IdentitySource after = new(scheduler);
+
         Read read = await ReadAsync(
             unnamed,
             [PoolOf(unnamed), PoolOf(scheduler)],
-            configure: o => o.QueryTimeout = TimeSpan.FromSeconds(1),
-            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(slow).AddSingleton<IPostgresPoolIdentitySource>(after));
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(_ => null!).AddSingleton<IPostgresPoolIdentitySource>(after));
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "the read does not wait for a source that outlasts the budget");
+        after.Calls.Should().Be(1);
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(2, 200, 0));
+    }
+
+    [Fact]
+    public async Task An_endless_sequence_of_null_elements_is_read_no_further_than_the_cap_and_says_it_was_cut_off()
+    {
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        int produced = 0;
+        IEnumerable<NpgsqlDataSource> Nulls()
+        {
+            while (true)
+            {
+                Interlocked.Increment(ref produced);
+                yield return null!;
+            }
+        }
+
+        Read read = await ReadAsync(
+            unnamed,
+            [PoolOf(unnamed), "ghost"],
+            services: s => s.AddSingleton<IPostgresPoolIdentitySource>(new LazySource(Nulls)));
+
+        produced.Should().Be(NamedPoolIdentities.MaxExamined + 1, "null elements count toward the look, so the thread is not held for the whole budget: the cap's room (one held by the studio), then one more to see there is more");
         read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
-        after.Calls.Should().Be(0, "the budget is over: no source is asked after it");
+    }
+
+    [Fact]
+    public async Task A_scoped_and_a_transient_identity_source_are_resolved_in_the_walks_scope_and_disposed_with_it()
+    {
+        // The Connection page's reader is a singleton over the root provider, and scopes are validated: a scoped source resolved from the
+        // root would throw, so it is asked in the scope of the walk, which disposes what it made.
+        const string Own = "Host=127.0.0.1;Port=1;Database=orders;Username=app;Timeout=1";
+
+        await using NpgsqlDataSource unnamed = Source(null, Own);
+        await using NpgsqlDataSource scoped = Source("scoped-pool", Own + ";Application Name=scoped");
+        await using NpgsqlDataSource transient = Source("transient-pool", Own + ";Application Name=transient");
+        Probe probe = new(scoped, transient);
+
+        string meterName = "DataStudio.Postgres.Tests.Named." + Guid.NewGuid().ToString("N");
+        using Meter meter = new(meterName);
+        NpgsqlPoolInstruments names = NpgsqlPoolInstruments.UpToNpgsql9;
+        string[] reported = [PoolOf(unnamed), "scoped-pool", "transient-pool"];
+        meter.CreateObservableUpDownCounter(names.Usage, () => reported.SelectMany(pool => new[]
+        {
+            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "idle")),
+            new Measurement<int>(0, new KeyValuePair<string, object?>(names.PoolNameTag, pool), new KeyValuePair<string, object?>(names.StateTag, "used")),
+        }));
+        meter.CreateObservableUpDownCounter(names.Max, () => reported.Select(pool => new Measurement<int>(100, new KeyValuePair<string, object?>(names.PoolNameTag, pool))));
+
+        ServiceCollection collection = new();
+        collection.AddLogging();
+        collection.AddSingleton(new SessionPoolObserver(meterName));
+        collection.AddSingleton(unnamed);
+        collection.AddSingleton(probe);
+        collection.AddScoped<IPostgresPoolIdentitySource, ScopedPools>();
+        collection.AddTransient<IPostgresPoolIdentitySource, TransientPools>();
+        collection.AddDataStudio().AddPostgres();
+
+        await using ServiceProvider root = collection.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false });
+
+        DataSourceOnly database = new(unnamed);
+        ResolvedSource resolved = new(new StudioScope("default", "default", null), new StudioSourceRegistration("default", "Default", StudioSourceKind.DataSource), database);
+
+        ConnectionFacts facts = await root.GetRequiredService<DataStudio.Postgres.Services.Connection.IConnectionFactsSource>().GetAsync(resolved, Token);
+
+        facts.Siblings.Should().Be(new ConnectionPoolSiblings(3, 300, 0), "both were asked, each in the walk's scope");
+        probe.ScopedDisposed.Should().BeTrue("the scoped source is disposed with the walk's scope");
+        probe.TransientDisposed.Should().BeTrue("so is the transient one");
+    }
+
+    private sealed record Probe(NpgsqlDataSource Scoped, NpgsqlDataSource Transient)
+    {
+        public bool ScopedDisposed { get; set; }
+
+        public bool TransientDisposed { get; set; }
+    }
+
+    private sealed class ScopedPools(Probe probe) : IPostgresPoolIdentitySource, IDisposable
+    {
+        public IEnumerable<NpgsqlDataSource> GetDataSources() => [probe.Scoped];
+
+        public void Dispose() => probe.ScopedDisposed = true;
+    }
+
+    private sealed class TransientPools(Probe probe) : IPostgresPoolIdentitySource, IDisposable
+    {
+        public IEnumerable<NpgsqlDataSource> GetDataSources() => [probe.Transient];
+
+        public void Dispose() => probe.TransientDisposed = true;
+    }
+
+    [Fact]
+    public void The_quiet_note_and_the_caveat_name_the_identity_source_as_the_remedy_of_a_pool_the_studio_cannot_identify_and_only_of_that()
+    {
+        const string Remedy = "registering an IPostgresPoolIdentitySource that returns the data source lets the advisor identify the pool";
+
+        HealthVerdict quiet = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 2)));
+        string note = quiet.Note!;
+
+        note.Should().Contain("that the studio does not resolve (" + Remedy + "), or several data sources that share one name");
+        note.Should().NotContain("share one name (", "the remedy is not said to fix several data sources that share one name");
+        note.Should().NotContain("listing the data source", "the alternative is the Postgres module's, and is in the docs");
+
+        HealthFinding finding = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(2, 200, 1))).Findings.Should().ContainSingle().Subject;
+
+        finding.Caveat.Should().Contain("A named pool the studio does not resolve is identified by registering an IPostgresPoolIdentitySource that returns the data source. Several pools");
+        finding.Caveat.Should().NotContain("share one name (", "nor is the remedy said to fix a shared name");
+        finding.Caveat.Should().NotContain("listing the data source");
+        finding.Caveat.Should().NotContain("MartenOptions").And.NotContain("AddMarten");
     }
 
     [Fact]
@@ -518,7 +763,8 @@ public sealed class NamedPoolSiblingsTests
             services: s => s.AddSingleton<IPostgresPoolIdentitySource>(new LazySource(Endless)));
 
         // The studio's own provider held one (the data source the application registered), so the cap has MaxExamined - 1 left.
-        produced.Should().Be(NamedPoolIdentities.MaxExamined, "the sequence is read until a data source beyond the cap shows up, and no further");
+        // Room plus one are looked at, and one more is produced to see there is more.
+        produced.Should().Be(NamedPoolIdentities.MaxExamined + 1, "the sequence is read until one element beyond the cap's room shows up, and no further");
         read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(1, 100, 1, CutOff: 1));
     }
 
@@ -1000,7 +1246,8 @@ public sealed class NamedPoolSiblingsTests
 
         public Exception? Throws { get; init; }
 
-        public TimeSpan Slow { get; init; }
+        /// <summary>Blocks the call until it is set, as a source that is slow or never returns does.</summary>
+        public ManualResetEventSlim? Gate { get; init; }
 
         public bool ReturnsNull { get; init; }
 
@@ -1008,14 +1255,11 @@ public sealed class NamedPoolSiblingsTests
         {
             Interlocked.Increment(ref calls);
 
+            Gate?.Wait();
+
             if (Throws is not null)
             {
                 throw Throws;
-            }
-
-            if (Slow > TimeSpan.Zero)
-            {
-                Thread.Sleep(Slow);
             }
 
             return ReturnsNull ? null! : (IEnumerable<NpgsqlDataSource>)(object)dataSources;

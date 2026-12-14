@@ -778,9 +778,12 @@ builder.Services.AddKeyedSingleton("web/sql", (sp, _) => NpgsqlDataSource.Create
 builder.Services.AddKeyedSingleton("web/orm", (sp, _) => NpgsqlDataSource.Create(Configure(sp, "web/orm")));
 builder.Services.AddSingleton<IPostgresPoolIdentitySource, KeyedPools>();
 
+// A singleton: it is asked by one caller at a time, on a thread-pool thread, and given up at the sweep's QueryTimeout.
 sealed class KeyedPools(IServiceProvider services) : IPostgresPoolIdentitySource
 {
-    // Return what the container already built: a data source created here would be one more pool, which C18 would then count.
+    // The data sources are built once, at composition. Resolving a keyed singleton the application has not used yet builds its
+    // pool (it then appears in Npgsql's meter; no connection is opened), so register the pools the application uses, and return
+    // them without blocking: a data source created here, on every ask, would be one more pool, which C18 would then count.
     public IEnumerable<NpgsqlDataSource> GetDataSources() =>
     [
         services.GetRequiredKeyedService<NpgsqlDataSource>("web/sql"),
@@ -792,7 +795,8 @@ sealed class KeyedPools(IServiceProvider services) : IPostgresPoolIdentitySource
 The studio asks it only while a sweep has a named pool it could not identify through the data sources above - never at
 registration or startup, never when every pool name already parses - after those sources, under the same `QueryTimeout`, the same
 cap of 256 data sources (these count too) and the same containment: a source that throws, a slow one, a `null` result and a `null`
-element leave their pools "not identified" and break nothing. The data sources it hands over never become a source: they are not in
+element leave their pools "not identified" and break nothing. It is asked by one caller at a time: while an earlier call of a source
+has not returned it is not asked again, and its pools are said to be not identified in time. The data sources it hands over never become a source: they are not in
 the scope picker or the sweep, and no authorization decision is made about them. The studio never opens, browses, sweeps or disposes
 them.
 
@@ -803,12 +807,21 @@ the sweep's target.
 A named pool whose data source is one of these (or one the host's `IPostgresPoolIdentitySource` hands over) is compared by that data source's host, port, database and login and counted like
 an unnamed pool, **when exactly one data source reports under the name**. Several under one name - a factory that names every
 tenant's data source alike, a multi-host data source whose every per-host pool reports its name - cannot be told apart and are not
-judged. **A named pool the studio does not resolve is not judged** (the ways to have it judged are, in order of fit: register an `IPostgresPoolIdentitySource` for pools the studio should not browse; list the data source with `AddDataSource` where it should be browsed too; or accept C18, and drop its `Name` and `Application Name` where the label in `pg_stat_activity` is not wanted): the check is still quiet, but it says *"Not judged for N named
+judged. **A named pool the studio does not resolve is not judged:** the check is still quiet, but it says *"Not judged for N named
 pool(s) of this process that the studio cannot identify"* instead of "nothing found", naming the reasons that apply, and when it
 fires the title and the evidence row *Named pools not identified* count them. The walk over the sources is bounded: it stops at
 `QueryTimeout` or after 256 sources, and the pools it did not reach are then said to be "not judged because the studio could not
 identify them in time". A pool name that is a connection string naming no `Host` is not judged either (Npgsql does not read
 `PGHOST`).
+
+**To have a named pool judged**, one of four separate things, in this order of fit:
+
+1. Register an `IPostgresPoolIdentitySource` that returns the data source (above). It works in every module and never makes the
+   data source a source the studio lists.
+2. In the Postgres module, list the data source with `AddDataSource` where it should also be browsed and swept.
+3. Drop the data source's `Name` and `Application Name`, so that its pool is named by its connection string: it is then judged, and
+   its sessions lose their label in `pg_stat_activity`, Sessions › By application and C14.
+4. Accept C18 (`AcceptedChecks`): the pool stays not judged.
 
 **On Npgsql 11, when the data source's own pool shares its name.** Npgsql reports a pool's usage under the pool's name alone, so
 two data sources with the same `Application Name` (and no `Name`) are one tally the studio cannot split - the second data source built

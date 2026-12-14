@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
@@ -96,6 +97,10 @@ internal static class DiagnosticsCoreRegistration
         services.TryAddSingleton<SessionPoolObserver>();
         services.TryAddSingleton<ISessionActivityReader, SessionActivityReader>();
         services.TryAddSingleton<SessionActivitySnapshots>();
+
+        // Issue #209: the asks in flight of the host's IPostgresPoolIdentitySource, one per source type - a singleton of this
+        // container, never a static, because several hosts live in one process.
+        services.TryAddSingleton<PoolIdentityAsks>();
 
         // W5-CAP: Storage. The facts are the database's - one read per database per HealthInterval, single flight, the same
         // for every reader.

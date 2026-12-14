@@ -168,6 +168,8 @@ public class StudioRegistrationTests
         (typeof(SessionPoolObserver), ServiceLifetime.Singleton, How.Type, typeof(SessionPoolObserver)),
         (typeof(ISessionActivityReader), ServiceLifetime.Singleton, How.Type, typeof(SessionActivityReader)),
         (typeof(SessionActivitySnapshots), ServiceLifetime.Singleton, How.Type, typeof(SessionActivitySnapshots)),
+        // Issue #209: the asks of the host's IPostgresPoolIdentitySource still running, one per source type - the engine's, internal.
+        (typeof(PoolIdentityAsks), ServiceLifetime.Singleton, How.Type, typeof(PoolIdentityAsks)),
         (typeof(SessionHolderNames), ServiceLifetime.Scoped, How.Type, typeof(SessionHolderNames)),
         (typeof(ISessionActivityService), ServiceLifetime.Scoped, How.Type, typeof(SessionActivityService)),
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),

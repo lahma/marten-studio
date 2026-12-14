@@ -25,11 +25,15 @@ namespace DataStudio.Postgres;
 /// </para>
 /// <para>
 /// <b>When it is asked.</b> Only while a health sweep or the Connection page has a named pool it could not identify through the
-/// data sources the studio holds, after those, within the sweep's <c>QueryTimeout</c> and a cap on the data sources one read
-/// looks at that these count toward; never at registration or startup, and never when every pool's name already says where it
-/// connects. An exception, a slow answer, a <see langword="null" /> result or a <see langword="null" /> element leaves the pools
-/// it would have identified "not identified" and breaks nothing. The answer is read on a thread-pool thread, so a slow one does
-/// not hold the sweep; cache nothing you cannot afford to be called often, and return what you hold without blocking.
+/// data sources the studio holds, after those, within the sweep's <c>QueryTimeout</c>; never at registration or startup, and never
+/// when every pool's name already says where it connects. One read looks at no more than 256 data sources in all, the
+/// studio's own and the ones this hands over; the pools of any beyond that are "not identified". An exception, a slow answer, a <see langword="null" /> result
+/// or a <see langword="null" /> element leaves the pools it would have identified "not identified" and breaks nothing.
+/// </para>
+/// <para>
+/// <b>Register it as a singleton, and do not block.</b> It is called on a thread-pool thread and given up at the budget, and it is
+/// asked by one caller at a time: while an earlier call has not returned it is not asked again. It may be asked on every sweep of
+/// every database: return what you already hold, without blocking and without building one.
 /// </para>
 /// <para>New members are added only as default interface members.</para>
 /// </remarks>
@@ -39,6 +43,6 @@ public interface IPostgresPoolIdentitySource
     /// The data sources this application already holds, whose pools may be named in the process: its keyed or registered
     /// <see cref="NpgsqlDataSource" />s, not new ones.
     /// </summary>
-    /// <returns>The held data sources, as many as are known now; <see langword="null" /> or an empty sequence when there are none.</returns>
+    /// <returns>The data sources, or an empty sequence.</returns>
     IEnumerable<NpgsqlDataSource> GetDataSources();
 }
