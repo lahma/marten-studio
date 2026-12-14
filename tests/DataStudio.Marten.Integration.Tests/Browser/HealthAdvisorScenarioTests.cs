@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Sample.Marten.Domain;
@@ -126,6 +127,22 @@ public class HealthAdvisorScenarioTests(BrowserSuiteFixture fixture)
                 ILocator listed = studio.Page.Locator(".ms-health-critical-line .ms-health-critical-link").Filter(new LocatorFilterOptions { HasTextString = "T11" });
                 (await listed.CountAsync()).Should().Be(1, "the Critical list names each Critical finding the visitor is shown");
                 (await listed.GetAttributeAsync("href")).Should().EndWith("#" + t11Card, "the link names the card");
+
+                // The first area's heading stands as far below the Critical line as every other area's heading stands below the area before it.
+                JsonElement gaps = await studio.Page.EvaluateAsync<JsonElement>(
+                    """
+                    () => {
+                        const line = document.querySelector('.ms-health-critical-line');
+                        const areas = [...document.querySelectorAll('.ms-health-findings > .ms-health-area')];
+                        const gap = (above, area) => area.querySelector(':scope > .ms-section-title').getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+                        return { first: gap(line, areas[0]), others: areas.slice(1).map((area, i) => gap(areas[i], area)) };
+                    }
+                    """);
+                double first = gaps.GetProperty("first").GetDouble();
+                double[] others = [.. gaps.GetProperty("others").EnumerateArray().Select(static x => x.GetDouble())];
+                others.Should().NotBeEmpty("the sample's findings fall in more than one area");
+                others.Should().OnlyContain(gap => Math.Abs(gap - first) <= 1,
+                    $"the first area's heading is {first:0.#} px below the Critical line, as far as each other area's heading is below the area before it");
                 await listed.ClickAsync();
                 await studio.Page.WaitForFunctionAsync(
                     "id => document.activeElement && document.activeElement.tagName === 'SUMMARY' && document.activeElement.parentElement.id === id",
