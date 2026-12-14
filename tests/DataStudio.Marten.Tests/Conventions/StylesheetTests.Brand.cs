@@ -59,10 +59,11 @@ public partial class StylesheetTests
                         ".ms-studio[data-theme=\"dark\"]" => "dark-explicit",
                         _ => string.Empty,
                     };
-                    Match declaration = Regex.Match(buffer.ToString(), @"^\s*--ms-color-(?<name>[a-z-]+)\s*:\s*(?<value>#[0-9a-fA-F]{6})\s*$", RegexOptions.None, TimeSpan.FromSeconds(5));
+                    Match declaration = Regex.Match(buffer.ToString(), @"^\s*--ms-(?<kind>color|json)-(?<name>[a-z-]+)\s*:\s*(?<value>#[0-9a-fA-F]{6})\s*$", RegexOptions.None, TimeSpan.FromSeconds(5));
                     if (key.Length > 0 && declaration.Success)
                     {
-                        found[key][declaration.Groups["name"].Value] = declaration.Groups["value"].Value.ToLowerInvariant();
+                        string name = declaration.Groups["kind"].Value == "json" ? "json-" + declaration.Groups["name"].Value : declaration.Groups["name"].Value;
+                        found[key][name] = declaration.Groups["value"].Value.ToLowerInvariant();
                     }
 
                     buffer.Clear();
@@ -104,6 +105,29 @@ public partial class StylesheetTests
         yield return ("button and badge text on the danger fill", "text-inverse", "danger", 4.5);
         yield return ("badge text on the warning fill", "text-inverse", "warning", 4.5);
         yield return ("control edge on surface", "border-strong", "surface", 3);
+
+        // The text of a selected row (.ms-doc-row-selected, .ms-plan-row-selected, .ms-k-anchor-row) is drawn on the accent's tint.
+        foreach (string foreground in new[] { "text", "text-secondary", "text-muted", "primary" })
+        {
+            yield return ($"{foreground} on the selected row", foreground, "primary-light", 4.5);
+        }
+
+        // The JSON viewer's syntax colours on the surface, the hovered row and the focused row, and its gutter and badge.
+        foreach (string syntax in new[] { "key", "string", "number", "boolean", "null", "punct", "brace", "date", "guid", "url", "binary" })
+        {
+            foreach (string row in new[] { "surface", "json-row-hover", "json-row-focus" })
+            {
+                yield return ($"JSON {syntax} on {row}", "json-" + syntax, row, 4.5);
+            }
+        }
+
+        foreach (string row in new[] { "json-gutter-bg", "json-row-hover", "json-row-focus" })
+        {
+            yield return ($"JSON gutter text on {row}", "json-gutter-text", row, 4.5);
+        }
+
+        yield return ("JSON badge text on its badge", "json-badge-text", "json-badge-bg", 4.5);
+        yield return ("JSON search hit text on its mark", "json-hit-text", "json-hit-bg", 4.5);
     }
 
     /// <summary>Every theme declares every colour token, and the system spelling and the explicit spelling of a theme say the same thing.</summary>
@@ -114,12 +138,13 @@ public partial class StylesheetTests
     {
         Dictionary<string, Dictionary<string, string>> tokens = ThemeTokens();
 
-        tokens[theme + "-system"].Keys.Should().BeEquivalentTo(ColorTokens, "the {0} theme's system spelling declares the whole palette", theme);
-        tokens[theme + "-explicit"].Keys.Should().BeEquivalentTo(ColorTokens, "the {0} theme's explicit spelling declares the whole palette", theme);
+        tokens[theme + "-system"].Keys.Should().Contain(ColorTokens, "the {0} theme's system spelling declares the whole palette", theme);
+        tokens[theme + "-explicit"].Keys.Should().Contain(ColorTokens, "the {0} theme's explicit spelling declares the whole palette", theme);
+        tokens[theme + "-system"].Keys.Should().BeEquivalentTo(tokens[theme + "-explicit"].Keys, "both spellings declare the same tokens, the JSON viewer's among them");
 
-        foreach (string token in ColorTokens)
+        foreach (string token in tokens[theme + "-explicit"].Keys)
         {
-            tokens[theme + "-system"][token].Should().Be(tokens[theme + "-explicit"][token], "--ms-color-{0} must be one colour however the {1} theme is reached", token, theme);
+            tokens[theme + "-system"][token].Should().Be(tokens[theme + "-explicit"][token], "--ms-*-{0} must be one colour however the {1} theme is reached", token, theme);
         }
     }
 
