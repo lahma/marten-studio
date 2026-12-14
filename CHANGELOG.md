@@ -7,6 +7,11 @@ The tenth preview of 3.0.
   `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
   key referencing the partition directly depends on is never reported: of two unique duplicates on the partition, T04 could name that one,
   which Postgres refuses to drop (#178, since 3.0.0-preview.9 and 2.0.7).
+- **Fix, Postgres module, Connection:** on a host running Npgsql 11, the major Marten 10 and WolverineFx 7 bring, the page said
+  "This Npgsql (11.0.0) is newer than the studio knows". The catalogue now covers Npgsql 11, which reads the same environment
+  variables as 10, adds no keyword and removed `Multiplexing` and `Write Coalescing Buffer Threshold Bytes`; the Multiplexing hint
+  says Npgsql 11 removed it. Tests now hold the catalogue to the latest Npgsql the build tests against and to the one Marten
+  resolves, so the next major cannot leave it behind (#208, since 2.0.2).
 - **Pages, every module:** a page leads with what the visitor came for. Its explanations are in its About panel and a control's note
   in a hint beside the control, which is also the control's description for a screen reader; a notice that changes how to read the
   screen stays in sight as one line. The pages below are the first ones built this way.
