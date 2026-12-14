@@ -216,19 +216,19 @@ Steps 4, 6 and 7 touch different modules and run in parallel worktrees, as do th
 
 **Phase 2: details and Projections**
 
-- [ ] 9. Stream, Document, Row, Table, Kafka record and topic: `StreamDetail.razor`, `DocumentDetail.razor`, `RowDetail.razor`, `ObjectDetail.razor`, `KafkaRecordBody.razor`, `KafkaTopicBody.razor`.
-- [ ] 10. Projections: `Projections.razor`. The daemon card becomes one status line with its details folded, the legend becomes `About`, `Rebuild` moves into each row's `⋯`.
+- [x] 9. Stream, Document, Row, Table, Kafka record and topic: `StreamDetail.razor`, `DocumentDetail.razor`, `RowDetail.razor`, `ObjectDetail.razor`, `KafkaRecordBody.razor`, `KafkaTopicBody.razor`.
+- [x] 10. Projections: `Projections.razor`. The daemon card becomes one status line with its details folded, the legend becomes `About`, `Rebuild` moves into each row's `⋯`.
 
 **Phase 3: monitors and reports**
 
-- [ ] 11. Health: `HealthPage.razor` and its finding components.
-- [ ] 12. The overviews: `Overview.razor`, `PostgresOverview.razor`, `SqliteOverview.razor`. What needs attention comes first, as links. The tiles become a `FactLine`. The configuration block becomes links to Configuration and Connection.
-- [ ] 13. Sessions, Connection, Server, Replication, Storage, Maintenance, Statements, Configuration, Schema, Dead letters, Event flow, Relationships: the intro becomes `About`, tiles become a `FactLine` or `StatLink`s, the main content is marked.
+- [x] 11. Health: `HealthPage.razor` and its finding components.
+- [x] 12. The overviews: `Overview.razor`, `PostgresOverview.razor`, `SqliteOverview.razor`. What needs attention comes first, as links. The tiles become a `FactLine`. The configuration block becomes links to Configuration and Connection.
+- [x] 13. Sessions, Connection, Server, Replication, Storage, Maintenance, Statements, Configuration, Schema, Dead letters, Event flow, Relationships: the intro becomes `About`, tiles become a `FactLine` or `StatLink`s, the main content is marked.
 
 **Phase 4: chrome and look**
 
-- [ ] 14. The rail's sections fold and are remembered, and the section of the page on screen is always open. The front page's tiles show each module's badges.
-- [ ] 15. The brand sheet: a page artifact with the typeface pairs, the palettes and the marks. The owner picks one of each.
+- [x] 14. The rail's sections fold and are remembered, and the section of the page on screen is always open. The front page's tiles show each module's badges.
+- [x] 15. The brand sheet: a page artifact with the typeface pairs, the palettes and the marks. The owner picks one of each. Picked by the owner on 2026-12-14: typeface pair B (IBM Plex Sans and IBM Plex Mono), palette 1 Harbor, mark X (the sliced D).
 - [ ] 16. Apply the pick: the fonts with their licence file in `src/DataStudio/wwwroot/fonts/`, `@font-face` and the two font tokens in `studio.css`; the palette's tokens in both themes, with `StylesheetTests.Contrast` measured again; the mark in `NavMenu.razor`, `Front.razor` and `favicon.svg`. Recorded as a design decision of its own.
 - [ ] 17. The look: one appended section `UX3-LOOK` with the token-use changes listed under *The look, last*, and a last sweep for rules the earlier steps left dead.
 - [ ] 18. Retake `docs/screenshots/` in both themes, update the pictures the READMEs use, and write the CHANGELOG entry.
