@@ -5,7 +5,7 @@ namespace DataStudio.Kafka.Tests.Logging;
 /// <summary>
 /// <see cref="KafkaLogOnce" /> answers "first" to exactly one of any number of concurrent callers for a key: two reads that fail together
 /// (a group description and a group offsets read while the broker is away) must write one Warning 9654, not two. It never holds more than
-/// <see cref="KafkaLogOnce.MaxKeys" /> keys, and a key inside its window is answered without taking the lock.
+/// <see cref="KafkaLogOnce.MaxKeys" /> per-resource keys and never evicts a per-cluster one, and a key inside its window is answered without taking the lock.
 /// </summary>
 public class KafkaLogOnceTests
 {
@@ -16,7 +16,7 @@ public class KafkaLogOnceTests
     private const int KeysBelowCap = 1_000;
 
     /// <summary>Several times the cap, so that the helper evicts while the threads are still acquiring.</summary>
-    private const int KeysAboveCap = 5_000;
+    private const int KeysAboveCap = 20_000;
 
     /// <summary>Fresh keys that arrive at a full helper whose every key has expired, fewer than the cap.</summary>
     private const int FreshKeys = 1_000;
@@ -60,10 +60,10 @@ public class KafkaLogOnceTests
 
             for (int key = 0; key < KafkaLogOnce.MaxKeys; key++)
             {
-                once.ShouldLog("seed|" + key).Should().BeTrue($"key seed|{key} is new or expired in round {round}");
+                once.ShouldLog("seed|" + key, KafkaLogKeyKind.Resource).Should().BeTrue($"key seed|{key} is new or expired in round {round}");
             }
 
-            once.Count.Should().Be(KafkaLogOnce.MaxKeys);
+            once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys);
             clock.Advance(KafkaLogOnce.Window);
 
             // Every thread walks every fresh key from a start of its own and with nothing keeping them in step: the first fresh key to arrive finds
@@ -77,7 +77,7 @@ public class KafkaLogOnceTests
                 {
                     int key = (index * (FreshKeys / Threads) + step) % FreshKeys;
 
-                    if (once.ShouldLog("fresh|" + key))
+                    if (once.ShouldLog("fresh|" + key, KafkaLogKeyKind.Resource))
                     {
                         Interlocked.Increment(ref firsts[key]);
                     }
@@ -89,7 +89,7 @@ public class KafkaLogOnceTests
                 firsts[key].Should().Be(1, $"key fresh|{key} is new, so exactly one of {Threads} concurrent callers is first (round {round})");
             }
 
-            once.Count.Should().Be(FreshKeys, "the seeds were all expired when the first fresh key needed room, and were all dropped");
+            once.ResourceCount.Should().Be(FreshKeys, "the seeds were all expired when the first fresh key needed room, and were all dropped");
         }
     }
 
@@ -108,7 +108,7 @@ public class KafkaLogOnceTests
             again[key].Should().Be(0, $"key {key} is inside its window and was never evicted");
         }
 
-        once.Count.Should().Be(KeysBelowCap);
+        once.ResourceCount.Should().Be(KeysBelowCap);
     }
 
     [Fact]
@@ -123,25 +123,25 @@ public class KafkaLogOnceTests
         {
             // A tick a key, so that "the oldest" is defined; all of them far inside one window.
             clock.Advance(TimeSpan.FromTicks(1));
-            once.ShouldLog("cap|" + key).Should().BeTrue($"key cap|{key} is new");
-            once.Count.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys, $"after key cap|{key}");
+            once.ShouldLog("cap|" + key, KafkaLogKeyKind.Resource).Should().BeTrue($"key cap|{key} is new");
+            once.ResourceCount.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys, $"after key cap|{key}");
         }
 
-        once.Count.Should().Be(KafkaLogOnce.MaxKeys, $"{total} distinct keys were logged inside one window");
+        once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys, $"{total} distinct keys were logged inside one window");
 
         // The newest keys are all still remembered (and asking about one changes nothing).
         for (int key = Extra; key < total; key++)
         {
-            once.ShouldLog("cap|" + key).Should().BeFalse($"key cap|{key} is one of the newest {KafkaLogOnce.MaxKeys} and inside its window");
+            once.ShouldLog("cap|" + key, KafkaLogKeyKind.Resource).Should().BeFalse($"key cap|{key} is one of the newest {KafkaLogOnce.MaxKeys} and inside its window");
         }
 
         // The oldest were evicted, and err on the side of one more line: each is first again.
         for (int key = 0; key < Extra; key++)
         {
-            once.ShouldLog("cap|" + key).Should().BeTrue($"key cap|{key} was the oldest and was evicted before its window ended");
+            once.ShouldLog("cap|" + key, KafkaLogKeyKind.Resource).Should().BeTrue($"key cap|{key} was the oldest and was evicted before its window ended");
         }
 
-        once.Count.Should().Be(KafkaLogOnce.MaxKeys);
+        once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class KafkaLogOnceTests
         for (int key = 0; key < Old; key++)
         {
             clock.Advance(TimeSpan.FromTicks(1));
-            once.ShouldLog("old|" + key).Should().BeTrue();
+            once.ShouldLog("old|" + key, KafkaLogKeyKind.Resource).Should().BeTrue();
         }
 
         clock.Advance(KafkaLogOnce.Window);
@@ -164,21 +164,21 @@ public class KafkaLogOnceTests
         for (int key = 0; key < live; key++)
         {
             clock.Advance(TimeSpan.FromTicks(1));
-            once.ShouldLog("live|" + key).Should().BeTrue();
+            once.ShouldLog("live|" + key, KafkaLogKeyKind.Resource).Should().BeTrue();
         }
 
-        once.Count.Should().Be(KafkaLogOnce.MaxKeys, "the cap is reached with the old keys expired and the live keys inside their window");
+        once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys, "the cap is reached with the old keys expired and the live keys inside their window");
 
-        once.ShouldLog("new").Should().BeTrue();
-        once.Count.Should().Be(live + 1, "the new key took the room of every expired key, and of nothing else");
+        once.ShouldLog("new", KafkaLogKeyKind.Resource).Should().BeTrue();
+        once.ResourceCount.Should().Be(live + 1, "the new key took the room of every expired key, and of nothing else");
 
         for (int key = 0; key < live; key++)
         {
-            once.ShouldLog("live|" + key).Should().BeFalse($"key live|{key} was inside its window and must not have been evicted");
+            once.ShouldLog("live|" + key, KafkaLogKeyKind.Resource).Should().BeFalse($"key live|{key} was inside its window and must not have been evicted");
         }
 
-        once.ShouldLog("new").Should().BeFalse();
-        once.ShouldLog("old|0").Should().BeTrue("an expired key was dropped and is first again");
+        once.ShouldLog("new", KafkaLogKeyKind.Resource).Should().BeFalse();
+        once.ShouldLog("old|0", KafkaLogKeyKind.Resource).Should().BeTrue("an expired key was dropped and is first again");
     }
 
     [Fact]
@@ -200,12 +200,12 @@ public class KafkaLogOnceTests
                     // Every thread asks the same key at once, so the callers of a new key race to log it.
                     barrier.SignalAndWait(stop.Token);
 
-                    if (once.ShouldLog("many|" + key))
+                    if (once.ShouldLog("many|" + key, KafkaLogKeyKind.Resource))
                     {
                         Interlocked.Increment(ref firsts[key]);
                     }
 
-                    int count = once.Count;
+                    int count = once.ResourceCount;
 
                     lock (observed)
                     {
@@ -216,27 +216,70 @@ public class KafkaLogOnceTests
             stop);
 
         highest.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys, "no observation, by any thread, saw more keys than the cap");
-        once.Count.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys);
+        once.ResourceCount.Should().BeLessThanOrEqualTo(KafkaLogOnce.MaxKeys);
 
         for (int key = 0; key < KeysAboveCap; key++)
         {
-            firsts[key].Should().BeGreaterThanOrEqualTo(1, $"key {key} was new, so somebody was first");
+            // Every thread asks key k, and only key k, between two barriers, so the only key that can arrive at a full set in that phase is k itself,
+            // before it is stored: nothing can evict k while its callers are still asking, and exactly one of them is first.
+            firsts[key].Should().Be(1, $"key {key} was new when {Threads} threads asked for it together, and nothing evicts it before they have all answered");
         }
     }
 
     [Fact]
-    public void A_key_inside_its_window_is_answered_while_another_thread_holds_the_lock()
+    public void Per_cluster_keys_survive_any_number_of_per_resource_keys_inside_one_window()
     {
+        const int ResourceKeys = 20_000;
         DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
         KafkaLogOnce once = new(clock);
-        once.ShouldLog("hot").Should().BeTrue();
+
+        string[] clusterKeys = ["a|unavailable", "auth|a", "index|a", "b|unavailable", "cluster-policy|a|System.InvalidOperationException"];
+
+        foreach (string key in clusterKeys)
+        {
+            once.ShouldLog(key, KafkaLogKeyKind.Cluster).Should().BeTrue($"{key} is new");
+        }
+
+        for (int key = 0; key < ResourceKeys; key++)
+        {
+            clock.Advance(TimeSpan.FromTicks(1));
+            once.ShouldLog("a|Metadata|Topic|topic-" + key, KafkaLogKeyKind.Resource).Should().BeTrue();
+        }
+
+        once.ResourceCount.Should().Be(KafkaLogOnce.MaxKeys, "the per-resource set is capped");
+        once.ClusterCount.Should().Be(clusterKeys.Length, "no per-resource key took the room of a per-cluster one");
+
+        foreach (string key in clusterKeys)
+        {
+            once.ShouldLog(key, KafkaLogKeyKind.Cluster).Should().BeFalse($"{key} is inside its window and was never evicted");
+        }
+
+        once.ClusterCount.Should().Be(clusterKeys.Length);
+
+        // The same text under the other kind is another key: the two sets are held apart.
+        once.ShouldLog(clusterKeys[0], KafkaLogKeyKind.Resource).Should().BeTrue();
+
+        // A per-cluster key is first again once its window has passed, like any other.
+        clock.Advance(KafkaLogOnce.Window);
+        once.ShouldLog(clusterKeys[0], KafkaLogKeyKind.Cluster).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_key_inside_its_window_is_answered_while_another_thread_holds_the_lock(bool perResource)
+    {
+        KafkaLogKeyKind kind = perResource ? KafkaLogKeyKind.Resource : KafkaLogKeyKind.Cluster;
+        DataStudio.Postgres.Tests.Support.ManualTimeProvider clock = new();
+        KafkaLogOnce once = new(clock);
+        once.ShouldLog("hot", kind).Should().BeTrue();
 
         bool answer = true;
         using ManualResetEventSlim answered = new(false);
 
         Thread reader = new(() =>
         {
-            answer = once.ShouldLog("hot");
+            answer = once.ShouldLog("hot", kind);
             answered.Set();
         })
         {
@@ -272,7 +315,7 @@ public class KafkaLogOnceTests
                     // A thread that threw cancels the others' wait, so that they end instead of waiting for it for ever.
                     barrier.SignalAndWait(stop.Token);
 
-                    if (once.ShouldLog(prefix + key))
+                    if (once.ShouldLog(prefix + key, KafkaLogKeyKind.Resource))
                     {
                         Interlocked.Increment(ref firsts[key]);
                     }
