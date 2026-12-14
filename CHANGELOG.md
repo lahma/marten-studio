@@ -3,11 +3,20 @@
 The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and WolverineFx.Kafka 7.0.0.
 
 - Needs the stable releases: Marten 10.0.0 (`Marten [10.0.0, 11.0.0)`, which brings JasperFx 3.24.0 and Weasel 10.0.1), for the Fisher
-  module Fisher 2.0.0 (`[2.0.0, 3.0.0)`) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0 (`[7.0.0, 8.0.0)`, which brings JasperFx
-  3.24.1 and still Dekaf 1.32.1). The store kit's `JasperFx.Events` floor is 3.23.0, the lower of what Fisher and Marten declare, and the
-  Dekaf driver's own floor stays Dekaf 1.31.0. No table, column or member the studio reads changed between the release candidates and
-  these releases. An application with composite projections should take Marten 10.0.1, which fixes their side effects staying off after
-  the daemon's start (marten#6270); the studio itself needs no more than 10.0.0.
+  module Fisher 2.0.0 (`[2.0.0, 3.0.0)`) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0 (`[7.0.0, 8.0.0)`, which brings
+  JasperFx 3.24.1 and still Dekaf 1.32.1). The store kit's `JasperFx.Events` floor is 3.23.0, the lower of what Fisher and Marten
+  declare; the Dekaf driver's own floor moves too (next entry). No table, column or member the studio reads changed between the release
+  candidates and these releases. An application with composite projections should take Marten 10.0.1, which fixes their side effects
+  staying off after the daemon's start (marten#6270); the studio itself needs no more than 10.0.0.
+- **Kafka, the Dekaf driver needs Dekaf 1.34.0:** `DataStudio.Kafka.Dekaf` takes `Dekaf` and its three codec packages at 1.34.0 or later
+  (it was 1.31.0) and its `Microsoft.Extensions.*` abstractions at 10.0.16, and `UseDekaf()` refuses an older Dekaf. Dekaf 1.34.0 is the
+  first release whose consumer bounds the size of a decompressed batch (`MaxDecompressedBatchBytes`) and the first with a client-state
+  listener (`ClientStateListener`); the driver sets both itself, which it can only do from that release on. A listener a builder
+  callback sets is replaced by the driver's own, and the decompressed-batch bound and the queued minimum are Dekaf's defaults whatever a
+  callback said. A batch that decompresses to more than 100 MiB is neither read nor skipped: the driver stops reading its partition, and
+  a search or a live tail says at once that the partition could not be read, where a search said it made no progress and a tail kept
+  showing it as live; the engine writes Warning 9683 with the cause. The Wolverine sample's listener begins at the earliest offset, so a
+  command sent before its first assignment is not lost.
 - **Fix, every module:** an application with Razor components of its own restores on any .NET 10 SDK. The shell asked for
   `Microsoft.AspNetCore.App.Internal.Assets` 10.0.12, a pack the SDK references itself, at its own patch, for a project with `.razor`
   files: on an SDK older than 10.0.12 the restore failed with NU1605, a package downgrade. The floor is now 10.0.0. An application with no
