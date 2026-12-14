@@ -309,7 +309,7 @@ internal sealed class StudioPage : IAsyncDisposable
     /// </summary>
     public Task FontsReadyAsync() =>
         Page.WaitForFunctionAsync(
-            "() => { if (!window.__msFontsReady) { window.__msFontsReady = Promise.all([...document.fonts].map(f => f.load().catch(() => null))).then(() => document.fonts.ready).then(() => true); } return window.__msFontsReady; }",
+            "() => { if (!window.__msFontsReady) { window.__msFontsReady = Promise.all([...document.fonts].map(f => f.load().catch(() => { throw new Error('the font ' + f.family + ' ' + f.weight + ' ' + f.style + ' did not load'); }))).then(() => document.fonts.ready).then(() => true); } return window.__msFontsReady; }",
             null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
 
