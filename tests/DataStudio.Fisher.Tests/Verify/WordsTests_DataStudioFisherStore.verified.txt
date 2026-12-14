@@ -280,6 +280,9 @@ FisherOptions.RebuildShardTimeout
 [RebuildingNotJudged]
 not judged: being rebuilt, which starts the shard again from the beginning (or from its start floor)
 
+[RecentCollectionLabel]
+Recently modified
+
 [RegistrationCall]
 AddFisher(...)
 

@@ -45,6 +45,30 @@ public sealed class FisherDocumentFollowUpPagesTests
         page.Markup.Should().NotContain("ms-error");
     }
 
+    /// <summary>The <c>_recent</c> pseudo-collection is "Recently modified" in the rail and on its own page; its key is the address and no word, tooltip or label.</summary>
+    [Fact]
+    public async Task The_recent_pseudo_collection_is_drawn_as_recently_modified_and_its_key_is_never_shown()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await using FisherComponentContext context = await ContextAsync(file);
+
+        IRenderedComponent<Documents> page = Page<Documents>(context, "studio/fisher/documents/_recent", parameters => parameters.Add(x => x.Alias, "_recent"));
+
+        page.WaitForAssertion(() => page.FindAll(".ms-rail-group").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-doc-table").Should().NotBeEmpty());
+
+        page.Find("h1").TextContent.Should().Contain("Recently modified");
+        page.FindAll(".ms-rail-group a .ms-collection-alias").Select(static x => x.TextContent.Trim()).Should().Contain("Recently modified");
+
+        IElement root = page.Find(".ms-doc-page");
+        List<string> words =
+        [
+            .. root.QuerySelectorAll("*").SelectMany(static e => e.ChildNodes.Where(static n => n.NodeType == NodeType.Text).Select(static n => n.TextContent)),
+            .. root.QuerySelectorAll("[title], [aria-label], [alt]").SelectMany(static e => new[] { e.GetAttribute("title"), e.GetAttribute("aria-label"), e.GetAttribute("alt") }.OfType<string>()),
+        ];
+        words.Should().NotContain(static x => x.Contains("_recent", StringComparison.OrdinalIgnoreCase), "no text, title or label says the key");
+    }
+
     [Fact]
     public async Task The_collection_page_the_filter_help_and_the_document_page_say_SQLite_and_never_jsonb_or_an_index_it_does_not_have()
     {

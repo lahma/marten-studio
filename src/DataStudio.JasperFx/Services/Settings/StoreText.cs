@@ -68,6 +68,11 @@ internal abstract class StoreText
     /// <summary>The document table's last-modified metadata column.</summary>
     public abstract string LastModifiedColumn { get; }
 
+    /// <summary>
+    /// What the Documents page calls the <c>_recent</c> pseudo-collection wherever a visitor sees it (the rail's chip, the page's title and heading): the key is only its address. True of every store module, so it is the kit's.
+    /// </summary>
+    public virtual string RecentCollectionLabel => "Recently modified";
+
     /// <summary>The document table's soft-delete metadata column.</summary>
     public abstract string DeletedColumn { get; }
 

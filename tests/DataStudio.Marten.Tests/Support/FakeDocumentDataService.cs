@@ -206,10 +206,14 @@ internal static class FakeDocuments
         IReadOnlyList<CollectionInfo>? discovered = null)
     {
         // The Recent pseudo-collection has no count of its own - it is a query across every table - which
-        // is what the real service reports too.
+        // is what the real service reports too, and it has no type or table either.
         CollectionInfo recent = Collection(CollectionAliases.Recent, registered: false) with
         {
             Count = DocumentCount.Unavailable,
+            ClrTypeName = null,
+            FullTypeName = null,
+            Schema = string.Empty,
+            Table = string.Empty,
         };
 
         List<CollectionGroup> groups =

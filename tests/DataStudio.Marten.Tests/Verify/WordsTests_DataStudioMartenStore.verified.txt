@@ -280,6 +280,9 @@ MartenOptions.RebuildShardTimeout
 [RebuildingNotJudged]
 not judged: being rebuilt, which starts the shard again from the beginning (from Marten 9.52, from its start floor)
 
+[RecentCollectionLabel]
+Recently modified
+
 [RegistrationCall]
 AddMarten(...)
 

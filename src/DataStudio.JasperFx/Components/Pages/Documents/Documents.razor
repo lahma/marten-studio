@@ -21,7 +21,7 @@
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
 
-<PageTitle>@(Alias is { Length: > 0 } ? Alias + " — Documents" : "Documents")</PageTitle>
+<PageTitle>@(Alias is { Length: > 0 } ? (IsRecent ? Settings.StoreText.RecentCollectionLabel : Alias) + " — Documents" : "Documents")</PageTitle>
 
 <div class="ms-page ms-doc-page">
     @* The list is drawn first, so a keyboard or a screen reader reaches the documents before every pinned, recent and collection link (WCAG 2.4.3, 1.3.2); above
@@ -39,7 +39,7 @@
                     </p>
                 </div>
             }
-            else if (string.Equals(Alias, CollectionAliases.Recent, StringComparison.OrdinalIgnoreCase))
+            else if (IsRecent)
             {
                 @RenderRecent()
             }
@@ -89,6 +89,9 @@
     private string? loadError;
 
     /// <summary>1.2-SHAPE: the alias whose shape check is open, or <see langword="null" />.</summary>
+    /// <summary>Whether the page shows the <c>_recent</c> pseudo-collection, which is drawn under the store's own label and never under its key.</summary>
+    private bool IsRecent => string.Equals(Alias, CollectionAliases.Recent, StringComparison.OrdinalIgnoreCase);
+
     private string? shapeAlias;
 
     private Task OpenShapesAsync()
@@ -520,7 +523,7 @@
 
     private RenderFragment RenderRecent() =>
         @<div class="ms-doc-collection">
-            <PageHeader Title="Recent" />
+            <PageHeader Title="@Settings.StoreText.RecentCollectionLabel" />
 
             @* A collection that keeps no last-modified column is absent from this list, so the sentence says what the list covers: a scope, which D55 keeps visible. *@
             <p class="ms-muted ms-doc-recent-scope">

@@ -104,8 +104,9 @@
         @<div class="ms-rail-entry">
             <a class="@EntryClass(collection)" href="@HrefFor(collection.Alias)">
                 <CollectionChip Alias="@collection.Alias"
+                                Text="@(collection.Alias == CollectionAliases.Recent ? Settings.StoreText.RecentCollectionLabel : null)"
                                 Hue="@collection.Hue"
-                                Title="@(collection.FullTypeName ?? collection.Table)" />
+                                Title="@(collection.Alias == CollectionAliases.Recent ? Settings.StoreText.RecentCollectionLabel : collection.FullTypeName ?? collection.Table)" />
 
                 @if (collection.ClrTypeName is { Length: > 0 } typeName)
                 {
