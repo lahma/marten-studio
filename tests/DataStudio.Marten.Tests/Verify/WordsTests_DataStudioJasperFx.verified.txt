@@ -280,6 +280,9 @@ No such projection
 [RebuildingNotJudged]
 <RebuildingNotJudged>
 
+[RecentCollectionLabel]
+Recently modified
+
 [RegistrationCall]
 <RegistrationCall>
 

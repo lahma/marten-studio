@@ -471,6 +471,41 @@ public class DocumentsPageTests
     }
 
     /// <summary>
+    /// The <c>_recent</c> pseudo-collection is drawn as "Recently modified" wherever a visitor reads it (the rail's chip, the page's heading, the document's title and every tooltip and label): its key is only the address,
+    /// which still ends in <c>_recent</c>.
+    /// </summary>
+    [Fact]
+    public void The_recent_pseudo_collection_is_drawn_as_recently_modified_and_its_key_is_never_shown()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail(documents: [FakeDocuments.Collection("customer")]);
+        context.Data.Recent = [new RecentDocument("customer", "1", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200)];
+
+        foreach (string alias in new[] { string.Empty, CollectionAliases.Recent })
+        {
+            var page = alias.Length == 0
+                ? context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>()
+                : Render(context, alias);
+
+            page.TextOfAll(".ms-rail-group:nth-of-type(2) .ms-collection-alias").Should().Equal("Recently modified");
+            page.Find(".ms-rail-group:nth-of-type(2) a.ms-rail-link, .ms-rail-group:nth-of-type(2) a").GetAttribute("href").Should().Contain("/_recent", "the address is unchanged");
+            VisibleWordsOf(page).Should().NotContain(static x => x.Contains("_recent", StringComparison.OrdinalIgnoreCase), "no text, title or label says the key");
+        }
+
+        Render(context, CollectionAliases.Recent).Find("h1").TextContent.Should().Contain("Recently modified");
+    }
+
+    /// <summary>Every text node and every <c>title</c>, <c>aria-label</c> and <c>alt</c> of a rendered page: what a visitor, a tooltip or a screen reader says. An address is not a word.</summary>
+    internal static List<string> VisibleWordsOf(AngleSharp.Dom.IElement root) =>
+    [
+        .. root.QuerySelectorAll("*").SelectMany(static e => e.ChildNodes.Where(static n => n.NodeType == AngleSharp.Dom.NodeType.Text).Select(static n => n.TextContent)),
+        .. root.QuerySelectorAll("[title], [aria-label], [alt]").SelectMany(static e => new[] { e.GetAttribute("title"), e.GetAttribute("aria-label"), e.GetAttribute("alt") }.OfType<string>()),
+    ];
+
+    internal static List<string> VisibleWordsOf(Bunit.IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> page) =>
+        VisibleWordsOf(page.Find(".ms-doc-page"));
+
+    /// <summary>
     /// UI-4 D1: one id of a conjoined collection lives under two tenants, and the recent list must draw both rows, each linking to its own tenant's document. The next test pins
     /// the rows' key.
     /// </summary>

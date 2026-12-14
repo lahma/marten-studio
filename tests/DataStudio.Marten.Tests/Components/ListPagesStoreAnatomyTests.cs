@@ -238,7 +238,7 @@ public class ListPagesStoreAnatomyTests
         IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> page =
             context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>(parameters => parameters.Add(x => x.Alias, CollectionAliases.Recent));
 
-        page.Find(".ms-doc-collection > .ms-page-header h1.ms-page-title").TextContent.Should().Be("Recent");
+        page.Find(".ms-doc-collection > .ms-page-header h1.ms-page-title").TextContent.Should().Be("Recently modified", "the pseudo-collection is drawn under its label and never under its key");
         page.FindAll(".ms-about-toggle, .ms-about").Should().BeEmpty("the one sentence of this view says what it covers, so there is nothing left to put in an About");
 
         IElement scope = page.Find(".ms-doc-collection > p.ms-doc-recent-scope");

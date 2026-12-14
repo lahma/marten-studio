@@ -7,15 +7,19 @@
 
 <span class="ms-collection-chip @(Small ? "ms-collection-chip-sm" : null)"
       style="--ms-collection-hue: @Hue"
-      title="@(Title ?? Alias)">
+      title="@(Title ?? Text ?? Alias)">
     <span class="ms-collection-dot" aria-hidden="true"></span>
-    <span class="ms-collection-alias">@Alias</span>
+    <span class="ms-collection-alias">@(Text ?? Alias)</span>
 </span>
 
 @code {
     /// <summary>The alias to show.</summary>
     [Parameter]
     public string Alias { get; set; } = string.Empty;
+
+    /// <summary>What to show instead of the alias, for a pseudo-collection whose alias is only its address; <see langword="null" /> shows the alias.</summary>
+    [Parameter]
+    public string? Text { get; set; }
 
     /// <summary>The collection's hue, from <c>CollectionColorizer</c>.</summary>
     [Parameter]
