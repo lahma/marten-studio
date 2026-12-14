@@ -98,12 +98,21 @@
         }
     </div>
 
+    @if (Trailing is not null)
+    {
+        <div class="ms-event-filter ms-event-filter-trailing">@Trailing</div>
+    }
+
     <div class="ms-event-filter">
         <button type="button" class="ms-button" @onclick="ClearAsync">Clear filters</button>
     </div>
 </div>
 
 @code {
+    /// <summary>What stands in the filter row after the checkboxes and before Clear filters: the feed's follow switch (UX3-POLISH).</summary>
+    [Parameter]
+    public RenderFragment? Trailing { get; set; }
+
     /// <summary>The time-range presets, by the token that travels in the query string.</summary>
     internal static readonly IReadOnlyList<KeyValuePair<string, string>> Presets =
     [

@@ -126,14 +126,18 @@ status boxes and its rare actions (measured: decision-notes.md, D55). Six rules 
    only its own controls stand above it. The budget is measured on the quiet page: a notice that stays (rule 4) and an
    attention tile of a monitor stand above the main content when there is something to say and may push it down, so a
    test subtracts their rows before it compares with 300. On a workbench the input stands above the result by design: there the
-   result starts within 48 px of its input and within 450 px of the top.
+   result starts within 48 px of its input and within 450 px of the top. Every settled state of a page has exactly one `data-ms-main`: the content, or the empty state, refusal, capability notice (with its gate
+   paragraph, inside one marked element) or error that stands in for it; the loading line carries none, since the browser tests wait on the marker as the sign that the page has loaded.
 2. **Input and output touch.** Between an editor or a filter and its result there is one bar at most: what the run did
    on the left, the result's tabs and its export on the right.
 3. **What belongs together sits together.** An action is on the thing it acts on, facts about a result are tabs of the
    result, and nothing is shown twice.
 4. **One line of standing text; the rest on request.** A page's explanations go in its `About`, closed until asked
    for, and a note about one control in an `InfoHint` beside it, in both cases word for word. A notice that changes
-   how to read what is on screen stays visible, as one line (the list is below).
+   how to read what is on screen stays visible, as one sentence (the list is below): **a notice is never cut**. "One line"
+   means one sentence, drawn whole, which may wrap; "may open" means its body (a link, the rest of what it says) opens,
+   never the sentence itself, and a notice with no body is a plain line, not a fold. What explains a notice rather than
+   says it is its note, an `InfoHint` beside it, word for word.
 5. **Weight follows importance.** One primary button per view. The danger style belongs to the button that confirms a
    destructive step, in its dialog; the control that opens the dialog is neutral, and a rare action is an item of a
    `⋯` menu. A number is drawn as a tile only when it links to what it counts.
@@ -147,7 +151,7 @@ status boxes and its rare actions (measured: decision-notes.md, D55). Six rules 
 | Monitor | The overviews, Sessions, Projections, Replication, Storage, Maintenance, Statements, Server | One status line that links to what needs attention, then the main table, detail on request |
 | Report | Health, Connection, Configuration, Schema, Kafka settings | One row per finding or setting, opening in place |
 
-**The notices that stay visible** (rule 4), each as one line that may open: the anonymous banner; `WriteRefusal` and
+**The notices that stay visible** (rule 4), each as one sentence, whole, that may have a body to open: the anonymous banner; `WriteRefusal` and
 `CapabilityDisabled`, which name the property a host sets (D4); a scope a result crosses or narrows without being
 asked (the console's "all tenants", a where clause's tenant and deleted chips); a result that is partial (the capped
 and truncated chips, the Kafka module's "What this result does not cover", D38); the outcome or the error of an action
@@ -192,7 +196,7 @@ required `RememberKey`, which `martenStudio.remember` restores and stores per br
 severity are strings checked against their fixed set, so none of the four adds a public type to the shell's API baseline. These four
 were built in one packet (`UX3-PARTS`, section `UX3-PARTS` of the stylesheet) so that the page packets of phases 2 and 3
 share them instead of each drawing its own; a part a later shape needs that is not among them is built with the first page that
-draws it.
+draws it. The first such part is `LineDisclosure` (`UX3-POLISH`), one sentence on one line in one of two kinds, a string checked against a fixed set as `FindingRow`'s severity is, so the shell's API gains no type. A **notice** is the studio's own sentence that changes how to read the screen (the Statements window, the Dead letters parking notice): drawn whole, wrapping, never cut and never in a closed fold; with no body it is a plain line, and with a body (a link) the sentence is the summary of a `details` and only the body opens. A **datum** is text that comes from the object (a table's comment, a definition, a value): one line cut by an ellipsis while it is closed, whole when it is opened. The rule that tells them apart: the studio's own sentence is a notice, and text from the object is a datum. The SQL console's editor grows with its text (`QueryEditor.MaxRows`: two rows, then as tall as its text up to twelve, then it scrolls inside itself): the stylesheet does it with `field-sizing` where the browser has it, and `martenStudio.query.autosize` sets the height from the typed text, in the browser and with no round trip, where it does not. Every error the query alert draws is the outcome of the visitor's own action, so it is a light notice with a danger edge and never a danger fill; its excerpt is drawn only where the caret is past the start of its line.
 
 **A collapsed JSON node says what is in it.** In every viewer of the studio a container drawn collapsed shows one
 line: a preview of its direct members, then its count (`JsonPreview`, beside `JsonModel`). The preview is built from

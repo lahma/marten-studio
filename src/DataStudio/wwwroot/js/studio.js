@@ -1231,6 +1231,36 @@
             textarea.addEventListener("keydown", onKeyDown);
             textarea.dataset.msQueryEnhanced = "true";
             textarea.msQueryHandlers = { keydown: onKeyDown };
+
+            // A box that grows with its text (UX3-POLISH): the stylesheet does it where the browser sizes a textarea to its content
+            // (`field-sizing`); here, on the others, the typed text sizes it, in the browser and with no round trip.
+            if (textarea.dataset.msGrows === "true" && !window.martenStudio.query.sizesToContent()) {
+                const grow = function () { window.martenStudio.query.autosize(textarea); };
+                textarea.addEventListener("input", grow);
+                textarea.msQueryHandlers.input = grow;
+                grow();
+            }
+
+            return true;
+        },
+
+        /* Whether the browser sizes a textarea to its text by itself: the stylesheet's growing box relies on it where it does. */
+        sizesToContent: function () {
+            return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
+        },
+
+        /*
+         * The fallback of the growing box: its height is its text's, and the stylesheet's min-height and max-height bound it.
+         * Called when the text is typed (in the browser) and after the server set it (an example, a saved query), where the
+         * browser sizes by itself it does nothing.
+         */
+        autosize: function (textarea) {
+            if (!textarea || window.martenStudio.query.sizesToContent()) {
+                return false;
+            }
+
+            textarea.style.height = "auto";
+            textarea.style.height = (textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight) + "px";
             return true;
         },
 
@@ -1284,6 +1314,11 @@
             }
 
             textarea.removeEventListener("keydown", textarea.msQueryHandlers.keydown);
+
+            if (textarea.msQueryHandlers.input) {
+                textarea.removeEventListener("input", textarea.msQueryHandlers.input);
+            }
+
             delete textarea.msQueryHandlers;
             delete textarea.dataset.msQueryEnhanced;
             return true;

@@ -44,32 +44,34 @@
                   IncludeSkipped="SkippedFlag"
                   IncludeSkippedChanged="OnSkippedChangedAsync"
                   SupportsSkipped="@(shape?.HasIsSkipped == true)"
-                  OnClear="OnClearAsync" />
+                  OnClear="OnClearAsync">
+        <Trailing>
+            @* The follow switch stands in the filter row (UX3-POLISH), so the rows hold the first screen with every filter drawn: tags and a tenant make the row wrap, and a bar of its own under it
+               took a third line. It is the same bar, with its state, its pending pill and the high-water mark. *@
+            <div class="ms-follow-bar ms-lists-follow @FollowClass">
+                <label class="ms-event-filter-checkbox">
+                    <input type="checkbox" checked="@FollowFlag" disabled="@(!CanFollow)" @onchange="OnFollowChangedAsync" />
+                    Follow
+                </label>
+                <span class="ms-follow-dot" aria-hidden="true"></span>
+                <span class="ms-follow-state">@FollowState</span>
 
-    <div class="ms-follow-bar ms-lists-follow @FollowClass">
-        <label class="ms-event-filter-checkbox">
-            <input type="checkbox" checked="@FollowFlag" disabled="@(!CanFollow)" @onchange="OnFollowChangedAsync" />
-            Follow
-        </label>
-        <span class="ms-follow-dot" aria-hidden="true"></span>
-        <span class="ms-follow-state">@FollowState</span>
+                @if (pending.Count > 0)
+                {
+                    <button type="button" class="ms-follow-pill" title="@PendingTitle" @onclick="ShowPendingAsync">
+                        @PendingLabel
+                    </button>
+                }
 
-        @if (pending.Count > 0)
-        {
-            <button type="button" class="ms-follow-pill" title="@PendingTitle" @onclick="ShowPendingAsync">
-                @PendingLabel
-            </button>
-        }
-
-        <span class="ms-event-card-spacer"></span>
-
-        @if (highestSequence is { } highest)
-        {
-            <span class="ms-follow-state" title="@HighWaterTitle">
-                high-water #@highest.ToString(CultureInfo.InvariantCulture)
-            </span>
-        }
-    </div>
+                @if (highestSequence is { } highest)
+                {
+                    <span class="ms-follow-state" title="@HighWaterTitle">
+                        high-water #@highest.ToString(CultureInfo.InvariantCulture)
+                    </span>
+                }
+            </div>
+        </Trailing>
+    </EventFilters>
 
     @if (loading && rows.Count == 0)
     {

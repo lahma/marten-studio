@@ -1,0 +1,69 @@
+@*
+    One sentence on one line (D55 rule 4), in one of two kinds, because two different things were being called "one line that may open":
+
+    - `notice`: the studio's own sentence that changes how to read the screen. It is drawn whole, wraps, and is never cut and never inside a closed fold. With no body it is a plain line; with a body
+      (a link, the rest of what it says) the sentence is the summary of a `details` and only the body opens.
+    - `datum`: text that comes from the object (a comment, a definition, a value): one line cut by an ellipsis while it is closed, and whole when it is open, with an optional body after it.
+
+    The kind is a string checked against a fixed set, as FindingRow's severity is, so the shell's API gains no type. The words are the page's, passed in whole.
+*@
+
+@if (isNotice && ChildContent is null)
+{
+    <p class="@ClassName"><span class="ms-line-disclosure-text">@Text</span></p>
+}
+else
+{
+    <details class="@ClassName" open="@Open"><summary><span class="ms-line-disclosure-text">@Text</span></summary>@ChildContent</details>
+}
+
+@code {
+    /// <summary>The studio's own sentence that changes how to read the screen.</summary>
+    public const string Notice = "notice";
+
+    /// <summary>Text that comes from the object.</summary>
+    public const string Datum = "datum";
+
+    private static readonly string[] Kinds = [Notice, Datum];
+
+    private bool isNotice;
+
+    /// <summary>The sentence, in the page's own words.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary><c>"notice"</c> or <c>"datum"</c> (see the component's comment); anything else is refused.</summary>
+    [Parameter]
+    public string Kind { get; set; } = Datum;
+
+    /// <summary>What follows the sentence when the line is open (a link, the rest of the text); nothing for a datum that only opens to be read whole, and a notice with none is a plain line.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Classes of the page's own, so the page and its tests can name the line.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether the line is drawn open. Read when it is first drawn, and the visitor's toggle is the browser's after that.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    private string ClassName
+    {
+        get
+        {
+            string kind = isNotice ? "ms-line-disclosure ms-line-disclosure-notice" : "ms-line-disclosure ms-line-disclosure-datum";
+            return string.IsNullOrWhiteSpace(Class) ? kind : kind + " " + Class;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Array.IndexOf(Kinds, Kind) < 0)
+        {
+            throw new ArgumentException($"'{Kind}' is not a kind of line: use \"{Notice}\" or \"{Datum}\".", nameof(Kind));
+        }
+
+        isNotice = string.Equals(Kind, Notice, StringComparison.Ordinal);
+    }
+}

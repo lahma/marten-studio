@@ -18,6 +18,7 @@ using DataStudio.Postgres.Tests.Components;
 using static DataStudio.Postgres.Tests.Statements.StatementsTestFacts;
 
 using StatementsPage = DataStudio.Postgres.Components.Pages.Statements.Statements;
+using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Statements;
 
@@ -37,10 +38,22 @@ public class StatementsPageTests
 
         public List<long> Plans { get; } = [];
 
-        public Task<StatementsView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
+        /// <summary>When set, a read fails with it: the page's error state.</summary>
+        public Exception? Failure { get; set; }
+
+        /// <summary>When set, a read waits for it: the page's loading state.</summary>
+        public TaskCompletionSource? Gate { get; set; }
+
+        public async Task<StatementsView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
         {
             Reads.Add(scope);
-            return Task.FromResult(view);
+
+            if (Gate is { } gate)
+            {
+                await gate.Task.Bounded();
+            }
+
+            return Failure is { } failure ? throw failure : view;
         }
 
         public Task<StatementsView> GetLatestAsync(StudioScope scope, CancellationToken cancellationToken = default)
@@ -194,7 +207,17 @@ public class StatementsPageTests
         page.WaitForAssertion(() => page.Find(".ms-stmts-status").TextContent.Should()
             .Contain("its library is not loaded").And.Contain("postgresql.conf"));
         page.FindAll("table").Should().BeEmpty();
-        page.Find(".ms-stmts-studio").TextContent.Should().Contain("The studio itself: 1.50 s of database time over 12 connections");
+
+        // UX3-POLISH item 9: with no pg_stat_statements the status notice (the empty state) is the page's one main content.
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-stmts-status");
+
+        // UX3-POLISH: the studio's own cost is one sentence, as the Health page's line reads, and what the meter counts is the note beside it, word for word.
+        IElement studio = page.Find(".ms-stmts-studio");
+        studio.TagName.Should().Be("P");
+        studio.ChildNodes.OfType<IText>().Select(static x => x.Data).Single().Should().Be("The studio itself: 1.50 s of database time over 12 connections to this database in the last 5 minutes.");
+        studio.QuerySelector(".ms-hint .ms-hint-button")!.GetAttribute("aria-label").Should().Be("About the studio's own cost");
+        studio.QuerySelector(".ms-hint-popover")!.TextContent.Should().StartWith("Counted from open to close of every connection the studio opens to this database");
+        studio.QuerySelectorAll("ul, li").Should().BeEmpty("one sentence, not a line of facts");
     }
 
     [Fact]
@@ -228,6 +251,60 @@ public class StatementsPageTests
         withheld.QuerySelector(".ms-plan-open").Should().BeNull("a withheld text has no plan to open");
         page.FindAll(".ms-plan-drill").Should().BeEmpty("no queryid in the address, no drill-in");
         page.FindAll(".ms-stmts-rank-storage").Should().BeEmpty("storage reads are Aurora's, and this is not Aurora");
+    }
+
+    /// <summary>
+    /// D55 rule 1, UX3-POLISH: every settled state of the page has exactly one main content. What stands where the content would be carries the marker: an error, no database selected, the
+    /// capability notice with its gate paragraph, a refusal, the empty state and the statements. The loading line carries none: the browser tests wait on the marker as the sign that the page has loaded.
+    /// </summary>
+    [Fact]
+    public async Task Every_settled_state_of_the_page_has_exactly_one_main_content_and_the_loading_line_has_none()
+    {
+        // Loading: a read that has not finished carries no marker.
+        (PostgresComponentContext loading, FakeStatements waiting) = await ContextAsync(Shown(ThreeStatements()));
+        await using PostgresComponentContext ownedLoading = loading;
+        waiting.Gate = new TaskCompletionSource();
+        var spinner = loading.Render<StatementsPage>();
+        spinner.WaitForAssertion(() => spinner.FindAll(".ms-loading-spinner").Should().ContainSingle("the page is loading"));
+        spinner.FindAll("[data-ms-main]").Should().BeEmpty("the loading line is not the page's content: the marker is the sign that the page has loaded");
+        waiting.Gate.SetResult();
+        spinner.WaitForAssertion(() => spinner.FindAll("[data-ms-main]").Should().ContainSingle("once it has loaded, the statements carry it"));
+
+        // An error: the read failed.
+        (PostgresComponentContext failing, FakeStatements broken) = await ContextAsync(Shown(ThreeStatements()));
+        await using PostgresComponentContext ownedFailing = failing;
+        broken.Failure = new InvalidOperationException("the read failed");
+        var error = failing.Render<StatementsPage>();
+        error.WaitForAssertion(() => error.FindAll("[data-ms-main]").Should().ContainSingle().Which.TextContent.Should().Contain("the read failed"));
+
+        // No database selected: every source is refused, so there is none to read.
+        await using PostgresComponentContext none = new PostgresComponentContext(static services => services.AddSingleton<IStatementsService>(new FakeStatements(Shown(ThreeStatements()), null))).WithAllCapabilities();
+        none.Options.SourceAuthorizationPolicy = "source-policy";
+        none.AuthorizationService.Allow(static _ => false);
+        await none.ReadyAsync();
+        var noDatabase = none.Render<StatementsPage>();
+        noDatabase.WaitForAssertion(() => noDatabase.FindAll("[data-ms-main]").Should().ContainSingle().Which.TextContent.Should().Contain("No database selected"));
+
+        // A refusal, and the capability notice (asserted with its own page's test above).
+        (PostgresComponentContext refused, _) = await ContextAsync(StatementsView.Refused(DatabaseRefusal.WritePolicy, PostgresText.Instance.StatementsWritePolicyDenial));
+        await using PostgresComponentContext ownedRefused = refused;
+        var refusal = refused.Render<StatementsPage>();
+        refusal.WaitForAssertion(() => refusal.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-stmts-refusal"));
+
+        // The empty state (the extension is not loaded) and the statements themselves.
+        StatementFacts facts = StatementFacts.Build(
+            "default", "default", Now,
+            new StatementReadOutcome(StatementReadState.NotPreloaded, Pg17, null) { Platform = DataStudio.Postgres.Services.Health.PostgresPlatform.SelfHosted },
+            null, DataStudio.Database.Services.Health.HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
+        (PostgresComponentContext unloaded, _) = await ContextAsync(Shown(facts));
+        await using PostgresComponentContext ownedUnloaded = unloaded;
+        var empty = unloaded.Render<StatementsPage>();
+        empty.WaitForAssertion(() => empty.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-stmts-status"));
+
+        (PostgresComponentContext shown, _) = await ContextAsync(Shown(ThreeStatements()));
+        await using PostgresComponentContext ownedShown = shown;
+        var table = shown.Render<StatementsPage>();
+        table.WaitForAssertion(() => table.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-stmts-table").Should().NotBeNull());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -620,6 +697,15 @@ public class StatementsPageTests
             notice.TextContent.Trim().Should().NotBeEmpty(selector);
             notice.Closest("details, [hidden], [popover], .ms-about").Should().BeNull(selector + " is a notice: visible, never inside a fold or the About");
         }
+
+        // The window is a notice (D55, UX3-POLISH): its first sentence, the period the totals cover, is drawn whole in a plain line of the notice kind - never cut, never inside a details - and the
+        // sentence that explains a window the checks have not watched yet is the note beside it.
+        IElement window = page.Find(".ms-stmts-window");
+        IElement line = window.QuerySelector(":scope > p.ms-line-disclosure-notice")!;
+        line.TextContent.Should().StartWith("Each statement's totals since its counters began").And.NotContain("A window appears once", "the explanation is the note's");
+        line.TextContent.Should().EndWith(".", "the first sentence stands whole");
+        window.QuerySelector(":scope > .ms-hint .ms-hint-popover")!.TextContent.Trim().Should().StartWith("A window appears once the statement checks have run twice").And.EndWith("a run is reused for five minutes.");
+        window.QuerySelector(":scope > .ms-hint .ms-hint-button")!.GetAttribute("aria-label").Should().Be("About the window");
     }
 
     [Fact]
@@ -633,7 +719,9 @@ public class StatementsPageTests
         disabled.WaitForAssertion(() => disabled.FindAll(".ms-capability-disabled").Should().ContainSingle());
         disabled.Find(".ms-capability-disabled").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
         disabled.Find(".ms-capability-disabled").TextContent.Should().Contain("PostgresOptions.Capabilities.ViewDatabaseActivity");
-        disabled.FindAll("[data-ms-main]").Should().BeEmpty("a page that shows no statement has no main content");
+        disabled.FindAll("[data-ms-main]").Should().ContainSingle("in every state what stands where the content would be carries the marker (D55 rule 1)")
+            .Which.QuerySelector(".ms-capability-disabled").Should().NotBeNull("the capability notice, with its gate paragraph, is the marked element");
+        disabled.Find("[data-ms-main] .ms-stmts-gate").TextContent.Should().Contain("ViewDatabaseActivity");
 
         StatementFacts facts = StatementFacts.Build(
             "default", "default", Now,

@@ -191,24 +191,6 @@
                                 @OptionBox("memory", "MEMORY", options.Memory, static (o, v) => o with { Memory = v }, TooOld())
                                 @OptionBox("serialize", "SERIALIZE", options.Serialize, static (o, v) => o with { Serialize = v }, NeedsAnalyze("Times turning the result into what a client receives", TooOld()))
                             </fieldset>
-
-                            <div class="ms-plan-timeout">
-                                <label class="ms-plan-timeout-label" for="ms-plan-timeout">Timeout</label>
-                                <input id="ms-plan-timeout"
-                                       class="ms-input ms-plan-timeout-input"
-                                       aria-label="Statement timeout for this run, in seconds"
-                                       type="text"
-                                       inputmode="numeric"
-                                       value="@timeoutText"
-                                       placeholder="@HostTimeoutSeconds"
-                                       maxlength="6"
-                                       aria-describedby="ms-plan-timeout-note"
-                                       @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
-                                <span class="ms-muted ms-plan-timeout-unit" aria-hidden="true">s</span>
-                                <InfoHint NoteId="ms-plan-timeout-note" Label="About the timeout">
-                                    At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
-                                </InfoHint>
-                            </div>
                         </div>
 
                         @if (placeholders > 0)
@@ -296,6 +278,12 @@
                 @if (running)
                 {
                     <button type="button" class="ms-btn ms-btn-sm ms-query-cancel" title="Cancel (Esc)" @onclick="CancelAsync">Cancel</button>
+
+                    @* The same cell, its input disabled while the statement runs, so the bar does not jump between the two states. *@
+                    @if (ConsoleOn && !OnPasteTab)
+                    {
+                        @TimeoutCell(true)
+                    }
                 }
                 else if (OnPasteTab)
                 {
@@ -317,6 +305,9 @@
                             @onclick="RunClickAsync">
                         @ModeLabel(mode)
                     </button>
+
+                    @* The timeout acts on the run, so it stands beside the button that starts it (D55 rule 3, UX3-POLISH) and the options above it are one row. *@
+                    @TimeoutCell(false)
                 }
 
                 @if (OnPasteTab)
@@ -630,6 +621,29 @@
 
     /// <summary>Whether the statement editor, its modes and its bar are drawn: the console is on and there is a database to plan against. Otherwise only the paste box is.</summary>
     private bool ConsoleOn => SqlEnabled && gateKnown && State.ActiveScope is not null;
+
+    /// <summary>The timeout's cell: the label, the box, its unit and its note. The box is disabled while the statement runs, and the cell is the same one, so the bar is as it was.</summary>
+    private RenderFragment TimeoutCell(bool disabled) => __builder =>
+    {
+        <div class="ms-plan-timeout">
+            <label class="ms-plan-timeout-label" for="ms-plan-timeout">Timeout</label>
+            <input id="ms-plan-timeout"
+                   class="ms-input ms-plan-timeout-input"
+                   aria-label="Statement timeout for this run, in seconds"
+                   type="text"
+                   inputmode="numeric"
+                   value="@timeoutText"
+                   placeholder="@HostTimeoutSeconds"
+                   maxlength="6"
+                   disabled="@disabled"
+                   aria-describedby="ms-plan-timeout-note"
+                   @onchange="(ChangeEventArgs args) => timeoutText = args.Value?.ToString() ?? string.Empty" />
+            <span class="ms-muted ms-plan-timeout-unit" aria-hidden="true">s</span>
+            <InfoHint NoteId="ms-plan-timeout-note" Label="About the timeout">
+                At most the host's own, @HostTimeoutSeconds s: a larger number is held to it. Empty is the host's.
+            </InfoHint>
+        </div>;
+    };
 
     private RenderFragment InputTab(PlanInput tab, string text) => __builder =>
     {

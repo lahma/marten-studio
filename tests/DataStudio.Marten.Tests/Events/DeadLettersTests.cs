@@ -281,12 +281,12 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
-        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
+        page.Find(".ms-dl-parked-notice .ms-line-disclosure-text").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
             .And.Contain("Projections.Errors.ApplyErrors").And.Contain("Parked identities are Marten's own list");
 
         // The notice changes how to read the list (parked failures are not listed here), so it stays visible: not in the About, not hidden, and where it folds, the folded part is only the
-        // link - the sentence itself is the details' summary, the line that is always there.
-        var sentence = page.Find(".ms-dl-parked-notice");
+        // link - the sentence itself is the details' summary, the line that is always there, drawn whole: a notice is never cut (the shell's notice-kind line).
+        var sentence = page.Find(".ms-dl-parked-notice .ms-line-disclosure-text");
         sentence.Closest("[hidden], [popover], .ms-about").Should().BeNull();
         sentence.ParentElement!.TagName.Should().Be("SUMMARY");
         var details = sentence.Closest("details")!;
@@ -311,7 +311,7 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
-        string notice = page.Find(".ms-dl-parked-notice").TextContent.Trim();
+        string notice = page.Find(".ms-dl-parked-notice .ms-line-disclosure-text").TextContent.Trim();
         notice.Should().Be(MartenStoreText.Instance.DeadLetterParkingNoticeFor(apply, serialization)).And.Contain(expected);
         notice.Should().NotContain("Neither");
     }

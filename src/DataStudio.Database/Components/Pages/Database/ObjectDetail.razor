@@ -539,7 +539,8 @@
 
         @if (relation.Comment is { Length: > 0 } comment)
         {
-            <p class="ms-db-object-comment">@comment</p>
+            @* The comment is data of the object, not a notice (D55): one line, the rest on request (UX3-POLISH), so a long one never pushes the tabs down. *@
+            <LineDisclosure Kind="datum" Class="ms-db-object-comment" Text="@comment" />
         }
     };
 

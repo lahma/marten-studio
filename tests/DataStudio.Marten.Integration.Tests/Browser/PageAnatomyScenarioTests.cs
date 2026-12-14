@@ -3016,7 +3016,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     [BrowserFact]
     public async Task The_dead_letters_page_leads_with_its_list()
     {
-        await MeasureReportAsync("dead-letters", "marten/events/dead-letters", ".ms-event-filters, .ms-empty", "[aria-label='Dead letters table'], .ms-empty", standingRow: ".ms-dl-parked-details");
+        await MeasureReportAsync("dead-letters", "marten/events/dead-letters", ".ms-event-filters, .ms-empty", "[aria-label='Dead letters table'], .ms-empty", standingRow: ".ms-dl-parked-notice");
     }
 
     [BrowserFact]

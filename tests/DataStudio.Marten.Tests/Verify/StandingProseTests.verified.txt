@@ -5,7 +5,7 @@ src/DataStudio.Database/Components/Pages/Database/DatabaseFunctionsGrid.razor: 2
 src/DataStudio.Database/Components/Pages/Database/DatabaseObjects.razor: 2
 src/DataStudio.Database/Components/Pages/Database/DatabaseRail.razor: 8
 src/DataStudio.Database/Components/Pages/Database/DatabaseTriggersGrid.razor: 1
-src/DataStudio.Database/Components/Pages/Database/ObjectDetail.razor: 17
+src/DataStudio.Database/Components/Pages/Database/ObjectDetail.razor: 16
 src/DataStudio.Database/Components/Pages/Database/ObjectKeysTab.razor: 7
 src/DataStudio.Database/Components/Pages/Database/RowDetail.razor: 3
 src/DataStudio.Database/Components/Pages/Database/RowFilterStrip.razor: 1
@@ -116,7 +116,7 @@ src/DataStudio.Postgres/Components/Pages/Replication/Replication.razor: 16
 src/DataStudio.Postgres/Components/Pages/Server/AuroraSection.razor: 15
 src/DataStudio.Postgres/Components/Pages/Server/Server.razor: 15
 src/DataStudio.Postgres/Components/Pages/Server/ServerPlatformSlot.razor: 1
-src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor: 24
+src/DataStudio.Postgres/Components/Pages/Statements/Statements.razor: 22
 src/DataStudio.Postgres/Components/Pages/Statements/StatementsIndexAdvisor.razor: 19
 src/DataStudio.Postgres/Components/Pages/Storage/Storage.razor: 7
 src/DataStudio.Postgres/Components/Shared/AcceptedChecksList.razor: 1
@@ -132,6 +132,7 @@ src/DataStudio/Components/Layout/CapabilityBanner.razor: 5
 src/DataStudio/Components/Layout/NavMenu.razor: 1
 src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
+src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 685
+total: 683

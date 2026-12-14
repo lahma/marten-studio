@@ -337,13 +337,14 @@ public class DeadLetterGroupsTests
         context.EventData.Groups = FakeEventDataService.GroupList();
 
         var grouped = Render(context, GroupedUri);
-        var sentence = grouped.Find(".ms-dl-parked-notice");
+        var sentence = grouped.Find(".ms-dl-parked-notice .ms-line-disclosure-text");
         sentence.TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice);
 
-        // The notice has one shape in both views: the sentence is the summary of a details, never in a hidden part.
+        // The notice has one shape in both views, the shell's notice-kind line: the grouped view gives it no link, so it is a plain line holding the whole sentence, and the list view's is the summary of
+        // a details whose body is the link. Never cut, never in a hidden part.
         sentence.Closest("[hidden], [popover], .ms-about").Should().BeNull();
-        sentence.ParentElement!.TagName.Should().Be("SUMMARY");
-        sentence.Closest("details")!.ClassList.Should().Contain("ms-dl-parked-details");
+        sentence.ParentElement!.ClassList.Should().Contain(["ms-line-disclosure", "ms-line-disclosure-notice"]);
+        sentence.ParentElement!.TagName.Should().Be("P", "with no link there is nothing to open, so it is not a fold");
     }
 
     [Fact]
