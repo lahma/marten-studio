@@ -26,7 +26,11 @@
     <PageTitle>@Settings.Title</PageTitle>
 
     <div class="ms-page ms-front">
-        <PageHeader Title="@Settings.Title" />
+        @* The lockup (D56): the mark beside the page's title, which is the host's own and stays text, so it is the page's heading and the name a reader hears. *@
+        <div class="ms-front-lockup">
+            <BrandMark Size="36" />
+            <PageHeader Title="@Settings.Title" />
+        </div>
 
         <ul class="ms-front-tiles" aria-label="Modules" data-ms-main>
             @foreach (IStudioModule module in Descriptor.Modules)

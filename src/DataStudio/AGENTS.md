@@ -2,7 +2,7 @@
 
 The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the shell, and the UI of every module. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
-**Read first.** UI, CSS, JS, Blazor components and circuits, in any module: [ui.md](../../docs/maintainers/ui.md) (D22-D26, D55, the time zone, dialogs); hard rule 6 (no `async void`) is in the root file and the interop-loss catch of hard rule 15 in [the Marten file](../../src/DataStudio.Marten/AGENTS.md); the shell and the modules, routes, assets, words and logs: [architecture.md](../../docs/maintainers/architecture.md) (D2, D10, D11, D30, D49); the module seam and links between modules: [kafka.md](../../docs/maintainers/kafka.md#d34) (D34, D44); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 3, 6, 15 and 16.
+**Read first.** UI, CSS, JS, Blazor components and circuits, in any module: [ui.md](../../docs/maintainers/ui.md) (D22-D26, D55, D56, the time zone, dialogs); hard rule 6 (no `async void`) is in the root file and the interop-loss catch of hard rule 15 in [the Marten file](../../src/DataStudio.Marten/AGENTS.md); the shell and the modules, routes, assets, words and logs: [architecture.md](../../docs/maintainers/architecture.md) (D2, D10, D11, D30, D49); the module seam and links between modules: [kafka.md](../../docs/maintainers/kafka.md#d34) (D34, D44); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 3, 6, 15 and 16.
 
 ## Hard rules
 
@@ -86,3 +86,9 @@ visible as one line; one primary button per view, the danger style only on the b
 of five shapes (list, workbench, detail, monitor, report). There is no setting that hides elements: an optional panel folds
 where it stands and the browser remembers it. Full text, with the shapes' pages and the notices that stay:
 [ui.md](../../docs/maintainers/ui.md#d55).
+
+**D56 — The studio ships its own typeface, palette and mark.** IBM Plex Sans and IBM Plex Mono, under the SIL Open Font License 1.1, are WOFF2
+files in the shell's `wwwroot/fonts/` (only the weights the stylesheet uses), served under `_content/DataStudio/`, with no CDN and the system fonts as
+the fallback; the Harbor palette (teal on cool grey) is the colour tokens of both themes, every pair measured by the contrast tests on the values the
+theme blocks declare; the mark is the sliced D on an accent tile, hand drawn as inline SVG and as the favicon. Fonts and a hand-drawn mark are not a
+UI, CSS or icon library under hard rule 3. Full text: [ui.md](../../docs/maintainers/ui.md#d56).

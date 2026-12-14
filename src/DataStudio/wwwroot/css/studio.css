@@ -5,40 +5,97 @@
  */
 
 /* ==========================================================================
+   0. THE STUDIO'S OWN TYPEFACE (D56)
+   IBM Plex Sans (400, 500, 600 and 700, the weights --ms-font-weight-* name) and IBM Plex Mono (400 and 700; a heavier
+   code weight is the browser's nearest), latin, as WOFF2 beside this file's package under wwwroot/fonts, with the SIL
+   Open Font License 1.1 (OFL.txt). The paths are relative to this file, so they resolve to _content/DataStudio/fonts/
+   at the mount and under its mirror. Nothing is fetched from anywhere else, and these rules load only on the studio's
+   own page. `font-display: swap` shows the system stack at once and the face when it arrives.
+   ========================================================================== */
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-mono-latin-700-normal.woff2") format("woff2");
+}
+
+/* ==========================================================================
    1. DESIGN TOKENS (Custom Properties)
    ========================================================================== */
 
 :root {
     /* --- Colors --- */
-    --ms-color-primary: #2563eb;
-    --ms-color-primary-hover: #1d4ed8;
-    --ms-color-primary-light: #dbeafe;
-    --ms-color-secondary: #64748b;
-    --ms-color-secondary-hover: #475569;
+    --ms-color-primary: #0a6c68;
+    --ms-color-primary-hover: #07524f;
+    --ms-color-primary-light: #d6eceb;
+    --ms-color-secondary: #556467;
+    --ms-color-secondary-hover: #3d4b4e;
 
-    --ms-color-bg: #f8fafc;
+    --ms-color-bg: #f4f6f6;
     --ms-color-surface: #ffffff;
-    --ms-color-surface-hover: #f1f5f9;
-    --ms-color-surface-alt: #f1f5f9;
-    --ms-color-border: #e2e8f0;
-    --ms-color-border-strong: #cbd5e1;
+    --ms-color-surface-hover: #e6ecec;
+    --ms-color-surface-alt: #edf1f1;
+    --ms-color-border: #d9e0e0;
+    --ms-color-border-strong: #7d8d90;
 
-    --ms-color-text: #0f172a;
-    --ms-color-text-secondary: #475569;
-    --ms-color-text-muted: #94a3b8;
+    --ms-color-text: #0f1819;
+    --ms-color-text-secondary: #3d4b4e;
+    --ms-color-text-muted: #556467;
     --ms-color-text-inverse: #ffffff;
 
-    --ms-color-success: #16a34a;
-    --ms-color-success-bg: #dcfce7;
-    --ms-color-warning: #ca8a04;
-    --ms-color-warning-bg: #fef9c3;
-    --ms-color-danger: #dc2626;
-    --ms-color-danger-bg: #fee2e2;
-    --ms-color-danger-hover: #b91c1c;
-    --ms-color-info: #2563eb;
-    --ms-color-info-bg: #dbeafe;
-    --ms-color-executing: #7c3aed;
-    --ms-color-executing-bg: #ede9fe;
+    --ms-color-success: #166534;
+    --ms-color-success-bg: #dcf3e3;
+    --ms-color-warning: #8a5300;
+    --ms-color-warning-bg: #fdf0cf;
+    --ms-color-danger: #b42318;
+    --ms-color-danger-bg: #fde8e6;
+    --ms-color-danger-hover: #8f1a10;
+    --ms-color-info: #1f5fa5;
+    --ms-color-info-bg: #dfeafb;
+    --ms-color-executing: #6b3fb8;
+    --ms-color-executing-bg: #ece5fa;
 
     /* --- Spacing (4px increments) --- */
     --ms-space-xs: 4px;
@@ -49,11 +106,11 @@
     --ms-space-2xl: 48px;
 
     /* --- Typography --- */
-    --ms-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-        "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji",
-        "Segoe UI Emoji";
-    --ms-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo,
-        Courier, monospace;
+    --ms-font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
+        "Apple Color Emoji", "Segoe UI Emoji";
+    --ms-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas,
+        "Liberation Mono", Menlo, Courier, monospace;
     --ms-font-size-xs: 0.75rem;
     --ms-font-size-sm: 0.8125rem;
     --ms-font-size-base: 0.875rem;
@@ -92,35 +149,35 @@
 /* --- Dark mode --- */
 @media (prefers-color-scheme: dark) {
     :root {
-        --ms-color-primary: #3b82f6;
-        --ms-color-primary-hover: #60a5fa;
-        --ms-color-primary-light: #1e3a5f;
-        --ms-color-secondary: #94a3b8;
-        --ms-color-secondary-hover: #cbd5e1;
+        --ms-color-primary: #35c4b7;
+        --ms-color-primary-hover: #5eddd0;
+        --ms-color-primary-light: #12403d;
+        --ms-color-secondary: #8fa0a3;
+        --ms-color-secondary-hover: #b2c0c2;
 
-        --ms-color-bg: #0f172a;
-        --ms-color-surface: #1e293b;
-        --ms-color-surface-hover: #334155;
-        --ms-color-surface-alt: #1e293b;
-        --ms-color-border: #334155;
-        --ms-color-border-strong: #475569;
+        --ms-color-bg: #0e1415;
+        --ms-color-surface: #151e20;
+        --ms-color-surface-hover: #223033;
+        --ms-color-surface-alt: #1a2527;
+        --ms-color-border: #2b3b3e;
+        --ms-color-border-strong: #6a7d80;
 
-        --ms-color-text: #f1f5f9;
-        --ms-color-text-secondary: #94a3b8;
-        --ms-color-text-muted: #64748b;
-        --ms-color-text-inverse: #0f172a;
+        --ms-color-text: #e7eded;
+        --ms-color-text-secondary: #b2c0c2;
+        --ms-color-text-muted: #8fa0a3;
+        --ms-color-text-inverse: #0e1415;
 
-        --ms-color-success: #22c55e;
-        --ms-color-success-bg: #14532d;
-        --ms-color-warning: #eab308;
-        --ms-color-warning-bg: #422006;
-        --ms-color-danger: #ef4444;
-        --ms-color-danger-bg: #450a0a;
-        --ms-color-danger-hover: #f87171;
-        --ms-color-info: #3b82f6;
-        --ms-color-info-bg: #1e3a5f;
-        --ms-color-executing: #a78bfa;
-        --ms-color-executing-bg: #3b0764;
+        --ms-color-success: #43c97a;
+        --ms-color-success-bg: #123a24;
+        --ms-color-warning: #f0b429;
+        --ms-color-warning-bg: #3d2e08;
+        --ms-color-danger: #f87171;
+        --ms-color-danger-bg: #451a1a;
+        --ms-color-danger-hover: #fca5a5;
+        --ms-color-info: #6aaaf5;
+        --ms-color-info-bg: #14304f;
+        --ms-color-executing: #b49cf5;
+        --ms-color-executing-bg: #2d2050;
 
         --ms-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
         --ms-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
@@ -147,35 +204,35 @@ body {
 
 /* Explicit theme override */
 .ms-studio[data-theme="light"] {
-    --ms-color-primary: #2563eb;
-    --ms-color-primary-hover: #1d4ed8;
-    --ms-color-primary-light: #dbeafe;
-    --ms-color-secondary: #64748b;
-    --ms-color-secondary-hover: #475569;
+    --ms-color-primary: #0a6c68;
+    --ms-color-primary-hover: #07524f;
+    --ms-color-primary-light: #d6eceb;
+    --ms-color-secondary: #556467;
+    --ms-color-secondary-hover: #3d4b4e;
 
-    --ms-color-bg: #f8fafc;
+    --ms-color-bg: #f4f6f6;
     --ms-color-surface: #ffffff;
-    --ms-color-surface-hover: #f1f5f9;
-    --ms-color-surface-alt: #f1f5f9;
-    --ms-color-border: #e2e8f0;
-    --ms-color-border-strong: #cbd5e1;
+    --ms-color-surface-hover: #e6ecec;
+    --ms-color-surface-alt: #edf1f1;
+    --ms-color-border: #d9e0e0;
+    --ms-color-border-strong: #7d8d90;
 
-    --ms-color-text: #0f172a;
-    --ms-color-text-secondary: #475569;
-    --ms-color-text-muted: #94a3b8;
+    --ms-color-text: #0f1819;
+    --ms-color-text-secondary: #3d4b4e;
+    --ms-color-text-muted: #556467;
     --ms-color-text-inverse: #ffffff;
 
-    --ms-color-success: #16a34a;
-    --ms-color-success-bg: #dcfce7;
-    --ms-color-warning: #ca8a04;
-    --ms-color-warning-bg: #fef9c3;
-    --ms-color-danger: #dc2626;
-    --ms-color-danger-bg: #fee2e2;
-    --ms-color-danger-hover: #b91c1c;
-    --ms-color-info: #2563eb;
-    --ms-color-info-bg: #dbeafe;
-    --ms-color-executing: #7c3aed;
-    --ms-color-executing-bg: #ede9fe;
+    --ms-color-success: #166534;
+    --ms-color-success-bg: #dcf3e3;
+    --ms-color-warning: #8a5300;
+    --ms-color-warning-bg: #fdf0cf;
+    --ms-color-danger: #b42318;
+    --ms-color-danger-bg: #fde8e6;
+    --ms-color-danger-hover: #8f1a10;
+    --ms-color-info: #1f5fa5;
+    --ms-color-info-bg: #dfeafb;
+    --ms-color-executing: #6b3fb8;
+    --ms-color-executing-bg: #ece5fa;
 
     --ms-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
     --ms-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
@@ -185,35 +242,35 @@ body {
 }
 
 .ms-studio[data-theme="dark"] {
-    --ms-color-primary: #3b82f6;
-    --ms-color-primary-hover: #60a5fa;
-    --ms-color-primary-light: #1e3a5f;
-    --ms-color-secondary: #94a3b8;
-    --ms-color-secondary-hover: #cbd5e1;
+    --ms-color-primary: #35c4b7;
+    --ms-color-primary-hover: #5eddd0;
+    --ms-color-primary-light: #12403d;
+    --ms-color-secondary: #8fa0a3;
+    --ms-color-secondary-hover: #b2c0c2;
 
-    --ms-color-bg: #0f172a;
-    --ms-color-surface: #1e293b;
-    --ms-color-surface-hover: #334155;
-    --ms-color-surface-alt: #1e293b;
-    --ms-color-border: #334155;
-    --ms-color-border-strong: #475569;
+    --ms-color-bg: #0e1415;
+    --ms-color-surface: #151e20;
+    --ms-color-surface-hover: #223033;
+    --ms-color-surface-alt: #1a2527;
+    --ms-color-border: #2b3b3e;
+    --ms-color-border-strong: #6a7d80;
 
-    --ms-color-text: #f1f5f9;
-    --ms-color-text-secondary: #94a3b8;
-    --ms-color-text-muted: #64748b;
-    --ms-color-text-inverse: #0f172a;
+    --ms-color-text: #e7eded;
+    --ms-color-text-secondary: #b2c0c2;
+    --ms-color-text-muted: #8fa0a3;
+    --ms-color-text-inverse: #0e1415;
 
-    --ms-color-success: #22c55e;
-    --ms-color-success-bg: #14532d;
-    --ms-color-warning: #eab308;
-    --ms-color-warning-bg: #422006;
-    --ms-color-danger: #ef4444;
-    --ms-color-danger-bg: #450a0a;
-    --ms-color-danger-hover: #f87171;
-    --ms-color-info: #3b82f6;
-    --ms-color-info-bg: #1e3a5f;
-    --ms-color-executing: #a78bfa;
-    --ms-color-executing-bg: #3b0764;
+    --ms-color-success: #43c97a;
+    --ms-color-success-bg: #123a24;
+    --ms-color-warning: #f0b429;
+    --ms-color-warning-bg: #3d2e08;
+    --ms-color-danger: #f87171;
+    --ms-color-danger-bg: #451a1a;
+    --ms-color-danger-hover: #fca5a5;
+    --ms-color-info: #6aaaf5;
+    --ms-color-info-bg: #14304f;
+    --ms-color-executing: #b49cf5;
+    --ms-color-executing-bg: #2d2050;
 
     --ms-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
     --ms-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
@@ -2385,20 +2442,20 @@ body {
     --ms-json-string: #b45309;
     --ms-json-number: #1d4ed8;
     --ms-json-boolean: #7c3aed;
-    --ms-json-null: #64748b;
-    --ms-json-punct: #64748b;
-    --ms-json-brace: #475569;
+    --ms-json-null: #556467;
+    --ms-json-punct: #556467;
+    --ms-json-brace: #3d4b4e;
     --ms-json-date: #0369a1;
     --ms-json-guid: #6d28d9;
     --ms-json-url: #2563eb;
     --ms-json-binary: #9a3412;
 
     /* --- JSON viewer chrome --- */
-    --ms-json-row-hover: #f1f5f9;
-    --ms-json-row-focus: #dbeafe;
-    --ms-json-guide: #e2e8f0;
-    --ms-json-gutter-bg: #f8fafc;
-    --ms-json-gutter-text: #64748b;
+    --ms-json-row-hover: #e6ecec;
+    --ms-json-row-focus: #d6eceb;
+    --ms-json-guide: #d9e0e0;
+    --ms-json-gutter-bg: #f4f6f6;
+    --ms-json-gutter-text: #556467;
     --ms-json-hit-bg: #fde68a;
     --ms-json-hit-text: #422006;
     --ms-json-badge-bg: #e0e7ff;
@@ -2424,19 +2481,19 @@ body {
         --ms-json-string: #fbbf24;
         --ms-json-number: #93c5fd;
         --ms-json-boolean: #c4b5fd;
-        --ms-json-null: #94a3b8;
-        --ms-json-punct: #94a3b8;
-        --ms-json-brace: #cbd5e1;
+        --ms-json-null: #8fa0a3;
+        --ms-json-punct: #8fa0a3;
+        --ms-json-brace: #b2c0c2;
         --ms-json-date: #7dd3fc;
         --ms-json-guid: #d8b4fe;
         --ms-json-url: #93c5fd;
         --ms-json-binary: #fdba74;
 
-        --ms-json-row-hover: #1e293b;
-        --ms-json-row-focus: #1e3a5f;
-        --ms-json-guide: #334155;
-        --ms-json-gutter-bg: #0f172a;
-        --ms-json-gutter-text: #94a3b8;
+        --ms-json-row-hover: #223033;
+        --ms-json-row-focus: #12403d;
+        --ms-json-guide: #2b3b3e;
+        --ms-json-gutter-bg: #0e1415;
+        --ms-json-gutter-text: #8fa0a3;
         --ms-json-hit-bg: #78350f;
         --ms-json-hit-text: #fef3c7;
         --ms-json-badge-bg: #312e81;
@@ -2459,19 +2516,19 @@ body {
     --ms-json-string: #b45309;
     --ms-json-number: #1d4ed8;
     --ms-json-boolean: #7c3aed;
-    --ms-json-null: #64748b;
-    --ms-json-punct: #64748b;
-    --ms-json-brace: #475569;
+    --ms-json-null: #556467;
+    --ms-json-punct: #556467;
+    --ms-json-brace: #3d4b4e;
     --ms-json-date: #0369a1;
     --ms-json-guid: #6d28d9;
     --ms-json-url: #2563eb;
     --ms-json-binary: #9a3412;
 
-    --ms-json-row-hover: #f1f5f9;
-    --ms-json-row-focus: #dbeafe;
-    --ms-json-guide: #e2e8f0;
-    --ms-json-gutter-bg: #f8fafc;
-    --ms-json-gutter-text: #64748b;
+    --ms-json-row-hover: #e6ecec;
+    --ms-json-row-focus: #d6eceb;
+    --ms-json-guide: #d9e0e0;
+    --ms-json-gutter-bg: #f4f6f6;
+    --ms-json-gutter-text: #556467;
     --ms-json-hit-bg: #fde68a;
     --ms-json-hit-text: #422006;
     --ms-json-badge-bg: #e0e7ff;
@@ -2493,19 +2550,19 @@ body {
     --ms-json-string: #fbbf24;
     --ms-json-number: #93c5fd;
     --ms-json-boolean: #c4b5fd;
-    --ms-json-null: #94a3b8;
-    --ms-json-punct: #94a3b8;
-    --ms-json-brace: #cbd5e1;
+    --ms-json-null: #8fa0a3;
+    --ms-json-punct: #8fa0a3;
+    --ms-json-brace: #b2c0c2;
     --ms-json-date: #7dd3fc;
     --ms-json-guid: #d8b4fe;
     --ms-json-url: #93c5fd;
     --ms-json-binary: #fdba74;
 
-    --ms-json-row-hover: #1e293b;
-    --ms-json-row-focus: #1e3a5f;
-    --ms-json-guide: #334155;
-    --ms-json-gutter-bg: #0f172a;
-    --ms-json-gutter-text: #94a3b8;
+    --ms-json-row-hover: #223033;
+    --ms-json-row-focus: #12403d;
+    --ms-json-guide: #2b3b3e;
+    --ms-json-gutter-bg: #0e1415;
+    --ms-json-gutter-text: #8fa0a3;
     --ms-json-hit-bg: #78350f;
     --ms-json-hit-text: #fef3c7;
     --ms-json-badge-bg: #312e81;
@@ -4581,7 +4638,7 @@ a.ms-event-chip:focus-visible {
     align-items: baseline;
     padding: var(--ms-space-sm) var(--ms-space-md);
     background-color: var(--ms-color-danger);
-    color: #ffffff;
+    color: var(--ms-color-text-inverse);
     font-size: var(--ms-font-size-sm);
     border-bottom: 1px solid rgba(0, 0, 0, 0.25);
 }
@@ -6108,12 +6165,12 @@ a.ms-event-chip:focus-visible {
 
 .ms-nav-badge-danger {
     background: var(--ms-color-danger);
-    color: #fff;
+    color: var(--ms-color-text-inverse);
 }
 
 .ms-nav-badge-warning {
     background: var(--ms-color-warning);
-    color: #fff;
+    color: var(--ms-color-text-inverse);
 }
 
 /* A dot rather than a number: "a shard needs looking at" has no count that
@@ -14463,7 +14520,7 @@ a.ms-schema-health-mark:focus-visible {
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --ms-color-text-muted: #8796ac;
+        --ms-color-text-muted: #8fa0a3;
     }
 
     .ms-studio:not([data-theme="light"]) .ms-conn-advice {
@@ -14473,7 +14530,7 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 .ms-studio[data-theme="dark"] {
-    --ms-color-text-muted: #8796ac;
+    --ms-color-text-muted: #8fa0a3;
 }
 
 .ms-studio[data-theme="dark"] .ms-conn-advice {
@@ -14499,7 +14556,7 @@ a.ms-schema-health-mark:focus-visible {
 
 @media not all and (prefers-color-scheme: dark) {
     :root {
-        --ms-color-text-muted: #5e6d83;
+        --ms-color-text-muted: #556467;
     }
 
     .ms-studio:not([data-theme="dark"]) .ms-conn-advice {
@@ -14508,7 +14565,7 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 .ms-studio[data-theme="light"] {
-    --ms-color-text-muted: #5e6d83;
+    --ms-color-text-muted: #556467;
 }
 
 .ms-studio[data-theme="light"] .ms-conn-advice {
@@ -19651,4 +19708,66 @@ dialog.ms-modal::backdrop {
         margin-top: var(--ms-space-xs);
         position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     }
+}
+
+/* ==========================================================================
+   UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
+
+   Everything that is a token edit was made in place: the typeface (section 0 above and the two font tokens), the Harbor palette in the
+   four theme blocks and in the two later muted-text overrides (1.1-UX-FIX-B and B2, whose banners still quote the slate values they
+   replaced), and the text on a status fill, which now follows --ms-color-text-inverse (the nav badges, the anonymous banner). What is
+   here is what was not a token edit: the mark and its lockups. The mark takes the accent for its tile and the inverse text colour for
+   its D, so it follows the theme.
+   ========================================================================== */
+
+.ms-brand-mark {
+    display: block;
+    flex-shrink: 0;
+}
+
+.ms-brand-tile {
+    fill: var(--ms-color-primary);
+}
+
+.ms-brand-d {
+    fill: var(--ms-color-text-inverse);
+}
+
+.ms-brand-slice {
+    stroke: var(--ms-color-primary);
+}
+
+.ms-brand-wordmark {
+    display: block;
+    stroke: var(--ms-color-text);
+    stroke-width: 1.8px;
+}
+
+/* The rail: the mark and the wordmark at 24 px in the wide rail; the 56 px rail clips the wordmark's span the way it clips a name. */
+.ms-sidebar-brand {
+    gap: 10px;
+}
+
+.ms-sidebar-brand-text {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* The front page: the mark beside the title, which is the host's own text. */
+.ms-front-lockup {
+    display: flex;
+    align-items: center;
+    gap: var(--ms-space-md);
+}
+
+.ms-front-lockup .ms-page-head {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Plex Sans is wider than the system faces it replaced: the Relationships and Event flow legend, three sentences of 12 px text, now wraps to a
+   third row, and its 16 px row gap (a column gap's value) put the diagram 34 px lower, at 295 px of a 300 px budget (D55 rule 1). The rows of a
+   wrapped legend sit close; the columns keep their gap. */
+.ms-graph-legend {
+    gap: var(--ms-space-xs) var(--ms-space-md);
 }

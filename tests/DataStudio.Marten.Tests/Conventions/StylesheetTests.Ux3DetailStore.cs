@@ -69,15 +69,10 @@ public partial class StylesheetTests
 
     /// <summary>
     /// A refused menu item is drawn muted and lights as every item does: its label is the secondary text colour, and on hover and focus it takes the full text
-    /// colour, so it is at least 4.5:1 on the popover's surface and on the fill, in both themes. The pairs are the tokens' own values, asserted to still be what
-    /// the stylesheet declares.
+    /// colour. The contrast of those tokens in both themes is measured on the theme blocks (<c>The_text_of_a_menu_item_and_of_a_stat_tile_has_the_contrast_the_tokens_give_it</c>).
     /// </summary>
-    [Theory]
-    [InlineData("--ms-color-text-secondary: #475569;", "#475569", "#ffffff")]
-    [InlineData("--ms-color-text-secondary: #94a3b8;", "#94a3b8", "#1e293b")]
-    [InlineData("--ms-color-text: #0f172a;", "#0f172a", "#f1f5f9")]
-    [InlineData("--ms-color-text: #f1f5f9;", "#f1f5f9", "#334155")]
-    public void A_refused_menu_item_keeps_the_text_contrast_in_both_themes(string declaration, string foreground, string background)
+    [Fact]
+    public void A_refused_menu_item_is_drawn_in_the_secondary_text_colour_and_lights_to_the_text_colour()
     {
         string section = Ux3DetailStoreSection();
 
@@ -88,22 +83,6 @@ public partial class StylesheetTests
         Declaration(".ms-menu-item-disabled .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text-secondary)");
         Declaration(".ms-menu-item-disabled:hover .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text)");
         Declaration(".ms-menu-item-disabled:focus-visible .ms-menu-item-detail", "color", section).Should().Be("var(--ms-color-text)");
-        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css")).Should().Contain(declaration, "the pair is the token's own");
-
-        double Luminance(string hex)
-        {
-            double Channel(int offset)
-            {
-                double value = int.Parse(hex.AsSpan(offset, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture) / 255d;
-                return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-            }
-
-            return (0.2126 * Channel(1)) + (0.7152 * Channel(3)) + (0.0722 * Channel(5));
-        }
-
-        double a = Luminance(foreground);
-        double b = Luminance(background);
-        ((Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05)).Should().BeGreaterThanOrEqualTo(4.5, "WCAG AA for normal text");
     }
 
     [Fact]

@@ -1,0 +1,17 @@
+@*
+    The studio's mark (D56): a D cut into three rows, on its own accent tile, hand drawn as three shapes on a 32 unit grid. No icon
+    library, no font outline. The tile takes the accent and the D the inverse text colour, both through the stylesheet's tokens
+    (UX3-BRAND), so the mark follows the theme; the slices are the tile's colour, drawn over the D.
+*@
+
+<svg class="ms-brand-mark" viewBox="0 0 32 32" width="@Size" height="@Size" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <rect class="ms-brand-tile" width="32" height="32" rx="7.5" />
+    <path class="ms-brand-d" d="M9 7.5H15.2A8.5 8.5 0 0 1 15.2 24.5H9Z" />
+    <path class="ms-brand-slice" d="M6.5 13.3H26M6.5 18.7H26" stroke-width="1.9" />
+</svg>
+
+@code {
+    /// <summary>The mark's width and height in pixels.</summary>
+    [Parameter]
+    public int Size { get; set; } = 24;
+}

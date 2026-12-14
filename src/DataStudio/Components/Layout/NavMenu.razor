@@ -16,12 +16,17 @@
 *@
 <div class="ms-sidebar-inner" @ref="railElement">
     <div class="ms-sidebar-brand">
-        <svg class="ms-sidebar-brand-logo" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <ellipse cx="14" cy="7" rx="10" ry="4" stroke="currentColor" stroke-width="2" />
-            <path d="M4 7v14c0 2.2 4.5 4 10 4s10-1.8 10-4V7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <path d="M4 14c0 2.2 4.5 4 10 4s10-1.8 10-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        <span class="ms-sidebar-brand-text">@Settings.Title</span>
+        @* The mark (D56): 24 px beside the wordmark in the wide rail, alone in the 56 px one. The host's title is still the text: it names the rail's brand for a
+           reader and is what a host that set its own title shows, while the default title is drawn as the studio's own wordmark (decoration, aria-hidden). *@
+        <BrandMark Size="24" />
+        @if (string.Equals(Settings.Title, BrandWordmark.Text, StringComparison.Ordinal))
+        {
+            <span class="ms-sidebar-brand-text"><BrandWordmark Height="15" /><span class="ms-sr-only">@Settings.Title</span></span>
+        }
+        else
+        {
+            <span class="ms-sidebar-brand-text">@Settings.Title</span>
+        }
     </div>
 
     <nav>
