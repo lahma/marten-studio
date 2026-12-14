@@ -33,6 +33,7 @@
    screen and no page matched (the frame opens the one hit when it is a page). *@
 
 <HeaderFind @ref="frame"
+            InModule="true"
             Label="@(DatabaseReady ? Settings.Text.FindLabel : StudioShellIdentity.FindLabel)"
             Hint="@(DatabaseReady ? Settings.Text.FindHint : StudioShellIdentity.FindHint)"
             SearchMore="@(DatabaseReady ? SearchAsync : null)"

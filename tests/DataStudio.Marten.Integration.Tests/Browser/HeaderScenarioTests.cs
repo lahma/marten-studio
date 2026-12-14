@@ -130,4 +130,47 @@ public class HeaderScenarioTests(BrowserSuiteFixture fixture)
             studio.EnhancedNavigations.Skip(enhancedBefore).Should().BeEmpty("leaving the studio is not an enhanced navigation");
             page.Url.Should().Be(fixture.Root.Url("/"));
         });
+
+    /// <summary>
+    /// #204: on a page of no module (Activity) the shell's own Find box is its toggle at 390 px, and the toggle shares the header's row with the
+    /// control before it: the header is as tall as the same header with the box taken out of the document, level with its first control, and the page
+    /// does not scroll sideways. (The Kafka page, whose scope row the toggle joins, is measured by hand: this host composes no Kafka module.)
+    /// </summary>
+    [BrowserFact]
+    public Task At_390_px_the_shells_Find_toggle_shares_the_row_and_adds_nothing_to_the_headers_height() =>
+        RunAsync("marten-header-find-toggle-row", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(390, 800);
+
+            await page.GotoAsync(fixture.Root.StudioUrl("activity"), new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+            await studio.WaitForCircuitAsync();
+            await studio.WaitForInteractiveAsync();
+            await page.Locator(".ms-header-find-pages .ms-find-toggle").WaitForAsync();
+
+            double[] m = await page.EvaluateAsync<double[]>(
+                """
+                () => {
+                  const header = document.querySelector('.ms-header');
+                  const toggle = document.querySelector('.ms-find-toggle').getBoundingClientRect();
+                  const first = document.querySelector('.ms-header .ms-env-badge').getBoundingClientRect();
+                  const withBox = header.getBoundingClientRect().height;
+                  const find = document.querySelector('.ms-header-find');
+                  find.style.display = 'none';
+                  const without = header.getBoundingClientRect().height;
+                  find.style.display = '';
+                  const doc = document.documentElement;
+                  return [toggle.top + toggle.height / 2, first.top + first.height / 2, withBox, without, doc.scrollWidth - doc.clientWidth, toggle.width, toggle.height, toggle.left, toggle.right, doc.clientWidth];
+                }
+                """);
+
+            m[0].Should().BeApproximately(m[1], 2, "the toggle is level with the first control of the header's row (centres: the badge is shorter than the button)");
+            m[2].Should().BeLessThanOrEqualTo(m[3] + 0.5, "the box adds no row to the header");
+            m[4].Should().BeLessThanOrEqualTo(0, "the page does not scroll sideways (D25)");
+            m[5].Should().BeGreaterThanOrEqualTo(24);
+            m[6].Should().BeGreaterThanOrEqualTo(24);
+            m[7].Should().BeGreaterThanOrEqualTo(0);
+            m[8].Should().BeLessThanOrEqualTo(m[9], "the toggle is inside the window");
+            studio.AssertClean("the header's Find toggle at 390 px");
+        });
 }

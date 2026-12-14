@@ -13,7 +13,7 @@
    database's kinds it runs on Enter and never while typing: the field is not bound, Enter reaches this component through [JSInvokable] FindAsync with the
    field's live text (studio.js, martenStudio.find), and a render never touches what the visitor typed. *@
 
-<div class="ms-header-find" role="search">
+<div class="ms-header-find@(InModule ? string.Empty : " ms-header-find-pages")" role="search">
     <button type="button"
             class="ms-button ms-btn-icon ms-find-toggle"
             popovertarget="ms-find-popover"
@@ -84,6 +84,14 @@
     /// <summary>The box's accessible name, its placeholder and its toggle's tooltip (with the shortcut).</summary>
     [Parameter]
     public string Label { get; set; } = StudioShellIdentity.FindLabel;
+
+    /// <summary>
+    /// Whether a module's own box composes this frame (the database kit's <c>FindBox</c>). The shell draws the frame alone, with this off, on every page
+    /// that has no module search: its toggle then shares the scope's row on a phone (<c>ms-header-find-pages</c>, #204), where a module's box keeps the
+    /// header rules it has always had.
+    /// </summary>
+    [Parameter]
+    public bool InModule { get; set; }
 
     /// <summary>What the box searches for, read by a screen reader with the field.</summary>
     [Parameter]
