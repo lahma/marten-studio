@@ -78,6 +78,9 @@ The tenth preview of 3.0.
   each row's More actions menu: drawn disabled with its reason when it cannot be used, and opening its confirmation at once. A
   refusal is said once, on the item; while a rebuild runs that the visitor may not cancel, a line says why there is no Cancel. The
   parked identities page leads with its list.
+- **Activity, the database browser's object list and the Kafka home page:** the three lists share the header every page has and lead
+  with their table, about 200 to 260 px from the top of a 1440×900 window. Activity keeps in sight that it lists only this process's
+  last 500 actions; the object list's heading names its schema; a Kafka cluster's id, controller and brokers are one line of facts.
 - **Fix, Kafka module, Live tail:** after a connection returned, a browser that could not say whether the tab was shown counted it as
   hidden, and the visitor's Resume, Jump to now or Start then paused the tail again at once with "the tab was hidden". The visitor's
   own click now takes the tab as shown, so the tail reads on and a later hide is heard; a resume the page makes by itself still asks
