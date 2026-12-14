@@ -41,7 +41,7 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void Every_selector_in_the_polish_section_is_prefixed_and_no_colour_is_a_literal()
+    public void Every_selector_in_the_polish_2_section_is_prefixed_and_no_colour_is_a_literal()
     {
         string section = Ux3Polish2Section();
 
@@ -52,7 +52,7 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void No_class_the_polish_section_declares_is_declared_anywhere_earlier_in_the_file()
+    public void No_class_the_polish_2_section_declares_is_declared_anywhere_earlier_in_the_file()
     {
         string section = Ux3Polish2Section();
         string earlier = BeforeUx3Polish2();
@@ -71,7 +71,7 @@ public partial class StylesheetTests
     }
 
     [Fact]
-    public void The_polish_section_holds_no_has()
+    public void The_polish_2_section_holds_no_has()
     {
         Ux3Polish2Section().Should().NotContain(":has(");
     }
