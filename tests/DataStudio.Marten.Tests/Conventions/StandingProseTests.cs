@@ -22,6 +22,11 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// identifier (a generic's <c>&lt;</c>), a quote (a string that holds markup) or a comment's text.
 /// </para>
 /// <para>
+/// Detail on request is not standing text, written where it is or elsewhere: a paragraph inside a <c>FindingRow</c> or a
+/// <c>Collapsible</c> is exempt, and so is markup in a member of the <c>@code</c> block that the file passes to its page header's
+/// <c>About</c> or draws inside one of those two (<c>About="@AboutFragment()"</c>, <c>@Detail(x)</c> in a <c>FindingRow</c>'s body).
+/// </para>
+/// <para>
 /// The counts only fall. A converting packet moves a page's prose into its <c>About</c> or an <c>InfoHint</c>,
 /// runs this test, reads the received file, accepts the lower baseline and lowers <see cref="Ceiling" /> to the
 /// new total. A reviewer refuses a rise unless the paragraph is one of D55's notices that stay visible.
@@ -37,7 +42,7 @@ public class StandingProseTests
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
     /// number in the baseline only falls.
     /// </summary>
-    private const int Ceiling = 712;
+    private const int Ceiling = 684;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -48,8 +53,29 @@ public class StandingProseTests
     /// <summary>Elements whose paragraphs are not standing text.</summary>
     private static readonly HashSet<string> ExemptElements = new(StringComparer.Ordinal)
     {
-        "About", "InfoHint", "ModalDialog", "ConfirmDialog",
+        "About", "InfoHint", "ModalDialog", "ConfirmDialog", "FindingRow", "Collapsible",
     };
+
+    /// <summary>Elements whose body is detail on request, closed until the visitor opens it: a member written in <c>@code</c> and drawn inside one is exempt as the element is.</summary>
+    private static readonly HashSet<string> FoldedElements = new(StringComparer.Ordinal) { "FindingRow", "Collapsible" };
+
+    private static readonly Regex AboutAttribute = new(
+        @"\bAbout\s*=\s*""(?<value>[^""]*)""",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(5));
+
+    private static readonly Regex Identifier = new(@"[A-Za-z_]\w*", RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+
+    private static readonly Regex RazorReference = new(
+        @"@(?:\((?<expression>[^)]*)\)|(?<name>[A-Za-z_]\w*))",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(5));
+
+    /// <summary>A member of an <c>@code</c> block, at the block's own indent: its name is what the rest of the file calls it.</summary>
+    private static readonly Regex Member = new(
+        @"^    (?![\s/\[}{])(?:[^\n;={}()]*?\s)?(?<name>[A-Za-z_]\w*)\s*(?:\(|=>|=|\{|;|$)",
+        RegexOptions.Compiled | RegexOptions.Multiline,
+        TimeSpan.FromSeconds(5));
 
     private static readonly Regex Tag = new(
         @"<(?<close>/?)(?<name>[A-Za-z][A-Za-z0-9._:-]*)(?<attributes>(?:""[^""]*""|'[^']*'|[^>""'])*)(?<selfClose>/?)>",
@@ -105,6 +131,15 @@ public class StandingProseTests
     [InlineData("@code {\n    RenderFragment F() => @<About><p>a</p></About>;\n    RenderFragment G() => @<p>b</p>;\n}\n", 1)]
     [InlineData("@code {\n    private List<string> x = new(); // <p>no</p>\n    private string y = \"<p>no</p>\";\n    private Func<Task> z;\n}\n", 0)]
     [InlineData("<p>a</p>\n@code {\n    RenderFragment F() => @<p>b</p>;\n}\n", 2)]
+    // Detail on request: a folded element's body, and a member the page header's About or such an element draws.
+    [InlineData("<FindingRow Severity=\"info\"><p>text</p></FindingRow><p>b</p>", 1)]
+    [InlineData("<Collapsible Title=\"x\" RememberKey=\"k\"><p>text</p></Collapsible><p>b</p>", 1)]
+    [InlineData("@code {\n    RenderFragment F() => @<FindingRow Severity=\"info\"><p>text</p></FindingRow>;\n}\n", 0)]
+    [InlineData("@code {\n    RenderFragment F() => @<Collapsible Title=\"x\" RememberKey=\"k\"><p>text</p></Collapsible>;\n}\n", 0)]
+    [InlineData("<PageHeader Title=\"x\" About=\"@AboutFragment()\" />\n@code {\n    RenderFragment AboutFragment() => @<p>text</p>;\n}\n", 0)]
+    [InlineData("<PageHeader Title=\"x\" About=\"@(tab == 1 ? DriftAbout : null)\" />\n@code {\n    private RenderFragment DriftAbout => @<div><p>a</p><p>b</p></div>;\n    private RenderFragment Other => @<p>c</p>;\n}\n", 1)]
+    [InlineData("<Collapsible Title=\"x\" RememberKey=\"k\">@Detail(1)</Collapsible>\n@code {\n    RenderFragment Detail(int n) => @<p>text</p>;\n    RenderFragment Plain() => @<p>b</p>;\n}\n", 1)]
+    [InlineData("<FindingRow Severity=\"info\" Trailing=\"@Chips\">@Body</FindingRow>\n@code {\n    RenderFragment Chips => @<p>a</p>;\n    RenderFragment Body => @<p>b</p>;\n    RenderFragment Else => @<p>c</p>;\n}\n", 1)]
     [InlineData("<pre>text</pre><svg><path d=\"M0\" /></svg><progress></progress><param name=\"x\"><picture></picture>", 0)]
     // A self-closing component opens nothing, so the paragraph after it is not inside it.
     [InlineData("<InfoHint Label=\"x\" /><p>text</p>", 1)]
@@ -159,7 +194,95 @@ public class StandingProseTests
         string source = HtmlComment.Replace(RazorComment.Replace(markup, string.Empty), string.Empty);
         (string outside, List<string> blocks) = SplitCodeBlocks(source);
 
-        return CountIn(outside, inCode: false) + blocks.Sum(static block => CountIn(block, inCode: true));
+        HashSet<string> exemptMembers = MembersDrawnInDetail(outside);
+
+        return CountIn(outside, inCode: false, exemptMembers) + blocks.Sum(block => CountIn(block, inCode: true, exemptMembers));
+    }
+
+    /// <summary>
+    /// The names a file passes to its page header's <c>About</c> (<c>About="@Fragment()"</c>) and draws inside a <c>FindingRow</c> or a
+    /// <c>Collapsible</c> (<c>@Detail(x)</c> in their body or their attributes): a member of the <c>@code</c> block that has one of them is
+    /// that element's own content, written elsewhere, and its paragraphs are exempt as the element's are.
+    /// </summary>
+    private static HashSet<string> MembersDrawnInDetail(string markup)
+    {
+        HashSet<string> names = new(StringComparer.Ordinal);
+
+        foreach (Match about in AboutAttribute.Matches(markup))
+        {
+            foreach (Match identifier in Identifier.Matches(about.Groups["value"].Value))
+            {
+                names.Add(identifier.Value);
+            }
+        }
+
+        List<(string Name, int Start)> open = [];
+
+        foreach (Match tag in Tag.Matches(markup))
+        {
+            string name = tag.Groups["name"].Value;
+
+            if (!FoldedElements.Contains(name))
+            {
+                continue;
+            }
+
+            if (tag.Groups["close"].Value.Length > 0)
+            {
+                int index = open.FindLastIndex(x => x.Name == name);
+                if (index >= 0)
+                {
+                    AddReferences(names, markup[open[index].Start..tag.Index]);
+                    open.RemoveRange(index, open.Count - index);
+                }
+
+                continue;
+            }
+
+            AddReferences(names, tag.Groups["attributes"].Value);
+
+            if (!tag.Groups["attributes"].Value.EndsWith('/'))
+            {
+                open.Add((name, tag.Index + tag.Length));
+            }
+        }
+
+        return names;
+    }
+
+    private static void AddReferences(HashSet<string> names, string text)
+    {
+        foreach (Match reference in RazorReference.Matches(text))
+        {
+            if (reference.Groups["name"].Success)
+            {
+                names.Add(reference.Groups["name"].Value);
+                continue;
+            }
+
+            foreach (Match identifier in Identifier.Matches(reference.Groups["expression"].Value))
+            {
+                names.Add(identifier.Value);
+            }
+        }
+    }
+
+    /// <summary>The member of a code block that holds the text at <paramref name="index" />: the last one declared at or before it.</summary>
+    private static string? MemberAt(string block, int index)
+    {
+        string? found = null;
+
+        foreach (Match member in Member.Matches(block))
+        {
+            if (member.Index > index)
+            {
+                break;
+            }
+
+            found = member.Groups["name"].Value;
+        }
+
+        return found;
     }
 
     /// <summary>
@@ -167,7 +290,7 @@ public class StandingProseTests
     /// (no element is open and the character before it is one Razor's transition follows), and goes on until its root closes; the generics,
     /// comparisons and strings of the code around it are not tags.
     /// </summary>
-    private static int CountIn(string source, bool inCode)
+    private static int CountIn(string source, bool inCode, HashSet<string> exemptMembers)
     {
         int count = 0;
         List<(string Name, bool Exempt)> open = [];
@@ -200,8 +323,12 @@ public class StandingProseTests
             bool selfClosing = attributes.EndsWith('/') || VoidElements.Contains(name);
             bool exemptByClass = HasClassToken(attributes, "ms-empty");
 
+            // The root of markup written in a member that the page's About or a folded element draws is that element's content.
+            bool exemptMember = inCode && open.Count == 0 && MemberAt(source, tag.Index) is { } member && exemptMembers.Contains(member);
+
             if (string.Equals(name, "p", StringComparison.OrdinalIgnoreCase)
                 && !open.Exists(static x => x.Exempt)
+                && !exemptMember
                 && !exemptByClass
                 && !HasClassToken(attributes, "ms-empty-title")
                 && !HasClassToken(attributes, "ms-empty-description"))
@@ -211,7 +338,7 @@ public class StandingProseTests
 
             if (!selfClosing)
             {
-                open.Add((name, ExemptElements.Contains(name) || exemptByClass));
+                open.Add((name, ExemptElements.Contains(name) || exemptByClass || exemptMember));
             }
         }
 
