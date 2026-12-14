@@ -306,7 +306,8 @@ internal sealed class HealthSweeper
 
     /// <summary>
     /// The whole sweep's budget, when a test needs one shorter than the fifteen seconds the options allow;
-    /// <see langword="null" /> - always, in a host - is one <c>EffectiveHealthInterval</c>.
+    /// <see langword="null" /> - always, in a host - is one <c>EffectiveHealthInterval</c>. The budget is measured on the
+    /// sweeper's <see cref="TimeProvider" />, so a test with a manual clock ends it by moving that clock.
     /// </summary>
     internal TimeSpan? SweepBudget { get; set; }
 
@@ -369,8 +370,9 @@ internal sealed class HealthSweeper
         IHealthPlanAdvisor? planAdvisor = scope.ServiceProvider.GetService<IHealthPlanAdvisor>();
 
         // The whole sweep's budget: one interval. A check whose turn comes after it is not started.
-        using CancellationTokenSource sweepBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        sweepBudget.CancelAfter(SweepBudget ?? interval);
+        // It is measured on the sweeper's own clock, so a test with a manual clock ends it by moving that clock.
+        using CancellationTokenSource sweepDeadline = new(SweepBudget ?? interval, timeProvider);
+        using CancellationTokenSource sweepBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, sweepDeadline.Token);
 
         HealthSweepMemo memo = new();
 

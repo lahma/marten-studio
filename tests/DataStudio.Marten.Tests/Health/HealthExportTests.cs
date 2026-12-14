@@ -603,9 +603,10 @@ public class HealthExportTests
     {
         await using HealthExportHarness harness = HealthExportHarness.Create(
             checks: [typeof(ScriptedConfigurationCheck), typeof(AnotherScriptedConfigurationCheck)]);
-        harness.Services.GetRequiredService<HealthSweeper>().SweepBudget = TimeSpan.FromMilliseconds(200);
-        harness.Script.Gather["K90"] = static async (_, cancellationToken) =>
+        harness.Script.Gather["K90"] = async (_, cancellationToken) =>
         {
+            // K90 ends the sweep's budget by moving the sweeper's clock past it; K91's turn then comes after the budget has run out.
+            harness.Clock.Advance(TimeSpan.FromMinutes(1));
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return new ScriptedFacts("K90", [], null);
         };
@@ -768,8 +769,10 @@ public class HealthExportTests
                 tenancy.AddSingleTenantDatabase(HealthExportHarness.Refused("export_tenant_b"), "b");
             }));
 
-        harness.Script.Gather["K90"] = static async (_, cancellationToken) =>
+        harness.Script.Gather["K90"] = async (_, cancellationToken) =>
         {
+            // The run's budget is measured on the runner's clock: moving it past the 200 ms ends the run, with no wall-clock wait.
+            harness.Clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return new ScriptedFacts("K90", [], null);
         };
