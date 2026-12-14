@@ -116,6 +116,7 @@ The tenth preview of 3.0.
   tabular figures. A table row is 32 px, a top-aligned row centres its one line at the same height, and a focused row of the document
   list or a row grid draws one inset ring at least 3:1 against a plain, a hovered and a selected row in both themes. Rules no page used
   any more are removed.
+- **Fix, every module:** a section of the rail the visitor folded, and a panel they opened, are restored before the page is first drawn, from a small script in the page's head; on a slow connection the rail was drawn open and folded a moment later, and a remembered About appeared after the page and moved it down.
 
 # 3.0.0-preview.9
 
