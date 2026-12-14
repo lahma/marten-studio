@@ -152,11 +152,17 @@
 
     private async Task OnClusterChanged()
     {
-        await UpdateAccessAsync();
-
-        if (!disposed)
+        try
         {
-            await InvokeAsync(StateHasChanged);
+            await UpdateAccessAsync();
+        }
+        finally
+        {
+            // Redrawn whatever the question did: a failed one has set Denied, which the visitor must see in place of the previous cluster's body.
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 

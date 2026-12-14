@@ -22,6 +22,9 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
     /// <summary>The sources whose database enumeration throws, as an unreachable master database does.</summary>
     public HashSet<string> FailingSources { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>What a failing source throws when it is not the default (a host's own timeout, say); the default is an unreachable master database.</summary>
+    public Exception? EnumerationFailure { get; set; }
+
     /// <summary>The sources whose tenant discovery throws, as a tenant table the host's own role cannot read does.</summary>
     public HashSet<string> FailingDiscovery { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -95,7 +98,7 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
         {
             Listings++;
             return owner.FailingSources.Contains(Registration.Key)
-                ? throw new InvalidOperationException("the master database is unreachable")
+                ? throw (owner.EnumerationFailure ?? new InvalidOperationException("the master database is unreachable"))
                 : ValueTask.FromResult(databases);
         }
 

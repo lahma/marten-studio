@@ -75,7 +75,7 @@ A topic the cluster policy refuses is absent from every list. A request that nam
 that names nothing, because a search silently narrowed to the allowed topics would report a false negative. The audit
 names the topic, and shows it only to a visitor who may read it.
 
-*A policy that cannot answer has allowed nothing* (960-H, D5). When the authentication state, the authorization service or a policy's handler throws
+*A policy that cannot answer has allowed nothing* (D5). When the authentication state, the authorization service or a policy's handler throws
 while `KafkaAuthorization` is asked about one cluster, topic or capability, the answer is "not authorized": the service's own refusal path runs, audit
 entry included, and event 9612 (`ClusterPolicyFailed`, `KafkaLog`) is written once per ten minutes per cluster and kind of failure
 (`KafkaLogOnce`) at Warning and at Debug in between, with the exception attached and no topic, tenant, user or capability in the line; the cluster it names is the

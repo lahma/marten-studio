@@ -1,4 +1,5 @@
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
 using Microsoft.Extensions.Logging;
 
@@ -127,9 +128,12 @@ internal interface IStudioScopeCatalog
             {
                 facts = await DescribeAsync(storeKey, databaseId, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
             {
-                // A database whose listing throws is that database's failure, not the search's.
+                // The caller's token cancelled and something else was thrown: the search is abandoned, not failed.
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // A database whose listing throws - a handler's own timeout or cancellation included - is that database's failure, not the search's.
                 continue;
             }
 
@@ -384,8 +388,10 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
             IReadOnlyList<IStudioDatabase> databases = await EnumerateAsync(source, enumeration, cancellationToken).ConfigureAwait(false);
             declaring = await source.DatabasesDeclaringAsync(tenantId, databases, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             LogTenantDiscoveryFailed(storeKey, exception);
             return DeclaredTenantPlacement.NotPlaced;
         }
@@ -494,8 +500,10 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
             // With the list just read, so that the database's same-identity twins answer for their tenants too.
             discovered = await source.DiscoverTenantsAsync(database, databases, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (shared is { Databases: null })
             {
                 // The enumeration itself failed: the rest of a search has nothing to look in.
@@ -514,13 +522,16 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
 
             return new StoreScopeFacts(cardinality, showTenants, tenants, null);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // Discovery worked and the host's own policy threw while it was being asked about the tenants
             // it found - which is not "could not discover the tenants", and filing it under 9219 sent
             // whoever read the log to the database instead of to their authorization handler. Its own
             // event, throttled the same way and for the same reason. Nothing is listed: a policy that could
-            // not answer has not said yes to anything.
+            // not answer has not said yes to anything, and a handler's own cancellation or timeout under a
+            // token that is not cancelled is a policy that could not answer.
             LogLevel level = StudioLogThrottle.LevelOrWarning(
                 throttle, "Store.TenantPolicy", storeKey, identity, StudioLogThrottle.KindOf(exception));
 
@@ -583,7 +594,7 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
             return MarkedUnderPolicy(tenants);
         }
 
-        // All or nothing: a policy that threw while the tenants were judged lists no tenant (event 9221, below).
+        // All or nothing, unlike every other listing: a policy that threw while the tenants were judged lists no tenant (event 9221, below).
         List<string> allowed = await authorization
             .FilterOrThrowAsync(
                 tenants.Ids,
@@ -634,8 +645,10 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
                 }
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!StudioVisitor.IsOwnCancellation(exception, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // The same event, and the same throttle key, as the Overview's store card (9213).
             LogLevel level = StudioLogThrottle.LevelOrWarning(
                 throttle, "Store.Databases", storeKey, null, StudioLogThrottle.KindOf(exception));

@@ -2,6 +2,7 @@ using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 
@@ -34,12 +35,64 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         options.Events.AddEventType<TenancyNoteWritten>();
     }
 
-    private static TenancyStudio StartUnder(string database, Func<MartenStoreResource, bool> policy) => TenancyStudio.Start(
+    private static TenancyStudio StartUnder(string database, Func<MartenStoreResource, bool> policy, LogCapture? logs = null) => TenancyStudio.Start(
         options => Configure(options, database),
-        extra: services => services.AddAuthorization(options => options.AddPolicy(
-            Policy,
-            builder => builder.RequireAssertion(context => context.Resource is MartenStoreResource resource && policy(resource)))),
+        extra: services =>
+        {
+            services.AddAuthorization(options => options.AddPolicy(
+                Policy,
+                builder => builder.RequireAssertion(context => context.Resource is MartenStoreResource resource && policy(resource))));
+
+            if (logs is not null)
+            {
+                services.AddLogging(builder => builder.AddProvider(logs));
+            }
+        },
         studio: options => options.StoreAuthorizationPolicy = Policy);
+
+    /// <summary>What one studio logged, in an instance of its own: the test classes of this project run side by side.</summary>
+    private sealed class LogCapture : ILoggerProvider, ILogger
+    {
+        private readonly List<(int Id, LogLevel Level, string Message)> entries = [];
+
+        public IReadOnlyList<string> Messages
+        {
+            get
+            {
+                lock (entries)
+                {
+                    return [.. entries.Select(static x => x.Message)];
+                }
+            }
+        }
+
+        public IReadOnlyList<string> Warnings(int eventId)
+        {
+            lock (entries)
+            {
+                return [.. entries.Where(x => x.Id == eventId && x.Level == LogLevel.Warning).Select(static x => x.Message)];
+            }
+        }
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void Dispose()
+        {
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (entries)
+            {
+                entries.Add((eventId.Id, logLevel, formatter(state, exception)));
+            }
+        }
+    }
 
     private static async Task<StudioState> OpenAsync(IServiceProvider services)
     {
@@ -156,8 +209,9 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// A host whose policy handler throws for a tenant: the catalog lists nothing (9221), the state takes the typed id, and resolution does not
-    /// complete a scope - the exception reaches the caller, never a resolved scope and never data.
+    /// A host whose policy handler throws for a tenant: the catalog lists nothing (9221), the state takes the typed id, and the scope is not
+    /// authorized - resolution refuses it as it refuses any tenant the policy refuses, and so does every data call, which reads nothing. The
+    /// handler's fault is one 9231 at Warning and none of its words reach the refusal.
     /// </summary>
     [PostgresFact]
     public async Task A_policy_handler_that_throws_for_a_tenant_never_lets_a_typed_id_resolve()
@@ -165,9 +219,13 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "throws"], Token);
         await SeedAsync(owned[0], "acme");
 
-        await using TenancyStudio studio = StartUnder(owned[0], static resource => resource.TenantId is null
-            ? true
-            : throw new InvalidOperationException("The host's tenant handler could not reach its directory."));
+        LogCapture logs = new();
+        await using TenancyStudio studio = StartUnder(
+            owned[0],
+            static resource => resource.TenantId is null
+                ? true
+                : throw new InvalidOperationException("The host's tenant handler could not reach its directory."),
+            logs);
         await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
         IServiceProvider services = circuit.ServiceProvider;
         StudioState state = await OpenAsync(services);
@@ -181,16 +239,20 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         var resolver = services.GetRequiredService<StudioScopeResolver>();
         var documents = services.GetRequiredService<IDocumentDataService>();
 
-        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token))
-            .Should().ThrowAsync<InvalidOperationException>("the handler's failure stops the resolution; it is never read as a yes");
+        StudioNotAuthorizedException refusal = (await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token))
+            .Should().ThrowAsync<StudioNotAuthorizedException>("a policy that could not answer has allowed nothing; it is never read as a yes")).Which;
+        refusal.Message.Should().NotContain("directory");
         await FluentActions.Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token))
-            .Should().ThrowAsync<InvalidOperationException>("and no data call reads for that tenant");
+            .Should().ThrowAsync<StudioNotAuthorizedException>("and no data call reads for that tenant");
+
+        logs.Warnings(9231).Should().ContainSingle("one Warning per window per policy and kind of failure; the repeat is Debug");
+        logs.Messages.Should().NotContain(static x => x.Contains("directory", StringComparison.Ordinal), "the handler's words are in the exception, never in a line");
     }
 
     /// <summary>
     /// A handler that throws for one listed tenant and admits another: the catalog's whole list goes down the handler-failed path and lists
     /// nothing, the state takes the admitted tenant typed into "Other…", and both the policy and the provider accept it - it opens, and a read
-    /// for it succeeds. The tenant the handler throws for is not opened: resolution throws and so does a read.
+    /// for it succeeds. The tenant the handler throws for is not authorized: resolution refuses it, and so does a read, which never runs.
     /// </summary>
     [PostgresFact]
     public async Task A_tenant_both_accept_opens_although_the_handler_threw_for_another_and_the_list_is_empty()
@@ -198,9 +260,13 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "one_throws"], Token);
         await SeedAsync(owned[0], "acme", "globex");
 
-        await using TenancyStudio studio = StartUnder(owned[0], static resource => resource.TenantId == "globex"
-            ? throw new InvalidOperationException("The host's tenant handler could not reach its directory.")
-            : true);
+        LogCapture logs = new();
+        await using TenancyStudio studio = StartUnder(
+            owned[0],
+            static resource => resource.TenantId == "globex"
+                ? throw new InvalidOperationException("The host's tenant handler could not reach its directory.")
+                : true,
+            logs);
         await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
         IServiceProvider services = circuit.ServiceProvider;
         StudioState state = await OpenAsync(services);
@@ -217,8 +283,11 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
 
         await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "globex", Token);
         state.ActiveScope!.TenantId.Should().Be("globex");
-        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token)).Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token)).Should().ThrowAsync<InvalidOperationException>("the tenant the handler throws for is not opened");
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token)).Should().ThrowAsync<StudioNotAuthorizedException>();
+        await FluentActions.Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token)).Should().ThrowAsync<StudioNotAuthorizedException>("the tenant the handler throws for is not opened");
+
+        logs.Warnings(9231).Should().ContainSingle("the handler's fault is written once, for the tenant it threw for");
+        logs.Messages.Should().NotContain(static x => x.Contains("directory", StringComparison.Ordinal));
     }
 
     /// <summary>
