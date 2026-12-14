@@ -51,7 +51,7 @@
     else if (Model is ConnectionApplicationsView view)
     {
         <p class="ms-conn-note">
-            The sessions of <strong class="ms-mono">@(view.Role ?? "the studio's login")</strong> in this database, by
+            The sessions of <strong class="@(view.Role is null ? null : "ms-mono")">@(view.Role ?? "the studio's login")</strong> in this database, by
             <code>application_name</code>. The studio's own connections share the application's data source and are counted under its
             name; the connection that reads this is not counted.
         </p>

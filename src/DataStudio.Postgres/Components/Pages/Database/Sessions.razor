@@ -239,7 +239,7 @@
                                         <td class="ms-mono">@row.ProcessId</td>
                                         <td>@(row.User ?? "–")</td>
                                         <td>@(string.IsNullOrEmpty(row.Application) ? "–" : row.Application)</td>
-                                        <td class="ms-mono">@(row.ClientAddress ?? "local socket")</td>
+                                        <td class="@(row.ClientAddress is null ? null : "ms-mono")">@(row.ClientAddress ?? "local socket")</td>
                                         <td>@(row.State ?? "not readable")</td>
                                         <td>@Age(row.TransactionAge)</td>
                                         <td>@Age(row.StateAge)</td>

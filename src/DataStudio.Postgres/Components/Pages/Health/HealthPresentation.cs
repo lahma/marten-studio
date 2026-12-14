@@ -35,7 +35,7 @@ internal static class HealthPresentation
         _ => "ms-health-severity ms-health-severity-info",
     };
 
-    /// <summary>The <c>StatCard</c> colour for the worst severity, or for none.</summary>
+    /// <summary>The tile colour for the worst severity, or for none.</summary>
     public static string TileColor(HealthSeverity? worst) => worst switch
     {
         HealthSeverity.Critical => "danger",

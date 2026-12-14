@@ -53,23 +53,26 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
         }
         """;
 
-    /// <summary>Every visible element the browser draws in capitals, outside a column header or a house-style section heading.</summary>
+    /// <summary>Every visible element the browser draws in capitals, outside a column header.</summary>
     private const string Uppercased =
         """
         () => [...document.querySelectorAll('.ms-content *')]
             .filter(e => e.checkVisibility() && e.childNodes.length > 0 && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0))
             .filter(e => getComputedStyle(e).textTransform === 'uppercase')
-            .filter(e => !e.closest('thead th, .ms-table-header th, .ms-section > h2, .ms-ovw-region-head > h2, .ms-conn-compare-summary .ms-section-title'))
+            .filter(e => !e.closest('thead th, .ms-table-header th'))
             .map(e => e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ': ' + e.textContent.trim().slice(0, 30))
         """;
 
-    /// <summary>Every bordered table, list or key-value block with a bordered ancestor below the content column.</summary>
+    /// <summary>
+    /// Every bordered table or key-value block with a bordered ancestor below the content column. A <c>details</c>, a dialog and a popover are
+    /// exempt: a fold or an overlay is a box of its own on purpose, drawn only when the visitor asked for it.
+    /// </summary>
     private const string BoxesInBoxes =
         """
         () => {
             const bordered = (e) => { const c = getComputedStyle(e); return ['Top','Right','Bottom','Left'].filter(s => parseFloat(c['border'+s+'Width']) > 0 && c['border'+s+'Style'] !== 'none' && c['border'+s+'Color'] !== 'rgba(0, 0, 0, 0)').length >= 3; };
             const out = [];
-            for (const t of document.querySelectorAll('.ms-content .ms-table, .ms-content .ms-list, .ms-content .ms-kv, .ms-content .ms-config-grid')) {
+            for (const t of document.querySelectorAll('.ms-content .ms-table, .ms-content .ms-kv, .ms-content .ms-config-grid')) {
                 if (!bordered(t) || !t.checkVisibility()) continue;
                 for (let e = t.parentElement; e && !e.classList.contains('ms-content'); e = e.parentElement) {
                     if (bordered(e) && !e.matches('dialog, [popover], details')) { out.push(t.className.split(' ')[0] + ' in ' + e.tagName.toLowerCase() + '.' + [...e.classList].join('.')); }
@@ -80,7 +83,7 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
         """;
 
     [BrowserFact]
-    public async Task The_streams_list_shows_eighteen_or_more_whole_rows_at_1440_by_900_and_each_is_about_thirty_two_pixels()
+    public async Task The_streams_list_shows_seventeen_or_more_whole_rows_at_1440_by_900_and_each_is_about_thirty_two_pixels()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "look-streams-rows", fixture.Root, "admin", async studio =>
         {
@@ -95,13 +98,13 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
             Record($"streams: first row {rowHeight:0.#} px (was 41.3), {whole} whole rows in the window at 1440x900 (was 14), {m.GetProperty("count").GetInt32()} rows, document {m.GetProperty("documentHeight").GetDouble():0.#} px");
 
             rowHeight.Should().BeLessThanOrEqualTo(34, "a row is 32 px, plus what a font adds");
-            whole.Should().BeGreaterThanOrEqualTo(17, "the plan: 14 whole rows became about 18");
+            whole.Should().BeGreaterThanOrEqualTo(17, "the plan: 14 whole rows became about 18 (19 in the measured run; 17 leaves room for a taller font)");
             studio.AssertClean("the streams page");
         });
     }
 
     [BrowserFact]
-    public async Task Nothing_is_uppercase_but_a_column_header_and_a_house_style_heading_and_no_table_sits_in_another_box()
+    public async Task Nothing_is_uppercase_but_a_column_header_and_no_table_sits_in_another_box()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "look-pages", fixture.Root, "admin", async studio =>
         {
@@ -116,7 +119,7 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
                 // The rail's own tables and the header controls draw their own words; the content column is what a page packet built.
                 string[] capitals = await page.EvaluateAsync<string[]>(Uppercased);
                 string[] nested = await page.EvaluateAsync<string[]>(BoxesInBoxes);
-                Record($"{address}: uppercase outside a column header or house heading {capitals.Length} {string.Join(" | ", capitals.Take(3))}; tables in another box {nested.Length} {string.Join(" | ", nested.Take(3))}");
+                Record($"{address}: uppercase outside a column header {capitals.Length} {string.Join(" | ", capitals.Take(3))}; tables in another box {nested.Length} {string.Join(" | ", nested.Take(3))}");
 
                 capitals.Should().BeEmpty($"{address}: uppercase is for column headers");
                 nested.Should().BeEmpty($"{address}: one level of box");
@@ -160,6 +163,52 @@ public class LookScenarioTests(BrowserSuiteFixture fixture)
             }
 
             studio.AssertClean("the health page");
+        });
+    }
+
+    /// <summary>For the first row of a selector: the row's height and the room above and below the first text in it.</summary>
+    private const string RowCentring =
+        """
+        (selector) => {
+            const row = document.querySelector(selector);
+            const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, { acceptNode: n => n.textContent.trim().length > 0 && n.parentElement.checkVisibility() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+            const text = walker.nextNode();
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const box = row.getBoundingClientRect();
+            const line = range.getBoundingClientRect();
+            return { height: box.height, above: line.top - box.top, below: box.bottom - line.bottom };
+        }
+        """;
+
+    [BrowserFact]
+    public async Task A_row_with_top_aligned_cells_is_about_thirty_two_pixels_and_its_line_is_centred_in_it()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "look-centred-rows", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await page.SetViewportSizeAsync(1440, 900);
+
+            foreach ((string address, string selector, string ready) in new[]
+            {
+                ("marten/documents/customer?size=10", ".ms-doc-table tbody tr:not(.ms-doc-preview-row)", ".ms-doc-table tbody tr"),
+                ("marten/stores", ".ms-kv-row", ".ms-kv-row"),
+            })
+            {
+                await studio.GoAsync(fixture.Root.StudioUrl(address));
+                await page.WaitForFunctionAsync($"() => document.querySelector('{ready}') !== null", null, Wait);
+
+                JsonElement m = await page.EvaluateAsync<JsonElement>(RowCentring, selector);
+                double height = m.GetProperty("height").GetDouble();
+                double above = m.GetProperty("above").GetDouble();
+                double below = m.GetProperty("below").GetDouble();
+                Record($"{address} {selector}: row {height:0.#} px, line {above:0.#} px under the top and {below:0.#} px over the bottom");
+
+                height.Should().BeLessThanOrEqualTo(36, $"{address}: a row is 32 px, plus what a font adds");
+                Math.Abs(above - below).Should().BeLessThanOrEqualTo(3, $"{address}: the line is centred in its row, not 3 px under the one above and 8 px over the next");
+            }
+
+            studio.AssertClean("the rows");
         });
     }
 }

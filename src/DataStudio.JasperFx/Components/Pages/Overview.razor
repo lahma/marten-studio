@@ -304,7 +304,7 @@
                                         <span class="ms-state-dot @(entry.Succeeded ? "ms-state-success" : "ms-state-error")" aria-hidden="true"></span>
                                     </span>
                                     <span class="ms-overview-list-name">@entry.Action</span>
-                                    <span class="ms-overview-list-stream ms-mono ms-truncate" title="@entry.Target">@entry.Target</span>
+                                    <span class="ms-overview-list-stream ms-truncate" title="@entry.Target">@entry.Target</span>
                                     <TimeAgo Timestamp="entry.Timestamp" />
                                 </li>
                             }
@@ -467,7 +467,7 @@
                                     }
                                     <div class="ms-kv-row">
                                         <span class="ms-kv-key">Schemas</span>
-                                        <span class="ms-kv-value ms-mono">@(database.SchemaNames.Count == 0 ? "none" : string.Join(", ", database.SchemaNames))</span>
+                                        <span class="ms-kv-value @(database.SchemaNames.Count == 0 ? null : "ms-mono")">@(database.SchemaNames.Count == 0 ? "none" : string.Join(", ", database.SchemaNames))</span>
                                     </div>
                                 </div>
                             }

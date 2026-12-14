@@ -11,13 +11,6 @@ public partial class StylesheetTests
 {
     private const string Ux3LookHeader = "UX3-LOOK: how the tokens are used (D55)";
 
-    private static readonly string[] HouseStyleHeadings =
-    [
-        ".ms-section > h2",
-        ".ms-ovw-region-head > h2",
-        ".ms-conn-compare-summary .ms-section-title",
-    ];
-
     private static string Ux3LookSection()
     {
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
@@ -74,10 +67,18 @@ public partial class StylesheetTests
             .ToList();
         classes.Should().NotBeEmpty();
 
+        // A marker class that markup wears and no earlier rule styled (an alias badge) is allowed: it exists, and this section is its first rule.
+        string markup = string.Join(
+            '\n',
+            Directory.EnumerateFiles(RepositoryRoot.Combine("src"), "*.razor", SearchOption.AllDirectories)
+                .Where(static x => !x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Select(File.ReadAllText));
+
         foreach (string name in classes)
         {
-            Regex.IsMatch(earlier, @"\." + Regex.Escape(name) + @"(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"'.{name}' is only restyled here: a class this section invents would be a typo");
+            bool declared = Regex.IsMatch(earlier, @"\." + Regex.Escape(name) + @"(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5))
+                || markup.Contains(name, StringComparison.Ordinal);
+            declared.Should().BeTrue($"'.{name}' is only restyled here: a class this section invents would be a typo");
         }
     }
 
@@ -106,31 +107,50 @@ public partial class StylesheetTests
     {
         string section = Ux3LookSection();
 
-        var stripes = Regex.Matches(
-                section,
-                @"border-(?<edge>left|top):\s*(?<width>\d+)px\s+solid\s+var\((?<colour>--[a-z-]+)\)",
-                RegexOptions.None,
-                TimeSpan.FromSeconds(5))
-            .Select(static m => (Edge: m.Groups["edge"].Value, Width: int.Parse(m.Groups["width"].Value, System.Globalization.CultureInfo.InvariantCulture), Colour: m.Groups["colour"].Value))
-            .Where(static s => s.Width >= 3)
-            .ToList();
+        // A stripe is a left or top edge three pixels wide or more, written as the shorthand or as a width and a colour of its own.
+        List<(string Rule, int Width, string Colour)> stripes = [];
+        foreach (Match match in RuleExpression().Matches(section))
+        {
+            string body = match.Groups["body"].Value;
+            foreach (string edge in new[] { "left", "top" })
+            {
+                Match shorthand = Regex.Match(body, $@"border-{edge}:\s*(?<width>\d+)px\s+solid\s+var\((?<colour>--[a-z-]+)\)", RegexOptions.None, TimeSpan.FromSeconds(5));
+                Match width = Regex.Match(body, $@"border-{edge}-width:\s*(?<width>\d+)px", RegexOptions.None, TimeSpan.FromSeconds(5));
+                Match colour = Regex.Match(body, $@"border-{edge}-color:\s*var\((?<colour>--[a-z-]+)\)", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+                if (shorthand.Success)
+                {
+                    stripes.Add((match.Groups["selectors"].Value.Trim(), int.Parse(shorthand.Groups["width"].Value, System.Globalization.CultureInfo.InvariantCulture), shorthand.Groups["colour"].Value));
+                }
+                else if (width.Success && colour.Success)
+                {
+                    stripes.Add((match.Groups["selectors"].Value.Trim(), int.Parse(width.Groups["width"].Value, System.Globalization.CultureInfo.InvariantCulture), colour.Groups["colour"].Value));
+                }
+            }
+        }
 
         stripes.Should().NotBeEmpty();
-        stripes.Should().OnlyContain(
-            static s => s.Colour == "--ms-color-danger" || s.Colour == "--ms-color-warning" || s.Colour == "--ms-stat-accent",
+        stripes.Where(static s => s.Width >= 3).Should().OnlyContain(
+            static s => s.Colour == "--ms-color-danger" || s.Colour == "--ms-color-warning",
             "the primary, the info and the neutral colours are never a stripe, and neither is success");
 
-        // The stat card's accent is the tone's own, and only a warning or an error tone gets the thick one.
-        Declaration(".ms-stat-card", "border-top", section).Should().Be("1px solid var(--ms-color-border)");
+        // The look section draws no stripe for these: a longhand that recoloured a 3 px bar to the border colour would still be a bar.
+        foreach (string selector in new[] { ".ms-search-strip.ms-verdict-green", ".ms-s2-chip-usable", ".ms-s2-chip-blocked", ".ms-blocking-chain-unrooted", ".ms-toast-info", ".ms-toast-success" })
+        {
+            Declaration(selector, "border-left-width", section).Should().Be("1px", selector + " is a hairline");
+        }
+
+        Declaration(".ms-row-note", "border-left", section).Should().Be("0", "a note is a tinted box, not a stripe");
+
         Declaration(".ms-stat-tile", "border-left", section).Should().Be("1px solid var(--ms-color-border)", "a neutral tile has no accent");
         Declaration(".ms-finding-row", "border-left", section).Should().Be("1px solid var(--ms-color-border)", "info and ok say so with their dot and word");
         Declaration(".ms-finding-critical", "border-left", section).Should().Be("4px solid var(--ms-color-danger)");
         Declaration(".ms-finding-warning", "border-left", section).Should().Be("4px solid var(--ms-color-warning)");
     }
 
-    /// <summary>Item 3: what the sheet still uppercases, once the look section has had its say, is a column header or a house-style section heading.</summary>
+    /// <summary>Item 3: what the sheet still uppercases, once the look section has had its say, is a column header.</summary>
     [Fact]
-    public void Only_a_column_header_and_a_house_style_heading_are_uppercase()
+    public void Only_a_column_header_is_uppercase()
     {
         string section = Ux3LookSection();
         string earlier = BeforeUx3Look();
@@ -162,13 +182,17 @@ public partial class StylesheetTests
 
         uppercase.Should().NotBeEmpty("the column headers are still uppercase");
         uppercase.Should().OnlyContain(
-            static x => x.EndsWith("thead th", StringComparison.Ordinal)
-                || x.EndsWith(".ms-table-header th", StringComparison.Ordinal)
-                || HouseStyleHeadings.Contains(x),
-            "uppercase is for column headers; the three headings that wear the section house style stay (ui.md D55), and the plan's report says if they should not");
+            static x => x.EndsWith("thead th", StringComparison.Ordinal) || x.EndsWith(".ms-table-header th", StringComparison.Ordinal),
+            "uppercase is for column headers; the section headings are sentence case too");
 
         // A group's or a row's header names an identifier now and then, so it keeps its case.
-        reset.Should().Contain(".ms-table tbody th").And.Contain(".ms-flow-group-row > th");
+        reset.Should().Contain(".ms-table tbody th").And.Contain(".ms-flow-group-row > th").And.Contain(".ms-query-grid thead th").And.Contain(".ms-doc-table thead th");
+
+        // The section headings are sentence case at the source (the grey and the hairline stay).
+        foreach (string heading in new[] { ".ms-section > h2", ".ms-ovw-region-head > h2", ".ms-conn-compare-summary .ms-section-title" })
+        {
+            Matches(heading, earlier).Should().OnlyContain(static x => !x.Contains("text-transform", StringComparison.Ordinal), heading);
+        }
     }
 
     /// <summary>Item 4: labels, counts and status words take the UI font; identifiers and code keep the code font.</summary>
@@ -177,7 +201,7 @@ public partial class StylesheetTests
     {
         string section = Ux3LookSection();
 
-        string[] ui = [".ms-badge", ".ms-fact-value", ".ms-stat-tile-value", ".ms-stat-card-value", ".ms-tab-count", ".ms-menu-item-detail", ".ms-row-count"];
+        string[] ui = [".ms-badge", ".ms-fact-value", ".ms-stat-tile-value", ".ms-tab-count", ".ms-menu-item-detail", ".ms-row-count"];
         foreach (string selector in ui)
         {
             Matches(selector, section).Should().HaveCount(1, selector + " is in the section's UI-font list");
@@ -186,6 +210,14 @@ public partial class StylesheetTests
         Declaration(".ms-badge", "font-family", section).Should().Be("var(--ms-font-family)");
         Declaration(".ms-badge", "font-variant-numeric", section).Should().Be("tabular-nums");
 
+        // A badge that names something is an identifier: the badge's reset is undone for it, and the event metadata's keys are never reset.
+        foreach (string selector in new[] { ".ms-badge-tenant", ".ms-shard-tenant", ".ms-badge-subclass", ".ms-query-example-alias" })
+        {
+            Declaration(selector, "font-family", section).Should().Be("var(--ms-font-mono)", selector + " names an identifier");
+        }
+
+        Matches(".ms-event-meta-key", section).Should().BeEmpty("the event metadata's keys keep the code font");
+
         foreach (string selector in new[] { ".ms-id-text", ".ms-sql", ".ms-code", ".ms-json-tree", ".ms-mono", ".ms-table-cell-mono", ".ms-editor-input", ".ms-db-name", ".ms-health-code", ".ms-finding-code" })
         {
             Matches(selector, BeforeUx3Look()).Should().Contain(static x => x.Contains("--ms-font-mono", StringComparison.Ordinal), selector + " is an identifier or code");
@@ -193,7 +225,7 @@ public partial class StylesheetTests
         }
     }
 
-    /// <summary>Item 5: a table row is 32 px, on one token pair the look section declares.</summary>
+    /// <summary>Item 5: a table row is 32 px, on two lengths the look section declares and every use gives a fallback.</summary>
     [Fact]
     public void A_table_row_is_thirty_two_pixels()
     {
@@ -201,9 +233,18 @@ public partial class StylesheetTests
 
         Declaration(".ms-studio", "--ms-row-height", section).Should().Be("32px");
         Declaration(".ms-studio", "--ms-row-pad", section).Should().Be("3px");
-        Declaration(".ms-table td", "padding-block", section).Should().Be("var(--ms-row-pad)");
-        Declaration(".ms-table tbody tr", "height", section).Should().Be("var(--ms-row-height)");
-        Declaration(".ms-list li", "min-height", section).Should().Be("var(--ms-row-height)");
+        Declaration(".ms-table td", "padding-block", section).Should().Be("var(--ms-row-pad, 3px)");
+        Declaration(".ms-table tbody tr", "height", section).Should().Be("var(--ms-row-height, 32px)");
+
+        // A row aligned to the top takes its height from its padding, so its one line is centred in it.
+        Declaration(".ms-doc-table td", "padding-block", section).Should().Be("calc((var(--ms-row-height, 32px) - 1lh - 1px) / 2)");
+        Matches(".ms-kv-row", section).Should().HaveCount(1);
+        Matches(".ms-row-grid td", section).Should().HaveCount(1);
+        Regex.IsMatch(section, @"var\(--ms-row-(height|pad)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().BeFalse("a use of either length has a fallback");
+
+        // The foreign-key card is a card, not a row.
+        section.Should().NotContain(".ms-db-fk-list");
+        section.Should().NotContain(".ms-list", "the list family is gone");
     }
 
     /// <summary>
@@ -248,6 +289,6 @@ public partial class StylesheetTests
 
         string rule = Rule(".ms-table a:not(.ms-btn):not(.ms-button):hover", section);
         rule.Should().Contain("text-decoration: underline");
-        Matches(".ms-list a:not(.ms-btn):not(.ms-button):hover", section).Should().HaveCount(1);
+        Matches(".ms-kv a:not(.ms-btn):not(.ms-button):hover", section).Should().HaveCount(1);
     }
 }

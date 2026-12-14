@@ -101,10 +101,14 @@ public partial class StylesheetTests
         string heading = RuleBody(section, ".ms-ovw-region-head > h2");
         string wrapper = RuleBody(section, ".ms-ovw-region-head");
 
-        foreach (string property in new[] { "font-size", "font-weight", "color", "text-transform", "letter-spacing" })
+        foreach (string property in new[] { "font-size", "font-weight", "color" })
         {
             Declared(heading, property).Should().Be(Declared(house, property), $"the heading's '{property}' is the one `.ms-section > h2` draws");
         }
+
+        // Sentence case, in both (UX3-LOOK): neither declares a transform or a letter spacing.
+        house.Should().NotContain("text-transform").And.NotContain("letter-spacing");
+        heading.Should().NotContain("text-transform").And.NotContain("letter-spacing");
 
         Declared(wrapper, "padding-bottom").Should().Be(Declared(house, "padding-bottom"));
         Declared(wrapper, "border-bottom").Should().Be(Declared(house, "border-bottom"));
