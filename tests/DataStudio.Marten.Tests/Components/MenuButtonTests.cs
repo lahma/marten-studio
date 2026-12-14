@@ -335,6 +335,7 @@ public class MenuButtonTests
                     if (Offer is { } offer)
                     {
                         await offer();
+                        chosen += 10;
                     }
                 }),
             ]);
@@ -376,7 +377,7 @@ public class MenuButtonTests
         gate.SetResult();
         await click;
 
-        page.Find("output").TextContent.Should().Be("chosen:1");
+        page.Find("output").TextContent.Should().Be("chosen:11", "what the item changed after its await is drawn when it completes");
     }
 
     [Fact]
@@ -389,6 +390,10 @@ public class MenuButtonTests
         await page.Find(".ms-menu-item").ClickAsync(new MouseEventArgs());
 
         page.Find("output").TextContent.Should().Be("chosen:0", "this is the fault the owner removes: the item ran, the page was not drawn");
+
+        page.Render();
+
+        page.Find("output").TextContent.Should().Be("chosen:1", "the item did run: only the page's draw was missing");
     }
 
     [Fact]
