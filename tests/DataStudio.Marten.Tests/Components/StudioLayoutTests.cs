@@ -242,6 +242,117 @@ public class StudioLayoutTests
         RenderLayout(context).ThemeAttribute().Should().Be("dark");
     }
 
+    // -------------------------------------------------------------------------------------------
+    // The density (#206)
+    // -------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_density_defaults_to_comfortable()
+    {
+        using var context = new StudioComponentContext();
+
+        RenderLayout(context).DensityAttribute().Should().Be("comfortable");
+    }
+
+    [Fact]
+    public void The_density_picker_offers_comfortable_and_compact()
+    {
+        using var context = new StudioComponentContext();
+        var layout = RenderLayout(context);
+
+        layout.SelectorOptions("ms-density-select").Should().Equal("comfortable", "compact");
+        layout.FindAll("#ms-density-select option").Select(static x => x.TextContent).Should().Equal("Comfortable", "Compact");
+        layout.Find("#ms-density-select").GetAttribute("aria-label").Should().Be("Density");
+        layout.Find("label[for='ms-density-select']").TextContent.Should().Be("Density");
+    }
+
+    [Fact]
+    public void Choosing_compact_renders_it_and_writes_the_preference()
+    {
+        using var context = new StudioComponentContext();
+        var layout = RenderLayout(context);
+
+        layout.Find("#ms-density-select").Change("compact");
+
+        layout.WaitForAssertion(() =>
+        {
+            layout.DensityAttribute().Should().Be("compact");
+            context.Preferences.SelectedDensity.Should().Be("compact");
+            layout.Find("#ms-density-select option[value=compact]").HasAttribute("selected").Should().BeTrue();
+        });
+        context.JSInterop.Invocations["martenStudio.prefs.set"].Should().Contain(static x => (string?) x.Arguments[0] == "ms_density" && (string?) x.Arguments[1] == "compact");
+
+        layout.Find("#ms-density-select").Change("comfortable");
+        layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("comfortable"));
+    }
+
+    [Fact]
+    public void An_unknown_density_reads_as_comfortable()
+    {
+        using var context = new StudioComponentContext();
+        var layout = RenderLayout(context);
+        layout.Find("#ms-density-select").Change("compact");
+        layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("compact"));
+
+        layout.Find("#ms-density-select").Change("\" onload=\"alert(1)");
+
+        layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("comfortable"));
+    }
+
+    [Fact]
+    public void The_density_is_seeded_before_the_first_render()
+    {
+        using var context = new StudioComponentContext();
+        context.Preferences.SelectedDensity = "compact";
+
+        RenderLayout(context).DensityAttribute().Should().Be("compact");
+    }
+
+    [Fact]
+    public void The_stored_density_is_read_after_the_first_render_and_never_overwrites_a_choice_made_meanwhile()
+    {
+        using (var stored = new StudioComponentContext())
+        {
+            stored.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.DensityPreferenceKey).SetResult("compact");
+            var layout = RenderLayout(stored);
+
+            layout.WaitForAssertion(() => layout.DensityAttribute().Should().Be("compact"));
+            stored.Preferences.SelectedDensity.Should().Be("compact");
+        }
+
+        using var context = new StudioComponentContext();
+        context.Preferences.SelectedDensity.Should().Be("comfortable");
+        JSRuntimeInvocationHandler<string?> density = context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.DensityPreferenceKey);
+        JSRuntimeInvocationHandler<string?> theme = context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.ThemePreferenceKey);
+        JSRuntimeInvocationHandler<string?> zone = context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.TimeZonePreferenceKey);
+
+        var late = context.Render<StudioLayout>(parameters => parameters.Add(x => x.Body, Body));
+        late.Instance.PreferencesLoaded.Should().BeFalse("the browser has not answered yet");
+
+        late.Find("#ms-density-select").Change("compact");
+        late.WaitForAssertion(() => context.Preferences.SelectedDensity.Should().Be("compact"));
+
+        theme.SetResult(null);
+        density.SetResult("comfortable");
+        zone.SetResult(null);
+        late.WaitForState(() => late.Instance.PreferencesLoaded);
+
+        context.Preferences.SelectedDensity.Should().Be("compact", "the visitor's choice is the newer answer");
+        late.DensityAttribute().Should().Be("compact");
+    }
+
+    [Fact]
+    public void A_stored_unknown_density_reads_as_comfortable()
+    {
+        using var context = new StudioComponentContext();
+        context.JSInterop.Setup<string?>("martenStudio.prefs.get", StudioPreferences.DensityPreferenceKey).SetResult("tiny");
+
+        var layout = RenderLayout(context);
+
+        layout.WaitForState(() => layout.Instance.PreferencesLoaded);
+        layout.DensityAttribute().Should().Be("comfortable");
+    }
+
     /// <summary>
     /// The zone is picked out of the list rather than named: the context pins UTC, so a test that changed
     /// to <c>"UTC"</c> asserted that nothing had happened — and the ids themselves are Windows' on one

@@ -324,7 +324,8 @@ The Health page and codes still say what they said. The static assets are at `_c
 `{Path}/_content/DataStudio/`: a Content-Security-Policy, WAF rule or proxy allow-list that names `_content/PostgresStudio/` must
 name the new path. Not renamed: the `ms-` CSS prefix, the `martenStudio` script global, the `ms_theme` and `ms_tz` cookies and
 the storage key of the Health page's mutes (so a visitor's theme and mutes survive), and the `schema` value of a health
-snapshot's JSON (`postgresstudio-diagnostics`, so a 1.x snapshot still compares).
+snapshot's JSON (`postgresstudio-diagnostics`, so a 1.x snapshot still compares). New in 2.0: the density preference (Comfortable or Compact, in
+the gear menu) is remembered under `ms_density`, a cookie on the studio's path and a `localStorage` item beside `ms_theme` and `ms_tz`.
 
 ### What needs no change
 

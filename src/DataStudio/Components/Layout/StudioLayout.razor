@@ -17,7 +17,7 @@
 @* data-ms-interactive (1.2): present once the circuit has rendered this shell and read the browser's preferences. StudioRoutes asked for
    navigation interception before that render batch was sent, so the attribute in the DOM means a link, Back or NavigateTo is
    handled by the circuit. It is the browser suites' readiness signal; nothing else reads it. *@
-<div class="ms-studio" data-theme="@Preferences.SelectedTheme" data-ms-interactive="@(preferencesLoaded ? "true" : null)">
+<div class="ms-studio" data-theme="@Preferences.SelectedTheme" data-density="@Preferences.SelectedDensity" data-ms-interactive="@(preferencesLoaded ? "true" : null)">
   @* The zone every time is spelt in, as a number that moves whenever it does: a component that draws a time (StudioDisplayComponent) takes it, so
      a change of zone draws them all again in this one render pass, from what they hold, and reads nothing - it is not a change of scope.
      No markup of its own, and not fixed: a fixed value is never told of a change. *@
@@ -88,9 +88,11 @@
                        390 px phone into one row of 56 px. The two pickers keep their ids, their labels
                        and their `aria-label`s inside it; see PreferencesMenu. *@
                     <PreferencesMenu SelectedTheme="@Preferences.SelectedTheme"
+                                     SelectedDensity="@Preferences.SelectedDensity"
                                      SelectedTimeZoneId="@Preferences.SelectedTimeZoneId"
                                      BrowserTimeZoneId="@Preferences.BrowserTimeZoneId"
                                      ThemeChanged="OnThemeChangedAsync"
+                                     DensityChanged="OnDensityChangedAsync"
                                      TimeZoneChanged="OnTimeZoneChangedAsync" />
                 </div>
             </header>
@@ -128,7 +130,7 @@
     /// component state rather than re-fetched over JS interop, because a round trip is a flash by another
     /// name.
     /// </remarks>
-    private sealed record PersistedPreferences(string Theme, string TimeZoneId);
+    private sealed record PersistedPreferences(string Theme, string TimeZoneId, string? Density = null);
 
     private const string PreferencesStateKey = "DataStudio.Preferences";
 
@@ -163,6 +165,7 @@
         {
             Preferences.SelectedTheme = persisted.Theme;
             Preferences.SelectedTimeZoneId = persisted.TimeZoneId;
+            Preferences.SelectedDensity = persisted.Density ?? StudioPreferences.ComfortableDensity;
         }
 
         persistingSubscription = PersistentState.RegisterOnPersisting(PersistPreferences);
@@ -231,7 +234,7 @@
     {
         PersistentState.PersistAsJson(
             PreferencesStateKey,
-            new PersistedPreferences(Preferences.SelectedTheme, Preferences.SelectedTimeZoneId));
+            new PersistedPreferences(Preferences.SelectedTheme, Preferences.SelectedTimeZoneId, Preferences.SelectedDensity));
         return Task.CompletedTask;
     }
 
@@ -245,7 +248,7 @@
         await LoadPreferencesAsync();
         preferencesLoaded = true;
 
-        // Unconditionally, and after the flag: the stored preferences may have moved the theme or the
+        // Unconditionally, and after the flag: the stored preferences may have moved the theme, the density or the
         // time zone, and this is the render that puts the answer - whichever way it went - on screen.
         await InvokeAsync(StateHasChanged);
     }
@@ -277,6 +280,7 @@
             long version = Preferences.PreferenceVersion;
 
             string? storedTheme = await JsRuntime.InvokeAsync<string?>("martenStudio.prefs.get", new object?[] { StudioPreferences.ThemePreferenceKey });
+            string? storedDensity = await JsRuntime.InvokeAsync<string?>("martenStudio.prefs.get", new object?[] { StudioPreferences.DensityPreferenceKey });
             string? storedTimeZoneId = await JsRuntime.InvokeAsync<string?>("martenStudio.prefs.get", new object?[] { StudioPreferences.TimeZonePreferenceKey });
 
             // A visitor who has chosen no zone reads times in their browser's own, not the server's (which is a Windows server's region's, or the
@@ -293,6 +297,11 @@
             if (!string.IsNullOrWhiteSpace(storedTheme))
             {
                 Preferences.SelectedTheme = storedTheme;
+            }
+
+            if (!string.IsNullOrWhiteSpace(storedDensity))
+            {
+                Preferences.SelectedDensity = storedDensity;
             }
 
             if (!string.IsNullOrWhiteSpace(storedTimeZoneId))
@@ -356,6 +365,17 @@
         }
     }
 
+    private async Task OnDensityChangedAsync(ChangeEventArgs args)
+    {
+        string previous = Preferences.SelectedDensity;
+        Preferences.SelectedDensity = args.Value?.ToString() ?? StudioPreferences.ComfortableDensity;
+        if (!string.Equals(previous, Preferences.SelectedDensity, StringComparison.Ordinal))
+        {
+            await PersistPreferenceAsync(StudioPreferences.DensityPreferenceKey);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
     /// <summary>
     /// Writes one preference to the browser's own storage.
     /// </summary>
@@ -368,9 +388,12 @@
     /// </remarks>
     private async Task PersistPreferenceAsync(string key)
     {
-        string value = string.Equals(key, StudioPreferences.ThemePreferenceKey, StringComparison.Ordinal)
-            ? Preferences.SelectedTheme
-            : Preferences.SelectedTimeZoneId;
+        string value = key switch
+        {
+            StudioPreferences.ThemePreferenceKey => Preferences.SelectedTheme,
+            StudioPreferences.DensityPreferenceKey => Preferences.SelectedDensity,
+            _ => Preferences.SelectedTimeZoneId,
+        };
 
         try
         {
