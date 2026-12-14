@@ -171,7 +171,8 @@ public partial class StylesheetTests
 
         Declaration(".ms-event-filter-trailing .ms-follow-bar", "margin", section).Should().Be("0");
         Declaration(".ms-lists-feed-filters", "row-gap", section).Should().Be("var(--ms-space-xs)");
-        Declaration(".ms-lists-feed-types", "max-height", section).Should().Be("3.5rem");
+        Declaration(".ms-lists-feed-types", "max-height", section).Should().Be("calc(2 * (1.6 * var(--ms-font-size-xs) + 6px) + 3 * var(--ms-space-xs) + 2px)",
+            "two whole chip rows (the chip's line height, padding and border), the gap, and the box's own padding and border, all from tokens");
         Declaration(".ms-lists-feed-filters", "padding-block", section).Should().Be("var(--ms-space-xs)");
     }
 }
