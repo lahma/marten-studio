@@ -120,6 +120,10 @@ The tenth preview of 3.0, on the stable Marten 10.0.0, Fisher 2.0.0 and Wolverin
   2,536 px down; the SQLite page's settings start at about 177 px instead of 432. An "advice" link opens the note it names, folded or
   not. Relationships leads with its diagram, about 261 px down instead of 371. A fact longer than its line now breaks inside itself on
   a narrow screen, where it was cut.
+- **Fix, Marten and Fisher modules, tenants under a store policy:** the tenant box's "Other…" takes a typed id whatever the store holds.
+  A store that listed no tenant, or whose tenants could not be read, dropped the typed id without a word, while a store that listed at
+  least one sent it on to be resolved; the difference also told a filtered visitor whether the store listed any tenant. Every typed id
+  is now resolved and authorized like any other scope: it opens only if the policy and the store's own check both accept it.
 - **Projections and parked identities pages, Marten and Fisher modules:** the daemon is one status line, with a count of paused or
   failed shards that goes to the first of them, and its controls and explanations fold under it, remembered; the shard table starts
   about 268 px from the top of a 1440×900 window, where it started 634 px down, and the page no longer scrolls. Rebuild is an item of
