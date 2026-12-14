@@ -61,6 +61,11 @@ The tenth preview of 3.0.
   one row that opens in place. On the Marten sample the findings start 132 px from the top of a 1440×900 window instead of about
   1,199 px, and the page is 1,192 px tall with its rows folded, where it was 9,457. The table of what was checked is folded and
   remembered, and a line above it says when a check failed, timed out or ran out of the sweep's time budget.
+- **Postgres engine, sibling pools (C18):** a host can hand the advisor the named data sources it builds itself. Register an
+  `IPostgresPoolIdentitySource` (a new public interface of `DataStudio.Postgres.Diagnostics`, one member, `GetDataSources()`), and a
+  named pool the studio does not resolve is identified and counted with its siblings, where C18 could only say it was not identified. It
+  is read for identity alone: such a pool is never a source the studio browses, and Sessions, C01 and C14 are unchanged. A source is
+  called on a thread-pool thread within the read's budget, one call at a time per source type (#209, since 3.0.0-preview.9).
 - **Overviews, every database module:** the Marten, Fisher, Postgres and SQLite overviews are monitors. What needs attention
   comes first as tiles that link to it (dead letters, the largest projection lag, the daemon when it is stopped or paused, health,
   connections), each saying its state in a word as well as a colour; then one line of facts, linked to their lists; then the main
