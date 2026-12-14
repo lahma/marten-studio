@@ -8,7 +8,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </summary>
 public partial class StylesheetTests
 {
-    private const string PhoneScopeRow = ".ms-header:has(.ms-scope-selector > .ms-header-control)";
+    private const string PhoneScopeRow = ".ms-header:has(.ms-header-find-pages):has(.ms-scope-selector > .ms-header-control)";
 
     private static string PhoneFindRule(string selector)
     {
@@ -45,9 +45,26 @@ public partial class StylesheetTests
     [Fact]
     public void The_phone_rules_are_the_shells_own_box_only_so_the_database_boxs_header_is_as_it_was()
     {
-        string phone = MediaBlock("max-width: 720px", ".ms-header-find-pages");
+        // Every rule of this packet is the one that names a scope with a control under .ms-header: each of its selectors holds the shell's marker, as
+        // the subject or inside :has, so no header without the shell's own box can match it, whatever a later edit adds.
+        const string scope = ":has(.ms-scope-selector > .ms-header-control)";
+        string css = Css.Value;
+        List<string> selectors = [];
+        for (int at = css.IndexOf(scope, StringComparison.Ordinal); at >= 0; at = css.IndexOf(scope, at + scope.Length, StringComparison.Ordinal))
+        {
+            int from = css.LastIndexOfAny(['{', '}'], at) + 1;
+            int to = css.IndexOf('{', at);
+            selectors.Add(css[from..to].Trim());
+        }
 
-        phone.Should().NotContain(PhoneScopeRow + " .ms-header-find {", "a module's box composes the frame without the marker and keeps the rules it had");
+        selectors.Distinct().Count().Should().Be(2, "the scope selector's rule and the toggle's");
+        selectors.Should().OnlyContain(
+            static x => x.Contains(".ms-header-find-pages", StringComparison.Ordinal),
+            "a header with a module's own Find box must not match a rule written for the shell's");
+
+        string phone = MediaBlock("max-width: 720px", ".ms-header-find-pages");
+        phone.Should().NotContain(".ms-header:has(.ms-scope-selector", "no rule here matches a header by its scope alone");
+
         File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "Components", "Layout", "HeaderFind.razor"))
             .Should().Contain("ms-header-find-pages");
         File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Components", "Layout", "FindBox.razor"))

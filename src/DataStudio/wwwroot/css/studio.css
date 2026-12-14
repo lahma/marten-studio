@@ -15565,13 +15565,14 @@ dialog.ms-modal::backdrop {
        row of its own: the selector gives up the toggle's width (it grows from basis 0 into what the toggle leaves, and the select inside ellipses its
        text as it does when narrow) and the toggle keeps its size. The selector's floor is the row less the toggle (32 px) and the header's gap, so the
        environment cannot join the row and squeeze the cluster's name. Without this the toggle sat beside the environment and pushed the actions onto a
-       third row. A page with no scope (Activity, the front page) is one row and needs nothing; a module's own box (the database's) keeps its rules above. */
-    .ms-header:has(.ms-scope-selector > .ms-header-control) .ms-scope-selector {
+       third row. Both rules need the shell's box in the header (`:has(.ms-header-find-pages)`), so no header of a module's own box can match them, and a
+       scope with a control in it (`> .ms-header-control`): an empty selector is not drawn, and the toggle then keeps its place on the second row. A page with no scope (Activity, the front page) is one row and needs nothing; a module's own box (the database's) keeps its rules above. */
+    .ms-header:has(.ms-header-find-pages):has(.ms-scope-selector > .ms-header-control) .ms-scope-selector {
         flex: 1 1 0;
         min-width: calc(100% - 2.5rem);
     }
 
-    .ms-header:has(.ms-scope-selector > .ms-header-control) .ms-header-find-pages {
+    .ms-header:has(.ms-header-find-pages):has(.ms-scope-selector > .ms-header-control) .ms-header-find-pages {
         order: 1;
         flex: 0 0 auto;
         align-self: flex-start;
