@@ -16,7 +16,7 @@ internal sealed class StudioRenderSkip
 {
     private bool requested;
 
-    /// <summary>Asks that the event being handled does not render the body: its only effect is a text the browser already shows.</summary>
+    /// <summary>Asks that the event being handled does not render the component: its handler changed nothing a render would show (a keystroke the browser already shows, a key a row ignores).</summary>
     public void Request() => requested = true;
 
     /// <summary>Runs <paramref name="callback" /> and renders the body unless the handler asked to skip and finished.</summary>

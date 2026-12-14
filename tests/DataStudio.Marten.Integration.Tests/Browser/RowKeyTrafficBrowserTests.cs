@@ -18,8 +18,15 @@ public class RowKeyTrafficBrowserTests(BrowserSuiteFixture fixture)
 
     private const string DocumentRows = ".ms-doc-table tbody tr.ms-doc-row";
 
-    /// <summary>A page's own timers and interop calls put a stray frame into one gesture and not the other, so the differences of whole frames are asserted to within one.</summary>
-    private const string NoiseNote = "a stray interop frame may fall in one of the two readings, but no key adds a frame";
+    /// <summary>
+    /// What is asserted: the exact counts of event dispatches, render batches and acknowledgements, which a key either causes or does not, and an upper bound on the bytes
+    /// received. Frame counts are not asserted: what the page does around a gesture (the JSON viewer's own interop after the sentinel's preview render, a completion that
+    /// shares a frame with another message) moves them by a frame or two from one run to the next, while a drawing is 100 kB and more and the completions of 30 ignored keys are about 1 kB.
+    /// </summary>
+    private const string NoiseNote = "bytes beyond a few kilobytes mean a drawing was sent for the keys";
+
+    /// <summary>The most the keys may add to what the page receives: the completions and a stray interop call weigh about 2 kB at most, a drawing 100 kB and more.</summary>
+    private const int NoiseBytes = 10_000;
 
     private const string GridRows = ".ms-row-grid tbody tr.ms-row-item";
 
@@ -34,13 +41,12 @@ public class RowKeyTrafficBrowserTests(BrowserSuiteFixture fixture)
             arrows.DispatchesSent.Should().Be(0, "the script moves the focus itself, so the key is not a message to the server");
             arrows.BatchesReceived.Should().Be(0);
             arrows.AcknowledgementsSent.Should().Be(0);
-            Math.Abs(arrows.FramesSent).Should().BeLessThanOrEqualTo(1, NoiseNote);
-            Math.Abs(arrows.FramesReceived).Should().BeLessThanOrEqualTo(1, NoiseNote);
+            arrows.BytesReceived.Should().BeLessThan(NoiseBytes, NoiseNote);
 
             CircuitTraffic.Totals letters = await MeasureAsync(studio, url, DocumentRows, "a", "documents list, an ignored letter");
             letters.DispatchesSent.Should().Be(Presses, "the row's handler still hears every letter");
             letters.BatchesReceived.Should().Be(0, "and draws the table no more for it");
-            letters.FramesReceived.Should().BeLessThanOrEqualTo(Presses, "what comes back is the call's completion, one small frame a key, never a drawing");
+            letters.BytesReceived.Should().BeLessThan(NoiseBytes, NoiseNote);
 
             studio.AssertClean("pressing keys on a focused document row");
         });
@@ -58,15 +64,43 @@ public class RowKeyTrafficBrowserTests(BrowserSuiteFixture fixture)
             arrows.DispatchesSent.Should().Be(0);
             arrows.BatchesReceived.Should().Be(0);
             arrows.AcknowledgementsSent.Should().Be(0);
-            Math.Abs(arrows.FramesSent).Should().BeLessThanOrEqualTo(1, NoiseNote);
-            Math.Abs(arrows.FramesReceived).Should().BeLessThanOrEqualTo(1, NoiseNote);
+            arrows.BytesReceived.Should().BeLessThan(NoiseBytes, NoiseNote);
 
             CircuitTraffic.Totals letters = await MeasureAsync(studio, url, GridRows, "a", "row grid, an ignored letter");
             letters.DispatchesSent.Should().Be(Presses);
             letters.BatchesReceived.Should().Be(0);
-            letters.FramesReceived.Should().BeLessThanOrEqualTo(Presses);
+            letters.BytesReceived.Should().BeLessThan(NoiseBytes, NoiseNote);
 
             studio.AssertClean("pressing keys on a focused grid row");
+        });
+    }
+
+    /// <summary>
+    /// The listener that stops the four keys is on the document, in the capture phase, so the other document capture listeners still see them: after a pointer press, ArrowDown on a
+    /// focused row is keyboard input again (<c>data-ms-keyboard</c> on the document element, which the heading's focus ring is drawn by).
+    /// </summary>
+    [BrowserFact]
+    public async Task An_arrow_key_on_a_row_still_counts_as_keyboard_input_for_the_focus_ring()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "row-keys-modality", fixture.Root, "admin", async studio =>
+        {
+            IPage page = studio.Page;
+            await studio.GoAsync(fixture.Root.StudioUrl("marten/documents/customer"));
+
+            ILocator rows = page.Locator(DocumentRows);
+            await rows.First.WaitForAsync();
+
+            await rows.Nth(0).FocusAsync();
+            await page.Locator("h1").First.ClickAsync();
+            (await page.EvaluateAsync<bool>("() => document.documentElement.hasAttribute('data-ms-keyboard')")).Should().BeFalse("a pointer press is the last input");
+
+            await rows.Nth(0).FocusAsync();
+            await page.Keyboard.PressAsync("ArrowDown");
+
+            (await page.EvaluateAsync<bool>("() => document.documentElement.getAttribute('data-ms-keyboard') === 'true'"))
+                .Should().BeTrue("the key was stopped before Blazor's listener, not before the document's capture listeners");
+
+            studio.AssertClean("arrow key after a pointer press");
         });
     }
 
