@@ -15,6 +15,21 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
 
     private static readonly string[] SqlitePaths = ["database", "database/connection", "storage", "relationships", "query"];
 
+    /// <summary>The Dead letters page's filters as the browser lays them out: each label's height and line height, whether the filters share one row, whether each label stands above its box, and whether the page scrolls sideways.</summary>
+    private const string FilterLabelsScript =
+        """
+        () => {
+            const labels = [...document.querySelectorAll('.ms-dl-page .ms-event-filter-label')].filter(e => e.checkVisibility());
+            const filters = [...document.querySelectorAll('.ms-dl-page .ms-event-filter')].filter(e => e.checkVisibility());
+            return {
+                labels: labels.map(e => ({ text: e.textContent.trim(), height: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) })),
+                sameRow: new Set(filters.map(e => Math.round(e.getBoundingClientRect().top))).size === 1,
+                labelsAbove: filters.every(f => f.querySelector('.ms-event-filter-label').getBoundingClientRect().bottom <= f.querySelector('input').getBoundingClientRect().top + 1),
+                sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            };
+        }
+        """;
+
     /// <summary>Waits for both families the studio ships to be in use, so what the test measures is the face and not the fallback.</summary>
     private static async Task PlexIsLoadedAsync(StudioPage studio) =>
         await studio.Page.WaitForFunctionAsync(
@@ -123,6 +138,26 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
             m.GetProperty("visibleMains").GetInt32().Should().Be(1, "one visible main content");
             m.GetProperty("capabilityIsLine").GetBoolean().Should().BeTrue("a capability the module does not offer is one plain line, not a box");
             quiet.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(300, "the list starts on the first screen of the quiet page");
+
+            // Each filter's label is one line tall at 1440 (the three filters are in one row there) and at 1024 (where they are stacked), and the page does not scroll sideways.
+            foreach ((int width, bool inline) in new[] { (1440, true), (1024, false) })
+            {
+                await studio.Page.SetViewportSizeAsync(width, 900);
+                await studio.Page.WaitForFunctionAsync($"() => document.documentElement.clientWidth <= {width}", null, new PageWaitForFunctionOptions { Timeout = Timeout });
+                JsonElement filters = await studio.Page.EvaluateAsync<JsonElement>(FilterLabelsScript);
+                filters.GetProperty("labels").GetArrayLength().Should().Be(3, "the three filters are drawn");
+                foreach (JsonElement label in filters.GetProperty("labels").EnumerateArray())
+                {
+                    label.GetProperty("height").GetDouble().Should().BeLessThanOrEqualTo(label.GetProperty("line").GetDouble() + 1, $"'{label.GetProperty("text").GetString()}' is one line at {width} px");
+                }
+
+                filters.GetProperty("labelsAbove").GetBoolean().Should().Be(!inline, $"each label is {(inline ? "beside" : "above")} its box at {width} px");
+                if (inline)
+                {
+                    filters.GetProperty("sameRow").GetBoolean().Should().BeTrue("the three filters stand in one row at 1440 px");
+                }
+                filters.GetProperty("sideways").GetBoolean().Should().BeFalse($"the page does not scroll sideways at {width} px");
+            }
         });
     }
 

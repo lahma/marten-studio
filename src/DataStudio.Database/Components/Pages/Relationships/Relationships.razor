@@ -130,11 +130,13 @@
     }
     else if (graph.Error is { Length: > 0 } error)
     {
-        <ErrorAlert Message="@error" OnRetry="LoadAsync" />
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="LoadAsync" />
+        </div>
     }
     else if (State.ActiveScope is null)
     {
-        <div class="ms-empty">
+        <div class="ms-empty" data-ms-main>
             <p class="ms-empty-title">No @Descriptor.SourceNoun to show</p>
             <p class="ms-empty-description">
                 This application registered no @Descriptor.SourceNoun that you are authorized to see.
@@ -146,7 +148,7 @@
         @if (!Settings.Text.ConfigurationDeclaresTables)
         {
             @* No configuration declares a key here: the only keys there are, are the ones in the tables' DDL. *@
-            <div class="ms-empty">
+            <div class="ms-empty" data-ms-main>
                 <p class="ms-empty-title">No foreign keys connect the tables you can see</p>
                 <p class="ms-empty-description">
                     A table's keys are its own: <code>REFERENCES</code> in its DDL, which this screen draws as soon
@@ -156,7 +158,7 @@
         }
         else if (graph.Tables.Count > 0)
         {
-            <div class="ms-empty">
+            <div class="ms-empty" data-ms-main>
                 <p class="ms-empty-title">No foreign keys connect the document types and tables you can see</p>
                 <p class="ms-empty-description">
                     A table's keys are its own: <code>REFERENCES</code> in its DDL, which this screen draws as soon
@@ -168,7 +170,7 @@
         }
         else
         {
-            <div class="ms-empty">
+            <div class="ms-empty" data-ms-main>
                 <p class="ms-empty-title">No foreign keys are declared between the document types of this store</p>
                 <p class="ms-empty-description">
                     @Settings.Text.StoreName declares one with

@@ -249,7 +249,6 @@ public partial class StylesheetTests
         selectors.Count.Should().BeGreaterThan(100, "the stylesheet is several thousand lines of rules");
     }
 
-    /// <summary>Every selector the stylesheet declares a rule for, trimmed, one entry per selector.</summary>
     /// <summary>A selector list split at its top-level commas: the commas inside <c>:where(a, b)</c> do not split it.</summary>
     private static IEnumerable<string> SplitSelectors(string list)
     {
@@ -268,6 +267,7 @@ public partial class StylesheetTests
         yield return list[start..];
     }
 
+    /// <summary>Every selector the stylesheet declares a rule for, trimmed, one entry per selector.</summary>
     private static IEnumerable<string> Selectors()
     {
         foreach (Match match in RuleExpression().Matches(Css.Value))

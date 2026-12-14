@@ -16,7 +16,7 @@ public partial class StylesheetTests
     [
         "ms-event-chip", // a chip that is a link in a table cell keeps its own colour, which the table's link rule outweighed
         "ms-badge", // named with the alias, to outweigh the badge's own reset
-        "ms-event-filter", // the Dead letters page's filters: the label beside its box from 900 px
+        "ms-event-filter", "ms-event-filter-label", "ms-input", // the Dead letters page's filters: the label beside its box, one line, from 1200 px
     ];
 
     private static string Ux3FinalSection()
@@ -122,26 +122,34 @@ public partial class StylesheetTests
         ContrastRatio(tokens["text-secondary"], tokens["surface-alt"]).Should().BeGreaterThanOrEqualTo(4.5, "the badge's text on its fill in the {0} theme", theme);
     }
 
-    /// <summary>3: a chip's text is its own colour wherever the chip stands, and for every hue the ring gives an event type it reaches 4.5:1 on its own fill in both themes.</summary>
+    /// <summary>
+    /// 3: a chip's text is its own colour wherever the chip stands, with no underline on hover, and for every hue the ring gives an event type it reaches 4.5:1 on its own fill in every block that
+    /// declares the chip's tokens: the light default, the <c>prefers-color-scheme: dark</c> block and the two explicit themes.
+    /// </summary>
     [Theory]
-    [InlineData("light")]
-    [InlineData("dark")]
-    public void Every_event_chip_reaches_4_5_to_1_on_its_own_fill_in_the_theme(string theme)
+    [InlineData(0, "the light default")]
+    [InlineData(1, "the prefers-color-scheme dark block")]
+    [InlineData(2, "the explicit light theme")]
+    [InlineData(3, "the explicit dark theme")]
+    public void Every_event_chip_reaches_4_5_to_1_on_its_own_fill_in_the_block(int block, string name)
     {
         string section = Ux3FinalSection();
         Declaration(".ms-event-chip.ms-event-chip.ms-event-chip", "color", section).Should().Contain("var(--ms-event-chip-text-lightness)").And.Contain("var(--ms-event-hue, 210)", "the colour is the chip's own, which the table's link rule outweighed");
+        Declaration(".ms-event-chip.ms-event-chip.ms-event-chip:hover", "text-decoration", section).Should().Be("none", "a chip in a table is not underlined on hover");
 
-        string css = Css.Value;
-        Match block = Regex.Match(
-            css,
-            @"\.ms-studio\[data-theme=""" + theme + @"""\]\s*\{\s*--ms-event-chip-saturation:\s*(?<s>\d+)%;\s*--ms-event-chip-bg-lightness:\s*(?<b>\d+)%;\s*--ms-event-chip-text-lightness:\s*(?<t>\d+)%;",
-            RegexOptions.None,
-            TimeSpan.FromSeconds(5));
-        block.Success.Should().BeTrue("the {0} theme declares the chip's tokens", theme);
+        List<Match> blocks =
+        [
+            .. Regex.Matches(
+                Css.Value,
+                @"--ms-event-chip-saturation:\s*(?<s>\d+)%;\s*--ms-event-chip-bg-lightness:\s*(?<b>\d+)%;\s*--ms-event-chip-text-lightness:\s*(?<t>\d+)%;",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(5)).Cast<Match>(),
+        ];
+        blocks.Should().HaveCount(4, "the light default, the dark system block and the two explicit themes declare the chip's tokens");
 
-        double saturation = double.Parse(block.Groups["s"].Value, CultureInfo.InvariantCulture) / 100;
-        double fillLightness = double.Parse(block.Groups["b"].Value, CultureInfo.InvariantCulture) / 100;
-        double textLightness = double.Parse(block.Groups["t"].Value, CultureInfo.InvariantCulture) / 100;
+        double saturation = double.Parse(blocks[block].Groups["s"].Value, CultureInfo.InvariantCulture) / 100;
+        double fillLightness = double.Parse(blocks[block].Groups["b"].Value, CultureInfo.InvariantCulture) / 100;
+        double textLightness = double.Parse(blocks[block].Groups["t"].Value, CultureInfo.InvariantCulture) / 100;
 
         // Every hue, not only the ring's twelve: a hue added to the ring must not be able to fail.
         List<string> failing = [];
@@ -154,7 +162,7 @@ public partial class StylesheetTests
             }
         }
 
-        failing.Should().BeEmpty("a chip's text on its own fill, in the {0} theme", theme);
+        failing.Should().BeEmpty("a chip's text on its own fill, in {0}", name);
     }
 
     /// <summary>4/6/7: the rules the markup's new classes need.</summary>
@@ -174,7 +182,11 @@ public partial class StylesheetTests
         Declaration(".ms-rel-main", "flex-direction", section).Should().Be("column");
 
         Declaration(".ms-dl-page", "gap", section).Should().Be("var(--ms-space-sm)");
-        Declaration(".ms-dl-page .ms-event-filter", "flex-direction", MediaBlock("min-width: 900px", ".ms-dl-page .ms-event-filter")).Should().Be("row");
+        string inline = MediaBlock("min-width: 1200px", ".ms-dl-page .ms-event-filter");
+        Declaration(".ms-dl-page .ms-event-filter", "flex-direction", inline).Should().Be("row");
+        Declaration(".ms-dl-page .ms-event-filter-label", "white-space", inline).Should().Be("nowrap", "a label is one line");
+        Declaration(".ms-dl-page .ms-event-filter-label", "flex", inline).Should().Be("none");
+        Declaration(".ms-dl-page .ms-event-filter .ms-input", "width", inline).Should().Be("auto", "a box does not take the whole filter and squeeze the label");
     }
 
     private static double HslLuminance(double hue, double saturation, double lightness)

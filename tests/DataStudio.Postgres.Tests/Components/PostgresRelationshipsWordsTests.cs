@@ -156,6 +156,18 @@ public class PostgresRelationshipsWordsTests
             "Its foreign keys have an end in a table this studio does not draw, so there is nothing to draw them between."));
     }
 
+    /// <summary>D55 rule 1: a database whose tables have no foreign key at all still has one main content, its empty state.</summary>
+    [Fact]
+    public async Task A_database_with_no_foreign_keys_is_one_main_and_says_so_in_the_studios_words()
+    {
+        await using PostgresComponentContext context = await NewContextAsync(new GraphModel([], [], [], new DateTimeOffset(2026, 9, 14, 10, 30, 0, TimeSpan.Zero)));
+
+        var page = context.Render<Relationships>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Should().Be("No foreign keys connect the tables you can see"));
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-empty");
+    }
+
     /// <summary>The text as a browser lays it out: every run of whitespace one space.</summary>
     private static string Collapsed(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
 

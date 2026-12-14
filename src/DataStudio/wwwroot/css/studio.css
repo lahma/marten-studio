@@ -312,7 +312,8 @@ body {
 }
 
 /* No element of the studio draws in a browser default (D56; UX3-FINAL 1). A form control takes its parent's font and the code elements the code font. The two rules are
-   written with :where so they have no specificity: any class that sets a font-family still wins. Only font-family is set, never the font shorthand, so no size or weight moves. */
+   written with :where so they have no specificity: any class that sets a font-family still wins. Only font-family is set, never the font shorthand, so the text size and weight hold; a control with
+   line-height: normal and no font class of its own grows 1 to 3 px, because Plex's normal line is taller than Arial's. */
 :where(.ms-studio) :where(button, input, select, textarea) {
     font-family: inherit;
 }
@@ -5265,6 +5266,7 @@ a.ms-event-chip:focus-visible {
 .ms-query-example-button {
     appearance: none;
     background: var(--ms-color-surface);
+    color: inherit;
     border: 1px solid var(--ms-color-border);
     border-radius: var(--ms-radius-md);
     cursor: pointer;
@@ -19397,10 +19399,15 @@ dialog.ms-modal::backdrop {
 
 /* The font rules (item 1) are edits in place of the base rules where .ms-studio sets its font, and are not here. */
 
-/* A chip that is a link in a table cell keeps the chip's own colours (UX3-FINAL 3): ".ms-table td > a" (accent text) outweighed the chip's colour and drew the accent on the chip's tinted
-   fill, 3.6:1 in the dark theme. The class is repeated to outweigh it, and its hover, without naming the table. The colour is the chip's own, from the themed lightness tokens. */
+/* A chip that is a link in a table cell keeps the chip's own colours and no underline (UX3-FINAL 3): ".ms-table td > a" (accent text) outweighed the chip's colour and drew the accent on the chip's
+   tinted fill, 3.6:1 in the dark theme, and ".ms-table td > a:hover" underlined it. The class is repeated to outweigh both, without naming the table. The colour is the chip's own, from the themed lightness
+   tokens. */
 .ms-event-chip.ms-event-chip.ms-event-chip {
     color: hsl(var(--ms-event-hue, 210) var(--ms-event-chip-saturation) var(--ms-event-chip-text-lightness));
+}
+
+.ms-event-chip.ms-event-chip.ms-event-chip:hover {
+    text-decoration: none;
 }
 
 /* The alias badge of an example (UX3-FINAL 2) sits in a button, whose own text colour is the browser's and was black on the dark surface: it takes the quiet badge's tokens. */
@@ -19441,17 +19448,27 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* Dead letters (UX3-FINAL 7): the rows above the list are spaced by half the page's gap, and from 900 px a filter's label stands beside its box, so the three filters are one row of a box's
-   height. Nothing is cut and nothing is widened: the filters wrap where they do not fit. */
+/* Dead letters (UX3-FINAL 7): the rows above the list are spaced by half the page's gap, and from 1200 px a filter's label stands beside its box, so the three filters are one row of a
+   box's height. 1200 px is the content width at which the three labels and their boxes fit one line (the rail takes 240 of it); below it the filters are stacked as they were, never worse.
+   A label is one line, and a box takes the width of its text field and not the whole filter. Nothing is cut and nothing is widened. */
 .ms-dl-page {
     gap: var(--ms-space-sm);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1200px) {
     .ms-dl-page .ms-event-filter {
         flex-direction: row;
         align-items: center;
         gap: var(--ms-space-sm);
+    }
+
+    .ms-dl-page .ms-event-filter-label {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .ms-dl-page .ms-event-filter .ms-input {
+        width: auto;
     }
 }
 

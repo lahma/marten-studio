@@ -49,7 +49,7 @@ public class KafkaRecordDetailTests
         detail.Markup.Should().Contain("Reading values is not available here.").And.NotContain("KafkaOptions");
     }
 
-    /// <summary>UX3-FINAL 4: a header's name is never broken (its cell is nowrap and as narrow as the name) and its value wraps; the CloudEvents heading has the class that gives it the space above.</summary>
+    /// <summary>UX3-FINAL 4: a header's name cell carries the class that never breaks it and keeps its column as narrow as the name, and its value cell the class that wraps. The record has no CloudEvents attributes, so the second table's heading and cells are held by the stylesheet test and in the browser.</summary>
     [Fact]
     public async Task A_headers_name_cell_never_breaks_and_its_value_cell_wraps()
     {
