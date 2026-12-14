@@ -9,7 +9,8 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// The convention tests read a Razor handler's key literals but, by design, a script's keys only from its <c>enhance*</c> functions,
 /// so the row grids' arrow, Home, End and Space keys - handled in one document-level listener - would be invisible to them. This reads
 /// that listener: every <c>event.key === "…"</c> literal and the names in its <c>moves</c> array. A row group on the sheet lists the
-/// Razor handler's keys plus these, both ways. Linked into the SQLite suite, which holds the same assertion for its own sheet
+/// Razor handler's keys plus these, both ways. It also refuses a listener that no longer keeps the four moving keys from the circuit - on the document, in the
+/// capture phase, with <c>stopPropagation</c> in the branch that moves the row - which <c>RowKeysScriptTests</c> proves on mutated copies of the real script. Linked into the SQLite suite, which holds the same assertion for its own sheet
 /// (the Marten suite cannot reference the SQLite module).
 /// </remarks>
 internal static class RowKeysScript
@@ -55,11 +56,17 @@ internal static class RowKeysScript
         return keys;
     }
 
-    /// <summary>The keys the listener handles, as the sheet spells them.</summary>
-    public static HashSet<string> Keys()
-    {
-        string script = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", "studio.js")).Replace("\r\n", "\n", StringComparison.Ordinal);
+    /// <summary>The text of the shell's script, as the tests read it (LF).</summary>
+    public static string Script() =>
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "js", "studio.js")).Replace("\r\n", "\n", StringComparison.Ordinal);
 
+    /// <summary>The keys the listener handles, as the sheet spells them.</summary>
+    public static HashSet<string> Keys() => Keys(Script());
+
+    /// <summary>The keys the listener of <paramref name="script" /> handles, as the sheet spells them; it throws, naming what is wrong, when the listener is no longer shaped as the circuit's traffic needs.</summary>
+    /// <param name="script">The text of <c>studio.js</c>, or a copy of it that a test has mutated.</param>
+    public static HashSet<string> Keys(string script)
+    {
         int start = script.IndexOf("window.martenStudio.rowKeys = ", StringComparison.Ordinal);
         int end = script.IndexOf("window.martenStudio.icicleKeys = ", StringComparison.Ordinal);
 
@@ -69,16 +76,7 @@ internal static class RowKeysScript
         }
 
         string listener = script[start..end];
-
-        // The four moving keys never reach the circuit: the listener is on the window, in the capture phase (so it runs before Blazor's delegated listener
-        // whatever order the scripts registered in) and stops the event. A listener reshaped so that it no longer does is a regression in the circuit's traffic.
-        if (!Regex.IsMatch(listener, "window\\.addEventListener\\(\\s*\"keydown\"") ||
-            !Regex.IsMatch(listener, "\\}\\s*,\\s*true\\s*\\)\\s*;") ||
-            !listener.Contains("event.stopPropagation()", StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException(
-                "martenStudio.rowKeys should listen for keydown on the window in the capture phase (`window.addEventListener(\"keydown\", …, true)`) and call event.stopPropagation() for the keys it moves with.");
-        }
+        CheckSendsNothingToTheCircuit(listener);
 
         HashSet<string> keys = new(StringComparer.Ordinal);
         HashSet<string> dispatched = new(StringComparer.Ordinal);
@@ -117,5 +115,42 @@ internal static class RowKeysScript
         }
 
         return keys;
+    }
+
+    /// <summary>
+    /// The four moving keys never reach the circuit: Blazor listens on the document in the bubble phase, so a listener on the document in the capture phase runs first
+    /// whatever order the scripts registered in, and stopping the event there keeps it from Blazor. Each condition has a message of its own, and a test that mutates the
+    /// real script to break it (<c>RowKeysScriptTests</c>).
+    /// </summary>
+    private static void CheckSendsNothingToTheCircuit(string listener)
+    {
+        if (!Regex.IsMatch(listener, "(?<![.\\w])document\\.addEventListener\\(\\s*\"keydown\""))
+        {
+            throw new InvalidOperationException(
+                "martenStudio.rowKeys should listen for keydown on the document (`document.addEventListener(\"keydown\", …, true)`): a listener on the window also starves the other document capture listeners.");
+        }
+
+        if (!Regex.IsMatch(listener, "\\}\\s*,\\s*true\\s*\\)\\s*;\\s*return\\s*\\{\\s*\\}\\s*;"))
+        {
+            throw new InvalidOperationException(
+                "martenStudio.rowKeys should register its keydown listener in the capture phase (`}, true);`): Blazor listens on the document in the bubble phase, so a bubble listener is registration order again.");
+        }
+
+        int stop = listener.IndexOf("event.stopPropagation()", StringComparison.Ordinal);
+
+        if (stop < 0)
+        {
+            throw new InvalidOperationException(
+                "martenStudio.rowKeys should call event.stopPropagation() for the keys it moves with, so that they do not reach the circuit.");
+        }
+
+        // The move branch is what follows the Space branch and the modifier check: a stop before them stops Space (which the Razor handler toggles on) or a modified key (the browser's own).
+        int modifiers = listener.IndexOf("event.shiftKey", StringComparison.Ordinal);
+
+        if (modifiers < 0 || stop < modifiers)
+        {
+            throw new InvalidOperationException(
+                "martenStudio.rowKeys should call event.stopPropagation() in the branch that moves the row, after the Space branch and the modifier check: Space, and a key with a modifier down, must reach Blazor.");
+        }
     }
 }
