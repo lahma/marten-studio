@@ -24,7 +24,7 @@ public class FindServiceTests
         params IFindContributor[] contributors)
     {
         PostgresSettings settings = PostgresSettings.Of(Microsoft.Extensions.Options.Options.Create(options ?? new PostgresOptions()));
-        StudioAuthorization gate = new(settings, PostgresDescriptor.Instance, authorization ?? new TestSourceAuthorizationService(), new TestAuthenticationStateProvider());
+        StudioAuthorization gate = new(settings, PostgresDescriptor.Instance, authorization ?? new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), NullLogger<StudioAuthorization>.Instance);
 
         return new FindService(contributors, gate, NullLogger<FindService>.Instance, time);
     }

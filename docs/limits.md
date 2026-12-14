@@ -102,6 +102,7 @@ The long form is in [`security.md`](security.md). The short form:
   | 9219 | `TenantDiscoveryFailed` | The scope selector could not discover a store's tenants |
   | 9220 | `LiveUpdateHandlerFailed` | A page's own refresh-failure handler threw |
   | 9221 | `TenantPolicyFailed` | The store policy threw while the scope selector filtered a database's tenants |
+  | 9231 | `ScopePolicyFailed` | The source or write policy (or what it asks) threw while the studio asked about one scope: the request is treated as not authorized |
   | 9222 | `HealthCheckFailed` | A health check failed for a reason nobody chose; one the host's setup rules out is Debug |
   | 9223, 9224 | `HealthActionFailed`, `HealthActionRefused` | A finding's action a visitor pressed failed for an unexpected reason (always Warning, one line per press); or was refused (Debug) |
   | 9246 | `SessionActivityReadFailed` | Database › Sessions could not read the sessions for a reason other than a privilege or a timeout |

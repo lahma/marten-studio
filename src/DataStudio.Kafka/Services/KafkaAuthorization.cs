@@ -1,7 +1,10 @@
 using System.Security.Claims;
 
+using DataStudio.Kafka.Core.Logging;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace DataStudio.Kafka.Services;
@@ -24,14 +27,25 @@ namespace DataStudio.Kafka.Services;
 /// capability named (the capability policy falls back to the cluster policy, D5's write-policy fallback). A call that touches three topics asks about each of the
 /// three; the visitor comes from the circuit's authentication state, and nothing is remembered beyond one sweep.
 /// </para>
+/// <para>
+/// <b>A policy that cannot answer has allowed nothing.</b> When anything the host supplies for <em>one</em> question - the authentication state, the
+/// authorization service, a policy's handler - throws, the answer is <see langword="false" />, written as event 9612 once per window per cluster and kind
+/// of failure (<see cref="KafkaLogOnce" />), with no topic, tenant, user or capability in the line; the services' own refusal path then runs, audit included.
+/// A cancellation is not a failure and propagates. The listings (<see cref="FilterClustersAsync" />, <see cref="FilterTopicsAsync" />) do not convert: a
+/// throw reaches their caller, which shows its neutral failure sentence and lists nothing.
+/// </para>
 /// </remarks>
 /// <param name="options">The Kafka module's options.</param>
 /// <param name="authorizationService">The application's policy evaluator.</param>
 /// <param name="authenticationStateProvider">Who is asking.</param>
+/// <param name="logger">Where event 9612 goes.</param>
+/// <param name="once">The window that makes event 9612 a Warning once; optional so that a test can build the service by hand (without it every failure is a Warning).</param>
 internal sealed class KafkaAuthorization(
     IOptions<KafkaOptions> options,
     IAuthorizationService authorizationService,
-    AuthenticationStateProvider authenticationStateProvider)
+    AuthenticationStateProvider authenticationStateProvider,
+    ILogger<KafkaAuthorization> logger,
+    KafkaLogOnce? once = null)
 {
     /// <summary>Whether any Kafka module policy is configured at all.</summary>
     public bool IsEnabled =>
@@ -65,8 +79,18 @@ internal sealed class KafkaAuthorization(
             return true;
         }
 
-        ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
-        return await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, cancellationToken).ConfigureAwait(false);
+        AskTrace trace = new();
+
+        try
+        {
+            ClaimsPrincipal user = await PrincipalAsync().ConfigureAwait(false);
+            return await AskOneAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, trace, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Refuse(exception, trace, cluster.Cluster);
+            return false;
+        }
     }
 
     /// <summary>The same question for a caller that already holds the principal and names the entry by its parts (the audit gate).</summary>
@@ -87,11 +111,45 @@ internal sealed class KafkaAuthorization(
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(cluster);
 
+        AskTrace trace = new();
+
+        try
+        {
+            return await AskOneAsync(user, cluster, tenantId, topic, capability, trace, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Refuse(exception, trace, cluster);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The raw question: the policies against the resource, throwing whatever the host's service throws. The single-resource overloads convert a
+    /// throw into a refusal; the listings call this and let it reach their caller.
+    /// </summary>
+    /// <param name="user">The visitor.</param>
+    /// <param name="cluster">The cluster's own key.</param>
+    /// <param name="tenantId">The entry's tenant id, or <see langword="null" />.</param>
+    /// <param name="topic">The topic, or <see langword="null" /> for a cluster-level question.</param>
+    /// <param name="capability">The capability being used, or <see langword="null" /> for a read that needs none.</param>
+    /// <param name="trace">Which of the two policies is being asked, for the line that says one failed.</param>
+    /// <param name="cancellationToken">Cancels the evaluation.</param>
+    private async ValueTask<bool> AskOneAsync(
+        ClaimsPrincipal user,
+        string cluster,
+        string? tenantId,
+        string? topic,
+        KafkaCapability? capability,
+        AskTrace trace,
+        CancellationToken cancellationToken)
+    {
         string? clusterPolicy = Normalize(options.Value.ClusterAuthorizationPolicy);
         string? capabilityPolicy = Normalize(options.Value.CapabilityAuthorizationPolicy);
 
         if (capability is null)
         {
+            trace.Policy = ClusterPolicy;
             return clusterPolicy is null
                 || await AskAsync(user, clusterPolicy, new KafkaTopicResource(cluster, tenantId, topic, null), cancellationToken).ConfigureAwait(false);
         }
@@ -100,6 +158,7 @@ internal sealed class KafkaAuthorization(
         // visitor may reach at all. Then the capability is asked of the capability policy, which falls back to the cluster policy.
         KafkaTopicResource named = new(cluster, tenantId, topic, capability.Value.ToString());
 
+        trace.Policy = ClusterPolicy;
         if (clusterPolicy is not null
             && !await AskAsync(user, clusterPolicy, named with { Capability = null }, cancellationToken).ConfigureAwait(false))
         {
@@ -107,6 +166,7 @@ internal sealed class KafkaAuthorization(
         }
 
         string? policy = capabilityPolicy ?? clusterPolicy;
+        trace.Policy = capabilityPolicy is null ? ClusterPolicy : CapabilityPolicy;
         return policy is null || await AskAsync(user, policy, named, cancellationToken).ConfigureAwait(false);
     }
 
@@ -143,7 +203,8 @@ internal sealed class KafkaAuthorization(
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, null, null, cancellationToken).ConfigureAwait(false))
+            // The raw question: a throw reaches the caller (the state's load), which refuses the cluster and lists nothing.
+            if (await AskOneAsync(user, cluster.Cluster, cluster.TenantId, null, null, new AskTrace(), cancellationToken).ConfigureAwait(false))
             {
                 allowed.Add(cluster);
             }
@@ -187,7 +248,8 @@ internal sealed class KafkaAuthorization(
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (await IsAuthorizedAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, cancellationToken).ConfigureAwait(false))
+            // The raw question, as in FilterClustersAsync: a list that cannot be judged is not listed.
+            if (await AskOneAsync(user, cluster.Cluster, cluster.TenantId, topic, capability, new AskTrace(), cancellationToken).ConfigureAwait(false))
             {
                 allowed.Add(topic);
             }
@@ -262,4 +324,25 @@ internal sealed class KafkaAuthorization(
     }
 
     private static string? Normalize(string? policy) => string.IsNullOrWhiteSpace(policy) ? null : policy;
+
+    private const string ClusterPolicy = "cluster";
+    private const string CapabilityPolicy = "capability";
+
+    /// <summary>Which policy a question was on when it failed.</summary>
+    private sealed class AskTrace
+    {
+        public string Policy { get; set; } = ClusterPolicy;
+    }
+
+    /// <summary>
+    /// Writes event 9612 for a policy that could not answer: Warning the first time in a window for this cluster and kind of failure, Debug after
+    /// (<see cref="KafkaLogOnce.WarningOrDebug" />), with the exception attached.
+    /// </summary>
+    private void Refuse(Exception exception, AskTrace trace, string cluster)
+    {
+        string key = "cluster-policy|" + cluster + "|" + (exception.GetType().FullName ?? exception.GetType().Name);
+        LogLevel level = once is null ? LogLevel.Warning : KafkaLogOnce.WarningOrDebug(once, key);
+
+        logger.ClusterPolicyFailed(level, exception, trace.Policy, cluster);
+    }
 }

@@ -75,6 +75,13 @@ A topic the cluster policy refuses is absent from every list. A request that nam
 that names nothing, because a search silently narrowed to the allowed topics would report a false negative. The audit
 names the topic, and shows it only to a visitor who may read it.
 
+*A policy that cannot answer has allowed nothing* (960-H, D5). When the authentication state, the authorization service or a policy's handler throws
+while `KafkaAuthorization` is asked about one cluster, topic or capability, the answer is "not authorized": the service's own refusal path runs, audit
+entry included, and event 9612 (`ClusterPolicyFailed`, `KafkaLog`) is written once per ten minutes per cluster and kind of failure
+(`KafkaLogOnce`) at Warning and at Debug in between, with the exception attached and no topic, tenant, user or capability in the line. A cancellation is not a failure. The
+listings (`FilterClustersAsync`, `FilterTopicsAsync`) do not convert: a throw reaches the page, whose neutral failure sentence replaces the list, so a list that
+could not be judged lists nothing.
+
 `KafkaCapabilities` default to `false` (D4); metadata needs none (K5). The shell's `ReadOnly` (`DataStudioOptions.ReadOnly`) is the one master
 switch for the Kafka module: it turns every Kafka capability off, and the module has no switch of its own (a database module's
 `ReadOnly` turns off that module's capabilities only and never reaches Kafka's). The module's pages

@@ -164,6 +164,8 @@ public class LogLevelsTests
             "A page's own refresh-failure handler threw: a studio bug, on a loop that runs every RefreshInterval. The one declaration of 9220: the shell's own throttle names its level, or the database module's, which writes the same event."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9221 TenantPolicyFailed"] = (Verdict.Throttled,
             "The host's store policy threw while the header asked which discovered tenants to list; asked on every scope change in every circuit."),
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9231 ScopePolicyFailed"] = (Verdict.Throttled,
+            "The host's source or write policy threw while the studio asked about one scope; asked on every scope change and every data call in every circuit, and a refusal."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9222 HealthCheckFailed"] = (Verdict.Throttled,
             "A health check failed other than by an expected state (privilege, timeout, missing extension); the Health page and Overview re-check at HealthInterval."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9237 TableRowReadFailed"] = (Verdict.Throttled,
@@ -247,6 +249,8 @@ public class LogLevelsTests
             "A Kafka capability refusal reaches the service only when a client drives a control the page disabled or hid."),
         ["src/DataStudio.Kafka/Services/KafkaLog.cs : 9603 ClusterRefusedCore"] = (Verdict.Refusal,
             "A policy refusal of a cluster or topic on a request that names it; listings are filtered and log nothing."),
+        ["src/DataStudio.Kafka/Services/KafkaLog.cs : 9612 ClusterPolicyFailedCore"] = (Verdict.Throttled,
+            "The host's cluster or capability policy threw while the module asked about one cluster; asked by every Kafka page and data call in every circuit, and a refusal; the level comes from KafkaLogOnce."),
         ["src/DataStudio.Kafka/Services/KafkaLog.cs : 9611 LiveUpdateHandlerFailedCore"] = (Verdict.Throttled,
             "9220's twin: a Kafka page's own refresh-failure handler threw, on a loop that runs every RefreshInterval; the level comes from the throttle."),
 

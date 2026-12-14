@@ -404,7 +404,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_policy_that_throws_in_the_resolver_is_a_failed_press_logged_audited_and_holds_no_flight()
+    public async Task A_policy_that_throws_in_the_resolver_is_a_refused_press_logged_audited_and_holds_no_flight()
     {
         context.Options.SourceAuthorizationPolicy = "source";
         context.AuthorizationService.Allow(static _ => throw new InvalidOperationException("host policy bug"));
@@ -413,11 +413,11 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
 
         HealthActionResult result = await Service(action).RunAsync(Scope, Finding("T01"), "a.applies", Token);
 
-        AssertContained(result, action);
+        AssertRefusedForAPolicyThatCouldNotAnswer(result, action);
     }
 
     [Fact]
-    public async Task A_policy_that_throws_in_the_gate_is_a_failed_press_logged_audited_and_holds_no_flight()
+    public async Task A_policy_that_throws_in_the_gate_is_a_refused_press_logged_audited_and_holds_no_flight()
     {
         context.Options.SourceAuthorizationPolicy = "source";
 
@@ -432,7 +432,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
 
         HealthActionResult result = await Service(action).RunAsync(Scope, Finding("T01"), "a.applies", Token);
 
-        AssertContained(result, action);
+        AssertRefusedForAPolicyThatCouldNotAnswer(result, action);
     }
 
     [Fact]
@@ -453,13 +453,19 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         logs.Entries.Should().NotContain(x => x.EventId.Id == 9223);
     }
 
-    private void AssertContained(HealthActionResult result, TestAction action)
+    /// <summary>
+    /// Packet 960-H: a policy that cannot answer has allowed nothing. The press is a refusal, before the action ran, audited as one, with
+    /// nothing of the policy's fault on the page, in the audit or in this service's log (the fault itself is event 9231, written by the authorization
+    /// service and held by <c>StudioAuthorizationPolicyFailureTests</c>), and holds no flight.
+    /// </summary>
+    private void AssertRefusedForAPolicyThatCouldNotAnswer(HealthActionResult result, TestAction action)
     {
-        result.Outcome.Should().Be(HealthActionOutcome.Failed);
-        result.Reason.Should().Be("The action failed (InvalidOperationException); the server log has the details.").And.NotContain("host policy bug");
+        result.Outcome.Should().Be(HealthActionOutcome.Refused);
+        result.Reason.Should().NotContain("host policy bug");
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && !x.Message!.Contains("host policy bug"));
-        logs.Entries.Should().ContainSingle(x => x.EventId.Id == 9223 && x.Level == LogLevel.Warning);
+        logs.Entries.Should().NotContain(x => x.EventId.Id == 9223, "a refusal is not a failed press");
+        logs.Entries.Should().NotContain(x => x.Message.Contains("host policy bug", StringComparison.Ordinal));
         flights.Count.Should().Be(0);
     }
 

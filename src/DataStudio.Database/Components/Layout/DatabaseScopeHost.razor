@@ -251,9 +251,20 @@
             return;
         }
 
-        SetAccess(await Authorization.IsAuthorizedAsync(scope)
-            ? ScopeAccess.Granted
-            : ScopeAccess.Denied);
+        // A policy that throws is already answered false (and logged, 9231) by the service, so this guard is for whatever else can fail here:
+        // the circuit's access must never stay on the previous scope's answer, which may have been Granted, while the new scope's question
+        // failed. Denied is the answer; the failure is rethrown, so nothing is swallowed.
+        try
+        {
+            SetAccess(await Authorization.IsAuthorizedAsync(scope)
+                ? ScopeAccess.Granted
+                : ScopeAccess.Denied);
+        }
+        catch
+        {
+            SetAccess(ScopeAccess.Denied);
+            throw;
+        }
     }
 
     /// <summary>

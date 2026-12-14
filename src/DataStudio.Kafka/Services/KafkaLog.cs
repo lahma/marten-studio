@@ -15,7 +15,7 @@ namespace DataStudio.Kafka.Services;
 /// 9600 and 9601 (a search ran, or did not), 9602 and 9603 (a capability or a cluster, topic refused), 9604 (a record opened) are the audit
 /// events; 9605 is a record's value shown (<c>ReadPayloads</c>), 9606 an export written, 9607 and 9608 are the live tail's start and end (M5, UI-TAIL) and 9609 an
 /// export or tail that did not run. 9610 is the address naming a cluster the visitor may not open (Debug), and 9611 the twin of the studios'
-/// 9220. 9612 to 9649 are held for the shell side.
+/// 9220. 9612 is a policy that threw while it was asked about one cluster (treated as a refusal, once per window per cluster and kind). 9613 to 9649 are held for the shell side.
 /// The module never logs 9200 or 9201: their templates name a store, a database and a tenant.
 /// </para>
 /// <para>
@@ -268,4 +268,20 @@ internal static partial class KafkaLog
 
     [LoggerMessage(EventId = 9611, Message = "A Data Studio page failed to handle a live update failure")]
     private static partial void LiveUpdateHandlerFailedCore(ILogger logger, LogLevel level, Exception exception);
+
+    /// <summary>
+    /// 9612: the host's cluster or capability policy (or what it asks - the authentication state, the authorization service) threw while the
+    /// module asked it about one cluster, topic or capability; the request is treated as not authorized. The level is the caller's, from
+    /// <see cref="KafkaLogOnce" />: Warning once per window per cluster and kind of failure, Debug after. The line names no topic, tenant, user or
+    /// capability, which a visitor could shape.
+    /// </summary>
+    public static void ClusterPolicyFailed(this ILogger logger, LogLevel level, Exception exception, string policy, string cluster)
+    {
+        cluster = KafkaLogValue.Cap(cluster)!;
+
+        ClusterPolicyFailedCore(logger, level, exception, policy, cluster);
+    }
+
+    [LoggerMessage(EventId = 9612, Message = "Data Studio could not ask the {Policy} policy about Kafka cluster {Cluster}: the request is treated as not authorized")]
+    private static partial void ClusterPolicyFailedCore(ILogger logger, LogLevel level, Exception exception, string policy, string cluster);
 }

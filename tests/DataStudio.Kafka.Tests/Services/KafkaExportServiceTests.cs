@@ -509,7 +509,7 @@ public class KafkaExportServiceTests
     }
 
     [Fact]
-    public async Task A_policy_that_throws_leaves_one_failed_entry_and_one_9609()
+    public async Task A_policy_that_throws_is_a_refusal_with_one_failed_entry_and_one_9603()
     {
         await using KafkaSearchRig rig = Rig();
         Seed(rig);
@@ -519,11 +519,13 @@ public class KafkaExportServiceTests
 
         KafkaExportOutcome outcome = await rig.Export().ExportAsync(InputOf(rig, planned, matches, result), capture.DeliverAsync, Ct);
 
+        // 960-H: a policy that cannot answer has allowed nothing - the same words as any refusal, and nothing of the host's.
         outcome.Delivered.Should().BeFalse();
-        outcome.Text.Should().Be(KafkaText.ExportFailed);
+        outcome.Text.Should().Be(KafkaText.RequestRefused).And.NotContain("host's policy");
         capture.Calls.Should().Be(0);
         Exports(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
-        rig.Logs.Entries.Where(static x => x.EventId.Id == 9609).Should().ContainSingle();
+        rig.Logs.Entries.Where(static x => x.EventId.Id == 9603).Should().ContainSingle("the refusal path wrote its audit entry, as for any refused cluster");
+        rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606, "nothing was exported");
     }
 
     // ---- two at a time

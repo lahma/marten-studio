@@ -5,6 +5,7 @@ using DataStudio.Database.Services.Settings;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Logging;
 
 namespace DataStudio.Database.Services;
 
@@ -32,17 +33,27 @@ internal sealed class StudioAuthorization
     private readonly StudioDescriptor descriptor;
     private readonly IAuthorizationService authorizationService;
     private readonly AuthenticationStateProvider authenticationStateProvider;
+    private readonly ILogger<StudioAuthorization> logger;
+    private readonly StudioLogThrottle? throttle;
 
+    /// <remarks>
+    /// <paramref name="throttle" /> is optional so that a test can build the service by hand; the container always supplies it, and
+    /// without one every failure is simply a Warning (<see cref="StudioLogThrottle.LevelOrWarning" />).
+    /// </remarks>
     public StudioAuthorization(
         IDatabaseSettings settings,
         StudioDescriptor descriptor,
         IAuthorizationService authorizationService,
-        AuthenticationStateProvider authenticationStateProvider)
+        AuthenticationStateProvider authenticationStateProvider,
+        ILogger<StudioAuthorization> logger,
+        StudioLogThrottle? throttle = null)
     {
         this.settings = settings;
         this.descriptor = descriptor;
         this.authorizationService = authorizationService;
         this.authenticationStateProvider = authenticationStateProvider;
+        this.logger = logger;
+        this.throttle = throttle;
     }
 
     /// <summary>
@@ -61,23 +72,19 @@ internal sealed class StudioAuthorization
     /// policy when the host configured only one.
     /// </param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
-    public async ValueTask<bool> IsAuthorizedAsync(
+    /// <remarks>
+    /// A fault in anything the host supplies for this question - the authentication state, the authorization service, a policy's handler -
+    /// is a refusal: the answer is <see langword="false" /> and event 9231 says so once per window (<see cref="AskOneScopeAsync" />).
+    /// A cancellation is not a fault and propagates.
+    /// </remarks>
+    public ValueTask<bool> IsAuthorizedAsync(
         StudioScope scope,
         string? capability = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        string? policyName = PolicyFor(capability);
-        if (string.IsNullOrWhiteSpace(policyName))
-        {
-            return true;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        AuthenticationState state = await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false);
-        return await IsAuthorizedAsync(state.User, scope, capability, cancellationToken).ConfigureAwait(false);
+        return AskOneScopeAsync(null, scope, capability, cancellationToken);
     }
 
     /// <summary>
@@ -112,7 +119,7 @@ internal sealed class StudioAuthorization
     /// <summary>
     /// The same question for a caller that already holds the principal.
     /// </summary>
-    public async ValueTask<bool> IsAuthorizedAsync(
+    public ValueTask<bool> IsAuthorizedAsync(
         ClaimsPrincipal user,
         StudioScope scope,
         string? capability = null,
@@ -121,6 +128,35 @@ internal sealed class StudioAuthorization
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(scope);
 
+        return AskOneScopeAsync(user, scope, capability, cancellationToken);
+    }
+
+    /// <summary>
+    /// The one core of every single-scope question: a policy that cannot answer has allowed nothing.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Anything the host supplies that throws while <em>one</em> scope is asked about - the authentication state provider, the authorization
+    /// service, a handler - is answered <see langword="false" />, and written as event 9231 at the level <see cref="StudioLogThrottle" />
+    /// chose (Warning once per window per source, database and kind of failure, Debug after), with the exception attached and no tenant,
+    /// user or capability in the line. Nothing of the exception reaches a visitor: what they see is what a refused scope shows. A cancellation
+    /// is not a failure and propagates.
+    /// </para>
+    /// <para>
+    /// <see cref="FilterAsync{T}" /> does <em>not</em> come through here: it asks <see cref="AskAsync" /> and a throw reaches its caller, the
+    /// scope catalog, which writes 9221 and lists nothing.
+    /// </para>
+    /// </remarks>
+    /// <param name="user">The principal, or <see langword="null" /> to fetch it from the authentication state provider.</param>
+    /// <param name="scope">The store, database and tenant being asked about.</param>
+    /// <param name="capability">The capability name for a write, or <see langword="null" /> for a read.</param>
+    /// <param name="cancellationToken">Cancels the evaluation.</param>
+    private async ValueTask<bool> AskOneScopeAsync(
+        ClaimsPrincipal? user,
+        StudioScope scope,
+        string? capability,
+        CancellationToken cancellationToken)
+    {
         string? policyName = PolicyFor(capability);
         if (string.IsNullOrWhiteSpace(policyName))
         {
@@ -129,6 +165,33 @@ internal sealed class StudioAuthorization
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        try
+        {
+            user ??= (await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false)).User;
+
+            return await AskAsync(user, scope, capability, policyName).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            string storeKey = StudioLogValue.Cap(scope.StoreKey) ?? string.Empty;
+            string databaseId = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
+
+            LogLevel level = StudioLogThrottle.LevelOrWarning(
+                throttle, "Store.ScopePolicy", storeKey, databaseId, StudioLogThrottle.KindOf(exception));
+
+            // The policy that was asked, as PolicyFor chose it: the write policy for a capability when the host configured one, the source
+            // policy otherwise.
+            string which = capability is not null && !string.IsNullOrWhiteSpace(settings.WritePolicy) ? "write" : "source";
+
+            logger.ScopePolicyFailed(level, exception, which, storeKey, databaseId);
+
+            return false;
+        }
+    }
+
+    /// <summary>The raw question: the policy against the scope's resource. Throws whatever the host's service throws.</summary>
+    private async ValueTask<bool> AskAsync(ClaimsPrincipal user, StudioScope scope, string? capability, string policyName)
+    {
         AuthorizationResult result = await authorizationService
             .AuthorizeAsync(user, descriptor.CreateResource(scope, capability), policyName)
             .ConfigureAwait(false);
@@ -192,7 +255,11 @@ internal sealed class StudioAuthorization
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (await IsAuthorizedAsync(state.User, scopeOf(candidate), capability: null, cancellationToken).ConfigureAwait(false))
+            // The raw question, not AskOneScopeAsync: a handler that throws while a listing is filtered reaches the caller - the scope
+            // catalog, which writes 9221 and lists nothing - and is not turned into a refusal here (D5).
+            string? policyName = PolicyFor(null);
+            if (string.IsNullOrWhiteSpace(policyName)
+                || await AskAsync(state.User, scopeOf(candidate), null, policyName).ConfigureAwait(false))
             {
                 allowed.Add(candidate);
             }

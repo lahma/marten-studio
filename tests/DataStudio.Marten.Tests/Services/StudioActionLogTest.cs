@@ -242,7 +242,8 @@ public class StudioActionLogTest
             .ToArray();
 
         // 9212-9220 are DB-0's throttled anomalies and 9221 DB-0-fix-2's (a store policy that threw while the
-        // tenant listing was filtered); 9230 is the database browser's startup warning (DB-1, 9230-9234);
+        // tenant listing was filtered); 9231 is 960-H's (the source or write policy threw while one scope was asked about);
+        // 9230 is the database browser's startup warning (DB-1, 9230-9234);
         // 9235-9237 are its row reads (DB-3, 9235-9239): the filter and key values the ring never holds, and
         // the throttled read failure. 9222 is the health advisor's throttled check failure (H1). 9245 and 9246
         // are Database > Sessions' (H3, 9245-9249): the first details read, and the throttled read failure.
@@ -272,7 +273,7 @@ public class StudioActionLogTest
         // retired check, accepted and ignored, once per code at Information.
         declared.Should().Equal(
             9200, 9201, 9202, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211,
-            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9235, 9236, 9237, 9245,
+            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9235, 9236, 9237, 9245,
             9246, 9250, 9251, 9260, 9261, 9262, 9263, 9264, 9265, 9270, 9280, 9281, 9290, 9320, 9410, 9420, 9421, 9430, 9431, 9440,
             9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464, 9490, 9500, 9501);
     }
@@ -299,7 +300,7 @@ public class StudioActionLogTest
             9245, 9246, 9250, 9251, 9270, 9280, 9281, 9290, 9410, 9420, 9421, 9430, 9431, 9440, 9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464,
             9490, 9500, 9501);
 
-        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9235, 9236, 9237);
+        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9231, 9235, 9236, 9237);
 
         Ids(typeof(DataStudio.StoreKit.Services.StoreLog)).Should().Equal(9207, 9208);
 

@@ -83,14 +83,14 @@ public class DocumentWriteServiceTests
 
         var users = new TestAuthenticationStateProvider();
         var authorizationService = new TestStoreAuthorizationService();
-        var authorization = MartenSpine.Authorization(wrapped, authorizationService, users);
+        var captured = new CapturingLoggerProvider();
+        var factory = captured.CreateFactory();
+        var authorization = MartenSpine.Authorization(wrapped, authorizationService, users, factory);
         var tenants = new TenantDiscovery(wrapped, NullLogger<TenantDiscovery>.Instance);
         var (_, catalog, resolver) = MartenSpine.Scope(wrapped, registry, authorization, tenants, provider);
         var state = new StudioState(catalog, NullLogger<StudioState>.Instance);
 
         var ring = new StudioActionLogService();
-        var captured = new CapturingLoggerProvider();
-        var factory = captured.CreateFactory();
         var audit = new StudioActionLog(new StudioActivity(ring, users, []), factory.CreateLogger<StudioActionLog>(), users, state, MartenDescriptor.Instance, MartenSettings.Of(wrapped));
 
         var service = new DocumentWriteService(
@@ -235,6 +235,34 @@ public class DocumentWriteServiceTests
         var logged = harness.Captured.Entries.Where(x => x.EventId.Id == 9203).Should().ContainSingle().Which;
         logged.Level.Should().Be(LogLevel.Warning);
         logged.Message.Should().Contain(WritePolicy);
+    }
+
+    /// <summary>
+    /// Packet 960-H, decision 6: a write policy whose handler throws is a refusal, before the operation - the same exception, the same audit entry
+    /// (9203, the ring's refusal) - and the handler's fault is the log's 9231, never the visitor's.
+    /// </summary>
+    [Fact]
+    public async Task A_write_policy_that_throws_refuses_before_the_operation_and_audits_the_refusal()
+    {
+        using var harness = CreateHarness();
+        harness.Authorization.Allow(static resource => resource.Capability is null
+            ? true
+            : throw new InvalidOperationException("SENTINEL-write-handler-secret"));
+        harness.Users.SignIn("viewer");
+
+        var refusal = await harness.Service
+            .Invoking(x => x.SaveAsync(Scope, "customer", "42", "{}", DocumentConcurrencyToken.None, false, Token))
+            .Should().ThrowAsync<StudioNotAuthorizedException>();
+
+        refusal.Which.Message.Should().NotContain("SENTINEL");
+
+        var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
+        entry.Action.Should().Be("EditDocument");
+        entry.Succeeded.Should().BeFalse("nothing is audited as succeeded");
+
+        harness.Captured.Entries.Where(x => x.EventId.Id == 9203).Should().ContainSingle();
+        harness.Captured.Entries.Where(x => x.EventId.Id == 9231).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+        harness.Captured.Entries.Should().NotContain(x => x.EventId.Id == 9200 || x.Message.Contains("SENTINEL", StringComparison.Ordinal));
     }
 
     /// <summary>
