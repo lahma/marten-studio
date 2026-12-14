@@ -37,8 +37,10 @@ admits, and the catalog marks every list it hands the state as possibly incomple
 one, one that found no tenant, one that could not be read, one the policy's own handler broke (a list with no tenant asks the
 handler nothing) - so the selector's "Other…" is drawn for each and the state takes what is typed into it, whatever the store
 holds. A typed id is resolved and authorized like any other scope: the policy first, then the module's provider checks it against
-its own unfiltered list, so one the store does not have is refused as not a tenant of its database, and a handler that throws
-stops the resolution. Nothing becomes addressable that was not. With no store policy, nothing changes.
+its own unfiltered list, and a handler that throws stops the resolution. A typed id opens only if the policy and the provider's
+own check both accept it. The provider refuses one its own list does not carry while that list is complete (200 or fewer), as
+[docs/security.md](../security.md) says. A tenant both accept that the header could not list, because the handler threw for
+another tenant, now opens. With no store policy, nothing changes.
 
 ## The Marten module's reach rule
 

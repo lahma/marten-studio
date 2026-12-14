@@ -175,6 +175,40 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// A handler that throws for one listed tenant and admits another: the catalog's whole list goes down the handler-failed path and lists
+    /// nothing, the state takes the admitted tenant typed into "Other…", and both the policy and the provider accept it - it opens, and a read
+    /// for it succeeds. The tenant the handler throws for is not opened: resolution throws and so does a read.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_tenant_both_accept_opens_although_the_handler_threw_for_another_and_the_list_is_empty()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "one_throws"], Token);
+        await SeedAsync(owned[0], "acme", "globex");
+
+        await using TenancyStudio studio = StartUnder(owned[0], static resource => resource.TenantId == "globex"
+            ? throw new InvalidOperationException("The host's tenant handler could not reach its directory.")
+            : true);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        IServiceProvider services = circuit.ServiceProvider;
+        StudioState state = await OpenAsync(services);
+        var resolver = services.GetRequiredService<StudioScopeResolver>();
+        var documents = services.GetRequiredService<IDocumentDataService>();
+
+        state.AvailableTenants.Ids.Should().BeEmpty("the handler threw while the list was filtered, so nothing is listed");
+        state.AvailableTenants.IsTruncated.Should().BeTrue();
+
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "acme", Token);
+        state.ActiveScope!.TenantId.Should().Be("acme");
+        (await resolver.ResolveAsync(state.ActiveScope, null, Token)).Scope.TenantId.Should().Be("acme");
+        (await documents.GetCollectionsAsync(state.ActiveScope, Token)).Should().NotBeNull("a read for the tenant both accept succeeds");
+
+        await state.SetScopeAsync(MartenStoreRegistry.DefaultStoreKey, null, "globex", Token);
+        state.ActiveScope!.TenantId.Should().Be("globex");
+        await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope, null, Token)).Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(async () => await documents.GetCollectionsAsync(state.ActiveScope, Token)).Should().ThrowAsync<InvalidOperationException>("the tenant the handler throws for is not opened");
+    }
+
+    /// <summary>
     /// What the visitor can tell apart under a policy, written down so a change to it is a decision: a real tenant the policy refuses is
     /// "not authorized" (the gate, and the resolver's own refusal), and an id the policy admits that the source does not have is "not a
     /// tenant of" - the policy is asked first, so neither answer says whether a refused tenant exists.
@@ -212,7 +246,10 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         await FluentActions.Awaiting(async () => await resolver.ResolveAsync(state.ActiveScope!, null, Token)).Should().ThrowAsync<KeyNotFoundException>();
     }
 
-    /// <summary>What the message says of an id that is not a tenant: escaped and bounded before the page prints it (and Razor encodes it).</summary>
+    /// <summary>
+    /// What the message says of an id that is not a tenant, for the longest id the state accepts (200 characters; a longer one is refused
+    /// earlier, by <c>IsAcceptable</c>): the provider's own text with the id escaped. Razor encodes it where the page prints it.
+    /// </summary>
     [PostgresFact]
     public async Task The_refusal_of_a_typed_id_escapes_what_was_typed()
     {
@@ -223,13 +260,17 @@ public class OtherUnderPolicyLiveTests(PostgresFixture postgres)
         IServiceProvider services = circuit.ServiceProvider;
         StudioState state = await OpenAsync(services);
 
-        string hostile = "a'b\nc<i>d" + new string('z', 150);
+        // The longest id the state accepts is 200 characters (TenantList.IsAcceptable); a line break and a quote are in it.
+        string hostile = "a'b\nc<i>d" + new string('z', 200 - "a'b\nc<i>d".Length);
+        hostile.Length.Should().Be(200);
+
         string message = (await FluentActions
             .Awaiting(async () => await ResolveTypedAsync(services, state, hostile))
             .Should().ThrowAsync<KeyNotFoundException>()).Which.Message;
 
         message.Should().NotContain("\n", "a line break in a typed id is escaped before it is logged and audited whole");
-        message.Length.Should().BeLessThan(600, "the id and the database are bounded");
+        message.Should().Contain("a'b\\nc<i>d" + new string('z', 200 - "a'b\nc<i>d".Length), "the id is there whole, its line break written as \\n: 200 characters is under the 256 StudioLogValue.Cap keeps");
+        message.Should().Contain("is not a tenant of database").And.EndWith("in Marten store 'default'.");
     }
 
     private static async Task<ResolvedScope> ResolveTypedAsync(IServiceProvider services, StudioState state, string tenant)

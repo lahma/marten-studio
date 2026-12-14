@@ -79,8 +79,9 @@ tenant opens. "Other…" takes a typed id whatever the store holds - one that fo
 one that found many are alike - and the id is then resolved like any scope. A tenant the policy admits but discovery did not
 list (one with no data yet, typed into "Other…") is refused as not a tenant of the database while discovery found between
 one and 200 tenants, and is accepted once it found more. When discovery found none, or could not be read, every typed
-tenant is refused in the same words. A visitor who types tenant ids their policy allows can therefore tell a store with
-more than 200 tenants from one with fewer. Accepting any admitted id instead would let a typed id reach a dynamic tenancy's
+tenant the policy admits is refused in the same words (one the policy refuses is told it is not authorized). A visitor who
+types tenant ids their policy allows can therefore tell a store with more than 200 tenants from one with fewer. Accepting
+any admitted id instead would let a typed id reach a dynamic tenancy's
 database lookup, which is not read-only (hard rule 14), so that change is left for a later release.
 
 With no store policy configured, layers 2 and 3 ask nothing and everything passes. That is deliberate:
