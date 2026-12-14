@@ -74,7 +74,7 @@ internal sealed class StudioAuthorization
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <remarks>
     /// A fault in anything the host supplies for this question - the authentication state, the authorization service, a policy's handler -
-    /// is a refusal: the answer is <see langword="false" /> and event 9231 says so once per window (<see cref="AskOneScopeAsync" />).
+    /// is a refusal: the answer is <see langword="false" /> and event 9231 says so once per window per policy and kind of failure (<see cref="AskOneScopeAsync" />).
     /// A cancellation is not a fault and propagates.
     /// </remarks>
     public ValueTask<bool> IsAuthorizedAsync(
@@ -138,8 +138,9 @@ internal sealed class StudioAuthorization
     /// <para>
     /// Anything the host supplies that throws while <em>one</em> scope is asked about - the authentication state provider, the authorization
     /// service, a handler - is answered <see langword="false" />, and written as event 9231 at the level <see cref="StudioLogThrottle" />
-    /// chose (Warning once per window per source, database and kind of failure, Debug after), with the exception attached and no tenant,
-    /// user or capability in the line. Nothing of the exception reaches a visitor: what they see is what a refused scope shows. A cancellation
+    /// chose (Warning once per window per policy and kind of failure - the store and database, which the visitor shaped, are not in the key -
+    /// Debug after), with the exception attached and no tenant, user or capability in the line; the store and database it names go through
+    /// <see cref="StudioLogValue" />. Nothing of the exception reaches a visitor: what they see is what a refused scope shows. A cancellation
     /// is not a failure and propagates.
     /// </para>
     /// <para>
@@ -173,15 +174,18 @@ internal sealed class StudioAuthorization
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            string storeKey = StudioLogValue.Cap(scope.StoreKey) ?? string.Empty;
-            string databaseId = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
-
-            LogLevel level = StudioLogThrottle.LevelOrWarning(
-                throttle, "Store.ScopePolicy", storeKey, databaseId, StudioLogThrottle.KindOf(exception));
-
             // The policy that was asked, as PolicyFor chose it: the write policy for a capability when the host configured one, the source
             // policy otherwise.
             string which = capability is not null && !string.IsNullOrWhiteSpace(settings.WritePolicy) ? "write" : "source";
+
+            // The scope is the one the visitor addressed, asked about before any registration is found: what they name is theirs to shape, so
+            // neither the store nor the database is part of the throttle's key, or a visitor naming a new store each time would mint a Warning
+            // each time. One Warning per window per policy and kind of failure, whatever scope was named; the line still names it, capped.
+            LogLevel level = StudioLogThrottle.LevelOrWarning(
+                throttle, "Store.ScopePolicy", which, null, StudioLogThrottle.KindOf(exception));
+
+            string storeKey = StudioLogValue.Cap(scope.StoreKey) ?? string.Empty;
+            string databaseId = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
 
             logger.ScopePolicyFailed(level, exception, which, storeKey, databaseId);
 

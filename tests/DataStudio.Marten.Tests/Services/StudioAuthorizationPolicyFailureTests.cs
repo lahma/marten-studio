@@ -73,6 +73,49 @@ public class StudioAuthorizationPolicyFailureTests
         harness.Logs.Entries.Where(static x => x.EventId.Id == 9231).Last().Level.Should().Be(LogLevel.Warning, "the window passed");
     }
 
+    /// <summary>
+    /// The scope is the one the visitor addressed, asked about before any registration is found: what they name is theirs to shape, so it is not in
+    /// the throttle's key. A visitor naming 2,000 stores against one failing handler is one Warning, not 2,000.
+    /// </summary>
+    [Fact]
+    public async Task A_visitor_naming_two_thousand_stores_against_one_failing_handler_is_one_Warning()
+    {
+        Harness harness = new(storePolicy: StorePolicy, writePolicy: WritePolicy);
+        Exception failure = new InvalidOperationException(Secret);
+        harness.Policies.Allow(_ => throw failure);
+
+        for (int store = 0; store < 2_000; store++)
+        {
+            (await harness.Authorization.IsAuthorizedAsync(new StudioScope("store-" + store, "db" + store, null), capability: null, Token)).Should().BeFalse();
+        }
+
+        List<CapturedLogEntry> entries = [.. harness.Logs.Entries.Where(static x => x.EventId.Id == 9231)];
+        entries.Should().HaveCount(2_000, "every refusal is still written, at Debug");
+        entries.Where(static x => x.Level == LogLevel.Warning).Should().ContainSingle("one Warning per window per policy and kind of failure");
+
+        failure = new TimeoutException(Secret);
+        await harness.Authorization.IsAuthorizedAsync(new StudioScope("store-x", "db-x", null), capability: null, Token);
+        harness.Logs.Entries.Where(static x => x.EventId.Id == 9231 && x.Level == LogLevel.Warning).Should().HaveCount(2, "a different kind of failure is another Warning");
+
+        await harness.Authorization.IsAuthorizedAsync(new StudioScope("store-y", "db-y", null), StudioCapability.EditDocuments, Token);
+        harness.Logs.Entries.Where(static x => x.EventId.Id == 9231 && x.Level == LogLevel.Warning).Should().HaveCount(3, "the write policy has its own");
+        harness.Logs.Entries.Last(static x => x.EventId.Id == 9231).Message.Should().Contain("write policy");
+    }
+
+    /// <summary>The store and database the line names are the visitor's spelling, so they reach it escaped and bounded (hard rule 5).</summary>
+    [Fact]
+    public async Task The_store_and_database_the_line_names_are_escaped_and_bounded()
+    {
+        Harness harness = new(storePolicy: StorePolicy);
+        harness.Policies.Allow(static _ => throw new InvalidOperationException(Secret));
+
+        await harness.Authorization.IsAuthorizedAsync(new StudioScope("a\r\nforged: line" + new string('x', 5_000), "d\nb", null), capability: null, Token);
+
+        string message = harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9231).Which.Message;
+        message.Any(StudioLogValue.IsEscaped).Should().BeFalse("a control character in a name is escaped, so it cannot forge a second line");
+        message.Length.Should().BeLessThan(1_000);
+    }
+
     [Fact]
     public async Task An_authentication_state_provider_that_throws_is_a_refusal_too()
     {

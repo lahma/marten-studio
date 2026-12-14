@@ -32,9 +32,13 @@ Kafka module has `ClusterAuthorizationPolicy` and `CapabilityAuthorizationPolicy
 **A policy that cannot answer has allowed nothing** (960-H). When anything the host supplies for the question - the authentication state, the
 authorization service, a policy's handler - throws, a *listing* (the scope selector's tenants) lists nothing for it and logs event 9221
 (`TenantPolicyFailed`), and a question about *one* scope (the scope gate, every data call, a write policy) answers "not authorized" and
-logs event 9231 (`ScopePolicyFailed`), each once per ten minutes per source, database and kind of failure at Warning and at Debug in between; the visitor sees
+logs event 9231 (`ScopePolicyFailed`). 9221 is at Warning once per ten minutes per source, database and kind of failure and at Debug in between; 9231 is
+once per ten minutes per policy (source or write) and kind of failure, whatever store or database was named, because the scope it asks about is the one the visitor
+addressed and what they named is theirs to shape: the line names it, through `StudioLogValue`, and the key does not. The visitor sees
 what a refused scope shows, never the handler's exception, and a mutating call is refused before the operation and audited as a refusal. A cancellation
-is not a failure and propagates. The Kafka module does the same for a single cluster, topic or capability, as event 9612 (`ClusterPolicyFailed`), once per cluster and
+is not a failure and propagates. A consequence: where the store list asks one question about one scope - a registered source that will not build or whose databases cannot be listed is kept apart only for a visitor
+the policy passes for it - a source whose policy handler throws is not kept apart, while the others are listed, with one 9231; the filtering of a listable source's databases is a listing and
+raises to its caller as before. The Kafka module does the same for a single cluster, topic or capability, as event 9612 (`ClusterPolicyFailed`), once per cluster and
 kind of failure; its listings raise to the page, which says its neutral sentence and lists nothing (D35).
 
 Known limit: under a policy refusing by registered name, a case variant tells a refused source or database from a missing
