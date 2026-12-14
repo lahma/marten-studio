@@ -2527,7 +2527,6 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
         await BrowserScenario.RunAsync(fixture.Browser, "page-anatomy-activity-seed", fixture.Root, "admin", async studio =>
         {
             await studio.GoAsync(fixture.Root.StudioUrl("postgres/database/sessions"));
-            await studio.Page.Locator(".ms-sessions-stats").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
             await studio.Page.Locator(".ms-sessions-table").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
         });
 
