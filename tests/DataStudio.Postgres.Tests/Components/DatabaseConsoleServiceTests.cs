@@ -148,6 +148,27 @@ public class DatabaseConsoleServiceTests
         Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction);
     }
 
+    /// <summary>Packet 960-H, decision 6: a write policy whose handler throws is the refusal above - refused before the engine, audited as one, nothing ran.</summary>
+    [Fact]
+    public async Task A_write_policy_that_throws_is_a_refusal_before_the_engine_and_audited_as_one()
+    {
+        await using PostgresComponentContext context = await ReadyAsync(static x => x.Options.WriteAuthorizationPolicy = "write-policy");
+        context.AuthorizationService.Allow(static resource => resource.Capability is null
+            ? true
+            : throw new InvalidOperationException("SENTINEL-console-handler-secret"));
+        (DatabaseConsoleService service, FakeEngine engine, CapturingLogger log) = Create(context);
+
+        Func<Task> run = () => service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
+
+        StudioNotAuthorizedException refused = (await run.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
+
+        refused.Message.Should().NotContain("SENTINEL");
+        engine.Calls.Should().BeEmpty("nothing ran");
+        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction)
+            .Which.Message.Should().NotContain("SENTINEL");
+        log.Events.Should().Equal(9205);
+    }
+
     [Fact]
     public async Task The_engines_refusal_before_the_run_is_audited_and_logged_under_the_scope_and_neither_the_guard_nor_the_run_follows()
     {

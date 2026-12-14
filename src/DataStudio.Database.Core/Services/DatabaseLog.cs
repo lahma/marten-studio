@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229, 9231 and 9235-9237</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -87,6 +87,18 @@ internal static partial class DatabaseLog
     /// </remarks>
     [LoggerMessage(EventId = 9221, Message = "Data Studio could not ask the source policy which tenants of source {StoreKey}, database {DatabaseId} to list")]
     public static partial void TenantPolicyFailed(this ILogger logger, LogLevel level, Exception exception, string storeKey, string databaseId);
+
+    /// <remarks>
+    /// 9231: the host's source policy or write policy (or what it asks - the authentication state, the authorization service) threw
+    /// while the studio asked it about <em>one</em> scope, as the gate and every data call do; 9221 is the same fault when the
+    /// question was a listing. The request is treated as not authorized: a policy that could not answer has allowed nothing. It is asked on
+    /// every scope change and every data call in every circuit, so it is throttled like 9221 - Warning once per window per source, database
+    /// and kind of failure, Debug after. <c>{Policy}</c> is <c>source</c> or <c>write</c>, the policy that was asked; the line names no
+    /// tenant, user or capability, which a visitor could shape, and the source and database it names are capped through
+    /// <see cref="StudioLogValue" />.
+    /// </remarks>
+    [LoggerMessage(EventId = 9231, Message = "Data Studio could not ask the {Policy} policy about source {StoreKey}, database {DatabaseId}: the request is treated as not authorized")]
+    public static partial void ScopePolicyFailed(this ILogger logger, LogLevel level, Exception exception, string policy, string? storeKey, string? databaseId);
 
     // --------------------------------------------------------------------------------------------------
     // 9235-9239: the database browser's row reads (DB-3)

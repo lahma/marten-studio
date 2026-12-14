@@ -29,6 +29,14 @@ refuses a mapping that answered none of it, because "I forgot to add
 `PostgresOptions.SourceAuthorizationPolicy` asked about a `PostgresResource` in place of the store policy (D30), and the
 Kafka module has `ClusterAuthorizationPolicy` and `CapabilityAuthorizationPolicy` on a `KafkaTopicResource` (D35). A module's options have no
 `AuthorizationPolicy` of their own.
+**A policy that cannot answer has allowed nothing** (960-H). When anything the host supplies for the question - the authentication state, the
+authorization service, a policy's handler - throws, a *listing* (the scope selector's tenants) lists nothing for it and logs event 9221
+(`TenantPolicyFailed`), and a question about *one* scope (the scope gate, every data call, a write policy) answers "not authorized" and
+logs event 9231 (`ScopePolicyFailed`), each once per ten minutes per source, database and kind of failure at Warning and at Debug in between; the visitor sees
+what a refused scope shows, never the handler's exception, and a mutating call is refused before the operation and audited as a refusal. A cancellation
+is not a failure and propagates. The Kafka module does the same for a single cluster, topic or capability, as event 9612 (`ClusterPolicyFailed`), once per cluster and
+kind of failure; its listings raise to the page, which says its neutral sentence and lists nothing (D35).
+
 Known limit: under a policy refusing by registered name, a case variant tells a refused source or database from a missing
 one, as matching ignores case.
 

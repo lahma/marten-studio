@@ -187,4 +187,41 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
         DatabaseObjectDetail settings = await host.ObjectsAsync(x => x.GetObjectAsync(acme, fixture.DocumentSchema, "host_settings"));
         settings.Found.Should().BeTrue("the store's own structure is read with the visitor's own tenant: " + settings.Reason);
     }
+
+    /// <summary>
+    /// Packet 960-H, against a real Postgres: a store policy whose handler throws for one tenant has allowed that tenant nothing. The tenant's reads are
+    /// refused end to end - the same refusal, audited as one, none of the handler's words in the reason or the ring - and are never run; another tenant, for
+    /// which the handler answers, opens as before.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_handler_that_throws_for_one_tenant_refuses_that_tenant_end_to_end_and_another_tenant_opens()
+    {
+        const string secret = "SENTINEL-live-handler-secret-8d2f";
+        var policy = new ResourcePolicy(static resource => resource.TenantId == "globex" ? throw new InvalidOperationException(secret) : true);
+
+        await using BrowserHost host = fixture.Host(
+            static options =>
+            {
+                options.StoreAuthorizationPolicy = StorePolicy;
+                options.KnownTenantIds.Add("acme");
+                options.KnownTenantIds.Add("globex");
+            },
+            policy);
+
+        var globex = new StudioScope("default", string.Empty, "globex");
+        var acme = new StudioScope("default", string.Empty, "acme");
+
+        // The store's own structure is read with the visitor's own tenant, so the handler is asked about it - and about nothing else of the tenant's.
+        DatabaseObjectDetail structure = await host.ObjectsAsync(x => x.GetObjectAsync(globex, fixture.DocumentSchema, "host_settings"));
+
+        structure.Found.Should().BeFalse("the tenant's read never ran");
+        structure.Reason.Should().NotContain(secret);
+
+        host.Ring.GetLatest().Should().NotBeEmpty().And.OnlyContain(
+            static x => !x.Succeeded && !(x.Message ?? string.Empty).Contains("SENTINEL", StringComparison.Ordinal));
+
+        DatabaseObjectDetail opened = await host.ObjectsAsync(x => x.GetObjectAsync(acme, fixture.DocumentSchema, "host_settings"));
+
+        opened.Found.Should().BeTrue("the handler answers for acme: " + opened.Reason);
+    }
 }

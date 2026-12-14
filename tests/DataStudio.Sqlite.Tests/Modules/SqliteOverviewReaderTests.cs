@@ -172,6 +172,36 @@ public class SqliteOverviewReaderTests
         factoryCalls.Should().Be(0, "the policy is asked before anything of the source is looked up");
     }
 
+    private static bool BrokenHandler() => throw new InvalidOperationException("SENTINEL-sqlite-handler-secret");
+
+    /// <summary>Packet 960-H: a source policy whose handler throws has allowed nothing - the same refusal, and nothing of the source looked up.</summary>
+    [Fact]
+    public async Task A_policy_whose_handler_throws_is_a_refusal_and_reads_nothing()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        int factoryCalls = 0;
+
+        using ServiceProvider host = SqliteHost.Build(
+            options =>
+            {
+                options.SourceAuthorizationPolicy = "broken";
+                options.AddDataSource("db", _ =>
+                {
+                    Interlocked.Increment(ref factoryCalls);
+                    return new SqliteTestDataSource(TestDatabase.HostString(path));
+                });
+            },
+            services => services.AddAuthorizationBuilder().AddPolicy(
+                "broken",
+                static policy => policy.RequireAssertion(static _ => BrokenHandler())));
+
+        StudioNotAuthorizedException refused = (await FluentActions.Awaiting(() => ReadAsync(host)).Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
+
+        refused.Message.Should().NotContain("SENTINEL");
+        factoryCalls.Should().Be(0, "the policy is asked before anything of the source is looked up");
+    }
+
     [Fact]
     public async Task The_scope_policy_alone_decides_and_no_capability_is_asked()
     {

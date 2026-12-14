@@ -39,6 +39,9 @@ a Blazor circuit and the request that created it is long gone by the time a page
 | — | `MartenOptions.Capabilities` | Which mutating operations exist at all in this process | In the service layer, before layer 3 |
 | — | `MartenOptions.ReadOnly`, `DataStudioOptions.ReadOnly` | Nothing mutating exists: in the Marten module, or in every module | Before everything |
 
+A policy that cannot answer has allowed nothing: if your handler (or the authentication state or the authorization service it relies on) throws while the studio asks about one
+store, database or tenant, the visitor is refused as they would be by a `false`, and the fault is written to your log once per ten minutes as event 9231 (9612 in the Kafka module) with the exception attached and no tenant, user or capability in the line; the visitor never sees its text.
+
 Layer 1 can equally be `RequireAuthorization()` on the builder `MapDataStudio()` returns. Both cover
 the studio's pages **and** its Blazor circuit, which is the half that matters most: a page that answers
 401 while `POST /_blazor/negotiate` answers 200 is a studio anyone can drive. The studio therefore stamps

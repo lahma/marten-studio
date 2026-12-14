@@ -108,7 +108,7 @@ public abstract class DocumentWriteFixture(PostgresFixture postgres) : IAsyncLif
         var stores = registry ?? throw new InvalidOperationException("The registry is only there when Docker is.");
 
         var settings = MartenSettings.Of(wrapped);
-        var authorization = new StudioAuthorization(settings, MartenDescriptor.Instance, Authorization, Users);
+        var authorization = new StudioAuthorization(settings, MartenDescriptor.Instance, Authorization, Users, NullLogger<StudioAuthorization>.Instance);
         var tenants = new TenantDiscovery(wrapped, NullLogger<TenantDiscovery>.Instance);
 
         // The registry scans the collection the store was registered in and resolves from the provider

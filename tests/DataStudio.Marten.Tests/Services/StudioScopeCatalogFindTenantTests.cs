@@ -27,7 +27,8 @@ public class StudioScopeCatalogFindTenantTests
             MartenSettings.Of(Microsoft.Extensions.Options.Options.Create(new MartenOptions())),
             MartenDescriptor.Instance,
             new TestStoreAuthorizationService(),
-            new TestAuthenticationStateProvider());
+            new TestAuthenticationStateProvider(),
+            NullLogger<StudioAuthorization>.Instance);
 
         return new StudioScopeCatalog(sources, authorization, NullLogger<StudioScopeCatalog>.Instance);
     }

@@ -72,6 +72,9 @@ internal sealed class FakeDocumentDataService : IDocumentDataService, IDocumentW
     /// <summary>What every method throws, when a test is about the failure frame.</summary>
     public Exception? Failure { get; set; }
 
+    /// <summary>What the list throws and nothing else does, when a test is about a list that fails after the rail has drawn.</summary>
+    public Exception? ListFailure { get; set; }
+
     public Task<CollectionRail> GetCollectionsAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         RailLoads++;
@@ -88,7 +91,7 @@ internal sealed class FakeDocumentDataService : IDocumentDataService, IDocumentW
         CancellationToken cancellationToken = default)
     {
         Requests.Add(request);
-        return Failure is null ? Task.FromResult(Page) : Task.FromException<DocumentPage>(Failure);
+        return (ListFailure ?? Failure) is not { } failure ? Task.FromResult(Page) : Task.FromException<DocumentPage>(failure);
     }
 
     public Task<DocumentDetailResult> GetDocumentAsync(

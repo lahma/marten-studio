@@ -37,7 +37,7 @@ public class PostgresServerReaderTests
                 new PostgresSourceRegistry(services, Root, Time),
                 NullLogger<PostgresSourceProvider>.Instance);
             StudioAuthorization authorization = new(
-                settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider());
+                settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), NullLogger<StudioAuthorization>.Instance);
 
             Reader = new PostgresServerReader(
                 new StudioSourceResolver(provider, authorization, PostgresDescriptor.Instance, settings),
