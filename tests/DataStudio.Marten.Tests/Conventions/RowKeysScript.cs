@@ -69,6 +69,17 @@ internal static class RowKeysScript
         }
 
         string listener = script[start..end];
+
+        // The four moving keys never reach the circuit: the listener is on the window, in the capture phase (so it runs before Blazor's delegated listener
+        // whatever order the scripts registered in) and stops the event. A listener reshaped so that it no longer does is a regression in the circuit's traffic.
+        if (!Regex.IsMatch(listener, "window\\.addEventListener\\(\\s*\"keydown\"") ||
+            !Regex.IsMatch(listener, "\\}\\s*,\\s*true\\s*\\)\\s*;") ||
+            !listener.Contains("event.stopPropagation()", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "martenStudio.rowKeys should listen for keydown on the window in the capture phase (`window.addEventListener(\"keydown\", …, true)`) and call event.stopPropagation() for the keys it moves with.");
+        }
+
         HashSet<string> keys = new(StringComparer.Ordinal);
         HashSet<string> dispatched = new(StringComparer.Ordinal);
 
