@@ -29,8 +29,8 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// partitions already reported as failed.
 /// </para>
 /// <para>
-/// <b>W2, a partition end is not consumption-ordered.</b> Dekaf raises the end while records of that partition are still undelivered when the consumer is slower than the fetch, so an end is
-/// held until the partition's position (the reader's own, from the records and from <c>TryGetNextOffset</c>, which counts trailing control records, or Dekaf's, whichever is further) reaches it.
+/// <b>W2, a partition end follows its records.</b> Dekaf delivers a partition's end only after the consumer's position has reached it (the records the partition's prefetch buffer still holds are
+/// delivered first, however slow the consumer), so the end is passed on in the order it came, and the reader keeps no hold of its own.
 /// </para>
 /// <para>
 /// <b>B1, <c>LogAppendTime</c>.</b> Since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a <c>LogAppendTime</c> record carries the broker's time (the batch's maximum timestamp, which is every
@@ -45,7 +45,6 @@ internal sealed class DekafScanReader : IWireScanReader
     private readonly DekafClientLoggers loggers;
     private readonly Func<IKafkaConsumer<string, byte[]>> build;
     private readonly DekafOutcomeQueue queue = new();
-    private readonly DekafEndHolds ends = new();
     private readonly Dictionary<WirePartition, long> next = [];
     private readonly HashSet<WirePartition> assigned = [];
     private readonly HashSet<WirePartition> unassignedPaused = [];
@@ -90,9 +89,6 @@ internal sealed class DekafScanReader : IWireScanReader
 
     /// <summary>How many records of a paused partition Dekaf itself delivered and the reader held, for a test.</summary>
     internal int HeldStrays => queue.Strays;
-
-    /// <summary>How many partition ends Dekaf raised while the reader had not yet read the partition up to them and the reader held, for a test (W2).</summary>
-    internal int EarlyEnds { get; private set; }
 
     /// <inheritdoc />
     public void Assign(IReadOnlyList<WirePartitionOffset> start)
@@ -168,7 +164,6 @@ internal sealed class DekafScanReader : IWireScanReader
         // what librdkafka queued, and the partition is read from the position it is given.
         queue.Purge(partition);
         next[partition] = position.Offset;
-        ends.Forget(partition);
         dropped.Remove(partition);
         failedPartition = null;
 
@@ -178,13 +173,9 @@ internal sealed class DekafScanReader : IWireScanReader
             return;
         }
 
-        // Unassign first, then assign: below Dekaf 1.32.1 (fixed by thomhurst/Dekaf#4387), IncrementalAssign on a partition that is already assigned reports the new offset
-        // but goes on fetching from the old position; the floor is above that fix, so this step is no longer needed, and removing it is a change of its own (940-K leaves it).
-        Mapped(() =>
-        {
-            consumer.Partitions.IncrementalUnassign([new DekafTopicPartition(partition.Topic, partition.Partition)]);
-            consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset(partition.Topic, partition.Partition, position.Offset)]);
-        });
+        // One assign, with no unassign before it: Dekaf's IncrementalAssign on a partition that is already assigned drops what it fetched for it and moves its positions to the new offset.
+        // A partition is assigned as a new one only on a consumer that never owned it (Assign, and Rebuild with the Resume after it), so no record of an earlier ownership can be waiting.
+        Mapped(() => consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset(partition.Topic, partition.Partition, position.Offset)]));
     }
 
     /// <inheritdoc />
@@ -231,7 +222,6 @@ internal sealed class DekafScanReader : IWireScanReader
 
         if (!finished)
         {
-            ReleaseEnds();
             return queue.Next() ?? WireReadOutcome.Idle;
         }
 
@@ -246,7 +236,6 @@ internal sealed class DekafScanReader : IWireScanReader
 
         ConsumeRawBatch batch = enumerator!.Current;
         Copy(batch);
-        ReleaseEnds();
 
         return queue.Next() ?? WireReadOutcome.Idle;
     }
@@ -341,8 +330,6 @@ internal sealed class DekafScanReader : IWireScanReader
     {
         DisposeConsumerQuietly(closeFirst: false);
 
-        // A pending end is a promise of the old consumer's, and the new one raises its own.
-        ends.Clear();
         cancellation.Dispose();
         cancellation = new CancellationTokenSource();
         enumerator = null;
@@ -387,12 +374,7 @@ internal sealed class DekafScanReader : IWireScanReader
         {
             if (batch.PartitionEofOffset is { } end)
             {
-                if (Position(partition) < end)
-                {
-                    EarlyEnds++;
-                }
-
-                ends.Hold(partition, end);
+                queue.Admit(partition, new WireReadOutcome.PartitionEnd(partition, end));
             }
 
             return;
@@ -430,7 +412,7 @@ internal sealed class DekafScanReader : IWireScanReader
             queue.Admit(partition, new WireReadOutcome.Record(wire));
         }
 
-        // The checkpoint counts the control records and aborted batches after the last record, which the end of a partition lies behind.
+        // The checkpoint counts the control records and aborted batches after the last record, so a rebuilt consumer is assigned past them.
         if (batch.TryGetNextOffset(out DekafTopicPartitionOffset checkpoint))
         {
             next[partition] = Math.Max(next.GetValueOrDefault(partition), checkpoint.Offset);
@@ -450,28 +432,6 @@ internal sealed class DekafScanReader : IWireScanReader
         _ => (WireTimestampType.NotAvailable, -1),
     };
 
-    /// <summary>Releases each held partition end whose partition has been read up to it (W2).</summary>
-    private void ReleaseEnds()
-    {
-        foreach (WireReadOutcome.PartitionEnd end in ends.Released(Position))
-        {
-            queue.Admit(end.Partition, end);
-        }
-    }
-
-    private long Position(WirePartition partition)
-    {
-        long position = next.GetValueOrDefault(partition);
-
-        if (!dead && assigned.Contains(partition) && !queue.IsPaused(partition) && !unassignedPaused.Contains(partition)
-            && consumer.Positions.GetPosition(new DekafTopicPartition(partition.Topic, partition.Partition)) is { } dekaf)
-        {
-            position = Math.Max(position, dekaf);
-        }
-
-        return position;
-    }
-
     /// <summary>Turns what the enumerator threw into a failure the scan can act on, and leaves the consumer dead (SPIKE-310 Q2: no recovery works on it).</summary>
     /// <param name="exception">What the enumerator threw.</param>
     internal WireReadOutcome Failed(Exception exception)
@@ -489,7 +449,6 @@ internal sealed class DekafScanReader : IWireScanReader
         if (failure.Partition is { } named)
         {
             failedPartition = named;
-            ends.Forget(named);
         }
 
         return failure;

@@ -14,8 +14,8 @@ using DekafTimestampType = Dekaf.Consumer.TimestampType;
 namespace DataStudio.Kafka.Tests.Wire;
 
 /// <summary>
-/// The rules of the Dekaf scan reader that do not need a broker (SPIKE-310 decisions 4 to 7, 9 and 10): who a failure is about (W1), what a pause holds and a resume gives back, when a
-/// partition end may be passed on (W2) and what a <c>LogAppendTime</c> record's timestamp is reported as (B1). The live suites prove the same on Kafka 4.4.
+/// The rules of the Dekaf scan reader that do not need a broker (SPIKE-310 decisions 4 to 7, 9 and 10): who a failure is about (W1), what a pause holds and a resume gives back, and what a
+/// <c>LogAppendTime</c> record's timestamp is reported as (B1). The live suites prove the same on Kafka 4.4, and that a partition end follows its records (W2).
 /// </summary>
 public class DekafScanReaderRulesTests
 {
@@ -142,63 +142,6 @@ public class DekafScanReaderRulesTests
         DekafOutcomeQueue.PartitionOf(WireReadOutcome.Idle).Should().BeNull();
         DekafOutcomeQueue.PartitionOf(new WireReadOutcome.Failure(new WireError.Failed("x", false), null)).Should().BeNull();
         DekafOutcomeQueue.PartitionOf(Record("t", 2, 0)).Should().Be(new WirePartition("t", 2));
-    }
-
-    // ---- W2: a partition end is held until the partition is read up to it
-
-    [Fact]
-    public void An_end_that_arrives_ahead_of_the_records_is_held_until_the_position_catches_up()
-    {
-        DekafEndHolds holds = new();
-        WirePartition p1 = new("t", 1);
-        Dictionary<WirePartition, long> position = new() { [p1] = 1008 };
-
-        // The measured case: EOF at 5000 after only 1008 records were delivered.
-        holds.Hold(p1, 5000);
-
-        holds.Released(x => position[x]).Should().BeEmpty();
-        holds.Count.Should().Be(1);
-
-        position[p1] = 4999;
-        holds.Released(x => position[x]).Should().BeEmpty("one short of the end is still short of it");
-
-        position[p1] = 5000;
-        holds.Released(x => position[x]).Should().ContainSingle().Which.Should().Be(new WireReadOutcome.PartitionEnd(p1, 5000));
-        holds.Count.Should().Be(0);
-        holds.Released(x => position[x]).Should().BeEmpty("an end is passed on once");
-    }
-
-    [Fact]
-    public void An_end_beyond_the_last_record_is_released_by_a_position_that_counts_the_control_records_too()
-    {
-        DekafEndHolds holds = new();
-        WirePartition partition = new("t", 0);
-
-        // 20 records and 4 control markers: the end is at 24 and the last record is 19.
-        holds.Hold(partition, 24);
-
-        holds.Released(_ => 20).Should().BeEmpty();
-        holds.Released(_ => 24).Should().ContainSingle();
-    }
-
-    [Fact]
-    public void A_forgotten_or_cleared_end_is_never_released_and_a_later_end_replaces_an_earlier_one()
-    {
-        DekafEndHolds holds = new();
-        WirePartition p0 = new("t", 0);
-        WirePartition p1 = new("t", 1);
-
-        holds.Hold(p0, 10);
-        holds.Hold(p1, 10);
-        holds.Forget(p0);
-
-        holds.Released(_ => 100).Should().ContainSingle().Which.Partition.Should().Be(p1);
-
-        holds.Hold(p0, 10);
-        holds.Hold(p0, 50);
-        holds.Released(_ => 20).Should().BeEmpty();
-        holds.Clear();
-        holds.Released(_ => 100).Should().BeEmpty();
     }
 
     // ---- B1: a LogAppendTime record has the broker's timestamp (Dekaf 1.30.0, thomhurst/Dekaf#4220)
