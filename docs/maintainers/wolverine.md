@@ -82,7 +82,8 @@ linked sources, because the module may not reference the core.
 `IDeadLetters.DiscardMatchingAsync`, always on one store's own `IDeadLetters`, never on a composite. The studio sends nothing and runs no handler: replay
 marks rows replayable, and Wolverine's own durability agent moves them back to the inbox, so a host whose durability mode runs no agent sees them stay
 marked. A write takes one message, the selected rows, or the filtered set; for a set, the visitor confirms the store, the filter and the count, and the
-service counts again under the same query and refuses when the number changed. Each goes `WolverineCapabilityGuard.Require` → the store policy → the write
+service counts again under the same query and refuses when the number changed. A write on ids refuses an empty list, because a query with no ids
+matches every dead letter. Each goes `WolverineCapabilityGuard.Require` → the store policy → the write
 policy → the operation → the audit entry, written on a refusal and a failure as well (hard rule 5).
 
 *Authorization* (D5's layers, on a resource of the module's own, never handed to another module's handler: D30):
@@ -98,7 +99,9 @@ filter on nothing of the tenant (read in 7.0.0's `MessageDatabase`). So every re
 whole-store read, asked `(Store, null, null)`, unless the store is exclusively one tenant's database, where `(Store, tenant, null)` opens it. A database is
 exclusively one tenant's only when every store Wolverine has on its `Uri` is a tenant store (`MessageStoreRole.Tenant`) and their tenant ids, merged, are
 exactly `[tenant]`: Wolverine's own tenancy builds one store per tenant even when tenants share a database, and lets a tenant point at the main database
-(GH-5840), whose untenanted messages a tenant must never read. A message with no tenant in a database exclusively one tenant's is that tenant's too. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
+(GH-5840), whose untenanted messages a tenant must never read. A message with no tenant in a database exclusively one tenant's is that tenant's too. Wolverine's default tenant is no tenant: an empty
+or blank tenant id and `*DEFAULT*` (JasperFx's `IsDefaultTenant()`) are read as none wherever the module reads a tenant from Wolverine — a message's, a
+store's tenant ids — before any policy question, column or audit entry. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
 shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
 envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
 shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on

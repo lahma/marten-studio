@@ -344,9 +344,10 @@
   <!--
     Wolverine's runtime code generation, for samples/DataStudio.Sample.Kafka only (the Kafka module M4, SAMPLE-M4; Package budget changes, 2026-11-12 entry
     "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine no longer ships its Roslyn compiler (since 6.61), and a host with a handler needs this package
-    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0. No shipped project and no test project references it.
+    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0. No shipped project references it; of the test projects only
+    tests/DataStudio.Wolverine.Integration.Tests does, for the host whose handler fails once in its replay test (Package budget changes, 2026-12-19).
   -->
-  <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
+  <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka) and the Wolverine module's live suite">
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0" />
   </ItemGroup>
 

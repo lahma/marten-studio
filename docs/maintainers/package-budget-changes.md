@@ -1272,3 +1272,6 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
   its project element because the build passes the version it resolved as a global property), so a run at a later Marten still moves it, and the Marten
   module's floor does not move. Measured at the floor run (packet WM-4): Marten 10.0.1, `WolverineFx`, `WolverineFx.Postgresql` and `WolverineFx.Marten`
   7.0.0, JasperFx and JasperFx.Events 3.24.1, Weasel 10.0.2 and Npgsql 11.0.0, restored with no NU warning; the sample host takes the same switch.
+- **`WolverineFx.RuntimeCompilation` 7.0.0, already in the budget for the Kafka sample, is also referenced by `tests/DataStudio.Wolverine.Integration.Tests`**
+  (packet WM-6): its replay test runs a host whose handler fails once, so that a replayed dead letter is handled again, and Wolverine 7 starts no host
+  with a handler without its code generation or pre-generated code; pre-generating would need a build step of its own for one handler class.
