@@ -112,6 +112,33 @@ public class WolverineDisplayAddressTests
     public void A_short_meaningful_path_is_kept(string address, string shown) =>
         WolverineDisplay.Address(address).Should().Be(shown);
 
+    [Theory]
+    [InlineData("rabbitmq://queue/checkout-orders-queue", "rabbitmq://queue/checkout-orders-queue")]
+    [InlineData("kafka://topic/checkout.confirmed.v1", "kafka://topic/checkout.confirmed.v1")]
+    [InlineData("event-subscriptions://marten/main/DataStudio.Sample.OrderSummaryProjection/All", "event-subscriptions://marten/main/DataStudio.Sample.OrderSummaryProjection/All")]
+    [InlineData("wolverinedb://postgresql/localhost/a_long_database_name/wolverine", "wolverinedb://postgresql/localhost/a_long_database_name/wolverine")]
+    [InlineData("sqs://orders:v1/process-payments-queue", "sqs://orders:v1/process-payments-queue")]
+    public void The_path_of_a_scheme_other_than_http_keeps_its_long_segments(string address, string shown) =>
+        WolverineDisplay.Address(address).Should().Be(shown);
+
+    [Theory]
+    [InlineData("kafka://user:abc123@broker.example.com/topic/checkout.confirmed.v1?sasl=abc123#abc123", "kafka://broker.example.com/topic/checkout.confirmed.v1?sasl=•••")]
+    [InlineData("rabbitmq://guest:abc123@host/queue/checkout-orders-queue;v=abc123?k=abc123", "rabbitmq://host/queue/checkout-orders-queue;v=•••?k=•••")]
+    public void Another_scheme_is_still_cleaned_of_user_info_the_fragment_query_values_and_semicolon_parameters(string address, string shown)
+    {
+        string text = WolverineDisplay.Address(address);
+
+        text.Should().Be(shown);
+        text.Should().NotContain("abc123");
+    }
+
+    [Theory]
+    [InlineData("hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token", "hooks.example.com/services/T0123ABCD/B0123ABCD/•••")]
+    [InlineData("//hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token", "//hooks.example.com/services/T0123ABCD/B0123ABCD/•••")]
+    [InlineData("HTTPS://hooks.slack.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token", "HTTPS://hooks.slack.com/services/T0123ABCD/B0123ABCD/•••")]
+    public void An_http_address_in_any_case_and_one_with_no_scheme_still_mask_a_token_in_the_path(string address, string shown) =>
+        WolverineDisplay.Address(address).Should().Be(shown);
+
     [Fact]
     public void A_path_segment_of_sixteen_characters_is_masked_and_one_of_fifteen_is_kept()
     {
