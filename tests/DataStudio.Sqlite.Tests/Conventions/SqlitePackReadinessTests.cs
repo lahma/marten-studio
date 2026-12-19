@@ -120,7 +120,7 @@ public class SqlitePackReadinessTests
         assertion.Should().NotContain("SQLitePCLRaw").And.NotContain("Npgsql").And.NotContain("Marten", "the exact set is the refusal of a bundle or any other dependency");
 
         // The shell and the Kafka family take none of it: a Kafka-only host restores no SQLite.
-        publish.Should().Contain("SqlitePackageId, FisherPackageId, \"Npgsql\", \"Marten\", \"JasperFx\", \"Weasel\", \"Microsoft.Data.Sqlite\", \"SQLitePCLRaw\", \"Fisher\"");
+        publish.Should().Contain("SqlitePackageId, FisherPackageId, WolverinePackageId, \"Npgsql\", \"Marten\", \"JasperFx\", \"Weasel\", \"Microsoft.Data.Sqlite\", \"SQLitePCLRaw\", \"Fisher\"");
     }
 
     [Fact]
