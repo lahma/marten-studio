@@ -276,11 +276,11 @@ public class FindBrowserTests(BrowserSuiteFixture fixture)
             await page.Locator("#ms-find-input").FillAsync("health");
             await page.Keyboard.PressAsync("Enter");
 
-            // Health is the one page the words match, so it opens by itself, and the box it leaves behind is closed.
+            // Health is the one page the words match, so it opens by itself, and the box it leaves behind is closed: its results and popover close on the
+            // location change, a render after the navigation, so that is waited for, as following a listed page below waits for it.
             await studio.WaitForLocationAsync("location.pathname.endsWith('/postgres/health')");
             await WaitForTheBoxAsync(studio);
-            (await page.Locator("[data-ms-find-panel]").CountAsync()).Should().Be(0, "a navigation closes the box's results");
-            (await page.EvaluateAsync<bool>("() => document.getElementById('ms-find-popover').matches(':popover-open')")).Should().BeFalse();
+            await page.WaitForFunctionAsync("() => !document.querySelector('[data-ms-find-panel]') && !document.getElementById('ms-find-popover').matches(':popover-open')", null, Wait);
 
             studio.AssertNoPageFetch("opening a page Find offered");
             studio.AssertClean("finding a page from a page of no module");
