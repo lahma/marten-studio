@@ -34,6 +34,9 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="WolverineFx.Postgresql" />
     <PackageReference Include="WolverineFx.Marten" />
+    <!-- WM-6: the one host whose handler fails and then succeeds (a dead letter exists, and its replay ends handled) needs Wolverine's code generation at run time, and Wolverine no longer ships its compiler: the row
+         that already serves samples/DataStudio.Sample.Kafka (Directory.Packages.props, version 7.0.0). Pre-generated code would need a generation step of its own for one handler class. -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
 
   <ItemGroup>

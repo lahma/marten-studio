@@ -19498,8 +19498,9 @@ dialog.ms-modal::backdrop {
 
 /* ===== WM-5: one dead letter of the Wolverine module (D55, the detail shape) ===== */
 
-/* The one rule no existing class gives: the body on the left and its facts at the side from 1100 px, the facts below the body under it. The Kafka record page has the same grid under a class of its own
-   (.ms-k-detail-grid), which a module must not borrow: the two modules' sheets stay independent. Every value is a token or the same breakpoint. */
+/* The one rule no existing class gives: the body on the left and its facts at the side from 1100 px, the facts below the body under it. No class of the sheet that a module may use draws it: the pages already borrow
+   .ms-db-breadcrumb and .ms-event-filters, which are shared parts' own, but .ms-k-detail-grid has the same rule and is the Kafka record page's, named for it, in the Kafka module's section, so this one is the Wolverine
+   detail page's own. Every value is a token or the same breakpoint. */
 .ms-wdl-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

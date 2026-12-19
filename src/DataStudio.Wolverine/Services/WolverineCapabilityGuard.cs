@@ -30,6 +30,23 @@ internal sealed class WolverineCapabilityGuard(IOptions<WolverineModuleOptions> 
     /// <param name="capability">The capability.</param>
     public bool IsEnabled(WolverineCapability capability) => !ReadOnly && IsConfigured(capability);
 
+    /// <summary>Why <paramref name="capability" /> cannot be used, as the note beside its disabled control says it (D4): the master switch that is on, or the option a host sets; <see langword="null" /> when it can.</summary>
+    /// <param name="capability">The capability.</param>
+    public string? OffReason(WolverineCapability capability)
+    {
+        if (settings.ReadOnly)
+        {
+            return WolverineText.ReadOnlyHint(settings.ReadOnlyOptionName);
+        }
+
+        if (options.Value.ReadOnly)
+        {
+            return WolverineText.ReadOnlyHint(WolverineText.ReadOnlyOption);
+        }
+
+        return IsConfigured(capability) ? null : WolverineText.CapabilityOffHint(OptionFor(capability));
+    }
+
     /// <summary>The option that switches <paramref name="capability" /> on, as a host writes it.</summary>
     /// <param name="capability">The capability.</param>
     public static string OptionFor(WolverineCapability capability) => capability switch

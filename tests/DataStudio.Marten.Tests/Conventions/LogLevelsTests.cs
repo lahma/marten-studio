@@ -255,6 +255,8 @@ public class LogLevelsTests
             "9220's twin: a Kafka page's own refresh-failure handler threw, on a loop that runs every RefreshInterval; the level comes from the throttle."),
 
         // ---- The Wolverine module's own events (D57) -------------------------------------------------------------
+        ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9702 CapabilityDeniedCore"] = (Verdict.Refusal,
+            "A replay or a discard reaches the service with its capability off only when a client drives a control the page drew disabled: the audit entry is the other half."),
         ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9703 StoreDeniedCore"] = (Verdict.Refusal,
             "The store, tenant or write policy refused the opening of a dead letter (and, with the next step, a write) the visitor asked for by its id: a request the page cannot have offered, since a refusal reads as not found. The audit entry is the other half."),
         ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9720 PolicyFailedCore"] = (Verdict.Throttled,

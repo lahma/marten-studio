@@ -48,7 +48,7 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
 
             // The Dead letter queue and one dead letter (WM-5): the list, every filter, every grouping, the pages and the detail, and the dead letter that is refused or missing.
             LiveWolverine.RenderQueue(context).Dispose();
-            LiveWolverine.RenderQueue(context, "?type=Seeded.Read&exception=System.InvalidOperationException&message=read&endpoint=local%3A%2F%2Fx&replayable=no&on=any&page=2").Dispose();
+            LiveWolverine.RenderQueue(context, "?type=Seeded.Read&exception=System.InvalidOperationException&error=read&endpoint=local%3A%2F%2Fx&replayable=no&archived=any&page=2").Dispose();
             LiveWolverine.RenderQueue(context, "?from=2020-01-01T00%3A00&to=2099-01-01T00%3A00&failure=nope").Dispose();
 
             foreach (string group in new[] { "type", "exception", "endpoint", "failure" })

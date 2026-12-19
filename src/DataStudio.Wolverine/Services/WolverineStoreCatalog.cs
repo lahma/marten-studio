@@ -206,9 +206,17 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
                 tenants[uri] = merged;
             }
 
-            foreach (string id in CopyTenantIds(store))
+            List<string> ids = CopyTenantIds(store, out bool hasDefaultTenant);
+
+            foreach (string id in ids)
             {
                 merged!.Add(id);
+            }
+
+            // Wolverine's default tenant is no tenant, and a database that holds it holds untenanted messages: it is not exclusively another tenant's.
+            if (hasDefaultTenant)
+            {
+                shared.Add(uri);
             }
 
             if (store.Role != MessageStoreRole.Tenant)
@@ -228,16 +236,36 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
     /// The tenant ids a store holds, copied. <c>IMessageStore.TenantIds</c> is the store's own live <c>List&lt;string&gt;</c>, to which Wolverine adds a tenant while the host runs, and copying a list that grows during the
     /// copy can throw an <see cref="ArgumentException" /> (the destination is smaller than the source was when it was counted). One retry settles it: a second collision in a row would need another tenant added in the same few microseconds.
     /// </summary>
-    private static List<string> CopyTenantIds(IMessageStore store)
+    private static List<string> CopyTenantIds(IMessageStore store, out bool hasDefaultTenant)
     {
+        List<string> copy;
+
         try
         {
-            return new List<string>(store.TenantIds);
+            copy = new List<string>(store.TenantIds);
         }
         catch (ArgumentException)
         {
-            return new List<string>(store.TenantIds);
+            copy = new List<string>(store.TenantIds);
         }
+
+        // Wolverine's default tenant is no tenant: it is not an id a policy is asked about, and not one that makes a database a tenant's.
+        List<string> tenants = [];
+        hasDefaultTenant = false;
+
+        foreach (string id in copy)
+        {
+            if (WolverineTenant.Normalize(id) is { } tenant)
+            {
+                tenants.Add(tenant);
+            }
+            else
+            {
+                hasDefaultTenant = true;
+            }
+        }
+
+        return tenants;
     }
 
     /// <summary>A store that holds messages: not a composite, whose parts are listed instead, and not the null store of an application with no durable messaging.</summary>

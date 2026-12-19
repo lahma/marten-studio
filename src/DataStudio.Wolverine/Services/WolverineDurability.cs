@@ -1,0 +1,40 @@
+using Microsoft.Extensions.DependencyInjection;
+
+using Wolverine;
+using Wolverine.Runtime;
+
+namespace DataStudio.Wolverine.Services;
+
+/// <summary>What the module reads of the application's Wolverine to say what a replay will do: whether a durability agent runs (D57, "Writes").</summary>
+internal interface IWolverineDurabilityParts
+{
+    /// <summary>
+    /// Whether the application's durability mode runs a durability agent, which moves dead letters marked replayable back to the inbox. <see langword="false" /> for <c>MediatorOnly</c>, <c>Serverless</c> and
+    /// <c>ServerlessWithOutbox</c>; <see langword="true" /> otherwise, and when the mode cannot be read (no sentence is better than a wrong one).
+    /// </summary>
+    bool RunsDurabilityAgent { get; }
+}
+
+/// <summary>
+/// The real reading, of the host's own <c>IWolverineRuntime</c>: its options' durability mode, which is configuration in memory, no IO. Read only once the host has started, as every other read of the runtime is.
+/// <c>WolverineCallAllowListTests</c> lists every call of it.
+/// </summary>
+/// <param name="services">The application's root service provider.</param>
+internal sealed class WolverineRuntimeDurabilityParts(IServiceProvider services) : IWolverineDurabilityParts
+{
+    /// <inheritdoc />
+    public bool RunsDurabilityAgent
+    {
+        get
+        {
+            IWolverineRuntime? runtime = services.GetService<IWolverineRuntime>();
+
+            if (runtime is null)
+            {
+                return true;
+            }
+
+            return runtime.Options.Durability.Mode is not (DurabilityMode.MediatorOnly or DurabilityMode.Serverless or DurabilityMode.ServerlessWithOutbox);
+        }
+    }
+}

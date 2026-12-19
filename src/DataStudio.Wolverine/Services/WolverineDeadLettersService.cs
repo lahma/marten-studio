@@ -181,6 +181,11 @@ internal sealed record WolverineDeadLetterDetail(
     WolverineBody Body,
     WolverineDeadLetterFeatures Features);
 
+/// <summary>One dead letter as Wolverine returned it, with its tenant already normalized and nothing else mapped: what a service asks the policy about before it describes the row.</summary>
+/// <param name="Row">Wolverine's row, held only between the read and the question.</param>
+/// <param name="TenantId">The envelope's tenant, or <see langword="null" /> for none (Wolverine's default tenant is none).</param>
+internal sealed record WolverineLoadedDeadLetter(DeadLetterEnvelope Row, string? TenantId);
+
 /// <summary>What opening one dead letter gave.</summary>
 internal enum WolverineOpeningStatus
 {
@@ -294,28 +299,38 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
         }
 
-        WolverineReadResult<WolverineDeadLetterDetail?> read = await reads.RunAsync(entry.Store, token => FetchOneAsync(entry, parsed, token), cancellationToken);
+        // Read the row and its tenant, ask, and only then map, decode and describe it: a failure to describe a row the visitor may not open must read as "not found".
+        WolverineReadResult<WolverineLoadedDeadLetter?> read = await reads.RunAsync(entry.Store, token => LoadOneAsync(entry, parsed, token), cancellationToken);
 
         if (read.Failure is { } failure)
         {
             return new WolverineOpening(WolverineOpeningStatus.Failed, null, failure);
         }
 
-        if (read.Value is not { } deadLetter)
+        if (read.Value is not { } loaded)
         {
             return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
         }
 
-        bool allowed = await authorization.IsAuthorizedAsync(entry.Store, deadLetter.TenantId, null, cancellationToken)
-            || (deadLetter.TenantId is null && entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken));
+        bool allowed = await authorization.IsAuthorizedAsync(entry.Store, loaded.TenantId, null, cancellationToken)
+            || (loaded.TenantId is null && entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken));
 
         string target = parsed.ToString("D", CultureInfo.InvariantCulture);
 
         if (!allowed)
         {
-            actions.RecordStoreDenied(entry.Store, deadLetter.TenantId, OpenAction, target);
+            actions.RecordStoreDenied(entry.Store, loaded.TenantId, OpenAction, target);
             return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
         }
+
+        WolverineReadResult<WolverineDeadLetterDetail> described = await reads.RunAsync(entry.Store, token => Task.FromResult(Describe(entry, loaded)), cancellationToken);
+
+        if (described.Failure is { } describeFailure)
+        {
+            return new WolverineOpening(WolverineOpeningStatus.Failed, null, describeFailure);
+        }
+
+        WolverineDeadLetterDetail deadLetter = described.Value!;
 
         actions.RecordDeadLetterOpened(entry.Store, deadLetter.TenantId, target);
 
@@ -343,7 +358,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 deadLetter.ExceptionType,
                 deadLetter.ExceptionMessage,
                 deadLetter.ReceivedAt,
-                deadLetter.Envelope.TenantId,
+                WolverineTenant.Normalize(deadLetter.Envelope.TenantId),
                 deadLetter.FailedAt ?? deadLetter.SentAt,
                 deadLetter.Replayable,
                 deadLetter.ReplayCount,
@@ -366,8 +381,35 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             replayable = count.Result.TotalCount;
         }
 
-        return new WolverineDeadLetterPage(rows, total, replayable, features, entry.ExclusiveTenant is null);
+        return new WolverineDeadLetterPage(rows, total, replayable, features, SharedByTenants(entry, rows.Any(static x => x.TenantId is not null)));
     }
+
+    /// <summary>Wolverine's exact count of what <paramref name="filter" /> matches, by the same query the list sends (one more query of one row): what a write on a filtered set counts again before it runs.</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view whose matches are counted.</param>
+    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
+    internal static async Task<int> CountMatchingAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
+        DeadLetterEnvelopeQuery query = BuildQuery(filter, FeaturesOf(deadLetters), 1, 1);
+
+        Task<DeadLetterEnvelopeResults> count = deadLetters.QueryAsync(query, cancellationToken);
+        await Observed(count).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        return count.Result.TotalCount;
+    }
+
+    /// <summary>The query a write on a filtered set sends: the list's own query for the view (the same function builds both), with no paging that matters to a statement.</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the visitor confirmed.</param>
+    internal static DeadLetterEnvelopeQuery BuildFilterQuery(WolverineStoreEntry entry, WolverineDeadLetterFilter filter) =>
+        BuildQuery(filter, FeaturesOf(entry.MessageStore.DeadLetters), 1, 1);
+
+    /// <summary>
+    /// Whether the list is every tenant's and should say so: the store is not exclusively one tenant's and it holds tenant ids, or a row of the page has a tenant (Wolverine's default tenant is none). A store of an application with
+    /// no tenancy has neither, and the sentence would only be noise.
+    /// </summary>
+    private static bool SharedByTenants(WolverineStoreEntry entry, bool rowHasTenant) => entry.ExclusiveTenant is null && (entry.TenantIds.Count > 0 || rowHasTenant);
 
     private static async Task<WolverineDeadLetterGroups> QueryGroupsAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
     {
@@ -397,10 +439,14 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             groups.Add(new WolverineDeadLetterGroup(summary.Key, summary.Title, summary.Count, summary.FirstFailedAt, summary.LastFailedAt));
         }
 
-        return new WolverineDeadLetterGroups(groups, features, entry.ExclusiveTenant is null);
+        return new WolverineDeadLetterGroups(groups, features, SharedByTenants(entry, false));
     }
 
-    private static async Task<WolverineDeadLetterDetail?> FetchOneAsync(WolverineStoreEntry entry, Guid id, CancellationToken cancellationToken)
+    /// <summary>Reads one dead letter's row and its tenant and maps nothing: no body is decoded and no header read until the visitor has been asked (<see cref="Describe" />).</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="id">The dead letter's id.</param>
+    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
+    internal static async Task<WolverineLoadedDeadLetter?> LoadOneAsync(WolverineStoreEntry entry, Guid id, CancellationToken cancellationToken)
     {
         IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
 
@@ -408,10 +454,16 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         Task<DeadLetterEnvelope?> fetch = deadLetters.DeadLetterEnvelopeByIdAsync(id, null);
         await Observed(fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        if (fetch.Result is not { } deadLetter)
-        {
-            return null;
-        }
+        return fetch.Result is { } row ? new WolverineLoadedDeadLetter(row, WolverineTenant.Normalize(row.Envelope.TenantId)) : null;
+    }
+
+    /// <summary>Maps a dead letter the visitor may open: its facts, its headers and its body as bytes decided into a shown kind. Never called for one the visitor was refused.</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="loaded">What <see cref="LoadOneAsync" /> read.</param>
+    internal static WolverineDeadLetterDetail Describe(WolverineStoreEntry entry, WolverineLoadedDeadLetter loaded)
+    {
+        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
+        DeadLetterEnvelope deadLetter = loaded.Row;
 
         Envelope envelope = deadLetter.Envelope;
 
@@ -447,7 +499,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             deadLetter.Source,
             envelope.Destination?.ToString(),
             envelope.ReplyUri?.ToString(),
-            Empty(envelope.TenantId),
+            loaded.TenantId,
             Empty(envelope.CorrelationId),
             envelope.ConversationId == Guid.Empty ? null : envelope.ConversationId.ToString("D", CultureInfo.InvariantCulture),
             Empty(envelope.SagaId),
@@ -502,7 +554,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         return query;
     }
 
-    private static WolverineDeadLetterFeatures FeaturesOf(IDeadLetters deadLetters)
+    internal static WolverineDeadLetterFeatures FeaturesOf(IDeadLetters deadLetters)
     {
         DeadLetterCapabilities capabilities = deadLetters.Capabilities;
 
@@ -519,7 +571,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// A read abandoned at the timeout may fault later: its failure is observed here, so that it is no unobserved task exception (the runner has already said the read failed). Taken as a plain <see cref="Task" /> so
     /// that awaiting it puts no type of Wolverine's in the compiler's awaiter machinery, which the allow-list would have to name by a generated name.
     /// </summary>
-    private static Task Observed(Task task)
+    internal static Task Observed(Task task)
     {
         _ = task.ContinueWith(static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 

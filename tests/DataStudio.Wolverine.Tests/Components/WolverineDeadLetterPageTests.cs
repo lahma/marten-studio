@@ -53,10 +53,10 @@ public class WolverineDeadLetterPageTests
         Text(page.Find(".ms-page-identity")).Should().Contain("Failed at 2026-12-01 10:00:00").And.Contain("Exception InvalidOperationException").And.Contain("3 attempts").And.Contain("Tenant t1").And.Contain("replayable");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-json-view, [aria-label='Message body']").Should().NotBeNull("the body is the main content");
         page.Markup.Should().Contain("orderId");
-        page.FindAll("[style]").Where(static x => x.Closest("[aria-label='Message body']") is null).Should().BeEmpty("no inline style of the page's own: the shell's viewer draws its own rows");
+        page.FindAll("[style]").Where(static x => x.Closest("[aria-label='Message body'], .ms-hint") is null).Should().BeEmpty("no inline style of the page's own: the shell's viewer draws its own rows");
         page.FindAll("a[download], [data-ms-download]").Should().BeEmpty("the viewer's download stays off: a data link can be neither gated nor audited");
-        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty("replay and discard are the next step's");
-        page.Find(".ms-page-head-actions").QuerySelectorAll("button:not(.ms-about-toggle)").Should().BeEmpty("its actions are empty in this packet");
+        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty("no primary on the page: a replay's primary is the confirming button of its dialog");
+        page.Find(".ms-page-head-actions").QuerySelectorAll("button:not(.ms-about-toggle):not(.ms-hint-button)").Select(Text).Should().Equal("Replay", "Discard");
     }
 
     [Fact]

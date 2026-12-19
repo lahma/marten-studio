@@ -10,12 +10,80 @@ namespace DataStudio.Wolverine.Services;
 /// (AGENTS.md hard rule 5).
 /// </summary>
 /// <remarks>
-/// 9700 to 9704 are the audit events of the steps that write or open a message (9703 and 9704 are written here); 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
+/// 9700 to 9704 are the audit events of the steps that write or open a message (written here); 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
 /// No event of a read names a tenant a visitor typed: the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same). The audit events 9703 and 9704 name the
 /// tenant of the dead letter itself (its envelope's, which Wolverine stored), capped, and never anything of its body or headers.
 /// </remarks>
 internal static partial class WolverineLog
 {
+    /// <summary>9700: a replay of dead letters ran, failed or was not run. It names the store, the tenant, the scope, the filter in words, the counts and the outcome, and nothing of a body, a header or an exception message.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="user">Who asked.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
+    /// <param name="scope">One dead letter, the selected rows or a filtered set, a literal of the module's.</param>
+    /// <param name="filter">The filter in words, or the id or count a smaller scope names.</param>
+    /// <param name="confirmed">The count the visitor confirmed, or <see langword="null" /> for a write that was not on a set.</param>
+    /// <param name="affected">The count Wolverine affected, or the word for not reported or not run.</param>
+    /// <param name="outcome">What happened.</param>
+    /// <param name="kind">The kind of failure or of refusal, a literal of the module's.</param>
+    public static void DeadLettersReplayed(this ILogger logger, string user, string store, string? tenantId, string scope, string filter, int? confirmed, string affected, WolverineWriteOutcome outcome, string kind)
+    {
+        (user, store, scope, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
+        string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
+        filter = StudioLogValue.CapText(filter)!;
+
+        string count = confirmed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+        DeadLettersReplayedCore(logger, user, store, tenant, scope, filter, count, affected, outcome, kind);
+    }
+
+    [LoggerMessage(EventId = 9700, EventName = "DeadLettersReplayed", Level = LogLevel.Information, Message = "Data Studio user {User} replayed dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, filter {Filter}, confirmed {Confirmed}, affected {Affected}, outcome {Outcome} {Kind}")]
+    private static partial void DeadLettersReplayedCore(ILogger logger, string user, string store, string tenantId, string scope, string filter, string confirmed, string affected, WolverineWriteOutcome outcome, string kind);
+
+    /// <summary>9701: a discard of dead letters ran, failed or was not run; it carries what 9700 does.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="user">Who asked.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
+    /// <param name="scope">One dead letter, the selected rows or a filtered set, a literal of the module's.</param>
+    /// <param name="filter">The filter in words, or the id or count a smaller scope names.</param>
+    /// <param name="confirmed">The count the visitor confirmed, or <see langword="null" /> for a write that was not on a set.</param>
+    /// <param name="affected">The count Wolverine affected, or the word for not reported or not run.</param>
+    /// <param name="outcome">What happened.</param>
+    /// <param name="kind">The kind of failure or of refusal, a literal of the module's.</param>
+    public static void DeadLettersDiscarded(this ILogger logger, string user, string store, string? tenantId, string scope, string filter, int? confirmed, string affected, WolverineWriteOutcome outcome, string kind)
+    {
+        (user, store, scope, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
+        string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
+        filter = StudioLogValue.CapText(filter)!;
+
+        string count = confirmed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+        DeadLettersDiscardedCore(logger, user, store, tenant, scope, filter, count, affected, outcome, kind);
+    }
+
+    [LoggerMessage(EventId = 9701, EventName = "DeadLettersDiscarded", Level = LogLevel.Information, Message = "Data Studio user {User} discarded dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, filter {Filter}, confirmed {Confirmed}, affected {Affected}, outcome {Outcome} {Kind}")]
+    private static partial void DeadLettersDiscardedCore(ILogger logger, string user, string store, string tenantId, string scope, string filter, string confirmed, string affected, WolverineWriteOutcome outcome, string kind);
+
+    /// <summary>9702: a write asked for a capability that is off.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="user">Who asked.</param>
+    /// <param name="action">What was tried, a literal of the module's.</param>
+    /// <param name="target">What it was aimed at.</param>
+    /// <param name="store">The store's address as the catalog lists it, or the word for an unknown one.</param>
+    /// <param name="capability">The capability, which is off, or which a master switch turned off.</param>
+    /// <param name="option">The option a host would set, or the master switch that is on.</param>
+    public static void CapabilityDenied(this ILogger logger, string user, string action, string target, string store, string capability, string option)
+    {
+        (user, action, target, store, capability, option) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(action)!, StudioLogValue.Cap(target)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(capability)!, StudioLogValue.Cap(option)!);
+
+        CapabilityDeniedCore(logger, user, action, target, store, capability, option);
+    }
+
+    [LoggerMessage(EventId = 9702, EventName = "WolverineCapabilityDenied", Level = LogLevel.Warning, Message = "Data Studio user {User} was refused {Action} of {Target} in Wolverine message store {Store}: capability {Capability} is off ({Option})")]
+    private static partial void CapabilityDeniedCore(ILogger logger, string user, string action, string target, string store, string capability, string option);
+
     /// <summary>9703: the store, tenant or write policy refused a write, or the opening of a message.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="user">Who asked.</param>

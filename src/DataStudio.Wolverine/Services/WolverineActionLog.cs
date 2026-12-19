@@ -58,6 +58,41 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
         ArgumentNullException.ThrowIfNull(denial);
 
         Record(store, tenantId, action, target, succeeded: false, denial.Message, denial.Capability);
+        logger.CapabilityDenied(StudioVisitor.NameOf(authenticationStateProvider), action, target, store, denial.Capability.ToString(), denial.CapabilityOption);
+    }
+
+    /// <summary>
+    /// Records a replay or a discard (9700, 9701): written when it ran, when it failed and when it was not run (the count had changed, or nothing was named). The ring's entry says the outcome in one sentence; the log's line has the
+    /// store, the tenant, the scope, the filter in words, the count confirmed, the count affected and the outcome. Nothing of a body, a header or an exception message of a dead letter reaches either.
+    /// </summary>
+    /// <param name="capability">The write.</param>
+    /// <param name="store">The store's address as the catalog lists it.</param>
+    /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
+    /// <param name="scope">What the write was aimed at: one, selected, or a filter.</param>
+    /// <param name="target">The ring's target: an id, a count of selected rows or the filter in words.</param>
+    /// <param name="filter">The filter in words, or the target for a smaller scope.</param>
+    /// <param name="confirmed">The count the visitor confirmed, for a set.</param>
+    /// <param name="affected">How many Wolverine affected, or <see langword="null" /> when it did not report.</param>
+    /// <param name="outcome">What happened.</param>
+    /// <param name="kind">The kind of failure or of refusal.</param>
+    /// <param name="message">The ring's one sentence.</param>
+    public void RecordWritten(WolverineCapability capability, string store, string? tenantId, string scope, string target, string filter, int? confirmed, int? affected, WolverineWriteOutcome outcome, string kind, string message)
+    {
+        string action = capability.ToString();
+
+        Record(store, tenantId, action, target, outcome == WolverineWriteOutcome.Succeeded, message, capability);
+
+        string user = StudioVisitor.NameOf(authenticationStateProvider);
+        string count = outcome == WolverineWriteOutcome.NotRun ? WolverineText.NotReported : affected?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? WolverineText.NotReported;
+
+        if (capability == WolverineCapability.ReplayDeadLetters)
+        {
+            logger.DeadLettersReplayed(user, store, tenantId, scope, filter, confirmed, count, outcome, kind);
+        }
+        else
+        {
+            logger.DeadLettersDiscarded(user, store, tenantId, scope, filter, confirmed, count, outcome, kind);
+        }
     }
 
     /// <summary>Records a refusal by the store or write policy: a ring entry that says nothing about why. It is shown on the Activity screen only to a visitor who may read the store (<see cref="WolverineAuditGate" />).</summary>
@@ -78,7 +113,7 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     /// <param name="id">The dead letter's id.</param>
     public void RecordDeadLetterOpened(string store, string? tenantId, string id)
     {
-        Record(store, tenantId, "OpenDeadLetter", id, succeeded: true);
+        Record(store, tenantId, WolverineDeadLettersService.OpenAction, id, succeeded: true);
         logger.DeadLetterOpened(StudioVisitor.NameOf(authenticationStateProvider), id, store, tenantId);
     }
 

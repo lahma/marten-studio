@@ -196,7 +196,7 @@ internal static class WolverineText
     public const string DeadLettersAbout =
         "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
         + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
-        + "share lists every tenant's dead letters, each with its tenant. This page only reads: replaying a dead letter marks it replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
+        + "share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
 
     /// <summary>The accessible name of the queue's table of dead letters.</summary>
     public const string DeadLettersTableLabel = "Dead letters";
@@ -248,10 +248,10 @@ internal static class WolverineText
     public const string FilterEndpoint = "Endpoint";
 
     /// <summary>The lower time bound's label: the failure time, in UTC.</summary>
-    public const string FilterFrom = "Failed from (UTC)";
+    public const string FilterFrom = "Failed from";
 
     /// <summary>The upper time bound's label.</summary>
-    public const string FilterTo = "Failed until (UTC)";
+    public const string FilterTo = "Failed until";
 
     /// <summary>The replayable filter's label.</summary>
     public const string FilterReplayable = "Replayable";
@@ -538,4 +538,255 @@ internal static class WolverineText
     /// <param name="shown">What the metadata says, quoted, or <c>missing</c>.</param>
     public static string FloorMissing(string metadataKey, string shown) =>
         $"DataStudio.Wolverine was built without its Wolverine floor ({metadataKey} is {shown}); this is a defect of the package.";
+
+    // ------------------------------------------------------------------------------------------------
+    // Replay and discard (WM-6)
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>The label of the control that replays one dead letter or the selected ones, and of the confirming button of its dialog.</summary>
+    public const string ReplayButton = "Replay";
+
+    /// <summary>The label of the control that discards one dead letter or the selected ones, and of the confirming button of its dialog.</summary>
+    public const string DiscardButton = "Discard";
+
+    /// <summary>The cancelling button of a write's dialog.</summary>
+    public const string CancelButton = "Cancel";
+
+    /// <summary>The bar's button that replays the rows selected on the page.</summary>
+    /// <param name="count">How many rows are selected.</param>
+    public static string ReplaySelected(string count) => $"Replay selected ({count})";
+
+    /// <summary>The bar's button that discards the rows selected on the page.</summary>
+    /// <param name="count">How many rows are selected.</param>
+    public static string DiscardSelected(string count) => $"Discard selected ({count})";
+
+    /// <summary>The menu item that replays every dead letter the view matches.</summary>
+    public const string ReplayAllMatching = "Replay all matching…";
+
+    /// <summary>The menu item that discards every dead letter the view matches.</summary>
+    public const string DiscardAllMatching = "Discard all matching…";
+
+    /// <summary>The text of the button that opens the page's menu of rare actions.</summary>
+    public const string MoreActionsText = "⋯";
+
+    /// <summary>The accessible name of the page's menu of rare actions.</summary>
+    public const string MoreActionsLabel = "More dead letter actions";
+
+    /// <summary>The accessible name of the note beside a disabled action.</summary>
+    /// <param name="action">The action, as its button says it.</param>
+    public static string ActionHintLabel(string action) => $"About {action}";
+
+    /// <summary>The note beside an action whose capability is off: the option a host sets (D4).</summary>
+    /// <param name="option">The option, as a host writes it.</param>
+    public static string CapabilityOffHint(string option) => $"Not enabled. A host turns it on with {option} = true.";
+
+    /// <summary>The note beside an action that a master switch turned off.</summary>
+    /// <param name="option">The master switch that is on, as a host writes it.</param>
+    public static string ReadOnlyHint(string option) => $"Read-only: {option} is true, which turns every action that changes dead letters off.";
+
+    /// <summary>The label of the checkbox that selects every row of the page.</summary>
+    public const string SelectAllRows = "Select every dead letter on this page";
+
+    /// <summary>The label of the checkbox that selects one row.</summary>
+    /// <param name="messageType">The row's message type.</param>
+    public static string SelectRow(string messageType) => $"Select dead letter {messageType}";
+
+    /// <summary>The accessible name of the bar that holds the actions on the selected rows.</summary>
+    public const string SelectionBarLabel = "Actions on the selected dead letters";
+
+    /// <summary>The title of the dialog that replays one dead letter.</summary>
+    public const string ReplayOneTitle = "Replay this dead letter?";
+
+    /// <summary>The title of the dialog that replays the selected dead letters.</summary>
+    /// <param name="count">How many are selected.</param>
+    public static string ReplaySelectedTitle(string count) => $"Replay {count} selected dead letters?";
+
+    /// <summary>The title of the dialog that replays every matching dead letter.</summary>
+    public const string ReplayMatchingTitle = "Replay all matching dead letters?";
+
+    /// <summary>The title of the dialog that discards one dead letter.</summary>
+    public const string DiscardOneTitle = "Discard this dead letter?";
+
+    /// <summary>The title of the dialog that discards the selected dead letters.</summary>
+    /// <param name="count">How many are selected.</param>
+    public static string DiscardSelectedTitle(string count) => $"Discard {count} selected dead letters?";
+
+    /// <summary>The title of the dialog that discards every matching dead letter.</summary>
+    public const string DiscardMatchingTitle = "Discard all matching dead letters?";
+
+    /// <summary>What a replay is, in the words of the dialog that confirms it.</summary>
+    public const string ReplayExplanation =
+        "Replay marks the dead letters replayable. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. "
+        + "The studio sends nothing and runs no handler.";
+
+    /// <summary>The sentence a replay's dialog adds when the application's durability mode runs no durability agent.</summary>
+    public const string NoDurabilityAgent =
+        "This application's durability mode runs no durability agent, so the dead letters stay marked replayable until an agent runs.";
+
+    /// <summary>What a discard is, in the words of the dialog that confirms it.</summary>
+    public const string DiscardExplanation = "Discarding deletes the dead letters from the message store. It cannot be undone.";
+
+    /// <summary>The line of a dialog that names the store it acts on.</summary>
+    /// <param name="store">The store, as the page names it.</param>
+    public static string DialogStore(string store) => $"Message store: {store}.";
+
+    /// <summary>The line of a dialog that names the filter of a set.</summary>
+    /// <param name="filter">The filter in words.</param>
+    public static string DialogFilter(string filter) => $"Filter: {filter}.";
+
+    /// <summary>The line of a dialog that names how many dead letters a set held when the visitor opened it.</summary>
+    /// <param name="count">The count, formatted.</param>
+    /// <param name="noun">The noun for it.</param>
+    public static string DialogCount(string count, string noun) => $"Matching when you opened this: {count} {noun}.";
+
+    /// <summary>What a filter says when none is set.</summary>
+    public const string NoFilterWords = "none, so every dead letter of the store";
+
+    /// <summary>The filter's words: its message type.</summary>
+    /// <param name="value">The value.</param>
+    public static string FilterWordType(string value) => $"message type {value}";
+
+    /// <summary>The filter's words: its exception type.</summary>
+    /// <param name="value">The value.</param>
+    public static string FilterWordException(string value) => $"exception type {value}";
+
+    /// <summary>The filter's words: the text of its exception message.</summary>
+    /// <param name="value">The value.</param>
+    public static string FilterWordMessage(string value) => $"exception message contains {value}";
+
+    /// <summary>The filter's words: its endpoint.</summary>
+    /// <param name="value">The value.</param>
+    public static string FilterWordEndpoint(string value) => $"received at {value}";
+
+    /// <summary>The filter's words: the earliest failure time.</summary>
+    /// <param name="value">The time, as the address writes it.</param>
+    public static string FilterWordFrom(string value) => $"failed from {value} UTC";
+
+    /// <summary>The filter's words: the latest failure time.</summary>
+    /// <param name="value">The time, as the address writes it.</param>
+    public static string FilterWordTo(string value) => $"failed until {value} UTC";
+
+    /// <summary>The filter's words: replayable or not.</summary>
+    /// <param name="replayable">Whether it selects the replayable ones.</param>
+    public static string FilterWordReplayable(bool replayable) => replayable ? "replayable" : "not replayable";
+
+    /// <summary>The filter's words: the archived state.</summary>
+    /// <param name="only">Whether it selects the archived ones only, and every dead letter otherwise.</param>
+    public static string FilterWordArchived(bool only) => only ? "archived only" : "archived or not";
+
+    /// <summary>The filter's words: its failure group.</summary>
+    /// <param name="value">The group's key.</param>
+    public static string FilterWordFailureGroup(string value) => $"failure group {value}";
+
+    /// <summary>The audit's name for a write that was aimed at one dead letter.</summary>
+    public const string ScopeOne = "one";
+
+    /// <summary>The audit's name for a write that was aimed at the rows selected on a page.</summary>
+    public const string ScopeSelected = "selected";
+
+    /// <summary>The audit's name for a write that was aimed at everything a filter matches.</summary>
+    public const string ScopeFilter = "filter";
+
+    /// <summary>The audit's name for the store of a write whose store the catalog does not hold: the visitor's own spelling is never written.</summary>
+    public const string UnknownStore = "(unknown store)";
+
+    /// <summary>The audit's target of a write on the selected rows.</summary>
+    /// <param name="count">How many.</param>
+    public static string AuditSelected(string count) => $"{count} selected";
+
+    /// <summary>The audit's target of a write on everything a filter matches.</summary>
+    /// <param name="count">How many the visitor confirmed.</param>
+    /// <param name="filter">The filter in words.</param>
+    public static string AuditFilter(string count, string filter) => $"all matching ({count} confirmed): {filter}";
+
+    /// <summary>The audit's word for a count that Wolverine did not report.</summary>
+    public const string NotReported = "not reported";
+
+    /// <summary>The audit's message of a write that was not run because the count had changed.</summary>
+    public const string AuditCountChanged = "Not run: the count of matching dead letters changed since it was confirmed.";
+
+    /// <summary>The audit's message of a write that was not run because nothing was selected or too much was.</summary>
+    public const string AuditNothingRun = "Not run: no dead letter, or too many, were named.";
+
+    /// <summary>The audit's message of a write that succeeded.</summary>
+    /// <param name="action">What was done, in the past tense.</param>
+    /// <param name="affected">How many Wolverine affected, or the word for not reported.</param>
+    public static string AuditDone(string action, string affected) => $"{action}: {affected} affected.";
+
+    /// <summary>The audit's message of a write that failed.</summary>
+    /// <param name="action">What was tried.</param>
+    /// <param name="kind">The kind of failure.</param>
+    public static string AuditFailed(string action, string kind) => $"{action} failed: {kind}.";
+
+    /// <summary>The audit's past tense of a replay.</summary>
+    public const string AuditReplayed = "Replayed";
+
+    /// <summary>The audit's past tense of a discard.</summary>
+    public const string AuditDiscarded = "Discarded";
+
+    /// <summary>The audit's gerund of a replay.</summary>
+    public const string AuditReplaying = "Replaying";
+
+    /// <summary>The audit's gerund of a discard.</summary>
+    public const string AuditDiscarding = "Discarding";
+
+    /// <summary>The sentence after a replay, in the place the action was.</summary>
+    /// <param name="count">How many dead letters Wolverine marked.</param>
+    /// <param name="noun">The noun for it.</param>
+    public static string MarkedReplayable(string count, string noun) => $"Marked {count} {noun} replayable.";
+
+    /// <summary>The sentence after a replay that Wolverine did not count.</summary>
+    public const string MarkedReplayableUnreported = "Marked the dead letters replayable. Wolverine did not report how many.";
+
+    /// <summary>The sentence after a discard.</summary>
+    /// <param name="count">How many dead letters Wolverine deleted.</param>
+    /// <param name="noun">The noun for it.</param>
+    public static string DiscardedCount(string count, string noun) => $"Discarded {count} {noun}.";
+
+    /// <summary>The sentence after a discard that Wolverine did not count.</summary>
+    public const string DiscardedUnreported = "Discarded the dead letters. Wolverine did not report how many.";
+
+    /// <summary>The refusal of a set whose count changed between its confirmation and the write; nothing was written.</summary>
+    /// <param name="now">The count now.</param>
+    /// <param name="confirmed">The count the visitor confirmed.</param>
+    public static string CountChanged(string now, string confirmed) =>
+        $"The matching dead letters changed since you confirmed: {now} now, {confirmed} confirmed. Review them and confirm again.";
+
+    /// <summary>The sentence after a write that did not finish: it is one statement, so it changed either nothing or everything it named.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    /// <param name="reason">Why, in the words of a failed read.</param>
+    public static string WriteFailed(string action, string reason) =>
+        $"{action} did not finish. {reason} Wolverine runs it as one statement, so it changed either none or all of the dead letters it named: reload the list to see.";
+
+    /// <summary>The refusal of a write that names no dead letter.</summary>
+    public const string NothingSelected = "Select at least one dead letter first.";
+
+    /// <summary>The refusal of a write that names more dead letters than a page holds.</summary>
+    /// <param name="max">The most a write on selected rows takes.</param>
+    public static string TooManySelected(string max) => $"A write on selected dead letters takes at most {max}: a page.";
+
+    /// <summary>The sentence for a write that was refused or whose target is missing: they read alike, so that a refusal does not say that a dead letter exists.</summary>
+    public const string WriteNotFound = "That dead letter or message store was not found, or changing it is not allowed here.";
+
+    /// <summary>The sentence on the page of a dead letter that was discarded.</summary>
+    public const string DeadLetterDiscarded = "This dead letter was discarded.";
+
+    /// <summary>The accessible name of the region that holds the outcome of an action.</summary>
+    public const string OutcomeLabel = "Outcome of the last action";
+
+    /// <summary>The sentence after a write that threw instead of answering: a fault of the studio, not of the store.</summary>
+    public const string WriteThrew = "The action failed unexpectedly. The application's log has the reason.";
+
+    /// <summary>The line of a dialog that names the dead letter it acts on.</summary>
+    /// <param name="messageType">The message type's name.</param>
+    /// <param name="id">The dead letter's id.</param>
+    public static string DialogDeadLetter(string messageType, string id) => $"Dead letter: {messageType} {id}.";
+
+    /// <summary>The label of a time box, with the zone it is read in.</summary>
+    /// <param name="label">The box's own label.</param>
+    /// <param name="zone">The circuit's zone, as the studio names it.</param>
+    public static string ZonedLabel(string label, string zone) => $"{label} ({zone})";
+
+    /// <summary>The label of the busy button of a dialog whose write is running.</summary>
+    public const string Working = "Working…";
 }

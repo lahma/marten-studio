@@ -45,7 +45,7 @@ public class WolverineDeadLettersServiceTests
     public async Task Every_filter_of_the_address_reaches_the_query_and_a_header_a_tenant_or_message_ids_never_do()
     {
         using Rig rig = MakeRig();
-        WolverineDeadLetterFilter filter = Filter("?type=T&exception=E&message=boom&endpoint=local%3A%2F%2Fq%2F&from=2026-12-01T00%3A00&to=2026-12-02T00%3A00&replayable=yes&on=only&failure=g1&page=3");
+        WolverineDeadLetterFilter filter = Filter("?type=T&exception=E&error=boom&endpoint=local%3A%2F%2Fq%2F&from=2026-12-01T00%3A00Z&to=2026-12-02T00%3A00Z&replayable=yes&archived=only&failure=g1&page=3");
 
         await rig.Service.ListAsync(rig.Entry, filter, TestContext.Current.CancellationToken);
 
@@ -88,7 +88,7 @@ public class WolverineDeadLettersServiceTests
         using Rig rig = MakeRig();
         rig.Letters.Capabilities = DeadLetterCapabilities.None;
 
-        WolverineDeadLetterListing<WolverineDeadLetterPage> listing = await rig.Service.ListAsync(rig.Entry, Filter("?message=boom&on=only&failure=g1&type=T"), TestContext.Current.CancellationToken);
+        WolverineDeadLetterListing<WolverineDeadLetterPage> listing = await rig.Service.ListAsync(rig.Entry, Filter("?error=boom&archived=only&failure=g1&type=T"), TestContext.Current.CancellationToken);
 
         DeadLetterEnvelopeQuery query = rig.Letters.Queries.Should().ContainSingle().Which;
         query.MessageType.Should().Be("T");
