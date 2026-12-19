@@ -91,9 +91,13 @@ public sealed record WolverineStoreResource(string Store, string? TenantId, stri
 ```
 
 `Store` is the store's `Uri` as Wolverine writes it. The shell's `AuthorizationPolicy` decides who gets in, and the Message handlers page, which shows
-configuration, asks nothing more. `StoreAuthorizationPolicy` is asked on every data call: a whole-store read (counts, stuck messages, nodes) asks
-`(Store, null, null)`; a list filtered to a tenant asks `(Store, tenant, null)` and passes Wolverine the same tenant; one opened message is asked with its
-own tenant, and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
+configuration, asks nothing more. `StoreAuthorizationPolicy` is asked on every data call. **Wolverine keeps no tenant filter inside one database**: a
+query's `TenantId` only sends it to the tenant's own database when the store is a composite, and a single store's dead-letter, scheduled and count reads
+filter on nothing of the tenant (read in 7.0.0's `MessageDatabase`). So every read of a store — its counts, its lists, its stuck messages, its nodes — is a
+whole-store read, asked `(Store, null, null)`, unless the store is exclusively one tenant's database (its `TenantIds` is exactly `[tenant]`), where
+`(Store, tenant, null)` opens it. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
+shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
+envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
 shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
 that no policy answers refuses the host at start (`WolverineStartupGuard`), as does a host with no Wolverine. A message body is opened under the store
 policy, as a document is, with no capability of its own, and the opening is audited.
