@@ -6,7 +6,7 @@ using Fallout.Common;
 /// The version switches, as the build runs them: <c>--skip-floor-identical</c>, which switches this run moved, and the explanation it logs for a project it leaves out.
 /// </summary>
 /// <remarks>
-/// The table of the five switches, the derived reach of each, the one resolver of a requested version and the generator's list of shards are in <c>VersionSwitches.cs</c>
+/// The table of the six switches, the derived reach of each, the one resolver of a requested version and the generator's list of shards are in <c>VersionSwitches.cs</c>
 /// (no Fallout, compiled into <c>DataStudio.Marten.Tests</c> too); this file is what needs the build. <c>marten-latest.yml</c> runs the suites at the newest versions CI knows,
 /// but a test project sees other packages there only if a moved switch reaches it; with <c>--skip-floor-identical</c> the plan leaves out the others
 /// (<c>TestShards.ComputeTestPlan</c>), because <c>build.yml</c> has run them at the same packages.
@@ -29,6 +29,7 @@ partial class Build
         ["Confluent"] = (ResolvedConfluentVersion, ConfluentFloor),
         ["Dekaf"] = (ResolvedDekafVersion, DekafFloor),
         ["Sqlite"] = (ResolvedSqliteVersion, SqliteFloor),
+        ["Wolverine"] = (ResolvedWolverineVersion, WolverineFloor),
         ["Npgsql"] = (ResolvedNpgsqlVersion, NpgsqlFloor),
     };
 

@@ -356,6 +356,7 @@ public class WorkflowGenerationTests
         Names(VersionSwitches.ShardsWithWork(root, ["SQLITE_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast");
         Names(VersionSwitches.ShardsWithWork(root, ["CONFLUENT_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["DEKAF_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "kafka-wire", "kafka-rest");
+        Names(VersionSwitches.ShardsWithWork(root, ["WOLVERINE_VERSION: latest", $"{SkipVariable}: true"])).Should().Equal("fast", "wolverine");
 
         ((Action)(() => VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 10.*"]))).Should().Throw<ArgumentException>().WithMessage("*MARTEN_VERSION: 10.**");
     }
@@ -369,7 +370,7 @@ public class WorkflowGenerationTests
     [Fact]
     public void The_latest_leg_has_the_marten_jobs_exactly_when_the_latest_marten_is_off_its_floor_and_every_other_shard_the_same()
     {
-        string[] env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", $"{SkipVariable}: true"];
+        string[] env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", "WOLVERINE_VERSION: latest", $"{SkipVariable}: true"];
         var scratches = new List<string>();
 
         try
@@ -388,8 +389,8 @@ public class WorkflowGenerationTests
 
             var atFloor = VersionSwitches.ShardsWithWork(Copy(floor), env).Select(x => x.Name).ToList();
             var bumped = VersionSwitches.ShardsWithWork(Copy("99.0.0"), env).Select(x => x.Name).ToList();
-            // The Wolverine module's live suite reaches Marten alone (one host integrates Wolverine with a Marten store), so a Marten off its floor is what gives it a job on this leg.
-            string[] marten = ["marten-health", "marten-browser", "marten-rest", "wolverine"];
+            // The Wolverine module's live suite has a job on this leg either way (its own switch is moved in every copy, below), so it is not one of the Marten jobs.
+            string[] marten = ["marten-health", "marten-browser", "marten-rest"];
 
             atFloor.Should().NotContain(marten, "a Marten at its floor reaches nothing the floor run has not run");
             bumped.Should().Contain(marten, "a Marten off its floor reaches the Marten suites");
@@ -406,8 +407,8 @@ public class WorkflowGenerationTests
 
     /// <summary>
     /// A scratch copy of what <c>VersionSwitches.ShardsWithWork</c> reads: every project file of the repository, <c>data-studio-postgres.slnf</c>, and its
-    /// <c>Directory.Packages.props</c> with <c>DataStudioMartenLatest</c> set to <paramref name="martenLatest"/> and the Npgsql, Confluent and Dekaf <c>Latest</c> properties set to a
-    /// version no floor equals (so those three are moved in every copy, whatever the real file says).
+    /// <c>Directory.Packages.props</c> with <c>DataStudioMartenLatest</c> set to <paramref name="martenLatest"/> and the Npgsql, Confluent, Dekaf and Wolverine <c>Latest</c> properties set to a
+    /// version no floor equals (so those four are moved in every copy, whatever the real file says).
     /// </summary>
     private static string ScratchRepository(string martenLatest)
     {
@@ -434,7 +435,7 @@ public class WorkflowGenerationTests
 
         var props = File.ReadAllText(Path.Combine(root, "Directory.Packages.props"));
 
-        foreach (var (name, value) in new[] { ("Marten", martenLatest), ("Npgsql", "99.0.0"), ("Confluent", "99.0.0"), ("Dekaf", "99.0.0") })
+        foreach (var (name, value) in new[] { ("Marten", martenLatest), ("Npgsql", "99.0.0"), ("Confluent", "99.0.0"), ("Dekaf", "99.0.0"), ("Wolverine", "99.0.0") })
         {
             var property = System.Text.RegularExpressions.Regex.Match(props, $"<DataStudio{name}Latest>([^<]+)</DataStudio{name}Latest>");
             property.Success.Should().BeTrue($"Directory.Packages.props defines DataStudio{name}Latest");
@@ -573,8 +574,22 @@ public class WorkflowGenerationTests
     }
 
     /// <summary>
+    /// The latest leg also runs the Wolverine module at the latest-tested Wolverine. Without the env line the module and its live suite would be tested only at the floor,
+    /// and a member of Wolverine's that moved (the module calls a small allow-list of them, read through Wolverine's own API) would surface in a host first.
+    /// </summary>
+    [Fact]
+    public void The_marten_latest_workflow_also_runs_the_Wolverine_module_at_the_latest_tested_wolverine()
+    {
+        var latest = ReadWorkflow("marten-latest.yml");
+
+        latest.Should().Contain("WOLVERINE_VERSION: latest",
+            "Fallout binds WOLVERINE_VERSION to the WolverineVersion parameter, and 'latest' resolves to " +
+            "DataStudioWolverineLatest in Directory.Packages.props (build/Build.Wolverine.cs)");
+    }
+
+    /// <summary>
     /// The floor workflows ask for no other version. <c>build.yml</c> is the floor leg - a <c>MARTEN_VERSION</c>,
-    /// <c>NPGSQL_VERSION</c>, <c>CONFLUENT_VERSION</c> or <c>DEKAF_VERSION</c> there would leave the floors the packages ship with
+    /// <c>NPGSQL_VERSION</c>, <c>CONFLUENT_VERSION</c>, <c>DEKAF_VERSION</c> or <c>WOLVERINE_VERSION</c> there would leave the floors the packages ship with
     /// untested - and <c>publish.yml</c> packs, which refuses anything but the floors.
     /// </summary>
     [Theory]
@@ -588,6 +603,7 @@ public class WorkflowGenerationTests
         workflow.Should().NotContain("NPGSQL_VERSION", "this workflow runs at the Npgsql floor");
         workflow.Should().NotContain("CONFLUENT_VERSION", "this workflow runs at the Confluent.Kafka floor");
         workflow.Should().NotContain("DEKAF_VERSION", "this workflow runs at the Dekaf floor");
+        workflow.Should().NotContain("WOLVERINE_VERSION", "this workflow runs at the Wolverine floor");
     }
 
     /// <summary>

@@ -11,7 +11,7 @@
     <!-- WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor (10.0.0): this project raises the version it restores, and only when it is lower, so that a run at a later Marten
          (-p:DataStudioMartenVersion=...) still moves it. The build passes the version it resolved (the floor, 10.0.0, by default) as a global property, which a project cannot assign over unless
          it says so: TreatAsLocalProperty on the project element. -->
-    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '10.0.1'))">10.0.1</DataStudioMartenVersion>
+    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '$(DataStudioWolverineMartenMinimum)'))">$(DataStudioWolverineMartenMinimum)</DataStudioMartenVersion>
     <!-- The linked Wolverine fast-suite support documents itself with crefs to types of that project. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
   </PropertyGroup>

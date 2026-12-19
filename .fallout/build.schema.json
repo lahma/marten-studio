@@ -169,6 +169,10 @@
         "SqliteVersion": {
           "type": "string",
           "description": "The Microsoft.Data.Sqlite.Core version the SQLite module, its tests and its sample host are restored, compiled and tested against: 'floor' (the default - the version DataStudio.Sqlite depends on, and the only one Pack packs at), 'latest' (the newest release the suite was run at, pinned in Directory.Packages.props), or an exact version such as 10.0.15. (env: SQLITE_VERSION)"
+        },
+        "WolverineVersion": {
+          "type": "string",
+          "description": "The Wolverine version the Wolverine module, its tests and its sample host are restored, compiled and tested against: 'floor' (the default - the version DataStudio.Wolverine depends on, and the only one Pack packs at), 'latest' (the newest release CI tests, pinned in Directory.Packages.props), or an exact version such as 7.0.0. (env: WOLVERINE_VERSION)"
         }
       }
     },

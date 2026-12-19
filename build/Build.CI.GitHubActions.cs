@@ -38,7 +38,7 @@ using Fallout.Components;
     // asserts it, and asserts that this file cannot mint a nuget.org key either.
     ReadPermissions = [GitHubActionsPermissions.Contents])]
 // .github/workflows/marten-latest.yml - what differs from the floor run, at the newest Marten CI tests, the Postgres projects at
-// the newest Npgsql CI tests, and the Kafka module at the newest Confluent.Kafka and the newest Dekaf.
+// the newest Npgsql CI tests, and the Kafka module at the newest Confluent.Kafka and the newest Dekaf, and the Wolverine module at the newest WolverineFx.
 //
 // build.yml tests the floors the packages ship with; almost no host runs them. This runs `dotnet fallout Test` shard by shard
 // with MARTEN_VERSION=latest, which Fallout binds to the MartenVersion parameter
@@ -57,6 +57,9 @@ using Fallout.Components;
 //
 // CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Confluent.cs, Build.Dekaf.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
 // tested at the newest release CI knows as well as at the floor the driver ships with, so a new setting or API in either shows up here as a red leg, not in a host.
+//
+// WOLVERINE_VERSION=latest is the same for the Wolverine module (Build.Wolverine.cs; DataStudioWolverineLatest): WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten and WolverineFx.RuntimeCompilation move together in the module's
+// projects (the fast suite, the live suite and the sample), and so does the Marten that WolverineFx.Marten asks for, there and nowhere else.
 //
 // A workflow of its own rather than more jobs in build.yml: a separate check makes "red at the latest Marten" and "red at the
 // floor" two different answers on a pull request. SKIP_FLOOR_IDENTICAL: true makes it run only what differs from build.yml: a
@@ -87,7 +90,7 @@ using Fallout.Components;
     InvokedTargets = [nameof(ITest.Test)],
     PublishArtifacts = true,
     PublishCondition = "always()",
-    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", "SKIP_FLOOR_IDENTICAL: true"],
+    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest", "WOLVERINE_VERSION: latest", "SKIP_FLOOR_IDENTICAL: true"],
     ReadPermissions = [GitHubActionsPermissions.Contents])]
 // .github/workflows/publish.yml - the nuget.org leg (D15).
 //
