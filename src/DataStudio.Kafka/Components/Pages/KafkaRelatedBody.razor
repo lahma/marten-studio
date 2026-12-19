@@ -11,7 +11,7 @@
 @inject NavigationManager Navigation
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
-@inject TimeProvider Time
+@inject KafkaEngineClock Clock
 @inject ILogger<KafkaRelatedBody> Logger
 
 @* Related records (D42, decision 3 of D-CORR). Like the search page, it never runs a search by itself: opening a link reads the record the visitor asked
@@ -304,6 +304,8 @@
 </div>
 
 @code {
+    private TimeProvider Time => Clock.Time;
+
     private const string DateTimeLocal = "datetime-local";
 
     private enum EntryMode

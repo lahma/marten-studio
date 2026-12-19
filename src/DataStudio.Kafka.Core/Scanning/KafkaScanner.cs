@@ -915,17 +915,17 @@ internal static class ScanningRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton(static provider => new KafkaByteRateGovernor(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton(static provider => new KafkaClusterCostControls(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(static provider => new KafkaByteRateGovernor(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<KafkaEngineClock>().Time));
+        services.TryAddSingleton(static provider => new KafkaClusterCostControls(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<KafkaEngineClock>().Time));
         services.TryAddSingleton(static provider => new KafkaScanLimiter(provider.GetRequiredService<KafkaEngineSnapshot>()));
-        services.TryAddSingleton(static provider => new OwnerByteBudget(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton<RecordSizeSampler>();
-        services.TryAddSingleton<PartitionerVerifier>();
+        services.TryAddSingleton(static provider => new OwnerByteBudget(provider.GetRequiredService<KafkaEngineSnapshot>(), provider.GetRequiredService<KafkaEngineClock>().Time));
+        services.TryAddSingleton(static provider => KafkaEngineClock.Create<RecordSizeSampler>(provider));
+        services.TryAddSingleton(static provider => KafkaEngineClock.Create<PartitionerVerifier>(provider));
         services.TryAddSingleton<KafkaDecoderResolver>();
         services.TryAddSingleton<KafkaRecordIndexResolver>();
-        services.TryAddSingleton<KafkaIndexPlanner>();
-        services.TryAddSingleton<KafkaScanCoordinator>();
-        services.TryAddSingleton<IKafkaScanner, KafkaScanner>();
+        services.TryAddSingleton(static provider => KafkaEngineClock.Create<KafkaIndexPlanner>(provider));
+        services.TryAddSingleton(static provider => KafkaEngineClock.Create<KafkaScanCoordinator>(provider));
+        services.TryAddSingleton<IKafkaScanner>(static provider => KafkaEngineClock.Create<KafkaScanner>(provider));
         return services;
     }
 }

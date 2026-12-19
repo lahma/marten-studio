@@ -105,7 +105,7 @@ public static class KafkaDataStudioBuilderExtensions
 
         // Export (UI-EXPORT, D45): a file from the records a page already holds; two exports at a time, process-wide.
         services.TryAddSingleton<KafkaExportGate>();
-        services.TryAddScoped<KafkaExportService>();
+        services.TryAddScoped(static provider => KafkaEngineClock.Create<KafkaExportService>(provider));
 
         // Live tail (UI-TAIL, D46): a scan with no end, whose sessions and audit are one circuit's.
         services.TryAddScoped<KafkaTailService>();

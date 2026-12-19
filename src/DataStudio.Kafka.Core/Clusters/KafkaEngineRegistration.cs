@@ -29,7 +29,7 @@ internal static class KafkaEngineRegistration
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(settings);
 
-        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(static provider => KafkaEngineClock.Resolve(provider));
         services.TryAddSingleton(options);
         services.TryAddSingleton(settings);
         services.TryAddSingleton<KafkaEngineLoggers>();
@@ -47,17 +47,17 @@ internal static class KafkaEngineRegistration
         // The options are validated once, by the registry, and read from this snapshot only (REVIEW-ENG-A 8).
         services.TryAddSingleton(static provider => provider.GetRequiredService<KafkaClusterRegistry>().Settings);
 
-        services.TryAddSingleton(static provider => new KafkaLogOnce(provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(static provider => new KafkaLogOnce(provider.GetRequiredService<KafkaEngineClock>().Time));
 
         services.TryAddSingleton<KafkaWires>();
-        services.TryAddSingleton(static provider => new KafkaSnapshotCache(provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton(static provider => new KafkaThroughputSamples(provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(static provider => new KafkaSnapshotCache(provider.GetRequiredService<KafkaEngineClock>().Time));
+        services.TryAddSingleton(static provider => new KafkaThroughputSamples(provider.GetRequiredService<KafkaEngineClock>().Time));
         services.TryAddSingleton<KafkaWireReads>();
         services.TryAddSingleton<IKafkaCatalog, KafkaCatalog>();
 
         // The host's own read of what the pages read (D50): public, resolved by host code, never by a page.
-        services.TryAddSingleton<IKafkaDiagnostics, DataStudio.Kafka.Core.Diagnostics.KafkaDiagnostics>();
-        services.TryAddSingleton<WindowResolver>();
+        services.TryAddSingleton<IKafkaDiagnostics>(static provider => KafkaEngineClock.Create<DataStudio.Kafka.Core.Diagnostics.KafkaDiagnostics>(provider));
+        services.TryAddSingleton(static provider => KafkaEngineClock.Create<WindowResolver>(provider));
 
         DataStudio.Kafka.Core.Scanning.ScanningRegistration.Add(services);
         return services;
