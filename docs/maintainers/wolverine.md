@@ -1,0 +1,97 @@
+# Wolverine
+
+Data Studio's Wolverine module (`DataStudio.Wolverine`) shows the durable messaging of a [Wolverine](https://wolverinefx.net) 7 application: its message
+stores' counts, dead letters, stuck and scheduled messages, nodes and agents, and the handlers it knows. It is not the Kafka module's Wolverine adapter
+(`DataStudio.Kafka.Wolverine`, D43), which lists a Wolverine application's Kafka clusters for the Kafka module. AGENTS.md states each rule; this
+document holds its full text and wins where they differ. Hard rule 18 is the module's, and D57 its decision.
+
+## D57
+
+**D57 — The Wolverine module reads a message store only through Wolverine's own store API, on a resource of its own, and a read never sends, runs,
+migrates or claims.**
+
+*Why the API and not SQL.* The `wolverine_*` tables are Wolverine's to change, and several (`wolverine_dead_letter_history`, `wolverine_queues`) are newer
+than the rest. Wolverine 7.0.0 has a public read for every page the module draws, so the module has no `Internal/Sql/` folder (hard rule 4 keeps its five),
+references no driver, and works on any message store Wolverine has; only PostgreSQL is tested. It references the shell and `WolverineFx` and nothing else
+(`WolverineFenceTests`): no `WolverineFx.Postgresql`, `WolverineFx.Marten` or transport package, no other module and no kit.
+
+| Page | What it calls | Bound |
+|---|---|---|
+| Message stores | `IMessageStoreAdmin.FetchCountsAsync()` | one read per store per `RefreshInterval`, shared by every circuit (D10) |
+| Dead letter queue | `IDeadLetters.QueryAsync`, `IDeadLetters.SummarizeAllAsync(string, DeadLetterSummaryOptions, CancellationToken)` | 50 a page, never a header filter |
+| One dead letter | `IDeadLetters.DeadLetterEnvelopeByIdAsync` | one row |
+| Stuck messages | `IDurabilityPassInboxSource.CountRecoverableIncomingAsync`, `LoadRecoverableIncomingAsync`, `CountDueScheduledAsync`, `LoadDueScheduledAsync`; `IStaleOutgoingSource.CountStaleOutgoingAsync`, `LoadStaleOutgoingAsync` | the count, and the first 50 of each |
+| Scheduled messages | `IScheduledMessages.QueryAsync` | 50 a page |
+| Nodes and agents | `INodeAgentPersistence.LoadNodeAgentStateAsync`, `FetchRecentRecordsAsync(100)` | the main store; 100 records |
+| Message handlers | `HandlerGraph.AllChains()` with `new MessageHandlerDescriptor(chain, graph)`, `Transports.AllEndpoints()` with `new EndpointDescriptor(endpoint)` | configuration only, no IO |
+
+A header filter is never sent, because Wolverine evaluates one in memory over every match. A store that answers neither `IDurabilityPassInboxSource` nor
+`IStaleOutgoingSource` says so on the Stuck messages page instead of showing zero. Every read runs under `WolverineModuleOptions.QueryTimeout` (30 seconds,
+one second to ten minutes): a token cancelled at the timeout, and `WaitAsync` around a member that takes none. A timeout, an unreachable store and missing
+tables are values on the page, and the studio never creates what is missing.
+
+*The look-alikes.* Five members of Wolverine read and do something more, so the module calls none of them:
+
+| Member | What else it does | Instead |
+|---|---|---|
+| `MessageStoreCollection.FindAllAsync()`, `FindDatabaseAsync`, `FindForTenantAsync` | refreshes a dynamic tenancy (`ITenantedSource.RefreshAsync()`), and that refresh migrates a newly found tenant database unless `AutoCreate` is `None` | the stores Wolverine already knows (below) |
+| `MessageStoreCollection.FetchDeadLetterEnvelopesAsync` | deserializes every body with the host's serializer | `IDeadLetters.QueryAsync` on one store |
+| `IMessageStoreAdmin.AllIncomingAsync()`, `AllOutgoingAsync()` | loads the whole table, bodies included | the bounded recoverable and stale reads |
+| `ServiceCapabilities.ReadFrom` | also reads every event store, document store and `DbContext` | the two descriptor constructors |
+| `new MessageDescriptor(Type, IWolverineRuntime)` | builds the message's routing | `MessageHandlerDescriptor`, which reads the chain |
+
+*The stores.* The module lists what `IWolverineRuntime.Stores` already holds, and refreshes nothing: `Stores.Main` when it is not a composite
+(`MessageStoreRole.Composite`); for each `Stores.MultiTenanted` store, its `Main` and its `Source.AllActive()`; and the `Inner` of each
+`AncillaryMessageStore` the host's container holds. They are told apart by their `Uri` (`wolverinedb://{engine}/{server}/{database}/{schema}`), and one
+`Uri` is one store. A tenant database appears once Wolverine itself has found it. A store's `Describe()` is never shown, because its properties carry the
+user name. Before the host has started (`IHostApplicationLifetime.ApplicationStarted`), the module lists no store and says that Wolverine has not
+started.
+
+*The allow-list.* `WolverineCallAllowListTests` reads the IL of `DataStudio.Wolverine.dll` and matches every call, virtual call, constructor call and method
+group whose target is declared in an assembly whose name starts with `Wolverine` or `JasperFx`, a lambda's body included (a method token it cannot resolve
+is a failure, not a skip). Each entry names the studio type that makes the call, the member, the type that declares it and, for a write, the capability
+that gates it. It is checked both ways: a call that is not on the list fails, and an entry that no call uses fails, because a stale entry would let the next
+call through unseen. No member of `IMessageBus`, `IMessageContext`, `IMessageInbox`, `IMessageOutbox` or `ITenantedSource.RefreshAsync` may ever be on it.
+`WolverineReadsWriteNothingLiveTests`, on a real PostgreSQL, is what sees a read the list misses: after every page's reads, no row of the message schema
+changed and no object was created, and a tenant database added after the host started was neither listed nor migrated.
+
+*Writes.* Two capabilities, both `false` by default (D4): `ReplayDeadLetters` calls `IDeadLetters.ReplayMatchingAsync` and `DiscardDeadLetters`
+`IDeadLetters.DiscardMatchingAsync`, always on one store's own `IDeadLetters`, never on a composite. The studio sends nothing and runs no handler: replay
+marks rows replayable, and Wolverine's own durability agent moves them back to the inbox, so a host whose durability mode runs no agent sees them stay
+marked. A write takes one message, the selected rows, or the filtered set; for a set, the visitor confirms the store, the filter and the count, and the
+service counts again under the same query and refuses when the number changed. Each goes `WolverineCapabilityGuard.Require` → the store policy → the write
+policy → the operation → the audit entry, written on a refusal and a failure as well (hard rule 5).
+
+*Authorization* (D5's layers, on a resource of the module's own, never handed to another module's handler: D30):
+
+```csharp
+public sealed record WolverineStoreResource(string Store, string? TenantId, string? Capability);
+```
+
+`Store` is the store's `Uri` as Wolverine writes it. The shell's `AuthorizationPolicy` decides who gets in, and the Message handlers page, which shows
+configuration, asks nothing more. `StoreAuthorizationPolicy` is asked on every data call: a whole-store read (counts, stuck messages, nodes) asks
+`(Store, null, null)`; a list filtered to a tenant asks `(Store, tenant, null)` and passes Wolverine the same tenant; one opened message is asked with its
+own tenant, and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
+shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
+that no policy answers refuses the host at start (`WolverineStartupGuard`), as does a host with no Wolverine. A message body is opened under the store
+policy, as a document is, with no capability of its own, and the opening is audited.
+
+*What is shown of a message.* A body is drawn by the shell's `JsonView` when its content type says JSON and it parses, and otherwise as its size and
+content type; it is never deserialized into the message's CLR type, and `JsonView`'s download stays off. The headers the Kafka module masks
+(`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, compared ignoring case) are masked here too. A value a visitor typed reaches
+the log only through `StudioLogValue`.
+
+*Addresses and events.* The pages are compiled at `/wolverine` and served at `{mount}/wolverine/…`; the store and tenant travel in the query string as
+`mstore` and `mtenant`, which no other module reads. Audit and log events are 9700 to 9749:
+
+| Id | Name | Level | What |
+|---|---|---|---|
+| 9700 | `DeadLettersReplayed` | Information | audit: a replay ran, or failed, with the count confirmed and the count affected |
+| 9701 | `DeadLettersDiscarded` | Information | audit: a discard ran, or failed |
+| 9702 | `WolverineCapabilityDenied` | Warning | audit: a write asked for a capability that is off |
+| 9703 | `WolverineStoreDenied` | Warning | audit: a store, tenant or write policy refused a write or the opening of a message |
+| 9704 | `DeadLetterOpened` | Information | audit: one dead letter, its headers and body, was shown |
+| 9720 | `WolverinePolicyFailed` | Warning | a policy threw; once per ten minutes per policy and kind of failure, Debug in between |
+| 9721 | `WolverineStoreReadFailed` | Warning | a read timed out or failed; once per ten minutes per store and kind, Debug in between |
+
+9722 to 9749 are held for the module.

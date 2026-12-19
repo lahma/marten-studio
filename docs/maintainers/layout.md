@@ -368,7 +368,7 @@ docs/maintainers/                        Maintainer reference moved out of AGENT
                                          behind the rules (decision-notes.md) and the full texts of the rules
                                          and decisions AGENTS.md summarises, by area: hard-rules.md,
                                          architecture.md, sql-and-catalog.md, marten.md, kafka.md,
-                                         authorization.md, health-engine.md, ui.md, plan-analyzer.md,
+                                         wolverine.md, authorization.md, health-engine.md, ui.md, plan-analyzer.md,
                                          testing.md and build-and-release.md, and v2-public-api.md, the
                                          record of the 2.0 renames; never packed
 src/DataStudio.Postgres/Services/Relationships/    The relationship graph's reads and builder over pg_catalog (its DTOs, layout and diagram are the kit's)

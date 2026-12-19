@@ -1248,3 +1248,24 @@ Dekaf 1.34.0 is the first release whose consumer bounds the size of a decompress
 - **The classification tripwires**, which fail on any setting of Dekaf's options or builders that no class names, pass at 1.34.0 and at 1.35.0 with `ClientStateListener` (both clients), `MaxDecompressedBatchBytes` and `QueuedMinMessages` neutralized. `WolverineFx.Kafka` 7.0.0 asks for Dekaf 1.32.1 or later, below the new floor, so a Wolverine 7 host that adds the driver resolves 1.34.0 or later, which the live Wolverine 7 test runs.
 - **Tested** at the floor (`DataStudio.Kafka.Tests`, `DataStudio.Kafka.Integration.Tests` in full) and at the latest (`DataStudio.Kafka.Tests` and the Dekaf classes of the integration suite), and the fences (`KafkaDekafFenceTests`, `KafkaFenceTests`, `KafkaCoreFenceTests`).
 - **What moved:** the rows and comments in `Directory.Packages.props`, D3, the budget table, `docs/maintainers/build-and-release.md`, `docs/maintainers/kafka.md`, `docs/kafka.md`, `docs/stability.md`, `docs/upgrading.md` and the package READMEs that state the floor, and the Dekaf words baseline by one sentence (`BatchTooLarge`) and one reworded reason (`DefaultsPinned`).
+
+**2026-12-19 - `WolverineFx` added to `src/DataStudio.Wolverine` (the Wolverine module, #220, D57), and `WolverineFx.Postgresql` and `WolverineFx.Marten` to its integration suite and its sample host only.**
+A host whose Wolverine keeps its inbox, outbox and dead letters in a database had nothing to mount for it: the Kafka adapter's `WolverineFx.Kafka` lists Kafka
+clusters and reads no message store (D43), and the database modules see the `wolverine_*` tables only as a library's tables. Nothing in the budget can read a
+Wolverine message store through Wolverine, which is what D57 requires instead of SQL of our own against tables that are Wolverine's to change.
+
+- **`WolverineFx`, `[7.0.0, 8.0.0)`, in `src/DataStudio.Wolverine`, `tests/DataStudio.Wolverine.Tests`, `tests/DataStudio.Wolverine.Integration.Tests` and `samples/DataStudio.Sample.Wolverine`.** The
+  store API every page reads (`IMessageStore`, `IMessageStoreAdmin`, `IDeadLetters`, `IScheduledMessages`, `INodeAgentPersistence`, the durability-pass
+  reads, `HandlerGraph` and the capability descriptors) is in its one assembly, `Wolverine.dll`, and is identical in 7.0.0 and 7.2.0 (decompiled
+  2026-12-19), so the floor is 7.0.0 and the latest tested 7.2.0; a range below 8 because one build of the module cannot run on two majors (D3). Its
+  net10.0 asset asks for JasperFx and JasperFx.Events 3.24.1 (above the 3.24.0 Marten 10.0.0 brings, as `WolverineFx.Kafka` 7.0.0 already raises a
+  Wolverine host), `Microsoft.Extensions.*` 10.0.0 (`ObjectPool` 10.0.2), `NewId` 4.0.1 and `Cronos` 0.11.0, all unpinned, and two build-time packages:
+  `JasperFx.SourceGenerator` (`include="All"`), which the module drops at `CoreCompile` as the Kafka adapter and the Marten module do, and
+  `WolverineFx.Analyzers`. No Weasel and no driver. A conditional row (`DataStudioWolverinePinsWolverine`, set by the four projects above), because an
+  unconditional one would pin, through `CentralPackageTransitivePinningEnabled`, the `WolverineFx` the Kafka adapter takes through `WolverineFx.Kafka`, and
+  write it into the adapter's nuspec.
+- **`WolverineFx.Postgresql` and `WolverineFx.Marten` 7.0.0, in `tests/DataStudio.Wolverine.Integration.Tests` and `samples/DataStudio.Sample.Wolverine` only.** A real
+  Wolverine on PostgreSQL to read, alone and with `IntegrateWithWolverine()`, which is the host of #220. No shipped package references either
+  (`WolverineFenceTests`). They bring `WolverineFx.RDBMS`, `Weasel.Postgresql` 10.0.2 and, through `WolverineFx.Marten`, Marten 10.0.1, which is above the
+  Marten module's floor (10.0.0): the sample and the live suite resolve it through a switch of their own, measured and recorded by the packet that adds
+  them, and the Marten module's floor does not move.
