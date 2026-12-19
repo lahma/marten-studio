@@ -176,7 +176,7 @@ independent once step 4 is in.
 - [x] 10. **`studio-implementer`.** (WM-10 `61c0b7849`, with the module's `Browser/` checks over the sample) `samples/DataStudio.Sample.Wolverine` and `docs/sample.md`. The sample and the
   live suite resolve Marten 10.0.1, which `WolverineFx.Marten` 7.0.0 declares, through a switch of their own; the
   Marten module's floor stays 10.0.0.
-- [ ] 11. **`studio-implementer`.** Build and release: `build/Build.Publish.cs` (pack after the shell, the nuspec
+- [x] 11. **`studio-implementer`.** (WM-11 `b4ec972c4`; the new id's empty validation baseline goes with step 13's baseline move) Build and release: `build/Build.Publish.cs` (pack after the shell, the nuspec
   asserted line by line, the publish order), `--wolverine-version` with `DataStudioWolverineFloor` and
   `DataStudioWolverineLatest`, the regenerated workflows (hard rule 2), `PackReadinessTests`.
 - [ ] 12. **`studio-grunt`.** The counts and lists every document repeats: fourteen packages to fifteen, ten test
