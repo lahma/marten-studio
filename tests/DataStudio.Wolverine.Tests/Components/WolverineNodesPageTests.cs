@@ -215,7 +215,7 @@ public class WolverineNodesPageTests
 
         IRenderedComponent<WolverineNodes> page = context.Render<WolverineNodes>();
 
-        page.WaitForAssertion(() => nodes.StateCalls.Should().Be(1));
+        Polling.Until(() => nodes.StateCalls == 1, "the page to ask the store for its nodes");
         page.FindAll("[data-ms-main]").Should().BeEmpty();
 
         never.SetException(new InvalidOperationException("secret"));

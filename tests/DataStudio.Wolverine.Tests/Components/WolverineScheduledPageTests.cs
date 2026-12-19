@@ -113,7 +113,7 @@ public class WolverineScheduledPageTests
 
         IRenderedComponent<WolverineScheduled> page = context.Render<WolverineScheduled>();
 
-        page.WaitForAssertion(() => items.Queries.Should().HaveCount(1));
+        Polling.Until(() => items.Queries.Count == 1, "the page to query the scheduled messages");
         page.FindAll("[data-ms-main]").Should().BeEmpty();
 
         never.SetResult();
