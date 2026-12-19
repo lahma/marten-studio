@@ -79,7 +79,8 @@
                 }
             </FactLine>
 
-            @if ((listed?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
+            @* The line says how to read the list only while a tenant is chosen: with none, "every tenant's" is what a list is. *@
+            @if (State.Tenant is not null && (listed?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
             {
                 <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreMessages" />
             }
@@ -141,12 +142,12 @@
                             <tr>
                                 <th>@WolverineText.ColumnDue</th>
                                 <th>@WolverineText.ColumnMessageType</th>
-                                <th>@WolverineText.ColumnAddress</th>
-                                <th>@WolverineText.ColumnAttempts</th>
                                 @if (ShowTenant)
                                 {
                                     <th>@WolverineText.ColumnTenant</th>
                                 }
+                                <th>@WolverineText.ColumnAddress</th>
+                                <th>@WolverineText.ColumnAttempts</th>
                                 @if (listed.ShowsSource)
                                 {
                                     <th>@WolverineText.ColumnSource</th>
@@ -173,12 +174,12 @@
                                         }
                                     </td>
                                     <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>
-                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Destination">@row.Destination</td>
-                                    <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
                                     @if (ShowTenant)
                                     {
                                         <td class="ms-table-cell">@row.TenantId</td>
                                     }
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Destination"><span class="ms-wm-clip ms-wm-clip-address">@row.Destination</span></td>
+                                    <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
                                     @if (listed.ShowsSource)
                                     {
                                         <td class="ms-table-cell">@row.Source</td>

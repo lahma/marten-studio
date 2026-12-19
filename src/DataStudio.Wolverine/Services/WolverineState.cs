@@ -67,6 +67,15 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
     /// <summary>The stores the policy lists for this visitor, in the catalog's order.</summary>
     public IReadOnlyList<WolverineStoreEntry> AvailableStores { get; private set; } = [];
 
+    /// <summary>
+    /// The tenant ids the selector offers for <see cref="ActiveStore" />: those Wolverine holds for it that the store policy allows the visitor to address (the policy is asked about each, so that a list never names a tenant a
+    /// visitor may not read), at most <see cref="MaxListedTenants" />. Empty for a store with none; a tenant past the cap, or one Wolverine does not list, is typed.
+    /// </summary>
+    public IReadOnlyList<string> AvailableTenants { get; private set; } = [];
+
+    /// <summary>The most tenants the selector lists (and asks the policy about) for one store.</summary>
+    public const int MaxListedTenants = 200;
+
     /// <summary>Whether the address's own store and tenant were read; the address is not rewritten before they were.</summary>
     public bool AddressRead { get; private set; }
 
@@ -185,8 +194,38 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
         }
     }
 
-    /// <summary>Lists, filters and picks: the one place the scope is decided.</summary>
+    /// <summary>Decides the scope, then the tenants the selector offers for the store it settled on.</summary>
     private async Task ResolveAsync(CancellationToken cancellationToken)
+    {
+        await ResolveScopeAsync(cancellationToken);
+
+        AvailableTenants = ActiveStore is { } active ? await ListTenantsAsync(active, cancellationToken) : [];
+    }
+
+    private async Task<IReadOnlyList<string>> ListTenantsAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        IEnumerable<string> known = entry.TenantIds.Take(MaxListedTenants);
+
+        if (!authorization.IsEnabled)
+        {
+            return [.. known];
+        }
+
+        List<string> allowed = [];
+
+        foreach (string tenant in known)
+        {
+            if (await authorization.IsAuthorizedAsync(entry.Store, tenant, null, cancellationToken))
+            {
+                allowed.Add(tenant);
+            }
+        }
+
+        return allowed;
+    }
+
+    /// <summary>Lists, filters and picks: the one place the scope is decided.</summary>
+    private async Task ResolveScopeAsync(CancellationToken cancellationToken)
     {
         WolverineStoreList list = catalog.Stores();
 
@@ -254,7 +293,7 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
 
     /// <summary>What a handler of <see cref="ScopeChanged" /> would redraw for: the status, the store, the tenant and the stores listed.</summary>
     private string Fingerprint() =>
-        $"{Status}|{ActiveStore?.Store}|{Tenant}|{string.Join('\u001f', AvailableStores.Select(static x => x.Store))}";
+        $"{Status}|{ActiveStore?.Store}|{Tenant}|{string.Join('\u001f', AvailableStores.Select(static x => x.Store))}|{string.Join('\u001f', AvailableTenants)}";
 
     private async Task NotifyAsync()
     {

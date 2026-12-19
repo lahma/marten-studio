@@ -16,12 +16,6 @@ All tenants
 [AnyOption]
 any
 
-[ApplyTenant]
-Apply tenant
-
-[ApplyTenantButton]
-Apply
-
 [ArchivedNo]
 not archived
 
@@ -619,6 +613,9 @@ No scheduled messages match
 [NoScheduledMatchFilter]
 No scheduled message matches these filters.
 
+[NoStoreSelector]
+No message store
+
 [NoStoreYouMaySee]
 There is no message store you may see here.
 
@@ -687,6 +684,18 @@ Nothing is stuck
 
 [NothingStuckDescription]
 No node-less message is waiting in this message store.
+
+[OtherTenant]
+Other…
+
+[OtherTenantHint]
+Type the tenant id and press Enter
+
+[OtherTenantLabel]
+Other tenant
+
+[OtherTenantPlaceholder]
+Tenant id
 
 [OutcomeLabel]
 Outcome of the last action
@@ -1131,6 +1140,9 @@ Show agents (<count>)
 
 [ShowSystemEndpoints("<count>")]
 Show Wolverine's own endpoints (<count>)
+
+[StoreOption("<name>", "<kind>")]
+<name> · <kind>
 
 [StuckAbout("<inbox>", "<outbox>")]
 These are the messages of one message store that no node is moving: Wolverine's durability agent recovers them, so a row here waits for an agent that is not running, or that has not got to it yet. Incoming: the inbox rows a node released (owner none) and, when the application set an inbox stale time, the rows any node has held for longer than it (inbox stale time: <inbox>). Outgoing: the outbox rows no node owns, oldest first, written before the outbox stale time (outbox stale time: <outbox>). Scheduled: the scheduled messages whose time passed longer ago than Wolverine's poll for them (its scheduled job polling time) and that have still not been released. Each count is Wolverine's own (IDurabilityPassInboxSource and IStaleOutgoingSource), and each list shows the first 50 rows, never a message body. The studio claims, restarts, reassigns and releases nothing.

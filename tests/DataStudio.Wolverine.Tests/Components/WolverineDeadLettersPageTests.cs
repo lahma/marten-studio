@@ -59,8 +59,10 @@ public class WolverineDeadLettersPageTests
         Row(page, 0)[1..].Should().Equal("PlaceOrder", "InvalidOperationException boom", "local://orders/", "replayable", "0");
         page.Find("table.ms-table tbody td:nth-child(2)").GetAttribute("title").Should().Be("Orders.PlaceOrder", "the full name is in the title");
         page.Find("table.ms-table tbody td:nth-child(2) a").GetAttribute("href").Should().Contain("wolverine/dead-letter?").And.Contain("id=" + letter.Id.ToString("D"));
-        page.Find("table.ms-table tbody td:nth-child(3)").GetAttribute("title").Should().Be("System.InvalidOperationException");
+        page.Find("table.ms-table tbody td:nth-child(3)").GetAttribute("title").Should().Be("System.InvalidOperationException: boom\nsecond line", "the whole text is the cell's title");
+        page.Find("table.ms-table tbody td:nth-child(3) .ms-wm-clip").Should().NotBeNull("the exception is one line, cut by an ellipsis");
         page.Find("table.ms-table tbody td:nth-child(4)").ClassList.Should().Contain("ms-table-cell-mono");
+        page.Find("table.ms-table tbody td:nth-child(4) .ms-wm-clip-address").TextContent.Should().Be("local://orders/");
         page.Find("table.ms-table tbody td:nth-child(1) span[title]").GetAttribute("title").Should().Be("2026-12-01 10:00:00", "the exact time is on hover, in the circuit's zone");
         Text(page.Find(".ms-fact-line")).Should().Contain("1 dead letter").And.Contain("1 replayable");
     }
@@ -139,11 +141,26 @@ public class WolverineDeadLettersPageTests
         letters.Items.Add(FakeDeadLetters.Letter(tenant: "t1"));
         letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2"));
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mtenant=t1");
 
         Text(page.Find(".ms-wdl-shared")).Should().Be("Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.");
         page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
-        page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[4].TextContent).Should().BeEquivalentTo("t1", "t2");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Tenant", "Endpoint", "Replayable", "Replays");
+        // The tenant stands before the endpoint, which is cut.
+        page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[3].TextContent).Should().BeEquivalentTo("t1", "t2");
+    }
+
+    [Fact]
+    public void The_every_tenants_line_stands_only_while_a_tenant_is_chosen_and_the_rows_name_their_tenant_either_way()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"]);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: "t1"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.FindAll(".ms-wdl-shared").Should().BeEmpty("with no tenant chosen, \"every tenant's\" is what a list is: the line changes nothing");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
     }
 
     [Fact]

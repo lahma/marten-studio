@@ -100,13 +100,20 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
             Guid mine = await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.Mine", new InvalidOperationException("mine"), tenant: "t1");
             Guid theirs = await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.Theirs", new InvalidOperationException("theirs"), tenant: "t2");
 
-            // The whole store sees both, each with its tenant, and the line that says the list is every tenant's.
+            // The whole store sees both, each with its tenant (the column before the endpoint), and, while a tenant is chosen, the line that says the list is every tenant's: with none chosen the line changes nothing, so it is not drawn.
             using (WolverineShellContext whole = LiveWolverine.Context(host))
             {
                 var page = LiveWolverine.RenderQueue(whole);
                 page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+                page.FindAll(".ms-wdl-shared").Should().BeEmpty();
+                page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[3].TextContent.Trim()).Should().BeEquivalentTo("t1", "t2");
+            }
+
+            using (WolverineShellContext chosen = LiveWolverine.Context(host))
+            {
+                var page = LiveWolverine.RenderQueue(chosen, "?mtenant=t1");
+                page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
                 page.FindAll(".ms-wdl-shared").Should().ContainSingle();
-                page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[4].TextContent.Trim()).Should().BeEquivalentTo("t1", "t2");
             }
 
             using WolverineShellContext tenant = LiveWolverine.Context(host, static o => o.StoreAuthorizationPolicy = "stores");

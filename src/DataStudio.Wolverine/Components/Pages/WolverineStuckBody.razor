@@ -53,7 +53,7 @@
             <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.StuckNoAgent" />
         }
 
-        @if (report.ShowsEveryTenant)
+        @if (State.Tenant is not null && report.ShowsEveryTenant)
         {
             <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreMessages" />
         }
@@ -63,55 +63,61 @@
             <div data-ms-main>
                 @foreach (WolverineStuckFinding finding in report.Findings.Where(static x => x.Opens))
                 {
-                    <FindingRow Id="@("stuck-" + finding.Kind)" Severity="warning" SeverityLabel="@WolverineText.SeverityWarning" Subject="@Title(finding.Kind)" Summary="@Summary(finding)" HeadingLevel="2" @key="finding.Kind">
-                        <p class="ms-muted">@Meaning(finding.Kind)</p>
-                        @if (finding.Rows.Count > 0)
-                        {
-                            @if (finding.Count is { } total && total > finding.Rows.Count)
+                    @* The finding's title is its summary and its count the trailing words, both in the UI font: a FindingRow's Subject is an object's name and is drawn in the code font. *@
+                    <FindingRow Id="@("stuck-" + finding.Kind)" Severity="warning" SeverityLabel="@WolverineText.SeverityWarning" Summary="@Title(finding.Kind)" HeadingLevel="2" @key="finding.Kind">
+                        <Trailing>@Summary(finding)</Trailing>
+                        <ChildContent>
+                            <p class="ms-muted">@Meaning(finding.Kind)</p>
+                            @if (finding.Rows.Count > 0)
                             {
-                                <p class="ms-muted">@WolverineText.StuckFirst(WolverineDisplay.Number(finding.Rows.Count), WolverineDisplay.Number(total))</p>
-                            }
+                                @if (finding.Count is { } total && total > finding.Rows.Count)
+                                {
+                                    <p class="ms-muted">@WolverineText.StuckFirst(WolverineDisplay.Number(finding.Rows.Count), WolverineDisplay.Number(total))</p>
+                                }
 
-                            <TableScroll Label="@WolverineText.StuckTableLabel(Title(finding.Kind))">
-                                <table class="ms-table">
-                                    <thead>
-                                        <tr>
-                                            <th>@WolverineText.ColumnMessageType</th>
-                                            <th>@WolverineText.ColumnAddress</th>
-                                            <th>@(finding.Kind == WolverineStuckKind.ScheduledPastDue ? WolverineText.ColumnDueSince : WolverineText.ColumnSent)</th>
-                                            <th>@WolverineText.ColumnOwner</th>
-                                            <th>@WolverineText.ColumnAttempts</th>
-                                            @if (ShowTenant(finding))
-                                            {
-                                                <th>@WolverineText.ColumnTenant</th>
-                                            }
-                                            <th>@WolverineText.ColumnId</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (WolverineStuckRow row in finding.Rows)
-                                        {
-                                            <tr class="ms-table-row" @key="row.Id">
-                                                <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>
-                                                <td class="ms-table-cell ms-table-cell-mono" title="@row.Address">@row.Address</td>
-                                                <td class="ms-table-cell"><span title="@Preferences.FormatInSelectedTimeZone(row.Time, "yyyy-MM-dd HH:mm:ss")"><TimeAgo Timestamp="@row.Time" /></span></td>
-                                                <td class="ms-table-cell ms-table-cell-mono">@(row.OwnerId == 0 ? WolverineText.OwnerNone : WolverineText.OwnerNumber(WolverineDisplay.Number(row.OwnerId)))</td>
-                                                <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
+                                <TableScroll Label="@WolverineText.StuckTableLabel(Title(finding.Kind))" Class="ms-wm-flat">
+                                    <table class="ms-table">
+                                        <thead>
+                                            <tr>
+                                                <th>@WolverineText.ColumnMessageType</th>
                                                 @if (ShowTenant(finding))
                                                 {
-                                                    <td class="ms-table-cell">@row.TenantId</td>
+                                                    <th>@WolverineText.ColumnTenant</th>
                                                 }
-                                                <td class="ms-table-cell ms-table-cell-mono"><BreakableName Value="@row.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture)" /></td>
+                                                <th>@WolverineText.ColumnAddress</th>
+                                                <th>@(finding.Kind == WolverineStuckKind.ScheduledPastDue ? WolverineText.ColumnDueSince : WolverineText.ColumnSent)</th>
+                                                <th>@WolverineText.ColumnOwner</th>
+                                                <th>@WolverineText.ColumnAttempts</th>
+                                                <th>@WolverineText.ColumnId</th>
                                             </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </TableScroll>
-                        }
-                        else
-                        {
-                            <p class="ms-muted">@WolverineText.StuckRowsNotRead</p>
-                        }
+                                        </thead>
+                                        <tbody>
+                                            @foreach (WolverineStuckRow row in finding.Rows)
+                                            {
+                                                <tr class="ms-table-row" @key="row.Id">
+                                                    <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>
+                                                    @if (ShowTenant(finding))
+                                                    {
+                                                        <td class="ms-table-cell">@row.TenantId</td>
+                                                    }
+                                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Address"><span class="ms-wm-clip ms-wm-clip-address">@row.Address</span></td>
+                                                    <td class="ms-table-cell"><span title="@Preferences.FormatInSelectedTimeZone(row.Time, "yyyy-MM-dd HH:mm:ss")"><TimeAgo Timestamp="@row.Time" /></span></td>
+                                                    @* Who holds the row is words (none, node 3), so the UI font. *@
+                                                    <td class="ms-table-cell">@(row.OwnerId == 0 ? WolverineText.OwnerNone : WolverineText.OwnerNumber(WolverineDisplay.Number(row.OwnerId)))</td>
+                                                    <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
+                                                    @* An id is one line: the store kit's id cell (mono, never wrapped, clipped), the whole id its title. *@
+                                                    <td class="ms-table-cell ms-table-cell-mono ms-id-cell"><span class="ms-id-text" title="@IdText(row.Id)">@IdText(row.Id)</span></td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </TableScroll>
+                            }
+                            else
+                            {
+                                <p class="ms-muted">@WolverineText.StuckRowsNotRead</p>
+                            }
+                        </ChildContent>
                     </FindingRow>
                 }
             </div>
@@ -179,6 +185,8 @@
     private static string Summary(WolverineStuckFinding finding) => finding.Failure is { } failure
         ? WolverineText.StuckReadFailed(WolverineDisplay.Failure(failure))
         : WolverineText.StuckCount(WolverineDisplay.Number(finding.Count), WolverineDisplay.Noun(finding.Count ?? 0, WolverineText.MessageNoun, WolverineText.MessagesNoun));
+
+    private static string IdText(Guid id) => id.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool ShowTenant(WolverineStuckFinding finding) => finding.Rows.Any(static x => x.TenantId is not null);
 

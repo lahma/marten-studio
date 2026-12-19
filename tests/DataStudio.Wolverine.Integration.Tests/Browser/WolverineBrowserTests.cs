@@ -90,6 +90,33 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>The height of the page's header.</summary>
+    private const string HeaderHeightScript = "() => { const h = document.querySelector('header.ms-header'); return h === null ? -1 : h.getBoundingClientRect().height; }";
+
+    /// <summary>Every visible scroll region of a table that holds more than it shows: a table that is cut at 1440 px.</summary>
+    private const string CutTablesScript =
+        """
+        () => [...document.querySelectorAll('.ms-table-scroll')].filter(e => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1)
+            .map(e => (e.getAttribute('aria-label') || 'a table') + ': holds ' + e.scrollWidth + ' px, shows ' + e.clientWidth + ' px')
+        """;
+
+    /// <summary>Every visible body row of a data table that is taller than the table's row height allows with a chip or a link in it: a cell that wraps.</summary>
+    private const string TallRowsScript =
+        """
+        () => [...document.querySelectorAll('table.ms-table tbody tr')].filter(e => e.checkVisibility() && e.closest('.ms-wdl-side') === null && ![...e.cells].some(c => c.colSpan > 1) && e.getBoundingClientRect().height > 40)
+            .map(e => Math.round(e.getBoundingClientRect().height) + ' px: ' + e.innerText.replace(/\s+/g, ' ').slice(0, 80))
+        """;
+
+    /// <summary>Every visible sentence, label or chip that is drawn in the code font: only identifiers, addresses, type names, versions and numbers are.</summary>
+    private const string CodeFontWordsScript =
+        """
+        () => {
+            const words = '.ms-chip, .ms-finding-summary, .ms-finding-trailing, .ms-finding-severity, .ms-fact-label, .ms-line-disclosure-notice, .ms-empty-description, .ms-muted, .ms-page > h1, .ms-section > h2, .ms-page-identity, th';
+            return [...document.querySelectorAll(words)].filter(e => e.checkVisibility() && getComputedStyle(e).fontFamily.split(',')[0].includes('Mono'))
+                .map(e => e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\s+/).join('.') + ': ' + e.innerText.replace(/\s+/g, ' ').slice(0, 60));
+        }
+        """;
+
     private static readonly (string Name, string Path)[] Pages =
     [
         ("Message stores", ""),
@@ -101,7 +128,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         ("Message handlers", "handlers"),
     ];
 
-    private static async Task SettledAsync(StudioPage studio, string what)
+    internal static async Task SettledAsync(StudioPage studio, string what)
     {
         // Exactly one visible main content: the loading line carries none (D55), so this is also "the read finished".
         await studio.Page.WaitForFunctionAsync(
@@ -113,7 +140,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>The address of the first dead letter of the list, which the "one dead letter" page is opened at.</summary>
-    private static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string query = "")
+    internal static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string query = "")
     {
         await studio.GoAsync(host.WolverineUrl("dead-letters" + query));
         ILocator link = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr td a[href*='dead-letter?']").First;
@@ -244,13 +271,13 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 return top - standing;
             }
 
-            // Scheduled messages: the notice that stays is on the page.
-            await studio.GoAsync(fixture.Host.WolverineUrl("scheduled"));
+            // Scheduled messages: the notice that stays is on the page. It stands only while a tenant is chosen (D55 rule 4: it changes how to read the list only then), so the address chooses one.
+            await studio.GoAsync(fixture.Host.WolverineUrl("scheduled") + "?mtenant=" + DataStudioTenant);
             await SettledAsync(studio, "scheduled");
             double scheduled = await MeasureAsync("Scheduled messages (notice)");
 
             // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then, reported only, the selection bar with another row selected.
-            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters"));
+            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters") + "?mtenant=" + DataStudioTenant);
             await SettledAsync(studio, "dead letters");
             ILocator boxes = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]");
             await boxes.First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
@@ -284,6 +311,78 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             }
 
             studio.AssertClean("measuring the standing lines");
+        });
+    }
+
+    /// <summary>
+    /// WM-14: the header is one row, as tall as the Marten pages' in the same host; no sentence, label or chip is in the code font; a row of a list or an opened finding is at the table's row height (an id, an address and an exception
+    /// are one line each); and no table is cut at 1440 px.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_header_is_one_row_as_tall_as_the_martens_and_no_row_wraps_no_table_is_cut_and_no_sentence_is_in_the_code_font()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-ux", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            List<string> problems = [];
+            List<string> measurements = [];
+
+            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten"));
+            await studio.Page.WaitForFunctionAsync("() => document.querySelector('header.ms-header .ms-scope-selector') !== null", null, new PageWaitForFunctionOptions { Timeout = StudioPage.ContentTimeout });
+            double marten = await studio.Page.EvaluateAsync<double>(HeaderHeightScript);
+            measurements.Add(string.Format(CultureInfo.InvariantCulture, "Marten pages: header {0:0.#} px", marten));
+
+            foreach ((string name, string path) in Pages)
+            {
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                await studio.GoAsync(address);
+                await SettledAsync(studio, name);
+
+                if (path == "stuck")
+                {
+                    await studio.Page.Locator("details.ms-finding-row#stuck-IncomingNotHandled > summary").ClickAsync();
+                    await studio.Page.Locator("details.ms-finding-row#stuck-IncomingNotHandled table.ms-table tbody tr").First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+                }
+
+                double header = await studio.Page.EvaluateAsync<double>(HeaderHeightScript);
+                measurements.Add(string.Format(CultureInfo.InvariantCulture, "{0}: header {1:0.#} px (the Marten pages' {2:0.#} px)", name, header, marten));
+
+                if (Math.Abs(header - marten) > 1)
+                {
+                    problems.Add($"{name}: the header is {header:0.#} px, the Marten pages' is {marten:0.#} px");
+                }
+
+                // The header is one row: the selector's controls stand side by side, none under another.
+                double[] tops = await studio.Page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('header.ms-header .ms-scope-selector > .ms-header-control')].map(e => Math.round(e.getBoundingClientRect().top))");
+
+                if (tops.Distinct().Count() > 1)
+                {
+                    problems.Add($"{name}: the selector's controls stand on {tops.Distinct().Count()} rows ({string.Join(", ", tops)})");
+                }
+
+                foreach (string cut in await studio.Page.EvaluateAsync<string[]>(CutTablesScript))
+                {
+                    problems.Add($"{name}: a table is cut at 1440 px: {cut}");
+                }
+
+                foreach (string tall in await studio.Page.EvaluateAsync<string[]>(TallRowsScript))
+                {
+                    problems.Add($"{name}: a row is over the row height: {tall}");
+                }
+
+                foreach (string mono in await studio.Page.EvaluateAsync<string[]>(CodeFontWordsScript))
+                {
+                    problems.Add($"{name}: words in the code font: {mono}");
+                }
+            }
+
+            foreach (string line in measurements)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(line);
+            }
+
+            problems.Should().BeEmpty("the Wolverine pages read as the Marten pages do: {0}", string.Join("; ", problems));
+            studio.AssertClean("measuring the header, the rows and the tables");
         });
     }
 

@@ -107,8 +107,9 @@
                                 bool opened = open.Contains(node.NodeId);
 
                                 <tr class="ms-table-row" id="@NodeId(node)" @key="node.NodeId">
-                                    <td class="ms-table-cell ms-table-cell-mono">
-                                        @WolverineDisplay.Number(node.Number)
+                                    @* The number is the code font's, the chip's word the UI font's. *@
+                                    <td class="ms-table-cell">
+                                        <span class="ms-table-cell-mono">@WolverineDisplay.Number(node.Number)</span>
                                         @if (node.IsLeader)
                                         {
                                             @(" ")
@@ -173,7 +174,7 @@
                     }
                     else
                     {
-                        <TableScroll Label="@WolverineText.RestrictionsTableLabel">
+                        <TableScroll Label="@WolverineText.RestrictionsTableLabel" Class="ms-wm-flat">
                             <table class="ms-table">
                                 <thead>
                                     <tr>
@@ -214,7 +215,7 @@
                     {
                         bool showAgent = records.Any(static x => x.Agent is not null);
 
-                        <TableScroll Label="@WolverineText.NodeRecordsTableLabel">
+                        <TableScroll Label="@WolverineText.NodeRecordsTableLabel" Class="ms-wm-flat">
                             <table class="ms-table">
                                 <thead>
                                     <tr>

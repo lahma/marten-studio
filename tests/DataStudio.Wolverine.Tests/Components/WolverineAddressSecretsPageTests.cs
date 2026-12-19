@@ -100,7 +100,7 @@ public class WolverineAddressSecretsPageTests
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
-        page.Markup.Should().Contain(CleanedHtml);
+        // A type name or an address is drawn with soft breaks (<wbr>), which add no character: the text is the cleaned address whole.
         page.FindAll(".ms-fact").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(3, "received at, destination and reply to");
         NoSecret(page.Markup);
     }

@@ -70,11 +70,25 @@ internal static class WolverineText
     /// <summary>The tenant filter's placeholder, and what it means while it is empty.</summary>
     public const string AllTenants = "All tenants";
 
-    /// <summary>The tenant filter's apply button.</summary>
-    public const string ApplyTenantButton = "Apply";
+    /// <summary>The tenant select's last entry, which opens a box for a tenant the list does not hold (a tenant past the list's cap, or one Wolverine does not list).</summary>
+    public const string OtherTenant = "Other…";
 
-    /// <summary>The accessible name of the tenant filter's apply button.</summary>
-    public const string ApplyTenant = "Apply tenant";
+    /// <summary>The accessible name of the box the "Other…" entry opens.</summary>
+    public const string OtherTenantLabel = "Other tenant";
+
+    /// <summary>The placeholder of the box the "Other…" entry opens.</summary>
+    public const string OtherTenantPlaceholder = "Tenant id";
+
+    /// <summary>The hint of the box the "Other…" entry opens: a typed tenant applies on Enter.</summary>
+    public const string OtherTenantHint = "Type the tenant id and press Enter";
+
+    /// <summary>What the header's selector says in place of a store when the visitor has none to choose.</summary>
+    public const string NoStoreSelector = "No message store";
+
+    /// <summary>A store in the header's picker when it is not the main one: its database and schema, then what it is.</summary>
+    /// <param name="name">The database and schema.</param>
+    /// <param name="kind">The words for its kind.</param>
+    public static string StoreOption(string name, string kind) => $"{name} · {kind}";
 
     /// <summary>What the frame says when the application holds no message store the visitor may see.</summary>
     public const string NoStoreYouMaySee = "There is no message store you may see here.";

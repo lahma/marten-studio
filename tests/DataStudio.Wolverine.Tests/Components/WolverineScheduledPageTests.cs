@@ -189,10 +189,11 @@ public class WolverineScheduledPageTests
         using WolverineShellContext owner = context;
         items.Items.AddRange([FakeScheduledMessages.Message(tenant: "t1"), FakeScheduledMessages.Message(tenant: "t2")]);
 
-        IRenderedComponent<WolverineScheduled> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared));
+        IRenderedComponent<WolverineScheduled> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
 
         Text(page.Find(".ms-line-disclosure-text")).Should().Contain("every tenant's");
         page.FindAll("table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
+        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Message type", "Tenant", "Address", "Attempts");
     }
 
     [Fact]
