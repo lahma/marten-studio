@@ -50,13 +50,32 @@ Wolverine itself has found it. A store's `Describe()` is never shown, because it
 (`IHostApplicationLifetime.ApplicationStarted`), the module resolves nothing of Wolverine, lists no store and says that Wolverine has not started; a
 host with no Wolverine is told by its registrations (`IServiceProviderIsService`), never by building Wolverine's runtime.
 
-*The allow-list.* `WolverineCallAllowListTests` reads the IL of `DataStudio.Wolverine.dll` and matches every call, virtual call, constructor call and method
-group whose target is declared in an assembly whose name starts with `Wolverine` or `JasperFx`, a lambda's body included (a method token it cannot resolve
-is a failure, not a skip). Each entry names the studio type that makes the call, the member, the type that declares it and, for a write, the capability
-that gates it. It is checked both ways: a call that is not on the list fails, and an entry that no call uses fails, because a stale entry would let the next
-call through unseen. No member of `IMessageBus`, `IMessageContext`, `IMessageInbox`, `IMessageOutbox` or `ITenantedSource.RefreshAsync` may ever be on it.
-`WolverineReadsWriteNothingLiveTests`, on a real PostgreSQL, is what sees a read the list misses: after every page's reads, no row of the message schema
-changed and no object was created, and a tenant database added after the host started was neither listed nor migrated.
+*The allow-list.* `WolverineCallAllowListTests` reads the IL of `DataStudio.Wolverine.dll`, lambdas, closures and state machines included (a token it
+cannot resolve is a failure, not a skip), and reports what can reach Wolverine:
+- every call, virtual call, constructor call and method group whose target is declared in an assembly whose name starts with `Wolverine` or
+  `JasperFx`, and every generic call one of whose type arguments is such a type (`GetService<IWolverineRuntime>()`, LINQ over `IMessageStore`);
+- every load or store of a field declared on such a type, and every `typeof` of one (`ldtoken`: the non-generic `GetService(typeof(…))`);
+- every call of a member of `IDisposable`, `IAsyncDisposable`, `IHostedService` or `IHostedLifecycleService` whose receiver, or whose argument passed
+  to a parameter of one of those types (`await using (store.ConfigureAwait(false))`), may be a Wolverine or JasperFx object: a value of their type
+  or of one that implements theirs, of an unsealed type or interface one of their public types derives from, or of a type the scan cannot know
+  (`object`, the four interfaces themselves, a type parameter, a value it cannot trace back). An enumerator (`IEnumerator<T>`,
+  `IAsyncEnumerator<T>`) and a value of a sealed .NET type are not: a page's `@foreach` and the module's own `using` need no entry.
+
+Each entry is keyed by the full signature of what it allows, so one overload never allows another, and names the studio type that makes the call and
+its gate (`read`, or the capability of a write). It is checked both ways: a call that is not on the list fails, and an entry that no call uses fails,
+because a stale entry would let the next call through unseen. A ban list holds what may never be allowed — every member of `IMessageBus`,
+`IMessageContext`, `IMessageInbox` and `IMessageOutbox`, `ITenantedSource.RefreshAsync`, the look-alikes above, every member of `IMessageStoreAdmin` but
+`FetchCountsAsync`, disposing or stopping a Wolverine object — and a member is banned on every type that implements or derives from the banned one
+(`MultiTenantedMessageStore` is public and implements four of them). `WolverineReadsWriteNothingLiveTests`, on a real PostgreSQL, is what sees a read
+the list misses: after every page's reads, no row of the message schema changed and no object was created, and a tenant database added after the host
+started was neither listed nor migrated.
+
+*How a read runs.* Every read of a store goes through one runner (`WolverineReads`), which applies `QueryTimeout` and turns a timeout, an unreachable
+store, missing tables (a `DbException` whose `SqlState` is `42P01`, read without a driver) and any other failure into a value the page shows, never an
+exception; the caller's own cancellation propagates. A store's counts are kept per `RefreshInterval` in the module's own snapshot cache, one read in
+flight per store whatever the number of circuits, and the store policy is asked before a cached value is served, every time. The log-value rules of
+hard rule 5 and the once-per-window helper are the database core's own files (`StudioLogValue`, `StudioLogThrottle`), compiled into the module as
+linked sources, because the module may not reference the core.
 
 *Writes.* Two capabilities, both `false` by default (D4): `ReplayDeadLetters` calls `IDeadLetters.ReplayMatchingAsync` and `DiscardDeadLetters`
 `IDeadLetters.DiscardMatchingAsync`, always on one store's own `IDeadLetters`, never on a composite. The studio sends nothing and runs no handler: replay
