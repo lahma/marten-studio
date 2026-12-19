@@ -127,7 +127,10 @@ the stuck and scheduled messages' addresses — and every text that may hold one
 title, a header's value — is shown cleaned (`WolverineDisplay`): without user info and fragment, and the value of every query parameter and of every
 `;`-parameter masked. An `http` or `https` address, or one with no scheme, also has every path segment of 16 characters or more, or holding `:`, `=` or
 `%`, masked whole, which is where webhook tokens live, while a short meaningful path (`/api/orders`) stays readable; an address of any other scheme keeps
-its path, because a queue's, a topic's or a projection's name is not a secret and a page that masked it would be useless. A cleaned address is not linked. The store's own `Uri` (`wolverinedb://engine/server/database/schema`) carries none of
+its path, because a queue's, a topic's or a projection's name is not a secret and a page that masked it would be useless. What the cleaning promises: no secret at a
+glance, in a screenshot or in a link someone shares. It is not secrecy from a visitor the store policy already admits, who could probe the exception-message
+filter (Wolverine matches it against the stored text) one guess at a time; such a visitor reads that store anyway. Its limits: a secret path segment short
+enough to look like a word (under 16 characters, with none of `:`, `=` or `%`) and a secret carried in a host name are shown as they are. A cleaned address is not linked. The store's own `Uri` (`wolverinedb://engine/server/database/schema`) carries none of
 these and is shown as it is.
 
 *What is shown of a message.* A body is drawn by the shell's `JsonView` when its content type says JSON and it parses, and otherwise as its size and
