@@ -157,6 +157,7 @@ public class WolverineAddressSecretsPageTests
         FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
         letters.Items.Add(FakeDeadLetters.Letter(endpoint: Hook));
         letters.Items.Add(FakeDeadLetters.Letter(endpoint: "local://orders/"));
+        letters.Items.Add(FakeDeadLetters.Letter(endpoint: "rabbitmq://queue/checkout-orders-queue"));
 
         foreach (string query in new[] { "", "?group=endpoint" })
         {
@@ -171,8 +172,11 @@ public class WolverineAddressSecretsPageTests
 
             if (query.Length > 0)
             {
-                page.FindAll("table.ms-table tbody a").Select(static x => x.GetAttribute("href")).Should().ContainSingle("only the group whose address is what Wolverine matches is a link")
-                    .Which.Should().Contain("endpoint=local").And.NotContain("hooks.example.com");
+                string[] links = [.. page.FindAll("table.ms-table tbody a").Select(static x => x.GetAttribute("href") ?? string.Empty)];
+
+                links.Should().HaveCount(2, "the groups whose address is what Wolverine matches are links (a queue name is no secret, so it is unchanged), and the cleaned one is not");
+                links.Should().Contain(static x => x.Contains("endpoint=local", StringComparison.Ordinal)).And.Contain(static x => x.Contains("checkout-orders-queue", StringComparison.Ordinal));
+                links.Should().NotContain(static x => x.Contains("hooks.example.com", StringComparison.Ordinal));
             }
         }
     }

@@ -41,8 +41,8 @@ internal static class WolverineDisplay
     }
 
     /// <summary>
-    /// An address as the module may draw it: without its user info and its fragment, the value of every query parameter and of every <c>;</c>-parameter masked (<c>?code=•••</c>, <c>;jsessionid=•••</c>, the names kept), and a path segment that
-    /// looks like a token masked whole. Scheme, host, port and the short, meaningful segments of the path (<c>/api/orders</c>) are left as they are. Addresses can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>, a Slack,
+    /// An address as the module may draw it: without its user info and its fragment, the value of every query parameter and of every <c>;</c>-parameter masked (<c>?code=•••</c>, <c>;jsessionid=•••</c>, the names kept), and, in an <c>http</c> or <c>https</c> address or one with no
+    /// scheme, a path segment that looks like a token masked whole. Scheme, host, port and the short, meaningful segments of the path (<c>/api/orders</c>) are left as they are. Addresses can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>, a Slack,
     /// Discord or Telegram token that is a segment of the path), and Wolverine's HTTP transport makes an endpoint's address the outbound URL itself, so every address the module draws goes through here (D57).
     /// </summary>
     /// <remarks>
@@ -54,7 +54,7 @@ internal static class WolverineDisplay
     /// The rule: everything from the first <c>#</c> is dropped; the user info is whatever stands before the last <c>@</c> of the authority, which is the text after <c>scheme://</c> (or after a leading <c>//</c>, or from the start of a string with
     /// no scheme) up to the first <c>/</c> or <c>\</c>, and it is removed with its <c>@</c>; the query is what follows the first <c>?</c>, split at <c>&amp;</c>: <c>name=value</c> becomes <c>name=•••</c> (a pair with an empty value is left,
     /// there is nothing to hide), and a pair with no <c>=</c> becomes <c>•••</c> whole, because a bare token is as likely to be the secret as to be a name. The path is what follows the authority, split at <c>/</c> and <c>\</c>: in each segment a
-    /// <c>;</c>-parameter's value is masked the same way, and a segment of <see cref="TokenSegmentLength" /> characters or more, or one that holds <c>:</c>, <c>=</c> or <c>%</c> (not counting its <c>;</c>-parameters), is masked whole. An
+    /// <c>;</c>-parameter's value is masked the same way, and, in an <c>http</c> or <c>https</c> address or one with no scheme only, a segment of <see cref="TokenSegmentLength" /> characters or more, or one that holds <c>:</c>, <c>=</c> or <c>%</c> (not counting its <c>;</c>-parameters), is masked whole. An
     /// <c>@</c> in the path stays.
     /// </para>
     /// </remarks>
@@ -82,10 +82,26 @@ internal static class WolverineDisplay
 
         (int start, int end) = Authority(text);
         string authority = WithoutUserInfo(text.AsSpan(start, end - start));
-        string path = MaskedPath(text.AsSpan(end));
+        string path = MaskedPath(text.AsSpan(end), TokensInPath(text, start));
         string cleaned = string.Concat(text.AsSpan(0, start), authority, path);
 
         return string.IsNullOrEmpty(query) ? cleaned : cleaned + "?" + MaskedQuery(query);
+    }
+
+    /// <summary>
+    /// Whether the path of an address can hold a webhook's token: an <c>http</c> or <c>https</c> address, and one with no scheme (a relative one, or one that only looks like a host and a path). The path of any other scheme
+    /// (<c>rabbitmq://queue/checkout-orders-queue</c>, <c>kafka://topic/checkout.confirmed.v1</c>, an agent's) names a queue, a topic or a projection and keeps its segments, however long.
+    /// </summary>
+    private static bool TokensInPath(string text, int authorityStart)
+    {
+        if (authorityStart < 3 || !text.AsSpan(authorityStart - 3, 3).SequenceEqual("://"))
+        {
+            return true;
+        }
+
+        ReadOnlySpan<char> scheme = text.AsSpan(0, authorityStart - 3);
+
+        return scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The shortest path segment that is taken for a token and masked whole: Slack's, Discord's and Telegram's tokens are 24, 68 and 35 characters, a meaningful segment (<c>orders</c>, <c>webhooks</c>) is shorter.</summary>
@@ -133,7 +149,7 @@ internal static class WolverineDisplay
     }
 
     /// <summary>The path, from its first separator, with each segment cleaned and the separators kept as they were.</summary>
-    private static string MaskedPath(ReadOnlySpan<char> path)
+    private static string MaskedPath(ReadOnlySpan<char> path, bool tokens)
     {
         if (path.IsEmpty)
         {
@@ -150,7 +166,7 @@ internal static class WolverineDisplay
                 continue;
             }
 
-            result.Append(MaskedSegment(path[segmentStart..i]));
+            result.Append(MaskedSegment(path[segmentStart..i], tokens));
 
             if (i < path.Length)
             {
@@ -163,12 +179,12 @@ internal static class WolverineDisplay
         return result.ToString();
     }
 
-    private static string MaskedSegment(ReadOnlySpan<char> segment)
+    private static string MaskedSegment(ReadOnlySpan<char> segment, bool tokens)
     {
         int parameters = segment.IndexOf(';');
         ReadOnlySpan<char> name = parameters < 0 ? segment : segment[..parameters];
 
-        if (name.Length >= TokenSegmentLength || name.IndexOfAny(':', '=', '%') >= 0)
+        if (tokens && (name.Length >= TokenSegmentLength || name.IndexOfAny(':', '=', '%') >= 0))
         {
             return WolverineText.MaskedQueryValue;
         }
