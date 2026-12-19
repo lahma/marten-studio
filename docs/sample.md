@@ -72,17 +72,18 @@ never falls back to `localhost`; without Docker it throws with guidance. A datab
 builds its tables there (the schemas `orders`, `billing`, `wolverine` and `wolverine_billing`) and the sample sends messages through them.
 
 What it runs: Marten with conjoined multi-tenancy (`acme`, `globex`, `initech`) integrated with Wolverine, a second Marten store (`IBillingStore`) integrated
-the same way, so the store selector has two stores, durable inbox and outbox with inbox partitioning, an `InboxStaleTime` of one minute and an `OutboxStaleTime` of ten,
+the same way, so the store selector has two stores, durable inbox and outbox with inbox partitioning, an `InboxStaleTime` and an `OutboxStaleTime` of ten minutes,
 `UnknownMessageBehavior.DeadLetterQueue`, Wolverine-managed event subscription distribution and the `Balanced` durability mode. A hosted sender publishes a
 few messages every few seconds through Wolverine itself (nothing writes a `wolverine_*` table by hand), and some of them fail:
 
-- `PlaceOrder` fails by the customer's name, with three exception types: a declined card, an item out of stock, a blocked customer. The dead letters carry real
-  exceptions and all three tenants.
+- `PlaceOrder` fails by the customer's name, with three exception types: a declined card, an item out of stock, a blocked customer. With the timeout of
+  `NotifyPartner`, Wolverine's unknown-message exception and, about an hour in, `SyncInventory`'s, the dead letters carry six exception types and all three tenants.
 - `NotifyPartner` always times out and carries an `Authorization` header, which the dead letter page shows masked.
 - `RemindCustomer` is scheduled two minutes, seven minutes, twenty-five minutes, two hours, nine hours and two days ahead, which the Scheduled messages page lists.
 - `SyncInventory` always fails with a transient exception, and the error policy `OnException<…>().Requeue().AndPauseProcessing(30 minutes)` pauses its durable local
-  queue: the messages sent to it meanwhile are released to the inbox, where Wolverine's recovery leaves them alone while the listener is not accepting, and once
-  they are a minute old (the stale time) Wolverine's own read counts them as incoming messages no node is handling.
+  queue: the messages sent to it meanwhile are released to the inbox with no owner, where Wolverine's recovery leaves them alone while the listener is not
+  accepting, and Wolverine's own read counts an incoming row that no node owns as stuck at once, at any stale time. `Requeue()` is three attempts, so after two
+  pauses the third failure dead-letters a `SyncInventory`, about an hour in.
 - `UnknownNotice` has no handler: Wolverine dead-letters it as an unknown message.
 - `WebhookEvent` goes to a queue whose address, `local://webhooks?code=abc123`, carries a secret in its query, as an HTTP endpoint's address does. The Message
   handlers page shows it as `local://webhooks?code=•••`.
@@ -102,10 +103,10 @@ What each page shows in it:
 | Message stores | the main store and the billing store, with the counts of the inbox, scheduled messages, outbox, dead letters and handled messages growing as the sender runs |
 | Dead letter queue | dead letters of three exception types and all three tenants, and the unknown-message dead letter; filter by type, group by exception, replay and discard as `operator` |
 | One dead letter | the exception, the envelope, the headers with `authorization` masked and the body in the JSON viewer |
-| Stuck messages | the `SyncInventory` messages of the paused queue, under "Incoming messages no node is handling", a minute after start; outgoing and past-due scheduled stay at none, because a healthy one-node host has none |
+| Stuck messages | the `SyncInventory` messages of the paused queue, under "Incoming messages no node is handling", as soon as the queue has paused; outgoing and past-due scheduled stay at none, because a healthy one-node host has none |
 | Scheduled messages | the six `RemindCustomer` messages, with their due times and tenants |
 | Nodes and agents | the one node, the leader, its agents and the node's records |
-| Message handlers | the five handled message types and the endpoints, with the webhook queue's address masked |
+| Message handlers | the six handled message types and the endpoints, with the webhook queue's address masked |
 
 | Switch | |
 |---|---|

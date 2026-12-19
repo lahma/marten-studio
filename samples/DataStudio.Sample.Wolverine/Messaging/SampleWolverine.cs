@@ -56,8 +56,8 @@ internal static class SampleWolverine
         // The inbox table partitioned by status, as Wolverine 7 offers it on PostgreSQL.
         options.Durability.EnableInboxPartitioning = true;
 
-        // An incoming row held for a minute is one Wolverine's own recovery counts as stuck, whoever owns it: the Stuck messages page lists it. The outbox's is ten minutes, and nothing in this host holds an outgoing message.
-        options.Durability.InboxStaleTime = TimeSpan.FromMinutes(1);
+        // A message stuck in the inbox or the outbox for ten minutes is Wolverine's to recover or to show as stale, as in the host of #220.
+        options.Durability.InboxStaleTime = TimeSpan.FromMinutes(10);
         options.Durability.OutboxStaleTime = TimeSpan.FromMinutes(10);
 
         // A message nothing handles is a dead letter, with the exception Wolverine writes for it.
@@ -71,8 +71,10 @@ internal static class SampleWolverine
         options.OnException<PaymentDeclinedException>().MoveToErrorQueue();
         options.OnException<StockUnavailableException>().MoveToErrorQueue();
 
-        // A transient failure pauses the message's own durable local queue for thirty minutes: the failing message is requeued, and the messages sent to the queue meanwhile are released to the inbox, where Wolverine's recovery
-        // leaves them alone while the listener is not accepting (it asks for none of them). They are what the Stuck messages page shows, once they are older than InboxStaleTime.
+        // A transient failure pauses the message's own durable local queue for thirty minutes: the failing message is requeued, and the messages sent to the queue meanwhile are released to the inbox with no owner, where
+        // Wolverine's recovery leaves them alone while the listener is not accepting (it asks for none of them). They are what the Stuck messages page shows: Wolverine's own read of recoverable incoming messages counts
+        // an incoming row that no node owns at once, at any stale time (status 'Incoming' and owner 0, or older than InboxStaleTime). Requeue() is three attempts: after two pauses the third failure of a SyncInventory
+        // dead-letters it, about an hour in.
         options.OnException<InventoryUnavailableException>().Requeue().AndPauseProcessing(TimeSpan.FromMinutes(30));
 
         options.PublishMessage<UnknownNotice>().ToLocalQueue(NoticeQueue);

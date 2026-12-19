@@ -69,11 +69,11 @@ public sealed class BrowserSuiteFixture : IAsyncLifetime
             ("dead-letters", "[data-ms-main] table.ms-table tbody tr"),
             ("scheduled", "[data-ms-main] table.ms-table tbody tr"),
             ("nodes", "[data-ms-main] table.ms-table tbody tr"),
-            // The rows of the queue that paused itself are Wolverine's own "recoverable" once they are older than the sample's inbox stale time, a minute.
+            // The rows of the queue that paused itself are released to no owner, which Wolverine's own read of recoverable incoming messages counts at once, at any stale time.
             ("stuck", "[data-ms-main] details.ms-finding-row"),
         })
         {
-            // A page whose data is not there yet is read again: the stuck rows only count once they are a minute old.
+            // A page whose data is not there yet is read again: the queue pauses on its first failure, a moment after the burst.
             DateTime until = DateTime.UtcNow + StudioPage.WarmUpTimeout;
 
             while (true)

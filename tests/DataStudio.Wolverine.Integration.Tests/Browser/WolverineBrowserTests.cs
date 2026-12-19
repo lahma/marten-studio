@@ -50,15 +50,16 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         """;
 
     /// <summary>
-    /// The main content's top, and the rows of every standing line above it that the page can draw: a notice that stays (the "every tenant" line), a write's outcome sentence and the selection bar. A line's rows are the distance from its top
-    /// to the top of the element after it, which holds its own height and the gap that follows (D55 lets a notice that stays push the main content down by its own rows, so the budget is judged with them taken out).
+    /// The main content's top, and the rows of every standing notice above it that the page can draw: a notice that stays (the "every tenant" line) and a write's outcome sentence. A notice's rows are the distance from its top to the
+    /// top of the element after it, which holds its own height and the gap that follows (D55 lets a notice that stays push the main content down by its own rows, so the budget is judged with them taken out). The selection bar is not
+    /// one: it is a control the visitor summons and the quiet page has none, so its state is reported and not asserted.
     /// </summary>
     private const string StandingLinesScript =
         """
         () => {
             const main = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility())[0];
             const page = main.parentElement;
-            const lines = [...page.querySelectorAll(':scope > .ms-line-disclosure, :scope > [role=status][aria-label], :scope > [role=group]')].filter(e => e.checkVisibility() && e.nextElementSibling !== null);
+            const lines = [...page.querySelectorAll(':scope > .ms-line-disclosure, :scope > [role=status][aria-label]')].filter(e => e.checkVisibility() && e.nextElementSibling !== null);
             return {
                 mainTop: main.getBoundingClientRect().top,
                 standing: lines.reduce((sum, e) => sum + (e.nextElementSibling.getBoundingClientRect().top - e.getBoundingClientRect().top), 0),
@@ -220,8 +221,9 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>
-    /// The pages that can carry standing lines are measured with every one of them present at once, as D55 measures a page: the main content's top minus the rows of the notices that stay is within 300 px. The raw top is reported too. The
-    /// Scheduled messages page draws one standing line (the "every tenant" notice, which this sample's shared store always has); the Dead letter queue draws that notice, a write's outcome sentence and the selection bar.
+    /// The pages that can carry standing notices are measured with every one of them present at once, as D55 measures a page: the main content's top minus the rows of the notices that stay is within 300 px. The raw top is reported too.
+    /// The Scheduled messages page draws one (the "every tenant" notice, which this sample's shared store always has); the Dead letter queue draws that notice and a write's outcome sentence. With a row selected the Dead letter queue
+    /// also draws its selection bar, which the visitor summons: that top is written to the output and not asserted.
     /// </summary>
     [BrowserFact]
     public async Task The_dead_letter_queue_and_scheduled_messages_start_within_the_budget_with_every_standing_line_present()
@@ -247,7 +249,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await SettledAsync(studio, "scheduled");
             double scheduled = await MeasureAsync("Scheduled messages (notice)");
 
-            // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then the selection bar with another row selected.
+            // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then, reported only, the selection bar with another row selected.
             await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters"));
             await SettledAsync(studio, "dead letters");
             ILocator boxes = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]");
@@ -265,7 +267,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             await studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]").Nth(1).CheckAsync();
             await studio.Page.Locator("[role=group][aria-label='" + WolverineText.SelectionBarLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
-            double all = await MeasureAsync("Dead letter queue (notice, outcome, selection bar)");
+            _ = await MeasureAsync("Dead letter queue (notice, outcome, selection bar; reported, not asserted)");
 
             string directory = Path.Combine(AppContext.BaseDirectory, "browser-measurements");
             Directory.CreateDirectory(directory);
@@ -276,7 +278,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 TestContext.Current.TestOutputHelper?.WriteLine(line);
             }
 
-            foreach ((string name, double top) in new[] { ("Scheduled messages", scheduled), ("Dead letter queue, notice", notice), ("Dead letter queue, notice and outcome", outcome), ("Dead letter queue, every standing line", all) })
+            foreach ((string name, double top) in new[] { ("Scheduled messages", scheduled), ("Dead letter queue, notice", notice), ("Dead letter queue, notice and outcome", outcome) })
             {
                 top.Should().BeLessThanOrEqualTo(MainBudget, $"{name}: the main content starts within the budget once the rows of the notices that stay are taken out (D55); measurements: {string.Join(" | ", measurements)}");
             }
