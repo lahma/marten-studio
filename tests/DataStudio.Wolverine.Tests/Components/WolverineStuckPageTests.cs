@@ -180,11 +180,43 @@ public class WolverineStuckPageTests
         using WolverineShellContext owner = context;
         store.Incoming.AddRange([FakeDurableStore.Stuck(tenant: "t1"), FakeDurableStore.Stuck(tenant: "t2")]);
 
-        IRenderedComponent<WolverineStuck> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared));
+        IRenderedComponent<WolverineStuck> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
 
         Text(page.Find(".ms-line-disclosure-text")).Should().Contain("every tenant's");
         page.FindAll("table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
-        page.FindAll("table tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[5])).Should().BeEquivalentTo("t1", "t2");
+        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Message type", "Tenant", "Address", "Sent", "Owner node", "Attempts", "Id");
+        page.FindAll("table tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[1])).Should().BeEquivalentTo("t1", "t2");
+    }
+
+    [Fact]
+    public void The_every_tenants_line_stands_only_while_a_tenant_is_chosen()
+    {
+        (WolverineShellContext context, FakeDurableStore store) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"]);
+        using WolverineShellContext owner = context;
+        store.Incoming.Add(FakeDurableStore.Stuck(tenant: "t1"));
+
+        IRenderedComponent<WolverineStuck> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared));
+
+        page.FindAll(".ms-line-disclosure-notice").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_finding_is_titled_in_the_ui_font_with_its_count_beside_it_and_its_table_and_ids_are_one_box_and_one_line()
+    {
+        (WolverineShellContext context, FakeDurableStore store) = Rig();
+        using WolverineShellContext owner = context;
+        store.Incoming.Add(FakeDurableStore.Stuck());
+
+        IRenderedComponent<WolverineStuck> page = Open(context);
+
+        page.FindAll(".ms-finding-subject").Should().BeEmpty("a subject is an object's name and is drawn in the code font; a finding's title is a sentence");
+        Text(page.Find(".ms-finding-summary")).Should().Be("Incoming messages no node is handling");
+        Text(page.Find(".ms-finding-trailing")).Should().Be("1 message");
+        page.Find(".ms-finding-body .ms-table-scroll").ClassList.Should().Contain("ms-wm-flat", "one box: the finding's, with no border of the table's own");
+        page.Find("table tbody tr td:last-child").ClassList.Should().Contain("ms-id-cell");
+        page.Find("table tbody tr td:last-child .ms-id-text").GetAttribute("title").Should().NotBeNullOrEmpty();
+        page.Find("table tbody tr td:nth-child(2) .ms-wm-clip-address").Should().NotBeNull();
+        page.Find("table tbody tr td:nth-child(4)").ClassList.Should().NotContain("ms-table-cell-mono", "who holds the row is words, in the UI font");
     }
 
     [Fact]

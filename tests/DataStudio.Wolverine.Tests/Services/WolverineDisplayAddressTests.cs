@@ -176,6 +176,24 @@ public class WolverineDisplayAddressTests
     public void The_punctuation_that_ends_a_sentence_is_not_part_of_the_address_in_text(string text, string shown) =>
         WolverineDisplay.AddressesIn(text).Should().Be(shown);
 
+    [Theory]
+    [InlineData("rabbitmq://queue/a,https://hooks.slack.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData("local://q;https://hooks.slack.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData("kafka://topic/orders.v1,rabbitmq://queue/in;https://hooks.slack.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    public void Two_addresses_joined_in_text_are_one_match_and_the_second_ones_token_is_masked(string joined)
+    {
+        WolverineDisplay.AddressesIn(joined).Should().NotContain("not-a-real-webhook-token");
+        WolverineDisplay.AddressesIn("Failed to send to " + joined + " twice.").Should().NotContain("not-a-real-webhook-token");
+        WolverineDisplay.Address(joined).Should().NotContain("not-a-real-webhook-token");
+    }
+
+    [Theory]
+    [InlineData("rabbitmq://queue/checkout-orders-queue")]
+    [InlineData("kafka://topic/checkout.confirmed.v1")]
+    [InlineData("local://datastudio.sample.wolverine.messaging.placeorder/")]
+    public void A_single_address_of_a_wolverine_scheme_still_keeps_its_path_in_text(string address) =>
+        WolverineDisplay.AddressesIn("Sent to " + address + " and failed").Should().Be("Sent to " + address + " and failed");
+
     [Fact]
     public void A_path_segment_of_sixteen_characters_is_masked_and_one_of_fifteen_is_kept()
     {

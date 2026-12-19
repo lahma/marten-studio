@@ -40,3 +40,14 @@ demo data. What every page shows is in [screens.md](screens.md).
 | **Topics**: the ones the application's own credentials can describe | **A record**: key, headers, attributes and value, with the fields your rules redact masked |
 | [![Kafka live tail](screenshots/kafka-tail.png)](screenshots/kafka-tail.png) | [![Kafka related records](screenshots/kafka-related.png)](screenshots/kafka-related.png) |
 | **Live tail**: records as they arrive, paused and resumed without losing its place | **Related records**: across topics, by the correlation fields you declare |
+
+## Wolverine
+
+| | |
+|---|---|
+| [![Wolverine message stores](screenshots/wolverine-stores.png)](screenshots/wolverine-stores.png) | [![Wolverine dead letter queue](screenshots/wolverine-dead-letters.png)](screenshots/wolverine-dead-letters.png) |
+| **Message stores**: each store the application's Wolverine holds, with its counts | **Dead letter queue**: one line a dead letter, its exception and the address it came in on cut to fit |
+| [![One Wolverine dead letter](screenshots/wolverine-dead-letter.png)](screenshots/wolverine-dead-letter.png) | [![Wolverine stuck messages](screenshots/wolverine-stuck.png)](screenshots/wolverine-stuck.png) |
+| **A dead letter**: its message body on the left, the exception, the envelope and the headers on the right | **Stuck messages**: what no node is handling, a finding that opens to the messages |
+| [![Wolverine nodes and agents](screenshots/wolverine-nodes.png)](screenshots/wolverine-nodes.png) | [![Wolverine message handlers](screenshots/wolverine-handlers.png)](screenshots/wolverine-handlers.png) |
+| **Nodes and agents**: the nodes Wolverine's persistence knows, and the agents each runs | **Message handlers**: each message type and the methods that handle it, with the endpoints folded below |

@@ -6,9 +6,10 @@
 @inject IShellSettings Settings
 @inject ILogger<WolverineStoreSelector> Logger
 
-@* The header's scope on a Wolverine page (D34, D57): the module's own selector, drawn by the shell in place of the host's ScopeSelector, with the same markup and classes. A picker only while the
-   visitor may see two or more stores - the rule the other selectors apply - and a tenant filter beside it, typed, "All tenants" while it is empty. The address carries ?mstore=<address>&mtenant=<id> and
-   nothing of any other module's scope. *@
+@* The header's scope on a Wolverine page (D34, D57): the module's own selector, drawn by the shell in place of the host's ScopeSelector, in the same markup and classes (this module may not reference the database kit, so
+   they are copied, not reused): one row, each control beside its label. A picker only while the visitor may see two or more stores - the rule the other selectors apply - and the tenant as a list of the tenants Wolverine
+   holds for the store (the ones the policy lets the visitor address), "All tenants" first and "Other…" last, which opens a box for a tenant the list does not hold. Choosing applies; a typed tenant applies on Enter. The
+   address carries ?mstore=<address>&mtenant=<id> and nothing of any other module's scope. *@
 
 <div class="ms-scope-selector">
     @if (State.AvailableStores.Count > 1)
@@ -16,14 +17,14 @@
         <div class="ms-header-control">
             <label class="ms-header-control-label" for="ms-wolverine-store-select">@WolverineText.StoreLabel</label>
             <select id="ms-wolverine-store-select"
-                    class="ms-select ms-header-select"
+                    class="ms-select ms-header-select ms-wm-store-select"
                     aria-label="@WolverineText.StoreLabel"
                     value="@State.ActiveStore?.Store"
                     @onchange="OnStorePickedAsync">
                 @foreach (WolverineStoreEntry store in State.AvailableStores)
                 {
-                    @* `selected` as well as the select's `value`: during static server-side rendering `value` on a <select> is ignored. *@
-                    <option value="@store.Store" selected="@(store.Store == State.ActiveStore?.Store)">@Label(store)</option>
+                    @* `selected` as well as the select's `value`: during static server-side rendering `value` on a <select> is ignored. The whole address is the option's title. *@
+                    <option value="@store.Store" selected="@(store.Store == State.ActiveStore?.Store)" title="@WolverineDisplay.Address(store.Store)">@Label(store)</option>
                 }
             </select>
         </div>
@@ -32,27 +33,45 @@
     {
         <div class="ms-header-control">
             <span class="ms-header-control-label">@WolverineText.StoreLabel</span>
-            <span>@Label(only)</span>
+            <span title="@WolverineDisplay.Address(only.Store)">@Label(only)</span>
         </div>
+    }
+    else if (State.AvailableStores.Count == 0 && State.Status is not WolverineScopeStatus.Unknown)
+    {
+        @* The selector's own state for a visitor with no store to choose, as the other selectors say it. *@
+        <span class="ms-scope-unavailable" role="status">@WolverineText.NoStoreSelector</span>
     }
 
     @if (State.AvailableStores.Count > 0)
     {
         <div class="ms-header-control">
             <label class="ms-header-control-label" for="ms-wolverine-tenant">@WolverineText.TenantLabel</label>
-            <input id="ms-wolverine-tenant"
-                   type="text"
-                   class="ms-input ms-header-select"
-                   placeholder="@WolverineText.AllTenants"
-                   aria-label="@WolverineText.TenantLabel"
-                   maxlength="@WolverineAddress.MaxTenantLength"
-                   autocomplete="off"
-                   spellcheck="false"
-                   @bind:get="tenantText"
-                   @bind:set="OnTenantTypedAsync"
-                   @bind:event="oninput"
-                   @onkeydown="OnTenantKeyAsync" />
-            <button type="button" class="ms-btn ms-btn-sm" aria-label="@WolverineText.ApplyTenant" @onclick="ApplyTenantAsync">@WolverineText.ApplyTenantButton</button>
+            <select id="ms-wolverine-tenant"
+                    class="ms-select ms-header-select"
+                    aria-label="@WolverineText.TenantLabel"
+                    value="@TenantSelectValue"
+                    @onchange="OnTenantPickedAsync">
+                <option value="" selected="@(State.Tenant is null && !OtherSelected)">@WolverineText.AllTenants</option>
+                @foreach (string tenantId in State.AvailableTenants)
+                {
+                    <option value="@tenantId" selected="@(!OtherSelected && tenantId == State.Tenant)">@tenantId</option>
+                }
+                <option value="@OtherTenantValue" selected="@OtherSelected">@WolverineText.OtherTenant</option>
+            </select>
+            @if (OtherSelected)
+            {
+                <input id="ms-wolverine-tenant-other"
+                       type="text"
+                       class="ms-input ms-header-select"
+                       aria-label="@WolverineText.OtherTenantLabel"
+                       placeholder="@WolverineText.OtherTenantPlaceholder"
+                       title="@WolverineText.OtherTenantHint"
+                       maxlength="@WolverineAddress.MaxTenantLength"
+                       autocomplete="off"
+                       spellcheck="false"
+                       value="@(ActiveTenantIsUnlisted ? State.Tenant : null)"
+                       @onchange="OnTenantTypedAsync" />
+            }
         </div>
     }
 </div>
@@ -61,10 +80,29 @@
     private bool interactive;
     private bool subscribed;
     private bool addressApplied;
-    private string tenantText = string.Empty;
 
-    /// <summary>A store as its kind and its database and schema.</summary>
-    private static string Label(WolverineStoreEntry store) => WolverineDisplay.Kind(store.Kind) + ": " + WolverineDisplay.StoreName(store.Store);
+    /// <summary>
+    /// The value of the "Other…" entry, which is never a tenant id: a leading space, because <see cref="WolverineAddress.NormalizeTenant(string?)" /> trims, so no tenant carries one, and the value is handled here before it
+    /// reaches <see cref="WolverineState.SetTenantAsync" />.
+    /// </summary>
+    private const string OtherTenantValue = " (other)";
+
+    /// <summary>Whether the visitor chose "Other…" and has not chosen anything since.</summary>
+    private bool otherRequested;
+
+    /// <summary>Whether the tenant in scope is not one the list holds: one typed into "Other…", or one an address carried.</summary>
+    private bool ActiveTenantIsUnlisted => State.Tenant is { Length: > 0 } tenant && !State.AvailableTenants.Contains(tenant, StringComparer.Ordinal);
+
+    /// <summary>Whether the "Other…" entry is the selected one, and its box is showing.</summary>
+    private bool OtherSelected => otherRequested || ActiveTenantIsUnlisted;
+
+    private string TenantSelectValue => OtherSelected ? OtherTenantValue : State.Tenant ?? string.Empty;
+
+    /// <summary>A store as its database and schema, and what it is when it is not the main one.</summary>
+    private static string Label(WolverineStoreEntry store) =>
+        store.Kind == WolverineStoreKind.Main
+            ? WolverineDisplay.StoreName(store.Store)
+            : WolverineText.StoreOption(WolverineDisplay.StoreName(store.Store), WolverineDisplay.Kind(store.Kind));
 
     protected override async Task OnInitializedAsync()
     {
@@ -82,8 +120,6 @@
             {
                 await State.ApplyAddressAsync();
             }
-
-            tenantText = State.Tenant ?? string.Empty;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -128,26 +164,32 @@
         }
     }
 
-    /// <summary>What the box says, kept as typed: only Apply, or Enter, moves the scope.</summary>
-    private Task OnTenantTypedAsync(string? text)
+    /// <summary>
+    /// The list's change: "Other…" opens the box and changes nothing else; anything else is a tenant, or all of them. A value comes from the browser: <see cref="WolverineState.SetTenantAsync" /> reads it as a tenant a visitor
+    /// may or may not address, and a tenant it may not reads as one that does not exist.
+    /// </summary>
+    private async Task OnTenantPickedAsync(ChangeEventArgs args)
     {
-        tenantText = text ?? string.Empty;
-        return Task.CompletedTask;
-    }
+        string? value = args.Value?.ToString();
 
-    private async Task OnTenantKeyAsync(KeyboardEventArgs args)
-    {
-        if (args.Key == "Enter")
+        if (string.Equals(value, OtherTenantValue, StringComparison.Ordinal))
         {
-            await ApplyTenantAsync();
+            otherRequested = true;
+            return;
         }
+
+        otherRequested = false;
+        await ApplyTenantAsync(value);
     }
 
-    private async Task ApplyTenantAsync()
+    /// <summary>The box's change, which the browser raises on Enter and when the box is left.</summary>
+    private Task OnTenantTypedAsync(ChangeEventArgs args) => ApplyTenantAsync(args.Value?.ToString());
+
+    private async Task ApplyTenantAsync(string? tenant)
     {
         try
         {
-            await State.SetTenantAsync(tenantText);
+            await State.SetTenantAsync(tenant);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {
@@ -155,13 +197,13 @@
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Logger.LogDebug(e, "Data Studio could not apply the tenant filter the visitor typed");
+            Logger.LogDebug(e, "Data Studio could not apply the tenant the visitor chose");
         }
     }
 
     private async Task OnScopeChanged()
     {
-        tenantText = State.Tenant ?? tenantText;
+        otherRequested = false;
         SyncAddress();
         await InvokeAsync(StateHasChanged);
     }

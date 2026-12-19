@@ -154,7 +154,8 @@
                 }
             </FactLine>
 
-            @if ((queue?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
+            @* The line says how to read the list only while a tenant is chosen: with none, "every tenant's" is what a list is. *@
+            @if (State.Tenant is not null && (queue?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
             {
                 <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreList" Class="ms-wdl-shared" />
             }
@@ -262,11 +263,11 @@
                                 <th>@WolverineText.ColumnFailedAt</th>
                                 <th>@WolverineText.ColumnMessageType</th>
                                 <th>@WolverineText.ColumnException</th>
-                                <th>@WolverineText.ColumnEndpoint</th>
                                 @if (ShowTenant)
                                 {
                                     <th>@WolverineText.ColumnTenant</th>
                                 }
+                                <th>@WolverineText.ColumnEndpoint</th>
                                 <th>@WolverineText.ColumnReplayable</th>
                                 @if (queue.Features.ReplayHistory)
                                 {
@@ -288,18 +289,21 @@
                                     <td class="ms-table-cell" title="@row.MessageType">
                                         <a href="@filter.DetailHref(State.ActiveStore?.Store, State.Tenant, row.Id)"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></a>
                                     </td>
-                                    <td class="ms-table-cell" title="@row.ExceptionType">
-                                        <span><BreakableName Value="@WolverineDisplay.ShortName(row.ExceptionType)" /></span>
-                                        @if (WolverineDisplay.FirstLine(row.ExceptionMessage) is { Length: > 0 } line)
-                                        {
-                                            <span class="ms-muted">@(" ")@line</span>
-                                        }
+                                    @* One line: the exception's type and the first line of its message, cut by an ellipsis; the whole of it, with the message cleaned of any address's secret, is the cell's title. *@
+                                    <td class="ms-table-cell" title="@ExceptionTitle(row)">
+                                        <span class="ms-wm-clip">
+                                            @WolverineDisplay.ShortName(row.ExceptionType)
+                                            @if (WolverineDisplay.FirstLine(row.ExceptionMessage) is { Length: > 0 } line)
+                                            {
+                                                <span class="ms-muted">@(" ")@line</span>
+                                            }
+                                        </span>
                                     </td>
-                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Endpoint">@row.Endpoint</td>
                                     @if (ShowTenant)
                                     {
                                         <td class="ms-table-cell">@row.TenantId</td>
                                     }
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Endpoint"><span class="ms-wm-clip ms-wm-clip-address">@row.Endpoint</span></td>
                                     <td class="ms-table-cell">
                                         <span class="ms-chip">@(row.Replayable ? WolverineText.ChipReplayable : WolverineText.ChipNotReplayable)</span>
                                         @if (row.Archived)
@@ -639,6 +643,10 @@
             return off;
         }
     }
+
+    /// <summary>The exception's whole text, for the cell's title: its type, and its message when it has one (the service cleaned the message of any secret an address carried).</summary>
+    private static string ExceptionTitle(WolverineDeadLetterRow row) =>
+        row.ExceptionMessage.Length == 0 ? row.ExceptionType : row.ExceptionType + ": " + row.ExceptionMessage;
 
     private bool ShowTenant => queue is not null && queue.Rows.Any(static x => x.TenantId is not null);
 

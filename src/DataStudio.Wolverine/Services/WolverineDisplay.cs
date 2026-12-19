@@ -82,7 +82,7 @@ internal static class WolverineDisplay
 
         (int start, int end) = Authority(text);
         string authority = WithoutUserInfo(text.AsSpan(start, end - start));
-        string path = MaskedPath(text.AsSpan(end), TokensInPath(text, start));
+        string path = MaskedPath(text.AsSpan(end), TokensInPath(text, start) || HoldsAnotherAddress(text, start));
         string cleaned = string.Concat(text.AsSpan(0, start), authority, path);
 
         return string.IsNullOrEmpty(query) ? cleaned : cleaned + "?" + MaskedQuery(query);
@@ -105,6 +105,14 @@ internal static class WolverineDisplay
 
         return scheme.EndsWith("http", StringComparison.OrdinalIgnoreCase) || scheme.EndsWith("https", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Whether what follows the scheme holds a second <c>://</c>: two addresses joined by <c>,</c> or <c>;</c> in free text are one match of <see cref="AddressInText" />, judged by its first scheme alone, so the second one's path
+    /// (a webhook's token) would be kept. No single Wolverine address has a nested <c>://</c> after its own, so their paths stay. Looked for from the start of the authority and not of the path, because with <c>;</c> the second
+    /// address's <c>:</c> ends the first's authority and its <c>//</c> begins the path.
+    /// </summary>
+    private static bool HoldsAnotherAddress(string text, int authorityStart) =>
+        authorityStart > 0 && text.AsSpan(authorityStart).Contains("://", StringComparison.Ordinal);
 
     /// <summary>The shortest path segment that is taken for a token and masked whole: Slack's, Discord's and Telegram's tokens are 24, 68 and 35 characters, a meaningful segment (<c>orders</c>, <c>webhooks</c>) is shorter.</summary>
     public const int TokenSegmentLength = 16;

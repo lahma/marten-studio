@@ -10,7 +10,7 @@ using Wolverine.Persistence.Durability;
 
 namespace DataStudio.Wolverine.Tests.Components;
 
-/// <summary>The header's store selector (D34, D57): a store is its kind and database and schema, a picker only from two stores, a tenant box that reads "All tenants" while empty, and an address that names the scope on screen.</summary>
+/// <summary>The header's store selector (D34, D57): one row of a label beside each control; a store is its database and schema (and its kind when it is not the main one), a picker only from two stores; the tenant a list of the tenants Wolverine knows with "All tenants" first and "Other…" last, applied on choosing, with no Apply button; and an address that names the scope on screen.</summary>
 public class WolverineStoreSelectorTests
 {
     private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
@@ -22,8 +22,14 @@ public class WolverineStoreSelectorTests
         Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "red")],
     };
 
+    private static FakeStoreParts Tenanted() => new()
+    {
+        Main = FakeMessageStore.Make(Main, MessageStoreRole.Main, "red", "blue"),
+        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary)],
+    };
+
     [Fact]
-    public void Two_stores_are_a_picker_of_kind_and_database_and_schema_with_the_one_in_scope_selected_and_an_empty_tenant_box()
+    public void Two_stores_are_a_picker_of_database_and_schema_and_the_kind_of_one_that_is_not_the_main_one_with_the_whole_address_in_its_title()
     {
         using WolverineShellContext context = new(Two());
         context.Navigate("studio/wolverine");
@@ -31,29 +37,126 @@ public class WolverineStoreSelectorTests
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
 
         selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-store-select option").Should().HaveCount(2));
-        selector.FindAll("select option").Select(static x => x.TextContent).Should().Equal("main: app/wolverine", "ancillary: billing/wolverine");
-        selector.Find("option[selected]").GetAttribute("value").Should().Be(Main);
-        selector.Find("input#ms-wolverine-tenant").GetAttribute("placeholder").Should().Be("All tenants");
+        selector.FindAll("select#ms-wolverine-store-select option").Select(static x => x.TextContent).Should().Equal("app/wolverine", "billing/wolverine · ancillary");
+        selector.FindAll("select#ms-wolverine-store-select option").Select(static x => x.GetAttribute("title")).Should().Equal(Main, Billing);
+        selector.Find("select#ms-wolverine-store-select option[selected]").GetAttribute("value").Should().Be(Main);
+        selector.Find("label[for=ms-wolverine-store-select]").TextContent.Should().Be("Store");
         selector.Find("label[for=ms-wolverine-tenant]").TextContent.Should().Be("Tenant");
     }
 
     [Fact]
-    public void One_store_is_a_label_and_no_picker_and_no_store_is_no_tenant_box()
+    public void The_header_is_one_row_of_a_label_beside_each_control_and_there_is_no_apply_button()
+    {
+        using WolverineShellContext context = new(Tenanted());
+        context.Navigate("studio/wolverine");
+
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant").Should().ContainSingle());
+        selector.FindAll(".ms-scope-selector > .ms-header-control").Should().HaveCount(2);
+        selector.FindAll(".ms-header-control").Select(static x => x.QuerySelector(".ms-header-control-label")!.TextContent).Should().Equal("Store", "Tenant");
+        selector.FindAll("select, input").Should().OnlyContain(static x => x.ClassList.Contains("ms-header-select"));
+        selector.FindAll("button").Should().BeEmpty("choosing applies: there is no Apply button");
+        selector.FindAll("[style]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_tenant_is_a_list_of_all_tenants_then_the_tenants_wolverine_knows_then_other()
+    {
+        using WolverineShellContext context = new(Tenanted());
+        context.Navigate("studio/wolverine");
+
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Should().HaveCount(4));
+        selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("All tenants", "blue", "red", "Other…");
+        selector.Find("select#ms-wolverine-tenant option[selected]").TextContent.Should().Be("All tenants");
+        selector.FindAll("input").Should().BeEmpty("the box for a tenant the list does not hold opens with Other…");
+    }
+
+    [Fact]
+    public void Choosing_a_tenant_applies_at_once_and_all_tenants_removes_it()
+    {
+        using WolverineShellContext context = new(Tenanted());
+        context.Navigate("studio/wolverine");
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Should().HaveCount(4));
+
+        selector.Find("select#ms-wolverine-tenant").Change("red");
+
+        selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mtenant=red"));
+        context.Services.GetRequiredService<WolverineState>().Tenant.Should().Be("red");
+
+        selector.Find("select#ms-wolverine-tenant").Change(string.Empty);
+
+        selector.WaitForAssertion(() => context.CurrentUri.Should().NotContain("mtenant"));
+        context.Services.GetRequiredService<WolverineState>().Tenant.Should().BeNull();
+    }
+
+    [Fact]
+    public void Other_opens_a_box_that_applies_the_typed_tenant_on_enter_and_changes_nothing_by_itself()
+    {
+        using WolverineShellContext context = new(Tenanted());
+        context.Navigate("studio/wolverine");
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Should().HaveCount(4));
+
+        selector.Find("select#ms-wolverine-tenant").Change(" (other)");
+
+        selector.FindAll("input#ms-wolverine-tenant-other").Should().ContainSingle();
+        selector.Find("input#ms-wolverine-tenant-other").GetAttribute("aria-label").Should().Be("Other tenant");
+        context.Services.GetRequiredService<WolverineState>().Tenant.Should().BeNull("opening the box applies nothing");
+
+        selector.Find("input#ms-wolverine-tenant-other").Change(" blue ");
+
+        selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mtenant=blue"));
+        context.Services.GetRequiredService<WolverineState>().Tenant.Should().Be("blue", "what is typed is trimmed and applied");
+    }
+
+    [Fact]
+    public void A_tenant_the_list_does_not_hold_that_an_address_names_shows_other_and_its_box_with_the_tenant()
+    {
+        using WolverineShellContext context = new(new FakeStoreParts { Main = FakeMessageStore.Make(Main) });
+        context.Navigate("studio/wolverine?mtenant=green");
+
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+
+        selector.WaitForAssertion(() => selector.FindAll("input#ms-wolverine-tenant-other").Should().ContainSingle());
+        selector.Find("input#ms-wolverine-tenant-other").GetAttribute("value").Should().Be("green");
+        selector.Find("select#ms-wolverine-tenant option[selected]").TextContent.Should().Be("Other…");
+    }
+
+    [Fact]
+    public void One_store_is_a_label_and_no_picker_and_no_store_is_the_selectors_own_state_and_no_tenant_control()
     {
         using WolverineShellContext one = new(new FakeStoreParts { Main = FakeMessageStore.Make(Main) });
         one.Navigate("studio/wolverine");
 
         IRenderedComponent<WolverineStoreSelector> selector = one.Render<WolverineStoreSelector>();
 
-        selector.WaitForAssertion(() => selector.Markup.Should().Contain("main: app/wolverine"));
-        selector.FindAll("select").Should().BeEmpty();
+        selector.WaitForAssertion(() => selector.Markup.Should().Contain("app/wolverine"));
+        selector.FindAll("select#ms-wolverine-store-select").Should().BeEmpty();
 
         using WolverineShellContext none = new(new FakeStoreParts());
         none.Navigate("studio/wolverine");
 
         IRenderedComponent<WolverineStoreSelector> empty = none.Render<WolverineStoreSelector>();
 
+        empty.WaitForAssertion(() => empty.Find(".ms-scope-unavailable").TextContent.Should().Be("No message store"));
+        empty.Find(".ms-scope-unavailable").GetAttribute("role").Should().Be("status");
         empty.FindAll("select, input").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_visitor_a_policy_allows_one_tenant_is_offered_that_tenant_and_not_the_others()
+    {
+        using WolverineShellContext context = new(Tenanted(), static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource.TenantId is null or "red");
+        context.Navigate("studio/wolverine");
+
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("All tenants", "red", "Other…"));
     }
 
     [Fact]
@@ -62,37 +165,16 @@ public class WolverineStoreSelectorTests
         using WolverineShellContext context = new(Two());
         context.Navigate("studio/wolverine");
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
-        selector.WaitForAssertion(() => selector.FindAll("select option").Should().HaveCount(2));
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-store-select option").Should().HaveCount(2));
 
-        selector.Find("select").Change(Billing);
+        selector.Find("select#ms-wolverine-store-select").Change(Billing);
 
         selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mstore=" + Uri.EscapeDataString(Billing)));
         context.Services.GetRequiredService<WolverineState>().ActiveStore!.Store.Should().Be(Billing);
 
-        selector.Find("select").Change("wolverinedb://postgresql/localhost/elsewhere/wolverine");
+        selector.Find("select#ms-wolverine-store-select").Change("wolverinedb://postgresql/localhost/elsewhere/wolverine");
 
         context.Services.GetRequiredService<WolverineState>().ActiveStore!.Store.Should().Be(Billing, "a change event's value comes from the browser");
-    }
-
-    [Fact]
-    public void Applying_a_typed_tenant_filters_the_scope_writes_it_to_the_address_and_emptying_it_removes_it()
-    {
-        using WolverineShellContext context = new(Two());
-        context.Navigate("studio/wolverine");
-        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
-        selector.WaitForAssertion(() => selector.FindAll("input#ms-wolverine-tenant").Should().ContainSingle());
-
-        selector.Find("input#ms-wolverine-tenant").Input(" red ");
-        selector.Find("button[aria-label='Apply tenant']").Click();
-
-        selector.WaitForAssertion(() => context.CurrentUri.Should().Contain("mtenant=red"));
-        context.Services.GetRequiredService<WolverineState>().Tenant.Should().Be("red");
-
-        selector.Find("input#ms-wolverine-tenant").Input(string.Empty);
-        selector.Find("input#ms-wolverine-tenant").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
-
-        selector.WaitForAssertion(() => context.CurrentUri.Should().NotContain("mtenant"));
-        context.Services.GetRequiredService<WolverineState>().Tenant.Should().BeNull();
     }
 
     [Fact]
@@ -104,7 +186,7 @@ public class WolverineStoreSelectorTests
         IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
 
         selector.WaitForAssertion(() => selector.Find("option[selected]").GetAttribute("value").Should().Be(Billing));
-        selector.Find("input#ms-wolverine-tenant").GetAttribute("value").Should().Be("red");
+        selector.Find("select#ms-wolverine-tenant").GetAttribute("value").Should().Be("red");
         context.CurrentUri.Should().Contain("mstore=" + Uri.EscapeDataString(Billing)).And.Contain("mtenant=red");
     }
 }
