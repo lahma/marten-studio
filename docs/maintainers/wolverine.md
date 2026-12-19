@@ -18,7 +18,7 @@ references no driver, and works on any message store Wolverine has; only Postgre
 | Page | What it calls | Bound |
 |---|---|---|
 | Message stores | `IMessageStoreAdmin.FetchCountsAsync()` | one read per store per `RefreshInterval`, shared by every circuit (D10) |
-| Dead letter queue | `IDeadLetters.QueryAsync`, `IDeadLetters.SummarizeAllAsync(string, DeadLetterSummaryOptions, CancellationToken)` | 50 a page, never a header filter |
+| Dead letter queue | `IDeadLetters.QueryAsync`, `IDeadLetters.SummarizeAllAsync(string, DeadLetterSummaryOptions, CancellationToken)` (its service name only labels the result) | 50 a page; never a header, tenant or id filter |
 | One dead letter | `IDeadLetters.DeadLetterEnvelopeByIdAsync` | one row |
 | Stuck messages | `IDurabilityPassInboxSource.CountRecoverableIncomingAsync`, `LoadRecoverableIncomingAsync`, `CountDueScheduledAsync`, `LoadDueScheduledAsync`; `IStaleOutgoingSource.CountStaleOutgoingAsync`, `LoadStaleOutgoingAsync` | the count, and the first 50 of each |
 | Scheduled messages | `IScheduledMessages.QueryAsync` | 50 a page |
@@ -64,8 +64,9 @@ cannot resolve is a failure, not a skip), and reports what can reach Wolverine:
 Each entry is keyed by the full signature of what it allows, so one overload never allows another, and names the studio type that makes the call and
 its gate (`read`, or the capability of a write). It is checked both ways: a call that is not on the list fails, and an entry that no call uses fails,
 because a stale entry would let the next call through unseen. A ban list holds what may never be allowed — every member of `IMessageBus`,
-`IMessageContext`, `IMessageInbox` and `IMessageOutbox`, `ITenantedSource.RefreshAsync`, the look-alikes above, every member of `IMessageStoreAdmin` but
-`FetchCountsAsync`, disposing or stopping a Wolverine object — and a member is banned on every type that implements or derives from the banned one
+`IMessageContext`, `IMessageInbox`, `IMessageOutbox` and `IMessageSerializer`, `ITenantedSource.RefreshAsync`, the look-alikes above, every member of
+`IMessageStoreAdmin` but `FetchCountsAsync`, an `Envelope`'s message, serializer and constructors, a dead-letter query's header, tenant and id filters,
+disposing or stopping a Wolverine object — and a member is banned on every type that implements or derives from the banned one
 (`MultiTenantedMessageStore` is public and implements four of them). `WolverineReadsWriteNothingLiveTests`, on a real PostgreSQL, is what sees a read
 the list misses: after every page's reads, no row of the message schema changed and no object was created, and a tenant database added after the host
 started was neither listed nor migrated.
@@ -94,8 +95,10 @@ public sealed record WolverineStoreResource(string Store, string? TenantId, stri
 configuration, asks nothing more. `StoreAuthorizationPolicy` is asked on every data call. **Wolverine keeps no tenant filter inside one database**: a
 query's `TenantId` only sends it to the tenant's own database when the store is a composite, and a single store's dead-letter, scheduled and count reads
 filter on nothing of the tenant (read in 7.0.0's `MessageDatabase`). So every read of a store — its counts, its lists, its stuck messages, its nodes — is a
-whole-store read, asked `(Store, null, null)`, unless the store is exclusively one tenant's database (its `TenantIds` is exactly `[tenant]`), where
-`(Store, tenant, null)` opens it. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
+whole-store read, asked `(Store, null, null)`, unless the store is exclusively one tenant's database, where `(Store, tenant, null)` opens it. A database is
+exclusively one tenant's only when every store Wolverine has on its `Uri` is a tenant store (`MessageStoreRole.Tenant`) and their tenant ids, merged, are
+exactly `[tenant]`: Wolverine's own tenancy builds one store per tenant even when tenants share a database, and lets a tenant point at the main database
+(GH-5840), whose untenanted messages a tenant must never read. A message with no tenant in a database exclusively one tenant's is that tenant's too. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
 shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
 envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
 shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
