@@ -248,6 +248,21 @@
   </ItemGroup>
 
   <!--
+    The Wolverine module's WolverineFx (src/DataStudio.Wolverine; AGENTS.md D57; Package budget changes, 2026-12-19). DataStudioWolverineFloor is what the module depends on, 7.0.0;
+    DataStudioWolverineVersion is what is restored (empty: the floor). A range that excludes Wolverine 8: one build of the module cannot run on two majors (D3).
+    Conditional: only the projects that set DataStudioWolverinePinsWolverine see the row, because an unconditional row would pin, through CentralPackageTransitivePinningEnabled,
+    the WolverineFx the Kafka adapter takes through WolverineFx.Kafka, and write it into the adapter's nuspec.
+  -->
+  <PropertyGroup Label="Wolverine module version">
+    <DataStudioWolverineFloor>7.0.0</DataStudioWolverineFloor>
+    <DataStudioWolverineVersion Condition="'$(DataStudioWolverineVersion)' == ''">$(DataStudioWolverineFloor)</DataStudioWolverineVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Wolverine module (src/DataStudio.Wolverine; it sets DataStudioWolverinePinsWolverine)" Condition="'$(DataStudioWolverinePinsWolverine)' == 'true'">
+    <PackageVersion Include="WolverineFx" Version="[$(DataStudioWolverineVersion), 8.0.0)" />
+  </ItemGroup>
+
+  <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
     DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
     host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest

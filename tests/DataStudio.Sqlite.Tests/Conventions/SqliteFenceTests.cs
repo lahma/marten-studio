@@ -26,7 +26,7 @@ public class SqliteFenceTests
     [
         "Npgsql", "Marten", "JasperFx", "Weasel",
         "Confluent", "Dekaf", "Wolverine", "librdkafka",
-        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.JasperFx",
+        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Wolverine", "DataStudio.JasperFx",
     ];
 
     private static readonly string[] ForbiddenWords = ["Npgsql", "Postgres", "Marten", "Kafka"];

@@ -68,6 +68,7 @@ This file holds what applies in every directory. What applies to one area is in 
 | `src/DataStudio.Fisher/` | [src/DataStudio.Fisher/AGENTS.md](src/DataStudio.Fisher/AGENTS.md) | D54 |
 | `src/DataStudio.Marten/` | [src/DataStudio.Marten/AGENTS.md](src/DataStudio.Marten/AGENTS.md) | hard rules 10, 11, 14, 15; D6, D7, D9, D14, D28 |
 | `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/`, `src/DataStudio.Kafka.Dekaf/`, `src/DataStudio.Kafka.Wolverine/` | [src/DataStudio.Kafka/AGENTS.md](src/DataStudio.Kafka/AGENTS.md) | hard rules 17; D35, D36, D37, D38, D39, D40, D41, D42, D43, D45, D46, D47, D48, D50 |
+| `src/DataStudio.Wolverine/` | [src/DataStudio.Wolverine/AGENTS.md](src/DataStudio.Wolverine/AGENTS.md) | hard rules 18; D57 |
 | `tests/` | [tests/AGENTS.md](tests/AGENTS.md) | D16, D19; Testing |
 | `samples/` | [samples/AGENTS.md](samples/AGENTS.md) | D17, D18 |
 | `build/`, `Directory.*.props`, a package reference, `.github/workflows/`, a release | [build/AGENTS.md](build/AGENTS.md) | hard rules 2, 8; D15; the package budget, Build, Release engineering |
@@ -89,6 +90,7 @@ The rules that hold in every directory are whole here. The others are in their a
 - **14.** In the Marten module, a read or navigation path never calls `AllSchemaNames()`, `AllObjects()`, `ToDatabaseScript()` or `CreateMigrationAsync()` — and nothing may describe `CreateOrUpdate` as additive. [Marten](src/DataStudio.Marten/AGENTS.md)
 - **15.** In the Marten module, open Marten sessions only with `SessionOptions.ForDatabase(resolved.TenantId, resolved.Database)`. [Marten](src/DataStudio.Marten/AGENTS.md)
 - **17.** In the Kafka module, a read never writes. [Kafka](src/DataStudio.Kafka/AGENTS.md)
+- **18.** In the Wolverine module, a read never sends, runs, migrates or claims. [Wolverine](src/DataStudio.Wolverine/AGENTS.md)
 
 1. **No new NuGet package without a decision recorded in the package budget.** The budget, in [build/AGENTS.md](build/AGENTS.md), is complete. If a package
    looks necessary, add a dated entry to *Package budget changes* (`docs/maintainers/package-budget-changes.md`) saying
@@ -132,7 +134,7 @@ The rules that hold in every directory are whole here. The others are in their a
    `ProjectionLagThreshold`), which must not move because of the Postgres module; the Kafka module's one static class, two
    classes and one record (`AddKafka`, `KafkaOptions`, `KafkaCapabilities`, `KafkaTopicResource`); the SQLite module's one static class, two classes, one interface and one record (`AddSqlite`,
    `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource`, `SqliteResource`); the Fisher module's one static class, two classes and one record (`AddFisher`, `FisherOptions`, `FisherCapabilities`,
-   `FisherStoreResource`; `PublicApiTest_DataStudioFisher.verified.txt`); and the engine's
+   `FisherStoreResource`; `PublicApiTest_DataStudioFisher.verified.txt`); the Wolverine module's one static class, two classes and one record (`AddWolverine`, `WolverineModuleOptions`, `WolverineCapabilities`, `WolverineStoreResource`; `PublicApiTest_DataStudioWolverine.verified.txt`); and the engine's
    (`DataStudio.Postgres.Diagnostics`) is `AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`,
    the seven inbound types (`IPostgresDatabaseSource`, `IPostgresCapacitySource` and their records, and `IPostgresPoolIdentitySource`), the D31 read model and the
    connection history's four (`AddPostgresConnectionHistory`, its options, `IPostgresConnectionHistoryStore` and
@@ -164,7 +166,7 @@ The rules that hold in every directory are whole here. The others are in their a
     behaviour is to stop and report the question, never to guess. Full text: hard rule 13.
 
 16. **The fences are the assemblies.** The references run one way: Marten → Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core,
-    Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core
+    Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core, Wolverine → shell
     (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`). **The shell, `src/DataStudio`, references ASP.NET Core and nothing
     else** (`ShellFenceTests`). **The core references no ASP.NET Core, no driver and no `DataStudio.*` project** (`DatabaseCoreFenceTests`);
     **the kit references the shell, the core and ASP.NET Core only**, no driver, no store library, no Kafka client and no other module
@@ -192,13 +194,13 @@ The rules that hold in every directory are whole here. The others are in their a
     (Wolverine's Dekaf arrives through `WolverineFx.Kafka` and is Wolverine's, as in a Wolverine host).
     `DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
     WolverineFx.Kafka only: no shell, no module, no driver, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
-    `DataStudio.Kafka.Tests` does not reference it. A page assembly's compile-time root is one segment and unique, and the segment it is
+    `DataStudio.Kafka.Tests` does not reference it. **The Wolverine module, `src/DataStudio.Wolverine`, references the shell and `WolverineFx` with what it brings only**: no driver, no kit, no other module and no `WolverineFx.*` package (`WolverineFenceTests`). A page assembly's compile-time root is one segment and unique, and the segment it is
     served at (its root's, unless it says otherwise: `/database` served at `postgres`) is one segment and never one the shell uses
     (`/postgres`, `/marten`, `/kafka`). A segment below the mount and a page assembly each belong to one module: a module's own assemblies
     may share its segment, two modules may not, and two modules may not list one assembly. The route table refuses a route two pages
     claim, judged on the served address. Full text: hard rule 16.
 
-## Design decisions (D1–D56)
+## Design decisions (D1–D57)
 
 Every one of these was taken deliberately. Reversing one is allowed; doing it without reading the rationale is not. D1,
 D8, D9, D14, D15 and D20 are short enough to stand whole where they are; every other entry is the decision itself, with a pointer
@@ -255,6 +257,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D54** In the Fisher module, a read never provisions | [Fisher](src/DataStudio.Fisher/AGENTS.md) |
 | **D55** Page anatomy: every page leads with what the visitor came for | [shell](src/DataStudio/AGENTS.md) |
 | **D56** The studio ships its own typeface, palette and mark | [shell](src/DataStudio/AGENTS.md) |
+| **D57** The Wolverine module reads a message store only through Wolverine's own store API, on a resource of its own, and a read never sends, runs, migrates or claims | [Wolverine](src/DataStudio.Wolverine/AGENTS.md) |
 
 **D1 — `net10.0` only.** Marten 9 targets net9.0 and net10.0, .NET 9 is out of support, and the build template this
 repository came from is net10-only. A second target framework would double the test matrix and the
@@ -352,7 +355,7 @@ longer exists. The roots in brief:
   `src/DataStudio.Postgres.Diagnostics/` the engine under it; `src/DataStudio.Marten/` holds the Marten screens and checks;
   `src/DataStudio.Sqlite/` is the SQLite module; `src/DataStudio.JasperFx/` is the store kit under the event-store modules (D53) and `src/DataStudio.Fisher/` the Fisher module on the SQLite module and the store kit (D54);
   `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/`, `src/DataStudio.Kafka.Dekaf/` and `src/DataStudio.Kafka.Wolverine/` are the Kafka module, its engine,
-  the engine's Confluent.Kafka and Dekaf drivers and its Wolverine adapter. A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
+  the engine's Confluent.Kafka and Dekaf drivers and its Wolverine adapter. `src/DataStudio.Wolverine/` is the Wolverine module (D57). A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
 - `analyzers/` holds DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`).
 - `samples/` holds the demo hosts and their demo data (D17, D18).
 - `tests/` holds the ten test projects ([tests/AGENTS.md](tests/AGENTS.md)).

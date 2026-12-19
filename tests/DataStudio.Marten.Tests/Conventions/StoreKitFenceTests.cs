@@ -30,7 +30,7 @@ public class StoreKitFenceTests
         "Npgsql", "Microsoft.Data.Sqlite", "SQLitePCLRaw",
         "Marten", "Fisher", "Weasel", "Polecat",
         "Confluent", "Dekaf", "Wolverine", "librdkafka",
-        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher",
+        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher", "DataStudio.Wolverine",
     ];
 
     /// <summary>

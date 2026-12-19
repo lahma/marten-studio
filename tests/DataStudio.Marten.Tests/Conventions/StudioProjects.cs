@@ -50,11 +50,11 @@ internal static class StudioProjects
 
     /// <summary>
     /// The projects under <c>src/</c> that this suite does not scan, each read by the suite of its own: the Kafka module, its engine and its drivers by <c>DataStudio.Kafka.Tests</c> and
-    /// <c>DataStudio.Kafka.Wolverine.Tests</c>, the SQLite module by <c>DataStudio.Sqlite.Tests</c> and the Fisher module by <c>DataStudio.Fisher.Tests</c>. <c>CoversEveryProjectTests</c> holds every other project of <c>src/</c> to <see cref="Names" />.
+    /// <c>DataStudio.Kafka.Wolverine.Tests</c>, the SQLite module by <c>DataStudio.Sqlite.Tests</c>, the Fisher module by <c>DataStudio.Fisher.Tests</c> and the Wolverine module by <c>DataStudio.Wolverine.Tests</c>. <c>CoversEveryProjectTests</c> holds every other project of <c>src/</c> to <see cref="Names" />.
     /// </summary>
     public static IReadOnlyList<string> ReadBySuitesOfTheirOwn { get; } =
     [
-        "DataStudio.Kafka", "DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Wolverine", "DataStudio.Sqlite", "DataStudio.Fisher",
+        "DataStudio.Kafka", "DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Wolverine", "DataStudio.Sqlite", "DataStudio.Fisher", "DataStudio.Wolverine",
     ];
 
     /// <summary>The shell's assembly.</summary>

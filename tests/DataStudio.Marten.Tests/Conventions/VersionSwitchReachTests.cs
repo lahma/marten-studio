@@ -41,6 +41,7 @@ public class VersionSwitchReachTests
         ["DataStudio.Fisher.Tests"] = ["Sqlite"],
         ["DataStudio.Kafka.Tests"] = ["Confluent", "Dekaf"],
         ["DataStudio.Kafka.Wolverine.Tests"] = [],
+        ["DataStudio.Wolverine.Tests"] = [],
         ["DataStudio.Marten.Integration.Tests"] = ["Marten"],
         ["DataStudio.Postgres.Integration.Tests"] = [],
         ["DataStudio.Kafka.Integration.Tests"] = ["Marten", "Confluent", "Dekaf"],

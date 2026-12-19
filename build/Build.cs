@@ -195,7 +195,7 @@ partial class Build : FalloutBuild,
         filter == null ? settings : settings.SetFilter(filter);
 
     /// <summary>The test projects that run without Docker: nothing in them takes ten minutes, so a test that does is hung.</summary>
-    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests"];
+    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests", "DataStudio.Wolverine.Tests"];
 
     /// <summary>How long a single fast-suite test may run before the run is stopped and a mini dump taken (<c>--blame-hang-timeout</c>).</summary>
     const string BlameHangTimeout = "10m";

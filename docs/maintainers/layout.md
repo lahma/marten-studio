@@ -606,4 +606,14 @@ tests/DataStudio.Kafka.Wolverine.Tests/Discovery/ What a WolverineOptions become
 tests/DataStudio.Kafka.Wolverine.Tests/Support/   The rig that builds a WolverineOptions and runs the adapter over it
 tests/DataStudio.Kafka.Wolverine.Tests/Verify/    DataStudio.Kafka.Wolverine's public API baseline
 tests/DataStudio.Kafka.Integration.Tests/Wolverine/ A real Wolverine host on two brokers: the adapter lists its cluster and its tenant, and a scan reads the tenant's broker
+src/DataStudio.Wolverine/                         The Wolverine module's Razor Class Library (D57): the public registration (AddWolverine), its options, capabilities and resource. It joins the shell
+                                         with a rail section and reads a message store only through Wolverine's own API (hard rule 18). References the shell and WolverineFx only (WolverineFenceTests)
+src/DataStudio.Wolverine/Internal/                The version guard (the shell's build, the Wolverine floor) and the options validation
+src/DataStudio.Wolverine/Services/                The module itself, its words and the store catalog: the stores IWolverineRuntime already holds, listed and never refreshed (D57)
+tests/DataStudio.Wolverine.Tests/                 The Wolverine module's fast suite (D16): no Docker and no Wolverine host. AddWolverine in a host with the shell
+tests/DataStudio.Wolverine.Tests/Conventions/     The fence, the IL allow-list of Wolverine's members the module may call, the version guard, the words and the async-void scan
+tests/DataStudio.Wolverine.Tests/Modules/         The registration, the options validation and the module's composition beside the Kafka module
+tests/DataStudio.Wolverine.Tests/Services/        The store catalog over a fake of what the runtime holds
+tests/DataStudio.Wolverine.Tests/Support/         The fakes of a message store and of what the runtime holds, and the container a test builds
+tests/DataStudio.Wolverine.Tests/Verify/          DataStudio.Wolverine's public API and words baselines
 ```

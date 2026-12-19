@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The Wolverine module's Razor Class Library (AGENTS.md D57, D34): AddDataStudio().AddWolverine() adds a Wolverine section to the studio the host registered. It references the shell and
+       WolverineFx only (hard rule 16, WolverineFenceTests): no driver, no kit, no other module, no SQL, and no static web assets (its CSS is a section of the shell's one stylesheet). -->
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Wolverine</AssemblyName>
+    <RootNamespace>DataStudio.Wolverine</RootNamespace>
+    <PackageId>DataStudio.Wolverine</PackageId>
+    <Title>Data Studio for Wolverine</Title>
+    <!-- Not packable yet: step 11 of the plan (.alta/plans/2026-12-19-wolverine-module.md) makes it packable, with its README, package validation and the exact pin on the shell. -->
+    <IsPackable>false</IsPackable>
+    <PackageTags>wolverine;messaging;blazor;studio;admin</PackageTags>
+    <Product>Data Studio</Product>
+    <Description>The Wolverine pages of Data Studio: the message stores, dead letters, stuck and scheduled messages, nodes and handlers of a Wolverine application, read through Wolverine's own API.</Description>
+    <!-- Selects the WolverineFx row of Directory.Packages.props (DataStudioWolverineFloor, [7.0.0, 8.0.0)): the row is conditional, so that the WolverineFx the Kafka adapter takes through WolverineFx.Kafka is not pinned. -->
+    <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
+  </PropertyGroup>
+
+  <!-- Components are bound by name, as in the other modules (D2). -->
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The shell this module joins and WolverineFx, which the module reads a message store through: nothing else (WolverineFenceTests). -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <PackageReference Include="WolverineFx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <!-- The floor the Wolverine version guard compares the loaded Wolverine with (WolverineVersionGuard): the build's own DataStudioWolverineFloor, so that no literal in the source can drift from it. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DataStudioWolverineFloor" Value="$(DataStudioWolverineFloor)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Wolverine.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Wolverine.Integration.Tests" />
+  </ItemGroup>
+
+  <!--
+    WolverineFx references the JasperFx source generator with PrivateAssets="none", so it would run over this compilation. It has nothing to
+    generate here (this assembly has no handler and no aggregate), and its marker attribute would put a JasperFx type on a shipped assembly,
+    which is the reason src/DataStudio.Marten/DataStudio.Marten.csproj drops Marten's and src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj drops this one.
+    Dropped by file name at CoreCompile, the same way.
+  -->
+  <Target Name="WolverineModuleWithoutTheJasperFxSourceGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_WolverineModuleJasperFxGenerator Include="@(Analyzer)"
+                                         Condition="$([System.String]::Copy('%(Filename)').StartsWith('JasperFx')) and $([System.String]::Copy('%(Filename)').EndsWith('SourceGenerator'))" />
+      <Analyzer Remove="@(_WolverineModuleJasperFxGenerator)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
