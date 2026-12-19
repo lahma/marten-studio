@@ -79,7 +79,7 @@ public class WolverineDeadLetterFilterTests
         Guid id = Guid.NewGuid();
         string href = new WolverineDeadLetterFilter { MessageType = "T", Page = 3 }.DetailHref("s", null, id);
 
-        href.Should().Contain("wolverine/dead-letter?").And.Contain("id=" + id.ToString("D")).And.Contain("type=T").And.Contain("page=3");
+        href.Should().Contain("wolverine/dead-letters/message?").And.Contain("id=" + id.ToString("D")).And.Contain("type=T").And.Contain("page=3");
         WolverineDeadLetterFilter.FromAddress("https://host/" + href).Should().Be(new WolverineDeadLetterFilter { MessageType = "T", Page = 3 });
     }
 

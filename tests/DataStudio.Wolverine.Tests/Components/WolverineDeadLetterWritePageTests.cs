@@ -51,7 +51,7 @@ public class WolverineDeadLetterWritePageTests
 
     private static IRenderedComponent<WolverineDeadLetter> OpenOne(WolverineShellContext context, Guid id)
     {
-        context.Navigate("studio/wolverine/dead-letter?id=" + id.ToString("D"));
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + id.ToString("D"));
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
@@ -131,7 +131,7 @@ public class WolverineDeadLetterWritePageTests
 
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay this dead letter?");
-        Text(dialog).Should().Contain("marks the dead letters replayable").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
+        Text(dialog).Should().Contain("marks the dead letters for replay").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
         dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle().Which.TextContent.Should().Be("Replay");
         dialog.QuerySelectorAll(".ms-button-danger").Should().BeEmpty();
         dialog.QuerySelector("button[data-ms-dialog-focus]")!.TextContent.Should().Be("Cancel", "Cancel takes the focus");
@@ -187,10 +187,10 @@ public class WolverineDeadLetterWritePageTests
 
         Dialog(page).QuerySelector(".ms-button-primary")!.Click();
 
-        page.WaitForAssertion(() => page.Find("[aria-label='Outcome of the last action']").TextContent.Trim().Should().Be("Marked 1 dead letter replayable."));
+        page.WaitForAssertion(() => page.Find("[aria-label='Outcome of the last action']").TextContent.Trim().Should().Be("Marked 1 dead letter for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(letter.Id);
         page.FindAll("dialog").Should().BeEmpty();
-        page.Find(".ms-page-identity").TextContent.Should().Contain("replayable").And.NotContain("not replayable");
+        page.Find(".ms-page-identity").TextContent.Should().Contain("marked for replay");
     }
 
     [Fact]
@@ -307,9 +307,9 @@ public class WolverineDeadLetterWritePageTests
         dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle();
         dialog.QuerySelector(".ms-button-primary")!.Click();
 
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters replayable."));
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
-        page.WaitForAssertion(() => page.FindAll("tbody tr").Count(static x => x.TextContent.Contains("not replayable", StringComparison.Ordinal)).Should().Be(1));
+        page.WaitForAssertion(() => page.FindAll("tbody tr").Count(static x => !x.TextContent.Contains("marked for replay", StringComparison.Ordinal)).Should().Be(1));
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
     }
 
@@ -397,7 +397,7 @@ public class WolverineDeadLetterWritePageTests
         Text(dialog).Should().Contain("Matching when you opened this: 2 dead letters.").And.Contain("Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.");
         dialog.QuerySelector(".ms-button-primary")!.Click();
 
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters replayable."));
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public class WolverineDeadLetterWritePageTests
         Text(dialog).Should().Contain("2 selected dead letters are archived and are left out");
         dialog.QuerySelector(".ms-button-primary")!.Click();
 
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter replayable."));
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(open.Id);
     }
 

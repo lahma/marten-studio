@@ -118,7 +118,7 @@ public class WolverineAuthorizationLiveTests(WolverineFixture fixture)
             WolverineState state = context.Services.GetRequiredService<WolverineState>();
 
             await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
-            await state.ReloadAsync(TestContext.Current.CancellationToken);
+            await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
             state.AvailableStores.Should().BeEmpty();
             state.Status.Should().Be(WolverineScopeStatus.NoStoreYouMaySee);

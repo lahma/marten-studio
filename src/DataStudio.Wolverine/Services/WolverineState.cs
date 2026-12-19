@@ -52,6 +52,7 @@ internal enum WolverineScopeStatus
 internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAuthorization authorization, NavigationManager navigation)
 {
     private Task? initialization;
+    private string? tenantsFor;
     private string? requestedStore;
     private string? requestedTenant;
 
@@ -110,18 +111,22 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
         requestedStore = WolverineAddress.Get(navigation.Uri, WolverineAddress.StoreParameter);
         requestedTenant = WolverineAddress.NormalizeTenant(WolverineAddress.Get(navigation.Uri, WolverineAddress.TenantParameter));
 
-        await ResolveAsync(cancellationToken);
+        await ResolveAsync(relist: true, cancellationToken);
         AddressRead = true;
     }
 
     /// <summary>Lists the stores again and resolves the scope again: what a tenant database Wolverine found since, or a policy that changed, did. Notifies only when something moved.</summary>
+    /// <param name="relistTenants">
+    /// Whether the header's tenant list is asked of the policy again (a question a tenant). A page that reloads on a timer passes <see langword="false" />: the list is then taken again only when the store in scope, or the tenant ids
+    /// Wolverine holds for it, changed.
+    /// </param>
     /// <param name="cancellationToken">Cancels the listing.</param>
-    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    public async Task ReloadAsync(bool relistTenants = true, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
 
         string before = Fingerprint();
-        await ResolveAsync(cancellationToken);
+        await ResolveAsync(relistTenants, cancellationToken);
 
         if (!string.Equals(before, Fingerprint(), StringComparison.Ordinal))
         {
@@ -186,7 +191,7 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
 
         requestedStore = store;
         requestedTenant = tenant;
-        await ResolveAsync(CancellationToken.None);
+        await ResolveAsync(relist: false, CancellationToken.None);
 
         if (!string.Equals(before, Fingerprint(), StringComparison.Ordinal))
         {
@@ -194,34 +199,28 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
         }
     }
 
-    /// <summary>Decides the scope, then the tenants the selector offers for the store it settled on.</summary>
-    private async Task ResolveAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Decides the scope, then the tenants the selector offers for the store it settled on. The list costs one policy question a tenant (D57), so it is taken when the store in scope changes (or the tenant ids Wolverine holds for it
+    /// did) and when <paramref name="relist" /> says so, and is kept across the navigations that move neither (every page asks for the scope on its first render).
+    /// </summary>
+    private async Task ResolveAsync(bool relist, CancellationToken cancellationToken)
     {
         await ResolveScopeAsync(cancellationToken);
 
-        AvailableTenants = ActiveStore is { } active ? await ListTenantsAsync(active, cancellationToken) : [];
-    }
-
-    private async Task<IReadOnlyList<string>> ListTenantsAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
-    {
-        IEnumerable<string> known = entry.TenantIds.Take(MaxListedTenants);
-
-        if (!authorization.IsEnabled)
+        if (ActiveStore is not { } active)
         {
-            return [.. known];
+            AvailableTenants = [];
+            tenantsFor = null;
+            return;
         }
 
-        List<string> allowed = [];
+        string key = active.Store + '\u001f' + string.Join('\u001f', active.TenantIds.Take(MaxListedTenants));
 
-        foreach (string tenant in known)
+        if (relist || !string.Equals(key, tenantsFor, StringComparison.Ordinal))
         {
-            if (await authorization.IsAuthorizedAsync(entry.Store, tenant, null, cancellationToken))
-            {
-                allowed.Add(tenant);
-            }
+            AvailableTenants = await authorization.FilterTenantsAsync(active, MaxListedTenants, cancellationToken);
+            tenantsFor = key;
         }
-
-        return allowed;
     }
 
     /// <summary>Lists, filters and picks: the one place the scope is decided.</summary>

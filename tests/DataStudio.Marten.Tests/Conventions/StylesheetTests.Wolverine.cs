@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+
+namespace DataStudio.Marten.Tests.Conventions;
+
+/// <summary>
+/// The Wolverine module's two sections of the stylesheet (D26): WM-14, the module's own classes, and WM-15, the one shell rule that keeps the header one row with "Other…" open in every module. Each is appended
+/// once, after the WM-10 (review) section and before UX3-BRAND, which UX3-LOOK follows and ends the stylesheet; the module's own section holds only <c>ms-wm-</c> classes, as the module's earlier sections hold only theirs.
+/// </summary>
+public partial class StylesheetTests
+{
+    private const string Wm10ReviewBanner = "/* ===== WM-10 (review): a compact filter bar";
+    private const string Wm14Banner = "/* ===== WM-14: the Wolverine module's pages in the shape of the Marten pages";
+    private const string Wm15Banner = "/* ===== WM-15: the header stays one row with \"Other…\" open";
+
+    private static string SectionAt(string banner)
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        int start = css.IndexOf(banner, StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+
+        int next = css.IndexOf("\n/* =====", start + 10, StringComparison.Ordinal);
+        int nextBanner = css.IndexOf("\n/* ====", start + 10, StringComparison.Ordinal);
+        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
+        int stop = new[] { next, nextBanner }.Where(static x => x >= 0).DefaultIfEmpty(css.Length).Min();
+
+        return CommentExpression().Replace(css[(end + 2)..stop], string.Empty);
+    }
+
+    [Fact]
+    public void The_Wolverine_sections_are_appended_once_after_the_WM_10_review_section_and_before_UX3_BRAND_and_UX3_LOOK()
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        int wm10 = css.IndexOf(Wm10ReviewBanner, StringComparison.Ordinal);
+        int wm14 = css.IndexOf(Wm14Banner, StringComparison.Ordinal);
+        int wm15 = css.IndexOf(Wm15Banner, StringComparison.Ordinal);
+
+        css.Split(Wm14Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-14 is appended once");
+        css.Split(Wm15Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-15 is appended once");
+        wm14.Should().BeGreaterThan(wm10, "D26: a section is appended, so a later one wins by source order");
+        wm15.Should().BeGreaterThan(wm14);
+        wm15.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "they are page sections, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
+        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(wm15, "UX3-LOOK stays last");
+    }
+
+    [Fact]
+    public void Every_selector_in_the_WM_14_section_names_an_ms_wm_class_and_no_colour_is_a_literal()
+    {
+        string section = SectionAt(Wm14Banner);
+
+        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
+        selectors.Should().NotBeEmpty();
+        selectors.Should().OnlyContain(static x => x.Contains(".ms-wm-", StringComparison.Ordinal), "the module's section styles the module's own classes (it may name a shell class beside one)");
+        Regex.IsMatch(section, @"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(").Should().BeFalse("a colour is a token");
+    }
+
+    [Fact]
+    public void The_WM_15_header_rule_changes_only_the_header_find_and_the_typed_tenant_box_from_1024_px()
+    {
+        string section = SectionAt(Wm15Banner);
+
+        section.Should().Contain("@media (min-width: 1024px)");
+        selectorsOf(section).Should().BeEquivalentTo(".ms-header", ".ms-header .ms-header-right", ".ms-header .ms-header-find", ".ms-scope-selector .ms-input.ms-header-select");
+        Regex.IsMatch(section, @"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(").Should().BeFalse("a colour is a token");
+
+        static IEnumerable<string> selectorsOf(string text) =>
+            Regex.Matches(text, @"(?<selector>[^{}@]+)\{", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["selector"].Value.Trim()).Where(static x => x.Length > 0 && !x.StartsWith("media", StringComparison.Ordinal));
+    }
+}

@@ -210,7 +210,7 @@ internal static class WolverineText
     public const string DeadLettersAbout =
         "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
         + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
-        + "share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
+        + "share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
 
     /// <summary>The accessible name of the queue's table of dead letters.</summary>
     public const string DeadLettersTableLabel = "Dead letters";
@@ -223,7 +223,7 @@ internal static class WolverineText
 
     /// <summary>The line above the table of a store its tenants share: the list is every tenant's.</summary>
     public const string SharedStoreList =
-        "Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.";
+        "Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant chosen does not filter them.";
 
     /// <summary>What the page says in place of a store's dead letters when the visitor may not read the whole store.</summary>
     public const string WholeStoreNeededForList = "These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
@@ -267,8 +267,8 @@ internal static class WolverineText
     /// <summary>The upper time bound's label.</summary>
     public const string FilterTo = "Failed until";
 
-    /// <summary>The replayable filter's label.</summary>
-    public const string FilterReplayable = "Replayable";
+    /// <summary>The label of the filter on whether a dead letter is marked for replay (Wolverine's own flag is called replayable).</summary>
+    public const string FilterReplayable = "Marked for replay";
 
     /// <summary>The archived filter's label.</summary>
     public const string FilterArchived = "Archived";
@@ -327,9 +327,6 @@ internal static class WolverineText
     /// <summary>The header of the tenant.</summary>
     public const string ColumnTenant = "Tenant";
 
-    /// <summary>The header of the replayable state.</summary>
-    public const string ColumnReplayable = "Replayable";
-
     /// <summary>The header of the replay count.</summary>
     public const string ColumnReplays = "Replays";
 
@@ -345,17 +342,14 @@ internal static class WolverineText
     /// <summary>The header of a group's last failure.</summary>
     public const string ColumnLastFailure = "Last failure";
 
-    /// <summary>The chip of a dead letter that is marked replayable.</summary>
-    public const string ChipReplayable = "replayable";
-
-    /// <summary>The chip of a dead letter that is not.</summary>
-    public const string ChipNotReplayable = "not replayable";
+    /// <summary>The chip of a dead letter that is marked for replay, which Wolverine's durability agent then moves back to the inbox. A dead letter that is not marked wears no chip.</summary>
+    public const string ChipReplayable = "marked for replay";
 
     /// <summary>The chip of an archived dead letter.</summary>
     public const string ChipArchived = "archived";
 
-    /// <summary>The status line's noun for the dead letters that are replayable, as a label after the count.</summary>
-    public const string ReplayableNoun = "replayable";
+    /// <summary>The status line's label, after a count, for the dead letters that are marked for replay.</summary>
+    public const string ReplayableNoun = "marked for replay";
 
     /// <summary>The text of a failure group's key that the store gave no title for.</summary>
     public const string UntitledGroup = "(no title)";
@@ -636,12 +630,12 @@ internal static class WolverineText
 
     /// <summary>What a replay is, in the words of the dialog that confirms it.</summary>
     public const string ReplayExplanation =
-        "Replay marks the dead letters replayable. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. "
+        "Replay marks the dead letters for replay. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. "
         + "The studio sends nothing and runs no handler.";
 
     /// <summary>The sentence a replay's dialog adds when the application's durability mode runs no durability agent.</summary>
     public const string NoDurabilityAgent =
-        "This application's durability mode runs no durability agent, so the dead letters stay marked replayable until an agent runs.";
+        "This application's durability mode runs no durability agent, so the dead letters stay marked for replay until an agent runs.";
 
     /// <summary>What a discard is, in the words of the dialog that confirms it.</summary>
     public const string DiscardExplanation = "Discarding deletes the dead letters from the message store. It cannot be undone.";
@@ -686,9 +680,9 @@ internal static class WolverineText
     /// <param name="value">The time, as the address writes it.</param>
     public static string FilterWordTo(string value) => $"failed until {value} UTC";
 
-    /// <summary>The filter's words: replayable or not.</summary>
-    /// <param name="replayable">Whether it selects the replayable ones.</param>
-    public static string FilterWordReplayable(bool replayable) => replayable ? "replayable" : "not replayable";
+    /// <summary>The filter's words: marked for replay or not.</summary>
+    /// <param name="replayable">Whether it selects the dead letters that are marked for replay.</param>
+    public static string FilterWordReplayable(bool replayable) => replayable ? "marked for replay" : "not marked for replay";
 
     /// <summary>The filter's words: the archived state.</summary>
     /// <param name="only">Whether it selects the archived ones only, and every dead letter otherwise.</param>
@@ -756,10 +750,10 @@ internal static class WolverineText
     /// <summary>The sentence after a replay, in the place the action was.</summary>
     /// <param name="count">How many dead letters Wolverine marked.</param>
     /// <param name="noun">The noun for it.</param>
-    public static string MarkedReplayable(string count, string noun) => $"Marked {count} {noun} replayable.";
+    public static string MarkedReplayable(string count, string noun) => $"Marked {count} {noun} for replay.";
 
     /// <summary>The sentence after a replay that Wolverine did not count.</summary>
-    public const string MarkedReplayableUnreported = "Marked the dead letters replayable. Wolverine did not report how many.";
+    public const string MarkedReplayableUnreported = "Marked the dead letters for replay. Wolverine did not report how many.";
 
     /// <summary>The sentence after a discard.</summary>
     /// <param name="count">How many dead letters Wolverine deleted.</param>
@@ -888,7 +882,7 @@ internal static class WolverineText
 
     /// <summary>The line above the findings or the table of a store its tenants share: the rows are every tenant's.</summary>
     public const string SharedStoreMessages =
-        "Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant box does not filter them.";
+        "Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant chosen does not filter them.";
 
     /// <summary>The accessible name of the status line of the Stuck messages page.</summary>
     public const string StuckStatusLabel = "Stuck messages at a glance";

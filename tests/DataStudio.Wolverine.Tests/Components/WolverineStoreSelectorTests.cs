@@ -148,6 +148,25 @@ public class WolverineStoreSelectorTests
     }
 
     [Fact]
+    public void A_tenant_only_visitor_who_reached_a_store_by_its_address_sees_the_store_and_the_tenant_control_and_not_no_message_store()
+    {
+        using WolverineShellContext context = new(Tenanted(), static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource.TenantId == "red");
+        context.Navigate("studio/wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main) + "&mtenant=red");
+
+        IRenderedComponent<WolverineStoreSelector> selector = context.Render<WolverineStoreSelector>();
+
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant").Should().ContainSingle());
+        context.Services.GetRequiredService<WolverineState>().AvailableStores.Should().BeEmpty("the visitor is allowed no whole store and no store that is one tenant's alone: none is listed");
+        selector.FindAll(".ms-scope-unavailable").Should().BeEmpty("a store is in scope");
+        selector.Markup.Should().NotContain("No message store");
+        selector.Find(".ms-header-control span[title]").TextContent.Should().Be("app/wolverine", "a store in scope that is not listed is drawn as the one-store branch draws a store");
+        selector.Find(".ms-header-control span[title]").GetAttribute("title").Should().Be(Main, "the whole address is the title");
+        selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("All tenants", "red", "Other…");
+        selector.Find("select#ms-wolverine-tenant option[selected]").TextContent.Should().Be("red");
+    }
+
+    [Fact]
     public void A_visitor_a_policy_allows_one_tenant_is_offered_that_tenant_and_not_the_others()
     {
         using WolverineShellContext context = new(Tenanted(), static o => o.StoreAuthorizationPolicy = "stores");

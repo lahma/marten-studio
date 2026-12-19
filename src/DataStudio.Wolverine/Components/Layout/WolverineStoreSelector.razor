@@ -12,7 +12,7 @@
    address carries ?mstore=<address>&mtenant=<id> and nothing of any other module's scope. *@
 
 <div class="ms-scope-selector">
-    @if (State.AvailableStores.Count > 1)
+    @if (State.AvailableStores.Count > 1 && (State.ActiveStore is null || IsListed(State.ActiveStore)))
     {
         <div class="ms-header-control">
             <label class="ms-header-control-label" for="ms-wolverine-store-select">@WolverineText.StoreLabel</label>
@@ -36,13 +36,13 @@
             <span title="@WolverineDisplay.Address(only.Store)">@Label(only)</span>
         </div>
     }
-    else if (State.AvailableStores.Count == 0 && State.Status is not WolverineScopeStatus.Unknown)
+    else if (State.ActiveStore is null && State.AvailableStores.Count == 0 && State.Status is not WolverineScopeStatus.Unknown)
     {
-        @* The selector's own state for a visitor with no store to choose, as the other selectors say it. *@
+        @* The selector's own state while there is no store in scope and none to choose, as the other selectors say it. A store in scope that the visitor is not offered (the tenant-only visitor's, reached by its address) is the label above. *@
         <span class="ms-scope-unavailable" role="status">@WolverineText.NoStoreSelector</span>
     }
 
-    @if (State.AvailableStores.Count > 0)
+    @if (State.AvailableStores.Count > 0 || State.ActiveStore is not null)
     {
         <div class="ms-header-control">
             <label class="ms-header-control-label" for="ms-wolverine-tenant">@WolverineText.TenantLabel</label>
@@ -97,6 +97,8 @@
     private bool OtherSelected => otherRequested || ActiveTenantIsUnlisted;
 
     private string TenantSelectValue => OtherSelected ? OtherTenantValue : State.Tenant ?? string.Empty;
+
+    private bool IsListed(WolverineStoreEntry store) => State.AvailableStores.Any(x => string.Equals(x.Store, store.Store, StringComparison.Ordinal));
 
     /// <summary>A store as its database and schema, and what it is when it is not the main one.</summary>
     private static string Label(WolverineStoreEntry store) =>

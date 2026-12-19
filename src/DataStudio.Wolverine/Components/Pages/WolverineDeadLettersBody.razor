@@ -142,7 +142,7 @@
                 @if (queue is not null)
                 {
                     <Fact Value="@WolverineDisplay.Number(queue.Total)" Label="@WolverineDisplay.Noun(queue.Total, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)" />
-                    @if (queue.ReplayableTotal is { } replayable)
+                    @if (queue.ReplayableTotal is > 0 and { } replayable)
                     {
                         <Fact Value="@WolverineDisplay.Number(replayable)" Label="@WolverineText.ReplayableNoun" />
                     }
@@ -268,8 +268,7 @@
                                     <th>@WolverineText.ColumnTenant</th>
                                 }
                                 <th>@WolverineText.ColumnEndpoint</th>
-                                <th>@WolverineText.ColumnReplayable</th>
-                                @if (queue.Features.ReplayHistory)
+                                @if (ShowReplays)
                                 {
                                     <th>@WolverineText.ColumnReplays</th>
                                 }
@@ -303,17 +302,26 @@
                                     {
                                         <td class="ms-table-cell">@row.TenantId</td>
                                     }
-                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Endpoint"><span class="ms-wm-clip ms-wm-clip-address">@row.Endpoint</span></td>
-                                    <td class="ms-table-cell">
-                                        <span class="ms-chip">@(row.Replayable ? WolverineText.ChipReplayable : WolverineText.ChipNotReplayable)</span>
-                                        @if (row.Archived)
-                                        {
-                                            <span class="ms-chip">@WolverineText.ChipArchived</span>
-                                        }
-                                    </td>
-                                    @if (queue.Features.ReplayHistory)
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Endpoint">@WolverineDisplay.ShortAddress(row.Endpoint)</td>
+                                    @if (ShowReplays)
                                     {
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.ReplayCount)</td>
+                                        @* The replay count, and the word for a dead letter marked for replay (one that is not wears no chip: "not replayable" read as "this cannot be replayed"); an archived one says so. *@
+                                        <td class="ms-table-cell">
+                                            @if (queue.Features.ReplayHistory)
+                                            {
+                                                <span class="ms-table-cell-mono">@WolverineDisplay.Number(row.ReplayCount)</span>
+                                            }
+                                            @if (row.Replayable)
+                                            {
+                                                @(" ")
+                                                <span class="ms-chip">@WolverineText.ChipReplayable</span>
+                                            }
+                                            @if (row.Archived)
+                                            {
+                                                @(" ")
+                                                <span class="ms-chip">@WolverineText.ChipArchived</span>
+                                            }
+                                        </td>
                                     }
                                 </tr>
                             }
@@ -647,6 +655,9 @@
     /// <summary>The exception's whole text, for the cell's title: its type, and its message when it has one (the service cleaned the message of any secret an address carried).</summary>
     private static string ExceptionTitle(WolverineDeadLetterRow row) =>
         row.ExceptionMessage.Length == 0 ? row.ExceptionType : row.ExceptionType + ": " + row.ExceptionMessage;
+
+    /// <summary>Whether the table has the Replays column: the store counts replays, or a row is marked for replay or archived, which the column says.</summary>
+    private bool ShowReplays => queue is not null && (queue.Features.ReplayHistory || queue.Rows.Any(static x => x.Replayable || x.Archived));
 
     private bool ShowTenant => queue is not null && queue.Rows.Any(static x => x.TenantId is not null);
 

@@ -29,7 +29,7 @@ public class WolverineDeadLetterPageTests
 
     private static IRenderedComponent<WolverineDeadLetter> Open(WolverineShellContext context, string id, string query = "")
     {
-        context.Navigate("studio/wolverine/dead-letter?id=" + id + query);
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + id + query);
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
 
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
@@ -49,8 +49,16 @@ public class WolverineDeadLetterPageTests
 
         IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
 
-        Text(page.Find("h1")).Should().Be("PlaceOrder " + letter.Id.ToString("D"));
-        Text(page.Find(".ms-page-identity")).Should().Contain("Failed at 2026-12-01 10:00:00").And.Contain("Exception InvalidOperationException").And.Contain("3 attempts").And.Contain("Tenant t1").And.Contain("replayable");
+        // The head is the document detail's: the title and the id in it, the way back and the message type inside the head, and an identity line of what the dead letter is that the side does not repeat.
+        Text(page.Find("h1")).Should().Be("Dead letter " + letter.Id.ToString("D"));
+        page.Find("h1 .ms-detail-id").ClassList.Should().Contain("ms-mono");
+        page.FindAll(".ms-db-breadcrumb").Should().BeEmpty("the way back is inside the head, not a row of its own above it");
+        page.Find(".ms-page-head nav.ms-breadcrumb.ms-detail-crumb").Children.Select(Text).Should().Equal("Dead letter queue", "/", "PlaceOrder");
+        page.Find(".ms-page-head nav.ms-breadcrumb a:nth-of-type(2)").GetAttribute("href").Should().Contain("wolverine/dead-letters?").And.Contain("type=Orders.PlaceOrder");
+        string identity = Text(page.Find(".ms-page-identity"));
+        identity.Should().Contain("Orders.PlaceOrder").And.Contain("Failed at 2026-12-01 10:00:00").And.Contain("Tenant t1").And.Contain("marked for replay");
+        identity.Should().NotContain("Exception").And.NotContain("attempt");
+        page.Find(".ms-page-identity .ms-detail-type").ClassList.Should().Contain("ms-mono");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector(".ms-json-view, [aria-label='Message body']").Should().NotBeNull("the body is the main content");
         page.Markup.Should().Contain("orderId");
         page.FindAll("[style]").Where(static x => x.Closest("[aria-label='Message body'], .ms-hint") is null).Should().BeEmpty("no inline style of the page's own: the shell's viewer draws its own rows");
@@ -71,9 +79,24 @@ public class WolverineDeadLetterPageTests
 
         IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
 
-        string side = Text(page.Find("aside"));
-        side.Should().Contain("Type System.InvalidOperationException").And.Contain("Message the whole message").And.Contain("Failure Order failed").And.Contain("Failure group System.InvalidOperationException#1");
-        side.Should().Contain("Source orders-service").And.Contain("Received at local://orders/").And.Contain("Correlation id corr-1").And.Contain("Conversation id 11111111-2222-3333-4444-555555555555").And.Contain("Attempts 3");
+        // The side is the document detail's metadata panel: a heading and a key and value list a section, each fact once (failed at and the tenant are the identity line's).
+        page.FindAll("aside h3.ms-doc-meta-title").Select(static x => x.TextContent).Should().Equal("Exception", "Envelope", "Headers");
+        string[] facts = [.. page.FindAll("aside .ms-kv-row").Select(static x => Text(x.QuerySelector(".ms-kv-key")!) + "=" + Text(x.QuerySelector(".ms-kv-value")!))];
+        facts.Should().Equal(
+            "Type=System.InvalidOperationException",
+            "Message=the whole message",
+            "Failure=Order failed",
+            "Failure group=System.InvalidOperationException#1",
+            "Source=orders-service",
+            "Destination=local://orders/",
+            "Received at=local://orders/",
+            "Sent at=2026-12-01 10:00:00",
+            "Correlation id=corr-1",
+            "Conversation id=11111111-2222-3333-4444-555555555555",
+            "Attempts=3",
+            "Replays=0");
+        page.Find("aside .ms-kv-row:nth-child(1) .ms-kv-value").ClassList.Should().Contain("ms-mono");
+        page.FindAll("aside .ms-kv-row").Single(static x => Text(x.QuerySelector(".ms-kv-key")!) == "Sent at").QuerySelector(".ms-kv-value")!.ClassList.Should().NotContain("ms-mono", "a time is in the UI font");
         page.FindAll("aside table tbody tr").Select(static x => string.Join('|', x.QuerySelectorAll("td").Select(Text))).Should().Equal("Authorization|masked", "x-trace|abc");
         page.Markup.Should().NotContain("very-secret");
         page.FindAll("aside table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
@@ -142,7 +165,7 @@ public class WolverineDeadLetterPageTests
         context.Authorization.Allow(static resource => resource.TenantId == "t1");
         string query = "&mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1";
 
-        Open(context, mine.Id.ToString("D"), query).Find("h1").TextContent.Should().Contain("Message");
+        Open(context, mine.Id.ToString("D"), query).Find("nav.ms-breadcrumb").TextContent.Should().Contain("Message");
         Open(context, theirs.Id.ToString("D"), query).Markup.Should().NotContain("Their");
     }
 
@@ -179,7 +202,7 @@ public class WolverineDeadLetterPageTests
         using WolverineShellContext owner = context;
         TaskCompletionSource never = new();
         letters.Before = () => never.Task;
-        context.Navigate("studio/wolverine/dead-letter?id=" + Guid.NewGuid().ToString("D"));
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + Guid.NewGuid().ToString("D"));
 
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
 

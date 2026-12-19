@@ -19563,8 +19563,8 @@ dialog.ms-modal::backdrop {
 
 /* ===== WM-14: the Wolverine module's pages in the shape of the Marten pages (D55, the look) ===== */
 
-/* A cell's text is one line: cut by an ellipsis when it does not fit, the whole of it in the cell's `title`, so a row of the Dead letter queue, Stuck messages or Scheduled messages stays at the table's row height. An
-   address is cut earlier than a sentence, so that every column of a table stays on screen at 1440 px. The id cell (`.ms-id-cell` and `.ms-id-text`, above) does the same for a GUID. A length in characters is how the
+/* A cell's text is one line: cut by an ellipsis when it does not fit, the whole of it in the cell's `title`, so a row of the Dead letter queue stays at the table's row height. An address is not cut here: the module
+   shortens it in the text, keeping its ending (WolverineDisplay.ShortAddress), so that every column stays on screen at 1440 px. The id cell (`.ms-id-cell` and `.ms-id-text`, above) does the same for a GUID. A length in characters is how the
    id cell measures a cut too, and there is no token for it. */
 .ms-wm-clip {
     display: inline-block;
@@ -19573,10 +19573,6 @@ dialog.ms-modal::backdrop {
     text-overflow: ellipsis;
     vertical-align: bottom;
     white-space: nowrap;
-}
-
-.ms-wm-clip-address {
-    max-width: 26ch;
 }
 
 /* The header's store picker (WolverineStoreSelector) is as wide as the store in scope needs, not as its longest option: a store that is not the main one adds its kind to its option's text ("postgres/billing · ancillary"), and
@@ -19597,6 +19593,12 @@ dialog.ms-modal::backdrop {
 .ms-wm-flat .ms-table thead,
 .ms-wm-flat .ms-table thead th {
     background-color: transparent;
+}
+
+/* A fact of the side whose value is a folded line (the exception's message): the value cell is a grid item, whose least width is its content's, and a folded line is one unbroken line, so the cell grew past the panel and the
+   panel clipped it. With a least width of none the line is cut by its ellipsis at the cell's edge, as the fold means. */
+.ms-wm-kv-fold {
+    min-width: 0;
 }
 
 /* The headers of one dead letter, in a side column too narrow for them: a name and a value wrap inside their cells (a value as it was written, its line breaks kept), and a value that is a stack folds to one line (the
@@ -19627,6 +19629,34 @@ dialog.ms-modal::backdrop {
 .ms-wm-header-value .ms-line-disclosure[open] > summary .ms-line-disclosure-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* ===== WM-15: the header stays one row with "Other…" open (D26, every module's header) ===== */
+
+/* A scope selector with "Other…" chosen draws a typed tenant box beside the tenant list (the store kit's selector and the Wolverine module's), and the header wrapped to two rows (105 px for 56). Two causes, both here. The box is
+   as wide as a text input is by default, and every part of the header gave way in proportion to its size, so the scope, which cannot shrink under its content, wrapped by two pixels before the Find box, whose base size is the
+   widest it can be, had given up much of its width. The typed box is now a width a tenant id fits in, and the Find box starts from a small base and grows into what the others leave (to the width it always had at most), so the
+   others keep theirs and it is what gives way. Where even that is not enough (a window narrower than the header's parts together), the header wraps onto a second row instead of clipping, its actions kept at the end, as the phone
+   header's rule below 720 px does. From 1024 px; below it Find is a magnifier, and nothing here applies. */
+@media (min-width: 1024px) {
+    .ms-header {
+        flex-wrap: wrap;
+        row-gap: var(--ms-space-xs);
+    }
+
+    .ms-header .ms-header-right {
+        margin-left: auto;
+    }
+
+    .ms-header .ms-header-find {
+        flex: 1 1 6rem;
+        min-width: 6rem;
+    }
+
+    .ms-scope-selector .ms-input.ms-header-select {
+        width: 7.5rem;
+        min-width: 0;
+    }
 }
 
 /* ==========================================================================

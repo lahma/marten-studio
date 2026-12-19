@@ -95,13 +95,13 @@ public class WolverineAddressSecretsPageTests
         letter.Envelope.ReplyUri = new Uri(Hook);
         letters.Items.Add(letter);
         using WolverineShellContext context = new(new FakeStoreParts { Main = store });
-        context.Navigate("studio/wolverine/dead-letter?id=" + letter.Id.ToString("D"));
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + letter.Id.ToString("D"));
 
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
         // A type name or an address is drawn with soft breaks (<wbr>), which add no character: the text is the cleaned address whole.
-        page.FindAll(".ms-fact").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(3, "received at, destination and reply to");
+        page.FindAll(".ms-kv-value").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(3, "received at, destination and reply to");
         NoSecret(page.Markup);
     }
 
@@ -116,13 +116,15 @@ public class WolverineAddressSecretsPageTests
         letter.Envelope.Headers["x-hook"] = "see " + PathHook;
         letters.Items.Add(letter);
         using WolverineShellContext context = new(new FakeStoreParts { Main = store });
-        context.Navigate("studio/wolverine/dead-letter?id=" + letter.Id.ToString("D"));
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + letter.Id.ToString("D"));
 
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
-        page.Markup.Should().Contain("The outbound call to " + CleanedHtml + " and to " + PathHookCleaned + " failed with 500.");
-        page.Markup.Should().Contain("Call to " + PathHookCleaned + " failed");
+        string markup = page.Markup.Replace("<wbr>", string.Empty, StringComparison.Ordinal);
+
+        markup.Should().Contain("The outbound call to " + CleanedHtml + " and to " + PathHookCleaned + " failed with 500.");
+        markup.Should().Contain("Call to " + PathHookCleaned + " failed");
         page.FindAll("table.ms-table tbody tr").Select(static x => x.TextContent).Should().Contain(static x => x.Contains("x-callback", StringComparison.Ordinal) && x.Contains(Cleaned, StringComparison.Ordinal));
         NoSecret(page.Markup);
     }
