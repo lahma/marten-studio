@@ -1,3 +1,25 @@
+# 3.1.0
+
+3.1.0 adds a fifteenth package, the Wolverine module, beside the fourteen of 3.0.1, with one fix in the Kafka engine and a header that keeps its row.
+Nothing a host of 3.0.1 writes changes, and no public type or member of the fourteen packages moves; the fifteen packages are at 3.1.0.
+
+- **New, the Wolverine module (`DataStudio.Wolverine`, #220):** the message stores of the application's own Wolverine 7 - each store's counts,
+  the dead letters with their exceptions, headers and bodies, the messages no node is moving, the scheduled messages and when each is due, the
+  nodes and which of them holds which agent, and the message types and handlers Wolverine found - read through Wolverine's own store API and
+  never SQL of its own, so on any message store Wolverine has. Add it with `AddWolverine()`, alone or beside the other modules; it references
+  the shell at exactly its own version and `WolverineFx [7.0.0, 8.0.0)`, nothing else, and refuses to start in a host with no Wolverine. A read
+  never sends a message, runs a handler, migrates a database or claims an envelope. Its only writes, replaying and discarding dead letters, are
+  off until `WolverineCapabilities.ReplayDeadLetters` or `DiscardDeadLetters` is set, are asked of `WriteAuthorizationPolicy` and are audited
+  (events 9700 and 9701). `StoreAuthorizationPolicy` is asked about a `WolverineStoreResource` on every read; Wolverine keeps no tenant filter
+  inside one database, so a visitor allowed one tenant reads a store only where that store is that tenant's database alone. Addresses,
+  exception messages and header values are shown with what they carry masked: user info, query and `;` values, and a web address's
+  token-like path segments. [docs/wolverine.md](docs/wolverine.md) is the guide, and `samples/DataStudio.Sample.Wolverine` the demo host.
+- **Fix, Kafka module:** the Kafka module no longer registers `TimeProvider.System` in the host's container, so a host's own `TimeProvider`
+  (a test's fake clock, for one) registered before or after `AddKafka()` is the one the engine runs on.
+- **Every module, the header:** with "Other…" chosen in a tenant list, the header stays one row at 1440 px, where it wrapped to two: the typed
+  tenant box is the width a tenant id needs, and the Find box gives way first. Above 1024 px a detail page's side panel (the Marten document
+  detail's) gives its keys 7rem, so its values take fewer lines.
+
 # 3.0.1
 
 3.0.1 is the first patch release of the 3.0 line: two changes inside the Kafka engine and its Dekaf driver. Nothing a host writes changes, and no public
