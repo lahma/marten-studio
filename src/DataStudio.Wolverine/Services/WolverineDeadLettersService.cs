@@ -1,0 +1,528 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+using JasperFx.Core;
+
+using Wolverine;
+using Wolverine.Persistence.Durability;
+using Wolverine.Persistence.Durability.DeadLetterManagement;
+
+namespace DataStudio.Wolverine.Services;
+
+/// <summary>What a store's dead letters can do beyond the basics, as it reports it (<c>IDeadLetters.Capabilities</c>): which filters and columns exist.</summary>
+/// <param name="FailureGroups">Dead letters are fingerprinted into failure groups.</param>
+/// <param name="ExceptionMessage">The exception message filter is honoured, as a contains match.</param>
+/// <param name="Archive">Archived dead letters exist and can be selected.</param>
+/// <param name="ReplayHistory">A dead letter reports its replay count and last replay.</param>
+internal sealed record WolverineDeadLetterFeatures(bool FailureGroups, bool ExceptionMessage, bool Archive, bool ReplayHistory)
+{
+    /// <summary>A store that reports none of them, or one that could not be read.</summary>
+    public static WolverineDeadLetterFeatures None { get; } = new(false, false, false, false);
+}
+
+/// <summary>One dead letter of the table: the studio's own values, so that nothing of Wolverine's is kept past the read.</summary>
+/// <param name="Id">The dead letter's id.</param>
+/// <param name="MessageType">The message type's name.</param>
+/// <param name="ExceptionType">The exception type's name.</param>
+/// <param name="ExceptionMessage">The exception's message.</param>
+/// <param name="Endpoint">The endpoint that received it, as an address, or empty.</param>
+/// <param name="TenantId">The envelope's tenant, or <see langword="null" />.</param>
+/// <param name="FailedAt">When it was dead lettered, or when it was sent for a dead letter that predates failure times.</param>
+/// <param name="Replayable">Whether it is marked replayable.</param>
+/// <param name="ReplayCount">How many times it was replayed, when the store reports it.</param>
+/// <param name="Archived">Whether it is archived.</param>
+internal sealed record WolverineDeadLetterRow(
+    Guid Id,
+    string MessageType,
+    string ExceptionType,
+    string ExceptionMessage,
+    string Endpoint,
+    string? TenantId,
+    DateTimeOffset FailedAt,
+    bool Replayable,
+    int ReplayCount,
+    bool Archived);
+
+/// <summary>A page of a store's dead letters.</summary>
+/// <param name="Rows">The page's rows.</param>
+/// <param name="Total">Wolverine's exact count of what the filter matches.</param>
+/// <param name="ReplayableTotal">How many of them are marked replayable, or <see langword="null" /> when that was not read.</param>
+/// <param name="Features">What the store reports.</param>
+/// <param name="ShowsEveryTenant">Whether the store is shared by its tenants: Wolverine keeps no tenant filter inside one database, so the list is every tenant's.</param>
+internal sealed record WolverineDeadLetterPage(IReadOnlyList<WolverineDeadLetterRow> Rows, int Total, int? ReplayableTotal, WolverineDeadLetterFeatures Features, bool ShowsEveryTenant);
+
+/// <summary>One group of the grouped table.</summary>
+/// <param name="Key">The group's value: the message type, the exception type, the endpoint or the failure group.</param>
+/// <param name="Title">A failure group's title, when it has one.</param>
+/// <param name="Count">How many dead letters are in it.</param>
+/// <param name="FirstFailedAt">When the earliest failure in it happened.</param>
+/// <param name="LastFailedAt">When the latest did.</param>
+internal sealed record WolverineDeadLetterGroup(string Key, string? Title, int Count, DateTimeOffset? FirstFailedAt, DateTimeOffset? LastFailedAt);
+
+/// <summary>The groups of a store's dead letters.</summary>
+/// <param name="Groups">The groups, the largest first.</param>
+/// <param name="Features">What the store reports.</param>
+/// <param name="ShowsEveryTenant">Whether the store is shared by its tenants.</param>
+internal sealed record WolverineDeadLetterGroups(IReadOnlyList<WolverineDeadLetterGroup> Groups, WolverineDeadLetterFeatures Features, bool ShowsEveryTenant);
+
+/// <summary>What a read of the list gave: what the visitor may read, then the value or why there is none.</summary>
+/// <typeparam name="T">The value.</typeparam>
+/// <param name="Access">What the visitor may read: nothing of a store whose rows are the whole store's and need access to all of it is read.</param>
+/// <param name="Value">The value, or <see langword="null" />.</param>
+/// <param name="Failure">Why the read failed, or <see langword="null" />.</param>
+internal sealed record WolverineDeadLetterListing<T>(WolverineRowAccess Access, T? Value, WolverineReadFailure? Failure)
+    where T : class;
+
+/// <summary>How a body is shown.</summary>
+internal enum WolverineBodyKind
+{
+    /// <summary>None is stored.</summary>
+    None,
+
+    /// <summary>JSON the shell's viewer draws.</summary>
+    Json,
+
+    /// <summary>Anything else: its size and content type only.</summary>
+    Opaque,
+
+    /// <summary>Over the bound: its size only.</summary>
+    TooLarge,
+}
+
+/// <summary>A body as the page shows it. The bytes are never kept, and nothing is deserialized into a CLR type.</summary>
+/// <param name="Kind">How it is shown.</param>
+/// <param name="Json">The text of a JSON body, or <see langword="null" />.</param>
+/// <param name="Size">The stored size in bytes.</param>
+/// <param name="ContentType">The envelope's content type, or <see langword="null" />.</param>
+internal sealed record WolverineBody(WolverineBodyKind Kind, string? Json, int Size, string? ContentType)
+{
+    /// <summary>The largest body the page draws.</summary>
+    public const int MaxBytes = 1024 * 1024;
+
+    /// <summary>Decides how <paramref name="data" /> is shown.</summary>
+    /// <param name="data">The stored bytes, or <see langword="null" /> for none.</param>
+    /// <param name="contentType">The envelope's content type.</param>
+    public static WolverineBody Describe(byte[]? data, string? contentType)
+    {
+        if (data is not { Length: > 0 })
+        {
+            return new WolverineBody(WolverineBodyKind.None, null, 0, contentType);
+        }
+
+        if (data.Length > MaxBytes)
+        {
+            return new WolverineBody(WolverineBodyKind.TooLarge, null, data.Length, contentType);
+        }
+
+        if (contentType is not null && contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                string text = new UTF8Encoding(false, true).GetString(data);
+                using JsonDocument document = JsonDocument.Parse(text);
+
+                return new WolverineBody(WolverineBodyKind.Json, text, data.Length, contentType);
+            }
+            catch (Exception e) when (e is JsonException or DecoderFallbackException or ArgumentException)
+            {
+                // Not JSON after all: its size and content type are shown.
+            }
+        }
+
+        return new WolverineBody(WolverineBodyKind.Opaque, null, data.Length, contentType);
+    }
+}
+
+/// <summary>One header of the envelope, its value already masked when it carries a credential.</summary>
+/// <param name="Name">The header's name.</param>
+/// <param name="Value">Its value, or the masked word.</param>
+/// <param name="Masked">Whether the value was replaced.</param>
+internal sealed record WolverineHeader(string Name, string Value, bool Masked)
+{
+    private static readonly HashSet<string> Denied = new(["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a header's value is a credential and is never shown (the Kafka module's list, compared ignoring case).</summary>
+    /// <param name="name">The header's name.</param>
+    public static bool IsDenied(string name) => Denied.Contains(name);
+
+    /// <summary>The header as it is shown.</summary>
+    /// <param name="name">The header's name.</param>
+    /// <param name="value">Its value.</param>
+    public static WolverineHeader Of(string name, string? value) =>
+        IsDenied(name) ? new WolverineHeader(name, WolverineText.MaskedHeader, true) : new WolverineHeader(name, value ?? string.Empty, false);
+}
+
+/// <summary>One dead letter as the detail page shows it: facts, headers and body, never the envelope's message.</summary>
+internal sealed record WolverineDeadLetterDetail(
+    Guid Id,
+    string MessageType,
+    string ExceptionType,
+    string ExceptionMessage,
+    string? FailureTitle,
+    string? FailureGroup,
+    string Endpoint,
+    string Source,
+    string? Destination,
+    string? ReplyUri,
+    string? TenantId,
+    string? CorrelationId,
+    string? ConversationId,
+    string? SagaId,
+    DateTimeOffset FailedAt,
+    DateTimeOffset SentAt,
+    DateTimeOffset? ExecutionTime,
+    bool Replayable,
+    int Attempts,
+    int ReplayCount,
+    DateTimeOffset? LastReplayedAt,
+    DateTimeOffset? ArchivedAt,
+    IReadOnlyList<WolverineHeader> Headers,
+    WolverineBody Body,
+    WolverineDeadLetterFeatures Features);
+
+/// <summary>What opening one dead letter gave.</summary>
+internal enum WolverineOpeningStatus
+{
+    /// <summary>It is shown.</summary>
+    Found,
+
+    /// <summary>No such dead letter for this visitor: a malformed id, a missing one and a refused one read alike.</summary>
+    NotFound,
+
+    /// <summary>The store could not be read.</summary>
+    Failed,
+}
+
+/// <summary>The outcome of opening one dead letter.</summary>
+/// <param name="Status">What happened.</param>
+/// <param name="DeadLetter">The dead letter, only when <paramref name="Status" /> is <see cref="WolverineOpeningStatus.Found" />.</param>
+/// <param name="Failure">Why the read failed.</param>
+internal sealed record WolverineOpening(WolverineOpeningStatus Status, WolverineDeadLetterDetail? DeadLetter, WolverineReadFailure? Failure);
+
+/// <summary>
+/// The Dead letter queue's reads (D57): a store's own <c>IDeadLetters</c> (never a composite's), through the read runner, authorized as a whole-store read unless the store is exclusively one tenant's database,
+/// and one dead letter by its id, authorized with its envelope's own tenant. Wolverine is asked for 50 a page, with the filters of the address and no more: <b>never</b> a header filter (Wolverine evaluates one in
+/// memory over every match), <b>never</b> a tenant (it filters nothing inside one database) and <b>never</b> message ids. A body is never deserialized into a CLR type.
+/// </summary>
+/// <param name="authorization">The module's policies.</param>
+/// <param name="reads">The runner every read goes through.</param>
+/// <param name="actions">The audit entries.</param>
+internal sealed class WolverineDeadLettersService(WolverineAuthorization authorization, WolverineReads reads, WolverineActionLog actions)
+{
+    /// <summary>Dead letters on a page.</summary>
+    public const int PageSize = 50;
+
+    /// <summary>The count of replayable dead letters is read only up to this many matches: a second query over more is not worth it.</summary>
+    internal const int ReplayableCountLimit = 100_000;
+
+    /// <summary>The action the audit names for opening a dead letter.</summary>
+    internal const string OpenAction = "OpenDeadLetter";
+
+    /// <summary>What the visitor may read of the store's dead letters: the whole store, or the store that is exclusively one tenant's, or nothing (the line that says it needs the whole store).</summary>
+    /// <param name="entry">The store.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    public async ValueTask<WolverineRowAccess> AccessAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        if (await authorization.IsAuthorizedAsync(entry.Store, null, null, cancellationToken))
+        {
+            return WolverineRowAccess.Whole;
+        }
+
+        return entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken)
+            ? WolverineRowAccess.Tenant
+            : WolverineRowAccess.NeedsWholeStore;
+    }
+
+    /// <summary>One page of the dead letters of <paramref name="entry" /> that <paramref name="filter" /> selects.</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the address names.</param>
+    /// <param name="cancellationToken">Abandons the call.</param>
+    public async Task<WolverineDeadLetterListing<WolverineDeadLetterPage>> ListAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        WolverineRowAccess access = await AccessAsync(entry, cancellationToken);
+
+        if (access is WolverineRowAccess.NeedsWholeStore)
+        {
+            return new WolverineDeadLetterListing<WolverineDeadLetterPage>(access, null, null);
+        }
+
+        WolverineReadResult<WolverineDeadLetterPage> result = await reads.RunAsync(entry.Store, token => QueryPageAsync(entry, filter, token), cancellationToken);
+
+        return new WolverineDeadLetterListing<WolverineDeadLetterPage>(access, result.Value, result.Failure);
+    }
+
+    /// <summary>The groups of the dead letters of <paramref name="entry" /> that <paramref name="filter" /> selects, counted by <see cref="WolverineDeadLetterFilter.Grouping" />.</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the address names; its grouping is not <see cref="WolverineGrouping.None" />.</param>
+    /// <param name="cancellationToken">Abandons the call.</param>
+    public async Task<WolverineDeadLetterListing<WolverineDeadLetterGroups>> GroupsAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        WolverineRowAccess access = await AccessAsync(entry, cancellationToken);
+
+        if (access is WolverineRowAccess.NeedsWholeStore)
+        {
+            return new WolverineDeadLetterListing<WolverineDeadLetterGroups>(access, null, null);
+        }
+
+        WolverineReadResult<WolverineDeadLetterGroups> result = await reads.RunAsync(entry.Store, token => QueryGroupsAsync(entry, filter, token), cancellationToken);
+
+        return new WolverineDeadLetterListing<WolverineDeadLetterGroups>(access, result.Value, result.Failure);
+    }
+
+    /// <summary>
+    /// Opens one dead letter by its id: it is read, then asked of the store policy with <b>its own tenant</b> (the whole-store question when it has none, or when the store is exclusively one tenant's and the visitor may read that
+    /// tenant). A malformed id, a missing dead letter and a refused one give the same answer, and a refusal is audited (9703) while what is shown is too (9704, naming the store, the tenant and the id and nothing of the body or the headers).
+    /// </summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="id">The id as the address wrote it.</param>
+    /// <param name="cancellationToken">Abandons the call.</param>
+    public async Task<WolverineOpening> ShowAsync(WolverineStoreEntry entry, string? id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        if (!Guid.TryParse(id, out Guid parsed) || parsed == Guid.Empty)
+        {
+            return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
+        }
+
+        WolverineReadResult<WolverineDeadLetterDetail?> read = await reads.RunAsync(entry.Store, token => FetchOneAsync(entry, parsed, token), cancellationToken);
+
+        if (read.Failure is { } failure)
+        {
+            return new WolverineOpening(WolverineOpeningStatus.Failed, null, failure);
+        }
+
+        if (read.Value is not { } deadLetter)
+        {
+            return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
+        }
+
+        bool allowed = await authorization.IsAuthorizedAsync(entry.Store, deadLetter.TenantId, null, cancellationToken)
+            || (deadLetter.TenantId is null && entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken));
+
+        string target = parsed.ToString("D", CultureInfo.InvariantCulture);
+
+        if (!allowed)
+        {
+            actions.RecordStoreDenied(entry.Store, deadLetter.TenantId, OpenAction, target);
+            return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
+        }
+
+        actions.RecordDeadLetterOpened(entry.Store, deadLetter.TenantId, target);
+
+        return new WolverineOpening(WolverineOpeningStatus.Found, deadLetter, null);
+    }
+
+    private static async Task<WolverineDeadLetterPage> QueryPageAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
+        WolverineDeadLetterFeatures features = FeaturesOf(deadLetters);
+
+        DeadLetterEnvelopeQuery query = BuildQuery(filter, features, PageSize, filter.Page);
+
+        Task<DeadLetterEnvelopeResults> fetch = deadLetters.QueryAsync(query, cancellationToken);
+        await Observed(fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
+        DeadLetterEnvelopeResults results = fetch.Result;
+
+        List<WolverineDeadLetterRow> rows = [];
+
+        foreach (DeadLetterEnvelope deadLetter in results.Envelopes)
+        {
+            rows.Add(new WolverineDeadLetterRow(
+                deadLetter.Id,
+                deadLetter.MessageType,
+                deadLetter.ExceptionType,
+                deadLetter.ExceptionMessage,
+                deadLetter.ReceivedAt,
+                deadLetter.Envelope.TenantId,
+                deadLetter.FailedAt ?? deadLetter.SentAt,
+                deadLetter.Replayable,
+                deadLetter.ReplayCount,
+                deadLetter.ArchivedAt is not null));
+        }
+
+        int total = results.TotalCount;
+        int? replayable = null;
+
+        if (filter.Replayable == true)
+        {
+            replayable = total;
+        }
+        else if (filter.Replayable is null && total is > 0 and <= ReplayableCountLimit)
+        {
+            // One row, for Wolverine's exact count of the replayable ones among what the same filter matches.
+            DeadLetterEnvelopeQuery counting = BuildQuery(filter with { Replayable = true }, features, 1, 1);
+            Task<DeadLetterEnvelopeResults> count = deadLetters.QueryAsync(counting, cancellationToken);
+            await Observed(count).WaitAsync(cancellationToken).ConfigureAwait(false);
+            replayable = count.Result.TotalCount;
+        }
+
+        return new WolverineDeadLetterPage(rows, total, replayable, features, entry.ExclusiveTenant is null);
+    }
+
+    private static async Task<WolverineDeadLetterGroups> QueryGroupsAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
+        WolverineDeadLetterFeatures features = FeaturesOf(deadLetters);
+
+        DeadLetterSummaryOptions options = new()
+        {
+            Grouping = filter.Grouping switch
+            {
+                WolverineGrouping.MessageType => DeadLetterGrouping.MessageType,
+                WolverineGrouping.ExceptionType => DeadLetterGrouping.ExceptionType,
+                WolverineGrouping.Endpoint => DeadLetterGrouping.Endpoint,
+                _ => DeadLetterGrouping.FailureGroup,
+            },
+            Query = BuildQuery(filter, features, PageSize, 1),
+        };
+
+        // The service name only labels what comes back (read in Wolverine's own stores at 7.0.0): none is given.
+        Task<IReadOnlyList<DeadLetterGroupSummary>> fetch = deadLetters.SummarizeAllAsync(string.Empty, options, cancellationToken);
+        await Observed(fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        List<WolverineDeadLetterGroup> groups = [];
+
+        foreach (DeadLetterGroupSummary summary in fetch.Result)
+        {
+            groups.Add(new WolverineDeadLetterGroup(summary.Key, summary.Title, summary.Count, summary.FirstFailedAt, summary.LastFailedAt));
+        }
+
+        return new WolverineDeadLetterGroups(groups, features, entry.ExclusiveTenant is null);
+    }
+
+    private static async Task<WolverineDeadLetterDetail?> FetchOneAsync(WolverineStoreEntry entry, Guid id, CancellationToken cancellationToken)
+    {
+        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
+
+        // Wolverine's member takes no token: the runner's wait is the timeout's. No tenant is given (a store of one database ignores it).
+        Task<DeadLetterEnvelope?> fetch = deadLetters.DeadLetterEnvelopeByIdAsync(id, null);
+        await Observed(fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (fetch.Result is not { } deadLetter)
+        {
+            return null;
+        }
+
+        Envelope envelope = deadLetter.Envelope;
+
+        // The stored body, as bytes. A dead letter with none stored makes Wolverine's getter throw (there is no message to serialize): that is "no body stored", never a failure of the read.
+        byte[]? data;
+
+        try
+        {
+            data = envelope.Data;
+        }
+        catch (Exception)
+        {
+            data = null;
+        }
+
+        List<WolverineHeader> headers = [];
+
+        foreach (KeyValuePair<string, string?> header in envelope.Headers)
+        {
+            headers.Add(WolverineHeader.Of(header.Key, header.Value));
+        }
+
+        headers.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
+
+        return new WolverineDeadLetterDetail(
+            deadLetter.Id,
+            deadLetter.MessageType,
+            deadLetter.ExceptionType,
+            deadLetter.ExceptionMessage,
+            Empty(deadLetter.FailureTitle),
+            Empty(deadLetter.FailureGroup),
+            deadLetter.ReceivedAt,
+            deadLetter.Source,
+            envelope.Destination?.ToString(),
+            envelope.ReplyUri?.ToString(),
+            Empty(envelope.TenantId),
+            Empty(envelope.CorrelationId),
+            envelope.ConversationId == Guid.Empty ? null : envelope.ConversationId.ToString("D", CultureInfo.InvariantCulture),
+            Empty(envelope.SagaId),
+            deadLetter.FailedAt ?? deadLetter.SentAt,
+            deadLetter.SentAt,
+            deadLetter.ExecutionTime,
+            deadLetter.Replayable,
+            envelope.Attempts,
+            deadLetter.ReplayCount,
+            deadLetter.LastReplayedAt,
+            deadLetter.ArchivedAt,
+            headers,
+            WolverineBody.Describe(data, envelope.ContentType),
+            FeaturesOf(deadLetters));
+    }
+
+    /// <summary>The query a view sends to Wolverine: the filters the store can apply and nothing else (no header, no tenant, no message ids).</summary>
+    internal static DeadLetterEnvelopeQuery BuildQuery(WolverineDeadLetterFilter filter, WolverineDeadLetterFeatures features, int pageSize, int page)
+    {
+        DeadLetterEnvelopeQuery query = new()
+        {
+            PageSize = pageSize,
+            PageNumber = page,
+            MessageType = filter.MessageType,
+            ExceptionType = filter.ExceptionType,
+            ReceivedAt = filter.Endpoint,
+            Replayable = filter.Replayable,
+        };
+
+        if (filter.From is not null || filter.To is not null)
+        {
+            query.Range = new TimeRange(filter.From, filter.To);
+            query.RangeOn = DeadLetterTimeField.FailedAt;
+        }
+
+        if (features.ExceptionMessage && filter.ExceptionMessage is not null)
+        {
+            query.ExceptionMessage = filter.ExceptionMessage;
+            query.ExceptionMessageMatch = DeadLetterMessageMatch.Contains;
+        }
+
+        if (features.FailureGroups && filter.FailureGroup is not null)
+        {
+            query.FailureGroup = filter.FailureGroup;
+        }
+
+        if (features.Archive && filter.Archived != WolverineArchived.Exclude)
+        {
+            query.Archived = filter.Archived == WolverineArchived.Only ? DeadLetterArchiveFilter.Only : DeadLetterArchiveFilter.Any;
+        }
+
+        return query;
+    }
+
+    private static WolverineDeadLetterFeatures FeaturesOf(IDeadLetters deadLetters)
+    {
+        DeadLetterCapabilities capabilities = deadLetters.Capabilities;
+
+        return new WolverineDeadLetterFeatures(
+            (capabilities & DeadLetterCapabilities.FailureGroups) != 0,
+            (capabilities & DeadLetterCapabilities.ExceptionMessageMatching) != 0,
+            (capabilities & DeadLetterCapabilities.ArchiveAndRestore) != 0,
+            (capabilities & DeadLetterCapabilities.ReplayHistory) != 0);
+    }
+
+    private static string? Empty(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
+    /// <summary>
+    /// A read abandoned at the timeout may fault later: its failure is observed here, so that it is no unobserved task exception (the runner has already said the read failed). Taken as a plain <see cref="Task" /> so
+    /// that awaiting it puts no type of Wolverine's in the compiler's awaiter machinery, which the allow-list would have to name by a generated name.
+    /// </summary>
+    private static Task Observed(Task task)
+    {
+        _ = task.ContinueWith(static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+        return task;
+    }
+}

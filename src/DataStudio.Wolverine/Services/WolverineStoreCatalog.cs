@@ -36,14 +36,12 @@ internal enum WolverineStoreKind
 /// tenants share a database), empty for a store with none.
 /// </param>
 /// <param name="MessageStore">Wolverine's store.</param>
-internal sealed record WolverineStoreEntry(string Store, WolverineStoreKind Kind, IReadOnlyList<string> TenantIds, IMessageStore MessageStore)
-{
-    /// <summary>
-    /// The one tenant this database is exclusively, when <see cref="TenantIds" /> is exactly that tenant, and <see langword="null" /> otherwise. Wolverine keeps no tenant filter inside one database (D57): a
-    /// store is read as that tenant's alone only when it holds no other, and a store with no ids (a conjoined one, say) or with two or more is shared.
-    /// </summary>
-    public string? ExclusiveTenant => TenantIds.Count == 1 ? TenantIds[0] : null;
-}
+/// <param name="ExclusiveTenant">
+/// The one tenant this database is exclusively, and <see langword="null" /> otherwise. Wolverine keeps no tenant filter inside one database (D57): a database is exclusively one tenant's only when every listable store
+/// Wolverine has on its <c>Uri</c> is a tenant store (<c>MessageStoreRole.Tenant</c>) and the merged <paramref name="TenantIds" /> are exactly that tenant. A tenant that points at the main database, or at an ancillary or a
+/// directly registered store's, shares it with the untenanted messages: the database is shared, whatever its ids say.
+/// </param>
+internal sealed record WolverineStoreEntry(string Store, WolverineStoreKind Kind, IReadOnlyList<string> TenantIds, IMessageStore MessageStore, string? ExclusiveTenant = null);
 
 /// <summary>The stores the catalog lists, and the state of the host that says why there may be none.</summary>
 /// <param name="State">The host's state.</param>
@@ -158,20 +156,33 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
 
         List<WolverineStoreEntry> entries = [];
         Dictionary<string, SortedSet<string>> tenantIds = new(StringComparer.Ordinal);
+        HashSet<string> shared = new(StringComparer.Ordinal);
 
-        Add(mains, entries, tenantIds, sort: false);
-        Add(tenants, entries, tenantIds, sort: true);
-        Add(ancillary, entries, tenantIds, sort: true);
-        Add(registered, entries, tenantIds, sort: true);
+        Add(mains, entries, tenantIds, shared, sort: false);
+        Add(tenants, entries, tenantIds, shared, sort: true);
+        Add(ancillary, entries, tenantIds, shared, sort: true);
+        Add(registered, entries, tenantIds, shared, sort: true);
 
-        return new WolverineStoreList(WolverineHostState.Started, [.. entries.Select(entry => entry with { TenantIds = [.. tenantIds[entry.Store]] })]);
+        return new WolverineStoreList(
+            WolverineHostState.Started,
+            [.. entries.Select(entry => entry with
+            {
+                TenantIds = [.. tenantIds[entry.Store]],
+                ExclusiveTenant = !shared.Contains(entry.Store) && tenantIds[entry.Store].Count == 1 ? tenantIds[entry.Store].Min : null,
+            })]);
     }
 
     /// <summary>
     /// Appends a group to the list, by <c>Uri</c> when it is to be sorted, keeping the first store seen of each <c>Uri</c> and merging into it the tenant ids of every other store that shares the <c>Uri</c>, in this group
-    /// or an earlier or later one.
+    /// or an earlier or later one. A <c>Uri</c> that any store of a role other than <c>Tenant</c> (the main store, an ancillary one, a directly registered one) has is noted in <paramref name="shared" />: a tenant that
+    /// points at that database does not make it the tenant's alone.
     /// </summary>
-    private static void Add(List<(IMessageStore Store, WolverineStoreKind Kind)> group, List<WolverineStoreEntry> entries, Dictionary<string, SortedSet<string>> tenants, bool sort)
+    private static void Add(
+        List<(IMessageStore Store, WolverineStoreKind Kind)> group,
+        List<WolverineStoreEntry> entries,
+        Dictionary<string, SortedSet<string>> tenants,
+        HashSet<string> shared,
+        bool sort)
     {
         List<(string Uri, IMessageStore Store, WolverineStoreKind Kind)> keyed = [];
 
@@ -198,6 +209,11 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
             foreach (string id in CopyTenantIds(store))
             {
                 merged!.Add(id);
+            }
+
+            if (store.Role != MessageStoreRole.Tenant)
+            {
+                shared.Add(uri);
             }
 
             if (first)

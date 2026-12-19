@@ -33,15 +33,12 @@ public class WolverineModuleTests
     }
 
     [Fact]
-    public void Its_rail_has_one_section_with_the_message_stores_entry_only()
+    public void Its_rail_has_one_section_with_the_message_stores_and_the_dead_letter_queue()
     {
         StudioNavSection section = Module().Navigation.Should().ContainSingle().Which;
 
         section.Title.Should().Be("Wolverine");
-        StudioNavItem item = section.Items.Should().ContainSingle().Which;
-        item.Label.Should().Be("Message stores");
-        item.Route.Should().Be("wolverine");
-        item.Icon.Should().Be("grid");
+        section.Items.Select(static x => (x.Label, x.Route, x.Icon)).Should().Equal(("Message stores", "wolverine", "grid"), ("Dead letter queue", "wolverine/dead-letters", "alert"));
     }
 
     [Fact]

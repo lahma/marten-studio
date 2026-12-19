@@ -4,14 +4,35 @@ WolverineCapabilities.All()
 [AllTenants]
 All tenants
 
+[AnyOption]
+any
+
 [ApplyTenant]
 Apply tenant
 
 [ApplyTenantButton]
 Apply
 
+[ArchivedNo]
+not archived
+
+[ArchivedOnly]
+archived only
+
+[AttemptNoun]
+attempt
+
+[AttemptsNoun]
+attempts
+
 [AuditEventIds]
 9700-9704
+
+[BackToQueue]
+Dead letter queue
+
+[BodyLabel]
+Message body
 
 [CapabilitiesGroup]
 writes
@@ -19,11 +40,47 @@ writes
 [CapabilitiesNull]
 WolverineModuleOptions.Capabilities cannot be null: use new WolverineCapabilities() for none, or WolverineCapabilities.All()
 
+[ChipArchived]
+archived
+
+[ChipNotReplayable]
+not replayable
+
+[ChipReplayable]
+replayable
+
+[ClearFilters]
+Clear
+
+[ColumnCount]
+Dead letters
+
 [ColumnDeadLetters]
 Dead letters
 
+[ColumnEndpoint]
+Endpoint
+
+[ColumnException]
+Exception
+
+[ColumnFailedAt]
+Failed at
+
+[ColumnFirstFailure]
+First failure
+
+[ColumnGroupKey]
+Group
+
 [ColumnHandled]
 Handled
+
+[ColumnHeaderName]
+Name
+
+[ColumnHeaderValue]
+Value
 
 [ColumnIncoming]
 Incoming
@@ -31,11 +88,23 @@ Incoming
 [ColumnKind]
 Kind
 
+[ColumnLastFailure]
+Last failure
+
+[ColumnMessageType]
+Message type
+
 [ColumnOldestOutgoing]
 Oldest outgoing
 
 [ColumnOutgoing]
 Outgoing
+
+[ColumnReplayable]
+Replayable
+
+[ColumnReplays]
+Replays
 
 [ColumnScheduled]
 Scheduled
@@ -43,14 +112,47 @@ Scheduled
 [ColumnStore]
 Database / schema
 
+[ColumnTenant]
+Tenant
+
 [CouldNotRefresh]
 Could not refresh: showing what was last read. The next refresh will try again.
+
+[DeadLetterGroupsTableLabel]
+Dead letter groups
+
+[DeadLetterNotFound]
+That dead letter was not found.
 
 [DeadLetterNoun]
 dead letter
 
+[DeadLetterReadFailed]
+Could not read this dead letter. The application's log has the reason.
+
+[DeadLetterTitle]
+Dead letter
+
+[DeadLettersAbout]
+A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. This page only reads: replaying a dead letter marks it replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
+
+[DeadLettersLabel]
+Dead letter queue
+
 [DeadLettersNoun]
 dead letters
+
+[DeadLettersReadFailed]
+Could not read the dead letters of this store.
+
+[DeadLettersStatusLabel]
+Dead letters at a glance
+
+[DeadLettersTableLabel]
+Dead letters
+
+[DeadLettersTitle]
+Dead letter queue
 
 [DiscardDeadLettersAction]
 Discarding dead letters
@@ -60,6 +162,63 @@ WolverineModuleOptions.Capabilities.DiscardDeadLetters
 
 [ExposedSentence]
 The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
+
+[FactArchivedAt]
+Archived
+
+[FactAttempts]
+Attempts
+
+[FactConversationId]
+Conversation id
+
+[FactCorrelationId]
+Correlation id
+
+[FactDestination]
+Destination
+
+[FactExceptionMessage]
+Message
+
+[FactExceptionType]
+Type
+
+[FactExecutionTime]
+Execution time
+
+[FactFailureGroup]
+Failure group
+
+[FactFailureTitle]
+Failure
+
+[FactLastReplayedAt]
+Last replayed
+
+[FactReceivedAt]
+Received at
+
+[FactReplayCount]
+Replays
+
+[FactReplyUri]
+Reply to
+
+[FactSagaId]
+Saga id
+
+[FactSentAt]
+Sent at
+
+[FactSource]
+Source
+
+[FactTenant]
+Tenant
+
+[FactsLabel]
+Facts of this dead letter
 
 [FailureMissingTables]
 Wolverine's message tables are missing from this store.
@@ -73,6 +232,54 @@ The read timed out.
 [FailureUnreachable]
 The store could not be reached.
 
+[FilterArchived]
+Archived
+
+[FilterEndpoint]
+Endpoint
+
+[FilterExceptionMessage]
+Exception message contains
+
+[FilterExceptionType]
+Exception type
+
+[FilterFailureGroup]
+Failure group
+
+[FilterFrom]
+Failed from (UTC)
+
+[FilterGroupBy]
+Group by
+
+[FilterMessageType]
+Message type
+
+[FilterReplayable]
+Replayable
+
+[FilterTo]
+Failed until (UTC)
+
+[FiltersLabel]
+Dead letter filters
+
+[GroupByEndpoint]
+endpoint
+
+[GroupByExceptionType]
+exception type
+
+[GroupByFailureGroup]
+failure group
+
+[GroupByMessageType]
+message type
+
+[GroupByNone]
+none
+
 [Key]
 wolverine
 
@@ -84,6 +291,9 @@ main
 
 [KindTenantDatabase]
 tenant database
+
+[MaskedHeader]
+masked
 
 [MessageStoresAbout]
 Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own exact counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
@@ -99,6 +309,27 @@ Message stores
 
 [MessageStoresTitle]
 Message stores
+
+[NoBodyStored]
+No body is stored for this dead letter.
+
+[NoContentType]
+unknown content type
+
+[NoDeadLettersInStore]
+This message store has no dead letters.
+
+[NoDeadLettersMatch]
+No dead letters match
+
+[NoDeadLettersMatchFilter]
+No dead letter matches these filters.
+
+[NoHeaders]
+No headers.
+
+[NoOption]
+no
 
 [NoStoreYouMaySee]
 There is no message store you may see here.
@@ -130,14 +361,35 @@ Could not read the message stores. The application's log has the reason.
 [ReadOnlyOption]
 WolverineModuleOptions.ReadOnly
 
+[Refresh]
+Refresh
+
 [RefusedEntry]
 Refused by the store or write policy.
+
+[RemoveFilter]
+Remove
 
 [ReplayDeadLettersAction]
 Replaying dead letters
 
 [ReplayDeadLettersOption]
 WolverineModuleOptions.Capabilities.ReplayDeadLetters
+
+[ReplayableNoun]
+replayable
+
+[SectionEnvelope]
+Envelope
+
+[SectionException]
+Exception
+
+[SectionHeaders]
+Headers
+
+[SharedStoreList]
+Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.
 
 [StoreLabel]
 Store
@@ -157,8 +409,20 @@ Dead letters, stuck and scheduled messages, and nodes of the application's Wolve
 [TenantLabel]
 Tenant
 
+[UntitledGroup]
+(no title)
+
 [WholeStoreNeeded]
 These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
+
+[WholeStoreNeededForList]
+These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
+
+[YesOption]
+yes
+
+[BodyTooLarge("<size>")]
+The body is <size> bytes, too large to show here.
 
 [CapabilityNotAvailable("<action>")]
 <action> is not available here.
@@ -174,6 +438,9 @@ Data Studio has <capabilities> enabled and no policy decides who may use them: e
 
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
+
+[OpaqueBody("<size>", "<contentType>")]
+<size> bytes of <contentType>. The studio shows a body only when it is JSON.
 
 [ScheduledDue("<due>")]
 <due> due

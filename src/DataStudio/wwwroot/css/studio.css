@@ -19496,6 +19496,28 @@ dialog.ms-modal::backdrop {
     }
 }
 
+/* ===== WM-5: one dead letter of the Wolverine module (D55, the detail shape) ===== */
+
+/* The one rule no existing class gives: the body on the left and its facts at the side from 1100 px, the facts below the body under it. The Kafka record page has the same grid under a class of its own
+   (.ms-k-detail-grid), which a module must not borrow: the two modules' sheets stay independent. Every value is a token or the same breakpoint. */
+.ms-wdl-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ms-space-lg);
+    align-items: start;
+}
+
+.ms-wdl-primary,
+.ms-wdl-side {
+    min-width: 0;
+}
+
+@media (min-width: 1100px) {
+    .ms-wdl-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    }
+}
+
 /* ==========================================================================
    UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
 

@@ -1,0 +1,293 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Tests.Support;
+
+using Wolverine.Persistence.Durability;
+using Wolverine.Persistence.Durability.DeadLetterManagement;
+
+namespace DataStudio.Wolverine.Tests.Components;
+
+/// <summary>
+/// The Dead letter queue (D55, the list shape; D57) rendered in the real shell over a fake of what Wolverine holds: every settled state has exactly one <c>data-ms-main</c>, the table and its columns, the filters a
+/// store's capabilities show or hide, the grouping, the paging, the line a shared store carries and the whole-store sentence a tenant-only visitor gets in place of every row, count and group key.
+/// </summary>
+public class WolverineDeadLettersPageTests
+{
+    private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
+    private const string Shared = "wolverinedb://postgresql/localhost/two/wolverine";
+
+    private static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private static (WolverineShellContext Context, FakeDeadLetters Letters) Rig(string uri = Main, MessageStoreRole role = MessageStoreRole.Main, string[]? tenants = null, bool policy = false)
+    {
+        IMessageStore store = FakeMessageStore.Make(uri, role, tenants ?? []);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+
+        return (new WolverineShellContext(new FakeStoreParts { Main = store }, policy ? static o => o.StoreAuthorizationPolicy = "stores" : null), letters);
+    }
+
+    private static IRenderedComponent<WolverineDeadLetters> Open(WolverineShellContext context, string query = "")
+    {
+        context.Navigate("studio/wolverine/dead-letters" + query);
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    private static string Text(IElement element) => System.Text.RegularExpressions.Regex.Replace(element.TextContent.Trim(), @"\s+", " ");
+
+    private static string[] Row(IRenderedComponent<WolverineDeadLetters> page, int index) =>
+        [.. page.FindAll("table.ms-table tbody tr")[index].QuerySelectorAll("td").Select(static x => Text(x))];
+
+    [Fact]
+    public void The_table_lists_the_dead_letters_with_the_columns_the_packet_names_and_a_message_type_that_links_to_the_dead_letter()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder", exceptionType: "System.InvalidOperationException", exceptionMessage: "boom\nsecond line", replayable: true);
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.Find("h1").TextContent.Should().Be("Dead letter queue");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Endpoint", "Replayable", "Replays");
+        Row(page, 0)[1..].Should().Equal("PlaceOrder", "InvalidOperationException boom", "local://orders/", "replayable", "0");
+        page.Find("table.ms-table tbody td:nth-child(2)").GetAttribute("title").Should().Be("Orders.PlaceOrder", "the full name is in the title");
+        page.Find("table.ms-table tbody td:nth-child(2) a").GetAttribute("href").Should().Contain("wolverine/dead-letter?").And.Contain("id=" + letter.Id.ToString("D"));
+        page.Find("table.ms-table tbody td:nth-child(3)").GetAttribute("title").Should().Be("System.InvalidOperationException");
+        page.Find("table.ms-table tbody td:nth-child(4)").ClassList.Should().Contain("ms-table-cell-mono");
+        page.Find("table.ms-table tbody td:nth-child(1) span[title]").GetAttribute("title").Should().Be("2026-12-01 10:00:00", "the exact time is on hover, in the circuit's zone");
+        Text(page.Find(".ms-fact-line")).Should().Contain("1 dead letter").And.Contain("1 replayable");
+    }
+
+    [Fact]
+    public void A_settled_page_has_exactly_one_main_inline_styles_none_and_the_table_in_its_own_scroll_region()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-table").Should().NotBeNull();
+        page.FindAll("[style]").Should().BeEmpty();
+        page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
+        page.Find(".ms-about").TextContent.Should().Contain("IDeadLetters.QueryAsync").And.Contain("50 to a page");
+        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty("there is no primary button here: Refresh and Clear are plain");
+    }
+
+    [Fact]
+    public void A_page_that_has_not_read_yet_shows_the_loading_line_and_no_main()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        TaskCompletionSource never = new();
+        letters.Before = () => never.Task;
+        context.Navigate("studio/wolverine/dead-letters");
+
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+
+        page.WaitForAssertion(() => letters.Queries.Should().HaveCount(1));
+        page.FindAll("[data-ms-main]").Should().BeEmpty("the loading line carries none");
+
+        never.SetResult();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+    }
+
+    [Theory]
+    [InlineData("", "This message store has no dead letters.")]
+    [InlineData("?type=Nope", "No dead letter matches these filters.")]
+    public void A_store_or_a_filter_with_no_dead_letters_is_one_empty_state_that_is_the_main(string query, string sentence)
+    {
+        (WolverineShellContext context, FakeDeadLetters unused) = Rig();
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
+
+        IElement main = page.Find("[data-ms-main]");
+        Text(main).Should().Contain("No dead letters match").And.Contain(sentence);
+        page.FindAll("table").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_tenant_only_visitor_of_a_shared_store_gets_the_whole_store_sentence_in_place_of_every_row_and_count()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"], policy: true);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2", messageType: "Secret.Message"));
+        context.Authorization.Allow(static resource => resource.TenantId == "t1");
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
+
+        Text(page.Find("[data-ms-main]")).Should().Be("These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.");
+        page.FindAll("table, .ms-fact-line, form").Should().BeEmpty("no row, no count, no group key and no filter");
+        page.Markup.Should().NotContain("Secret").And.NotContain("t2");
+        letters.Queries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_shared_store_says_in_one_line_that_the_list_is_every_tenants_and_each_row_names_its_tenant()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"]);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: "t1"));
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        Text(page.Find(".ms-wdl-shared")).Should().Be("Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
+        page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[4].TextContent).Should().BeEquivalentTo("t1", "t2");
+    }
+
+    [Fact]
+    public void A_store_that_is_exclusively_one_tenants_has_neither_the_line_nor_the_tenant_column_unless_a_row_has_one()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig("wolverinedb://postgresql/localhost/red/wolverine", MessageStoreRole.Tenant, ["red"]);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: null));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.FindAll(".ms-wdl-shared").Should().BeEmpty();
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().NotContain("Tenant");
+    }
+
+    [Fact]
+    public void The_filters_a_store_cannot_apply_are_not_drawn_and_the_ones_it_can_are()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+        letters.Capabilities = DeadLetterCapabilities.None;
+
+        IRenderedComponent<WolverineDeadLetters> none = Open(context);
+
+        none.FindAll("form label").Select(static x => x.TextContent).Should().Equal("Message type", "Exception type", "Endpoint", "Failed from (UTC)", "Failed until (UTC)", "Replayable", "Group by");
+        none.FindAll("#ms-wdl-group option").Select(static x => x.TextContent).Should().Equal("none", "message type", "exception type", "endpoint");
+        none.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().NotContain("Replays");
+
+        letters.Capabilities = DeadLetterCapabilities.All;
+        context.Navigate("studio/wolverine/dead-letters?page=1");
+        IRenderedComponent<WolverineDeadLetters> all = Open(context);
+
+        all.FindAll("form label").Select(static x => x.TextContent).Should().Contain(["Exception message contains", "Archived"]);
+        all.FindAll("#ms-wdl-group option").Select(static x => x.TextContent).Should().Contain("failure group");
+        all.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Replays");
+    }
+
+    [Fact]
+    public void A_filter_writes_the_address_and_the_view_is_read_back_from_it_and_clear_goes_to_the_bare_queue()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "A"));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "B"));
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+
+        page.Find("#ms-wdl-type").Change("A");
+
+        context.CurrentUri.Should().Contain("type=A");
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+        page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("A");
+        page.Find("a.ms-btn").GetAttribute("href").Should().NotContain("type=").And.Contain("wolverine/dead-letters");
+    }
+
+    [Fact]
+    public void A_view_named_by_a_link_is_the_view_drawn()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "A", replayable: true));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "B"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=B&replayable=no");
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+        page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("B");
+        page.Find("#ms-wdl-replayable option[selected]").GetAttribute("value").Should().Be("no");
+    }
+
+    [Fact]
+    public void A_grouping_draws_the_groups_in_place_of_the_dead_letters_each_key_a_link_that_sets_its_filter_and_clears_the_grouping()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.A", failedAt: Noon));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.A", failedAt: Noon.AddHours(1)));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.B", failedAt: Noon.AddHours(2)));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
+
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Group", "Dead letters", "First failure", "Last failure");
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+        Row(page, 0)[..2].Should().Equal("A", "2");
+        string href = page.Find("table.ms-table tbody tr a").GetAttribute("href")!;
+        href.Should().Contain("type=Orders.A").And.NotContain("group=");
+        Text(page.Find(".ms-fact-line")).Should().Contain("2 message type").And.Contain("3 dead letters");
+        letters.Queries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_page_of_a_long_list_has_its_pager_and_asks_for_the_page_the_address_names()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        for (int i = 0; i < 120; i++)
+        {
+            letters.Items.Add(FakeDeadLetters.Letter(failedAt: Noon.AddMinutes(i)));
+        }
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?page=2");
+
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(50);
+        Text(page.Find(".ms-fact-line")).Should().Contain("120 dead letters");
+        page.FindAll("nav.ms-pagination").Should().ContainSingle();
+        letters.Queries[0].PageNumber.Should().Be(2);
+    }
+
+    [Fact]
+    public void A_failed_read_is_one_main_with_the_failure_and_the_filters_stay()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Before = () => Task.FromException(new FakeDbException("42P01"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        Text(page.Find("[data-ms-main]")).Should().Contain("Could not read the dead letters of this store.").And.Contain("Wolverine's message tables are missing from this store.");
+        page.FindAll("form").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Refresh_reads_again_and_the_page_does_not_poll()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        int before = letters.Queries.Count;
+
+        page.Find(".ms-page-head-actions button.ms-btn").Click();
+
+        page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(before));
+    }
+
+    [Fact]
+    public void The_page_reads_nothing_before_the_frame_releases_reads()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+
+        letters.Queries.Should().BeEmpty();
+        Open(context);
+        letters.Queries.Should().NotBeEmpty();
+    }
+}

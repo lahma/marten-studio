@@ -26,7 +26,7 @@ public class WolverineStoresPageTests
     private static (FakeStoreParts Parts, IMessageStore Main, IMessageStore Billing) TwoStores()
     {
         IMessageStore main = FakeMessageStore.Make(Main);
-        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "red");
+        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "red");
         FakeMessageStore.Counts(main, Counts(1_234, 5, 6, 14, 7_000, due: 2));
         FakeMessageStore.Counts(billing, Counts(0, 0, 0, 0, 3));
 

@@ -21,7 +21,7 @@ public class WolverineStateTests
     private static FakeStoreParts Parts() => new()
     {
         Main = FakeMessageStore.Make(Main),
-        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "t1")],
+        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "t1")],
         Registered = [FakeMessageStore.Make(Conjoined, MessageStoreRole.Ancillary)],
     };
 
@@ -147,7 +147,7 @@ public class WolverineStateTests
         state.Status.Should().Be(WolverineScopeStatus.Ready);
         state.ActiveStore!.Store.Should().Be(Main, "a store that holds no tenant id may hold any, and it is listed first");
 
-        using WolverineShellContext none = new(new FakeStoreParts { Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "t1")] });
+        using WolverineShellContext none = new(new FakeStoreParts { Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "t1")] });
         none.Navigate("studio/wolverine?mtenant=t9");
 
         WolverineState nowhere = StateOf(none);

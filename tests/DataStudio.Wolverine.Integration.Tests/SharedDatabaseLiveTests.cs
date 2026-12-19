@@ -123,4 +123,49 @@ public class SharedDatabaseLiveTests(WolverineFixture fixture)
             await host.StopAsync(TestContext.Current.CancellationToken);
         }
     }
+
+    [WolverineFact]
+    public async Task A_tenant_on_the_main_database_does_not_make_the_main_store_that_tenants_a_visitor_allowed_only_t1_is_listed_nothing_gets_the_whole_store_line_and_opens_only_its_own_dead_letter()
+    {
+        // GH-5840: a tenant may point at the main database. Wolverine's tenancy builds a store for it with the main store's own Uri, and the main store holds no tenant id.
+        string main = await fixture.CreateDatabaseAsync("wm5_main_tenant", TestContext.Current.CancellationToken);
+
+        using IHost host = await LiveWolverine.StartAsync(options => options
+            .PersistMessagesWithPostgresql(main, "wolverine")
+            .RegisterStaticTenants(tenants => tenants.Register("t1", main)));
+
+        try
+        {
+            WolverineStoreEntry entry = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+            entry.Kind.Should().Be(WolverineStoreKind.Main);
+            entry.TenantIds.Should().Equal("t1");
+            entry.ExclusiveTenant.Should().BeNull("the main database holds every untenanted message too");
+
+            await LiveWolverine.SeedAsync(entry.MessageStore, new SeededCounts(Incoming: 5, Scheduled: 0, Outgoing: 0, Handled: 0, DeadLetters: 0));
+            await LiveWolverine.SeedDeadLetterAsync(entry.MessageStore, "Seeded.Untenanted", new InvalidOperationException("nobody's"));
+            Guid mine = await LiveWolverine.SeedDeadLetterAsync(entry.MessageStore, "Seeded.Tenanted", new InvalidOperationException("t1's"), tenant: "t1");
+
+            using WolverineShellContext context = LiveWolverine.Context(host, static o => o.StoreAuthorizationPolicy = "stores");
+            context.Authorization.Allow(resource => resource.Store == entry.Store && resource.TenantId == "t1");
+            WolverineState state = context.Services.GetRequiredService<WolverineState>();
+            string address = "mstore=" + Uri.EscapeDataString(entry.Store) + "&mtenant=t1";
+
+            IRenderedComponent<WolverineHome> counts = LiveWolverine.RenderPage(context, "studio/wolverine?" + address);
+
+            state.AvailableStores.Should().BeEmpty("a visitor allowed only t1 is listed nothing: the main database is not exclusively t1's");
+            LiveWolverine.Row(counts, 0).Should().Equal("main", "wm5_main_tenant/wolverine", WholeStoreLine);
+            counts.Markup.Should().NotContain(">5<");
+
+            IRenderedComponent<WolverineDeadLetters> queue = LiveWolverine.RenderQueue(context, "?" + address);
+
+            queue.Find("[data-ms-main]").TextContent.Trim().Should().Be("These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.");
+            queue.Markup.Should().NotContain("Seeded.");
+
+            LiveWolverine.RenderDeadLetter(context, mine, "&" + address).Find("h1").TextContent.Should().Contain("Tenanted");
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
 }

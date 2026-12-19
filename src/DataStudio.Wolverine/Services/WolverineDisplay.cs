@@ -56,4 +56,28 @@ internal static class WolverineDisplay
         WolverineReadFailure.MissingTables => WolverineText.FailureMissingTables,
         _ => WolverineText.FailureOther,
     };
+
+    /// <summary>A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; any other shape (generic, array, nested) is shown whole.</summary>
+    /// <param name="typeName">The type's full name as Wolverine stores it.</param>
+    public static string ShortName(string typeName)
+    {
+        if (typeName.IndexOfAny(['`', '<', '[', '+']) >= 0)
+        {
+            return typeName;
+        }
+
+        int dot = typeName.LastIndexOf('.');
+
+        return dot < 0 || dot == typeName.Length - 1 ? typeName : typeName[(dot + 1)..];
+    }
+
+    /// <summary>The first line of a message, cut at 160 characters.</summary>
+    /// <param name="text">The text.</param>
+    public static string FirstLine(string text)
+    {
+        int end = text.IndexOfAny(['\r', '\n']);
+        string line = end < 0 ? text : text[..end];
+
+        return line.Length <= 160 ? line : line[..160] + "…";
+    }
 }

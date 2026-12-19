@@ -18,6 +18,7 @@ public class FakeMessageStore : DispatchProxy
     private Func<Task<PersistedCounts>>? fetch;
     private IMessageStoreAdmin? admin;
     private int fetchCalls;
+    private IDeadLetters? deadLetters;
 
     /// <summary>Makes a store.</summary>
     /// <param name="uri">The store's <c>Uri</c>, as Wolverine writes it.</param>
@@ -48,6 +49,16 @@ public class FakeMessageStore : DispatchProxy
     /// <param name="store">A store made by <see cref="Make" />.</param>
     /// <param name="counts">The counts.</param>
     public static void Counts(IMessageStore store, PersistedCounts counts) => Counts(store, () => Task.FromResult(counts));
+
+    /// <summary>Gives the store dead letters a test fills and reads, and returns them.</summary>
+    /// <param name="store">A store made by <see cref="Make" />.</param>
+    public static FakeDeadLetters DeadLettersOf(IMessageStore store)
+    {
+        FakeMessageStore fake = (FakeMessageStore) (object) store;
+        fake.deadLetters ??= FakeDeadLetters.Make(out _);
+
+        return (FakeDeadLetters) (object) fake.deadLetters;
+    }
 
     /// <summary>How many times the store's admin was asked for its counts.</summary>
     /// <param name="store">A store made by <see cref="Make" />.</param>
@@ -92,6 +103,7 @@ public class FakeMessageStore : DispatchProxy
         "get_TenantIds" => tenantIdFailures-- > 0 ? throw new ArgumentException("Destination array was not long enough.") : tenantIds,
         "get_HasDisposed" => false,
         "get_Admin" => admin ??= AdminOf(this),
+        "get_DeadLetters" => deadLetters ?? throw new InvalidOperationException("No dead letters were set on the fake store"),
         _ => throw new NotSupportedException("The fake message store answers Uri, Role, TenantIds and HasDisposed only; the catalog asked for " + targetMethod?.Name),
     };
 }

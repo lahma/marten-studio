@@ -5,7 +5,6 @@
 @inject StudioShellDescriptor Descriptor
 @inject IShellSettings Settings
 @inject ILogger<WolverineStoreSelector> Logger
-@inject WolverinePageLog PageLog
 
 @* The header's scope on a Wolverine page (D34, D57): the module's own selector, drawn by the shell in place of the host's ScopeSelector, with the same markup and classes. A picker only while the
    visitor may see two or more stores - the rule the other selectors apply - and a tenant filter beside it, typed, "All tenants" while it is empty. The address carries ?mstore=<address>&mtenant=<id> and
@@ -88,8 +87,9 @@
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // The listing failed (or the circuit went away while it ran): the frame says so on the page, and the log has it once per window.
-            PageLog.Failed(WolverineText.StoreLabel, e);
+            // The listing failed (or the circuit went away while it ran): the page's frame asks for the same listing, says so on the page and writes the one 9722 (under its page's title), so this
+            // selector writes none: one failure is one Warning.
+            Logger.LogDebug(e, "Data Studio could not list the Wolverine message stores for the store selector");
         }
         finally
         {

@@ -22,8 +22,14 @@ internal static class WolverineAddress
     /// <summary>The message stores page, the module's home.</summary>
     public const string StoresRoute = "wolverine";
 
-    /// <summary>The dead letter queue (a later step of the module's plan).</summary>
+    /// <summary>The dead letter queue.</summary>
     public const string DeadLettersRoute = "wolverine/dead-letters";
+
+    /// <summary>One dead letter.</summary>
+    public const string DeadLetterRoute = "wolverine/dead-letter";
+
+    /// <summary>The query-string name the dead letter's id travels under.</summary>
+    public const string IdParameter = "id";
 
     /// <summary>Whether an absolute address is the page at <paramref name="route" />, below any mount.</summary>
     /// <param name="uri">An absolute address.</param>

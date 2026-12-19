@@ -51,7 +51,7 @@ public class WolverineAuthorizationTests
     }
 
     private static WolverineStoreEntry Entry(string store, params string[] tenants) =>
-        new(store, WolverineStoreKind.Main, tenants, FakeMessageStore.Make(store, MessageStoreRoleOf(tenants.Length), tenants));
+        new(store, WolverineStoreKind.Main, tenants, FakeMessageStore.Make(store, MessageStoreRoleOf(tenants.Length), tenants), tenants.Length == 1 ? tenants[0] : null);
 
     private static MessageStoreRole MessageStoreRoleOf(int tenants) =>
         tenants > 0 ? MessageStoreRole.Tenant : MessageStoreRole.Main;

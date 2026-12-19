@@ -10,11 +10,47 @@ namespace DataStudio.Wolverine.Services;
 /// (AGENTS.md hard rule 5).
 /// </summary>
 /// <remarks>
-/// 9700 to 9704 are the audit events of the steps that write or open a message; 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
-/// No event names a tenant: a tenant is a thing a visitor types, and the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same).
+/// 9700 to 9704 are the audit events of the steps that write or open a message (9703 and 9704 are written here); 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
+/// No event of a read names a tenant a visitor typed: the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same). The audit events 9703 and 9704 name the
+/// tenant of the dead letter itself (its envelope's, which Wolverine stored), capped, and never anything of its body or headers.
 /// </remarks>
 internal static partial class WolverineLog
 {
+    /// <summary>9703: the store, tenant or write policy refused a write, or the opening of a message.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="user">Who asked.</param>
+    /// <param name="action">What was tried, a literal of the module's.</param>
+    /// <param name="target">What it was aimed at: a dead letter's id.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    /// <param name="tenantId">The tenant of what was aimed at, or <see langword="null" />.</param>
+    public static void StoreDenied(this ILogger logger, string user, string action, string target, string store, string? tenantId)
+    {
+        (user, action, target, store) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(action)!, StudioLogValue.Cap(target)!, StudioLogValue.Cap(store)!);
+        string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
+
+        StoreDeniedCore(logger, user, action, target, store, tenant);
+    }
+
+    [LoggerMessage(EventId = 9703, EventName = "WolverineStoreDenied", Level = LogLevel.Warning, Message = "Data Studio user {User} was refused {Action} of {Target} in Wolverine message store {Store}, tenant {TenantId}")]
+    private static partial void StoreDeniedCore(ILogger logger, string user, string action, string target, string store, string tenantId);
+
+    /// <summary>9704: one dead letter, its headers and body, was shown to a visitor.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="user">Who opened it.</param>
+    /// <param name="id">The dead letter's id.</param>
+    /// <param name="store">The store's address as Wolverine writes it.</param>
+    /// <param name="tenantId">The dead letter's own tenant, or <see langword="null" />.</param>
+    public static void DeadLetterOpened(this ILogger logger, string user, string id, string store, string? tenantId)
+    {
+        (user, id, store) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(id)!, StudioLogValue.Cap(store)!);
+        string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
+
+        DeadLetterOpenedCore(logger, user, id, store, tenant);
+    }
+
+    [LoggerMessage(EventId = 9704, EventName = "DeadLetterOpened", Level = LogLevel.Information, Message = "Data Studio user {User} opened dead letter {Id} of Wolverine message store {Store}, tenant {TenantId}")]
+    private static partial void DeadLetterOpenedCore(ILogger logger, string user, string id, string store, string tenantId);
+
     /// <summary>9720: a policy that threw while it was asked about a store: the request is treated as not authorized.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="level">Warning the first time in a window per policy and kind of failure, Debug after.</param>
