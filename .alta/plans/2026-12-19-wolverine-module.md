@@ -179,10 +179,10 @@ independent once step 4 is in.
 - [x] 11. **`studio-implementer`.** (WM-11 `b4ec972c4`; the new id's empty validation baseline goes with step 13's baseline move) Build and release: `build/Build.Publish.cs` (pack after the shell, the nuspec
   asserted line by line, the publish order), `--wolverine-version` with `DataStudioWolverineFloor` and
   `DataStudioWolverineLatest`, the regenerated workflows (hard rule 2), `PackReadinessTests`.
-- [ ] 12. **`studio-grunt`.** The counts and lists every document repeats: fourteen packages to fifteen, ten test
+- [x] 12. **`studio-grunt`.** (WM-12 `57f11ecef`) The counts and lists every document repeats: fourteen packages to fifteen, ten test
   projects to twelve, in `AGENTS.md`, `build/AGENTS.md`, `tests/AGENTS.md`, `docs/maintainers/*`, `README.md`, from
   a table the orchestrator writes.
-- [ ] 13. **Orchestrator.** User documentation and the release note: `docs/wolverine.md`,
+- [ ] 13. **Orchestrator.** (The docs are done in the commit after WM-12 `57f11ecef`; the `CHANGELOG.md` section, `VersionPrefix`, the validation baseline and the new id's empty baseline wait for the `v3.0.1` tag.) User documentation and the release note: `docs/wolverine.md`,
   `src/DataStudio.Wolverine/README.md`, `docs/authorization.md`, `docs/security.md`, `docs/screens.md`,
   `docs/limits.md`, `docs/stability.md` (the event ids), the root `AGENTS.md`, and a new `# 3.1.0` section at the
   top of `CHANGELOG.md`, written once `v3.0.1` is tagged, with `Directory.Build.props`'s `VersionPrefix` and

@@ -14,8 +14,8 @@ nobody.
 2. **A module's resource policy** - *which store, database, source, cluster or tenant*. Resource-based, evaluated against the
    module's own resource and asked on **every** data call rather than only at a scope selector:
    `MartenOptions.StoreAuthorizationPolicy` against a `MartenStoreResource`, `PostgresOptions.SourceAuthorizationPolicy`
-   against a `PostgresResource` and, for Kafka, `KafkaOptions.ClusterAuthorizationPolicy` against a `KafkaTopicResource`,
-   asked once for each topic. Listings are filtered rather than annotated: a tenant you may not see is one you never learn exists. The
+   against a `PostgresResource`, for Kafka, `KafkaOptions.ClusterAuthorizationPolicy` against a `KafkaTopicResource`,
+   asked once for each topic, and for Wolverine, `WolverineModuleOptions.StoreAuthorizationPolicy` against a `WolverineStoreResource`. Listings are filtered rather than annotated: a tenant you may not see is one you never learn exists. The
    three resources are unrelated on purpose, and no module falls back to another's policy: a handler written for one is
    never handed another's resource.
 3. **A module's write policy** - *each mutating call*, against the same resource with the capability name attached:
@@ -76,8 +76,9 @@ public sealed record MartenStoreResource(
 ```
 
 One handler answers for the scope selector, the page frame and every data call. The Postgres module's
-`PostgresResource(SourceName, DatabaseIdentifier, Capability)` has no tenant, `SqliteResource(Source, Database, Capability)` is the same shape for a SQLite database, `FisherStoreResource(Store, Database, TenantId, Capability)` names a Fisher store, a file and a tenant, and `KafkaTopicResource(Cluster, TenantId,
-Topic, Capability)` names a topic. This example is *illustrative* - it is not compiled from the sample, which uses plain
+`PostgresResource(SourceName, DatabaseIdentifier, Capability)` has no tenant, `SqliteResource(Source, Database, Capability)` is the same shape for a SQLite database, `FisherStoreResource(Store, Database, TenantId, Capability)` names a Fisher store, a file and a tenant, `KafkaTopicResource(Cluster, TenantId,
+Topic, Capability)` names a topic, and `WolverineStoreResource(Store, TenantId, Capability)` names a Wolverine message store and, for a store that is
+exclusively one tenant's database or a message of one tenant, that tenant ([wolverine.md](wolverine.md#authorization)). This example is *illustrative* - it is not compiled from the sample, which uses plain
 claim policies:
 
 ```csharp
@@ -167,7 +168,9 @@ Marten module has fourteen, all turned on by `MartenCapabilities.All()`. The Pos
 like writes - `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`, which mean what the table below says
 of them - and `PostgresCapabilities.All()` turns them on. The SQLite module has three, also reads authorized like writes - `RunSql`, `BrowseDatabase` and `ViewDefinitions` - turned on by
 `SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Fisher module has eleven - eight that change a store (`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ControlDaemon`, `RebuildProjections`, `CorrectProgression`, `ApplySchemaChanges`) and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`) - turned on by `FisherCapabilities.All()` ([fisher.md](fisher.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
-`ExportRecords` and `LiveTail`), turned on by `KafkaCapabilities.All()` and described in [kafka.md](kafka.md).
+`ExportRecords` and `LiveTail`), turned on by `KafkaCapabilities.All()` and described in [kafka.md](kafka.md). The Wolverine module has two, both
+mutating - `ReplayDeadLetters` and `DiscardDeadLetters` - turned on by `WolverineCapabilities.All()` and asked of `WriteAuthorizationPolicy`
+([wolverine.md](wolverine.md#capabilities)).
 The Marten module's:
 
 | Capability | What it allows |

@@ -29,6 +29,9 @@ endpoint pipeline:
   `DataStudio.Database` the pages and services built on it. The SQLite module (`DataStudio.Sqlite`) is built on them too.
 - **The store kit** is what the event-store modules share, and a host never references it (D53): `DataStudio.JasperFx` holds the pages and services for documents, events, projections, tenants
   and stores, which the Marten and Fisher modules bring. **The Fisher module** (`DataStudio.Fisher`, for [Fisher](https://github.com/JasperFx/fisher), the SQLite event store) is built on the SQLite module and the store kit (D54).
+- **The Wolverine module** (`DataStudio.Wolverine`) shows the message stores of the application's own [Wolverine](https://wolverinefx.net) 7 - their
+  counts, dead letters, stuck and scheduled messages, nodes and handlers - read through Wolverine's own API, alone or beside the others, and needs no
+  database module (D57).
 
 That is fifteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
@@ -264,7 +267,7 @@ repository came from is net10-only. A second target framework would double the t
 conditional-compilation surface to support a runtime nobody should be deploying. The one other target is build tooling: the analyzer
 in `analyzers/` is `netstandard2.0`, which the compiler that loads it needs, and no package ships it.
 
-**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later): one build of the Marten module or the Wolverine adapter cannot run on two majors, and Confluent.Kafka 4 is another client.** The shell (`DataStudio`) takes `Microsoft.AspNetCore.App.Internal.Assets`
+**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx 8, WolverineFx.Kafka 8, Confluent.Kafka 3 and later): one build of the Marten module or the Wolverine adapter cannot run on two majors, and Confluent.Kafka 4 is another client.** The shell (`DataStudio`) takes `Microsoft.AspNetCore.App.Internal.Assets`
 (floor `10.0.0`) and `FrameworkReference Microsoft.AspNetCore.App`, nothing else. The core (`DataStudio.Database.Core`) takes `Microsoft.Extensions.Logging.Abstractions` at the engine's floor (`10.0.0`) and has no
 framework reference; the kit (`DataStudio.Database`) takes the shell and the core, each at exactly its own version, plus the framework reference.
 The Postgres module takes the shell, the kit and `DataStudio.Postgres.Diagnostics`, each at exactly its own version, plus the framework reference. The Marten module takes three dependencies
@@ -276,7 +279,7 @@ the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), n
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version, `Confluent.Kafka` (floor
 `2.14.0`) and the same three abstractions at `10.0.0`; the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
 `1.34.0`: Dekaf 1.34.0 is the first release whose consumer bounds the size of a decompressed batch (`MaxDecompressedBatchBytes`) and the first with a client-state listener (`ClientStateListener`); the driver sets both itself, which it can only do from that release on) and the three `Microsoft.Extensions.*` abstractions at `10.0.16`, which that Dekaf asks for (its own rows; the public views of a built client that D37's read-only check reads have been there since 1.31.0); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
-version and `WolverineFx.Kafka` (floor `7.0.0`) with the same three abstractions at `10.0.15` (its own rows, since the Dekaf that WolverineFx.Kafka 7.0.0 brings, 1.32.1, asks for it). No `Marten.AspNetCore`. **A floor is the lowest version that works correctly and has no known security issue, and a dependency raises it
+version and `WolverineFx.Kafka` (floor `7.0.0`) with the same three abstractions at `10.0.15` (its own rows, since the Dekaf that WolverineFx.Kafka 7.0.0 brings, 1.32.1, asks for it). The Wolverine module (`DataStudio.Wolverine`) takes the shell at exactly its own version and `WolverineFx` (`[7.0.0, 8.0.0)`: one build cannot run on two majors), plus the framework reference, and no other Wolverine package. No `Marten.AspNetCore`. **A floor is the lowest version that works correctly and has no known security issue, and a dependency raises it
 naturally:** where a package the studio takes asks for a higher version of one it also references, that minimum is the floor of the package that
 takes it, respected and never pinned under. A newer release alone moves no floor, except that a release candidate gives way to the next one the owner
 takes until the stable release (the owner, 2026-12-03). Each move is a dated entry of *Package budget changes*, tested and

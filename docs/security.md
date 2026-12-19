@@ -1023,6 +1023,22 @@ estimates and newest events that compare tenants; Tenants shows tenant ids at th
 last events at the activity gate, and reads nothing for a visitor below it. A diagnostics API call is not audited
 (event 9250, at Debug, codes and counts only).
 
+## The Wolverine module
+
+The Wolverine module has the three layers of the others (`WolverineModuleOptions.StoreAuthorizationPolicy` against a
+`WolverineStoreResource(Store, TenantId, Capability)`, `WriteAuthorizationPolicy`, `ReadOnly`) and two mutating capabilities, `ReplayDeadLetters` and
+`DiscardDeadLetters`, off by default, each refused in the service, written to the audit whatever its outcome, and counted again before a set is written.
+What differs:
+
+- **A read never sends, runs, migrates or claims.** It reads through Wolverine's own API, and a test reads the module's compiled code and fails on any
+  call into Wolverine that is not on its list: never the message bus, the inbox or the outbox, never the store lookup that migrates a newly found tenant
+  database, never a member that claims, releases, locks or disposes ([wolverine.md](wolverine.md#a-read-never-sends-runs-migrates-or-claims)).
+- **Wolverine keeps no tenant filter inside one database,** so every read of a shared store is a whole-store read, and a visitor allowed only one tenant
+  reads only a database that is exclusively theirs, and their own tenant's dead letters by address ([wolverine.md](wolverine.md#authorization)).
+- **A message body can carry personal data.** It is opened under the store policy, like a document, audited, drawn by the JSON viewer and never
+  deserialized into your types; credential headers are masked, and every address (an endpoint's URL, a webhook's token in its path or query, a URL in an
+  exception message) is shown cleaned ([wolverine.md](wolverine.md#addresses-carry-secrets)).
+
 ## Reporting a vulnerability
 
 Do not open a public issue: report it privately, as [SECURITY.md](../SECURITY.md) says, which also lists the versions that

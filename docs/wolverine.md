@@ -1,0 +1,243 @@
+# The Wolverine module
+
+The Wolverine module (the `DataStudio.Wolverine` package) is Data Studio for an ASP.NET Core application whose [Wolverine](https://wolverinefx.net) 7
+keeps its durable messaging in a database. It runs inside the application, against the message stores *that application's* Wolverine already holds, and
+shows what is in them: the counts of each store, the dead letters with their exceptions, headers and bodies, the messages no node is moving, the
+scheduled messages and when each is due, the nodes and which of them holds which agent, and the message types and handlers Wolverine found. Its package
+readme ([`src/DataStudio.Wolverine/README.md`](../src/DataStudio.Wolverine/README.md)) is the short form; this page is the long one.
+
+It reads every store through Wolverine's own API, never through SQL of its own, so it works on any message store Wolverine has; PostgreSQL is the one
+its suites run on. **A read never sends a message, runs a handler, migrates a database or claims an envelope.** Its only writes are replaying and
+discarding dead letters, both off until you turn them on.
+
+## Install and register
+
+```shell
+dotnet add package DataStudio.Wolverine
+```
+
+The package references `DataStudio` (the shell) at exactly its own version and `WolverineFx` at `[7.0.0, 8.0.0)`, and nothing else: no database module,
+no driver, no Kafka package and no other `WolverineFx.*` package. It targets `net10.0`.
+
+```csharp
+builder.Host.UseWolverine(opts => { /* your own Wolverine, as it is */ });
+
+builder.Services
+    .AddDataStudio(studio => studio.AuthorizationPolicy = "Staff")
+    .AddWolverine(wolverine =>
+    {
+        wolverine.StoreAuthorizationPolicy = "MessageStores";   // asked on every read of a store
+    });
+
+app.MapDataStudio();   // the Wolverine pages at /studio/wolverine
+```
+
+- The shell's `AuthorizationPolicy` decides who gets in, as for every module; a mapping that says nothing about who may enter refuses to start
+  ([authorization.md](authorization.md#the-startup-guard)).
+- Call `AddWolverine()` alone or beside `.AddMarten()`, `.AddPostgres()`, `.AddSqlite()`, `.AddFisher()` or `.AddKafka()`; its pages sit on the rail
+  in the order you registered the modules.
+- A host with no Wolverine is refused at start: *"The Wolverine module needs Wolverine in the host: call UseWolverine() on the host builder or
+  AddWolverine() on its services (package WolverineFx)."*
+- Registering connects to nothing, starts nothing, adds no hosted service of its own but its startup guard, and registers no `TimeProvider` or other
+  service of your application's; nothing of Wolverine is resolved before the host has started.
+
+## The message stores it shows
+
+The module lists the stores Wolverine already holds and refreshes nothing:
+
+- the main store (unless Wolverine's main is a composite of tenant databases, whose parts are listed instead);
+- each tenant database of a multi-tenanted store, as Wolverine knows them now;
+- each ancillary store (a Marten store integrated with Wolverine with `AddMartenStore<T>().IntegrateWithWolverine()`, for one);
+- each store registered directly, including one Wolverine demoted when two claimed to be the main one.
+
+A store is named by Wolverine's own address, `wolverinedb://{engine}/{server}/{database}/{schema}`, never by a connection string. **A tenant database
+Wolverine finds after the host started appears once Wolverine itself has found it**: the module never asks Wolverine to look, because that lookup
+migrates a newly found database. Before the host has started, the pages say that Wolverine has not started yet.
+
+The header's selector picks a store, and its tenant box a tenant; both travel in the address (`mstore`, `mtenant`), so a link reproduces the view.
+
+## Authorization
+
+Three layers, as in every module ([authorization.md](authorization.md)):
+
+| Layer | Option | Asked |
+|---|---|---|
+| Who gets in | `DataStudioOptions.AuthorizationPolicy` (the shell's) | on every page; the Message handlers page, which shows configuration only, asks nothing more |
+| Which store and tenant | `WolverineModuleOptions.StoreAuthorizationPolicy` | on every read of a store, about a `WolverineStoreResource` |
+| Each write | `WolverineModuleOptions.WriteAuthorizationPolicy` (falls back to the store policy) | on each replay or discard, with the capability's name |
+
+```csharp
+public sealed record WolverineStoreResource(string Store, string? TenantId, string? Capability);
+```
+
+`Store` is the store's address as above; `TenantId` is null for a read of the whole store; `Capability` is `ReplayDeadLetters` or `DiscardDeadLetters`
+for a write and null for a read. A handler for it is unrelated to the other modules' resources, and is never handed one of theirs:
+
+```csharp
+internal sealed class MessageStoresHandler : AuthorizationHandler<StaffRequirement, WolverineStoreResource>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, StaffRequirement requirement, WolverineStoreResource resource)
+    {
+        // A whole-store read has no tenant; a visitor allowed only one tenant is refused it.
+        if (resource.TenantId is null ? context.User.HasClaim("scope", "messages:all") : context.User.HasClaim("tenant", resource.TenantId))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}
+```
+
+**The tenant rule.** Wolverine keeps no tenant filter inside one database: a query's tenant only routes it to the tenant's own database. So every read of a
+store — its counts, its lists, its stuck messages, its nodes — is a whole-store read, asked with no tenant, **unless the store is exclusively one tenant's
+database**: every store Wolverine has on that address is that tenant's, and no other tenant's ids are on it. There the read is asked with that tenant.
+A tenant pointed at the main database, or one sharing a database with another tenant, does not make that database theirs. A visitor allowed only a tenant
+sees, in place of what needs the whole store, one line that says so. **One dead letter is asked with its own tenant**, so a visitor of one tenant can open
+their own tenant's dead letter by its address even in a shared database; a refused, missing or malformed id reads the same "not found". Wolverine's
+default tenant (`*DEFAULT*`, or none) is no tenant.
+
+A policy whose handler throws has allowed nothing, and the fault is logged (9720) once per ten minutes per policy and kind.
+
+## Capabilities
+
+Both are off by default, and `WolverineCapabilities.All()` is the one-line opt-in:
+
+```csharp
+.AddWolverine(wolverine =>
+{
+    wolverine.StoreAuthorizationPolicy = "MessageStores";
+    wolverine.WriteAuthorizationPolicy = "Operators";
+    wolverine.Capabilities = WolverineCapabilities.All();   // ReplayDeadLetters and DiscardDeadLetters
+});
+```
+
+| Capability | What it does |
+|---|---|
+| `ReplayDeadLetters` | marks dead letters replayable; Wolverine's own durability agent then moves them back to the inbox, where your handlers run them again |
+| `DiscardDeadLetters` | deletes dead letters |
+
+`WolverineModuleOptions.ReadOnly` turns both off for this module, and the shell's `DataStudioOptions.ReadOnly` for every module. A capability switched
+on that no policy answers refuses the host at start. A control whose capability is off is drawn disabled, and its note names the option that turns it on.
+
+## A read never sends, runs, migrates or claims
+
+The module calls a short list of Wolverine's members and nothing else; a test reads the module's compiled code and fails on any call into Wolverine or
+JasperFx that is not on that list. It never calls Wolverine's message bus, inbox or outbox; never the lookup of all stores (`FindAllAsync`), which
+refreshes a dynamic tenancy and migrates a database it newly finds; never a read that deserializes a message body with your serializer; never a read of a
+whole table; and never a member that claims, reassigns, releases, restarts, locks or disposes anything of Wolverine. Every read is bounded (50 rows a page,
+100 node records) and runs under `QueryTimeout`; a timeout, an unreachable store and missing tables are shown on the page, and nothing is created to fill
+them. A live test on PostgreSQL renders every page and checks that no row and no object of the message schema changed.
+
+## The pages
+
+### Message stores
+
+The home of the section: one row per store you may read whole, with its incoming, scheduled (and how many are due), outgoing (and the age of the oldest),
+dead-lettered and handled messages, as Wolverine counts them (`IMessageStoreAdmin.FetchCountsAsync`, exact counts, one query per store per refresh). A
+number that has a page links to it.
+
+### Dead letter queue
+
+A store's dead letters, 50 to a page, in the order Wolverine's own query returns them: when it failed, the message type, the exception type and the first line of its message, the
+endpoint it was received at, its tenant when it has one, whether it is marked replayable, and how many times it was replayed when the store keeps that.
+Filters: message type, exception type, the exception message (where the store can match it), the endpoint, a failure time window in your time zone,
+replayable, and archived (where the store archives); the less used ones fold under *More filters*, which opens by itself while one of them is in force.
+*Group by* shows counts per message type, exception type, endpoint or failure group instead, each a link that filters the list. The filters are
+Wolverine's own query; a header filter is never offered, because Wolverine evaluates one in memory over every match.
+
+On a store shared by several tenants, one line says that the list shows every tenant's dead letters, each with its tenant.
+
+### One dead letter
+
+Its message type, id, failure time, exception type, replayable state, attempts and tenant; then the body, drawn by the studio's JSON viewer when it is
+JSON (never deserialized into your message type) and otherwise as its size and content type, and not drawn at all above 1 MiB; and beside it the whole
+exception message, the envelope's facts (source, destination, sent and execution times, correlation and conversation ids, saga id, attempts, replays)
+and its headers. The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `x-api-key` are masked. Opening one is audited (9704).
+
+### Replay and discard
+
+With the capabilities on: *Replay* and *Discard* on a dead letter's page, *Replay selected* and *Discard selected* for the rows you tick (at most a page),
+and *Replay all matching…* and *Discard all matching…* in the page's `⋯` menu for every dead letter the filter matches. Each opens a confirmation that says
+what it does; a discard of a set asks you to type its count, because it cannot be undone. Before a set is written it is counted again under the same
+filter, and nothing is written if the number changed. Archived dead letters are never replayed (Wolverine skips them): restore them first.
+
+Replay only marks the rows. **Wolverine's own durability agent moves them back to the inbox**, so in a durability mode that runs no agent
+(`MediatorOnly`, the serverless modes) they stay marked, and the confirmation says so. Every write is audited (9700, 9701) whatever its outcome: done,
+refused, not run, failed, or — for a timeout during the statement — "may have run", because the database may have committed it.
+
+### Stuck messages
+
+One row per kind of message no node is moving, each opening to its first 50: incoming messages released by their node, or held by one longer than your
+`InboxStaleTime`; outgoing messages owned by no node; and scheduled messages past due by more than Wolverine's scheduler polling interval. The page names
+the stale times in force. A store that cannot answer one of these says so rather than showing zero.
+
+### Scheduled messages
+
+A store's scheduled messages, 50 to a page: when each is due (in your time zone), its type, destination, attempts and tenant, with the ones past due
+marked; a due-time window; and counts per message type. There is no message-type filter: Wolverine applies it in memory over every scheduled row of that
+type, bodies included, so the counts per type stand in for it.
+
+### Nodes and agents
+
+Read from the main store: the nodes Wolverine records, the leader, when each last checked in (stale after `StaleNodeTimeout`), its version and how many
+agents it holds; each node's agents, grouped by kind (durability, event subscriptions, the leader, listeners); the agent restrictions (pinned or paused);
+and the last 100 node records. A durability mode that keeps no node records says so.
+
+### Message handlers
+
+The message types Wolverine handles and the handler methods for each (with the saga type, and sticky endpoints), and the endpoints it knows, read from
+Wolverine's configuration with no database call. When Wolverine found no handler, the page says which assemblies it searched — the answer to a
+"Wolverine found no handlers" warning.
+
+## Addresses carry secrets
+
+Wolverine's HTTP transport uses an endpoint's outbound URL as its address, and an address may carry a user and password, a token in its query, or a
+webhook token in its path. So every address the module shows — and an exception message, failure title or header value that holds one — is shown without
+its user info and fragment, with every query value masked, and, for `http`, `https` and addresses with no scheme, with every path segment of 16 characters or
+more (or holding `:`, `=` or `%`) masked. Queue, topic and projection names in other schemes keep their path. A cleaned address is not a link.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `StoreAuthorizationPolicy` | none | the policy asked about a `WolverineStoreResource` on every read |
+| `WriteAuthorizationPolicy` | none (the store policy) | the policy asked for each replay and discard |
+| `Capabilities` | none | `ReplayDeadLetters`, `DiscardDeadLetters`; `WolverineCapabilities.All()` |
+| `ReadOnly` | `false` | turns both capabilities off for this module |
+| `QueryTimeout` | 30 seconds | the longest any one read runs (one second to ten minutes) |
+
+## Logging and audit
+
+| Id | Event | Level |
+|---|---|---|
+| 9700 | dead letters replayed (audited, whatever the outcome) | Information |
+| 9701 | dead letters discarded (audited, whatever the outcome) | Information |
+| 9702 | a write asked for a capability that is off (audited) | Warning |
+| 9703 | a store, tenant or write policy refused a write or an opening (audited) | Warning |
+| 9704 | a dead letter was opened (audited) | Information |
+| 9720 | a policy threw (once per ten minutes per policy and kind) | Warning |
+| 9721 | a read timed out or failed (once per ten minutes per store and kind) | Warning |
+| 9722 | a page could not draw what it read (once per ten minutes per page and kind) | Warning |
+
+An audit entry names the visitor, the store and tenant, and what was done or refused, never a message's body, headers or exception text. The Activity page
+shows each entry to the visitors your store policy allows for its store and tenant.
+
+## Limits
+
+- Wolverine 7 (7.0.0 and later, below 8); tested at 7.0.0 and 7.2.0, on PostgreSQL. Another message store Wolverine supports is read through the same API,
+  untested.
+- The body of an inbox or outbox message is not shown: Wolverine has no read of one envelope by id.
+- No message is sent, rescheduled or cancelled, no agent paused or pinned, no ownership released: the module's only writes are replay and discard.
+- Sagas, recurring schedules, actors and the transports' own queues have no page.
+- The lists are pages of 50; a header filter and a scheduled message-type filter are never sent (see above).
+
+## The sample
+
+```shell
+dotnet run --project samples/DataStudio.Sample.Wolverine
+```
+
+Marten and Wolverine 7 in one host on a throwaway PostgreSQL (Docker), with handlers that fail, scheduled traffic, a paused queue whose messages get
+stuck, and three users: `staff` reads everything, `operator` may also replay and discard, and `acme` may read one tenant only. See
+[sample.md](sample.md#wolverine-sample).

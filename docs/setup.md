@@ -22,6 +22,7 @@ Data Studio is fifteen packages, released together at one version.
 | `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it, or the Dekaf driver, beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
 | `DataStudio.Kafka.Dekaf` | The Kafka engine's Dekaf driver: the managed client a Wolverine 7 host already runs, with no native code. Taken instead of the Confluent driver | `kafka.UseDekaf()` | none |
 | `DataStudio.Kafka.Wolverine` | Lists a Wolverine application's Kafka clusters and topics in the Kafka module | `kafka.UseWolverineKafka()` | none |
+| `DataStudio.Wolverine` | The Wolverine module, over the message stores of the application's own Wolverine 7; needs no database module | `.AddWolverine()` | `/studio/wolverine/…` |
 
 **Which to choose.** If the application uses Marten, take `DataStudio.Marten`: it brings `DataStudio.Postgres` with it, at
 exactly its own version, and shows everything the Postgres module shows for the store's databases - the database
@@ -95,7 +96,8 @@ Marten 10 brings Npgsql 11.0.0), and `DataStudio`, the shell, and with it `Micro
 authorization, endpoint routing) comes from the shared framework, so no package pins an ASP.NET Core patch onto your
 application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (which has no Kafka client) and
 nothing that touches a database; `DataStudio.Kafka.Confluent` brings `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`), and is what a
-Kafka host adds for a client. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
+Kafka host adds for a client. `DataStudio.Wolverine` brings `DataStudio` and `WolverineFx` (`[7.0.0, 8.0.0)`), the same Wolverine your application runs,
+and nothing that touches a database or a broker. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
 module's floor; the Marten module is tested at Marten 10.0.0, the floor, on the Npgsql 11.0.0 it brings.
 
 **PostgreSQL 15 to 19** are tested. 14
