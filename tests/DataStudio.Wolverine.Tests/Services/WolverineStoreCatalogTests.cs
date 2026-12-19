@@ -146,4 +146,44 @@ public class WolverineStoreCatalogTests
         list.State.Should().Be(WolverineHostState.Started);
         list.Stores.Should().BeEmpty();
     }
+
+    [Fact]
+    public void A_store_registered_directly_that_is_not_the_main_one_is_listed_once_as_ancillary_after_the_other_sources()
+    {
+        // Two stores claimed to be the main one: Wolverine kept the first and demoted this one to ancillary, and it is in none of the other sources (GH-3226).
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+        IMessageStore demoted = FakeMessageStore.Make("wolverinedb://postgresql/localhost/app/demoted", MessageStoreRole.Ancillary, "x");
+        IMessageStore inner = FakeMessageStore.Make(AncillaryUri, MessageStoreRole.Ancillary);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts { Main = main, Ancillary = [inner], Registered = [main, demoted, inner, demoted] }).Stores();
+
+        list.Stores.Select(static x => (x.Store, x.Kind)).Should().Equal(
+            (MainUri, WolverineStoreKind.Main),
+            (AncillaryUri, WolverineStoreKind.Ancillary),
+            ("wolverinedb://postgresql/localhost/app/demoted", WolverineStoreKind.Ancillary));
+        list.Stores[2].MessageStore.Should().BeSameAs(demoted);
+        list.Stores[2].TenantIds.Should().Equal("x");
+    }
+
+    [Fact]
+    public void A_registered_store_that_is_a_composite_or_the_null_store_is_not_listed_and_one_that_is_the_main_store_is_listed_as_main_once()
+    {
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+        IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts { Main = main, Registered = [composite, new NullMessageStore(), main] }).Stores();
+
+        list.Stores.Select(static x => (x.Store, x.Kind)).Should().Equal((MainUri, WolverineStoreKind.Main));
+    }
+
+    [Fact]
+    public void A_registered_store_is_the_mains_kind_when_it_is_the_runtimes_main_store_even_if_nothing_else_lists_it()
+    {
+        // The main store reached only through the container's registrations is still the main store.
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts { Main = main, Registered = [main] }).Stores();
+
+        list.Stores.Should().ContainSingle().Which.Kind.Should().Be(WolverineStoreKind.Main);
+    }
 }

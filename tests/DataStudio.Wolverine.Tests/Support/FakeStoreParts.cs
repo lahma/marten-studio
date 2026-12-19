@@ -18,6 +18,9 @@ internal sealed class FakeStoreParts : IWolverineStoreParts
 
     /// <inheritdoc />
     public IReadOnlyList<IMessageStore> Ancillary { get; init; } = [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<IMessageStore> Registered { get; init; } = [];
 }
 
 /// <summary>Parts of a host that is not running: every member but <c>State</c> throws, so a catalog that read one before the host started fails.</summary>
@@ -34,4 +37,7 @@ internal sealed class UnreadableStoreParts(WolverineHostState state) : IWolverin
 
     /// <inheritdoc />
     public IReadOnlyList<IMessageStore> Ancillary => throw new InvalidOperationException("Ancillary was read while the host is " + state);
+
+    /// <inheritdoc />
+    public IReadOnlyList<IMessageStore> Registered => throw new InvalidOperationException("Registered was read while the host is " + state);
 }

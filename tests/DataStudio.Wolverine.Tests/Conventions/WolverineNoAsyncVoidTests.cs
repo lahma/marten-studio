@@ -15,7 +15,7 @@ public class WolverineNoAsyncVoidTests
         BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
     [Fact]
-    public void No_compiled_method_in_the_fisher_assembly_is_an_async_void()
+    public void No_compiled_method_in_the_wolverine_assembly_is_an_async_void()
     {
         Type[] types = [.. typeof(WolverineModuleOptions).Assembly.GetTypes()];
         types.Should().HaveCountGreaterThan(5, "scanning nothing would pass for the wrong reason");
