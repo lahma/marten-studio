@@ -85,7 +85,6 @@ internal interface IWolverineStoreParts
 /// One <c>Uri</c> is one store, the first seen is kept, in the order main, tenant databases by <c>Uri</c>, ancillary stores by <c>Uri</c>, the rest by <c>Uri</c>. Never <c>FindAllAsync</c>,
 /// <c>FindDatabaseAsync</c>, <c>FindForTenantAsync</c> or a tenancy's refresh, which migrate a newly found tenant database; never a store's <c>Describe()</c>, whose properties carry the user name.
 /// </summary>
-/// <remarks>The loops are indexed, never <c>foreach</c> over an interface: that would call <c>IDisposable.Dispose</c>, which <c>WolverineCallAllowListTests</c> reports wherever it is.</remarks>
 /// <param name="parts">What the runtime holds.</param>
 internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
 {
@@ -112,10 +111,8 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
             mains.Add((main, WolverineStoreKind.Main));
         }
 
-        for (int index = 0; index < tenanted.Count; index++)
+        foreach (WolverineTenantedParts composite in tenanted)
         {
-            WolverineTenantedParts composite = tenanted[index];
-
             // The multi-tenanted store that is the runtime's main one has the main database; any other is an ancillary store's.
             bool isMain = ReferenceEquals(composite.Composite, main);
 
@@ -124,32 +121,28 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
                 (isMain ? mains : ancillary).Add((composite.Main, isMain ? WolverineStoreKind.Main : WolverineStoreKind.Ancillary));
             }
 
-            for (int database = 0; database < composite.Databases.Count; database++)
+            foreach (IMessageStore database in composite.Databases)
             {
-                if (IsListable(composite.Databases[database]))
+                if (IsListable(database))
                 {
-                    tenants.Add((composite.Databases[database], WolverineStoreKind.TenantDatabase));
+                    tenants.Add((database, WolverineStoreKind.TenantDatabase));
                 }
             }
         }
 
-        IReadOnlyList<IMessageStore> inners = parts.Ancillary;
-
-        for (int index = 0; index < inners.Count; index++)
+        foreach (IMessageStore inner in parts.Ancillary)
         {
-            if (IsListable(inners[index]))
+            if (IsListable(inner))
             {
-                ancillary.Add((inners[index], WolverineStoreKind.Ancillary));
+                ancillary.Add((inner, WolverineStoreKind.Ancillary));
             }
         }
 
-        IReadOnlyList<IMessageStore> direct = parts.Registered;
-
-        for (int index = 0; index < direct.Count; index++)
+        foreach (IMessageStore direct in parts.Registered)
         {
-            if (IsListable(direct[index]))
+            if (IsListable(direct))
             {
-                registered.Add((direct[index], ReferenceEquals(direct[index], main) ? WolverineStoreKind.Main : WolverineStoreKind.Ancillary));
+                registered.Add((direct, ReferenceEquals(direct, main) ? WolverineStoreKind.Main : WolverineStoreKind.Ancillary));
             }
         }
 
@@ -167,11 +160,11 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
     /// <summary>Appends a group to the list, by <c>Uri</c> when it is to be sorted, keeping the first store seen of each <c>Uri</c>.</summary>
     private static void Add(List<(IMessageStore Store, WolverineStoreKind Kind)> group, List<WolverineStoreEntry> entries, HashSet<string> seen, bool sort)
     {
-        List<(string Uri, IMessageStore Store, WolverineStoreKind Kind)> keyed = new(group.Count);
+        List<(string Uri, IMessageStore Store, WolverineStoreKind Kind)> keyed = [];
 
-        for (int index = 0; index < group.Count; index++)
+        foreach ((IMessageStore store, WolverineStoreKind kind) in group)
         {
-            keyed.Add((group[index].Store.Uri.ToString(), group[index].Store, group[index].Kind));
+            keyed.Add((store.Uri.ToString(), store, kind));
         }
 
         if (sort)
@@ -179,11 +172,11 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
             keyed.Sort(static (left, right) => string.CompareOrdinal(left.Uri, right.Uri));
         }
 
-        for (int index = 0; index < keyed.Count; index++)
+        foreach ((string uri, IMessageStore store, WolverineStoreKind kind) in keyed)
         {
-            if (seen.Add(keyed[index].Uri))
+            if (seen.Add(uri))
             {
-                entries.Add(new WolverineStoreEntry(keyed[index].Uri, keyed[index].Kind, new List<string>(keyed[index].Store.TenantIds), keyed[index].Store));
+                entries.Add(new WolverineStoreEntry(uri, kind, new List<string>(store.TenantIds), store));
             }
         }
     }
