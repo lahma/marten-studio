@@ -652,6 +652,9 @@ internal static class WolverineText
     /// <summary>What a discard is, in the words of the dialog that confirms it.</summary>
     public const string DiscardExplanation = "Discarding deletes the dead letters from the message store. It cannot be undone.";
 
+    /// <summary>What a discard of one dead letter is, in the words of the dialog that confirms it.</summary>
+    public const string DiscardExplanationOne = "Discarding deletes this dead letter from the message store. It cannot be undone.";
+
     /// <summary>The line of a dialog that names the store it acts on.</summary>
     /// <param name="store">The store, as the page names it.</param>
     public static string DialogStore(string store) => $"Message store: {store}.";

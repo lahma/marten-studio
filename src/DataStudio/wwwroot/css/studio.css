@@ -19655,9 +19655,12 @@ dialog.ms-modal::backdrop {
 /* `.ms-kv-row` gives its key 12rem, sized for a page-wide list, and in a detail page's side panel (445 px at 1440 px, the Marten document detail's metadata panel and the Wolverine dead letter's) that left the value 209 px, so a type
    name or an address took three lines and a GUID two. A key of the panel is at most "Conversation id", "Upsert function" or "Execution time": 7rem holds each on one line (measured: every key of both panels is one line, and 8rem left the value
    16 px too narrow for an address of two lines), and the value takes the rest. Only the panels' own rows
-   (`.ms-doc-meta-section`) change; the page-wide `.ms-kv` lists keep their 12rem. */
-.ms-doc-meta-section .ms-kv-row {
-    grid-template-columns: 7rem 1fr;
+   (`.ms-doc-meta-section`) change; the page-wide `.ms-kv` lists keep their 12rem. From 1025 px only: the base rule stacks a row's key above its value at 1024 px and below (`@media (max-width: 1024px)`), and this
+   selector is the more specific, so without the query the two panels kept a 7rem key beside the value where the page stacks. */
+@media (min-width: 1025px) {
+    .ms-doc-meta-section .ms-kv-row {
+        grid-template-columns: 7rem 1fr;
+    }
 }
 
 /* ==========================================================================

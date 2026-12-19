@@ -191,7 +191,7 @@ public class WolverineDeadLetterWritePageTests
 
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard this dead letter?");
-        Text(dialog).Should().Contain("It cannot be undone.");
+        Text(dialog).Should().Contain("Discarding deletes this dead letter from the message store. It cannot be undone.").And.NotContain("dead letters", "the dialog of one dead letter speaks of one");
         dialog.GetAttribute("role").Should().Be("alertdialog");
         page.FindAll(".ms-button-danger, .ms-btn-danger").Should().ContainSingle().Which.TextContent.Should().Be("Discard");
         page.FindAll(".ms-button-primary, .ms-btn-primary").Should().BeEmpty();
