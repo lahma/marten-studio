@@ -124,9 +124,10 @@ policy, as a document is, with no capability of its own, and the opening is audi
 may give any endpoint a URI with user info or a webhook whose token is a path segment (Slack, Discord, Telegram). So every address the module draws —
 endpoint and sticky-endpoint URIs, an endpoint's name when it is its URI, agent URIs, a dead letter's received-at, source and destination, a reply URI,
 the stuck and scheduled messages' addresses — and every text that may hold one — URIs inside node records, a dead letter's exception message and failure
-title, a header's value — is shown cleaned (`WolverineDisplay`): without user info and fragment, the value of every query parameter and of every
-`;`-parameter masked, and a path segment of 16 characters or more, or one holding `:`, `=` or `%`, masked whole, so that a short meaningful path
-(`/api/orders`) stays readable. A cleaned address is not linked. The store's own `Uri` (`wolverinedb://engine/server/database/schema`) carries none of
+title, a header's value — is shown cleaned (`WolverineDisplay`): without user info and fragment, and the value of every query parameter and of every
+`;`-parameter masked. An `http` or `https` address, or one with no scheme, also has every path segment of 16 characters or more, or holding `:`, `=` or
+`%`, masked whole, which is where webhook tokens live, while a short meaningful path (`/api/orders`) stays readable; an address of any other scheme keeps
+its path, because a queue's, a topic's or a projection's name is not a secret and a page that masked it would be useless. A cleaned address is not linked. The store's own `Uri` (`wolverinedb://engine/server/database/schema`) carries none of
 these and is shown as it is.
 
 *What is shown of a message.* A body is drawn by the shell's `JsonView` when its content type says JSON and it parses, and otherwise as its size and
