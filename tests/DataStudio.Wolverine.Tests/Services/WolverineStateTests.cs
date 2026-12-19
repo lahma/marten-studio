@@ -295,6 +295,23 @@ public class WolverineStateTests
         state.Tenant.Should().HaveLength(256);
     }
 
+    [Theory]
+    [InlineData("*DEFAULT*")]
+    [InlineData("  *DEFAULT*  ")]
+    public async Task A_typed_default_tenant_is_no_tenant_in_the_box_and_the_address_alike_so_no_policy_is_asked_about_it(string typed)
+    {
+        using WolverineShellContext context = new(Parts());
+        WolverineState state = StateOf(context);
+
+        await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+        await state.SetTenantAsync("red");
+        await state.SetTenantAsync(typed);
+
+        state.Tenant.Should().BeNull("Wolverine's default tenant is no tenant wherever a tenant is read");
+        WolverineAddress.NormalizeTenant(typed).Should().BeNull();
+        WolverineAddress.NormalizeTenant("*default*").Should().Be("*default*", "only Wolverine's exact spelling is the default tenant");
+    }
+
     [Fact]
     public async Task A_reload_announces_only_what_moved_a_tenant_database_Wolverine_found_since()
     {

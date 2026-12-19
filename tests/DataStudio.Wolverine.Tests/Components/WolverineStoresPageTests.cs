@@ -89,8 +89,11 @@ public class WolverineStoresPageTests
         IElement status = page.Find(".ms-fact-line");
         Regex(status.TextContent).Should().Contain("2 stores").And.Contain("14 dead letters");
         status.QuerySelectorAll("a").Should().BeEmpty("the total spans stores: it links nowhere");
-        page.Find("table.ms-table tbody tr td a").GetAttribute("href").Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
-        page.FindAll("table.ms-table tbody tr td a").Should().ContainSingle("a store with no dead letter has a number that opens nothing");
+        string[] links = [.. page.FindAll("table.ms-table tbody tr td a").Select(static x => x.GetAttribute("href")!)];
+        links.Should().HaveCount(3, "one link to each number that has a page that explains it, and a store with none of them has a number that opens nothing");
+        links[0].Should().EndWith("wolverine/scheduled?mstore=" + Uri.EscapeDataString(Main), "the scheduled count opens the scheduled messages");
+        links[1].Should().EndWith("wolverine/stuck?mstore=" + Uri.EscapeDataString(Main), "the due ones open the stuck messages that say so");
+        links[2].Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
     }
 
     [Fact]

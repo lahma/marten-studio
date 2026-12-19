@@ -80,4 +80,31 @@ internal static class WolverineDisplay
 
         return line.Length <= 160 ? line : line[..160] + "…";
     }
+
+    /// <summary>A span in the largest of days, hours and minutes it fills, or the word for less than a minute.</summary>
+    /// <param name="span">The span; its sign is ignored.</param>
+    public static string Duration(TimeSpan span)
+    {
+        TimeSpan length = span.Duration();
+
+        if (length < TimeSpan.FromMinutes(1))
+        {
+            return WolverineText.LessThanAMinute;
+        }
+
+        if (length < TimeSpan.FromHours(1))
+        {
+            return WolverineText.Minutes(Number((long) length.TotalMinutes));
+        }
+
+        return length < TimeSpan.FromDays(1)
+            ? WolverineText.Hours(Number((long) length.TotalHours))
+            : WolverineText.Days(Number((long) length.TotalDays));
+    }
+
+    /// <summary>A time against now, both ways: <c>in 5 minutes</c> for one that has not come, <c>3 minutes ago</c> for one that has.</summary>
+    /// <param name="time">The time.</param>
+    /// <param name="now">Now.</param>
+    public static string Relative(DateTimeOffset time, DateTimeOffset now) =>
+        time > now ? WolverineText.InTime(Duration(time - now)) : WolverineText.TimeAgo(Duration(now - time));
 }

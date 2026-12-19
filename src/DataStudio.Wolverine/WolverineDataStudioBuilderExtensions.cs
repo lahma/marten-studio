@@ -82,6 +82,7 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddSingleton<WolverineSnapshotCache>();
         services.TryAddSingleton<WolverineReads>();
         services.TryAddSingleton<WolverinePageLog>();
+        services.TryAddSingleton(TimeProvider.System);
 
         // Scoped, because each is about one circuit: the visitor, the store it is pointed at and what it has been told.
         services.TryAddScoped<WolverineAuthorization>();
@@ -90,6 +91,8 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddScoped<WolverineStoresService>();
         services.TryAddScoped<WolverineDeadLettersService>();
         services.TryAddScoped<WolverineDeadLetterWrites>();
+        services.TryAddScoped<WolverineStuckMessagesService>();
+        services.TryAddScoped<WolverineScheduledMessagesService>();
 
         // The Activity page shows an entry of this module only to a visitor who may make the same read.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, WolverineAuditGate>());

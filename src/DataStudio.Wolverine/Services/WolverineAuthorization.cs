@@ -59,6 +59,26 @@ internal sealed class WolverineAuthorization(
         return capability is null ? store : Normalize(options.Value.WriteAuthorizationPolicy) ?? store;
     }
 
+    /// <summary>
+    /// What the visitor may read of a store's rows (D57): the whole store (<c>(Store, null, null)</c>), or the store that is exclusively one tenant's database for that tenant (<c>(Store, tenant, null)</c>), or nothing: Wolverine keeps no
+    /// tenant filter inside one database, so every list, count and stuck message of a store is a whole-store read.
+    /// </summary>
+    /// <param name="entry">The store.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    public async ValueTask<WolverineRowAccess> ReadAccessAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        if (await IsAuthorizedAsync(entry.Store, null, null, cancellationToken).ConfigureAwait(false))
+        {
+            return WolverineRowAccess.Whole;
+        }
+
+        return entry.ExclusiveTenant is { } only && await IsAuthorizedAsync(entry.Store, only, null, cancellationToken).ConfigureAwait(false)
+            ? WolverineRowAccess.Tenant
+            : WolverineRowAccess.NeedsWholeStore;
+    }
+
     /// <summary>Whether the visitor of this circuit may reach <paramref name="store" /> (for <paramref name="tenantId" />, or the whole store for <see langword="null" />).</summary>
     /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="tenantId">The tenant a list is filtered to, or <see langword="null" /> for a read of the whole store.</param>

@@ -25,6 +25,12 @@ internal static class WolverineAddress
     /// <summary>The dead letter queue.</summary>
     public const string DeadLettersRoute = "wolverine/dead-letters";
 
+    /// <summary>The stuck messages.</summary>
+    public const string StuckRoute = "wolverine/stuck";
+
+    /// <summary>The scheduled messages.</summary>
+    public const string ScheduledRoute = "wolverine/scheduled";
+
     /// <summary>One dead letter.</summary>
     public const string DeadLetterRoute = "wolverine/dead-letter";
 
@@ -55,11 +61,14 @@ internal static class WolverineAddress
         return QueryHelpers.ParseQuery(text).TryGetValue(name, out var values) && values.Count > 0 && !string.IsNullOrEmpty(values[0]) ? values[0] : null;
     }
 
-    /// <summary>A tenant as a filter: trimmed, empty is none, and a value past <see cref="MaxTenantLength" /> is none as well (it is no tenant Wolverine holds, and is never logged).</summary>
+    /// <summary>
+    /// A tenant as a filter: trimmed, Wolverine's default tenant (empty, blank, <c>*DEFAULT*</c>) is none (<see cref="WolverineTenant.Normalize" />, as it is wherever a tenant is read from Wolverine, so that a typed
+    /// <c>*DEFAULT*</c> never reaches a policy as a tenant), and a value past <see cref="MaxTenantLength" /> is none as well (it is no tenant Wolverine holds, and is never logged).
+    /// </summary>
     /// <param name="text">What a box or an address said.</param>
     public static string? NormalizeTenant(string? text)
     {
-        string? trimmed = text?.Trim();
+        string? trimmed = WolverineTenant.Normalize(text?.Trim());
 
         return string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxTenantLength ? null : trimmed;
     }

@@ -1,0 +1,297 @@
+@implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject WolverineState State
+@inject WolverineStuckMessagesService Stuck
+@inject IWolverineDurabilityParts Durability
+@inject StudioPreferences Preferences
+@inject WolverinePageLog PageLog
+
+@* The body of Stuck messages (D55, the report shape): the title with its About, one status line that says each count, then one finding row for each kind that has rows, opening in place to its first 50 (a kind with none is
+   "none" in the status line and does not open). It lives under WolverinePageFrame and reads only once the frame has released reads, so prerendering reads no message store. It refreshes on demand and never on a
+   timer: a list a visitor reads must not move under them. Nothing here claims, restarts, reassigns or releases a row, and no message body is read. *@
+
+<div class="ms-page">
+    <PageHeader Title="@WolverineText.StuckTitle" AboutKey="wolverine:stuck" Actions="@RefreshAction">
+        <About>
+            <p>@WolverineText.StuckAbout(StaleWords(Settings.InboxStaleTime), StaleWords(Settings.OutboxStaleTime))</p>
+        </About>
+    </PageHeader>
+
+    @if (error is not null)
+    {
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="ReloadAsync" />
+        </div>
+    }
+    else if (loading || report is null)
+    {
+        <LoadingSpinner />
+    }
+    else if (report.Access is WolverineRowAccess.NeedsWholeStore)
+    {
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-description">@WolverineText.WholeStoreNeededForMessages</p>
+        </div>
+    }
+    else if (report.NoSource)
+    {
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-description">@WolverineText.StuckNoSource</p>
+        </div>
+    }
+    else
+    {
+        <FactLine Label="@WolverineText.StuckStatusLabel">
+            @foreach (WolverineStuckFinding finding in report.Findings)
+            {
+                <Fact Value="@FactValue(finding)" Label="@ShortTitle(finding.Kind)" />
+            }
+        </FactLine>
+
+        @if (!report.Settings.RunsAgent)
+        {
+            <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.StuckNoAgent" />
+        }
+
+        @if (report.ShowsEveryTenant)
+        {
+            <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreMessages" />
+        }
+
+        @if (report.Findings.Any(static x => x.Opens))
+        {
+            <div data-ms-main>
+                @foreach (WolverineStuckFinding finding in report.Findings.Where(static x => x.Opens))
+                {
+                    <FindingRow Id="@("stuck-" + finding.Kind)" Severity="warning" SeverityLabel="@WolverineText.SeverityWarning" Subject="@Title(finding.Kind)" Summary="@Summary(finding)" HeadingLevel="2" @key="finding.Kind">
+                        <p class="ms-muted">@Meaning(finding.Kind)</p>
+                        @if (finding.Rows.Count > 0)
+                        {
+                            @if (finding.Count is { } total && total > finding.Rows.Count)
+                            {
+                                <p class="ms-muted">@WolverineText.StuckFirst(WolverineDisplay.Number(finding.Rows.Count), WolverineDisplay.Number(total))</p>
+                            }
+
+                            <TableScroll Label="@WolverineText.StuckTableLabel(Title(finding.Kind))">
+                                <table class="ms-table">
+                                    <thead>
+                                        <tr>
+                                            <th>@WolverineText.ColumnMessageType</th>
+                                            <th>@WolverineText.ColumnAddress</th>
+                                            <th>@(finding.Kind == WolverineStuckKind.ScheduledPastDue ? WolverineText.ColumnDueSince : WolverineText.ColumnSent)</th>
+                                            <th>@WolverineText.ColumnOwner</th>
+                                            <th>@WolverineText.ColumnAttempts</th>
+                                            @if (ShowTenant(finding))
+                                            {
+                                                <th>@WolverineText.ColumnTenant</th>
+                                            }
+                                            <th>@WolverineText.ColumnId</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (WolverineStuckRow row in finding.Rows)
+                                        {
+                                            <tr class="ms-table-row" @key="row.Id">
+                                                <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>
+                                                <td class="ms-table-cell ms-table-cell-mono" title="@row.Address">@row.Address</td>
+                                                <td class="ms-table-cell"><span title="@Preferences.FormatInSelectedTimeZone(row.Time, "yyyy-MM-dd HH:mm:ss")"><TimeAgo Timestamp="@row.Time" /></span></td>
+                                                <td class="ms-table-cell ms-table-cell-mono">@(row.OwnerId == 0 ? WolverineText.OwnerNone : WolverineText.OwnerNumber(WolverineDisplay.Number(row.OwnerId)))</td>
+                                                <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
+                                                @if (ShowTenant(finding))
+                                                {
+                                                    <td class="ms-table-cell">@row.TenantId</td>
+                                                }
+                                                <td class="ms-table-cell ms-table-cell-mono"><BreakableName Value="@row.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture)" /></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </TableScroll>
+                        }
+                        else
+                        {
+                            <p class="ms-muted">@WolverineText.StuckRowsNotRead</p>
+                        }
+                    </FindingRow>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="ms-empty" role="status" data-ms-main>
+                <p class="ms-empty-title">@WolverineText.NothingStuck</p>
+                <p class="ms-empty-description">@WolverineText.NothingStuckDescription</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private WolverineStuckReport? report;
+    private string? error;
+    private bool loading = true;
+    private bool disposed;
+    private bool ready;
+    private bool started;
+
+    /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
+    [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
+    public Task? Ready { get; set; }
+
+    /// <summary>The settings the About names: the report's, and until there is one the runtime's own.</summary>
+    private WolverineDurabilitySettings Settings => report?.Settings ?? Durability.Settings;
+
+    private RenderFragment RefreshAction =>
+        @<button type="button" class="ms-btn ms-btn-sm" disabled="@loading" @onclick="ReloadAsync">@WolverineText.Refresh</button>;
+
+    private static string StaleWords(TimeSpan? span) => span is { } value ? WolverineDisplay.Duration(value) : WolverineText.StaleTimeNotSet;
+
+    private static string Title(WolverineStuckKind kind) => kind switch
+    {
+        WolverineStuckKind.IncomingNotHandled => WolverineText.StuckIncoming,
+        WolverineStuckKind.OutgoingNotSent => WolverineText.StuckOutgoing,
+        _ => WolverineText.StuckScheduled,
+    };
+
+    private static string ShortTitle(WolverineStuckKind kind) => kind switch
+    {
+        WolverineStuckKind.IncomingNotHandled => WolverineText.StuckIncomingShort,
+        WolverineStuckKind.OutgoingNotSent => WolverineText.StuckOutgoingShort,
+        _ => WolverineText.StuckScheduledShort,
+    };
+
+    private static string Meaning(WolverineStuckKind kind) => kind switch
+    {
+        WolverineStuckKind.IncomingNotHandled => WolverineText.StuckIncomingMeaning,
+        WolverineStuckKind.OutgoingNotSent => WolverineText.StuckOutgoingMeaning,
+        _ => WolverineText.StuckScheduledMeaning,
+    };
+
+    /// <summary>What a finding's status-line fact says: its count, "none", the word for a question the store does not answer, or n/a for a read that failed.</summary>
+    private static string FactValue(WolverineStuckFinding finding) => !finding.Supported
+        ? WolverineText.StuckNotReported
+        : finding.Failure is not null && finding.Count is null ? WolverineText.NotRead
+        : finding.Count is 0 ? WolverineText.StuckNone : WolverineDisplay.Number(finding.Count);
+
+    private static string Summary(WolverineStuckFinding finding) => finding.Failure is { } failure
+        ? WolverineText.StuckReadFailed(WolverineDisplay.Failure(failure))
+        : WolverineText.StuckCount(WolverineDisplay.Number(finding.Count), WolverineDisplay.Noun(finding.Count ?? 0, WolverineText.MessageNoun, WolverineText.MessagesNoun));
+
+    private static bool ShowTenant(WolverineStuckFinding finding) => finding.Rows.Any(static x => x.TenantId is not null);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Ready is not null)
+            {
+                await Ready;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The frame went away before it released reads: there is nothing to show.
+            return;
+        }
+
+        if (disposed)
+        {
+            return;
+        }
+
+        State.ScopeChanged += OnScopeChangedAsync;
+        ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not keyed on firstRender: a body created before the frame released reads becomes ready after its first render.
+        if (disposed || !ready || started)
+        {
+            return;
+        }
+
+        started = true;
+
+        await ReloadAsync();
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        if (disposed || !started)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            loading = true;
+            error = null;
+            await InvokeAsync(StateHasChanged);
+            await LoadAsync(lifetime.Token);
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The read runner returns a failure of a store as a value: this is a dying circuit, and the log must have it (9722).
+            PageLog.Failed(WolverineText.StuckTitle, e);
+            error = WolverineText.ReadFailed;
+            loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (disposed || State.ActiveStore is not { } entry)
+            {
+                return;
+            }
+
+            WolverineStuckReport read = await Stuck.ReadAsync(entry, cancellationToken);
+
+            if (disposed)
+            {
+                return;
+            }
+
+            report = read;
+            error = null;
+            loading = false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        await lifetime.CancelAsync();
+        lifetime.Dispose();
+    }
+}

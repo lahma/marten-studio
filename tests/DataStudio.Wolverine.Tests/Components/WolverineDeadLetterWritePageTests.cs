@@ -328,11 +328,95 @@ public class WolverineDeadLetterWritePageTests
         Text(dialog).Should().Contain("Message store: app/wolverine.").And.Contain("Filter: message type T.").And.Contain("Matching when you opened this: 2 dead letters.").And.Contain("It cannot be undone.");
         page.FindAll(".ms-button-danger").Should().ContainSingle();
         page.FindAll(".ms-btn-danger, .ms-button-primary, .ms-btn-primary").Should().BeEmpty();
+        dialog.GetAttribute("role").Should().Be("alertdialog", "a discard cannot be undone");
 
+        // It cannot be undone, so the count is typed: the confirming button does nothing until the phrase matches.
+        Text(dialog).Should().Contain("Type discard 2 to confirm.");
         dialog.QuerySelector(".ms-button-danger")!.Click();
+        letters.Writes.Should().BeEmpty();
+        page.Find("#ms-confirm-input").Input("discard 3");
+        page.Find(".ms-button-danger").Click();
+        letters.Writes.Should().BeEmpty("a wrong count is no confirmation");
+        page.Find("#ms-confirm-input").Input("discard 2");
+        page.Find(".ms-button-danger").Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 2 dead letters."));
         letters.Items.Select(static x => x.MessageType).Should().Equal("U");
+    }
+
+    [Fact]
+    public void Discarding_one_dead_letter_is_a_plain_danger_confirmation_with_no_phrase_to_type()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Discard").Click();
+
+        IElement dialog = Dialog(page);
+        dialog.GetAttribute("role").Should().Be("alertdialog");
+        dialog.QuerySelector("#ms-confirm-input").Should().BeNull();
+        dialog.QuerySelectorAll(".ms-button-danger").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_replay_is_a_dialog_not_an_alert_and_the_archived_only_view_does_not_offer_to_replay_all_matching()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
+        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        letters.Items.Add(archived);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=only");
+
+        IElement replayAll = page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal));
+
+        replayAll.GetAttribute("aria-disabled").Should().Be("true");
+        Text(replayAll).Should().Contain("Archived dead letters are left out of a replay: restore them first");
+        replayAll.Click();
+        page.FindAll("dialog").Should().BeEmpty("a disabled item does nothing");
+        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).GetAttribute("aria-disabled").Should().NotBe("true", "a discard's statement honours the filter");
+    }
+
+    [Fact]
+    public void Replaying_all_matching_under_the_archived_any_view_confirms_the_unarchived_count_and_says_archived_ones_are_skipped()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
+        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        letters.Items.AddRange([archived, FakeDeadLetters.Letter(), FakeDeadLetters.Letter()]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=any");
+
+        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal)).Click();
+
+        IElement dialog = Dialog(page);
+        dialog.GetAttribute("role").Should().Be("dialog");
+        Text(dialog).Should().Contain("Matching when you opened this: 2 dead letters.").And.Contain("Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.");
+        dialog.QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters replayable."));
+    }
+
+    [Fact]
+    public void A_write_that_may_have_run_says_so_in_one_sentence_and_the_list_reloads()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        context.Options.QueryTimeout = TimeSpan.FromMilliseconds(200);
+        letters.Items.Add(FakeDeadLetters.Letter());
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        letters.BeforeWrite = static () => new TaskCompletionSource().Task;
+        int queries = letters.Queries.Count;
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).Click();
+        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Replaying may have run: the store did not answer, so it is not known whether it changed the dead letters."), TimeSpan.FromSeconds(10));
+        page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(queries), TimeSpan.FromSeconds(10));
     }
 
     [Fact]

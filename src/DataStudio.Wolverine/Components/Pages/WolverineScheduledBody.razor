@@ -1,0 +1,485 @@
+@implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject WolverineState State
+@inject WolverineScheduledMessagesService Scheduled
+@inject NavigationManager Navigation
+@inject StudioPreferences Preferences
+@inject WolverinePageLog PageLog
+
+@* The body of Scheduled messages (D55, the list shape): the title with its About, a filter row, one status line, then the table, which is the page's one main content. It lives under WolverinePageFrame and reads
+   only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the view; the
+   list refreshes on demand and never on a timer. A scheduled message is never cancelled or rescheduled from here. *@
+
+<div class="ms-page">
+    <PageHeader Title="@WolverineText.ScheduledTitle" AboutKey="wolverine:scheduled" Actions="@RefreshAction">
+        <About>
+            <p>@WolverineText.ScheduledAbout</p>
+        </About>
+    </PageHeader>
+
+    @if (error is not null)
+    {
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        </div>
+    }
+    else if (loading)
+    {
+        <LoadingSpinner />
+    }
+    else if (access is WolverineRowAccess.NeedsWholeStore)
+    {
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-description">@WolverineText.WholeStoreNeededForMessages</p>
+        </div>
+    }
+    else
+    {
+        <form class="ms-event-filters" role="search" aria-label="@WolverineText.ScheduledFiltersLabel" @onsubmit:preventDefault="true">
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wsm-type">@WolverineText.FilterMessageType</label>
+                <input id="ms-wsm-type" type="text" class="ms-input" list="ms-wsm-type-keys" value="@filter.MessageType" @onchange="e => Apply(f => f with { MessageType = Clean(e.Value) })" />
+                <datalist id="ms-wsm-type-keys">
+                    @foreach (string key in typeKeys.Select(static x => x.MessageType).Take(100))
+                    {
+                        <option value="@key"></option>
+                    }
+                </datalist>
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wsm-from">@WolverineText.ZonedLabel(WolverineText.FilterDueFrom, ZoneName)</label>
+                @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
+                <input id="ms-wsm-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wsm-to">@WolverineText.ZonedLabel(WolverineText.FilterDueTo, ZoneName)</label>
+                <input id="ms-wsm-to" type="@DateTimeLocal" class="ms-input" @bind:get="ToText" @bind:event="onchange" @bind:set="SetTo" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wsm-group">@WolverineText.FilterGroupBy</label>
+                <select id="ms-wsm-group" class="ms-input" @onchange="e => Apply(f => f with { GroupByType = e.Value?.ToString() == GroupTypeValue })">
+                    <option value="" selected="@(!filter.GroupByType)">@WolverineText.GroupByNone</option>
+                    <option value="@GroupTypeValue" selected="@filter.GroupByType">@WolverineText.GroupByMessageType</option>
+                </select>
+            </div>
+
+            <div class="ms-event-filter">
+                <a class="ms-btn ms-btn-sm" href="@ClearHref">@WolverineText.ClearFilters</a>
+            </div>
+        </form>
+
+        @if (listed is not null || groups is not null)
+        {
+            <FactLine Label="@WolverineText.ScheduledStatusLabel">
+                @if (listed is not null)
+                {
+                    <Fact Value="@WolverineDisplay.Number(listed.Total)" Label="@WolverineDisplay.Noun(listed.Total, WolverineText.ScheduledNoun, WolverineText.ScheduledNouns)" />
+                }
+                else if (groups is not null)
+                {
+                    <Fact Value="@WolverineDisplay.Number(groups.Groups.Count)" Label="@WolverineDisplay.Noun(groups.Groups.Count, WolverineText.MessageTypeNoun, WolverineText.MessageTypesNoun)" />
+                    <Fact Value="@WolverineDisplay.Number(groups.Groups.Sum(static x => (long) x.Count))" Label="@WolverineDisplay.Noun(groups.Groups.Sum(static x => (long) x.Count), WolverineText.ScheduledNoun, WolverineText.ScheduledNouns)" />
+                }
+
+                @if ((listed?.DueNow ?? groups?.DueNow) is { } due)
+                {
+                    <Fact Value="@WolverineDisplay.Number(due)" Label="@WolverineText.DueNowLabel" />
+                }
+            </FactLine>
+
+            @if ((listed?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
+            {
+                <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreMessages" />
+            }
+        }
+
+        @if (failure is { } failed)
+        {
+            <div data-ms-main>
+                <ErrorAlert Message="@($"{WolverineText.ScheduledReadFailed} {WolverineDisplay.Failure(failed)}")" OnRetry="RefreshAsync" />
+            </div>
+        }
+        else if (groups is not null)
+        {
+            @if (groups.Groups.Count == 0)
+            {
+                <div class="ms-empty" role="status" data-ms-main>
+                    <p class="ms-empty-title">@WolverineText.NoScheduledMatch</p>
+                    <p class="ms-empty-description">@WolverineText.NoScheduledInStore</p>
+                </div>
+            }
+            else
+            {
+                <div data-ms-main>
+                    <TableScroll Label="@WolverineText.ScheduledGroupsTableLabel">
+                        <table class="ms-table">
+                            <thead>
+                                <tr>
+                                    <th>@WolverineText.ColumnMessageType</th>
+                                    <th>@WolverineText.ColumnScheduledCount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (WolverineScheduledGroup group in groups.Groups)
+                                {
+                                    <tr class="ms-table-row" @key="group.MessageType">
+                                        <td class="ms-table-cell" title="@group.MessageType">
+                                            <a href="@Href(filter.ForType(group.MessageType))"><BreakableName Value="@WolverineDisplay.ShortName(group.MessageType)" /></a>
+                                        </td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(group.Count)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </div>
+            }
+        }
+        else if (listed is { Rows.Count: 0 })
+        {
+            <div class="ms-empty" role="status" data-ms-main>
+                <p class="ms-empty-title">@WolverineText.NoScheduledMatch</p>
+                <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoScheduledMatchFilter : WolverineText.NoScheduledInStore)</p>
+            </div>
+        }
+        else if (listed is not null)
+        {
+            <div data-ms-main>
+                <TableScroll Label="@WolverineText.ScheduledTableLabel">
+                    <table class="ms-table">
+                        <thead>
+                            <tr>
+                                <th>@WolverineText.ColumnDue</th>
+                                <th>@WolverineText.ColumnMessageType</th>
+                                <th>@WolverineText.ColumnAddress</th>
+                                <th>@WolverineText.ColumnAttempts</th>
+                                @if (ShowTenant)
+                                {
+                                    <th>@WolverineText.ColumnTenant</th>
+                                }
+                                @if (listed.ShowsSource)
+                                {
+                                    <th>@WolverineText.ColumnSource</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (WolverineScheduledRow row in listed.Rows)
+                            {
+                                <tr class="ms-table-row" @key="row.Id">
+                                    <td class="ms-table-cell">
+                                        @if (row.ScheduledTime is { } due)
+                                        {
+                                            <span title="@Preferences.FormatInSelectedTimeZone(due, "yyyy-MM-dd HH:mm:ss")">@WolverineDisplay.Relative(due, listed.Now)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="ms-muted">@WolverineText.NotRead</span>
+                                        }
+                                        @if (row.PastDue)
+                                        {
+                                            @(" ")
+                                            <span class="ms-chip ms-chip-warning">@WolverineText.ChipPastDue</span>
+                                        }
+                                    </td>
+                                    <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Destination">@row.Destination</td>
+                                    <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
+                                    @if (ShowTenant)
+                                    {
+                                        <td class="ms-table-cell">@row.TenantId</td>
+                                    }
+                                    @if (listed.ShowsSource)
+                                    {
+                                        <td class="ms-table-cell">@row.Source</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            </div>
+
+            <Pagination TotalItems="@listed.Total"
+                        PageSize="@WolverineScheduledMessagesService.PageSize"
+                        CurrentPage="@filter.Page"
+                        OnPageChanged="OnPageChangedAsync" />
+        }
+    }
+</div>
+
+@code {
+    private const string GroupTypeValue = "type";
+    private const string DateTimeLocal = "datetime-local";
+    private const string BoxFormat = "yyyy-MM-dd'T'HH:mm";
+
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private WolverineScheduledFilter filter = new();
+    private WolverineRowAccess access = WolverineRowAccess.Whole;
+    private WolverineScheduledPage? listed;
+    private WolverineScheduledGroups? groups;
+    private WolverineReadFailure? failure;
+    private IReadOnlyList<WolverineScheduledGroup> typeKeys = [];
+    private string? error;
+    private bool loading = true;
+    private bool disposed;
+    private bool ready;
+    private bool started;
+
+    /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
+    [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
+    public Task? Ready { get; set; }
+
+    /// <summary>The boxes read and write the circuit's zone (the one the page's times are shown in), and the address stays UTC with a <c>Z</c>, so that a link means the same instant in every zone.</summary>
+    private string ZoneName => Preferences.SelectedTimeZoneName;
+
+    private TimeZoneInfo Zone
+    {
+        get
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(Preferences.SelectedTimeZoneId);
+            }
+            catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                return TimeZoneInfo.Local;
+            }
+        }
+    }
+
+    private string FromText => BoxText(filter.From);
+
+    private string ToText => BoxText(filter.To);
+
+    private string BoxText(DateTimeOffset? instant) =>
+        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(BoxFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+
+    private Task SetFrom(string? text) => Apply(f => f with { From = ParseBox(text) });
+
+    private Task SetTo(string? text) => Apply(f => f with { To = ParseBox(text) });
+
+    /// <summary>A time the visitor typed in the circuit's zone, as the instant it names; one the zone skips (its clocks jump over it) is read an hour later, and anything unreadable is none.</summary>
+    private DateTimeOffset? ParseBox(string? text)
+    {
+        if (!DateTime.TryParseExact(text, [BoxFormat, "yyyy-MM-dd'T'HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
+        {
+            return null;
+        }
+
+        TimeZoneInfo zone = Zone;
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+
+        if (zone.IsInvalidTime(local))
+        {
+            local = local.AddHours(1);
+        }
+
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+    }
+
+    private bool ShowTenant => listed is not null && listed.Rows.Any(static x => x.TenantId is not null);
+
+    private string ClearHref => new WolverineScheduledFilter().Href(WolverineAddress.ScheduledRoute, State.ActiveStore?.Store, State.Tenant);
+
+    private RenderFragment RefreshAction =>
+        @<button type="button" class="ms-btn ms-btn-sm" disabled="@loading" @onclick="RefreshAsync">@WolverineText.Refresh</button>;
+
+    private string Href(WolverineScheduledFilter view) => view.Href(WolverineAddress.ScheduledRoute, State.ActiveStore?.Store, State.Tenant);
+
+    private static string? Clean(object? value)
+    {
+        string? text = value?.ToString()?.Trim();
+
+        return string.IsNullOrEmpty(text) || text.Length > WolverineDeadLetterFilter.MaxTextLength ? null : text;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Ready is not null)
+            {
+                await Ready;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The frame went away before it released reads: there is nothing to show.
+            return;
+        }
+
+        if (disposed)
+        {
+            return;
+        }
+
+        filter = WolverineScheduledFilter.FromAddress(Navigation.Uri);
+        State.ScopeChanged += OnScopeChangedAsync;
+        Navigation.LocationChanged += OnLocationChanged;
+        ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not keyed on firstRender: a body created before the frame released reads becomes ready after its first render.
+        if (disposed || !ready || started)
+        {
+            return;
+        }
+
+        started = true;
+
+        await ReloadAsync();
+    }
+
+    /// <summary>A filter writes the address and the address is the view: the location change reads it back.</summary>
+    private Task Apply(Func<WolverineScheduledFilter, WolverineScheduledFilter> change)
+    {
+        WolverineScheduledFilter next = change(filter) with { Page = 1 };
+        Navigation.NavigateTo(Href(next));
+
+        return Task.CompletedTask;
+    }
+
+    private Task OnPageChangedAsync(int number)
+    {
+        Navigation.NavigateTo(Href(filter.OnPage(number)));
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Starts the reload for an address that is this page's and names another view; the work is awaited by <see cref="ReloadAsync" />, which catches its own failures (hard rule 6: never an async lambda).</summary>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (disposed || !WolverineAddress.IsPage(e.Location, WolverineAddress.ScheduledRoute))
+        {
+            return;
+        }
+
+        WolverineScheduledFilter next = WolverineScheduledFilter.FromAddress(e.Location);
+
+        if (next == filter)
+        {
+            return;
+        }
+
+        filter = next;
+        _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        if (disposed || !started)
+        {
+            return;
+        }
+
+        // Another store: its message types are not this one's.
+        typeKeys = [];
+
+        await ReloadAsync();
+    }
+
+    private async Task RefreshAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            loading = true;
+            error = null;
+            await InvokeAsync(StateHasChanged);
+            await LoadAsync(lifetime.Token);
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The read runner returns a failure of a store as a value: this is a dying circuit, and the log must have it (9722).
+            PageLog.Failed(WolverineText.ScheduledTitle, e);
+            error = WolverineText.ReadFailed;
+            loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (disposed || State.ActiveStore is not { } entry)
+            {
+                return;
+            }
+
+            WolverineScheduledFilter view = filter;
+
+            if (view.GroupByType)
+            {
+                WolverineDeadLetterListing<WolverineScheduledGroups> listing = await Scheduled.GroupsAsync(entry, cancellationToken);
+
+                if (disposed)
+                {
+                    return;
+                }
+
+                access = listing.Access;
+                groups = listing.Value;
+                listed = null;
+                failure = listing.Failure;
+
+                if (listing.Value is { } counted)
+                {
+                    typeKeys = counted.Groups;
+                }
+            }
+            else
+            {
+                WolverineDeadLetterListing<WolverineScheduledPage> listing = await Scheduled.ListAsync(entry, view, cancellationToken);
+
+                if (disposed)
+                {
+                    return;
+                }
+
+                access = listing.Access;
+                listed = listing.Value;
+                groups = null;
+                failure = listing.Failure;
+            }
+
+            error = null;
+            loading = false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+        Navigation.LocationChanged -= OnLocationChanged;
+
+        await lifetime.CancelAsync();
+        lifetime.Dispose();
+    }
+}

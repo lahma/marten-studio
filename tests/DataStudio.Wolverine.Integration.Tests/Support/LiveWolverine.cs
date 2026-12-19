@@ -7,6 +7,7 @@ using DataStudio.Wolverine.Tests.Support;
 using JasperFx.Resources;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 using Npgsql;
@@ -90,7 +91,8 @@ internal static class LiveWolverine
     /// <summary>A bUnit container for the studio with the module, reading this host's real stores.</summary>
     /// <param name="host">The running host.</param>
     /// <param name="configure">The module's options.</param>
-    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null) => new(PartsOf(host), configure);
+    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null) =>
+        new(PartsOf(host), configure, services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new WolverineRuntimeDurabilityParts(host.Services))));
 
     /// <summary>Renders the Message stores page of a container and waits for it to settle on its one main content.</summary>
     /// <param name="context">The container.</param>
@@ -204,6 +206,57 @@ internal static class LiveWolverine
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
         return page;
+    }
+
+    /// <summary>Renders the Stuck messages of a container and waits for it to settle on its one main content.</summary>
+    /// <param name="context">The container.</param>
+    public static IRenderedComponent<WolverineStuck> RenderStuck(WolverineShellContext context)
+    {
+        context.Navigate("studio/wolverine/stuck");
+        IRenderedComponent<WolverineStuck> page = context.Render<WolverineStuck>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    /// <summary>Renders the Scheduled messages of a container and waits for it to settle on its one main content.</summary>
+    /// <param name="context">The container.</param>
+    /// <param name="query">The query string of the address, with its question mark, or none.</param>
+    public static IRenderedComponent<WolverineScheduled> RenderScheduled(WolverineShellContext context, string query = "")
+    {
+        context.Navigate("studio/wolverine/scheduled" + query);
+        IRenderedComponent<WolverineScheduled> page = context.Render<WolverineScheduled>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Puts one envelope in a store through Wolverine's own inbox or outbox: an incoming or scheduled one in the inbox, an outgoing one in the outbox, owned by <paramref name="ownerId" />, of the given type. Returns its id.
+    /// </summary>
+    /// <param name="store">The store.</param>
+    /// <param name="status">Incoming, scheduled or outgoing.</param>
+    /// <param name="ownerId">The node that owns it, or 0.</param>
+    /// <param name="messageType">The envelope's message type.</param>
+    /// <param name="scheduledTime">When a scheduled envelope is due.</param>
+    public static async Task<Guid> SeedEnvelopeAsync(IMessageStore store, EnvelopeStatus status, int ownerId, string messageType = "Seeded", DateTimeOffset? scheduledTime = null)
+    {
+        Envelope envelope = Envelope(status, ownerId);
+        envelope.MessageType = messageType;
+        envelope.ScheduledTime = scheduledTime;
+
+        if (status == EnvelopeStatus.Outgoing)
+        {
+            await store.Outbox.StoreOutgoingAsync(envelope, ownerId);
+        }
+        else
+        {
+            await store.Inbox.StoreIncomingAsync(envelope);
+        }
+
+        return envelope.Id;
     }
 
     private static Envelope Envelope(EnvelopeStatus status, int ownerId) => new()
