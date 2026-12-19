@@ -413,6 +413,11 @@ the shell's `StudioShortcuts.Shared` plus `StudioShellDescriptor.ExtraShortcuts`
 and the list drift. `::backdrop` is the only new visual. Native `close` events may arrive late: never act on one while
 `dialog.open`.
 
+A confirmation is the shell's `ConfirmDialog`, never a module's own. By default it confirms a destructive step: an `alertdialog` whose confirm button
+is the only danger-styled one (D55 rule 5), with a typed phrase when the step cannot be undone. With `ConfirmPrimary` it confirms a step that destroys
+nothing (the Wolverine module's replay): a plain `dialog` whose confirm button is the view's primary. Focus, Esc, busy and the typed phrase behave the
+same in both.
+
 ## Text kept as it is typed is bound
 
 A box whose text the server keeps on every keystroke (a typed confirmation, a filter, a search predicate) is written
