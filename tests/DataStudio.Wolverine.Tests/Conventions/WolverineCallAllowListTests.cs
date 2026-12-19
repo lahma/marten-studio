@@ -1367,8 +1367,10 @@ public partial class WolverineCallAllowListTests
             Func<MessageStoreRole> viaClosure = () => captured.Role;
             _ = viaClosure;
 
+            // Kept alive by a call: a method group's delegate is only a ldvirtftn in this body, and a Release build drops one that nothing reads, which
+            // would leave the scan nothing to find (the lambdas above stand in methods of their own, which every build keeps).
             Func<Task> group = stores.DrainAsync;
-            _ = group;
+            GC.KeepAlive(group);
 
             _ = multiTenanted.DrainAsync();
 

@@ -85,16 +85,18 @@ public class WolverineNodesPageTests
 
         page.FindAll("table.ms-table tbody tr button")[0].Click();
 
-        IElement detail = page.Find("[role=group]");
+        // Each click's render is awaited, not assumed: under a loaded run the renderer's dispatcher can draw it a moment after Click returns.
+        IElement detail = page.WaitForElement("[role=group]");
         Text(detail).Should().StartWith("Leader").And.Contain("Durability").And.Contain("Event subscriptions").And.Contain("Other agents (rabbitmq)");
         detail.QuerySelectorAll("code").Select(static x => x.TextContent).Should().Equal("wolverine://leader/", "wolverinedb://postgresql/localhost/app/wolverine", "event-subscriptions://marten/main/orders", "rabbitmq://queue/orders");
         page.FindAll("table.ms-table tbody tr button")[0].GetAttribute("aria-expanded").Should().Be("true");
 
         page.FindAll("table.ms-table tbody tr button")[1].Click();
+        page.WaitForAssertion(() => page.FindAll("[role=group]").Should().HaveCount(2));
         Text(page.FindAll("[role=group]")[1]).Should().Be("This node runs no agent.");
 
         page.FindAll("table.ms-table tbody tr button")[0].Click();
-        page.FindAll("[role=group]").Should().ContainSingle();
+        page.WaitForAssertion(() => page.FindAll("[role=group]").Should().ContainSingle());
     }
 
     [Fact]
