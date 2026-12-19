@@ -705,6 +705,9 @@ internal static class WolverineText
     /// <summary>The audit's message of a write that was not run because the count had changed.</summary>
     public const string AuditCountChanged = "Not run: the count of matching dead letters changed since it was confirmed.";
 
+    /// <summary>The audit's message of a write whose visitor left (a page left, a closed tab) after the authorization passed and before the operation started.</summary>
+    public const string AuditAbandoned = "Not run: abandoned. The visitor left before the operation started.";
+
     /// <summary>The audit's message of a write that was not run because nothing was selected or too much was.</summary>
     public const string AuditNothingRun = "Not run: no dead letter, or too many, were named.";
 
@@ -774,6 +777,18 @@ internal static class WolverineText
     /// <summary>The audit's message of a replay of a set that was refused because the filter selects archived dead letters only.</summary>
     public const string AuditArchivedNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and the filter selects only archived ones.";
 
+    /// <summary>The audit's message of a replay of one dead letter, or of selected rows, that was refused because every one named is archived.</summary>
+    public const string AuditArchivedRowsNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and every dead letter named is archived.";
+
+    /// <summary>What an archived dead letter's Replay says about why it is not offered.</summary>
+    public const string ReplayArchivedOneFirst = "This dead letter is archived, and Wolverine's replay leaves archived dead letters out: restore it first.";
+
+    /// <summary>The line a replay of selected rows adds when some of them are archived: those are left out.</summary>
+    /// <param name="count">How many selected rows are archived.</param>
+    public static string ReplaySkipsArchivedRows(string count) => count == "1"
+        ? "1 selected dead letter is archived and is left out: Wolverine's replay skips archived dead letters."
+        : $"{count} selected dead letters are archived and are left out: Wolverine's replay skips archived dead letters.";
+
     /// <summary>The line a replay's dialog adds under the archived-any filter: the count and the replay are of the dead letters that are not archived.</summary>
     public const string ReplaySkipsArchived = "Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.";
 
@@ -839,7 +854,7 @@ internal static class WolverineText
         "These are the messages of one message store that no node is moving: Wolverine's durability agent recovers them, so a row here waits for an agent that is not running, or that has not got to it yet. "
         + $"Incoming: the inbox rows a node released (owner none) and, when the application set an inbox stale time, the rows any node has held for longer than it (inbox stale time: {inbox}). "
         + $"Outgoing: the outbox rows no node owns, oldest first, written before the outbox stale time (outbox stale time: {outbox}). "
-        + "Scheduled: the scheduled messages whose time has passed and that have not been released. Each count is Wolverine's own (IDurabilityPassInboxSource and IStaleOutgoingSource), and each list shows the first 50 rows, "
+        + "Scheduled: the scheduled messages whose time passed longer ago than Wolverine's poll for them (its scheduled job polling time) and that have still not been released. Each count is Wolverine's own (IDurabilityPassInboxSource and IStaleOutgoingSource), and each list shows the first 50 rows, "
         + "never a message body. The studio claims, restarts, reassigns and releases nothing.";
 
     /// <summary>The line above the findings when the application's durability mode runs no durability agent.</summary>
@@ -887,7 +902,8 @@ internal static class WolverineText
     public const string StuckOutgoingMeaning = "Outbox rows owned by no node, oldest first, which no sending agent has taken.";
 
     /// <summary>What a finding's body says about scheduled messages: what Wolverine means.</summary>
-    public const string StuckScheduledMeaning = "Scheduled inbox rows whose execution time has passed and that have not been released to a handler.";
+    public const string StuckScheduledMeaning =
+        "Scheduled inbox rows whose execution time passed longer ago than Wolverine's poll for scheduled messages (its scheduled job polling time) and that have not been released to a handler: a message that fell due a moment ago is not stuck yet.";
 
     /// <summary>What a status line's fact says for a question the store does not answer.</summary>
     public const string StuckNotReported = "not reported";
@@ -958,8 +974,8 @@ internal static class WolverineText
     /// <summary>What the Scheduled messages page's About says: what the list is, where it comes from and what the studio does not do.</summary>
     public const string ScheduledAbout =
         "These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. "
-        + "A filter by message type is applied by Wolverine in memory over every scheduled message of that type, so it is slower on a large backlog. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's "
-        + "scheduled messages, each with its tenant. The studio cancels and reschedules nothing.";
+        + "There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. "
+        + "Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing.";
 
     /// <summary>The accessible name of the filter row of the Scheduled messages page.</summary>
     public const string ScheduledFiltersLabel = "Scheduled message filters";
@@ -1054,4 +1070,287 @@ internal static class WolverineText
     /// <summary>A time that has passed.</summary>
     /// <param name="duration">How long since it.</param>
     public static string TimeAgo(string duration) => $"{duration} ago";
+
+    // ---- Nodes and agents (WM-8)
+
+    /// <summary>The label of the rail's entry for nodes and agents.</summary>
+    public const string NodesLabel = "Nodes and agents";
+
+    /// <summary>The title of the Nodes and agents page.</summary>
+    public const string NodesTitle = "Nodes and agents";
+
+    /// <summary>What the Nodes and agents page's About says: what it shows, where Wolverine keeps it and what the studio does not do.</summary>
+    public const string NodesAbout =
+        "These are the nodes Wolverine has registered in the application's main message store, which agents each one runs, the last time each one checked in, the restrictions that pin or pause an agent, and the most recent node records. "
+        + "Wolverine keeps them in its node tables (wolverine_nodes, wolverine_node_assignments, wolverine_agent_restrictions and wolverine_node_records) and the studio reads them with two of its own reads (INodeAgentPersistence.LoadNodeAgentStateAsync and FetchRecentRecordsAsync): plain selects. "
+        + "A health check is stale when it is older than the application's stale node timeout (DurabilitySettings.StaleNodeTimeout), after which Wolverine's leader may eject the node. The studio assigns, claims, locks and ejects nothing.";
+
+    /// <summary>The accessible name of the status line of the Nodes and agents page.</summary>
+    public const string NodesStatusLabel = "Nodes at a glance";
+
+    /// <summary>The accessible name of the table of nodes.</summary>
+    public const string NodesTableLabel = "Nodes";
+
+    /// <summary>The noun of a node.</summary>
+    public const string NodeNoun = "node";
+
+    /// <summary>The plural of <see cref="NodeNoun" />.</summary>
+    public const string NodesNoun = "nodes";
+
+    /// <summary>The label of the status line's leader.</summary>
+    public const string LeaderLabel = "leader";
+
+    /// <summary>The leader's value when the nodes name none.</summary>
+    public const string LeaderNone = "none";
+
+    /// <summary>A node, by its assigned number.</summary>
+    /// <param name="number">The assigned number.</param>
+    public static string NodeNumber(string number) => $"node {number}";
+
+    /// <summary>The noun of a stale health check.</summary>
+    public const string StaleHealthCheckNoun = "stale health check";
+
+    /// <summary>The plural of <see cref="StaleHealthCheckNoun" />.</summary>
+    public const string StaleHealthChecksNoun = "stale health checks";
+
+    /// <summary>The header of a node's assigned number.</summary>
+    public const string ColumnNodeNumber = "Node";
+
+    /// <summary>The header of a node's description, the machine name Wolverine stores.</summary>
+    public const string ColumnNodeDescription = "Description";
+
+    /// <summary>The header of when a node started.</summary>
+    public const string ColumnStarted = "Started";
+
+    /// <summary>The header of a node's last health check.</summary>
+    public const string ColumnLastHealthCheck = "Last health check";
+
+    /// <summary>The header of a node's application version.</summary>
+    public const string ColumnVersion = "Version";
+
+    /// <summary>The header of how many agents a node runs.</summary>
+    public const string ColumnAgents = "Agents";
+
+    /// <summary>The chip of the node that holds the leader agent.</summary>
+    public const string ChipLeader = "leader";
+
+    /// <summary>The chip of a node whose health check is older than the stale node timeout.</summary>
+    public const string ChipStale = "stale";
+
+    /// <summary>The button that opens a node's agents.</summary>
+    /// <param name="count">How many agents the node runs.</param>
+    public static string ShowAgents(string count) => $"Show agents ({count})";
+
+    /// <summary>The button that closes a node's agents.</summary>
+    /// <param name="count">How many agents the node runs.</param>
+    public static string HideAgents(string count) => $"Hide agents ({count})";
+
+    /// <summary>The accessible name of a node's list of agents.</summary>
+    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
+    public static string AgentsOf(string node) => $"Agents of {node}";
+
+    /// <summary>What a node with no agent says.</summary>
+    public const string NodeRunsNoAgent = "This node runs no agent.";
+
+    /// <summary>The heading of the agents that keep the message store durable: the scheme <c>wolverinedb</c>.</summary>
+    public const string AgentGroupDurability = "Durability";
+
+    /// <summary>The heading of the agents that run event subscriptions: the scheme <c>event-subscriptions</c>.</summary>
+    public const string AgentGroupEventSubscriptions = "Event subscriptions";
+
+    /// <summary>The heading of the leader agent: the scheme <c>wolverine</c>.</summary>
+    public const string AgentGroupLeader = "Leader";
+
+    /// <summary>The heading of the agents of any other scheme (listeners and the rest), which names the scheme.</summary>
+    /// <param name="scheme">The URI scheme.</param>
+    public static string AgentGroupOther(string scheme) => $"Other agents ({scheme})";
+
+    /// <summary>The title of the folded panel of agent restrictions.</summary>
+    public const string RestrictionsTitle = "Agent restrictions";
+
+    /// <summary>The accessible name of the table of agent restrictions.</summary>
+    public const string RestrictionsTableLabel = "Agent restrictions";
+
+    /// <summary>The summary beside the title of the restrictions' panel.</summary>
+    /// <param name="count">How many restrictions.</param>
+    public static string RestrictionsSummary(string count) => count == "1" ? "1 restriction" : $"{count} restrictions";
+
+    /// <summary>The header of a restriction's agent.</summary>
+    public const string ColumnAgent = "Agent";
+
+    /// <summary>The header of a restriction's kind.</summary>
+    public const string ColumnRestriction = "Restriction";
+
+    /// <summary>A restriction that pins an agent to one node.</summary>
+    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
+    public static string RestrictionPinned(string node) => $"pinned to {node}";
+
+    /// <summary>A restriction that pauses an agent.</summary>
+    public const string RestrictionPaused = "paused";
+
+    /// <summary>What the panel of restrictions says when there are none.</summary>
+    public const string NoRestrictions = "No agent is pinned or paused.";
+
+    /// <summary>The title of the folded panel of node records.</summary>
+    public const string NodeRecordsTitle = "Recent node records";
+
+    /// <summary>The accessible name of the table of node records.</summary>
+    public const string NodeRecordsTableLabel = "Recent node records";
+
+    /// <summary>The summary beside the title of the node records' panel.</summary>
+    /// <param name="count">How many records.</param>
+    public static string NodeRecordsSummary(string count) => count == "1" ? "1 record" : $"{count} records";
+
+    /// <summary>The header of a node record's time.</summary>
+    public const string ColumnTime = "Time";
+
+    /// <summary>The header of a node record's type.</summary>
+    public const string ColumnRecordType = "Record";
+
+    /// <summary>What the panel of node records says when there are none.</summary>
+    public const string NoNodeRecords = "Wolverine has recorded no node events yet.";
+
+    /// <summary>The sentence of an application whose durability mode registers no node.</summary>
+    /// <param name="mode">The durability mode's name.</param>
+    public static string NodesKeepsNone(string mode) =>
+        $"This application keeps no node records: its durability mode is {mode}, which registers no nodes and runs no agents, so Wolverine writes no node table row.";
+
+    /// <summary>The sentence of a message store that keeps no node records at all (Wolverine's null node persistence).</summary>
+    /// <param name="mode">The durability mode's name, or the word for one that could not be read.</param>
+    public static string NodesStoreKeepsNone(string mode) =>
+        $"This application keeps no node records: its main message store keeps no node tables (durability mode: {mode}).";
+
+    /// <summary>The sentence of a message store whose node tables hold no node.</summary>
+    /// <param name="mode">The durability mode's name, or the word for one that could not be read.</param>
+    public static string NodesNone(string mode) =>
+        $"Wolverine has registered no node in the main message store (durability mode: {mode}).";
+
+    /// <summary>The word for a durability mode that could not be read.</summary>
+    public const string ModeUnknown = "unknown";
+
+    /// <summary>What the page says when Wolverine holds no main message store, which is where nodes are kept.</summary>
+    public const string NodesNoMainStore = "This application has no main message store, which is where Wolverine keeps its node records.";
+
+    /// <summary>What the page says when the visitor may not read the main store as a whole.</summary>
+    public const string NodesWholeStoreNeeded = "Node records belong to the main message store as a whole. Reading them needs access to the whole store and no tenant filter.";
+
+    /// <summary>What the page says when the nodes could not be read, in place of the table.</summary>
+    public const string NodesReadFailed = "Could not read the nodes of the main message store.";
+
+    /// <summary>What the folded records panel says when they could not be read.</summary>
+    public const string NodeRecordsReadFailed = "Could not read the node records.";
+
+    // ---- Message handlers (WM-8)
+
+    /// <summary>The label of the rail's entry for message handlers.</summary>
+    public const string HandlersLabel = "Message handlers";
+
+    /// <summary>The title of the Message handlers page.</summary>
+    public const string HandlersTitle = "Message handlers";
+
+    /// <summary>What the Message handlers page's About says: what it shows, where it comes from and what the studio does not do.</summary>
+    public const string HandlersAbout =
+        "These are the message types Wolverine handles, the handler methods that handle each, the sticky endpoints a handler is bound to and, below, the endpoints Wolverine knows. "
+        + "It is the application's Wolverine configuration, read from memory: no message store is read, nothing is routed, compiled or generated, and no handler runs. "
+        + "When Wolverine found no handler, the page names the assemblies it searched, which is where to look for a handler it should have found.";
+
+    /// <summary>The accessible name of the filter row of the Message handlers page.</summary>
+    public const string HandlersFiltersLabel = "Message handler filters";
+
+    /// <summary>The accessible name of the status line of the Message handlers page.</summary>
+    public const string HandlersStatusLabel = "Message handlers at a glance";
+
+    /// <summary>The accessible name of the table of handled message types.</summary>
+    public const string HandlersTableLabel = "Handled message types";
+
+    /// <summary>The label of the message type filter.</summary>
+    public const string FilterMessageTypeContains = "Message type contains";
+
+    /// <summary>The label of the handler type filter.</summary>
+    public const string FilterHandlerTypeContains = "Handler type contains";
+
+    /// <summary>The noun of a handler method.</summary>
+    public const string HandlerMethodNoun = "handler method";
+
+    /// <summary>The plural of <see cref="HandlerMethodNoun" />.</summary>
+    public const string HandlerMethodsNoun = "handler methods";
+
+    /// <summary>The noun of an endpoint.</summary>
+    public const string EndpointNoun = "endpoint";
+
+    /// <summary>The plural of <see cref="EndpointNoun" />.</summary>
+    public const string EndpointsNoun = "endpoints";
+
+    /// <summary>The header of a message type's handler methods.</summary>
+    public const string ColumnHandlerMethods = "Handler methods";
+
+    /// <summary>The header of the saga a message type is handled by.</summary>
+    public const string ColumnSaga = "Saga";
+
+    /// <summary>The header of the endpoints a handler is bound to.</summary>
+    public const string ColumnStickyEndpoints = "Sticky endpoints";
+
+    /// <summary>The empty state's title when Wolverine has no handler.</summary>
+    public const string NoHandlersTitle = "Wolverine found no message handlers";
+
+    /// <summary>The empty state's sentence when Wolverine has no handler.</summary>
+    public const string NoHandlersDescription =
+        "No chain of handlers is configured. A handler is found by its type name (it ends in Handler or Consumer) or by its attribute, in the assemblies below; "
+        + "include the assembly that holds yours with IncludeAssembly or by setting the application assembly.";
+
+    /// <summary>The line that introduces the assemblies Wolverine searched.</summary>
+    public const string SearchedAssembliesLabel = "Assemblies searched";
+
+    /// <summary>What the page says when it searched no assembly at all.</summary>
+    public const string SearchedNoAssembly = "Wolverine searched no assembly.";
+
+    /// <summary>The empty state's title when a filter matches no message type.</summary>
+    public const string NoHandlerMatches = "No message type matches";
+
+    /// <summary>The empty state's sentence when a filter matches no message type.</summary>
+    public const string NoHandlerMatchesFilter = "No message type matches these filters.";
+
+    /// <summary>The title of the folded panel of endpoints.</summary>
+    public const string EndpointsTitle = "Endpoints";
+
+    /// <summary>The summary beside the title of the endpoints' panel.</summary>
+    /// <param name="count">How many endpoints.</param>
+    public static string EndpointsSummary(string count) => count == "1" ? "1 endpoint" : $"{count} endpoints";
+
+    /// <summary>The accessible name of the table of endpoints.</summary>
+    public const string EndpointsTableLabel = "Endpoints";
+
+    /// <summary>The label of the box that shows Wolverine's own endpoints, which the table folds away.</summary>
+    /// <param name="count">How many of Wolverine's own endpoints there are.</param>
+    public static string ShowSystemEndpoints(string count) => $"Show Wolverine's own endpoints ({count})";
+
+    /// <summary>The header of an endpoint's address.</summary>
+    public const string ColumnEndpointUri = "Address";
+
+    /// <summary>The header of an endpoint's name.</summary>
+    public const string ColumnEndpointName = "Name";
+
+    /// <summary>The header of an endpoint's transport, the type that implements it.</summary>
+    public const string ColumnTransport = "Transport";
+
+    /// <summary>The header of an endpoint's role at its broker.</summary>
+    public const string ColumnBrokerRole = "Kind";
+
+    /// <summary>The header of whether an endpoint listens.</summary>
+    public const string ColumnListener = "Listener";
+
+    /// <summary>The header of an endpoint's mode.</summary>
+    public const string ColumnMode = "Mode";
+
+    /// <summary>The header of where an endpoint's dead letters go.</summary>
+    public const string ColumnDeadLetterStorage = "Dead letters";
+
+    /// <summary>The header of the external system an endpoint names.</summary>
+    public const string ColumnExternalSystem = "System";
+
+    /// <summary>What the endpoints panel says when Wolverine has no endpoint of the application's.</summary>
+    public const string NoEndpoints = "Wolverine has no endpoint of its own or of the application's.";
+
+    /// <summary>What the page says when the configuration could not be read.</summary>
+    public const string HandlersReadFailed = "Could not read the handlers Wolverine holds.";
 }

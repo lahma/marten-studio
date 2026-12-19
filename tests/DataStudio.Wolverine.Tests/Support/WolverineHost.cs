@@ -19,7 +19,8 @@ internal static class WolverineHost
     /// <param name="configure">The module's options.</param>
     /// <param name="register">The host's own registrations, before the studio's.</param>
     /// <param name="calls">How many times to call <c>AddWolverine</c>.</param>
-    public static ServiceProvider Build(Action<WolverineModuleOptions>? configure = null, Action<IServiceCollection>? register = null, int calls = 1)
+    /// <param name="registerAfter">The host's own registrations after the studio's, as a host that adds its own <c>TryAddSingleton</c> after <c>AddWolverine()</c> writes them.</param>
+    public static ServiceProvider Build(Action<WolverineModuleOptions>? configure = null, Action<IServiceCollection>? register = null, int calls = 1, Action<IServiceCollection>? registerAfter = null)
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -43,6 +44,8 @@ internal static class WolverineHost
             {
                 builder.AddWolverine(configure);
             }
+
+            registerAfter?.Invoke(services);
 
             ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 

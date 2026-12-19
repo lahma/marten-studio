@@ -75,6 +75,7 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddSingleton<IWolverineStoreParts, WolverineRuntimeStoreParts>();
         services.TryAddSingleton<WolverineStoreCatalog>();
         services.TryAddSingleton<IWolverineDurabilityParts, WolverineRuntimeDurabilityParts>();
+        services.TryAddSingleton<IWolverineHandlerParts, WolverineRuntimeHandlerParts>();
 
         // Process-wide: the once-per-window helper of events 9720 and 9721, the capability guard (read live from the options), the shared snapshots of the stores' counts and the read runner.
         services.TryAddSingleton(static _ => new StudioLogThrottle());
@@ -82,7 +83,9 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddSingleton<WolverineSnapshotCache>();
         services.TryAddSingleton<WolverineReads>();
         services.TryAddSingleton<WolverinePageLog>();
-        services.TryAddSingleton(TimeProvider.System);
+
+        // No TimeProvider is registered: registering Data Studio must not change the host, and a TryAdd here would swallow the host's own later TryAddSingleton<TimeProvider>(...). The services that need a clock take
+        // the host's, when it has one, as an optional constructor parameter and the system's otherwise.
 
         // Scoped, because each is about one circuit: the visitor, the store it is pointed at and what it has been told.
         services.TryAddScoped<WolverineAuthorization>();
@@ -93,6 +96,8 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddScoped<WolverineDeadLetterWrites>();
         services.TryAddScoped<WolverineStuckMessagesService>();
         services.TryAddScoped<WolverineScheduledMessagesService>();
+        services.TryAddScoped<WolverineNodesService>();
+        services.TryAddScoped<WolverineHandlersService>();
 
         // The Activity page shows an entry of this module only to a visitor who may make the same read.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, WolverineAuditGate>());

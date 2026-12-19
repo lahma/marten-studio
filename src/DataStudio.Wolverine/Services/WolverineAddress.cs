@@ -31,6 +31,12 @@ internal static class WolverineAddress
     /// <summary>The scheduled messages.</summary>
     public const string ScheduledRoute = "wolverine/scheduled";
 
+    /// <summary>The nodes and agents.</summary>
+    public const string NodesRoute = "wolverine/nodes";
+
+    /// <summary>The message handlers.</summary>
+    public const string HandlersRoute = "wolverine/handlers";
+
     /// <summary>One dead letter.</summary>
     public const string DeadLetterRoute = "wolverine/dead-letter";
 

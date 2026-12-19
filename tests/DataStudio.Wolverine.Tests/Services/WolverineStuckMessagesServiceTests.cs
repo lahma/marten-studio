@@ -64,7 +64,7 @@ public class WolverineStuckMessagesServiceTests
     [Fact]
     public async Task The_stale_before_time_is_now_less_the_stale_time_in_force_and_none_when_none_is_set()
     {
-        using Rig rig = MakeRig(new WolverineDurabilitySettings(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(2), true));
+        using Rig rig = MakeRig(new WolverineDurabilitySettings(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(2), true, TimeSpan.FromSeconds(5)));
         rig.Store.Incoming.Add(FakeDurableStore.Stuck());
         rig.Store.Outgoing.Add(FakeDurableStore.Stuck());
         rig.Store.Due.Add(FakeDurableStore.Stuck(scheduled: Now.AddMinutes(-1)));
@@ -75,7 +75,8 @@ public class WolverineStuckMessagesServiceTests
         rig.Store.Calls.Single(static x => x.Member == "LoadRecoverableIncomingAsync").Time.Should().Be(Now.AddMinutes(-10));
         rig.Store.Calls.Single(static x => x.Member == "CountStaleOutgoingAsync").Time.Should().Be(Now.AddMinutes(-2));
         rig.Store.Calls.Single(static x => x.Member == "LoadStaleOutgoingAsync").Time.Should().Be(Now.AddMinutes(-2));
-        rig.Store.Calls.Single(static x => x.Member == "CountDueScheduledAsync").Time.Should().Be(Now, "scheduled messages past due are due at now");
+        rig.Store.Calls.Single(static x => x.Member == "CountDueScheduledAsync").Time.Should().Be(Now.AddSeconds(-5), "a message that fell due within Wolverine's poll interval has not been reached by its poller yet, so it is not stuck");
+        rig.Store.Calls.Single(static x => x.Member == "LoadDueScheduledAsync").Time.Should().Be(Now.AddSeconds(-5));
 
         using Rig unset = MakeRig();
         unset.Store.Incoming.Add(FakeDurableStore.Stuck());
@@ -84,6 +85,7 @@ public class WolverineStuckMessagesServiceTests
         await unset.Service.ReadAsync(unset.Entry, TestContext.Current.CancellationToken);
 
         unset.Store.Calls.Where(static x => x.Member is "CountRecoverableIncomingAsync" or "CountStaleOutgoingAsync").Select(static x => x.Time).Should().OnlyContain(static x => x == null);
+        unset.Store.Calls.Where(static x => x.Member is "CountDueScheduledAsync").Select(static x => x.Time).Should().OnlyContain(static x => x == Now, "with no poll interval to read the cut-off is now");
     }
 
     [Fact]

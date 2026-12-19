@@ -33,7 +33,7 @@ public class WolverineModuleTests
     }
 
     [Fact]
-    public void Its_rail_has_one_section_with_the_message_stores_the_dead_letter_queue_and_the_stuck_and_scheduled_messages()
+    public void Its_rail_has_one_section_with_the_message_stores_the_dead_letter_queue_the_stuck_and_scheduled_messages_the_nodes_and_the_handlers()
     {
         StudioNavSection section = Module().Navigation.Should().ContainSingle().Which;
 
@@ -42,7 +42,9 @@ public class WolverineModuleTests
             ("Message stores", "wolverine", "grid"),
             ("Dead letter queue", "wolverine/dead-letters", "alert"),
             ("Stuck messages", "wolverine/stuck", "pulse"),
-            ("Scheduled messages", "wolverine/scheduled", "list"));
+            ("Scheduled messages", "wolverine/scheduled", "list"),
+            ("Nodes and agents", "wolverine/nodes", "flow"),
+            ("Message handlers", "wolverine/handlers", "doc"));
     }
 
     [Fact]

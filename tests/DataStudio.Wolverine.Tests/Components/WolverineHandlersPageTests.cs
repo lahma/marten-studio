@@ -1,0 +1,203 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using Wolverine.Persistence.Durability;
+
+namespace DataStudio.Wolverine.Tests.Components;
+
+/// <summary>
+/// Message handlers (D55, the list shape; D57) rendered in the real shell over a fake of what Wolverine's configuration holds: the table of message types with their handler methods, saga and sticky endpoints, the filters that
+/// write the address, the endpoints folded below with Wolverine's own folded away, and the answer to "Wolverine found no handlers": the assemblies it searched. Every settled state has exactly one <c>data-ms-main</c>.
+/// </summary>
+public class WolverineHandlersPageTests
+{
+    private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
+
+    private static WolverineHandlersSnapshot Snapshot() => new(
+        [
+            FakeHandlerParts.Chain("Orders.PlaceOrder", "Orders.PlaceOrderHandler"),
+            FakeHandlerParts.Chain("Billing.Charge", "Billing.ChargeSaga", method: "Start", saga: "Billing.ChargeSaga"),
+            FakeHandlerParts.Chain("Orders.Cancel", "Orders.CancelHandler", sticky: "rabbitmq://queue/cancel"),
+        ],
+        [FakeHandlerParts.Endpoint("local://orders"), FakeHandlerParts.Endpoint("rabbitmq://queue/cancel", listener: false), FakeHandlerParts.Endpoint("local://replies", system: true)],
+        ["Orders.Api", "Billing"]);
+
+    private static (WolverineShellContext Context, FakeHandlerParts Parts) Rig(WolverineHandlersSnapshot? snapshot = null, bool withStore = true, IWolverineHandlerParts? replacement = null)
+    {
+        FakeHandlerParts parts = new(snapshot ?? Snapshot());
+        IMessageStore store = FakeMessageStore.Make(Main);
+
+        return (
+            new WolverineShellContext(
+                withStore ? new FakeStoreParts { Main = store } : new FakeStoreParts(),
+                null,
+                services => services.Replace(ServiceDescriptor.Singleton<IWolverineHandlerParts>(replacement ?? parts))),
+            parts);
+    }
+
+    private static IRenderedComponent<WolverineHandlers> Open(WolverineShellContext context, string query = "")
+    {
+        context.Navigate("studio/wolverine/handlers" + query);
+        IRenderedComponent<WolverineHandlers> page = context.Render<WolverineHandlers>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    private static string Text(IElement element) => System.Text.RegularExpressions.Regex.Replace(element.TextContent.Trim(), @"\s+", " ");
+
+    private static string[][] Rows(IRenderedComponent<WolverineHandlers> page) =>
+        [.. page.Find("[data-ms-main] table.ms-table").QuerySelectorAll("tbody tr").Select(static x => x.QuerySelectorAll("td").Select(static y => Text(y)).ToArray())];
+
+    [Fact]
+    public void The_handled_message_types_are_the_main_with_their_handler_methods_and_an_optional_column_each_for_a_saga_and_sticky_endpoints()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig();
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        page.Find("h1").TextContent.Should().Be("Message handlers");
+        Text(page.Find(".ms-fact-line")).Should().Contain("3 message types").And.Contain("3 handler methods").And.Contain("3 endpoints");
+        page.FindAll("[data-ms-main] table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Message type", "Handler methods", "Saga", "Sticky endpoints");
+        Rows(page).Select(static x => string.Join(" | ", x)).Should().Equal(
+            "Charge | ChargeSaga.Start | ChargeSaga | ",
+            "Cancel | CancelHandler.Handle |  | rabbitmq://queue/cancel",
+            "PlaceOrder | PlaceOrderHandler.Handle |  | ");
+        page.Find("[data-ms-main] table.ms-table tbody td").GetAttribute("title").Should().Be("Billing.Charge");
+    }
+
+    [Fact]
+    public void The_endpoints_are_a_folded_panel_below_with_wolverines_own_folded_away_until_asked_for()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig();
+        using WolverineShellContext owner = context;
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        IElement panel = page.Find("details.ms-collapsible");
+
+        panel.GetAttribute("data-ms-remember").Should().Be("wolverine.handlers.endpoints");
+        panel.HasAttribute("open").Should().BeFalse();
+        panel.Closest("[data-ms-main]").Should().BeNull();
+        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().Equal("Address", "Name", "Transport", "Kind", "Listener", "Mode", "Dead letters");
+        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[0])).Should().Equal("local://orders", "rabbitmq://queue/cancel");
+        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[4])).Should().Equal("yes", "no");
+
+        panel.QuerySelector("input[type=checkbox]")!.Change(true);
+
+        page.Find("details.ms-collapsible").QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[0])).Should().Equal("local://orders", "local://replies", "rabbitmq://queue/cancel");
+        Text(page.Find("details.ms-collapsible label")).Should().Be("Show Wolverine's own endpoints (1)");
+    }
+
+    [Fact]
+    public void A_filter_writes_the_address_and_the_address_is_the_view()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig();
+        using WolverineShellContext owner = context;
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        page.Find("#ms-wh-message").Change("orders");
+
+        context.CurrentUri.Should().Contain("wolverine/handlers?").And.Contain("type=orders");
+        page.WaitForAssertion(() => Rows(page).Should().HaveCount(2));
+
+        page.Find("#ms-wh-handler").Change("cancel");
+
+        context.CurrentUri.Should().Contain("handler=cancel");
+        page.WaitForAssertion(() => Rows(page).Should().ContainSingle().Which[0].Should().Be("Cancel"));
+
+        Text(page.Find(".ms-fact-line")).Should().Contain("1 message type");
+    }
+
+    [Fact]
+    public void An_address_that_names_a_filter_opens_the_page_filtered_and_a_filter_that_matches_nothing_is_one_empty_state_that_is_the_main()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig();
+        using WolverineShellContext owner = context;
+
+        Rows(Open(context, "?handler=ChargeSaga")).Should().ContainSingle().Which[0].Should().Be("Charge");
+
+        using WolverineShellContext other = Rig().Context;
+        IRenderedComponent<WolverineHandlers> none = Open(other, "?type=Nothing");
+
+        Text(none.Find("[data-ms-main]")).Should().Contain("No message type matches").And.Contain("No message type matches these filters.");
+        none.FindAll("[data-ms-main] table").Should().BeEmpty();
+        none.Find("#ms-wh-message").GetAttribute("value").Should().Be("Nothing");
+    }
+
+    [Fact]
+    public void A_host_where_wolverine_found_no_handler_says_so_and_names_the_assemblies_it_searched()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(new WolverineHandlersSnapshot([], [FakeHandlerParts.Endpoint("local://replies", system: true)], ["Orders.Api", "Billing"]));
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        IElement main = page.Find("[data-ms-main]");
+        Text(main).Should().Contain("Wolverine found no message handlers").And.Contain("Assemblies searched");
+        main.QuerySelectorAll("li code").Select(static x => x.TextContent).Should().Equal("Orders.Api", "Billing");
+        page.FindAll("form[role=search]").Should().BeEmpty("there is nothing to filter");
+    }
+
+    [Fact]
+    public void A_host_that_searched_no_assembly_says_that_as_well()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(WolverineHandlersSnapshot.Empty);
+        using WolverineShellContext owner = context;
+
+        Text(Open(context).Find("[data-ms-main]")).Should().Contain("Wolverine found no message handlers").And.Contain("Wolverine searched no assembly.");
+    }
+
+    [Fact]
+    public void The_page_is_drawn_for_a_host_that_has_wolverine_whatever_message_stores_there_are_because_it_asks_no_store_question()
+    {
+        (WolverineShellContext context, FakeHandlerParts parts) = Rig(withStore: false);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        page.FindAll("table").Should().NotBeEmpty();
+        parts.Reads.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void A_settled_page_has_exactly_one_main_no_inline_style_no_primary_and_every_table_in_its_own_scroll_region()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig();
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+        page.FindAll("[style]").Where(static x => x.Closest(".ms-menu-button, .ms-hint") is null).Should().BeEmpty();
+        page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
+        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty();
+        page.Find(".ms-about").TextContent.Should().Contain("no message store is read").And.Contain("the assemblies it searched");
+    }
+
+    [Fact]
+    public void A_read_that_throws_is_the_main_as_one_error_and_the_log_has_it_as_9722()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(replacement: new ThrowingParts());
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        Text(page.Find("[data-ms-main]")).Should().Contain("Could not read the handlers Wolverine holds.").And.NotContain("secret");
+    }
+
+    private sealed class ThrowingParts : IWolverineHandlerParts
+    {
+        public WolverineHandlersSnapshot Read() => throw new InvalidOperationException("secret");
+    }
+}

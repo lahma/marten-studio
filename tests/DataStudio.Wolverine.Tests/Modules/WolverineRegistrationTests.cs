@@ -3,6 +3,7 @@ using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -22,6 +23,35 @@ public class WolverineRegistrationTests
         host.GetRequiredService<IOptions<WolverineModuleOptions>>().Value.Should().NotBeNull();
         host.GetRequiredService<WolverineStoreCatalog>().Should().BeSameAs(host.GetRequiredService<WolverineStoreCatalog>());
     }
+
+    [Fact]
+    public void Registering_the_module_puts_no_time_provider_in_the_hosts_container_and_a_hosts_own_registration_after_it_wins()
+    {
+        using ServiceProvider none = WolverineHost.Build();
+
+        none.GetService<TimeProvider>().Should().BeNull("registering Data Studio must not change the host: the module takes the host's clock when it has one and the system's otherwise");
+
+        FixedTimeProvider fake = new(new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
+        using ServiceProvider host = WolverineHost.Build(registerAfter: services => services.TryAddSingleton<TimeProvider>(fake));
+
+        host.GetRequiredService<TimeProvider>().Should().BeSameAs(fake, "a TryAdd of the module's would have swallowed the host's own");
+        using IServiceScope scope = host.CreateScope();
+
+        // The services that read a clock take the host's when it has one: the field each keeps is that very object.
+        Clock(scope.ServiceProvider.GetRequiredService<WolverineStuckMessagesService>()).Should().BeSameAs(fake);
+        Clock(scope.ServiceProvider.GetRequiredService<WolverineScheduledMessagesService>()).Should().BeSameAs(fake);
+        Clock(scope.ServiceProvider.GetRequiredService<WolverineNodesService>()).Should().BeSameAs(fake);
+
+        // A host with no clock resolves the same services, on the system's.
+        using IServiceScope bare = none.CreateScope();
+
+        Clock(bare.ServiceProvider.GetRequiredService<WolverineStuckMessagesService>()).Should().BeSameAs(TimeProvider.System);
+        Clock(bare.ServiceProvider.GetRequiredService<WolverineScheduledMessagesService>()).Should().BeSameAs(TimeProvider.System);
+        Clock(bare.ServiceProvider.GetRequiredService<WolverineNodesService>()).Should().BeSameAs(TimeProvider.System);
+    }
+
+    private static TimeProvider Clock(object service) =>
+        (TimeProvider) service.GetType().GetField("time", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(service)!;
 
     [Fact]
     public void Calling_it_twice_registers_one_module_and_one_validation()

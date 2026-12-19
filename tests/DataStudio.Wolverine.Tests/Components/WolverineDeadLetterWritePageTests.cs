@@ -454,4 +454,74 @@ public class WolverineDeadLetterWritePageTests
 
         context.CurrentUri.Should().Contain("from=2026-12-01T08%3A00Z").And.Contain("to=2026-12-02T10%3A00Z");
     }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- WM-7 follow-up: a replay keys on the row, not the filter
+
+    private static DeadLetterEnvelope Archived(string messageType = "Archived.One")
+    {
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(messageType: messageType);
+        letter.ArchivedAt = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+
+        return letter;
+    }
+
+    [Fact]
+    public void An_archived_dead_letters_replay_is_drawn_disabled_with_the_reason_and_its_discard_is_not()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = Archived();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").HasAttribute("disabled").Should().BeTrue("Wolverine skips an archived dead letter by id and marks nothing");
+        page.Find(".ms-page-head-actions .ms-hint").TextContent.Should().Contain("This dead letter is archived").And.Contain("restore it first");
+        Button(page, "Discard").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Replay_selected_counts_only_the_unarchived_rows_says_how_many_archived_ones_it_skips_and_sends_the_archived_ones_as_such()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope open = FakeDeadLetters.Letter(messageType: "Open.One");
+        DeadLetterEnvelope shelved = Archived();
+        DeadLetterEnvelope another = Archived("Archived.Two");
+        letters.Items.AddRange([open, shelved, another]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=any");
+        page.Find("thead input[type=checkbox]").Change(true);
+
+        IElement[] buttons = [.. page.Find("[aria-label='Actions on the selected dead letters']").QuerySelectorAll("button")];
+
+        buttons.Select(Text).Should().Equal(["Replay selected (1)", "Discard selected (3)"], "an archived row is counted by a discard and not by a replay");
+        buttons[0].HasAttribute("disabled").Should().BeFalse();
+
+        buttons[0].Click();
+
+        IElement dialog = Dialog(page);
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 1 selected dead letters?");
+        Text(dialog).Should().Contain("2 selected dead letters are archived and are left out");
+        dialog.QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter replayable."));
+        letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(open.Id);
+    }
+
+    [Fact]
+    public void Replay_selected_is_disabled_with_the_reason_when_every_selected_row_is_archived_and_a_discard_of_them_is_not()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([Archived(), Archived("Archived.Two")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=only");
+        page.Find("thead input[type=checkbox]").Change(true);
+
+        IElement[] buttons = [.. page.Find("[aria-label='Actions on the selected dead letters']").QuerySelectorAll("button.ms-btn")];
+
+        buttons.Select(Text).Should().Equal("Replay selected (0)", "Discard selected (2)");
+        buttons[0].HasAttribute("disabled").Should().BeTrue();
+        buttons[1].HasAttribute("disabled").Should().BeFalse();
+        page.Find("[aria-label='Actions on the selected dead letters'] .ms-hint").TextContent.Should().Contain("Archived dead letters are left out of a replay");
+    }
 }

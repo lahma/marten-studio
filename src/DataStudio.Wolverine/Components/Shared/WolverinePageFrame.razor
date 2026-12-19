@@ -10,7 +10,7 @@
    reads start from that, never from its own OnInitializedAsync. *@
 
 <div>
-    @if (State.Status is WolverineScopeStatus.Ready && interactive)
+    @if (HasScope && interactive)
     {
         <CascadingValue Name="@ReadyName" Value="@ready.Task" IsFixed="true">
             @ChildContent
@@ -51,6 +51,16 @@
     private bool interactive;
     private bool disposed;
     private bool failed;
+
+    /// <summary>
+    /// Whether the page needs a store in scope. <see langword="true" /> (the default) for every page that reads a message store. The Message handlers page reads the application's configuration and asks no store question,
+    /// so it sets this to <see langword="false" /> and is drawn for a host that has Wolverine started, whatever stores the visitor may see.
+    /// </summary>
+    [Parameter]
+    public bool NeedsStore { get; set; } = true;
+
+    private bool HasScope => State.Status is WolverineScopeStatus.Ready
+        || (!NeedsStore && State.Status is WolverineScopeStatus.NoStoreYouMaySee or WolverineScopeStatus.NotFound);
 
     /// <summary>The page's title, which names the page in event 9722 when the listing of stores fails; the Message stores page's when none is given.</summary>
     [Parameter]
@@ -99,7 +109,7 @@
     /// <summary>Releases the body's reads: once the circuit is interactive and a store is in scope. Never for a scope that has none, whose body does not exist.</summary>
     private void CompleteReadyIfReady()
     {
-        if (interactive && State.Status is WolverineScopeStatus.Ready)
+        if (interactive && HasScope)
         {
             ready.TrySetResult();
         }

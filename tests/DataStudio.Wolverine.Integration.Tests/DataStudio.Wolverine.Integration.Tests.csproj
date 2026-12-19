@@ -50,6 +50,7 @@
   <ItemGroup>
     <Compile Include="../DataStudio.Wolverine.Tests/Support/WolverineShellContext.cs" Link="Support/Linked/WolverineShellContext.cs" />
     <Compile Include="../DataStudio.Wolverine.Tests/Support/RecordingAuthorizationService.cs" Link="Support/Linked/RecordingAuthorizationService.cs" />
+    <Compile Include="../DataStudio.Wolverine.Tests/Support/FixedTimeProvider.cs" Link="Support/Linked/FixedTimeProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />

@@ -37,17 +37,6 @@
     {
         <form class="ms-event-filters" role="search" aria-label="@WolverineText.ScheduledFiltersLabel" @onsubmit:preventDefault="true">
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wsm-type">@WolverineText.FilterMessageType</label>
-                <input id="ms-wsm-type" type="text" class="ms-input" list="ms-wsm-type-keys" value="@filter.MessageType" @onchange="e => Apply(f => f with { MessageType = Clean(e.Value) })" />
-                <datalist id="ms-wsm-type-keys">
-                    @foreach (string key in typeKeys.Select(static x => x.MessageType).Take(100))
-                    {
-                        <option value="@key"></option>
-                    }
-                </datalist>
-            </div>
-
-            <div class="ms-event-filter">
                 <label class="ms-event-filter-label" for="ms-wsm-from">@WolverineText.ZonedLabel(WolverineText.FilterDueFrom, ZoneName)</label>
                 @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
                 <input id="ms-wsm-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
@@ -126,9 +115,7 @@
                                 @foreach (WolverineScheduledGroup group in groups.Groups)
                                 {
                                     <tr class="ms-table-row" @key="group.MessageType">
-                                        <td class="ms-table-cell" title="@group.MessageType">
-                                            <a href="@Href(filter.ForType(group.MessageType))"><BreakableName Value="@WolverineDisplay.ShortName(group.MessageType)" /></a>
-                                        </td>
+                                        <td class="ms-table-cell" title="@group.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(group.MessageType)" /></td>
                                         <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(group.Count)</td>
                                     </tr>
                                 }
@@ -224,7 +211,6 @@
     private WolverineScheduledPage? listed;
     private WolverineScheduledGroups? groups;
     private WolverineReadFailure? failure;
-    private IReadOnlyList<WolverineScheduledGroup> typeKeys = [];
     private string? error;
     private bool loading = true;
     private bool disposed;
@@ -291,13 +277,6 @@
         @<button type="button" class="ms-btn ms-btn-sm" disabled="@loading" @onclick="RefreshAsync">@WolverineText.Refresh</button>;
 
     private string Href(WolverineScheduledFilter view) => view.Href(WolverineAddress.ScheduledRoute, State.ActiveStore?.Store, State.Tenant);
-
-    private static string? Clean(object? value)
-    {
-        string? text = value?.ToString()?.Trim();
-
-        return string.IsNullOrEmpty(text) || text.Length > WolverineDeadLetterFilter.MaxTextLength ? null : text;
-    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -380,9 +359,6 @@
             return;
         }
 
-        // Another store: its message types are not this one's.
-        typeKeys = [];
-
         await ReloadAsync();
     }
 
@@ -443,11 +419,6 @@
                 groups = listing.Value;
                 listed = null;
                 failure = listing.Failure;
-
-                if (listing.Value is { } counted)
-                {
-                    typeKeys = counted.Groups;
-                }
             }
             else
             {

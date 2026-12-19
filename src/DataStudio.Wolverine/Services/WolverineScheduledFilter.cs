@@ -5,15 +5,13 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace DataStudio.Wolverine.Services;
 
 /// <summary>
-/// The view of the Scheduled messages page an address names (D57): the message type, the due time's bounds, the grouping and the page, each in the query string so that a link reproduces the view. Reading is tolerant (a
+/// The view of the Scheduled messages page an address names (D57): the due time's bounds, the grouping and the page, each in the query string so that a link reproduces the view. Reading is tolerant (a
 /// malformed or oversized value is absent) and writing never produces a value the reader would not give back. Times are kept in UTC with a <c>Z</c>, as the Dead letter queue's are. It holds only the studio's own types, and
-/// what is sent to Wolverine is built from it by <c>WolverineScheduledMessagesService</c>, which sends <b>no</b> tenant (it only routes), saga id (Wolverine filters it in memory), group id or message ids.
+/// what is sent to Wolverine is built from it by <c>WolverineScheduledMessagesService</c>, which sends <b>no</b> message type (Wolverine applies it in memory over every row, GH-6191), tenant (it only routes), saga id
+/// (applied in memory), group id or message ids. An address that still carries <c>type</c>, as a link of an earlier build did, is read and the type ignored.
 /// </summary>
 internal sealed record WolverineScheduledFilter
 {
-    /// <summary>The query-string name of the message type filter.</summary>
-    public const string TypeParameter = "type";
-
     /// <summary>The query-string name of the due time's lower bound.</summary>
     public const string FromParameter = "from";
 
@@ -25,9 +23,6 @@ internal sealed record WolverineScheduledFilter
 
     /// <summary>The query-string name of the page.</summary>
     public const string PageParameter = "page";
-
-    /// <summary>Message type, compared as Wolverine compares it (exactly).</summary>
-    public string? MessageType { get; init; }
 
     /// <summary>The due time's lower bound, UTC.</summary>
     public DateTimeOffset? From { get; init; }
@@ -42,7 +37,7 @@ internal sealed record WolverineScheduledFilter
     public int Page { get; init; } = 1;
 
     /// <summary>Whether any filter (not the page or the grouping) is set.</summary>
-    public bool HasFilters => MessageType is not null || From is not null || To is not null;
+    public bool HasFilters => From is not null || To is not null;
 
     /// <summary>Reads the view an absolute address names.</summary>
     /// <param name="uri">The circuit's address.</param>
@@ -50,11 +45,8 @@ internal sealed record WolverineScheduledFilter
     {
         ArgumentNullException.ThrowIfNull(uri);
 
-        string? type = WolverineAddress.Get(uri, TypeParameter)?.Trim();
-
         return new WolverineScheduledFilter
         {
-            MessageType = string.IsNullOrEmpty(type) || type.Length > WolverineDeadLetterFilter.MaxTextLength ? null : type,
             From = WolverineDeadLetterFilter.ParseTime(WolverineAddress.Get(uri, FromParameter)),
             To = WolverineDeadLetterFilter.ParseTime(WolverineAddress.Get(uri, ToParameter)),
             GroupByType = WolverineAddress.Get(uri, GroupParameter) == "type",
@@ -85,13 +77,8 @@ internal sealed record WolverineScheduledFilter
     /// <param name="page">The page, from 1.</param>
     public WolverineScheduledFilter OnPage(int page) => this with { Page = Math.Max(page, 1) };
 
-    /// <summary>The view a group's message type selects: the type as a filter, the grouping cleared and the first page.</summary>
-    /// <param name="messageType">The group's message type.</param>
-    public WolverineScheduledFilter ForType(string messageType) => this with { MessageType = messageType, GroupByType = false, Page = 1 };
-
     private IEnumerable<(string Name, string? Value)> Pairs()
     {
-        yield return (TypeParameter, MessageType);
         yield return (FromParameter, WolverineDeadLetterFilter.FormatTime(From));
         yield return (ToParameter, WolverineDeadLetterFilter.FormatTime(To));
         yield return (GroupParameter, GroupByType ? "type" : null);

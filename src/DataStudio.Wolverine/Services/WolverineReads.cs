@@ -28,7 +28,8 @@ internal enum WolverineReadFailure
 /// <typeparam name="T">The value.</typeparam>
 /// <param name="Value">The value; <see langword="default" /> when the read failed.</param>
 /// <param name="Failure">Why it failed, or <see langword="null" /> when it did not.</param>
-internal sealed record WolverineReadResult<T>(T? Value, WolverineReadFailure? Failure) : IWolverineReadOutcome
+/// <param name="Error">What the read threw, or <see langword="null" /> when it did not fail or the failure was a timeout; read by a write, which must tell a server's refusal from anything else.</param>
+internal sealed record WolverineReadResult<T>(T? Value, WolverineReadFailure? Failure, Exception? Error = null) : IWolverineReadOutcome
 {
     /// <summary>Whether the read answered.</summary>
     public bool Succeeded => Failure is null;
@@ -39,7 +40,8 @@ internal sealed record WolverineReadResult<T>(T? Value, WolverineReadFailure? Fa
 
     /// <summary>A read that did not.</summary>
     /// <param name="failure">Why.</param>
-    public static WolverineReadResult<T> Failed(WolverineReadFailure failure) => new(default, failure);
+    /// <param name="error">What the read threw, if anything.</param>
+    public static WolverineReadResult<T> Failed(WolverineReadFailure failure, Exception? error = null) => new(default, failure, error);
 }
 
 /// <summary>
@@ -88,8 +90,26 @@ internal sealed class WolverineReads(IOptions<WolverineModuleOptions> options, I
                 store,
                 failure);
 
-            return WolverineReadResult<T>.Failed(failure);
+            return WolverineReadResult<T>.Failed(failure, exception);
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="exception" /> carries an answer of the database server: a <see cref="DbException" /> with a SQLSTATE, read through what it wraps. Only a server's refusal proves a statement did not run; a failure with
+    /// none (a lost connection, a broken pipe, anything of Wolverine's own) says nothing about it.
+    /// </summary>
+    /// <param name="exception">What the read threw, or <see langword="null" />.</param>
+    internal static bool IsServerError(Exception? exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DbException { SqlState: not null })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

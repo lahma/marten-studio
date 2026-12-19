@@ -241,7 +241,9 @@
             }
         </text>;
 
-    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
+    /// <summary>Why Replay is not offered: the capability, or an archived dead letter, which Wolverine's replay skips by id and marks nothing.</summary>
+    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
+        ?? (deadLetter?.ArchivedAt is not null ? WolverineText.ReplayArchivedOneFirst : null);
 
     private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
 
@@ -323,7 +325,10 @@
             dialogReplay = null;
         }
 
-        await InvokeAsync(StateHasChanged);
+        if (!disposed)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private string Text(DateTimeOffset time) => Preferences.FormatInSelectedTimeZone(time, "yyyy-MM-dd HH:mm:ss");

@@ -58,9 +58,11 @@ internal sealed record WolverineStuckReport(WolverineRowAccess Access, Wolverine
 /// <param name="authorization">The module's policies.</param>
 /// <param name="reads">The runner every read goes through.</param>
 /// <param name="durability">The durability settings in force.</param>
-/// <param name="time">The clock.</param>
-internal sealed class WolverineStuckMessagesService(WolverineAuthorization authorization, WolverineReads reads, IWolverineDurabilityParts durability, TimeProvider time)
+/// <param name="clock">The clock; the host's <c>TimeProvider</c> when it registered one, else the system's. The module registers none of its own (registering must not change the host).</param>
+internal sealed class WolverineStuckMessagesService(WolverineAuthorization authorization, WolverineReads reads, IWolverineDurabilityParts durability, TimeProvider? clock = null)
 {
+    private readonly TimeProvider time = clock ?? TimeProvider.System;
+
     /// <summary>Rows a finding lists.</summary>
     public const int PageSize = 50;
 
@@ -94,7 +96,10 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
         return new WolverineStuckReport(access, settings, findings, WolverineDeadLettersService.SharedByTenants(entry, findings.Any(static x => x.Rows.Any(static row => row.TenantId is not null))));
     }
 
-    /// <summary>The moment before which a row of a kind is stale, for the settings in force: now less the kind's stale time, or <see langword="null" /> when none is set.</summary>
+    /// <summary>
+    /// The moment before which a row of a kind is stale, for the settings in force: now less the kind's stale time, or <see langword="null" /> when none is set. For the scheduled finding it is now less the poll interval of Wolverine's
+    /// scheduled-message poller (<c>ScheduledJobPollingTime</c>): a message that fell due a moment ago has not been reached by the poller yet and is not stuck.
+    /// </summary>
     /// <param name="kind">The kind.</param>
     /// <param name="settings">The durability settings.</param>
     /// <param name="now">Now.</param>
@@ -102,7 +107,7 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
     {
         WolverineStuckKind.IncomingNotHandled => settings.InboxStaleTime is { } inbox ? now - inbox : null,
         WolverineStuckKind.OutgoingNotSent => settings.OutboxStaleTime is { } outbox ? now - outbox : null,
-        _ => null,
+        _ => settings.ScheduledJobPollingTime is { } polling ? now - polling : null,
     };
 
     private async Task<WolverineStuckFinding> ReadKindAsync(WolverineStoreEntry entry, WolverineStuckKind kind, bool supported, WolverineDurabilitySettings settings, DateTimeOffset now, CancellationToken cancellationToken)
@@ -140,7 +145,7 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
         {
             WolverineStuckKind.IncomingNotHandled => ((IDurabilityPassInboxSource) store).CountRecoverableIncomingAsync(staleBefore, [], cancellationToken),
             WolverineStuckKind.OutgoingNotSent => ((IStaleOutgoingSource) store).CountStaleOutgoingAsync(staleBefore, [], cancellationToken),
-            _ => ((IDurabilityPassInboxSource) store).CountDueScheduledAsync(now, [], cancellationToken),
+            _ => ((IDurabilityPassInboxSource) store).CountDueScheduledAsync(staleBefore ?? now, [], cancellationToken),
         };
 
         await WolverineDeadLettersService.Observed(count).WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -156,7 +161,7 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
         {
             WolverineStuckKind.IncomingNotHandled => ((IDurabilityPassInboxSource) store).LoadRecoverableIncomingAsync(staleBefore, [], PageSize, cancellationToken),
             WolverineStuckKind.OutgoingNotSent => ((IStaleOutgoingSource) store).LoadStaleOutgoingAsync(staleBefore, [], PageSize, cancellationToken),
-            _ => ((IDurabilityPassInboxSource) store).LoadDueScheduledAsync(now, [], PageSize, cancellationToken),
+            _ => ((IDurabilityPassInboxSource) store).LoadDueScheduledAsync(staleBefore ?? now, [], PageSize, cancellationToken),
         };
 
         await WolverineDeadLettersService.Observed(load).WaitAsync(cancellationToken).ConfigureAwait(false);

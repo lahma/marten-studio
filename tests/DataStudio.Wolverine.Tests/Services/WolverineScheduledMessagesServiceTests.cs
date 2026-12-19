@@ -40,13 +40,14 @@ public class WolverineScheduledMessagesServiceTests
     private static WolverineScheduledFilter Filter(string query = "") => WolverineScheduledFilter.FromAddress("https://host/studio/wolverine/scheduled" + query);
 
     [Fact]
-    public void The_query_has_the_page_the_message_type_and_the_due_times_bounds_and_never_a_tenant_a_saga_a_group_or_ids()
+    public void The_query_has_the_page_and_the_due_times_bounds_and_never_a_message_type_a_tenant_a_saga_a_group_or_ids_even_for_an_address_that_names_a_type()
     {
+        // An address of an earlier build may still carry type: it is read and ignored (Wolverine applies a message type filter in memory over every row, GH-6191).
         ScheduledMessageQuery query = WolverineScheduledMessagesService.BuildQuery(Filter("?type=Orders.Remind&from=2026-12-01T10:00Z&to=2026-12-02T10:00Z&page=3"));
 
-        (query.PageNumber, query.PageSize, query.MessageType, query.ExecutionTimeFrom, query.ExecutionTimeTo).Should().Be(
-            (3, 50, "Orders.Remind", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero)));
-        (query.TenantId, query.SagaId, query.GroupId).Should().Be(((string?) null, (string?) null, (string?) null), "none of the three is sent");
+        (query.PageNumber, query.PageSize, query.ExecutionTimeFrom, query.ExecutionTimeTo).Should().Be(
+            (3, 50, new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero)));
+        (query.MessageType, query.TenantId, query.SagaId, query.GroupId).Should().Be(((string?) null, (string?) null, (string?) null, (string?) null), "none of the four is sent");
         query.MessageIds.Should().BeEmpty();
 
         ScheduledMessageQuery plain = WolverineScheduledMessagesService.BuildQuery(Filter());
@@ -98,7 +99,8 @@ public class WolverineScheduledMessagesServiceTests
         rig.Items.Items.AddRange([
             FakeScheduledMessages.Message("A.One", Now.AddHours(1)), FakeScheduledMessages.Message("B.Two", Now.AddHours(2)), FakeScheduledMessages.Message("B.Two", Now.AddHours(3)), FakeScheduledMessages.Message("C.Three", Now.AddHours(30))]);
 
-        (await rig.Service.ListAsync(rig.Entry, Filter("?type=B.Two"), TestContext.Current.CancellationToken)).Value!.Total.Should().Be(2);
+        (await rig.Service.ListAsync(rig.Entry, Filter("?type=B.Two"), TestContext.Current.CancellationToken)).Value!.Total.Should().Be(4, "an old address's type is ignored: Wolverine would apply it in memory over every row");
+        rig.Items.Queries.Should().OnlyContain(static x => x.MessageType == null, "no message type reaches Wolverine");
         (await rig.Service.ListAsync(rig.Entry, Filter("?to=2026-12-19T14:30Z"), TestContext.Current.CancellationToken)).Value!.Total.Should().Be(2, "the due time's upper bound, UTC");
 
         WolverineScheduledGroups groups = (await rig.Service.GroupsAsync(rig.Entry, TestContext.Current.CancellationToken)).Value!;
@@ -135,13 +137,15 @@ public class WolverineScheduledMessagesServiceTests
     }
 
     [Theory]
-    [InlineData("?type=T&from=2026-12-01T10:00Z&to=2026-12-02T10:00Z&group=type&page=4", "T", true, 4)]
-    [InlineData("?page=0&from=nonsense&type=", null, false, 1)]
-    public void An_address_round_trips_and_a_malformed_value_is_absent(string query, string? type, bool group, int page)
+    [InlineData("?from=2026-12-01T10:00Z&to=2026-12-02T10:00Z&group=type&page=4", true, 4)]
+    [InlineData("?page=0&from=nonsense&type=", false, 1)]
+    [InlineData("?type=T&page=2", false, 2)]
+    public void An_address_round_trips_a_malformed_value_is_absent_and_an_old_type_is_ignored(string query, bool group, int page)
     {
         WolverineScheduledFilter filter = Filter(query);
 
-        (filter.MessageType, filter.GroupByType, filter.Page).Should().Be((type, group, page));
+        (filter.GroupByType, filter.Page).Should().Be((group, page));
+        filter.Href("wolverine/scheduled", null, null).Should().NotContain("type=", "the address never writes a message type");
 
         WolverineScheduledFilter.FromAddress("https://host/" + filter.Href("wolverine/scheduled", "wolverinedb://postgresql/localhost/app/wolverine", "t1")).Should().Be(filter);
     }
