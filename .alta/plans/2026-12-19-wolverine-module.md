@@ -187,7 +187,8 @@ independent once step 4 is in.
   `docs/limits.md`, `docs/stability.md` (the event ids), the root `AGENTS.md`, and a new `# 3.1.0` section at the
   top of `CHANGELOG.md`, written once `v3.0.1` is tagged, with `Directory.Build.props`'s `VersionPrefix` and
   `PackageValidationBaselineVersion` moved in the same change.
-- [ ] 14. **`studio-ui-verifier`, then the orchestrator.** Run the sample, walk the seven pages in a real browser beside
+- [x] 14. **`studio-ui-verifier`, then the orchestrator.** (Done: the walk, then the orchestrator's three drives beside the Marten pages; every finding fixed in
+  WM-14 `0d96f4965`, WM-15 `d98d63f33`, WM-16 `842a040ce` and its review `6658fd6e2`, each reviewed; the six `docs/screenshots/wolverine-*.png` taken.) Run the sample, walk the seven pages in a real browser beside
   the Marten module's, and take the screenshots for `docs/screenshots`. Then the orchestrator drives the same pages itself
   (the owner's request of 2026-12-19) and judges them against the studio's recent UI refresh: D55's page anatomy (each
   page's shape, one main content within 300 px at 1440×900, explanations in `About`, one primary button), D56's typeface,
@@ -206,8 +207,8 @@ independent once step 4 is in.
 - [ ] `.\build.ps1 Pack` writes fifteen packages, and `DataStudio.Wolverine`'s nuspec names `DataStudio [x.y.z]`,
   `WolverineFx [7.0.0, 8.0.0)` and the assets pack only.
 - [ ] `PublicApiTest` of every other package passes with no baseline edit, and `ModuleNeutralityTests` still passes.
-- [ ] The UI verifier's report shows the seven pages with no console error, in a host with the Marten module too.
-- [ ] Driven by the orchestrator, every Wolverine page reads as the Marten module's pages do: its D55 shape, its main
+- [x] The UI verifier's report shows the seven pages with no console error, in a host with the Marten module too.
+- [x] Driven by the orchestrator, every Wolverine page reads as the Marten module's pages do: its D55 shape, its main
   content on the first screen, the studio's typeface and palette, no element of its own look.
 
 ## Decisions
