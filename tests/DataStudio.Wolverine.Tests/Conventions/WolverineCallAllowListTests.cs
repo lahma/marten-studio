@@ -20,8 +20,8 @@ namespace DataStudio.Wolverine.Tests.Conventions;
 /// (<c>DataStudio.Wolverine.dll</c>) is read at the IL, so a call in a lambda, a closure or an async state machine is found and a comment that mentions a call is not. Four things are reported, each by a
 /// detection of its own that a fixture case proves (<see cref="Detections" />): <b>a call</b> (<c>call</c>, <c>callvirt</c>, <c>newobj</c>, <c>ldftn</c>, <c>ldvirtftn</c>) whose target is declared in an assembly whose name starts
 /// with <c>Wolverine</c> or <c>JasperFx</c>; <b>a call of a generic method</b> declared elsewhere whose type arguments include such a type (<c>GetService&lt;IWolverineRuntime&gt;()</c> resolves Wolverine's runtime);
-/// <b>a call of a member of <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c></b>, whatever the receiver (the IL does not say its type cheaply), because disposing or stopping a Wolverine
-/// object would close the host's store or stop its runtime; and <b>a load or store of a field</b> declared on such a type. A token that cannot be resolved is a failure, never a skip.
+/// <b>a call of a member of <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c> on a receiver that can be a Wolverine or JasperFx object</b>, because disposing or stopping one would close
+/// the host's store or stop its runtime (the receiver's static type is read from the instruction that loads it, so the module's own <c>foreach</c>, <c>using</c> and <c>await using</c> of the BCL's are not reported; what cannot be traced is); and <b>a load or store of a field</b> declared on such a type. A token that cannot be resolved is a failure, never a skip.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,8 +64,6 @@ public partial class WolverineCallAllowListTests
         (Parts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once the host has started"),
         (Parts, typeof(ServiceProviderServiceExtensions), "System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.AncillaryMessageStore] GetServices[AncillaryMessageStore](System.IServiceProvider)", "read: the ancillary stores of the container, built by the time the host has started"),
         (Parts, typeof(ServiceProviderServiceExtensions), "System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.IMessageStore] GetServices[IMessageStore](System.IServiceProvider)", "read: the stores registered directly, which Wolverine demotes to ancillary when two claim to be the main one"),
-        (Parts, typeof(Enumerable), "Wolverine.Persistence.Durability.AncillaryMessageStore[] ToArray[AncillaryMessageStore](System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.AncillaryMessageStore])", "read: copies the ancillary stores the container returned into an array, so that they are indexed and not enumerated (an enumerator is disposed)"),
-        (Parts, typeof(Enumerable), "Wolverine.Persistence.Durability.IMessageStore[] ToArray[IMessageStore](System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.IMessageStore])", "read: copies the directly registered stores the container returned into an array, for the same reason"),
         (Catalog, typeof(IMessageStore), "Wolverine.Persistence.Durability.MessageStoreRole get_Role()", "read: whether a store is a composite, whose parts are listed instead"),
         (Catalog, typeof(IMessageStore), "System.Uri get_Uri()", "read: the store's key, as Wolverine writes it"),
         (Catalog, typeof(IMessageStore), "System.Collections.Generic.List`1[System.String] get_TenantIds()", "read: the tenant ids a store holds, copied"),
@@ -118,8 +116,8 @@ public partial class WolverineCallAllowListTests
         All = CallsOfWolverine | GenericArguments | Disposal | Fields,
     }
 
-    /// <summary>One thing the scan found: the outermost type, the type declaring the member, the member's full signature and its name.</summary>
-    private sealed record Found(string Caller, Type Target, string Signature, string Name, Detections Kind);
+    /// <summary>One thing the scan found: the outermost type, the type declaring the member, the member's full signature, its name and the studio method it was found in.</summary>
+    private sealed record Found(string Caller, Type Target, string Signature, string Name, Detections Kind, string Origin = "");
 
     [Fact]
     public void Every_call_of_wolverine_the_module_makes_is_on_the_list_and_every_entry_of_the_list_is_called()
@@ -144,7 +142,7 @@ public partial class WolverineCallAllowListTests
         found.Should().Contain(static x => x.Caller == Parts && x.Name == "get_Inner");
         found.Should().Contain(static x => x.Caller == Parts && x.Name == "AllActive");
         found.Should().Contain(static x => x.Name == "GetService" && x.Kind == Detections.GenericArguments, "a generic call that resolves a Wolverine type is found even though the method is declared by the container");
-        found.Should().NotContain(static x => x.Kind == Detections.Disposal, "the module disposes and stops nothing of its own yet: its loops are indexed, never a foreach over an interface");
+        found.Should().NotContain(static x => x.Kind == Detections.Disposal, "the module disposes and stops no Wolverine object: its foreach loops dispose the BCL's enumerators, which are not reported");
     }
 
     [Fact]
@@ -324,7 +322,60 @@ public partial class WolverineCallAllowListTests
         without.Length.Should().BeLessThan(with.Length, $"{detection} is what finds part of the fixture: turned off, the scan sees less, and a regression that dropped it would fail here");
     }
 
-    private static IEnumerable<Type> FixtureTypes() => [typeof(Fixture), .. typeof(Fixture).GetNestedTypes(AllDeclared)];
+    /// <summary>A disposal or a stop is reported where its receiver is, implements or can be a Wolverine or JasperFx type, or cannot be told; each case is found by the detection and by nothing else.</summary>
+    [Theory]
+    [InlineData("DisposeOnLocal", "DisposeAsync")]
+    [InlineData("DisposeOnHoistedField", "DisposeAsync")]
+    [InlineData("DisposeOnObjectLocal", "Dispose")]
+    [InlineData("DisposeOnCallReturn", "DisposeAsync")]
+    [InlineData("StopTheRuntime", "StopAsync")]
+    [InlineData("StopTheRuntimeClass", "StopAsync")]
+    public void A_disposal_or_a_stop_on_a_receiver_that_can_be_a_wolverine_object_is_reported_and_the_detection_is_what_reports_it(string origin, string member)
+    {
+        Found[] with = [.. Scan(FixtureTypes(), [], Detections.All).Where(x => x.Origin == origin && x.Kind == Detections.Disposal)];
+        Found[] without = [.. Scan(FixtureTypes(), [], Detections.All & ~Detections.Disposal).Where(x => x.Origin == origin && x.Kind == Detections.Disposal)];
+
+        with.Should().Contain(x => x.Name == member, $"{origin} disposes or stops something that can be Wolverine's, which the scan must report");
+        without.Should().BeEmpty("with the detection off nothing reports it, so a regression that dropped the detection fails the line above");
+    }
+
+    /// <summary>The module's own foreach, using and await using are not reported; with the receiver left unjudged, each would be, which is what the judgement is for.</summary>
+    [Theory]
+    [InlineData("ForeachOverAnInterface")]
+    [InlineData("ForeachOverAList")]
+    [InlineData("UsingATokenSource")]
+    [InlineData("AwaitUsingABclType")]
+    public void A_foreach_a_using_and_an_await_using_of_the_BCLs_are_not_reported_and_would_be_without_the_judgement_of_the_receiver(string origin)
+    {
+        Found[] judged = [.. Scan(QuietTypes(), [], Detections.All).Where(x => x.Origin == origin)];
+        Found[] naive = [.. Scan(QuietTypes(), [], Detections.All, judgeReceivers: false).Where(x => x.Origin == origin && x.Kind == Detections.Disposal)];
+
+        judged.Where(static x => x.Kind == Detections.Disposal).Should().BeEmpty($"{origin} disposes only what the BCL made");
+        naive.Should().NotBeEmpty($"{origin} does dispose something, so the scan without the judgement of receivers reports it: the judgement is what keeps it quiet");
+    }
+
+    /// <summary>The judgement of a receiver's type: what can be a Wolverine or JasperFx object, and what is the BCL's. A receiver reached through a cast to <c>IDisposable</c> is not knowable, and is reported.</summary>
+    [Fact]
+    public void The_judgement_reports_a_type_that_can_be_wolverines_or_is_not_knowable_and_leaves_the_BCLs_alone()
+    {
+        Found[] found = [.. Scan(FixtureTypes(), [], Detections.All).Where(static x => x.Origin == nameof(Fixture.DisposeOnObjectLocal))];
+
+        found.Should().Contain(static x => x.Kind == Detections.Disposal);
+        MayBeWolverineObject(typeof(object)).Should().BeTrue();
+        MayBeWolverineObject(typeof(IDisposable)).Should().BeTrue();
+        MayBeWolverineObject(typeof(IMessageStore)).Should().BeTrue();
+        MayBeWolverineObject(typeof(IWolverineRuntime)).Should().BeTrue();
+        MayBeWolverineObject(typeof(MessageStoreCollection)).Should().BeTrue();
+        MayBeWolverineObject(typeof(CancellationTokenSource)).Should().BeFalse();
+        MayBeWolverineObject(typeof(IEnumerator<IMessageStore>)).Should().BeFalse("an enumerator is the BCL's, whatever it enumerates");
+        MayBeWolverineObject(typeof(List<IMessageStore>.Enumerator)).Should().BeFalse();
+    }
+
+    private static IEnumerable<Type> FixtureTypes() => [typeof(Fixture), .. Nested(typeof(Fixture))];
+
+    private static IEnumerable<Type> QuietTypes() => [typeof(QuietFixture), .. Nested(typeof(QuietFixture))];
+
+    private static IEnumerable<Type> Nested(Type type) => type.GetNestedTypes(AllDeclared).SelectMany(static x => new[] { x }.Concat(Nested(x)));
 
     /// <summary>Which calls are not allowed, and which allowed entries no call uses.</summary>
     private static (string[] Unlisted, string[] Stale) Compare(Found[] found, (string Type, Type Target, string Signature, string Needs)[] allowed)
@@ -423,7 +474,11 @@ public partial class WolverineCallAllowListTests
     private static partial Regex SignatureName();
 
     /// <summary>Everything the scan reports of <paramref name="types" />; a token that cannot be resolved is added to <paramref name="unresolved" />.</summary>
-    private static IEnumerable<Found> Scan(IEnumerable<Type> types, List<string> unresolved, Detections enabled)
+    /// <param name="types">The types to read, nested ones included.</param>
+    /// <param name="unresolved">Receives each token that could not be resolved.</param>
+    /// <param name="enabled">Which detections are on.</param>
+    /// <param name="judgeReceivers">Whether a disposal or a stop is reported only where its receiver can be a Wolverine or JasperFx object; off, every one is reported (the naive rule the fixture proves is too strict).</param>
+    private static IEnumerable<Found> Scan(IEnumerable<Type> types, List<string> unresolved, Detections enabled, bool judgeReceivers = true)
     {
         foreach (Type type in types)
         {
@@ -436,66 +491,68 @@ public partial class WolverineCallAllowListTests
                     continue;
                 }
 
-                byte[] il = body.GetILAsByteArray()!;
-                Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null;
-                Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+                Body context = new(method, body, Decode(body.GetILAsByteArray()!));
                 string caller = Outermost(method.DeclaringType!).FullName!;
-                int position = 0;
+                string origin = OriginOf(method);
 
-                while (position < il.Length)
+                for (int index = 0; index < context.Instructions.Count; index++)
                 {
-                    short value = il[position] == 0xFE && position + 1 < il.Length ? unchecked((short) (0xFE00 | il[++position])) : il[position];
-                    position++;
-
-                    OpCode code = OpCodesByValue[value];
+                    Instruction instruction = context.Instructions[index];
+                    OpCode code = instruction.Code;
                     bool isCall = code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj || code == OpCodes.Ldftn || code == OpCodes.Ldvirtftn;
                     bool isField = code == OpCodes.Ldfld || code == OpCodes.Ldflda || code == OpCodes.Ldsfld || code == OpCodes.Ldsflda || code == OpCodes.Stfld || code == OpCodes.Stsfld;
 
-                    if (isCall || isField)
+                    if (!isCall && !isField)
                     {
-                        MemberInfo? member = null;
-                        int token = BitConverter.ToInt32(il, position);
-
-                        try
-                        {
-                            member = method.Module.ResolveMember(token, typeArguments, methodArguments);
-                        }
-                        catch (Exception e) when (e is ArgumentException or NotSupportedException or BadImageFormatException or MissingMemberException)
-                        {
-                            unresolved.Add($"{method.DeclaringType?.FullName}::{method.Name}: {code.Name} {token:X8} ({e.GetType().Name})");
-                        }
-
-                        if (member?.DeclaringType is { } declaring)
-                        {
-                            foreach (Found found in Classify(caller, member, declaring, enabled))
-                            {
-                                yield return found;
-                            }
-                        }
+                        continue;
                     }
 
-                    position += code.OperandType switch
+                    MemberInfo? member = context.Resolve(instruction.Operand);
+
+                    if (member is null)
                     {
-                        OperandType.InlineNone => 0,
-                        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                        OperandType.InlineVar => 2,
-                        OperandType.InlineI8 or OperandType.InlineR => 8,
-                        OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                        _ => 4,
-                    };
+                        unresolved.Add($"{method.DeclaringType?.FullName}::{method.Name}: {code.Name} {instruction.Operand:X8}");
+
+                        continue;
+                    }
+
+                    if (member.DeclaringType is { } declaring)
+                    {
+                        int at = index;
+
+                        foreach (Found found in Classify(caller, origin, member, declaring, enabled, judgeReceivers, () => MayBeWolverineObject(context, at, member)))
+                        {
+                            yield return found;
+                        }
+                    }
                 }
             }
         }
     }
 
+    /// <summary>The name of the studio method a piece of IL belongs to: the method itself, or the one a lambda, a closure or an async state machine was made from.</summary>
+    private static string OriginOf(MethodBase method)
+    {
+        string name = method.Name;
+
+        if (name.StartsWith('<') && name.IndexOf('>') > 1)
+        {
+            return name[1..name.IndexOf('>')];
+        }
+
+        string owner = method.DeclaringType?.Name ?? string.Empty;
+
+        return owner.StartsWith('<') && owner.IndexOf('>') > 1 ? owner[1..owner.IndexOf('>')] : name;
+    }
+
     /// <summary>What a member the IL touches is, as far as the allow-list is concerned: nothing, or one report for each detection that finds it.</summary>
-    private static IEnumerable<Found> Classify(string caller, MemberInfo member, Type declaring, Detections enabled)
+    private static IEnumerable<Found> Classify(string caller, string origin, MemberInfo member, Type declaring, Detections enabled, bool judgeReceivers, Func<bool> receiverMayBeWolverine)
     {
         if (member is FieldInfo field)
         {
             if (enabled.HasFlag(Detections.Fields) && IsWolverineOrJasperFx(declaring))
             {
-                yield return new Found(caller, declaring, "field: " + field, field.Name, Detections.Fields);
+                yield return new Found(caller, declaring, "field: " + field, field.Name, Detections.Fields, origin);
             }
 
             yield break;
@@ -508,16 +565,17 @@ public partial class WolverineCallAllowListTests
 
         if (enabled.HasFlag(Detections.CallsOfWolverine) && IsWolverineOrJasperFx(declaring))
         {
-            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.CallsOfWolverine);
+            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.CallsOfWolverine, origin);
         }
         else if (enabled.HasFlag(Detections.GenericArguments) && method.IsGenericMethod && method.GetGenericArguments().SelectMany(Expand).Any(IsWolverineOrJasperFx))
         {
-            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.GenericArguments);
+            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.GenericArguments, origin);
         }
 
-        if (enabled.HasFlag(Detections.Disposal) && IsDisposalOrHosted(declaring, method))
+        // A disposal or a stop is reported where its receiver can be a Wolverine or JasperFx object. A foreach over a BCL collection and a using of a CancellationTokenSource are the module's own.
+        if (enabled.HasFlag(Detections.Disposal) && IsDisposalOrHosted(declaring, method) && (!judgeReceivers || IsWolverineOrJasperFx(declaring) || receiverMayBeWolverine()))
         {
-            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.Disposal);
+            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.Disposal, origin);
         }
     }
 
@@ -525,6 +583,294 @@ public partial class WolverineCallAllowListTests
     private static bool IsDisposalOrHosted(Type declaring, MethodBase method) =>
         DisposalAndHostedTypes.Contains(declaring)
         || (DisposalAndHostedMembers.Contains(method.Name, StringComparer.Ordinal) && DisposalAndHostedTypes.Any(x => x.IsAssignableFrom(declaring)));
+
+    /// <summary>
+    /// Whether the receiver of the call at <paramref name="callIndex" /> can be a Wolverine or JasperFx object. Its static type is read from the instruction that loads it: a local, an argument, a field (an async state machine's
+    /// hoisted locals are fields), the return type of a call, a cast, or the type a <c>constrained.</c> prefix names. It can be one when that type is declared in such an assembly, implements or derives from a type of one, or is not
+    /// knowable: <c>object</c>, <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> and <c>IHostedLifecycleService</c> themselves, a type parameter, or a receiver the walk cannot trace (a branch, a join, a <c>dup</c>, more
+    /// than <see cref="WalkLimit" /> instructions). When in doubt it is reported: a false alarm costs an allow-list entry, a miss costs the host's store.
+    /// </summary>
+    private static bool MayBeWolverineObject(Body context, int callIndex, MemberInfo called)
+    {
+        Type? receiver = ReceiverType(context, callIndex, called as MethodBase);
+
+        return receiver is null || MayBeWolverineObject(receiver);
+    }
+
+    private static bool MayBeWolverineObject(Type receiver)
+    {
+        if (receiver.IsByRef)
+        {
+            receiver = receiver.GetElementType()!;
+        }
+
+        if (receiver.IsGenericParameter || receiver == typeof(object) || DisposalAndHostedTypes.Contains(receiver) || IsWolverineOrJasperFx(receiver))
+        {
+            return true;
+        }
+
+        for (Type? type = receiver.BaseType; type is not null; type = type.BaseType)
+        {
+            if (IsWolverineOrJasperFx(type))
+            {
+                return true;
+            }
+        }
+
+        return receiver.GetInterfaces().Any(IsWolverineOrJasperFx);
+    }
+
+    /// <summary>How far back the walk for a receiver goes before it gives up.</summary>
+    private const int WalkLimit = 64;
+
+    /// <summary>The static type of the receiver of a call, or <see langword="null" /> when it cannot be told.</summary>
+    private static Type? ReceiverType(Body context, int callIndex, MethodBase? called)
+    {
+        if (called is null)
+        {
+            return null;
+        }
+
+        // A constrained. prefix names the receiver's type itself: a List<T>.Enumerator, say, which is a BCL struct.
+        if (callIndex > 0 && context.Instructions[callIndex - 1].Code == OpCodes.Constrained)
+        {
+            return context.ResolveType(context.Instructions[callIndex - 1].Operand);
+        }
+
+        // The receiver is under the call's arguments: walk back to the instruction that pushed that slot, over what the others pushed and popped.
+        int depth = called.GetParameters().Length;
+
+        for (int index = callIndex - 1; index >= 0 && callIndex - index <= WalkLimit; index--)
+        {
+            Instruction instruction = context.Instructions[index];
+
+            if (instruction.Code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw or FlowControl.Break)
+            {
+                return null;
+            }
+
+            (int pops, int pushes)? effect = context.StackEffect(instruction);
+
+            if (effect is null)
+            {
+                return null;
+            }
+
+            if (depth < effect.Value.pushes)
+            {
+                return context.TypeProducedBy(instruction);
+            }
+
+            depth = depth - effect.Value.pushes + effect.Value.pops;
+
+            // A join: the stack here may come from another path, so what was walked is not what the receiver was.
+            if (context.Targets.Contains(instruction.Position))
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>One instruction: where it is, what it is, its operand (a token, an index or a number) and the positions it may jump to.</summary>
+    private sealed record Instruction(int Position, OpCode Code, int Operand, int[] Jumps);
+
+    /// <summary>A method's body as the scan reads it: its instructions, the positions something jumps or catches at, and what resolves its tokens.</summary>
+    private sealed class Body(MethodBase method, MethodBody body, List<Instruction> instructions)
+    {
+        private readonly Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null;
+        private readonly Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+
+        public List<Instruction> Instructions { get; } = instructions;
+
+        public HashSet<int> Targets { get; } =
+        [
+            .. instructions.SelectMany(static x => x.Jumps),
+            .. body.ExceptionHandlingClauses.SelectMany(static x => new[] { x.TryOffset, x.TryOffset + x.TryLength, x.HandlerOffset, x.HandlerOffset + x.HandlerLength }),
+            .. body.ExceptionHandlingClauses.Where(static x => x.Flags == ExceptionHandlingClauseOptions.Filter).Select(static x => x.FilterOffset),
+        ];
+
+        public MemberInfo? Resolve(int token)
+        {
+            try
+            {
+                return method.Module.ResolveMember(token, typeArguments, methodArguments);
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or BadImageFormatException or MissingMemberException)
+            {
+                return null;
+            }
+        }
+
+        public Type? ResolveType(int token) => Resolve(token) as Type;
+
+        /// <summary>How many values the instruction takes off the stack and puts on it, or <see langword="null" /> when that is not known.</summary>
+        public (int pops, int pushes)? StackEffect(Instruction instruction)
+        {
+            OpCode code = instruction.Code;
+
+            if (code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj)
+            {
+                if (Resolve(instruction.Operand) is not MethodBase called)
+                {
+                    return null;
+                }
+
+                int pops = called.GetParameters().Length + (!called.IsStatic && code != OpCodes.Newobj ? 1 : 0);
+                int pushes = code == OpCodes.Newobj || (called is MethodInfo info && info.ReturnType != typeof(void)) ? 1 : 0;
+
+                return (pops, pushes);
+            }
+
+            int? popped = code.StackBehaviourPop switch
+            {
+                StackBehaviour.Pop0 => 0,
+                StackBehaviour.Pop1 or StackBehaviour.Popi or StackBehaviour.Popref => 1,
+                StackBehaviour.Pop1_pop1 or StackBehaviour.Popi_pop1 or StackBehaviour.Popi_popi or StackBehaviour.Popi_popi8 or StackBehaviour.Popi_popr4 or StackBehaviour.Popi_popr8
+                    or StackBehaviour.Popref_pop1 or StackBehaviour.Popref_popi => 2,
+                StackBehaviour.Popi_popi_popi or StackBehaviour.Popref_popi_popi or StackBehaviour.Popref_popi_popi8 or StackBehaviour.Popref_popi_popr4 or StackBehaviour.Popref_popi_popr8
+                    or StackBehaviour.Popref_popi_popref => 3,
+                _ => null,
+            };
+
+            int? pushed = code.StackBehaviourPush switch
+            {
+                StackBehaviour.Push0 => 0,
+                StackBehaviour.Push1 or StackBehaviour.Pushi or StackBehaviour.Pushi8 or StackBehaviour.Pushr4 or StackBehaviour.Pushr8 or StackBehaviour.Pushref => 1,
+                StackBehaviour.Push1_push1 => 2,
+                _ => null,
+            };
+
+            return popped is { } pop && pushed is { } push ? (pop, push) : null;
+        }
+
+        /// <summary>The static type of the value an instruction pushes, when it is a load of a local, an argument or a field, a call, a construction or a cast; otherwise <see langword="null" />.</summary>
+        public Type? TypeProducedBy(Instruction instruction)
+        {
+            OpCode code = instruction.Code;
+
+            if (code == OpCodes.Ldloc_0 || code == OpCodes.Ldloc_1 || code == OpCodes.Ldloc_2 || code == OpCodes.Ldloc_3)
+            {
+                return LocalType(code == OpCodes.Ldloc_0 ? 0 : code == OpCodes.Ldloc_1 ? 1 : code == OpCodes.Ldloc_2 ? 2 : 3);
+            }
+
+            if (code == OpCodes.Ldloc || code == OpCodes.Ldloc_S || code == OpCodes.Ldloca || code == OpCodes.Ldloca_S)
+            {
+                return LocalType(instruction.Operand);
+            }
+
+            if (code == OpCodes.Ldarg_0 || code == OpCodes.Ldarg_1 || code == OpCodes.Ldarg_2 || code == OpCodes.Ldarg_3)
+            {
+                return ArgumentType(code == OpCodes.Ldarg_0 ? 0 : code == OpCodes.Ldarg_1 ? 1 : code == OpCodes.Ldarg_2 ? 2 : 3);
+            }
+
+            if (code == OpCodes.Ldarg || code == OpCodes.Ldarg_S || code == OpCodes.Ldarga || code == OpCodes.Ldarga_S)
+            {
+                return ArgumentType(instruction.Operand);
+            }
+
+            if (code == OpCodes.Ldfld || code == OpCodes.Ldflda || code == OpCodes.Ldsfld || code == OpCodes.Ldsflda)
+            {
+                return (Resolve(instruction.Operand) as FieldInfo)?.FieldType;
+            }
+
+            if (code == OpCodes.Call || code == OpCodes.Callvirt)
+            {
+                return (Resolve(instruction.Operand) as MethodInfo)?.ReturnType;
+            }
+
+            if (code == OpCodes.Newobj)
+            {
+                return (Resolve(instruction.Operand) as ConstructorInfo)?.DeclaringType;
+            }
+
+            if (code == OpCodes.Castclass || code == OpCodes.Isinst || code == OpCodes.Unbox_Any)
+            {
+                return ResolveType(instruction.Operand);
+            }
+
+            return null;
+        }
+
+        private Type? LocalType(int index) => index < body.LocalVariables.Count ? body.LocalVariables[index].LocalType : null;
+
+        private Type? ArgumentType(int index)
+        {
+            if (!method.IsStatic)
+            {
+                return index == 0 ? method.DeclaringType : ArgumentOf(index - 1);
+            }
+
+            return ArgumentOf(index);
+        }
+
+        private Type? ArgumentOf(int index)
+        {
+            ParameterInfo[] parameters = method.GetParameters();
+
+            return index < parameters.Length ? parameters[index].ParameterType : null;
+        }
+    }
+
+    /// <summary>Reads the instructions of a method body: each one's position, opcode, operand and the places it may jump to.</summary>
+    private static List<Instruction> Decode(byte[] il)
+    {
+        List<Instruction> instructions = [];
+        int position = 0;
+
+        while (position < il.Length)
+        {
+            int start = position;
+            short value = il[position] == 0xFE && position + 1 < il.Length ? unchecked((short) (0xFE00 | il[++position])) : il[position];
+            position++;
+
+            OpCode code = OpCodesByValue[value];
+            int operand = 0;
+            int[] jumps = [];
+
+            switch (code.OperandType)
+            {
+                case OperandType.InlineNone:
+                    break;
+                case OperandType.ShortInlineBrTarget:
+                    operand = (sbyte) il[position];
+                    jumps = [position + 1 + operand];
+                    position += 1;
+                    break;
+                case OperandType.InlineBrTarget:
+                    operand = BitConverter.ToInt32(il, position);
+                    jumps = [position + 4 + operand];
+                    position += 4;
+                    break;
+                case OperandType.ShortInlineI or OperandType.ShortInlineVar:
+                    operand = il[position];
+                    position += 1;
+                    break;
+                case OperandType.InlineVar:
+                    operand = BitConverter.ToUInt16(il, position);
+                    position += 2;
+                    break;
+                case OperandType.InlineI8 or OperandType.InlineR:
+                    position += 8;
+                    break;
+                case OperandType.InlineSwitch:
+                    int count = BitConverter.ToInt32(il, position);
+                    int end = position + 4 + (4 * count);
+                    jumps = [.. Enumerable.Range(0, count).Select(i => end + BitConverter.ToInt32(il, position + 4 + (4 * i)))];
+                    position = end;
+                    break;
+                default:
+                    operand = BitConverter.ToInt32(il, position);
+                    position += 4;
+                    break;
+            }
+
+            instructions.Add(new Instruction(start, code, operand, jumps));
+        }
+
+        return instructions;
+    }
 
     private static IEnumerable<Type> Expand(Type type)
     {
@@ -580,9 +926,9 @@ public partial class WolverineCallAllowListTests
 
             // A generic method of the container that resolves Wolverine's own types.
             _ = services.GetService<IWolverineRuntime>();
-            _ = services.GetServices<AncillaryMessageStore>().ToArray();
+            _ = services.GetServices<AncillaryMessageStore>();
 
-            // Disposing or stopping.
+            // Disposing or stopping, on receivers that are or can be Wolverine's.
             disposable.Dispose();
             _ = store.DisposeAsync().AsTask();
             _ = hosted.StartAsync(CancellationToken.None);
@@ -590,6 +936,88 @@ public partial class WolverineCallAllowListTests
 
             // A field of Wolverine's.
             _ = MessageStoreCollection.DurabilityCapabilityUri;
+        }
+
+        /// <summary>DisposeAsync on an <c>IMessageStore</c> local.</summary>
+        public static void DisposeOnLocal(IMessageStore store)
+        {
+            IMessageStore local = store;
+            _ = local.DisposeAsync().AsTask();
+        }
+
+        /// <summary>DisposeAsync on an <c>IMessageStore</c> that lives across an await: a field of the async state machine.</summary>
+        public static async Task DisposeOnHoistedField(IMessageStore store)
+        {
+            IMessageStore held = store;
+            await Task.Yield();
+            await held.DisposeAsync();
+        }
+
+        /// <summary>Dispose on what a local of type <c>object</c> holds, through a cast: the receiver's type is not knowable.</summary>
+        public static void DisposeOnObjectLocal(object boxed)
+        {
+            object local = boxed;
+            ((IDisposable) local).Dispose();
+        }
+
+        /// <summary>DisposeAsync on the return of a call that returns an <c>IMessageStore</c>.</summary>
+        public static void DisposeOnCallReturn()
+        {
+            _ = Held().DisposeAsync().AsTask();
+        }
+
+        /// <summary>StopAsync on the host's Wolverine runtime, which the host runs as an <c>IHostedService</c> (the interface <c>IWolverineRuntime</c> itself is not one, so it is reached through that cast).</summary>
+        public static Task StopTheRuntime(IWolverineRuntime runtime) => ((IHostedService) runtime).StopAsync(CancellationToken.None);
+
+        /// <summary>StopAsync on the runtime's own class, whose static type is a Wolverine one that implements <c>IHostedService</c>.</summary>
+        public static Task StopTheRuntimeClass(WolverineRuntime runtime) => runtime.StopAsync(CancellationToken.None);
+
+        private static IMessageStore Held() => throw new NotSupportedException();
+    }
+
+    /// <summary>What the module does itself and the scan must leave alone: a foreach, a using, an await using of the BCL's.</summary>
+    private static class QuietFixture
+    {
+        /// <summary>A foreach over an interface: <c>IEnumerator&lt;IMessageStore&gt;.Dispose</c>, a BCL type.</summary>
+        public static int ForeachOverAnInterface(IReadOnlyList<IMessageStore> stores)
+        {
+            int count = 0;
+
+            foreach (IMessageStore store in stores)
+            {
+                _ = store;
+                count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>A foreach over a <c>List</c>: the struct enumerator's <c>Dispose</c>.</summary>
+        public static int ForeachOverAList(List<string> names)
+        {
+            int count = 0;
+
+            foreach (string name in names)
+            {
+                count += name.Length;
+            }
+
+            return count;
+        }
+
+        /// <summary>A using of the module's own <c>CancellationTokenSource</c>.</summary>
+        public static void UsingATokenSource()
+        {
+            using CancellationTokenSource source = new();
+            source.Cancel();
+        }
+
+        /// <summary>An await using of a BCL <c>IAsyncDisposable</c>, in an async state machine.</summary>
+        public static async Task AwaitUsingABclType(Stream stream)
+        {
+            await using System.Text.Json.Utf8JsonWriter writer = new(stream);
+            writer.WriteStartObject();
+            await writer.FlushAsync();
         }
     }
 }
