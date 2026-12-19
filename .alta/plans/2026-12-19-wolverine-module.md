@@ -179,17 +179,17 @@ independent once step 4 is in.
 - [x] 11. **`studio-implementer`.** (WM-11 `b4ec972c4`; the new id's empty validation baseline goes with step 13's baseline move) Build and release: `build/Build.Publish.cs` (pack after the shell, the nuspec
   asserted line by line, the publish order), `--wolverine-version` with `DataStudioWolverineFloor` and
   `DataStudioWolverineLatest`, the regenerated workflows (hard rule 2), `PackReadinessTests`.
-- [x] 12. **`studio-grunt`.** (WM-12 `57f11ecef`) The counts and lists every document repeats: fourteen packages to fifteen, ten test
+- [x] 12. **`studio-grunt`.** (WM-12 `39f4678a4`) The counts and lists every document repeats: fourteen packages to fifteen, ten test
   projects to twelve, in `AGENTS.md`, `build/AGENTS.md`, `tests/AGENTS.md`, `docs/maintainers/*`, `README.md`, from
   a table the orchestrator writes.
-- [x] 13. **Orchestrator.** (Done: the docs in `0afc48f5a`; `v3.0.1` tagged and published on 2026-12-19, then the `# 3.1.0` section, `VersionPrefix` 3.1.0 and
-  validation against 3.0.1 in `7b89e19ee`; the new id keeps its empty baseline until it has a release.) User documentation and the release note: `docs/wolverine.md`,
+- [x] 13. **Orchestrator.** (Done: the docs in `e5ee5f562`; `v3.0.1` tagged and published on 2026-12-19, then the `# 3.1.0` section, `VersionPrefix` 3.1.0 and
+  validation against 3.0.1 in `db524e93f`; the new id keeps its empty baseline until it has a release.) User documentation and the release note: `docs/wolverine.md`,
   `src/DataStudio.Wolverine/README.md`, `docs/authorization.md`, `docs/security.md`, `docs/screens.md`,
   `docs/limits.md`, `docs/stability.md` (the event ids), the root `AGENTS.md`, and a new `# 3.1.0` section at the
   top of `CHANGELOG.md`, written once `v3.0.1` is tagged, with `Directory.Build.props`'s `VersionPrefix` and
   `PackageValidationBaselineVersion` moved in the same change.
 - [x] 14. **`studio-ui-verifier`, then the orchestrator.** (Done: the walk, then the orchestrator's three drives beside the Marten pages; every finding fixed in
-  WM-14 `0d96f4965`, WM-15 `d98d63f33`, WM-16 `842a040ce` and its review `6658fd6e2`, each reviewed; the six `docs/screenshots/wolverine-*.png` taken.) Run the sample, walk the seven pages in a real browser beside
+  WM-14 `d6f6c612d`, WM-15 `525994bb6`, WM-16 `6bd7a6bb4` and its review `4342c5a79`, each reviewed; the six `docs/screenshots/wolverine-*.png` taken.) Run the sample, walk the seven pages in a real browser beside
   the Marten module's, and take the screenshots for `docs/screenshots`. Then the orchestrator drives the same pages itself
   (the owner's request of 2026-12-19) and judges them against the studio's recent UI refresh: D55's page anatomy (each
   page's shape, one main content within 300 px at 1440×900, explanations in `About`, one primary button), D56's typeface,
@@ -204,8 +204,8 @@ independent once step 4 is in.
   words baselines reviewed and accepted.
 - [x] `dotnet test tests\DataStudio.Wolverine.Integration.Tests` with `MARTENSTUDIO_PG_REUSE=false` passes: no read
   changed a row or an object of the message schema, and a replay ended in a handled message.
-- [x] `.\build.ps1 Test` and `.\build.ps1 Test --wolverine-version latest` are green: 7.0.0 and 7.2.0. (2026-12-19: 7.0.0 at `9431dda66`, 28,495 passed;
-  7.2.0 at `3ecf89336`, 28,494 passed and one SQLite pack-readiness literal, fixed in `9431dda66` and passing alone.)
+- [x] `.\build.ps1 Test` and `.\build.ps1 Test --wolverine-version latest` are green: 7.0.0 and 7.2.0. (2026-12-19: 7.0.0 at `d7e8ca161`, 28,495 passed;
+  7.2.0 at `e633677dc`, 28,494 passed and one SQLite pack-readiness literal, fixed in `d7e8ca161` and passing alone.)
 - [x] `.\build.ps1 Pack` writes fifteen packages, and `DataStudio.Wolverine`'s nuspec names `DataStudio [x.y.z]`,
   `WolverineFx [7.0.0, 8.0.0)` and the assets pack only.
 - [x] `PublicApiTest` of every other package passes with no baseline edit, and `ModuleNeutralityTests` still passes.
