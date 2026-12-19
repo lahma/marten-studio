@@ -1266,6 +1266,9 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
   write it into the adapter's nuspec.
 - **`WolverineFx.Postgresql` and `WolverineFx.Marten` 7.0.0, in `tests/DataStudio.Wolverine.Integration.Tests` and `samples/DataStudio.Sample.Wolverine` only.** A real
   Wolverine on PostgreSQL to read, alone and with `IntegrateWithWolverine()`, which is the host of #220. No shipped package references either
-  (`WolverineFenceTests`). They bring `WolverineFx.RDBMS`, `Weasel.Postgresql` 10.0.2 and, through `WolverineFx.Marten`, Marten 10.0.1, which is above the
-  Marten module's floor (10.0.0): the sample and the live suite resolve it through a switch of their own, measured and recorded by the packet that adds
-  them, and the Marten module's floor does not move.
+  (`WolverineFenceTests`). Rows of the conditional `DataStudioWolverinePinsWolverine` group, at the module's version and range (`[7.0.0, 8.0.0)`). They bring
+  `WolverineFx.RDBMS`, `Weasel.Postgresql` and `Weasel.Core` 10.0.2 and, through `WolverineFx.Marten`, Marten 10.0.1, which is above the Marten module's floor
+  (10.0.0): the live suite raises `DataStudioMartenVersion` to 10.0.1 only when it is lower (an MSBuild version comparison, with `TreatAsLocalProperty` on
+  its project element because the build passes the version it resolved as a global property), so a run at a later Marten still moves it, and the Marten
+  module's floor does not move. Measured at the floor run (packet WM-4): Marten 10.0.1, `WolverineFx`, `WolverineFx.Postgresql` and `WolverineFx.Marten`
+  7.0.0, JasperFx and JasperFx.Events 3.24.1, Weasel 10.0.2 and Npgsql 11.0.0, restored with no NU warning; the sample host takes the same switch.
