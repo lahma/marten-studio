@@ -58,7 +58,8 @@ internal sealed record WolverineTenantedParts(IMessageStore Composite, IMessageS
 
 /// <summary>
 /// What the catalog reads of a Wolverine host: the seam that lets its logic be tested without a database (D57, "The stores"). The real reading, of
-/// <c>IWolverineRuntime</c>, is <see cref="WolverineRuntimeStoreParts" />. Every member is pure: no IO, and nothing Wolverine would refresh.
+/// <c>IWolverineRuntime</c>, is <see cref="WolverineRuntimeStoreParts" />. Every member is pure: no IO, and nothing Wolverine would refresh. Only <see cref="State" />
+/// may be read before the host has started, and it resolves nothing of Wolverine's.
 /// </summary>
 internal interface IWolverineStoreParts
 {
@@ -73,14 +74,18 @@ internal interface IWolverineStoreParts
 
     /// <summary>The store inside each ancillary store of the container.</summary>
     IReadOnlyList<IMessageStore> Ancillary { get; }
+
+    /// <summary>Each <c>IMessageStore</c> registered directly in the container, which Wolverine demotes to ancillary when two claim to be the main one (GH-3226) and which no other source holds then.</summary>
+    IReadOnlyList<IMessageStore> Registered { get; }
 }
 
 /// <summary>
 /// The message stores of the application's Wolverine, read from what the runtime already holds and refreshing nothing (D57, "The stores"): <c>Stores.Main</c> unless it is a
-/// composite; each multi-tenanted store's main database and its active tenant databases; and each ancillary store. One <c>Uri</c> is one store, the first seen is kept, in the order main,
-/// tenant databases by <c>Uri</c>, ancillary stores by <c>Uri</c>. Never <c>FindAllAsync</c>, <c>FindDatabaseAsync</c>, <c>FindForTenantAsync</c> or a tenancy's refresh, which migrate a newly
-/// found tenant database; never a store's <c>Describe()</c>, whose properties carry the user name.
+/// composite or the null store; each multi-tenanted store's main database and its active tenant databases; each ancillary store; and each store registered directly in the container.
+/// One <c>Uri</c> is one store, the first seen is kept, in the order main, tenant databases by <c>Uri</c>, ancillary stores by <c>Uri</c>, the rest by <c>Uri</c>. Never <c>FindAllAsync</c>,
+/// <c>FindDatabaseAsync</c>, <c>FindForTenantAsync</c> or a tenancy's refresh, which migrate a newly found tenant database; never a store's <c>Describe()</c>, whose properties carry the user name.
 /// </summary>
+/// <remarks>The loops are indexed, never <c>foreach</c> over an interface: that would call <c>IDisposable.Dispose</c>, which <c>WolverineCallAllowListTests</c> reports wherever it is.</remarks>
 /// <param name="parts">What the runtime holds.</param>
 internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
 {
@@ -100,14 +105,17 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
         List<(IMessageStore Store, WolverineStoreKind Kind)> mains = [];
         List<(IMessageStore Store, WolverineStoreKind Kind)> tenants = [];
         List<(IMessageStore Store, WolverineStoreKind Kind)> ancillary = [];
+        List<(IMessageStore Store, WolverineStoreKind Kind)> registered = [];
 
         if (main is not null && IsListable(main))
         {
             mains.Add((main, WolverineStoreKind.Main));
         }
 
-        foreach (WolverineTenantedParts composite in tenanted)
+        for (int index = 0; index < tenanted.Count; index++)
         {
+            WolverineTenantedParts composite = tenanted[index];
+
             // The multi-tenanted store that is the runtime's main one has the main database; any other is an ancillary store's.
             bool isMain = ReferenceEquals(composite.Composite, main);
 
@@ -116,39 +124,68 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
                 (isMain ? mains : ancillary).Add((composite.Main, isMain ? WolverineStoreKind.Main : WolverineStoreKind.Ancillary));
             }
 
-            foreach (IMessageStore database in composite.Databases)
+            for (int database = 0; database < composite.Databases.Count; database++)
             {
-                if (IsListable(database))
+                if (IsListable(composite.Databases[database]))
                 {
-                    tenants.Add((database, WolverineStoreKind.TenantDatabase));
+                    tenants.Add((composite.Databases[database], WolverineStoreKind.TenantDatabase));
                 }
             }
         }
 
-        foreach (IMessageStore inner in parts.Ancillary)
+        IReadOnlyList<IMessageStore> inners = parts.Ancillary;
+
+        for (int index = 0; index < inners.Count; index++)
         {
-            if (IsListable(inner))
+            if (IsListable(inners[index]))
             {
-                ancillary.Add((inner, WolverineStoreKind.Ancillary));
+                ancillary.Add((inners[index], WolverineStoreKind.Ancillary));
+            }
+        }
+
+        IReadOnlyList<IMessageStore> direct = parts.Registered;
+
+        for (int index = 0; index < direct.Count; index++)
+        {
+            if (IsListable(direct[index]))
+            {
+                registered.Add((direct[index], ReferenceEquals(direct[index], main) ? WolverineStoreKind.Main : WolverineStoreKind.Ancillary));
             }
         }
 
         List<WolverineStoreEntry> entries = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
 
-        foreach ((IMessageStore store, WolverineStoreKind kind) in mains
-                     .Concat(tenants.OrderBy(static x => x.Store.Uri.ToString(), StringComparer.Ordinal))
-                     .Concat(ancillary.OrderBy(static x => x.Store.Uri.ToString(), StringComparer.Ordinal)))
-        {
-            string uri = store.Uri.ToString();
-
-            if (seen.Add(uri))
-            {
-                entries.Add(new WolverineStoreEntry(uri, kind, [.. store.TenantIds], store));
-            }
-        }
+        Add(mains, entries, seen, sort: false);
+        Add(tenants, entries, seen, sort: true);
+        Add(ancillary, entries, seen, sort: true);
+        Add(registered, entries, seen, sort: true);
 
         return new WolverineStoreList(WolverineHostState.Started, entries);
+    }
+
+    /// <summary>Appends a group to the list, by <c>Uri</c> when it is to be sorted, keeping the first store seen of each <c>Uri</c>.</summary>
+    private static void Add(List<(IMessageStore Store, WolverineStoreKind Kind)> group, List<WolverineStoreEntry> entries, HashSet<string> seen, bool sort)
+    {
+        List<(string Uri, IMessageStore Store, WolverineStoreKind Kind)> keyed = new(group.Count);
+
+        for (int index = 0; index < group.Count; index++)
+        {
+            keyed.Add((group[index].Store.Uri.ToString(), group[index].Store, group[index].Kind));
+        }
+
+        if (sort)
+        {
+            keyed.Sort(static (left, right) => string.CompareOrdinal(left.Uri, right.Uri));
+        }
+
+        for (int index = 0; index < keyed.Count; index++)
+        {
+            if (seen.Add(keyed[index].Uri))
+            {
+                entries.Add(new WolverineStoreEntry(keyed[index].Uri, keyed[index].Kind, new List<string>(keyed[index].Store.TenantIds), keyed[index].Store));
+            }
+        }
     }
 
     /// <summary>A store that holds messages: not a composite, whose parts are listed instead, and not the null store of an application with no durable messaging.</summary>

@@ -9,8 +9,11 @@ namespace DataStudio.Wolverine.Services;
 
 /// <summary>
 /// The parts of the catalog read from the host's own <c>IWolverineRuntime</c> (D57, "The stores"): the one place the module reads Wolverine's runtime. It reads what the runtime
-/// already holds and calls nothing that finds, refreshes or migrates; <c>WolverineCallAllowListTests</c> lists every call of it. Covered live by the module's live suite, not by the fast one.
+/// already holds and calls nothing that finds, refreshes or migrates; <c>WolverineCallAllowListTests</c> lists every call of it. Before the host has started it resolves nothing of
+/// Wolverine's: the singleton runtime is built on first resolution, so <see cref="State" /> asks the registrations and <c>ApplicationStarted</c> and every other member is read only after.
+/// Covered by the fast suite on a real Wolverine host with no persistence, and by the live suite on a real message store.
 /// </summary>
+/// <remarks>The loops are indexed, never <c>foreach</c> over an interface: that would call <c>IDisposable.Dispose</c>, which the allow-list test reports wherever it is.</remarks>
 /// <param name="services">The application's root service provider: this is a singleton.</param>
 /// <param name="lifetime">The host's lifetime, whose <c>ApplicationStarted</c> says that Wolverine has found its stores.</param>
 internal sealed class WolverineRuntimeStoreParts(IServiceProvider services, IHostApplicationLifetime lifetime) : IWolverineStoreParts
@@ -20,12 +23,15 @@ internal sealed class WolverineRuntimeStoreParts(IServiceProvider services, IHos
     {
         get
         {
-            if (services.GetService<IWolverineRuntime>() is null)
+            if (!lifetime.ApplicationStarted.IsCancellationRequested)
             {
-                return WolverineHostState.NoWolverine;
+                // Not started: the registrations say whether there is a Wolverine, and nothing is resolved. A container that cannot say is taken to have one.
+                IServiceProviderIsService? registrations = services.GetService<IServiceProviderIsService>();
+
+                return registrations is null || registrations.IsService(typeof(IWolverineRuntime)) ? WolverineHostState.NotStarted : WolverineHostState.NoWolverine;
             }
 
-            return lifetime.ApplicationStarted.IsCancellationRequested ? WolverineHostState.Started : WolverineHostState.NotStarted;
+            return services.GetService<IWolverineRuntime>() is null ? WolverineHostState.NoWolverine : WolverineHostState.Started;
         }
     }
 
@@ -44,11 +50,14 @@ internal sealed class WolverineRuntimeStoreParts(IServiceProvider services, IHos
                 return [];
             }
 
-            List<WolverineTenantedParts> result = [];
+            IReadOnlyList<MultiTenantedMessageStore> composites = stores.MultiTenanted;
+            List<WolverineTenantedParts> result = new(composites.Count);
 
-            foreach (MultiTenantedMessageStore composite in stores.MultiTenanted)
+            for (int index = 0; index < composites.Count; index++)
             {
-                result.Add(new WolverineTenantedParts(composite, composite.Main, [.. composite.Source.AllActive()]));
+                MultiTenantedMessageStore composite = composites[index];
+
+                result.Add(new WolverineTenantedParts(composite, composite.Main, new List<IMessageStore>(composite.Source.AllActive())));
             }
 
             return result;
@@ -56,5 +65,22 @@ internal sealed class WolverineRuntimeStoreParts(IServiceProvider services, IHos
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<IMessageStore> Ancillary => [.. services.GetServices<AncillaryMessageStore>().Select(static x => x.Inner)];
+    public IReadOnlyList<IMessageStore> Ancillary
+    {
+        get
+        {
+            AncillaryMessageStore[] ancillary = services.GetServices<AncillaryMessageStore>().ToArray();
+            IMessageStore[] inners = new IMessageStore[ancillary.Length];
+
+            for (int index = 0; index < ancillary.Length; index++)
+            {
+                inners[index] = ancillary[index].Inner;
+            }
+
+            return inners;
+        }
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<IMessageStore> Registered => services.GetServices<IMessageStore>().ToArray();
 }
