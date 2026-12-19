@@ -151,12 +151,11 @@ independent once step 4 is in.
   `docs/maintainers/package-budget-changes.md` for `WolverineFx`, `WolverineFx.Postgresql` and `WolverineFx.Marten`
   (tests and sample only); hard rule 18 and D57 in `docs/maintainers/hard-rules.md` and a new
   `docs/maintainers/wolverine.md`.
-- [ ] 2. **`studio-grunt`.** Scaffold `src/DataStudio.Wolverine` (csproj after `DataStudio.Kafka.csproj`, with the
-  adapter's JasperFx source-generator drop and the exact pin of the shell), its `AGENTS.md` and `CLAUDE.md`, the
-  shell's `InternalsVisibleTo`, conditional central rows (`DataStudioWolverinePinsWolverine`), the two test projects,
-  `data-studio.slnx`, `docs/maintainers/layout.md`, `StudioProjects.ReadBySuitesOfTheirOwn`, `build/TestShards.cs`
-  (`fast`, and a `wolverine` shard) with the regenerated workflows.
-- [ ] 3. **`studio-implementer`.** Registration and the fence: `AddWolverine` behind `WolverineVersionGuard` (the
+- [x] 2. ~~**`studio-grunt`.** Scaffold~~ Done in step 3's packet (WM-3): a new project moves pinned lists and fence
+  tests across the suites, which needs decisions a grunt may not make (hard rule 13), and the Fisher module's first
+  packet (`bee483ee8`) did the same. The integration test project and the `wolverine` shard moved to step 4, whose
+  live tests are the first; the shell's exact pin moved to step 11, with packing.
+- [x] 3. **`studio-implementer`.** Registration and the fence (packet WM-3, `7ea12d744`; reviewed: accepted with follow-ups, fixed in WM-3 (review)): `AddWolverine` behind `WolverineVersionGuard` (the
   shell's build; a loaded Wolverine that is not 7.x), `WolverineModuleOptions`, `WolverineCapabilities`,
   `WolverineStoreResource`, `WolverineModule : IStudioModule` (key and segment `wolverine`, rail section "Wolverine"),
   the store source without `FindAllAsync`, `WolverineText`. Tests: `WolverineFenceTests`,
