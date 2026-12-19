@@ -27,11 +27,11 @@ public class WolverineStoreCatalogTests
         WolverineStoreEntry entry = list.Stores.Should().ContainSingle().Which;
         entry.Store.Should().Be(MainUri);
         entry.Kind.Should().Be(WolverineStoreKind.Main);
-        entry.TenantIds.Should().Equal("red", "blue");
+        entry.TenantIds.Should().Equal("blue", "red");
         entry.MessageStore.Should().BeSameAs(main);
 
         FakeMessageStore.TenantIdsOf(main).Add("green");
-        entry.TenantIds.Should().Equal("red", "blue");
+        entry.TenantIds.Should().Equal("blue", "red");
     }
 
     [Fact]
@@ -89,13 +89,13 @@ public class WolverineStoreCatalogTests
     }
 
     [Fact]
-    public void A_duplicate_uri_is_listed_once_and_the_first_seen_is_kept()
+    public void A_duplicate_uri_is_listed_once_the_first_seen_is_kept_and_the_tenant_ids_of_every_store_of_the_uri_are_merged()
     {
         IMessageStore main = FakeMessageStore.Make(MainUri, MessageStoreRole.Main, "first");
         IMessageStore sameAsMain = FakeMessageStore.Make(MainUri, MessageStoreRole.Ancillary, "second");
         IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
-        IMessageStore tenant = FakeMessageStore.Make("wolverinedb://postgresql/localhost/t/wolverine", MessageStoreRole.Tenant);
-        IMessageStore tenantAgain = FakeMessageStore.Make("wolverinedb://postgresql/localhost/t/wolverine", MessageStoreRole.Ancillary);
+        IMessageStore tenant = FakeMessageStore.Make("wolverinedb://postgresql/localhost/t/wolverine", MessageStoreRole.Tenant, "zed", "alpha");
+        IMessageStore tenantAgain = FakeMessageStore.Make("wolverinedb://postgresql/localhost/t/wolverine", MessageStoreRole.Ancillary, "alpha", "mid");
 
         WolverineStoreList list = Catalog(new FakeStoreParts
         {
@@ -106,8 +106,9 @@ public class WolverineStoreCatalogTests
 
         list.Stores.Should().HaveCount(2);
         list.Stores[0].MessageStore.Should().BeSameAs(main, "the main store is seen first");
-        list.Stores[0].TenantIds.Should().Equal("first");
+        list.Stores[0].TenantIds.Should().Equal("first", "second");
         list.Stores[1].MessageStore.Should().BeSameAs(tenant);
+        list.Stores[1].TenantIds.Should().Equal("alpha", "mid", "zed");
         list.Stores[1].Kind.Should().Be(WolverineStoreKind.TenantDatabase);
     }
 
@@ -206,5 +207,30 @@ public class WolverineStoreCatalogTests
         FakeMessageStore.FailTenantIds(main, 2);
 
         FluentActions.Invoking(() => Catalog(new FakeStoreParts { Main = main }).Stores()).Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void Two_tenants_on_one_database_are_one_entry_that_holds_both_and_is_exclusively_neither()
+    {
+        // Wolverine's PostgreSQL tenancy builds one store per tenant id, even when two tenants share a database: the same Uri twice.
+        const string shared = "wolverinedb://postgresql/localhost/shared/wolverine";
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+        IMessageStore one = FakeMessageStore.Make(shared, MessageStoreRole.Tenant, "t1");
+        IMessageStore two = FakeMessageStore.Make(shared, MessageStoreRole.Tenant, "t2");
+        IMessageStore alone = FakeMessageStore.Make("wolverinedb://postgresql/localhost/alone/wolverine", MessageStoreRole.Tenant, "t3");
+        IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts
+        {
+            Main = composite,
+            MultiTenanted = [new WolverineTenantedParts(composite, main, [one, two, alone])],
+        }).Stores();
+
+        list.Stores.Select(static x => x.Store).Should().Equal(MainUri, "wolverinedb://postgresql/localhost/alone/wolverine", shared);
+        WolverineStoreEntry both = list.Stores.Single(static x => x.Store == shared);
+        both.TenantIds.Should().Equal("t1", "t2");
+        both.ExclusiveTenant.Should().BeNull("a database that holds two tenants is nobody's alone");
+        list.Stores.Single(static x => x.Store.Contains("alone", StringComparison.Ordinal)).ExclusiveTenant.Should().Be("t3");
+        list.Stores.Single(static x => x.Store == MainUri).ExclusiveTenant.Should().BeNull("a store with no tenant id is shared");
     }
 }

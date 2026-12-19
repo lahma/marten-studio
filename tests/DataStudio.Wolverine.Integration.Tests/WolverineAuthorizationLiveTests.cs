@@ -70,7 +70,7 @@ public class WolverineAuthorizationLiveTests(WolverineFixture fixture)
     }
 
     [WolverineFact]
-    public async Task A_policy_that_allows_one_tenant_lists_the_store_that_holds_it_lets_its_address_in_and_shows_the_whole_store_line_instead_of_the_counts()
+    public async Task A_policy_that_allows_one_tenant_lists_reads_and_lets_in_the_database_that_is_exclusively_that_tenants_and_no_other()
     {
         using IHost host = await StartAsync();
 
@@ -88,7 +88,7 @@ public class WolverineAuthorizationLiveTests(WolverineFixture fixture)
             state.Status.Should().Be(WolverineScopeStatus.Ready);
             state.Tenant.Should().Be("t1");
 
-            // The tenant's own view shows its counts; the page for the whole store says that it needs the whole store, and names nothing else.
+            // The database is exclusively t1's, so its counts are t1's: the tenant's own view shows them, and so does the page with no filter; nothing else is named.
             IRenderedComponent<WolverineHome> filtered = LiveWolverine.RenderPage(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(store) + "&mtenant=t1");
             LiveWolverine.Row(filtered, 0).Should().StartWith("tenant database", "wm4_auth_a/wolverine");
 
@@ -96,7 +96,8 @@ public class WolverineAuthorizationLiveTests(WolverineFixture fixture)
             whole.Authorization.Allow(static resource => resource.Store.EndsWith("/wm4_auth_a/wolverine", StringComparison.Ordinal) && resource.TenantId == "t1");
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(whole);
 
-            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_auth_a/wolverine", "Reading these counts needs access to the whole store, and your access covers only part of it.");
+            page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_auth_a/wolverine", "0", "0", "0", "n/a", "0", "0");
             page.Markup.Should().NotContain("t2").And.NotContain("wm4_auth_b").And.NotContain("wm4_auth_main");
         }
         finally

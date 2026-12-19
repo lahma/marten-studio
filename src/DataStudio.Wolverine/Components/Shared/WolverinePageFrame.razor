@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject WolverineState State
+@inject WolverinePageLog PageLog
 
 @* Every Wolverine page renders its body inside this frame (D34, D57). It draws a spinner until the store scope has resolved, then the body or the sentence that stands in for it: no Wolverine, not started, no store the
    visitor may see, store not found. A refused store reads as a missing one and names nothing. The frame is a convenience - every Data Studio service asks the policy itself (hard rule 5).
@@ -14,6 +15,10 @@
         <CascadingValue Name="@ReadyName" Value="@ready.Task" IsFixed="true">
             @ChildContent
         </CascadingValue>
+    }
+    else if (failed)
+    {
+        @Notice(WolverineText.ReadFailed)
     }
     else if (State.Status is WolverineScopeStatus.NoWolverine)
     {
@@ -45,6 +50,7 @@
 
     private bool interactive;
     private bool disposed;
+    private bool failed;
 
     /// <summary>The page's body: created once the scope resolved to a store. Its reads start from the cascaded <c>Ready</c> task, never from its own <c>OnInitializedAsync</c>.</summary>
     [Parameter]
@@ -66,7 +72,9 @@
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // The listing failed: the page stays on its spinner, and the next load asks again.
+            // The listing failed: the page says so, in the words of a body that failed (one main content), and the log has it (9722). The next scope change asks again.
+            failed = true;
+            PageLog.Failed(WolverineText.MessageStoresTitle, e);
         }
 
         State.ScopeChanged += OnScopeChanged;
@@ -95,6 +103,7 @@
 
     private async Task OnScopeChanged()
     {
+        failed = false;
         CompleteReadyIfReady();
 
         if (!disposed)

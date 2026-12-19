@@ -26,7 +26,7 @@ public class WolverineStoresPageTests
     private static (FakeStoreParts Parts, IMessageStore Main, IMessageStore Billing) TwoStores()
     {
         IMessageStore main = FakeMessageStore.Make(Main);
-        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "red", "blue");
+        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "red");
         FakeMessageStore.Counts(main, Counts(1_234, 5, 6, 14, 7_000, due: 2));
         FakeMessageStore.Counts(billing, Counts(0, 0, 0, 0, 3));
 
@@ -62,6 +62,8 @@ public class WolverineStoresPageTests
             "Kind", "Database / schema", "Incoming", "Scheduled", "Outgoing", "Oldest outgoing", "Dead letters", "Handled");
         Row(page, 0).Should().Equal("main", "app/wolverine", "1,234", "5 (2 due)", "6", "n/a", "14", "7,000");
         Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "n/a", "0", "3");
+        page.FindAll(".ms-table-cell-mono .ms-muted").Should().BeEmpty("the words '(2 due)' are the UI font's: only the numbers and the identifiers are in the code font");
+        page.Find("table.ms-table tbody tr td:nth-child(4) .ms-table-cell-mono").TextContent.Should().Be("5");
     }
 
     [Fact]
@@ -77,7 +79,7 @@ public class WolverineStoresPageTests
     }
 
     [Fact]
-    public async Task The_status_line_links_the_dead_letters_to_their_queue_with_the_store_and_the_row_does_too()
+    public async Task The_status_line_counts_the_dead_letters_and_links_nowhere_and_each_rows_own_number_opens_that_stores_queue()
     {
         (FakeStoreParts parts, _, _) = TwoStores();
         using WolverineShellContext context = new(parts);
@@ -86,8 +88,9 @@ public class WolverineStoresPageTests
 
         IElement status = page.Find(".ms-fact-line");
         Regex(status.TextContent).Should().Contain("2 stores").And.Contain("14 dead letters");
-        status.QuerySelector("a")!.GetAttribute("href").Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
-        page.Find("table.ms-table tbody tr td a").GetAttribute("href").Should().Contain("mstore=" + Uri.EscapeDataString(Main));
+        status.QuerySelectorAll("a").Should().BeEmpty("the total spans stores: it links nowhere");
+        page.Find("table.ms-table tbody tr td a").GetAttribute("href").Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
+        page.FindAll("table.ms-table tbody tr td a").Should().ContainSingle("a store with no dead letter has a number that opens nothing");
     }
 
     [Fact]
@@ -166,7 +169,7 @@ public class WolverineStoresPageTests
     }
 
     [Fact]
-    public async Task A_visitor_allowed_only_a_tenant_sees_one_line_in_place_of_the_whole_store_and_the_store_is_not_read_for_the_whole()
+    public async Task A_visitor_allowed_only_a_tenant_reads_the_store_that_is_exclusively_that_tenants_and_no_other_and_names_no_other()
     {
         (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
         using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
@@ -174,45 +177,80 @@ public class WolverineStoresPageTests
 
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
-        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "Reading these counts needs access to the whole store, and your access covers only part of it.");
-        page.Markup.Should().NotContain("blue", "no other tenant is named").And.NotContain("app/wolverine", "a store the visitor may not see is not named");
-        FakeMessageStore.FetchCalls(billing).Should().Be(0);
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "n/a", "0", "3");
+        page.Markup.Should().NotContain("app/wolverine", "a store the visitor may not see is not named");
+        FakeMessageStore.FetchCalls(billing).Should().Be(1);
         FakeMessageStore.FetchCalls(main).Should().Be(0);
     }
 
-    [Fact]
-    public async Task A_tenant_filter_shows_that_tenants_counts_and_asks_the_policy_about_the_tenant()
+    [Theory]
+    [InlineData("t1")]
+    [InlineData("t2")]
+    public async Task A_visitor_allowed_one_tenant_of_a_store_two_tenants_share_gets_the_whole_store_line_and_the_store_is_not_read(string tenant)
     {
-        IMessageStore store = FakeMessageStore.Make(Main);
-        PersistedCounts counts = Counts(10, 0, 0, 3, 0);
-        counts.Tenants["red"] = Counts(4, 1, 0, 2, 9);
-        counts.Tenants["blue"] = Counts(6, 0, 0, 1, 0);
-        FakeMessageStore.Counts(store, counts);
-        using WolverineShellContext context = new(new FakeStoreParts { Main = store }, static o => o.StoreAuthorizationPolicy = "stores");
-        context.Authorization.Allow(static resource => resource is { Store: Main, TenantId: "red" });
+        const string sharedStore = "wolverinedb://postgresql/localhost/two/wolverine";
+        IMessageStore shared = FakeMessageStore.Make(sharedStore, MessageStoreRole.Tenant, "t1", "t2");
+        FakeMessageStore.Counts(shared, Counts(9, 9, 9, 9, 9));
+        using WolverineShellContext context = new(new FakeStoreParts { Ancillary = [shared] }, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(resource => resource.Store == sharedStore && resource.TenantId == tenant);
 
-        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(Main) + "&mtenant=red");
+        // Not listed (Wolverine keeps no tenant filter inside one database), and let in by an address that names the tenant.
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(sharedStore) + "&mtenant=" + tenant);
 
-        Row(page, 0).Should().Equal("main", "app/wolverine", "4", "1", "0", "n/a", "2", "9");
-        page.Markup.Should().NotContain("blue");
-        page.FindAll("details").Should().BeEmpty("no tenant fold under a filter");
-        context.Authorization.Calls.Should().Contain(x => x.Resource == new WolverineStoreResource(Main, "red", null));
+        Row(page, 0).Should().Equal("ancillary", "two/wolverine", "These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.");
+        FakeMessageStore.FetchCalls(shared).Should().Be(0, "a row that shows no counts is not read");
+        page.Markup.Should().NotContain(">9<", "no count of the shared store reaches the page");
     }
 
     [Fact]
-    public async Task A_store_that_reports_tenants_folds_them_under_the_table_and_the_fold_is_counted()
+    public async Task A_tenant_filter_shows_counts_only_of_a_store_exclusively_that_tenants_and_the_line_on_a_shared_one()
     {
-        IMessageStore store = FakeMessageStore.Make(Main);
-        PersistedCounts counts = Counts(10, 0, 0, 3, 0);
-        counts.Tenants["red"] = Counts(4, 1, 0, 2, 9);
-        counts.Tenants["blue"] = Counts(6, 0, 0, 1, 0);
-        FakeMessageStore.Counts(store, counts);
-        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+        IMessageStore main = FakeMessageStore.Make(Main);
+        IMessageStore red = FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "red");
+        IMessageStore blue = FakeMessageStore.Make("wolverinedb://postgresql/localhost/blue/wolverine", MessageStoreRole.Tenant, "blue");
+        IMessageStore both = FakeMessageStore.Make("wolverinedb://postgresql/localhost/two/wolverine", MessageStoreRole.Tenant, "blue", "red");
+        foreach (IMessageStore store in new[] { main, red, blue, both })
+        {
+            FakeMessageStore.Counts(store, Counts(7, 0, 0, 0, 0));
+        }
 
-        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = main, Ancillary = [red, blue, both] });
 
-        page.Find("details summary").TextContent.Should().Contain("Tenants · app/wolverine (2)");
-        page.FindAll("details table tbody tr").Select(static x => x.QuerySelector("td")!.TextContent).Should().Equal("blue", "red");
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mtenant=red");
+
+        string whole = "These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the database that is exclusively blue's cannot hold red");
+        Row(page, 0).Should().Equal("main", "app/wolverine", whole);
+        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "7", "0", "0", "n/a", "0", "0");
+        Row(page, 2).Should().Equal("ancillary", "two/wolverine", whole);
+        FakeMessageStore.FetchCalls(red).Should().Be(1);
+        new[] { main, blue, both }.Select(FakeMessageStore.FetchCalls).Should().OnlyContain(static x => x == 0, "a row that shows no counts is not read");
+        page.Markup.Should().NotContain("blue/wolverine");
+        context.Authorization.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_tenant_filter_asks_the_policy_about_the_tenant_of_a_store_that_is_exclusively_its_and_hides_one_the_policy_refuses()
+    {
+        IMessageStore red = FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "red");
+        FakeMessageStore.Counts(red, Counts(1, 0, 0, 0, 0));
+        using WolverineShellContext context = new(new FakeStoreParts { Ancillary = [red] }, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource is { Store: Billing, TenantId: "red" });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(Billing) + "&mtenant=red");
+
+        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "1", "0", "0", "n/a", "0", "0");
+        context.Authorization.Calls.Should().Contain(x => x.Resource == new WolverineStoreResource(Billing, "red", null));
+
+        // The same page for a policy that refuses the tenant: not shown, and not named.
+        using WolverineShellContext refused = new(new FakeStoreParts { Ancillary = [red] }, static o => o.StoreAuthorizationPolicy = "stores");
+        refused.Authorization.Allow(static resource => resource.TenantId == null);
+
+        IRenderedComponent<WolverineHome> hidden = await OpenAsync(refused, "studio/wolverine?mstore=" + Uri.EscapeDataString(Billing) + "&mtenant=red");
+
+        hidden.Find("[data-ms-main]").TextContent.Trim().Should().Be("That message store was not found.");
+        hidden.Markup.Should().NotContain("billing");
     }
 
     [Theory]

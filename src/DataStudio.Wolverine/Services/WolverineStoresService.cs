@@ -12,21 +12,16 @@ namespace DataStudio.Wolverine.Services;
 /// <param name="DeadLetters">The dead letters.</param>
 internal sealed record WolverineCounts(int Incoming, int Scheduled, int? ScheduledDue, int Outgoing, DateTimeOffset? OldestOutgoing, int Handled, int DeadLetters);
 
-/// <summary>What one read of a store's counts gave: its own counts, and Wolverine's counts per tenant.</summary>
-/// <param name="Counts">The store's counts.</param>
-/// <param name="Tenants">Counts per tenant, by tenant id.</param>
-internal sealed record WolverineStoreSnapshot(WolverineCounts Counts, IReadOnlyDictionary<string, WolverineCounts> Tenants);
-
 /// <summary>What a visitor may read of a store's row.</summary>
 internal enum WolverineRowAccess
 {
-    /// <summary>The whole store: its counts and the counts of its tenants.</summary>
+    /// <summary>The whole store: its counts.</summary>
     Whole,
 
-    /// <summary>One tenant of the store, which the filter names.</summary>
+    /// <summary>The store is exclusively one tenant's database, and the visitor may read it for that tenant.</summary>
     Tenant,
 
-    /// <summary>Only part of the store: the row says that the counts need the whole of it.</summary>
+    /// <summary>Only part of the store, or a store its tenants share: the row says that its counts are the whole store's and need access to all of it. Such a store is not read.</summary>
     NeedsWholeStore,
 }
 
@@ -34,39 +29,36 @@ internal enum WolverineRowAccess
 /// <param name="Entry">The store.</param>
 /// <param name="Access">What the visitor may read of it.</param>
 /// <param name="Counts">The counts shown, or <see langword="null" /> when none is.</param>
-/// <param name="Tenants">The first tenants' counts, by tenant id, for the fold; empty with a tenant filter.</param>
-/// <param name="TenantCount">How many tenants the store reports counts for.</param>
 /// <param name="Failure">Why the read failed, or <see langword="null" />.</param>
-internal sealed record WolverineStoreRow(
-    WolverineStoreEntry Entry,
-    WolverineRowAccess Access,
-    WolverineCounts? Counts,
-    IReadOnlyList<KeyValuePair<string, WolverineCounts>> Tenants,
-    int TenantCount,
-    WolverineReadFailure? Failure);
+internal sealed record WolverineStoreRow(WolverineStoreEntry Entry, WolverineRowAccess Access, WolverineCounts? Counts, WolverineReadFailure? Failure);
 
 /// <summary>
 /// The Message stores page's reads (D57): for each store the visitor may see, the counts Wolverine reports (<c>IMessageStoreAdmin.FetchCountsAsync</c>, exact, one query per store per refresh interval and shared
-/// by every circuit), judged before a cached value is served: a whole-store read asks <c>(Store, null, null)</c>, a read filtered to a tenant asks <c>(Store, tenant, null)</c>.
+/// by every circuit), judged before a cached value is served.
 /// </summary>
+/// <remarks>
+/// <b>Wolverine keeps no tenant filter inside one database</b>, so a count is the whole database's: it is a whole-store read, asked <c>(Store, null, null)</c>, unless the store is exclusively one tenant's database
+/// (<see cref="WolverineStoreEntry.ExclusiveTenant" />), where <c>(Store, tenant, null)</c> opens it too. A tenant filter narrows the stores to the databases that can hold the tenant and never the rows of a shared
+/// one: under it a store shows counts only if it is exclusively that tenant's, and a shared store says that its counts need the whole store. A row that shows no counts is not read.
+/// </remarks>
 /// <param name="authorization">The module's policies.</param>
 /// <param name="reads">The runner every read goes through.</param>
 /// <param name="cache">The shared snapshots.</param>
 internal sealed class WolverineStoresService(WolverineAuthorization authorization, WolverineReads reads, WolverineSnapshotCache cache)
 {
-    /// <summary>The most tenants a row's fold lists.</summary>
-    public const int MaxTenantsShown = 50;
+    /// <summary>The kind of read this service's counts are, which keys them in the shared snapshots.</summary>
+    internal const string CountsRead = "counts";
 
     /// <summary>Reads the rows of <paramref name="stores" /> for the visitor, in their order.</summary>
     /// <param name="stores">The stores the visitor may see.</param>
-    /// <param name="tenant">The tenant filter, or <see langword="null" /> for the whole of each store.</param>
+    /// <param name="tenant">The tenant filter, or <see langword="null" /> for none.</param>
     /// <param name="cancellationToken">Abandons the call; a read other circuits wait on goes on.</param>
     public async Task<IReadOnlyList<WolverineStoreRow>> ReadAsync(IReadOnlyList<WolverineStoreEntry> stores, string? tenant, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        // One question per store, then every read at once: a slow store does not hold the others.
-        List<(WolverineStoreEntry Entry, WolverineRowAccess Access, Task<WolverineReadResult<WolverineStoreSnapshot>>? Read)> started = [];
+        // One question set per store, then every read at once: a slow store does not hold the others.
+        List<(WolverineStoreEntry Entry, WolverineRowAccess Access, Task<WolverineReadResult<WolverineCounts>>? Read)> started = [];
 
         foreach (WolverineStoreEntry entry in stores)
         {
@@ -74,18 +66,33 @@ internal sealed class WolverineStoresService(WolverineAuthorization authorizatio
 
             if (tenant is not null)
             {
-                // A store that holds tenants and not this one has nothing for it; one the visitor may not read for the tenant is not shown, and not named.
-                if ((entry.TenantIds.Count > 0 && !entry.TenantIds.Contains(tenant, StringComparer.Ordinal))
-                    || !await authorization.IsAuthorizedAsync(entry.Store, tenant, null, cancellationToken))
+                // A store that holds other tenants and not this one has nothing for it.
+                if (entry.TenantIds.Count > 0 && !entry.TenantIds.Contains(tenant, StringComparer.Ordinal))
                 {
                     continue;
                 }
 
-                started.Add((entry, WolverineRowAccess.Tenant, ReadSnapshotAsync(entry, cancellationToken)));
+                if (entry.ExclusiveTenant is null)
+                {
+                    // Shared (or conjoined): its counts are every tenant's, which no filter narrows.
+                    started.Add((entry, WolverineRowAccess.NeedsWholeStore, null));
+                }
+                else if (await authorization.IsAuthorizedAsync(entry.Store, tenant, null, cancellationToken))
+                {
+                    started.Add((entry, WolverineRowAccess.Tenant, ReadCounts(entry, cancellationToken)));
+                }
+
+                // Exclusively the tenant's and refused: not shown, and not named.
+                continue;
             }
-            else if (await authorization.IsAuthorizedAsync(entry.Store, null, null, cancellationToken))
+
+            if (await authorization.IsAuthorizedAsync(entry.Store, null, null, cancellationToken))
             {
-                started.Add((entry, WolverineRowAccess.Whole, ReadSnapshotAsync(entry, cancellationToken)));
+                started.Add((entry, WolverineRowAccess.Whole, ReadCounts(entry, cancellationToken)));
+            }
+            else if (entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken))
+            {
+                started.Add((entry, WolverineRowAccess.Tenant, ReadCounts(entry, cancellationToken)));
             }
             else
             {
@@ -95,64 +102,43 @@ internal sealed class WolverineStoresService(WolverineAuthorization authorizatio
 
         List<WolverineStoreRow> rows = [];
 
-        foreach ((WolverineStoreEntry entry, WolverineRowAccess access, Task<WolverineReadResult<WolverineStoreSnapshot>>? read) in started)
+        foreach ((WolverineStoreEntry entry, WolverineRowAccess access, Task<WolverineReadResult<WolverineCounts>>? read) in started)
         {
             if (read is null)
             {
-                rows.Add(new WolverineStoreRow(entry, access, null, [], 0, null));
+                rows.Add(new WolverineStoreRow(entry, access, null, null));
                 continue;
             }
 
-            WolverineReadResult<WolverineStoreSnapshot> result = await read.ConfigureAwait(false);
+            WolverineReadResult<WolverineCounts> result = await read.ConfigureAwait(false);
 
-            rows.Add(result.Value is { } snapshot ? Row(entry, access, snapshot, tenant) : new WolverineStoreRow(entry, access, null, [], 0, result.Failure));
+            rows.Add(new WolverineStoreRow(entry, access, result.Value, result.Failure));
         }
 
         return rows;
     }
 
-    private Task<WolverineReadResult<WolverineStoreSnapshot>> ReadSnapshotAsync(WolverineStoreEntry entry, CancellationToken cancellationToken) =>
+    private Task<WolverineReadResult<WolverineCounts>> ReadCounts(WolverineStoreEntry entry, CancellationToken cancellationToken) =>
         cache.GetAsync(
+            CountsRead,
             entry.Store,
             () => reads.RunAsync(entry.Store, token => FetchAsync(entry, token), CancellationToken.None),
             cancellationToken);
 
     /// <summary>The counts of a store, which Wolverine's member reads without a token: the wait is the timeout's.</summary>
-    private static async Task<WolverineStoreSnapshot> FetchAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    private static async Task<WolverineCounts> FetchAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
     {
         // Awaited as a plain Task and read after it completed: awaiting a Task of Wolverine's own type would put that type in the compiler's awaiter machinery, which the allow-list would have to name by the
         // state machine's generated name.
         Task<PersistedCounts> fetch = entry.MessageStore.Admin.FetchCountsAsync();
-        await ((Task) fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        // A read abandoned at the timeout may fault later: its failure is observed here, so that it is no unobserved task exception (the runner has already said the read failed).
+        Task observed = fetch;
+        _ = observed.ContinueWith(static task => _ = task.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+        await observed.WaitAsync(cancellationToken).ConfigureAwait(false);
         PersistedCounts counts = fetch.Result;
 
-        Dictionary<string, WolverineCounts> tenants = new(StringComparer.Ordinal);
-
-        foreach (KeyValuePair<string, PersistedCounts> pair in counts.Tenants)
-        {
-            tenants[pair.Key] = Map(pair.Value);
-        }
-
-        return new WolverineStoreSnapshot(Map(counts), tenants);
-    }
-
-    private static WolverineCounts Map(PersistedCounts counts) =>
-        new(counts.Incoming, counts.Scheduled, counts.ScheduledDue, counts.Outgoing, counts.OldestOutgoing, counts.Handled, counts.DeadLetter);
-
-    private static WolverineStoreRow Row(WolverineStoreEntry entry, WolverineRowAccess access, WolverineStoreSnapshot snapshot, string? tenant)
-    {
-        if (tenant is not null)
-        {
-            // The tenant's own counts when the store reports them; the whole store's when the store is this tenant's own database; nothing otherwise.
-            WolverineCounts? counts = snapshot.Tenants.TryGetValue(tenant, out WolverineCounts? known)
-                ? known
-                : entry.TenantIds.Contains(tenant, StringComparer.Ordinal) ? snapshot.Counts : null;
-
-            return new WolverineStoreRow(entry, access, counts, [], 0, null);
-        }
-
-        List<KeyValuePair<string, WolverineCounts>> shown = [.. snapshot.Tenants.OrderBy(static x => x.Key, StringComparer.Ordinal).Take(MaxTenantsShown)];
-
-        return new WolverineStoreRow(entry, access, snapshot.Counts, shown, snapshot.Tenants.Count, null);
+        return new WolverineCounts(counts.Incoming, counts.Scheduled, counts.ScheduledDue, counts.Outgoing, counts.OldestOutgoing, counts.Handled, counts.DeadLetter);
     }
 }

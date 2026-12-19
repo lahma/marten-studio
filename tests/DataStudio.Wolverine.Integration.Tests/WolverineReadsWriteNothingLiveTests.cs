@@ -84,8 +84,17 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
             await WolverineFixture.ExecuteAsync(connection, "create table wolverine.created_by_a_read (id int)", TestContext.Current.CancellationToken);
             string afterObject = await LiveWolverine.SnapshotAsync(connection, "wolverine");
 
+            // pg_class does not list a function: only the snapshot's pg_proc part sees this one.
+            await WolverineFixture.ExecuteAsync(connection, "create function wolverine.created_by_a_read() returns int language sql as 'select 1'", TestContext.Current.CancellationToken);
+            string afterFunction = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            await WolverineFixture.ExecuteAsync(connection, "create or replace function wolverine.created_by_a_read() returns int language sql as 'select 2'", TestContext.Current.CancellationToken);
+            string afterReplaced = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
             afterRow.Should().NotBe(before, "a row written is a different snapshot");
             afterObject.Should().NotBe(afterRow, "an object created is a different snapshot");
+            afterFunction.Should().NotBe(afterObject, "a function created is a different snapshot");
+            afterReplaced.Should().NotBe(afterFunction, "a function whose body was replaced is a different snapshot");
         }
         finally
         {

@@ -80,6 +80,7 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddSingleton<WolverineCapabilityGuard>();
         services.TryAddSingleton<WolverineSnapshotCache>();
         services.TryAddSingleton<WolverineReads>();
+        services.TryAddSingleton<WolverinePageLog>();
 
         // Scoped, because each is about one circuit: the visitor, the store it is pointed at and what it has been told.
         services.TryAddScoped<WolverineAuthorization>();

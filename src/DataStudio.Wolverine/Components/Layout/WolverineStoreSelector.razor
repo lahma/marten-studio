@@ -5,6 +5,7 @@
 @inject StudioShellDescriptor Descriptor
 @inject IShellSettings Settings
 @inject ILogger<WolverineStoreSelector> Logger
+@inject WolverinePageLog PageLog
 
 @* The header's scope on a Wolverine page (D34, D57): the module's own selector, drawn by the shell in place of the host's ScopeSelector, with the same markup and classes. A picker only while the
    visitor may see two or more stores - the rule the other selectors apply - and a tenant filter beside it, typed, "All tenants" while it is empty. The address carries ?mstore=<address>&mtenant=<id> and
@@ -52,7 +53,7 @@
                    @bind:set="OnTenantTypedAsync"
                    @bind:event="oninput"
                    @onkeydown="OnTenantKeyAsync" />
-            <button type="button" class="ms-btn ms-btn-sm" aria-label="@WolverineText.ApplyTenant" @onclick="ApplyTenantAsync">Apply</button>
+            <button type="button" class="ms-btn ms-btn-sm" aria-label="@WolverineText.ApplyTenant" @onclick="ApplyTenantAsync">@WolverineText.ApplyTenantButton</button>
         </div>
     }
 </div>
@@ -85,13 +86,10 @@
 
             tenantText = State.Tenant ?? string.Empty;
         }
-        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
-        {
-            // The circuit went away while the stores were being listed.
-        }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Logger.LogDebug(e, "Data Studio could not list the message stores this visitor may see");
+            // The listing failed (or the circuit went away while it ran): the frame says so on the page, and the log has it once per window.
+            PageLog.Failed(WolverineText.StoreLabel, e);
         }
         finally
         {
