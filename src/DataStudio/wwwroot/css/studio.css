@@ -19474,29 +19474,6 @@ dialog.ms-modal::backdrop {
 
 /* Dead letters (UX3-FINAL 7): its filter bar is the shell's compact filter bar (.ms-compact-filters, the WM-10 section below, where the rules this paragraph used to hold are). */
 
-/* ===== WM-5: one dead letter of the Wolverine module (D55, the detail shape) ===== */
-
-/* The one rule no existing class gives: the body on the left and its facts at the side from 1100 px, the facts below the body under it. No class of the sheet that a module may use draws it: the pages already borrow
-   .ms-db-breadcrumb and .ms-event-filters, which are shared parts' own, but .ms-k-detail-grid has the same rule and is the Kafka record page's, named for it, in the Kafka module's section, so this one is the Wolverine
-   detail page's own. Every value is a token or the same breakpoint. */
-.ms-wdl-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ms-space-lg);
-    align-items: start;
-}
-
-.ms-wdl-primary,
-.ms-wdl-side {
-    min-width: 0;
-}
-
-@media (min-width: 1100px) {
-    .ms-wdl-grid {
-        grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-    }
-}
-
 /* ===== WM-10 (review): a compact filter bar (D55 rule 1) ===== */
 
 /* A list page that opens with a filter bar, a status line and perhaps a one-line notice must start its list within 300 px. .ms-compact-filters, on the page (.ms-page), is the shape the store kit's Dead letters page took in
@@ -19612,6 +19589,12 @@ dialog.ms-modal::backdrop {
     width: 11.5rem;
 }
 
+/* The headings and the cells of the table have the same inline padding: the table is also `.ms-doc-meta-table`, whose cells are padded less than the `.ms-table` headings are, so the body started 12 px left of its own headings. */
+.ms-wm-headers th,
+.ms-wm-headers td {
+    padding-inline: var(--ms-space-md);
+}
+
 .ms-wm-header-name {
     white-space: nowrap;
 }
@@ -19644,6 +19627,12 @@ dialog.ms-modal::backdrop {
         row-gap: var(--ms-space-xs);
     }
 
+    /* The free space is split between two auto margins, one on each side of Find, as `space-between` split it before this rule: the Find box stands midway between the scope and the actions, and a wrapped second row still ends with
+       the actions. (Flexbox resolves auto margins before `justify-content`, so an auto margin on the actions alone took all of it and moved Find next to the scope.) */
+    .ms-header .ms-header-left {
+        margin-right: auto;
+    }
+
     .ms-header .ms-header-right {
         margin-left: auto;
     }
@@ -19653,10 +19642,22 @@ dialog.ms-modal::backdrop {
         min-width: 6rem;
     }
 
-    .ms-scope-selector .ms-input.ms-header-select {
+    /* Only the box that opens beside a tenant list ("Other…": it follows the select, in the store kit's selector and the Wolverine module's). The box drawn alone, where a store has more tenants than a list holds, keeps its width,
+       so that a GUID of a tenant id fits in it. */
+    .ms-scope-selector select + .ms-input.ms-header-select {
         width: 7.5rem;
         min-width: 0;
     }
+}
+
+/* ===== WM-16: a side panel's key column fits the panel (D26) ===== */
+
+/* `.ms-kv-row` gives its key 12rem, sized for a page-wide list, and in a detail page's side panel (445 px at 1440 px, the Marten document detail's metadata panel and the Wolverine dead letter's) that left the value 209 px, so a type
+   name or an address took three lines and a GUID two. A key of the panel is at most "Conversation id", "Upsert function" or "Execution time": 7rem holds each on one line (measured: every key of both panels is one line, and 8rem left the value
+   16 px too narrow for an address of two lines), and the value takes the rest. Only the panels' own rows
+   (`.ms-doc-meta-section`) change; the page-wide `.ms-kv` lists keep their 12rem. */
+.ms-doc-meta-section .ms-kv-row {
+    grid-template-columns: 7rem 1fr;
 }
 
 /* ==========================================================================

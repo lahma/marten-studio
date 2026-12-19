@@ -223,6 +223,9 @@ Source
 [ColumnStarted]
 Started
 
+[ColumnStatus]
+Status
+
 [ColumnStickyEndpoints]
 Sticky endpoints
 
@@ -568,6 +571,9 @@ No dead letter matches these filters.
 [NoDurabilityAgent]
 This application's durability mode runs no durability agent, so the dead letters stay marked for replay until an agent runs.
 
+[NoDurabilityAgentOne]
+This application's durability mode runs no durability agent, so the dead letter stays marked for replay until an agent runs.
+
 [NoEndpoints]
 Wolverine has no endpoint of its own or of the application's.
 
@@ -724,6 +730,9 @@ Remove
 [ReplayAllMatching]
 Replay all matching…
 
+[ReplayAlreadyMarked]
+This dead letter is already marked for replay.
+
 [ReplayArchivedFirst]
 Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived.
 
@@ -741,6 +750,9 @@ WolverineModuleOptions.Capabilities.ReplayDeadLetters
 
 [ReplayExplanation]
 Replay marks the dead letters for replay. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. The studio sends nothing and runs no handler.
+
+[ReplayExplanationOne]
+Replay marks this dead letter for replay. Wolverine's durability agent then moves it back to the inbox, where the application's handlers run it again. The studio sends nothing and runs no handler.
 
 [ReplayMatchingTitle]
 Replay all matching dead letters?

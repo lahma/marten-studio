@@ -162,8 +162,37 @@ public class WolverineStoreSelectorTests
         selector.Markup.Should().NotContain("No message store");
         selector.Find(".ms-header-control span[title]").TextContent.Should().Be("app/wolverine", "a store in scope that is not listed is drawn as the one-store branch draws a store");
         selector.Find(".ms-header-control span[title]").GetAttribute("title").Should().Be(Main, "the whole address is the title");
-        selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("All tenants", "red", "Other…");
+        selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("red", "Other…");
         selector.Find("select#ms-wolverine-tenant option[selected]").TextContent.Should().Be("red");
+    }
+
+    [Fact]
+    public void A_tenant_only_visitors_list_has_no_all_tenants_and_typing_another_tenant_they_may_read_keeps_the_store_while_a_visitor_whose_store_is_listed_still_has_all_tenants()
+    {
+        using WolverineShellContext tenantOnly = new(Tenanted(), static o => o.StoreAuthorizationPolicy = "stores");
+        tenantOnly.Authorization.Allow(static resource => resource.TenantId is "red" or "blue");
+        tenantOnly.Navigate("studio/wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main) + "&mtenant=red");
+        IRenderedComponent<WolverineStoreSelector> selector = tenantOnly.Render<WolverineStoreSelector>();
+        selector.WaitForAssertion(() => selector.FindAll("select#ms-wolverine-tenant").Should().ContainSingle());
+        WolverineState state = tenantOnly.Services.GetRequiredService<WolverineState>();
+
+        // "All tenants" is a whole-store read, which this visitor is refused: choosing it would put the store out of scope under them, so it is not offered.
+        selector.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().NotContain("All tenants");
+        state.AvailableStores.Should().BeEmpty();
+
+        selector.Find("select#ms-wolverine-tenant").Change(" (other)");
+        selector.Find("input#ms-wolverine-tenant-other").Change("blue");
+
+        selector.WaitForAssertion(() => tenantOnly.CurrentUri.Should().Contain("mtenant=blue"));
+        state.Status.Should().Be(WolverineScopeStatus.Ready);
+        state.ActiveStore!.Store.Should().Be(Main, "the store stays in scope");
+        selector.FindAll(".ms-scope-unavailable").Should().BeEmpty();
+        selector.FindAll("select#ms-wolverine-tenant").Should().ContainSingle("the tenant control stays");
+
+        using WolverineShellContext listed = new(Tenanted());
+        listed.Navigate("studio/wolverine");
+        IRenderedComponent<WolverineStoreSelector> whole = listed.Render<WolverineStoreSelector>();
+        whole.WaitForAssertion(() => whole.FindAll("select#ms-wolverine-tenant option").Select(static x => x.TextContent).Should().Equal("All tenants", "blue", "red", "Other…"));
     }
 
     [Fact]

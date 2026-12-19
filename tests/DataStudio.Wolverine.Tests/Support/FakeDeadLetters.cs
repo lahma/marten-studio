@@ -106,6 +106,7 @@ public class FakeDeadLetters : DispatchProxy
     /// <param name="body">The stored body as text, or <see langword="null" /> for none stored.</param>
     /// <param name="contentType">The envelope's content type.</param>
     /// <param name="id">Its id, or a new one.</param>
+    /// <param name="executionTime">When it was to run, or <see langword="null" /> for no time.</param>
     public static DeadLetterEnvelope Letter(
         string messageType = "Orders.PlaceOrder",
         string exceptionType = "System.InvalidOperationException",
@@ -116,7 +117,8 @@ public class FakeDeadLetters : DispatchProxy
         bool replayable = false,
         string? body = "{\"orderId\":42}",
         string? contentType = "application/json",
-        Guid? id = null)
+        Guid? id = null,
+        DateTimeOffset? executionTime = null)
     {
         Guid identity = id ?? Guid.NewGuid();
         DateTimeOffset at = failedAt ?? new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
@@ -137,7 +139,7 @@ public class FakeDeadLetters : DispatchProxy
             envelope.Data = Encoding.UTF8.GetBytes(body);
         }
 
-        return new DeadLetterEnvelope(identity, null, envelope, messageType, endpoint, "orders-service", exceptionType, exceptionMessage, at, replayable)
+        return new DeadLetterEnvelope(identity, executionTime, envelope, messageType, endpoint, "orders-service", exceptionType, exceptionMessage, at, replayable)
         {
             FailedAt = at,
             FailureGroup = exceptionType + "#1",

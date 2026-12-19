@@ -326,11 +326,11 @@ public class WolverineStateTests
         };
 
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
-        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await state.ReloadAsync(TestContext.Current.CancellationToken);
         announced.Should().Be(0);
 
         parts.Registered = [.. parts.Registered, FakeMessageStore.Make("wolverinedb://postgresql/localhost/zzz/wolverine", MessageStoreRole.Ancillary)];
-        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await state.ReloadAsync(TestContext.Current.CancellationToken);
 
         announced.Should().Be(1);
         state.AvailableStores.Should().HaveCount(4);
@@ -391,14 +391,11 @@ public class WolverineStateTests
         await state.SetStoreAsync(Main);
         Asked(Main).Should().Be(3, "going back to a store is a change of the store in scope");
 
-        // A timer's reload (the Stores and Nodes pages) keeps the list: it asks again only when the store's tenant ids changed.
+        // A page's reload, timed or not (the Stores and Nodes pages' refresh), keeps the list: it asks again only when the store's tenant ids changed.
         context.Authorization.ClearCalls();
-        await state.ReloadAsync(relistTenants: false, TestContext.Current.CancellationToken);
-        Asked(Main).Should().Be(0);
-
-        // A reload that says so asks again.
-        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
-        Asked(Main).Should().Be(3);
+        await state.ReloadAsync(TestContext.Current.CancellationToken);
+        await state.ReloadAsync(TestContext.Current.CancellationToken);
+        Asked(Main).Should().Be(0, "a refresh costs the policy nothing");
     }
 
     [Fact]

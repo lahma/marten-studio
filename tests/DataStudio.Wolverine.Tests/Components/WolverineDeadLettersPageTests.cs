@@ -68,6 +68,22 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
+    public void The_last_column_is_headed_replays_when_the_store_counts_replays_and_status_when_it_only_carries_the_chips()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(replayable: true));
+
+        Open(context).FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().EndWith("Replays");
+
+        letters.Capabilities = DeadLetterCapabilities.All & ~DeadLetterCapabilities.ReplayHistory;
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().EndWith("Status");
+        Row(page, 0)[^1].Should().Be("marked for replay");
+    }
+
+    [Fact]
     public void A_dead_letter_that_is_not_marked_for_replay_wears_no_chip_and_the_status_line_says_nothing_of_the_replay_until_one_is()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

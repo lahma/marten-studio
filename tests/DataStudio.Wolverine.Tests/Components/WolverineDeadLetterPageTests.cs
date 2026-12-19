@@ -102,6 +102,40 @@ public class WolverineDeadLetterPageTests
         page.FindAll("aside table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
     }
 
+    [Fact]
+    public void The_optional_rows_of_the_envelope_are_each_there_once_when_the_dead_letter_has_the_value_and_in_the_sections_order()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(tenant: "t1", executionTime: new DateTimeOffset(2026, 12, 1, 11, 30, 0, TimeSpan.Zero));
+        letter.Envelope.SagaId = "saga-7";
+        letter.Envelope.ReplyUri = new Uri("local://replies/");
+        letter.LastReplayedAt = new DateTimeOffset(2026, 12, 3, 9, 15, 0, TimeSpan.Zero);
+        letter.ArchivedAt = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        string[] envelope = [.. page.FindAll("aside section.ms-doc-meta-section")[1].QuerySelectorAll(".ms-kv-row").Select(static x => Text(x.QuerySelector(".ms-kv-key")!) + "=" + Text(x.QuerySelector(".ms-kv-value")!))];
+        envelope.Should().Equal(
+            "Source=orders-service",
+            "Destination=local://orders/",
+            "Received at=local://orders/",
+            "Reply to=local://replies/",
+            "Sent at=2026-12-01 10:00:00",
+            "Execution time=2026-12-01 11:30:00",
+            "Correlation id=corr-1",
+            "Conversation id=11111111-2222-3333-4444-555555555555",
+            "Saga id=saga-7",
+            "Attempts=3",
+            "Replays=0",
+            "Last replayed=2026-12-03 09:15:00",
+            "Archived=2026-12-04 08:00:00");
+
+        // The facts of the identity line (failed at, the tenant) are not repeated in the side.
+        page.FindAll("aside .ms-kv-key").Select(static x => Text(x)).Should().NotContain("Failed at").And.NotContain("Tenant");
+    }
+
     [Theory]
     [InlineData(null, "no body is stored", "No body is stored for this dead letter.")]
     [InlineData("a plain body", "not JSON", "12 bytes of text/plain. The studio shows a body only when it is JSON.")]
