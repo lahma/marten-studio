@@ -68,6 +68,9 @@ The long form is in [`security.md`](security.md). The short form:
   commit, delete or alter call at all. Its capabilities (`SearchRecords`, `ReadPayloads`, `ExportRecords`, `LiveTail`)
   are off by default, and every cluster and topic it reads is asked of your own policies first
   ([kafka.md](kafka.md)).
+- **The Wolverine module's read never sends, runs, migrates or claims.** It reads each message store through Wolverine's own API, bounded (50 rows a page)
+  and under `QueryTimeout`; its only writes are replaying and discarding dead letters, off by default. It shows no inbox or outbox message's body, has no
+  page for sagas, recurring schedules or actors, and its suites run on PostgreSQL only ([wolverine.md](wolverine.md#limits)).
 - **Audit.** Every mutating operation and every refusal is written to a 500-entry in-memory ring (the
   Activity page) *and* to your `ILogger` under the reserved event ids **9200–9299**, which is the copy
   that survives a deployment. 9200 `ActionPerformed`, 9201 `ActionFailed`, 9202 `CapabilityDenied`, 9203

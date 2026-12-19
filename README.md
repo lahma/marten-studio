@@ -60,6 +60,13 @@ applied, export what you find and tail topics live. It never creates a topic, co
 | [![Kafka topic](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/kafka-topic.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/kafka-topic.png) | [![Kafka search](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/kafka-search.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/kafka-search.png) |
 | **A topic**: partitions, watermarks, configuration and each consumer group's lag | **Search**: records in a time window, showing exactly what was read |
 
+## Wolverine
+
+For an app whose [Wolverine](https://wolverinefx.net) 7 keeps its durable messaging in a database. See each message store's counts, the dead
+letters with their exceptions, headers and bodies, the messages no node is moving, the scheduled messages, which node holds which agent, and the handlers
+Wolverine found. Turn on the capabilities you need to replay or discard dead letters. A read never sends a message, runs a handler, migrates a database or
+claims an envelope: everything is read through Wolverine's own API.
+
 There are more screenshots in [docs/screenshots.md](https://github.com/lahma/marten-studio/blob/main/docs/screenshots.md).
 
 ## Install
@@ -164,7 +171,7 @@ dotnet run --project samples/DataStudio.Sample.Marten
 
 With nothing configured, a sample starts throwaway containers, says so in a banner and seeds demo data. It never falls
 back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka side by side, and
-`samples/DataStudio.Sample.Postgres` the Postgres module alone, `samples/DataStudio.Sample.Sqlite` the SQLite module and `samples/DataStudio.Sample.Fisher` the Fisher module (neither needs Docker). The sign-ins, switches and seed data are in
+`samples/DataStudio.Sample.Postgres` the Postgres module alone, `samples/DataStudio.Sample.Wolverine` Marten and Wolverine with the Wolverine module, `samples/DataStudio.Sample.Sqlite` the SQLite module and `samples/DataStudio.Sample.Fisher` the Fisher module (neither of the last two needs Docker). The sign-ins, switches and seed data are in
 [docs/sample.md](https://github.com/lahma/marten-studio/blob/main/docs/sample.md).
 
 ## Documentation
@@ -179,6 +186,7 @@ back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka sid
 | [Fisher module](https://github.com/lahma/marten-studio/blob/main/docs/fisher.md) | Stores and tenancy, capabilities, a read never provisions, documents, events, projections, schema |
 | [Databases from a phone or tablet](https://github.com/lahma/marten-studio/blob/main/docs/device-databases.md) | Taking a consistent copy of an app's SQLite or Fisher file, and reading it on the desktop |
 | [Kafka module](https://github.com/lahma/marten-studio/blob/main/docs/kafka.md) | Clusters, topics, search, redaction, export, live tail, limits |
+| [Wolverine module](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, nodes, handlers |
 | [Diagnostics API](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
 | [Security model](https://github.com/lahma/marten-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/marten-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
 | [LINQ mode](https://github.com/lahma/marten-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/marten-studio/blob/main/docs/connection.md), [compaction](https://github.com/lahma/marten-studio/blob/main/docs/compaction.md) | Single features in depth |
