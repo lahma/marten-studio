@@ -26,7 +26,7 @@ page of the Wolverine module has data within a few seconds.
 ## What is configured
 
 `SampleWolverine.Configure` is the host of #220: Wolverine 7 with `IntegrateWithWolverine()` on one database, Marten's conjoined multi-tenancy, durable inbox and
-outbox with inbox partitioning (`EnableInboxPartitioning`), `InboxStaleTime` and `OutboxStaleTime` of ten minutes, `UnknownMessageBehavior.DeadLetterQueue`,
+outbox with inbox partitioning (`EnableInboxPartitioning`), an `InboxStaleTime` of one minute and an `OutboxStaleTime` of ten minutes, `UnknownMessageBehavior.DeadLetterQueue`,
 `UseWolverineManagedEventSubscriptionDistribution`, the `Balanced` durability mode, and an ancillary Marten store (`IBillingStore`). `WolverineFx.RuntimeCompilation`
 generates the handlers when the host starts.
 
@@ -43,6 +43,7 @@ raises the Marten it restores to 10.0.1, only when it is lower. The Marten modul
 | `ChargeInvoice` | stored as an `Invoice` in the billing store |
 | `NotifyPartner` | always times out; carries `Authorization: Bearer …`, which the Wolverine module masks |
 | `RemindCustomer` | scheduled 2 minutes, 7 minutes, 25 minutes, 2 hours, 9 hours and 2 days ahead |
+| `SyncInventory` | always fails with a transient exception; `OnException<…>().Requeue().AndPauseProcessing(30 minutes)` pauses its durable local queue, and the messages sent to it wait in the inbox, unowned, which Wolverine's recovery leaves alone while the listener is paused: the Stuck messages page shows them as incoming messages no node is handling once they are a minute old |
 | `UnknownNotice` | has no handler: dead-lettered as an unknown message |
 | `WebhookEvent` | sent to the queue `local://webhooks?code=abc123`, whose address carries a secret the module masks (`code=•••`) |
 

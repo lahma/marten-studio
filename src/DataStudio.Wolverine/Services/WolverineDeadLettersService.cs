@@ -152,7 +152,7 @@ internal sealed record WolverineHeader(string Name, string Value, bool Masked)
     /// <param name="name">The header's name.</param>
     /// <param name="value">Its value.</param>
     public static WolverineHeader Of(string name, string? value) =>
-        IsDenied(name) ? new WolverineHeader(name, WolverineText.MaskedHeader, true) : new WolverineHeader(name, value ?? string.Empty, false);
+        IsDenied(name) ? new WolverineHeader(name, WolverineText.MaskedHeader, true) : new WolverineHeader(name, WolverineDisplay.AddressesIn(value ?? string.Empty), false);
 }
 
 /// <summary>One dead letter as the detail page shows it: facts, headers and body, never the envelope's message.</summary>
@@ -370,7 +370,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 deadLetter.Id,
                 deadLetter.MessageType,
                 deadLetter.ExceptionType,
-                deadLetter.ExceptionMessage,
+                WolverineDisplay.AddressesIn(deadLetter.ExceptionMessage),
                 WolverineDisplay.Address(deadLetter.ReceivedAt),
                 WolverineTenant.Normalize(deadLetter.Envelope.TenantId),
                 deadLetter.FailedAt ?? deadLetter.SentAt,
@@ -453,7 +453,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             // Only an endpoint's key is an address; the others are names of types and groups, which the address may carry.
             string key = filter.Grouping == WolverineGrouping.Endpoint ? WolverineDisplay.Address(summary.Key) : summary.Key;
 
-            groups.Add(new WolverineDeadLetterGroup(key, summary.Title, summary.Count, summary.FirstFailedAt, summary.LastFailedAt, string.Equals(key, summary.Key, StringComparison.Ordinal)));
+            groups.Add(new WolverineDeadLetterGroup(key, summary.Title is { } title ? WolverineDisplay.AddressesIn(title) : null, summary.Count, summary.FirstFailedAt, summary.LastFailedAt, string.Equals(key, summary.Key, StringComparison.Ordinal)));
         }
 
         return new WolverineDeadLetterGroups(groups, features, SharedByTenants(entry, false));
@@ -509,8 +509,8 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             deadLetter.Id,
             deadLetter.MessageType,
             deadLetter.ExceptionType,
-            deadLetter.ExceptionMessage,
-            Empty(deadLetter.FailureTitle),
+            WolverineDisplay.AddressesIn(deadLetter.ExceptionMessage),
+            Empty(deadLetter.FailureTitle) is { } failureTitle ? WolverineDisplay.AddressesIn(failureTitle) : null,
             Empty(deadLetter.FailureGroup),
             WolverineDisplay.Address(deadLetter.ReceivedAt),
             WolverineDisplay.Address(deadLetter.Source),

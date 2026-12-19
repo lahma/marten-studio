@@ -191,14 +191,16 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> quiet = Open(context);
 
-        quiet.Find("details.ms-wl-more summary").TextContent.Should().Be("More filters");
-        quiet.Find("details.ms-wl-more").HasAttribute("open").Should().BeFalse("no folded filter is in force");
-        quiet.Find("details.ms-wl-more").QuerySelectorAll("label").Select(static x => x.TextContent).Should().Contain(["Failed from (UTC)", "Failed until (UTC)", "Replayable"]);
+        quiet.Find("details.ms-filter-fold summary").TextContent.Should().Be("More filters");
+        quiet.Find("details.ms-filter-fold").HasAttribute("open").Should().BeFalse("no folded filter is in force");
+        quiet.Find("details.ms-filter-fold").GetAttribute("data-ms-remember").Should().Be("wolverine.dead-letters.filters", "the browser remembers the fold");
+        quiet.Find("details.ms-filter-fold").QuerySelectorAll("label").Select(static x => x.TextContent).Should().Contain(["Failed from (UTC)", "Failed until (UTC)", "Replayable"]);
         quiet.Find("form > .ms-event-filter:first-child label").TextContent.Should().Be("Message type", "the filters a visitor starts from stand in the bar");
 
         IRenderedComponent<WolverineDeadLetters> filtered = Open(context, "?replayable=yes");
 
-        filtered.Find("details.ms-wl-more").HasAttribute("open").Should().BeTrue("a filter in force is never hidden");
+        filtered.Find("details.ms-filter-fold").HasAttribute("open").Should().BeTrue("a filter in force is never hidden");
+        filtered.Find("details.ms-filter-fold").HasAttribute("data-ms-current").Should().BeTrue("and the script opens it whatever the browser remembered");
     }
 
     [Fact]

@@ -18,6 +18,9 @@ internal sealed class SampleTraffic(IServiceScopeFactory scopes, ILogger<SampleT
     /// <summary>The customers whose orders fail, in the order the traffic uses them: each name starts with what the handler decides on.</summary>
     private static readonly string[] Failing = ["Declined Dennis", "Backorder Brian", "Blocked Bob", "Declined Dana", "Backorder Bella"];
 
+    /// <summary>The items of the first messages for the queue that pauses itself.</summary>
+    private static readonly string[] InventorySkus = ["SKU-1001", "SKU-1002", "SKU-1003"];
+
     private int sent;
 
     /// <inheritdoc />
@@ -66,6 +69,12 @@ internal sealed class SampleTraffic(IServiceScopeFactory scopes, ILogger<SampleT
                     new NotifyPartner("https://partner.example.com/hooks/orders"),
                     new DeliveryOptions { TenantId = "acme" }.WithHeader("Authorization", "Bearer sample-token-not-a-real-secret")).ConfigureAwait(false);
 
+                // Three messages for the queue that pauses itself (see SampleWolverine): the first one pauses it, and the others wait in the inbox.
+                foreach (string sku in InventorySkus)
+                {
+                    await bus.PublishAsync(new SyncInventory(sku), new DeliveryOptions { TenantId = "initech" }).ConfigureAwait(false);
+                }
+
                 // The message nothing handles, and one for the queue whose address carries a secret.
                 await bus.PublishAsync(new UnknownNotice("Nothing handles this."), new DeliveryOptions { TenantId = "globex" }).ConfigureAwait(false);
                 await bus.PublishAsync(new WebhookEvent("order.placed"), new DeliveryOptions { TenantId = "acme" }).ConfigureAwait(false);
@@ -102,6 +111,12 @@ internal sealed class SampleTraffic(IServiceScopeFactory scopes, ILogger<SampleT
             await WithBusAsync(
                 bus => bus.PublishAsync(new ChargeInvoice(Guid.NewGuid(), customer, 20m + (number % 7 * 11m)), new DeliveryOptions { TenantId = tenant }).AsTask(),
                 cancellationToken).ConfigureAwait(false);
+        }
+
+        // Another message for the paused queue, now and then: it waits in the inbox with the others.
+        if (number % 5 == 0)
+        {
+            await WithBusAsync(bus => bus.PublishAsync(new SyncInventory($"SKU-{2000 + number}"), new DeliveryOptions { TenantId = tenant }).AsTask(), cancellationToken).ConfigureAwait(false);
         }
 
         // Something nothing handles, now and then.

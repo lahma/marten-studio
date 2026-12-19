@@ -19472,29 +19472,7 @@ dialog.ms-modal::backdrop {
     min-width: 0;
 }
 
-/* Dead letters (UX3-FINAL 7): the rows above the list are spaced by half the page's gap, and from 1200 px a filter's label stands beside its box, so the three filters are one row of a
-   box's height. 1200 px is the content width at which the three labels and their boxes fit one line (the rail takes 240 of it); below it the filters are stacked as they were, never worse.
-   A label is one line, and a box takes the width of its text field and not the whole filter. Nothing is cut and nothing is widened. */
-.ms-dl-page {
-    gap: var(--ms-space-sm);
-}
-
-@media (min-width: 1200px) {
-    .ms-dl-page .ms-event-filter {
-        flex-direction: row;
-        align-items: center;
-        gap: var(--ms-space-sm);
-    }
-
-    .ms-dl-page .ms-event-filter-label {
-        flex: none;
-        white-space: nowrap;
-    }
-
-    .ms-dl-page .ms-event-filter .ms-input {
-        width: auto;
-    }
-}
+/* Dead letters (UX3-FINAL 7): its filter bar is the shell's compact filter bar (.ms-compact-filters, the WM-10 section below, where the rules this paragraph used to hold are). */
 
 /* ===== WM-5: one dead letter of the Wolverine module (D55, the detail shape) ===== */
 
@@ -19519,72 +19497,68 @@ dialog.ms-modal::backdrop {
     }
 }
 
-/* ===== WM-10: the Wolverine module's list pages start within 300 px (D55 rule 1) ===== */
+/* ===== WM-10 (review): a compact filter bar (D55 rule 1) ===== */
 
-/* Dead letters, Scheduled messages and Message handlers each open with a filter bar, a status line and (for the first two) a one-line notice before the list. Measured in Chromium at 1440 x 900 the stacked filters made the list
-   start at 442, 366 and 329 px. From 1200 px (the content width at which a filter and its label fit one line; the rail takes 240 of it) a filter's label stands beside its box, so the bar is one row of a box's height, and the
-   page's rows are spaced by half the page's gap, as the store kit's Dead letters page does (.ms-dl-page); below 1200 px the filters stack as they always did. Every class here is new and every value a token (D26). */
-.ms-wl-page {
+/* A list page that opens with a filter bar, a status line and perhaps a one-line notice must start its list within 300 px. .ms-compact-filters, on the page (.ms-page), is the shape the store kit's Dead letters page took in
+   UX3-FINAL 7 and now the Wolverine module's list pages take too: the rows above the list are spaced by half the page's gap, and from 1200 px (the content width at which a filter and its label fit one line; the rail takes
+   240 of it) a filter's label stands beside its box, so the bar is one row of a box's height. Below 1200 px the filters stack as they always did. A label is one line, and a box takes the width of its text field and not the whole
+   filter. Nothing is cut and nothing is widened. */
+.ms-compact-filters {
     gap: var(--ms-space-sm);
 }
 
-.ms-wl-page .ms-event-filters {
+@media (min-width: 1200px) {
+    .ms-compact-filters .ms-event-filter {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--ms-space-sm);
+    }
+
+    .ms-compact-filters .ms-event-filter-label {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .ms-compact-filters .ms-event-filter .ms-input {
+        width: auto;
+    }
+}
+
+/* .ms-compact-filters-tight, with it on the page, is for a bar that has more filters than one row holds at the default size: the bar takes no margin of its own under it (the page's gap spaces it), a smaller padding and row gap,
+   and from 1200 px a text box is 10rem (160 px) wide, which a type name scrolls inside, so that four filters, the Clear button and the fold's summary (.ms-filter-fold) share one row. */
+.ms-compact-filters-tight .ms-event-filters {
     margin-bottom: 0;
     padding: var(--ms-space-sm) var(--ms-space-md);
     gap: var(--ms-space-sm) var(--ms-space-md);
 }
 
 @media (min-width: 1200px) {
-    .ms-wl-page .ms-event-filter {
-        flex-direction: row;
-        align-items: center;
-        gap: var(--ms-space-sm);
-    }
-
-    .ms-wl-page .ms-event-filter-label {
-        flex: none;
-        white-space: nowrap;
-    }
-
-    .ms-wl-page .ms-event-filter .ms-input {
-        width: auto;
-    }
-
-    /* A text box is ten characters of the studio's face wide, which is what the filters here take (a type name scrolls inside it), so that the bar's four filters, its Clear button and the fold's summary share one row. */
-    .ms-wl-page .ms-event-filter input.ms-input[type="text"] {
+    .ms-compact-filters-tight .ms-event-filter input.ms-input[type="text"] {
         width: 10rem;
     }
 }
 
-/* The Dead letter queue has nine filters, which are not one row at any width. The four a visitor starts from stand in the bar; the others fold in a disclosure of the bar's own (the browser keeps no memory of it, and it opens
-   by itself while one of them filters, so a filter in force is never hidden). */
-.ms-wl-more {
+/* The fold of a filter bar's less used filters (FilterFold): its summary stands in the bar's row while it is closed, and it takes the whole row when it is open, with its filters in rows of their own. */
+.ms-filter-fold {
     flex: none;
 }
 
-.ms-wl-more[open] {
+.ms-filter-fold[open] {
     flex: 1 0 100%;
 }
 
-.ms-wl-more > summary {
+.ms-filter-fold > summary {
     cursor: pointer;
     color: var(--ms-color-text-secondary);
     font-size: var(--ms-font-size-sm);
 }
 
-.ms-wl-more > .ms-wl-more-filters {
+.ms-filter-fold > .ms-filter-fold-body {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--ms-space-sm) var(--ms-space-md);
     margin-top: var(--ms-space-sm);
-}
-
-@media (min-width: 1200px) {
-    .ms-wl-page .ms-wl-more-filters .ms-event-filter {
-        flex-direction: row;
-        align-items: center;
-    }
 }
 
 /* ==========================================================================

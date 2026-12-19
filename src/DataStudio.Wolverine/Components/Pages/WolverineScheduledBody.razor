@@ -10,7 +10,7 @@
    only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the view; the
    list refreshes on demand and never on a timer. A scheduled message is never cancelled or rescheduled from here. *@
 
-<div class="ms-page ms-wl-page">
+<div class="ms-page ms-compact-filters ms-compact-filters-tight">
     <PageHeader Title="@WolverineText.ScheduledTitle" AboutKey="wolverine:scheduled" Actions="@RefreshAction">
         <About>
             <p>@WolverineText.ScheduledAbout</p>

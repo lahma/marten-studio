@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DataStudio.Wolverine.Services;
@@ -40,29 +41,27 @@ internal static class WolverineDisplay
     }
 
     /// <summary>
-    /// An address as the module may draw it: without its user info, with the value of every query parameter masked (<c>?code=•••</c>, the names kept) and without its fragment. Scheme, host, port and path are left as they are.
-    /// Addresses can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>), and Wolverine's HTTP transport makes an endpoint's address the outbound URL itself, so every address the module draws goes through here.
+    /// An address as the module may draw it: without its user info and its fragment, the value of every query parameter and of every <c>;</c>-parameter masked (<c>?code=•••</c>, <c>;jsessionid=•••</c>, the names kept), and a path segment that
+    /// looks like a token masked whole. Scheme, host, port and the short, meaningful segments of the path (<c>/api/orders</c>) are left as they are. Addresses can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>, a Slack,
+    /// Discord or Telegram token that is a segment of the path), and Wolverine's HTTP transport makes an endpoint's address the outbound URL itself, so every address the module draws goes through here (D57).
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>By hand, for every string.</b> System.Uri would normalize what it parses (a trailing slash, a lower-cased host, an escaped path) and cannot parse a relative or a malformed address at all, so the same rule is applied to the text of an
-    /// absolute address, a relative one and one that is neither, and an address without <c>@</c>, <c>?</c> and <c>#</c> is returned unchanged (the same text, so that it still equals what a filter compares it with).
+    /// absolute address, a relative one and one that is neither, and an address that carries nothing is returned as the same text (so that it still equals what a filter compares it with).
     /// </para>
     /// <para>
-    /// The rule: everything from the first <c>#</c> is dropped; the user info is whatever stands before the last <c>@</c> of the authority, which is the text after <c>scheme://</c> (or after a leading <c>//</c>, or from the start of a string with no
-    /// scheme) up to the first <c>/</c> or <c>\</c>, and it is removed with its <c>@</c>; the query is what follows the first <c>?</c>, split at <c>&amp;</c>: <c>name=value</c> becomes <c>name=•••</c> (a pair with an empty value is left, there is nothing to hide),
-    /// and a pair with no <c>=</c> becomes <c>•••</c> whole, because a bare token is as likely to be the secret as to be a name. An <c>@</c> in the path stays.
+    /// The rule: everything from the first <c>#</c> is dropped; the user info is whatever stands before the last <c>@</c> of the authority, which is the text after <c>scheme://</c> (or after a leading <c>//</c>, or from the start of a string with
+    /// no scheme) up to the first <c>/</c> or <c>\</c>, and it is removed with its <c>@</c>; the query is what follows the first <c>?</c>, split at <c>&amp;</c>: <c>name=value</c> becomes <c>name=•••</c> (a pair with an empty value is left,
+    /// there is nothing to hide), and a pair with no <c>=</c> becomes <c>•••</c> whole, because a bare token is as likely to be the secret as to be a name. The path is what follows the authority, split at <c>/</c> and <c>\</c>: in each segment a
+    /// <c>;</c>-parameter's value is masked the same way, and a segment of <see cref="TokenSegmentLength" /> characters or more, or one that holds <c>:</c>, <c>=</c> or <c>%</c> (not counting its <c>;</c>-parameters), is masked whole. An
+    /// <c>@</c> in the path stays.
     /// </para>
     /// </remarks>
     /// <param name="address">The address, or any text that is shown as one.</param>
     public static string Address(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
-
-        if (address.AsSpan().IndexOfAny('@', '?', '#') < 0)
-        {
-            return address;
-        }
 
         string text = address;
         int fragment = text.IndexOf('#', StringComparison.Ordinal);
@@ -81,13 +80,20 @@ internal static class WolverineDisplay
             text = text[..mark];
         }
 
-        text = WithoutUserInfo(text);
+        (int start, int end) = Authority(text);
+        string authority = WithoutUserInfo(text.AsSpan(start, end - start));
+        string path = MaskedPath(text.AsSpan(end));
+        string cleaned = string.Concat(text.AsSpan(0, start), authority, path);
 
-        return string.IsNullOrEmpty(query) ? text : text + "?" + MaskedQuery(query);
+        return string.IsNullOrEmpty(query) ? cleaned : cleaned + "?" + MaskedQuery(query);
     }
 
+    /// <summary>The shortest path segment that is taken for a token and masked whole: Slack's, Discord's and Telegram's tokens are 24, 68 and 35 characters, a meaningful segment (<c>orders</c>, <c>webhooks</c>) is shorter.</summary>
+    public const int TokenSegmentLength = 16;
+
     /// <summary>
-    /// Free text that may hold addresses (a node's description, a node record's): each <c>scheme://…</c> in it goes through <see cref="Address(string)" />, the rest is as it was.
+    /// Free text that may hold addresses (a node's description, a node record's, a dead letter's exception message, its failure title and a header's value): each <c>scheme://…</c> in it goes through <see cref="Address(string)" />, the
+    /// rest is as it was. Wolverine's HTTP transport writes the outbound URL into its own error message.
     /// </summary>
     /// <param name="text">The text.</param>
     public static string AddressesIn(string text)
@@ -99,7 +105,8 @@ internal static class WolverineDisplay
 
     private static readonly Regex AddressInText = new(@"[A-Za-z][A-Za-z0-9+.\-]*://[^\s""'<>]+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    private static string WithoutUserInfo(string text)
+    /// <summary>Where the authority is: after <c>scheme://</c> or a leading <c>//</c>, else from the start; it ends at the first <c>/</c> or <c>\</c>.</summary>
+    private static (int Start, int End) Authority(string text)
     {
         int start = 0;
         int scheme = text.IndexOf("://", StringComparison.Ordinal);
@@ -114,11 +121,75 @@ internal static class WolverineDisplay
         }
 
         int end = text.AsSpan(start).IndexOfAny('/', '\\');
-        end = end < 0 ? text.Length : start + end;
 
-        int at = text.AsSpan(start, end - start).LastIndexOf('@');
+        return (start, end < 0 ? text.Length : start + end);
+    }
 
-        return at < 0 ? text : text.Remove(start, at + 1);
+    private static string WithoutUserInfo(ReadOnlySpan<char> authority)
+    {
+        int at = authority.LastIndexOf('@');
+
+        return (at < 0 ? authority : authority[(at + 1)..]).ToString();
+    }
+
+    /// <summary>The path, from its first separator, with each segment cleaned and the separators kept as they were.</summary>
+    private static string MaskedPath(ReadOnlySpan<char> path)
+    {
+        if (path.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        StringBuilder result = new(path.Length);
+        int segmentStart = 0;
+
+        for (int i = 0; i <= path.Length; i++)
+        {
+            if (i < path.Length && path[i] is not ('/' or '\\'))
+            {
+                continue;
+            }
+
+            result.Append(MaskedSegment(path[segmentStart..i]));
+
+            if (i < path.Length)
+            {
+                result.Append(path[i]);
+            }
+
+            segmentStart = i + 1;
+        }
+
+        return result.ToString();
+    }
+
+    private static string MaskedSegment(ReadOnlySpan<char> segment)
+    {
+        int parameters = segment.IndexOf(';');
+        ReadOnlySpan<char> name = parameters < 0 ? segment : segment[..parameters];
+
+        if (name.Length >= TokenSegmentLength || name.IndexOfAny(':', '=', '%') >= 0)
+        {
+            return WolverineText.MaskedQueryValue;
+        }
+
+        if (parameters < 0)
+        {
+            return segment.ToString();
+        }
+
+        StringBuilder result = new(segment.Length);
+        result.Append(name);
+
+        foreach (string parameter in segment[(parameters + 1)..].ToString().Split(';'))
+        {
+            int equals = parameter.IndexOf('=', StringComparison.Ordinal);
+
+            result.Append(';');
+            result.Append(equals < 0 ? (parameter.Length == 0 ? string.Empty : WolverineText.MaskedQueryValue) : equals == parameter.Length - 1 ? parameter : parameter[..(equals + 1)] + WolverineText.MaskedQueryValue);
+        }
+
+        return result.ToString();
     }
 
     /// <summary>Whether what stands before a <c>://</c> is a scheme for this rule's purpose: anything with no slash in it, so that a malformed scheme (a space, a stray character) still ends where the authority begins and its user info is removed.</summary>

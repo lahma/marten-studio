@@ -69,10 +69,27 @@ public sealed class BrowserSuiteFixture : IAsyncLifetime
             ("dead-letters", "[data-ms-main] table.ms-table tbody tr"),
             ("scheduled", "[data-ms-main] table.ms-table tbody tr"),
             ("nodes", "[data-ms-main] table.ms-table tbody tr"),
+            // The rows of the queue that paused itself are Wolverine's own "recoverable" once they are older than the sample's inbox stale time, a minute.
+            ("stuck", "[data-ms-main] details.ms-finding-row"),
         })
         {
-            await studio.Page.GotoAsync(Host.WolverineUrl(path), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = timeout });
-            await studio.Page.Locator(row).First.WaitForAsync(new LocatorWaitForOptions { Timeout = timeout });
+            // A page whose data is not there yet is read again: the stuck rows only count once they are a minute old.
+            DateTime until = DateTime.UtcNow + StudioPage.WarmUpTimeout;
+
+            while (true)
+            {
+                await studio.Page.GotoAsync(Host.WolverineUrl(path), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = timeout });
+
+                try
+                {
+                    await studio.Page.Locator(row).First.WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
+                    break;
+                }
+                catch (TimeoutException) when (DateTime.UtcNow < until)
+                {
+                    // Not yet: ask the page again.
+                }
+            }
         }
     }
 

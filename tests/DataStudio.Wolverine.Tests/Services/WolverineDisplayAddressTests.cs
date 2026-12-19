@@ -88,6 +88,54 @@ public class WolverineDisplayAddressTests
         text.Should().NotContain("abc123");
     }
 
+    [Theory]
+    [InlineData("https://hooks.slack.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token", "https://hooks.slack.com/services/T0123ABCD/B0123ABCD/•••")]
+    [InlineData("https://discord.com/api/webhooks/123456789012345678/aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789aBcDeFgHiJkLmNoPqRsTuVwXyZ01", "https://discord.com/api/webhooks/•••/•••")]
+    [InlineData("https://api.telegram.org/bot123456:ABC-DEF1234ghIkl/sendMessage", "https://api.telegram.org/•••/sendMessage")]
+    [InlineData("http://h.example.com/app/page;jsessionid=Sess1on1d;other=x?q=1", "http://h.example.com/app/page;jsessionid=•••;other=•••?q=•••")]
+    [InlineData("http://h.example.com/a/b%2Fc/d", "http://h.example.com/a/•••/d")]
+    [InlineData("http://h.example.com/a/k=v/d", "http://h.example.com/a/•••/d")]
+    public void A_secret_in_the_path_is_masked_whole_and_a_semicolon_parameters_value_is_masked(string address, string shown)
+    {
+        string text = WolverineDisplay.Address(address);
+
+        text.Should().Be(shown);
+        text.Should().NotContain("Secret").And.NotContain("aBcDeFg").And.NotContain("ABC-DEF").And.NotContain("Sess1on1d");
+    }
+
+    [Theory]
+    [InlineData("http://api.example.com/api/orders", "http://api.example.com/api/orders")]
+    [InlineData("http://api.example.com/api/orders/", "http://api.example.com/api/orders/")]
+    [InlineData("http://api.example.com/v1/customers/42/profile", "http://api.example.com/v1/customers/42/profile")]
+    [InlineData("local://datastudio.sample.wolverine.messaging.placeorder/", "local://datastudio.sample.wolverine.messaging.placeorder/")]
+    [InlineData("http://api.example.com/users/me@corp", "http://api.example.com/users/me@corp")]
+    public void A_short_meaningful_path_is_kept(string address, string shown) =>
+        WolverineDisplay.Address(address).Should().Be(shown);
+
+    [Fact]
+    public void A_path_segment_of_sixteen_characters_is_masked_and_one_of_fifteen_is_kept()
+    {
+        WolverineDisplay.Address("http://h.example.com/" + new string('a', 15)).Should().EndWith("/" + new string('a', 15));
+        WolverineDisplay.Address("http://h.example.com/" + new string('a', WolverineDisplay.TokenSegmentLength)).Should().EndWith("/•••");
+    }
+
+    [Fact]
+    public void The_store_address_is_never_passed_through_the_rule_and_a_database_name_in_it_is_whole()
+    {
+        // The store's own Uri (wolverinedb://engine/server/database/schema) is shown by StoreName and never by Address.
+        WolverineDisplay.StoreName("wolverinedb://postgresql/localhost/a_long_database_name/wolverine").Should().Be("a_long_database_name/wolverine");
+    }
+
+    [Fact]
+    public void Text_that_holds_an_address_is_cleaned_whole_an_exception_message_a_failure_title_and_a_header_value()
+    {
+        const string Url = "http://u:abc123@hooks.example.com/services/T0123ABCD/B0123ABCD/abc123abc123abc123abc123?code=abc123";
+        const string Cleaned = "http://hooks.example.com/services/T0123ABCD/B0123ABCD/•••?code=•••";
+
+        WolverineDisplay.AddressesIn($"The outbound call to {Url} failed with 500.").Should().Be($"The outbound call to {Cleaned} failed with 500.");
+        WolverineDisplay.AddressesIn("No http client is registered for " + Url).Should().Be("No http client is registered for " + Cleaned);
+    }
+
     [Fact]
     public void Masking_an_address_again_changes_nothing() =>
         WolverineDisplay.Address(WolverineDisplay.Address("http://u:p@h/x?code=abc123&sig=1#f")).Should().Be(WolverineDisplay.Address("http://u:p@h/x?code=abc123&sig=1#f"));

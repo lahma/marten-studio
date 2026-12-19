@@ -49,6 +49,24 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>
+    /// The main content's top, and the rows of every standing line above it that the page can draw: a notice that stays (the "every tenant" line), a write's outcome sentence and the selection bar. A line's rows are the distance from its top
+    /// to the top of the element after it, which holds its own height and the gap that follows (D55 lets a notice that stays push the main content down by its own rows, so the budget is judged with them taken out).
+    /// </summary>
+    private const string StandingLinesScript =
+        """
+        () => {
+            const main = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility())[0];
+            const page = main.parentElement;
+            const lines = [...page.querySelectorAll(':scope > .ms-line-disclosure, :scope > [role=status][aria-label], :scope > [role=group]')].filter(e => e.checkVisibility() && e.nextElementSibling !== null);
+            return {
+                mainTop: main.getBoundingClientRect().top,
+                standing: lines.reduce((sum, e) => sum + (e.nextElementSibling.getBoundingClientRect().top - e.getBoundingClientRect().top), 0),
+                lines: lines.map(e => (e.getAttribute('aria-label') || e.className || e.tagName).toString()),
+            };
+        }
+        """;
+
     /// <summary>Every visible element that draws text, and every form control and code element, with a first family that is not one of the studio's two.</summary>
     private const string FontOffendersScript =
         """
@@ -150,6 +168,17 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                     problems.Add($"{name}: the rail shows the sections [{string.Join(", ", sections)}] and {railPaths.Length} entries, expected the Wolverine section beside the Marten module's entries");
                 }
 
+                // The sample's queue that pauses itself leaves incoming rows no node handles: Wolverine's own recoverable-incoming read counts them, and the page shows the finding.
+                if (path == "stuck")
+                {
+                    int findings = await studio.Page.Locator("[data-ms-main] details.ms-finding-row#stuck-IncomingNotHandled").CountAsync();
+
+                    if (findings != 1)
+                    {
+                        problems.Add($"{name}: shows {findings} 'Incoming messages no node is handling' findings, expected one (the SyncInventory messages of the queue that paused itself)");
+                    }
+                }
+
                 // The sample has two message stores (the main Marten store and the billing store): the Message stores page lists both.
                 if (path.Length == 0)
                 {
@@ -187,6 +216,72 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             problems.Should().BeEmpty("every page holds D55, D56 and D25: {0}", string.Join("; ", problems));
             studio.AssertClean("walking the seven pages");
+        });
+    }
+
+    /// <summary>
+    /// The pages that can carry standing lines are measured with every one of them present at once, as D55 measures a page: the main content's top minus the rows of the notices that stay is within 300 px. The raw top is reported too. The
+    /// Scheduled messages page draws one standing line (the "every tenant" notice, which this sample's shared store always has); the Dead letter queue draws that notice, a write's outcome sentence and the selection bar.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_dead_letter_queue_and_scheduled_messages_start_within_the_budget_with_every_standing_line_present()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-standing-lines", fixture.Host, "operator", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            List<string> measurements = [];
+
+            async Task<double> MeasureAsync(string name)
+            {
+                JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(StandingLinesScript);
+                double top = m.GetProperty("mainTop").GetDouble();
+                double standing = m.GetProperty("standing").GetDouble();
+                string lines = string.Join(", ", m.GetProperty("lines").EnumerateArray().Select(static x => x.GetString()));
+                measurements.Add(string.Format(CultureInfo.InvariantCulture, "{0}: main content top {1:0.#} px with the standing lines present ({2}), the rows of those lines {3:0.#} px, so {4:0.#} px of {5:0} px", name, top, lines, standing, top - standing, MainBudget));
+
+                return top - standing;
+            }
+
+            // Scheduled messages: the notice that stays is on the page.
+            await studio.GoAsync(fixture.Host.WolverineUrl("scheduled"));
+            await SettledAsync(studio, "scheduled");
+            double scheduled = await MeasureAsync("Scheduled messages (notice)");
+
+            // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then the selection bar with another row selected.
+            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters"));
+            await SettledAsync(studio, "dead letters");
+            ILocator boxes = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]");
+            await boxes.First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+            double notice = await MeasureAsync("Dead letter queue (notice)");
+
+            await boxes.First.CheckAsync();
+            await studio.Page.Locator("[role=group] button", new PageLocatorOptions { HasTextString = "Replay selected" }).First.ClickAsync();
+            ILocator dialog = studio.Page.GetByRole(AriaRole.Dialog);
+            await dialog.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+            await dialog.Locator("button.ms-button-primary").ClickAsync();
+            await studio.Page.Locator("[role=status][aria-label='" + WolverineText.OutcomeLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+            await SettledAsync(studio, "dead letters after a write");
+            double outcome = await MeasureAsync("Dead letter queue (notice, outcome)");
+
+            await studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]").Nth(1).CheckAsync();
+            await studio.Page.Locator("[role=group][aria-label='" + WolverineText.SelectionBarLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+            double all = await MeasureAsync("Dead letter queue (notice, outcome, selection bar)");
+
+            string directory = Path.Combine(AppContext.BaseDirectory, "browser-measurements");
+            Directory.CreateDirectory(directory);
+            await File.AppendAllLinesAsync(Path.Combine(directory, "wolverine-standing-lines.txt"), measurements, TestContext.Current.CancellationToken);
+
+            foreach (string line in measurements)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(line);
+            }
+
+            foreach ((string name, double top) in new[] { ("Scheduled messages", scheduled), ("Dead letter queue, notice", notice), ("Dead letter queue, notice and outcome", outcome), ("Dead letter queue, every standing line", all) })
+            {
+                top.Should().BeLessThanOrEqualTo(MainBudget, $"{name}: the main content starts within the budget once the rows of the notices that stay are taken out (D55); measurements: {string.Join(" | ", measurements)}");
+            }
+
+            studio.AssertClean("measuring the standing lines");
         });
     }
 
