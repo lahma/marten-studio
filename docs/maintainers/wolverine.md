@@ -40,12 +40,15 @@ tables are values on the page, and the studio never creates what is missing.
 | `ServiceCapabilities.ReadFrom` | also reads every event store, document store and `DbContext` | the two descriptor constructors |
 | `new MessageDescriptor(Type, IWolverineRuntime)` | builds the message's routing | `MessageHandlerDescriptor`, which reads the chain |
 
-*The stores.* The module lists what `IWolverineRuntime.Stores` already holds, and refreshes nothing: `Stores.Main` when it is not a composite
-(`MessageStoreRole.Composite`); for each `Stores.MultiTenanted` store, its `Main` and its `Source.AllActive()`; and the `Inner` of each
-`AncillaryMessageStore` the host's container holds. They are told apart by their `Uri` (`wolverinedb://{engine}/{server}/{database}/{schema}`), and one
-`Uri` is one store. A tenant database appears once Wolverine itself has found it. A store's `Describe()` is never shown, because its properties carry the
-user name. Before the host has started (`IHostApplicationLifetime.ApplicationStarted`), the module lists no store and says that Wolverine has not
-started.
+*The stores.* The module lists what Wolverine already holds, and refreshes nothing: `Stores.Main` when it is neither a composite
+(`MessageStoreRole.Composite`) nor Wolverine's empty `NullMessageStore`; for each `Stores.MultiTenanted` store, its `Main` and its
+`Source.AllActive()`; the `Inner` of each `AncillaryMessageStore` the host's container holds; and each `IMessageStore` the container holds, because
+a store registered directly is in none of the others when Wolverine demotes it (two stores that both claim to be the main one: Wolverine keeps one
+and demotes the other to `Ancillary`, GH-3226). The container's registrations are Wolverine's singletons, built by the time the host has started.
+They are told apart by their `Uri` (`wolverinedb://{engine}/{server}/{database}/{schema}`), and one `Uri` is one store. A tenant database appears once
+Wolverine itself has found it. A store's `Describe()` is never shown, because its properties carry the user name. Before the host has started
+(`IHostApplicationLifetime.ApplicationStarted`), the module resolves nothing of Wolverine, lists no store and says that Wolverine has not started; a
+host with no Wolverine is told by its registrations (`IServiceProviderIsService`), never by building Wolverine's runtime.
 
 *The allow-list.* `WolverineCallAllowListTests` reads the IL of `DataStudio.Wolverine.dll` and matches every call, virtual call, constructor call and method
 group whose target is declared in an assembly whose name starts with `Wolverine` or `JasperFx`, a lambda's body included (a method token it cannot resolve
