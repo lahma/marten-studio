@@ -1279,3 +1279,10 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
   for its handlers and `Testcontainers.PostgreSql` for its throwaway database (D18), all already in the budget, and restores Marten 10.0.1 by the live suite's switch.
   **`Microsoft.Playwright` 1.62.0** is also referenced by `tests/DataStudio.Wolverine.Integration.Tests`, whose `Browser/` folder walks the module's seven pages over that
   sample and holds D55's budget, D56's fonts, a clean console and no sideways scroll; it skips with a reason without Chromium locally and throws on CI (D19).
+- **`DataStudioWolverineLatest` 7.2.0** (packet WM-11): the newest Wolverine the suites also run at (`--wolverine-version latest`, `WOLVERINE_VERSION` in
+  `marten-latest.yml`). It moves `WolverineFx`, `WolverineFx.Postgresql`, `WolverineFx.Marten` and `WolverineFx.RuntimeCompilation` together, in the projects that set
+  `DataStudioWolverinePinsWolverine` only; `WolverineFx.RuntimeCompilation` gets a row following `DataStudioWolverineVersion` (`[…, 8.0.0)`) for those projects, and the
+  Kafka sample's row stays at 7.0.0. `WolverineFx.Marten` 7.2.0 asks for Marten 10.3.1 and Weasel 10.2.0, so `DataStudioWolverineMartenFloor` (10.0.1) and
+  `DataStudioWolverineMartenLatest` (10.3.1) select the minimum the live suite and the sample raise Marten to, only when it is lower; the Marten module's floor does
+  not move. No package added. The members the module calls are identical in 7.0.0 and 7.2.0, and the `wolverine` shard passed at both. `Pack` packs at the floor
+  only, and the package's nuspec names `DataStudio [x.y.z]`, `WolverineFx [7.0.0, 8.0.0)` and the shell's assets pack, nothing else.
