@@ -36,18 +36,21 @@ internal sealed record WolverineScheduledGroups(IReadOnlyList<WolverineScheduled
 
 /// <summary>
 /// The Scheduled messages page's reads (D57): the store's own <c>IScheduledMessages</c> (never a composite's, never <c>IWolverineRuntime.QueryScheduledAsync</c>), 50 a page with the filters of the address and no more:
-/// <b>never</b> a tenant (it only routes a query to a tenant's database), <b>never</b> a saga id (Wolverine filters it in memory), <b>never</b> a group id and <b>never</b> message ids. Authorized as a whole-store read unless the
+/// <b>never</b> a message type (Wolverine filters it in memory), <b>never</b> a tenant (it only routes a query to a tenant's database), <b>never</b> a saga id (Wolverine filters it in memory), <b>never</b> a group id and
+/// <b>never</b> message ids. Authorized as a whole-store read unless the
 /// store is exclusively one tenant's database. It never cancels or reschedules a message.
 /// </summary>
 /// <remarks>
 /// A message type filter is applied by Wolverine in memory at 7.0.0 (a scheduled send held for an endpoint without native scheduling carries its real type only in its stored body, GH-6191): Wolverine reads the rows of that
-/// stored type and every wrapper row, then pages the matches. It is the visitor's own filter, bounded by <c>QueryTimeout</c>, and the page's About says so.
+/// stored type and every wrapper row, bodies included, before it pages the matches, which <c>QueryTimeout</c> bounds in time and not in memory. So the page sends none: its counts per message type stand in for it.
 /// </remarks>
 /// <param name="authorization">The module's policies.</param>
 /// <param name="reads">The runner every read goes through.</param>
-/// <param name="time">The clock.</param>
-internal sealed class WolverineScheduledMessagesService(WolverineAuthorization authorization, WolverineReads reads, TimeProvider time)
+/// <param name="clock">The clock; the host's <c>TimeProvider</c> when it registered one, else the system's. The module registers none of its own (registering must not change the host).</param>
+internal sealed class WolverineScheduledMessagesService(WolverineAuthorization authorization, WolverineReads reads, TimeProvider? clock = null)
 {
+    private readonly TimeProvider time = clock ?? TimeProvider.System;
+
     /// <summary>Scheduled messages on a page.</summary>
     public const int PageSize = 50;
 
@@ -116,7 +119,7 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
             : new WolverineDeadLetterListing<WolverineScheduledGroups>(access, new WolverineScheduledGroups(groups.Value!, dueNow, WolverineDeadLettersService.SharedByTenants(entry, false)), null);
     }
 
-    /// <summary>The query a view sends to Wolverine: the page and its size, the message type and the due time's bounds, and nothing else.</summary>
+    /// <summary>The query a view sends to Wolverine: the page and its size and the due time's bounds, and nothing else (never a message type).</summary>
     /// <param name="filter">The view.</param>
     internal static ScheduledMessageQuery BuildQuery(WolverineScheduledFilter filter)
     {
@@ -124,7 +127,6 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
         {
             PageNumber = filter.Page,
             PageSize = PageSize,
-            MessageType = filter.MessageType,
             ExecutionTimeFrom = filter.From,
             ExecutionTimeTo = filter.To,
         };

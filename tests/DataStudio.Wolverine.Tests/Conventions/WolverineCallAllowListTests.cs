@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 
+using JasperFx.CodeGeneration.Frames;
 using JasperFx.Core;
 using JasperFx.MultiTenancy;
 
@@ -9,13 +10,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using Wolverine;
+using Wolverine.Configuration;
 using Wolverine.Configuration.Capabilities;
 using Wolverine.Logging;
 using Wolverine.Persistence;
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.DeadLetterManagement;
 using Wolverine.Persistence.Durability.ScheduledMessageManagement;
+using Wolverine.Persistence.Sagas;
 using Wolverine.Runtime;
+using Wolverine.Runtime.Agents;
+using Wolverine.Runtime.Handlers;
 using Wolverine.Runtime.Serialization;
 
 namespace DataStudio.Wolverine.Tests.Conventions;
@@ -65,6 +70,10 @@ public partial class WolverineCallAllowListTests
     private const string Stuck = "DataStudio.Wolverine.Services.WolverineStuckMessagesService";
 
     private const string Scheduled = "DataStudio.Wolverine.Services.WolverineScheduledMessagesService";
+
+    private const string Nodes = "DataStudio.Wolverine.Services.WolverineNodesService";
+
+    private const string HandlerParts = "DataStudio.Wolverine.Services.WolverineRuntimeHandlerParts";
 
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
@@ -185,7 +194,6 @@ public partial class WolverineCallAllowListTests
         (Scheduled, typeof(ScheduledMessageQuery), "Void .ctor()", "read: builds the query Wolverine is asked with, which sends nothing"),
         (Scheduled, typeof(ScheduledMessageQuery), "Void set_PageNumber(Int32)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
         (Scheduled, typeof(ScheduledMessageQuery), "Void set_PageSize(Int32)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
-        (Scheduled, typeof(ScheduledMessageQuery), "Void set_MessageType(System.String)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
         (Scheduled, typeof(ScheduledMessageQuery), "Void set_ExecutionTimeFrom(System.Nullable`1[System.DateTimeOffset])", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
         (Scheduled, typeof(ScheduledMessageQuery), "Void set_ExecutionTimeTo(System.Nullable`1[System.DateTimeOffset])", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
         (Scheduled, typeof(ScheduledMessageResults), "Int32 get_TotalCount()", "read: a fact of the page of scheduled messages and Wolverine's exact count"),
@@ -199,6 +207,60 @@ public partial class WolverineCallAllowListTests
         (Scheduled, typeof(ScheduledMessageSummary), "Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageSource get_Source()", "read: a fact of one scheduled message of the table"),
         (Scheduled, typeof(ScheduledMessageCount), "System.String get_MessageType()", "read: a group of the grouped table"),
         (Scheduled, typeof(ScheduledMessageCount), "Int32 get_Count()", "read: a group of the grouped table"),
+
+        // WM-7 follow-up: the stuck page's scheduled finding is cut off at the poller's interval.
+        (Durability, typeof(DurabilitySettings), "System.TimeSpan get_ScheduledJobPollingTime()", "read: how often Wolverine's poller looks for scheduled messages, which the Stuck messages page's scheduled finding is cut off at"),
+
+        // WM-8: Nodes and agents, whole-store reads of the main store's node persistence (two selects), and the stale node timeout.
+        (Durability, typeof(DurabilitySettings), "System.TimeSpan get_StaleNodeTimeout()", "read: how long a node may miss its health check, which the Nodes and agents page judges a health check by"),
+        (Nodes, typeof(IMessageStore), "Wolverine.Runtime.Agents.INodeAgentPersistence get_Nodes()", "read: the main store's node persistence, whose type's name says whether it keeps node records (read in 7.0.0: Nodes is a plain getter)"),
+        (Nodes, typeof(INodeAgentPersistence), "System.Threading.Tasks.Task`1[Wolverine.Runtime.Agents.NodeAgentState] LoadNodeAgentStateAsync(System.Threading.CancellationToken)", "read: the main store's nodes, their agents and the agent restrictions: three selects in 7.0.0's PostgreSQL node persistence, taking no lock and claiming nothing"),
+        (Nodes, typeof(INodeAgentPersistence), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.NodeRecord]] FetchRecentRecordsAsync(Int32)", "read: the most recent node records of the main store: one select, 100 rows at most"),
+        (Nodes, typeof(NodeAgentState), "System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.WolverineNode] get_Nodes()", "read: the nodes of the state just read"),
+        (Nodes, typeof(NodeAgentState), "Wolverine.Runtime.Agents.AgentRestrictions get_Restrictions()", "read: the agent restrictions of the state just read"),
+        (Nodes, typeof(AgentRestrictions), "System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.AgentRestriction] get_Current()", "read: the restrictions of the state just read"),
+        (Nodes, typeof(AgentRestriction), "System.Uri get_AgentUri()", "read: a fact of one agent restriction"),
+        (Nodes, typeof(AgentRestriction), "Wolverine.Runtime.Agents.AgentRestrictionType get_Type()", "read: a fact of one agent restriction"),
+        (Nodes, typeof(AgentRestriction), "Int32 get_NodeNumber()", "read: a fact of one agent restriction"),
+        (Nodes, typeof(WolverineNode), "System.Guid get_NodeId()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "Int32 get_AssignedNodeNumber()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "System.String get_Description()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "System.DateTimeOffset get_Started()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "System.DateTimeOffset get_LastHealthCheck()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "System.Version get_Version()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "System.Collections.Generic.List`1[System.Uri] get_ActiveAgents()", "read: a fact of one node"),
+        (Nodes, typeof(WolverineNode), "Boolean IsLeader()", "read: whether the node holds the leader agent (read in 7.0.0: ActiveAgents.Contains(the leader's URI), pure)"),
+        (Nodes, typeof(NodeRecord), "Int32 get_NodeNumber()", "read: a fact of one node record"),
+        (Nodes, typeof(NodeRecord), "Wolverine.Runtime.Agents.NodeRecordType get_RecordType()", "read: a fact of one node record"),
+        (Nodes, typeof(NodeRecord), "System.DateTimeOffset get_Timestamp()", "read: a fact of one node record"),
+        (Nodes, typeof(NodeRecord), "System.String get_Description()", "read: a fact of one node record"),
+        (Nodes, typeof(NodeRecord), "System.Uri get_AgentUri()", "read: a fact of one node record"),
+
+        // WM-8: Message handlers, the application's configuration from memory through plain getters, with no descriptor, no route, no invoker and no code generation.
+        (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened the page, which the host's start precedes"),
+        (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.Handlers.HandlerGraph GetService[HandlerGraph](System.IServiceProvider)", "read: Wolverine's handler graph, a singleton of the container (WolverineOptions.HandlerGraph is internal)"),
+        (HandlerParts, typeof(IWolverineRuntime), "Wolverine.WolverineOptions get_Options()", "read: the application's options, in memory"),
+        (HandlerParts, typeof(WolverineOptions), "Wolverine.TransportCollection get_Transports()", "read: the application's transports, in memory"),
+        (HandlerParts, typeof(WolverineOptions), "System.Reflection.Assembly get_ApplicationAssembly()", "read: the application assembly, which Wolverine searches for handlers"),
+        (HandlerParts, typeof(TransportCollection), "Wolverine.Configuration.Endpoint[] AllEndpoints()", "read: every endpoint Wolverine knows, from memory (each transport's own list)"),
+        (HandlerParts, typeof(HandlerGraph), "System.Collections.Generic.IEnumerable`1[Wolverine.Runtime.Handlers.HandlerChain] AllChains()", "read: the handler chains, from memory"),
+        (HandlerParts, typeof(HandlerGraph), "System.Collections.Generic.IEnumerable`1[System.Reflection.Assembly] get_ExtensionAssemblies()", "read: the assemblies Wolverine searches for handlers"),
+        (HandlerParts, typeof(HandlerChain), "System.Type get_MessageType()", "read: a fact of one chain"),
+        (HandlerParts, typeof(Chain<HandlerChain, global::Wolverine.Attributes.ModifyHandlerChainAttribute>), "JasperFx.CodeGeneration.Frames.MethodCall[] HandlerCalls()", "read: a copy of the chain's handler calls (Handlers.ToArray(), read in 7.0.0)"),
+        (HandlerParts, typeof(HandlerChain), "System.Collections.Generic.IReadOnlyList`1[Wolverine.Configuration.Endpoint] get_Endpoints()", "read: the sticky endpoints a chain is bound to"),
+        (HandlerParts, typeof(SagaChain), "System.Type get_SagaType()", "read: a fact of one saga chain"),
+        (HandlerParts, typeof(SagaChain), "JasperFx.CodeGeneration.Frames.MethodCall[] get_StartingCalls()", "read: a saga's methods, which stay after the chain's own calls are cleared by code generation"),
+        (HandlerParts, typeof(SagaChain), "JasperFx.CodeGeneration.Frames.MethodCall[] get_ExistingCalls()", "read: a saga's methods, which stay after the chain's own calls are cleared by code generation"),
+        (HandlerParts, typeof(MethodCall), "System.Type get_HandlerType()", "read: the type that declares a handler method"),
+        (HandlerParts, typeof(MethodCall), "System.Reflection.MethodInfo get_Method()", "read: a handler method, of which only its name is shown"),
+        (HandlerParts, typeof(Endpoint), "System.Uri get_Uri()", "read: a plain getter of an endpoint"),
+        (HandlerParts, typeof(Endpoint), "System.String get_EndpointName()", "read: an endpoint's name, or its URI's text (read in 7.0.0: _name ?? Uri.ToString())"),
+        (HandlerParts, typeof(Endpoint), "Wolverine.Configuration.EndpointRole get_Role()", "read: a plain getter of an endpoint"),
+        (HandlerParts, typeof(Endpoint), "Wolverine.Configuration.EndpointMode get_Mode()", "read: a plain getter of an endpoint"),
+        (HandlerParts, typeof(Endpoint), "Boolean get_IsListener()", "read: a plain getter of an endpoint"),
+        (HandlerParts, typeof(Endpoint), "Wolverine.Configuration.DeadLetterStorageMode get_DeadLetterStorage()", "read: where an endpoint's dead letters go (virtual: a transport overrides it with a constant)"),
+        (HandlerParts, typeof(Endpoint), "System.String get_BrokerRole()", "read: what an endpoint is at its broker (virtual: a transport sets or overrides it with a constant)"),
+        (HandlerParts, typeof(Endpoint), "System.String get_ExternalSystemName()", "read: a plain getter of an endpoint"),
     ];
 
     /// <summary>
@@ -225,7 +287,16 @@ public partial class WolverineCallAllowListTests
         (typeof(IStaleOutgoingSource), ["RestartStaleOutgoingAsync"]),
         (typeof(IMessageStoreWithDurabilityPass), ["TryAcquireDurabilityPassLockAsync", "BuildDurabilityPassSteps"]),
         (typeof(IScheduledMessages), ["CancelAsync", "RescheduleAsync", "TryCancelAsync", "TryRescheduleAsync"]),
-        (typeof(ScheduledMessageQuery), ["get_TenantId", "set_TenantId", "get_SagaId", "set_SagaId", "get_GroupId", "set_GroupId", "get_MessageIds", "set_MessageIds"]),
+        (typeof(ScheduledMessageQuery), ["get_MessageType", "set_MessageType", "get_TenantId", "set_TenantId", "get_SagaId", "set_SagaId", "get_GroupId", "set_GroupId", "get_MessageIds", "set_MessageIds"]),
+
+        // WM-8: nodes are read and never persisted, deleted, assigned, claimed, locked or ejected (every member of the node persistence but its two selects, below), and no member of the agent runtime is called. The handlers are
+        // read through plain members only: both descriptors' base calls every public getter of what it describes by reflection, and a route, an invoker or a handler is built, compiled or generated.
+        (typeof(INodeAgentPersistence), null),
+        (typeof(IAgentRuntime), null),
+        (typeof(MessageHandlerDescriptor), [".ctor"]),
+        (typeof(EndpointDescriptor), [".ctor"]),
+        (typeof(IWolverineRuntime), ["RoutingFor", "ExplainRoutingFor", "FindInvoker"]),
+        (typeof(HandlerGraph), ["HandlerFor"]),
 
         // WM-5: a body is never deserialized into a CLR type, and a dead letter's query never carries a header, a tenant or message ids (Wolverine evaluates a header filter in memory over every match, filters nothing of a
         // tenant inside one database, and a list of ids is not a view). The envelope's constructors build a message and its Message and Serializer read or write one.
@@ -239,7 +310,12 @@ public partial class WolverineCallAllowListTests
     private static readonly string[] BannedSignatures = ["Void .ctor(System.Guid[])"];
 
     /// <summary>Of an entry banned whole, the members that are allowed: the one count read of a store, which loads no row and no body.</summary>
-    private static readonly (Type Type, string Member)[] BannedExceptions = [(typeof(IMessageStoreAdmin), "FetchCountsAsync")];
+    private static readonly (Type Type, string Member)[] BannedExceptions =
+    [
+        (typeof(IMessageStoreAdmin), "FetchCountsAsync"),
+        (typeof(INodeAgentPersistence), "LoadNodeAgentStateAsync"),
+        (typeof(INodeAgentPersistence), "FetchRecentRecordsAsync"),
+    ];
 
     private static readonly Type[] DisposalAndHostedTypes = [typeof(IDisposable), typeof(IAsyncDisposable), typeof(IHostedService), typeof(IHostedLifecycleService)];
 

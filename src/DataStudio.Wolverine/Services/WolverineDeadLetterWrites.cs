@@ -66,7 +66,11 @@ internal enum WolverineWriteStatus
 /// <param name="Ids">The dead letter, or the rows selected; empty for a filtered set.</param>
 /// <param name="Filter">The list's filter, for a filtered set.</param>
 /// <param name="Confirmed">How many the visitor confirmed, for a filtered set.</param>
-internal sealed record WolverineWriteRequest(WolverineCapability Capability, string? Store, WolverineWriteScope Scope, IReadOnlyList<Guid> Ids, WolverineDeadLetterFilter? Filter, int Confirmed)
+/// <param name="ArchivedIds">
+/// Of <paramref name="Ids" />, the ones the page's own rows say are archived, which a replay of selected rows leaves out (Wolverine skips an archived dead letter by id and marks nothing). The claim only ever narrows a replay: an id
+/// named here that is not archived is not replayed, and one left out that is archived is skipped by Wolverine itself, so a wrong claim can never write more than was selected. A discard ignores it.
+/// </param>
+internal sealed record WolverineWriteRequest(WolverineCapability Capability, string? Store, WolverineWriteScope Scope, IReadOnlyList<Guid> Ids, WolverineDeadLetterFilter? Filter, int Confirmed, IReadOnlyList<Guid>? ArchivedIds = null)
 {
     /// <summary>A write on one dead letter.</summary>
     /// <param name="capability">Replay or discard.</param>
@@ -78,7 +82,8 @@ internal sealed record WolverineWriteRequest(WolverineCapability Capability, str
     /// <param name="capability">Replay or discard.</param>
     /// <param name="store">The store as the address spells it.</param>
     /// <param name="ids">The rows.</param>
-    public static WolverineWriteRequest OfSelected(WolverineCapability capability, string? store, IReadOnlyList<Guid> ids) => new(capability, store, WolverineWriteScope.Selected, ids, null, 0);
+    /// <param name="archivedIds">Of <paramref name="ids" />, the rows the page knows to be archived (see <see cref="ArchivedIds" />); <see langword="null" /> for none.</param>
+    public static WolverineWriteRequest OfSelected(WolverineCapability capability, string? store, IReadOnlyList<Guid> ids, IReadOnlyList<Guid>? archivedIds = null) => new(capability, store, WolverineWriteScope.Selected, ids, null, 0, archivedIds);
 
     /// <summary>A write on everything a filter matches.</summary>
     /// <param name="capability">Replay or discard.</param>
@@ -203,6 +208,14 @@ internal sealed class WolverineDeadLetterWrites(
 
                 return NotFound();
             }
+
+            // Wolverine's replay skips an archived dead letter by id and marks nothing: read back from the row itself, the one is refused, never "replayed" as nothing.
+            if (capability == WolverineCapability.ReplayDeadLetters && loaded.Archived)
+            {
+                actions.RecordWritten(capability, entry.Store, tenant, scope, target, target, confirmed, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
+
+                return new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst);
+            }
         }
         else
         {
@@ -217,60 +230,85 @@ internal sealed class WolverineDeadLetterWrites(
             }
         }
 
-        // What is named: a query with no ids matches everything, so a write on ids names at least one and at most a page.
-        Guid[] ids = request.Scope == WolverineWriteScope.Filter ? [] : [.. request.Ids.Where(static x => x != Guid.Empty).Distinct()];
-
-        if (request.Scope == WolverineWriteScope.Filter ? request.Filter is null : ids.Length is 0 || ids.Length > MaxSelected)
-        {
-            string sentence = ids.Length > MaxSelected ? WolverineText.TooManySelected(WolverineDisplay.Number(MaxSelected)) : WolverineText.NothingSelected;
-            actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords.Length > 0 ? filterWords : target, confirmed, null, WolverineWriteOutcome.NotRun, "rejected", WolverineText.AuditNothingRun);
-
-            return new WolverineWriteResult(WolverineWriteStatus.Rejected, sentence);
-        }
-
-        // Wolverine's replay (ReplayMatchingAsync, read in 7.0.0) always leaves archived dead letters out, whatever the query says: under "archived: only" it would mark none, and under "archived: any" only the unarchived
-        // ones. So a replay of a set is refused under "only" (archived dead letters must be restored first), and under "any" is counted and run as the unarchived ones, which is what it marks.
+        // From here to the operation the caller may leave: a visitor who has gone after the authorization passed has asked for a write that was not run, and the audit says so once.
         WolverineDeadLetterFilter? effective = request.Filter;
-
-        if (request.Scope == WolverineWriteScope.Filter && capability == WolverineCapability.ReplayDeadLetters && effective is not null)
+        Guid[] ids;
+        try
         {
-            if (effective.Archived == WolverineArchived.Only)
+            // What is named: a query with no ids matches everything, so a write on ids names at least one and at most a page.
+            ids = request.Scope == WolverineWriteScope.Filter ? [] : [.. request.Ids.Where(static x => x != Guid.Empty).Distinct()];
+            int named = ids.Length;
+
+            // A replay of selected rows leaves the archived ones out (the page's own rows say which): Wolverine skips them by id and marks nothing, so none is sent, and a replay whose every row is archived is refused.
+            if (request.Scope == WolverineWriteScope.Selected && capability == WolverineCapability.ReplayDeadLetters && request.ArchivedIds is { Count: > 0 } archivedIds)
             {
-                actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords, confirmed, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedNotReplayed);
+                HashSet<Guid> archived = [.. archivedIds];
+                ids = [.. ids.Where(x => !archived.Contains(x))];
+            }
+
+            if (request.Scope == WolverineWriteScope.Selected && named > 0 && ids.Length == 0)
+            {
+                actions.RecordWritten(capability, entry.Store, tenant, scope, target, target, confirmed, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
 
                 return new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst);
             }
 
-            if (effective.Archived == WolverineArchived.Any)
+            if (request.Scope == WolverineWriteScope.Filter ? request.Filter is null : ids.Length is 0 || ids.Length > MaxSelected)
             {
-                effective = effective with { Archived = WolverineArchived.Exclude };
-            }
-        }
+                string sentence = ids.Length > MaxSelected ? WolverineText.TooManySelected(WolverineDisplay.Number(MaxSelected)) : WolverineText.NothingSelected;
+                actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords.Length > 0 ? filterWords : target, confirmed, null, WolverineWriteOutcome.NotRun, "rejected", WolverineText.AuditNothingRun);
 
-        // 4. A filtered set is counted again, under the same query, immediately before the operation.
-        if (request.Scope == WolverineWriteScope.Filter)
+                return new WolverineWriteResult(WolverineWriteStatus.Rejected, sentence);
+            }
+
+            // Wolverine's replay (ReplayMatchingAsync, read in 7.0.0) always leaves archived dead letters out, whatever the query says: under "archived: only" it would mark none, and under "archived: any" only the unarchived
+            // ones. So a replay of a set is refused under "only" (archived dead letters must be restored first), and under "any" is counted and run as the unarchived ones, which is what it marks.
+            if (request.Scope == WolverineWriteScope.Filter && capability == WolverineCapability.ReplayDeadLetters && effective is not null)
+            {
+                if (effective.Archived == WolverineArchived.Only)
+                {
+                    actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords, confirmed, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedNotReplayed);
+
+                    return new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst);
+                }
+
+                if (effective.Archived == WolverineArchived.Any)
+                {
+                    effective = effective with { Archived = WolverineArchived.Exclude };
+                }
+            }
+
+            // 4. A filtered set is counted again, under the same query, immediately before the operation.
+            if (request.Scope == WolverineWriteScope.Filter)
+            {
+                WolverineDeadLetterFilter filter = effective!;
+                WolverineReadResult<int> counted = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.CountMatchingAsync(entry, filter, token), cancellationToken);
+
+                if (counted.Failure is { } countFailure)
+                {
+                    return Failed(capability, entry, tenant, scope, target, filterWords, confirmed, countFailure);
+                }
+
+                if (counted.Value != request.Confirmed)
+                {
+                    actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords, confirmed, null, WolverineWriteOutcome.NotRun, "count changed", WolverineText.AuditCountChanged);
+
+                    return new WolverineWriteResult(
+                        WolverineWriteStatus.CountChanged,
+                        WolverineText.CountChanged(WolverineDisplay.Number(counted.Value), WolverineDisplay.Number(request.Confirmed)),
+                        CountNow: counted.Value);
+                }
+            }
+
+            // A visitor who has left by now is told so: nothing has been written, and nothing is from here on abandoned.
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            WolverineDeadLetterFilter filter = effective!;
-            WolverineReadResult<int> counted = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.CountMatchingAsync(entry, filter, token), cancellationToken);
+            actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords.Length > 0 ? filterWords : target, confirmed, null, WolverineWriteOutcome.NotRun, "abandoned", WolverineText.AuditAbandoned);
 
-            if (counted.Failure is { } countFailure)
-            {
-                return Failed(capability, entry, tenant, scope, target, filterWords, confirmed, countFailure);
-            }
-
-            if (counted.Value != request.Confirmed)
-            {
-                actions.RecordWritten(capability, entry.Store, tenant, scope, target, filterWords, confirmed, null, WolverineWriteOutcome.NotRun, "count changed", WolverineText.AuditCountChanged);
-
-                return new WolverineWriteResult(
-                    WolverineWriteStatus.CountChanged,
-                    WolverineText.CountChanged(WolverineDisplay.Number(counted.Value), WolverineDisplay.Number(request.Confirmed)),
-                    CountNow: counted.Value);
-            }
+            throw;
         }
-
-        // A visitor who has left by now is told so: nothing has been written, and nothing is from here on abandoned.
-        cancellationToken.ThrowIfCancellationRequested();
 
         // 5. The operation: one statement, on the store's own dead letters. From here the caller's token is not passed on (a page left, a closed tab and Back cancel it): Npgsql's cancel request can lose the race, so
         // the statement may commit, and a write that may have run must reach its audit entry whatever the visitor does. The operation's only cancellation is the runner's own QueryTimeout.
@@ -278,8 +316,8 @@ internal sealed class WolverineDeadLetterWrites(
 
         if (run.Failure is { } failure)
         {
-            // A statement that timed out, or whose connection was lost, may have committed; any other failure is a statement that was refused.
-            return failure is WolverineReadFailure.TimedOut or WolverineReadFailure.Unreachable
+            // A statement that timed out, whose connection was lost or that failed with anything but a server's answer (a SQLSTATE) may have committed: only a server's refusal proves it did not run.
+            return failure is WolverineReadFailure.TimedOut or WolverineReadFailure.Unreachable || !WolverineReads.IsServerError(run.Error)
                 ? MayHaveRun(capability, entry, tenant, scope, target, filterWords, confirmed, failure)
                 : Failed(capability, entry, tenant, scope, target, filterWords, confirmed, failure);
         }

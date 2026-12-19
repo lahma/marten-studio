@@ -90,7 +90,7 @@ public class WolverineScheduledPageTests
 
     [Theory]
     [InlineData("", "This message store has no scheduled messages.")]
-    [InlineData("?type=Nope", "No scheduled message matches these filters.")]
+    [InlineData("?from=2030-01-01T00:00Z", "No scheduled message matches these filters.")]
     public void A_store_or_a_filter_with_no_scheduled_messages_is_one_empty_state_that_is_the_main(string query, string sentence)
     {
         (WolverineShellContext context, FakeScheduledMessages _) = Rig();
@@ -128,11 +128,7 @@ public class WolverineScheduledPageTests
         items.Items.AddRange([FakeScheduledMessages.Message("A.One", Now.AddHours(1)), FakeScheduledMessages.Message("B.Two", Now.AddHours(2))]);
         IRenderedComponent<WolverineScheduled> page = Open(context);
 
-        page.Find("#ms-wsm-type").Change("B.Two");
-
-        context.CurrentUri.Should().Contain("wolverine/scheduled?").And.Contain("type=B.Two");
-        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
-        Row(page, 0)[1].Should().Be("Two");
+        page.FindAll("#ms-wsm-type").Should().BeEmpty("a message type filter is applied by Wolverine in memory over every row: the page has none");
 
         page.Find("#ms-wsm-from").Change("2026-12-19T13:30");
 
@@ -141,7 +137,7 @@ public class WolverineScheduledPageTests
     }
 
     [Fact]
-    public void The_grouped_view_counts_per_message_type_and_a_type_opens_the_list_filtered_to_it()
+    public void The_grouped_view_counts_per_message_type_and_a_type_links_nowhere_since_no_type_filter_is_sent()
     {
         (WolverineShellContext context, FakeScheduledMessages items) = Rig();
         using WolverineShellContext owner = context;
@@ -153,7 +149,7 @@ public class WolverineScheduledPageTests
         Row(page, 0).Should().Equal("Two", "2");
         Row(page, 1).Should().Equal("One", "1");
         Text(page.Find(".ms-fact-line")).Should().Contain("2 message types").And.Contain("3 scheduled messages");
-        page.Find("table.ms-table tbody tr a").GetAttribute("href").Should().Contain("type=B.Two").And.NotContain("group=");
+        page.FindAll("table.ms-table tbody tr a").Should().BeEmpty();
     }
 
     [Fact]

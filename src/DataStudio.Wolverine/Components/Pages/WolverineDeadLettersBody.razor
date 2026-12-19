@@ -167,8 +167,8 @@
         @if (queue is not null && Selectable && selected.Count > 0)
         {
             <div class="ms-event-filters" role="group" aria-label="@WolverineText.SelectionBarLabel">
-                <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplayOff is not null || busy)" @onclick="@(() => OpenSelected(true))">@WolverineText.ReplaySelected(WolverineDisplay.Number(selected.Count))</button>
-                @if (ReplayOff is { } replayWhy)
+                <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplaySelectedOff is not null || busy)" @onclick="@(() => OpenSelected(true))">@WolverineText.ReplaySelected(WolverineDisplay.Number(UnarchivedSelected.Count))</button>
+                @if (ReplaySelectedOff is { } replayWhy)
                 {
                     <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
                 }
@@ -329,6 +329,10 @@
             <p>@WolverineText.NoDurabilityAgent</p>
         }
         <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
+        @if (dialogReplay == true && !dialogMatching && ArchivedSelected.Count > 0)
+        {
+            <p>@WolverineText.ReplaySkipsArchivedRows(WolverineDisplay.Number(ArchivedSelected.Count))</p>
+        }
         @if (dialogMatching)
         {
             <p>@WolverineText.DialogFilter(WolverineDeadLetterWrites.Words(dialogFilter))</p>
@@ -429,6 +433,15 @@
     /// <summary>Why "Replay all matching…" is not offered: the capability, or the archived-only filter, whose dead letters Wolverine's replay leaves out.</summary>
     private string? ReplayAllOff => ReplayOff ?? (filter.Archived == WolverineArchived.Only ? WolverineText.ReplayArchivedFirst : null);
 
+    /// <summary>The selected rows that are archived, by the page's own rows: Wolverine's replay skips an archived dead letter by id and marks nothing, whatever the filter says.</summary>
+    private HashSet<Guid> ArchivedSelected => [.. queue?.Rows.Where(x => x.Archived && selected.Contains(x.Id)).Select(static x => x.Id) ?? []];
+
+    /// <summary>The selected rows a replay marks: the unarchived ones.</summary>
+    private HashSet<Guid> UnarchivedSelected => [.. selected.Except(ArchivedSelected)];
+
+    /// <summary>Why "Replay selected" is not offered: the capability, or a selection of archived dead letters only.</summary>
+    private string? ReplaySelectedOff => ReplayOff ?? (selected.Count > 0 && UnarchivedSelected.Count == 0 ? WolverineText.ReplayArchivedFirst : null);
+
     private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
 
     private bool PageIsSelected => queue is { Rows.Count: > 0 } && queue.Rows.All(x => selected.Contains(x.Id));
@@ -437,7 +450,7 @@
     {
         (true, true) => WolverineText.ReplayMatchingTitle,
         (false, true) => WolverineText.DiscardMatchingTitle,
-        (true, false) => WolverineText.ReplaySelectedTitle(WolverineDisplay.Number(selected.Count)),
+        (true, false) => WolverineText.ReplaySelectedTitle(WolverineDisplay.Number(UnarchivedSelected.Count)),
         (false, false) => WolverineText.DiscardSelectedTitle(WolverineDisplay.Number(selected.Count)),
         _ => string.Empty,
     };
@@ -544,7 +557,7 @@
             string? store = State.ActiveStore?.Store;
             WolverineWriteRequest request = dialogMatching
                 ? WolverineWriteRequest.OfMatching(capability, store, dialogFilter, dialogCount)
-                : WolverineWriteRequest.OfSelected(capability, store, [.. selected]);
+                : WolverineWriteRequest.OfSelected(capability, store, [.. selected], replay ? [.. ArchivedSelected] : null);
 
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
@@ -574,7 +587,7 @@
         {
             await ReloadAsync();
         }
-        else
+        else if (!disposed)
         {
             await InvokeAsync(StateHasChanged);
         }

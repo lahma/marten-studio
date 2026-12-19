@@ -184,7 +184,8 @@ internal sealed record WolverineDeadLetterDetail(
 /// <summary>One dead letter as Wolverine returned it, with its tenant already normalized and nothing else mapped: what a service asks the policy about before it describes the row.</summary>
 /// <param name="Row">Wolverine's row, held only between the read and the question.</param>
 /// <param name="TenantId">The envelope's tenant, or <see langword="null" /> for none (Wolverine's default tenant is none).</param>
-internal sealed record WolverineLoadedDeadLetter(DeadLetterEnvelope Row, string? TenantId);
+/// <param name="Archived">Whether the row is archived, which a replay leaves out (Wolverine skips an archived dead letter by id and marks nothing).</param>
+internal sealed record WolverineLoadedDeadLetter(DeadLetterEnvelope Row, string? TenantId, bool Archived = false);
 
 /// <summary>What opening one dead letter gave.</summary>
 internal enum WolverineOpeningStatus
@@ -465,7 +466,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         Task<DeadLetterEnvelope?> fetch = deadLetters.DeadLetterEnvelopeByIdAsync(id, null);
         await Observed(fetch).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        return fetch.Result is { } row ? new WolverineLoadedDeadLetter(row, WolverineTenant.Normalize(row.Envelope.TenantId)) : null;
+        return fetch.Result is { } row ? new WolverineLoadedDeadLetter(row, WolverineTenant.Normalize(row.Envelope.TenantId), row.ArchivedAt is not null) : null;
     }
 
     /// <summary>Maps a dead letter the visitor may open: its facts, its headers and its body as bytes decided into a shown kind. Never called for one the visitor was refused.</summary>

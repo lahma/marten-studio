@@ -1,0 +1,10 @@
+@page "/wolverine/handlers"
+
+<PageTitle>@WolverineText.HandlersTitle</PageTitle>
+
+@* Message handlers (D57, D55 list shape). The page reads the application's Wolverine configuration from memory and no message store, but it lives under the same frame as every page of the module so that
+   it is created only once the circuit is interactive, as every other body is. *@
+
+<WolverinePageFrame Title="@WolverineText.HandlersTitle" NeedsStore="false">
+    <WolverineHandlersBody />
+</WolverinePageFrame>

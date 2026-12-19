@@ -373,11 +373,11 @@ public class WolverineDeadLetterWritesTests
         using Rig rig = MakeRig();
         DeadLetterEnvelope letter = FakeDeadLetters.Letter();
         rig.Letters.Items.Add(letter);
-        rig.Letters.BeforeWrite = () => throw new InvalidOperationException("secret-connection-detail");
+        rig.Letters.BeforeWrite = () => throw new FakeDbException("23505", new InvalidOperationException("secret-connection-detail"));
 
         WolverineWriteResult result = await Selected(rig, WolverineCapability.ReplayDeadLetters, letter.Id);
 
-        result.Status.Should().Be(WolverineWriteStatus.Failed);
+        result.Status.Should().Be(WolverineWriteStatus.Failed, "a server's refusal (a SQLSTATE) proves the statement did not run");
         result.Sentence.Should().StartWith("Replaying did not finish.").And.Contain("changed either none or all");
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
         entry.Succeeded.Should().BeFalse();
@@ -676,5 +676,120 @@ public class WolverineDeadLetterWritesTests
         StudioActionLogEntry untenanted = opened with { Scope = new StudioAuditScope(WolverineText.Key, ["x"], "x", new WolverineAuditScope(Shared, null)) };
 
         (await other.IsVisibleAsync(untenanted, TestContext.Current.CancellationToken)).Should().BeFalse();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- WM-7 follow-ups: a replay keys on the row
+
+    private static DeadLetterEnvelope Archived() => FakeDeadLetters.Letter(replayable: false) is { } letter ? Archive(letter) : throw new InvalidOperationException();
+
+    private static DeadLetterEnvelope Archive(DeadLetterEnvelope letter)
+    {
+        letter.ArchivedAt = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+
+        return letter;
+    }
+
+    [Fact]
+    public async Task A_replay_of_one_archived_dead_letter_is_refused_before_wolverine_is_asked_and_a_discard_of_it_runs()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = Archived();
+        rig.Letters.Items.Add(letter);
+
+        WolverineWriteResult replay = await One(rig, WolverineCapability.ReplayDeadLetters, letter.Id);
+
+        replay.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst));
+        rig.Letters.Writes.Should().BeEmpty("Wolverine skips an archived dead letter by id and would mark nothing");
+        StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
+        (entry.Succeeded, entry.Message).Should().Be((false, WolverineText.AuditArchivedRowsNotReplayed));
+        LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("NotRun");
+
+        WolverineWriteResult discard = await One(rig, WolverineCapability.DiscardDeadLetters, letter.Id);
+
+        discard.Status.Should().Be(WolverineWriteStatus.Done, "a discard honours an id whatever its archived state");
+        rig.Letters.Writes.Should().ContainSingle().Which.Operation.Should().Be("Discard");
+    }
+
+    [Fact]
+    public async Task A_replay_of_selected_rows_sends_only_the_unarchived_ids_and_a_discard_sends_every_one()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope open = FakeDeadLetters.Letter();
+        DeadLetterEnvelope shelved = Archived();
+        rig.Letters.Items.AddRange([open, shelved]);
+
+        WolverineWriteResult replay = await rig.Writes.WriteAsync(
+            WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, rig.Entry.Store, [open.Id, shelved.Id], [shelved.Id]),
+            TestContext.Current.CancellationToken);
+
+        replay.Status.Should().Be(WolverineWriteStatus.Done);
+        rig.Letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(open.Id);
+
+        WolverineWriteResult discard = await rig.Writes.WriteAsync(
+            WolverineWriteRequest.OfSelected(WolverineCapability.DiscardDeadLetters, rig.Entry.Store, [open.Id, shelved.Id], [shelved.Id]),
+            TestContext.Current.CancellationToken);
+
+        discard.Status.Should().Be(WolverineWriteStatus.Done);
+        rig.Letters.Writes[^1].Query.MessageIds.Should().BeEquivalentTo([open.Id, shelved.Id], "a discard ignores what the page knows of the archive");
+    }
+
+    [Fact]
+    public async Task A_replay_of_selected_rows_that_are_all_archived_is_refused_and_audited_as_not_run()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope one = Archived();
+        DeadLetterEnvelope two = Archived();
+        rig.Letters.Items.AddRange([one, two]);
+
+        WolverineWriteResult result = await rig.Writes.WriteAsync(
+            WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, rig.Entry.Store, [one.Id, two.Id], [one.Id, two.Id]),
+            TestContext.Current.CancellationToken);
+
+        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst));
+        rig.Letters.Writes.Should().BeEmpty();
+        Audit(rig).Should().ContainSingle().Which.Message.Should().Be(WolverineText.AuditArchivedRowsNotReplayed);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- WM-7 follow-ups: the outcome of a write
+
+    [Fact]
+    public async Task A_failure_during_the_operation_that_is_no_server_answer_may_have_run_and_only_a_sqlstate_proves_it_did_not()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        rig.Letters.Items.Add(letter);
+        rig.Letters.BeforeWrite = () => throw new InvalidOperationException("secret-connection-detail");
+
+        WolverineWriteResult result = await Selected(rig, WolverineCapability.ReplayDeadLetters, letter.Id);
+
+        result.Status.Should().Be(WolverineWriteStatus.Unknown, "nothing says the statement did not commit");
+        result.Sentence.Should().Be(WolverineText.WriteMayHaveRun("Replaying"));
+        LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("Unknown").And.NotContain("secret-connection-detail");
+    }
+
+    [Fact]
+    public async Task A_visitor_who_leaves_after_the_authorization_and_before_the_operation_writes_one_audit_entry_not_run_abandoned()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        rig.Letters.Items.Add(letter);
+        using CancellationTokenSource page = new();
+
+        // The recount of a set is the last read before the operation: the visitor leaves while it runs.
+        rig.Letters.Before = () =>
+        {
+            page.Cancel();
+
+            return Task.CompletedTask;
+        };
+
+        Func<Task> write = () => rig.Writes.WriteAsync(WolverineWriteRequest.OfMatching(WolverineCapability.DiscardDeadLetters, rig.Entry.Store, Filter(), 1), page.Token);
+
+        await write.Should().ThrowAsync<OperationCanceledException>();
+
+        rig.Letters.Writes.Should().BeEmpty("the operation never started");
+        StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
+        (entry.Succeeded, entry.Message).Should().Be((false, WolverineText.AuditAbandoned));
+        LogLines(rig, 9701).Should().ContainSingle().Which.Should().Contain("abandoned");
     }
 }

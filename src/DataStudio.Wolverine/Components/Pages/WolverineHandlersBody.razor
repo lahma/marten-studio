@@ -1,0 +1,316 @@
+@implements IDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject WolverineState State
+@inject WolverineHandlersService Handlers
+@inject NavigationManager Navigation
+@inject WolverinePageLog PageLog
+
+@* The body of Message handlers (D55, the list shape): the title with its About, a filter row, one status line, then the table of handled message types, which is the page's one main content; below it the endpoints, folded.
+   It reads the application's Wolverine configuration from memory (no message store, nothing routed or compiled), and only once the frame has released reads. The view is in the address and the address is what a filter
+   writes, so a link reproduces the view. When Wolverine holds no handler the page says so in place of the table and names the assemblies it searched. *@
+
+<div class="ms-page">
+    <PageHeader Title="@WolverineText.HandlersTitle" AboutKey="wolverine:handlers">
+        <About>
+            <p>@WolverineText.HandlersAbout</p>
+        </About>
+    </PageHeader>
+
+    @if (error is not null)
+    {
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="ReloadAsync" />
+        </div>
+    }
+    else if (page is null)
+    {
+        <LoadingSpinner />
+    }
+    else if (page.NoHandlers)
+    {
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-title">@WolverineText.NoHandlersTitle</p>
+            <p class="ms-empty-description">@WolverineText.NoHandlersDescription</p>
+            @if (page.SearchedAssemblies.Count == 0)
+            {
+                <p class="ms-empty-description">@WolverineText.SearchedNoAssembly</p>
+            }
+            else
+            {
+                <p class="ms-empty-description">@WolverineText.SearchedAssembliesLabel</p>
+                <ul aria-label="@WolverineText.SearchedAssembliesLabel">
+                    @foreach (string assembly in page.SearchedAssemblies)
+                    {
+                        <li><code>@assembly</code></li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @EndpointsPanel
+    }
+    else
+    {
+        <form class="ms-event-filters" role="search" aria-label="@WolverineText.HandlersFiltersLabel" @onsubmit:preventDefault="true">
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wh-message">@WolverineText.FilterMessageTypeContains</label>
+                <input id="ms-wh-message" type="text" class="ms-input" value="@filter.MessageType" @onchange="e => Apply(f => f with { MessageType = WolverineHandlersFilter.Clean(e.Value?.ToString()) })" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wh-handler">@WolverineText.FilterHandlerTypeContains</label>
+                <input id="ms-wh-handler" type="text" class="ms-input" value="@filter.HandlerType" @onchange="e => Apply(f => f with { HandlerType = WolverineHandlersFilter.Clean(e.Value?.ToString()) })" />
+            </div>
+
+            <div class="ms-event-filter">
+                <a class="ms-btn ms-btn-sm" href="@ClearHref">@WolverineText.ClearFilters</a>
+            </div>
+        </form>
+
+        <FactLine Label="@WolverineText.HandlersStatusLabel">
+            <Fact Value="@WolverineDisplay.Number(page.Chains.Count)" Label="@WolverineDisplay.Noun(page.Chains.Count, WolverineText.MessageTypeNoun, WolverineText.MessageTypesNoun)" />
+            <Fact Value="@WolverineDisplay.Number(MethodCount)" Label="@WolverineDisplay.Noun(MethodCount, WolverineText.HandlerMethodNoun, WolverineText.HandlerMethodsNoun)" />
+            <Fact Value="@WolverineDisplay.Number(page.Endpoints.Count)" Label="@WolverineDisplay.Noun(page.Endpoints.Count, WolverineText.EndpointNoun, WolverineText.EndpointsNoun)" />
+        </FactLine>
+
+        @if (page.Chains.Count == 0)
+        {
+            <div class="ms-empty" role="status" data-ms-main>
+                <p class="ms-empty-title">@WolverineText.NoHandlerMatches</p>
+                <p class="ms-empty-description">@WolverineText.NoHandlerMatchesFilter</p>
+            </div>
+        }
+        else
+        {
+            bool showSaga = page.Chains.Any(static x => x.SagaType is not null);
+            bool showSticky = page.Chains.Any(static x => x.StickyEndpoints.Count > 0);
+
+            <div data-ms-main>
+                <TableScroll Label="@WolverineText.HandlersTableLabel">
+                    <table class="ms-table">
+                        <thead>
+                            <tr>
+                                <th>@WolverineText.ColumnMessageType</th>
+                                <th>@WolverineText.ColumnHandlerMethods</th>
+                                @if (showSaga)
+                                {
+                                    <th>@WolverineText.ColumnSaga</th>
+                                }
+                                @if (showSticky)
+                                {
+                                    <th>@WolverineText.ColumnStickyEndpoints</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (WolverineHandlerChain chain in page.Chains)
+                            {
+                                <tr class="ms-table-row" @key="@(chain.MessageType + "|" + (chain.Handlers.Count > 0 ? chain.Handlers[0].HandlerType : string.Empty))">
+                                    <td class="ms-table-cell" title="@chain.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(chain.MessageType)" /></td>
+                                    <td class="ms-table-cell ms-table-cell-mono">
+                                        @foreach (WolverineHandlerMethod method in chain.Handlers)
+                                        {
+                                            <div title="@method.HandlerType">@(WolverineDisplay.ShortName(method.HandlerType) + "." + method.Method)</div>
+                                        }
+                                    </td>
+                                    @if (showSaga)
+                                    {
+                                        <td class="ms-table-cell ms-table-cell-mono" title="@chain.SagaType">@(chain.SagaType is { } saga ? WolverineDisplay.ShortName(saga) : null)</td>
+                                    }
+                                    @if (showSticky)
+                                    {
+                                        <td class="ms-table-cell ms-table-cell-mono">
+                                            @foreach (string endpoint in chain.StickyEndpoints)
+                                            {
+                                                <div title="@endpoint">@endpoint</div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            </div>
+        }
+
+        @EndpointsPanel
+    }
+</div>
+
+@code {
+    private WolverineHandlersFilter filter = new();
+    private WolverineHandlersPage? page;
+    private string? error;
+    private bool showSystem;
+    private bool disposed;
+    private bool ready;
+    private bool started;
+
+    /// <summary>Completed by the frame once the circuit is interactive: a body reads nothing before it.</summary>
+    [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
+    public Task? Ready { get; set; }
+
+    private int MethodCount => page is null ? 0 : page.Chains.Sum(static x => x.Handlers.Count);
+
+    private string ClearHref => new WolverineHandlersFilter().Href(State.ActiveStore?.Store, State.Tenant);
+
+    private string Href(WolverineHandlersFilter view) => view.Href(State.ActiveStore?.Store, State.Tenant);
+
+    /// <summary>The endpoints the table lists: the application's own, and Wolverine's too when the box is checked.</summary>
+    private IEnumerable<WolverineEndpointInfo> ShownEndpoints => page is null ? [] : page.Endpoints.Where(x => showSystem || !x.IsSystem);
+
+    private int SystemEndpoints => page is null ? 0 : page.Endpoints.Count(static x => x.IsSystem);
+
+    private RenderFragment EndpointsPanel =>
+        @<Collapsible Title="@WolverineText.EndpointsTitle" RememberKey="wolverine.handlers.endpoints">
+            <Summary>@WolverineText.EndpointsSummary(WolverineDisplay.Number(page!.Endpoints.Count))</Summary>
+            <ChildContent>
+                @if (SystemEndpoints > 0)
+                {
+                    <label class="ms-event-filter-label">
+                        <input type="checkbox" checked="@showSystem" @onchange="@(e => showSystem = e.Value is true)" />
+                        @WolverineText.ShowSystemEndpoints(WolverineDisplay.Number(SystemEndpoints))
+                    </label>
+                }
+
+                @if (!ShownEndpoints.Any())
+                {
+                    <p class="ms-muted">@WolverineText.NoEndpoints</p>
+                }
+                else
+                {
+                    bool showSystemName = ShownEndpoints.Any(static x => x.ExternalSystem is not null);
+
+                    <TableScroll Label="@WolverineText.EndpointsTableLabel">
+                        <table class="ms-table">
+                            <thead>
+                                <tr>
+                                    <th>@WolverineText.ColumnEndpointUri</th>
+                                    <th>@WolverineText.ColumnEndpointName</th>
+                                    <th>@WolverineText.ColumnTransport</th>
+                                    <th>@WolverineText.ColumnBrokerRole</th>
+                                    <th>@WolverineText.ColumnListener</th>
+                                    <th>@WolverineText.ColumnMode</th>
+                                    <th>@WolverineText.ColumnDeadLetterStorage</th>
+                                    @if (showSystemName)
+                                    {
+                                        <th>@WolverineText.ColumnExternalSystem</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (WolverineEndpointInfo endpoint in ShownEndpoints)
+                                {
+                                    <tr class="ms-table-row" @key="endpoint.Uri">
+                                        <td class="ms-table-cell ms-table-cell-mono" title="@endpoint.Uri">@endpoint.Uri</td>
+                                        <td class="ms-table-cell" title="@endpoint.Name">@endpoint.Name</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@endpoint.Transport</td>
+                                        <td class="ms-table-cell">@endpoint.BrokerRole</td>
+                                        <td class="ms-table-cell">@(endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>
+                                        <td class="ms-table-cell">@endpoint.Mode</td>
+                                        <td class="ms-table-cell">@endpoint.DeadLetterStorage</td>
+                                        @if (showSystemName)
+                                        {
+                                            <td class="ms-table-cell">@endpoint.ExternalSystem</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                }
+            </ChildContent>
+        </Collapsible>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Ready is not null)
+            {
+                await Ready;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The frame went away before it released reads: there is nothing to show.
+            return;
+        }
+
+        if (disposed)
+        {
+            return;
+        }
+
+        filter = WolverineHandlersFilter.FromAddress(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+        ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not keyed on firstRender: a body created before the frame released reads becomes ready after its first render.
+        if (disposed || !ready || started)
+        {
+            return;
+        }
+
+        started = true;
+
+        await ReloadAsync();
+    }
+
+    /// <summary>A filter writes the address and the address is the view: the location change reads it back.</summary>
+    private Task Apply(Func<WolverineHandlersFilter, WolverineHandlersFilter> change)
+    {
+        Navigation.NavigateTo(Href(change(filter)));
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Starts the reload for an address that is this page's and names another view; the work is awaited by <see cref="ReloadAsync" />, which catches its own failures (hard rule 6: never an async lambda).</summary>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (disposed || !WolverineAddress.IsPage(e.Location, WolverineAddress.HandlersRoute))
+        {
+            return;
+        }
+
+        WolverineHandlersFilter next = WolverineHandlersFilter.FromAddress(e.Location);
+
+        if (next == filter)
+        {
+            return;
+        }
+
+        filter = next;
+        _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            error = null;
+            page = Handlers.Read(filter);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Reading plain members of the configuration does not throw for a host that has Wolverine; this is a failure the log must have (9722).
+            PageLog.Failed(WolverineText.HandlersTitle, e);
+            error = WolverineText.HandlersReadFailed;
+        }
+
+        if (!disposed)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

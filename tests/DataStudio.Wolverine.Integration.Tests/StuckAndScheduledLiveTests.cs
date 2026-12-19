@@ -65,7 +65,8 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             using WolverineShellContext context = LiveWolverine.Context(host);
             WolverineStuckReport report = await context.Services.GetRequiredService<WolverineStuckMessagesService>().ReadAsync(store, TestContext.Current.CancellationToken);
 
-            report.Settings.Should().Be(new WolverineDurabilitySettings(Stale, Stale, false), "Serverless runs no agent, and the stale times are the application's");
+            (report.Settings.InboxStaleTime, report.Settings.OutboxStaleTime, report.Settings.RunsAgent, report.Settings.Mode).Should().Be((Stale, Stale, false, "Serverless"), "Serverless runs no agent, and the stale times are the application's");
+            report.Settings.ScheduledJobPollingTime.Should().NotBeNull("the poll interval is read from the application's durability settings");
             report.Findings.Select(static x => (x.Kind, x.Count)).Should().Equal(
                 (WolverineStuckKind.IncomingNotHandled, 4),
                 (WolverineStuckKind.OutgoingNotSent, 2),
@@ -118,9 +119,7 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             all.Rows.Select(static x => x.PastDue).Should().Equal(true, true, false, false);
             all.ShowsSource.Should().BeFalse();
 
-            (await service.ListAsync(store, new WolverineScheduledFilter { MessageType = "Seeded.Reminder" }, token)).Value!.Rows.Select(static x => x.Id).Should().Equal(reminderOne, reminderTwo);
             (await service.ListAsync(store, new WolverineScheduledFilter { From = DateTimeOffset.UtcNow, To = DateTimeOffset.UtcNow.AddHours(2) }, token)).Value!.Rows.Select(static x => x.Id).Should().Equal(expiry);
-            (await service.ListAsync(store, new WolverineScheduledFilter { MessageType = "Seeded.Nope" }, token)).Value!.Total.Should().Be(0);
 
             WolverineScheduledGroups groups = (await service.GroupsAsync(store, token)).Value!;
 
@@ -131,7 +130,7 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             page.FindAll("table.ms-table tbody tr").Should().HaveCount(4);
             page.Find(".ms-fact-line").TextContent.Should().Contain("4").And.Contain("2");
             page.FindAll(".ms-chip-warning").Should().HaveCount(2);
-            LiveWolverine.RenderScheduled(context, "?type=Seeded.Reminder").FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+            LiveWolverine.RenderScheduled(context, "?type=Seeded.Reminder").FindAll("table.ms-table tbody tr").Should().HaveCount(4, "an old address's type is ignored: no message type is ever sent to Wolverine");
             LiveWolverine.RenderScheduled(context, "?group=type").FindAll("table.ms-table tbody tr").Should().HaveCount(3);
         }
         finally
