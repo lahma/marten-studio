@@ -199,14 +199,15 @@ independent once step 4 is in.
 
 ## How it is verified
 
-- [ ] `dotnet test tests\DataStudio.Wolverine.Tests` passes in `fi-FI`, with the fence, allow-list, public API and
+- [x] `dotnet test tests\DataStudio.Wolverine.Tests` passes in `fi-FI`, with the fence, allow-list, public API and
   words baselines reviewed and accepted.
-- [ ] `dotnet test tests\DataStudio.Wolverine.Integration.Tests` with `MARTENSTUDIO_PG_REUSE=false` passes: no read
+- [x] `dotnet test tests\DataStudio.Wolverine.Integration.Tests` with `MARTENSTUDIO_PG_REUSE=false` passes: no read
   changed a row or an object of the message schema, and a replay ended in a handled message.
-- [ ] `.\build.ps1 Test` and `.\build.ps1 Test --wolverine-version latest` are green: 7.0.0 and 7.2.0.
-- [ ] `.\build.ps1 Pack` writes fifteen packages, and `DataStudio.Wolverine`'s nuspec names `DataStudio [x.y.z]`,
+- [x] `.\build.ps1 Test` and `.\build.ps1 Test --wolverine-version latest` are green: 7.0.0 and 7.2.0. (2026-12-19: 7.0.0 at `9431dda66`, 28,495 passed;
+  7.2.0 at `3ecf89336`, 28,494 passed and one SQLite pack-readiness literal, fixed in `9431dda66` and passing alone.)
+- [x] `.\build.ps1 Pack` writes fifteen packages, and `DataStudio.Wolverine`'s nuspec names `DataStudio [x.y.z]`,
   `WolverineFx [7.0.0, 8.0.0)` and the assets pack only.
-- [ ] `PublicApiTest` of every other package passes with no baseline edit, and `ModuleNeutralityTests` still passes.
+- [x] `PublicApiTest` of every other package passes with no baseline edit, and `ModuleNeutralityTests` still passes.
 - [x] The UI verifier's report shows the seven pages with no console error, in a host with the Marten module too.
 - [x] Driven by the orchestrator, every Wolverine page reads as the Marten module's pages do: its D55 shape, its main
   content on the first screen, the studio's typeface and palette, no element of its own look.
