@@ -160,11 +160,11 @@ independent once step 4 is in.
   `WolverineStoreResource`, `WolverineModule : IStudioModule` (key and segment `wolverine`, rail section "Wolverine"),
   the store source without `FindAllAsync`, `WolverineText`. Tests: `WolverineFenceTests`,
   `WolverineCallAllowListTests`, `PublicApiTest_DataStudioWolverine`, `WolverineWordsTests`, `WolverineNoAsyncVoidTests`.
-- [ ] 4. **`studio-implementer`.** Scope and authorization: the state and store selector, `WolverineAuthorization`,
+- [x] 4. **`studio-implementer`.** Scope and authorization (WM-4 `78a180056`, review fixes `2faa10299` and, for a tenant on the main database, in WM-5): the state and store selector, `WolverineAuthorization`,
   `WolverineCapabilityGuard`, `WolverineActionLog`, `WolverineAuditGate`, `WolverineStartupGuard`, the snapshot
   cache, and the Message stores page. Live: the store list for one database, database per tenant and an ancillary
   store; a new tenant database is neither listed nor migrated by a read.
-- [ ] 5. **`studio-implementer`.** Dead letter queue and one dead letter: filters by what `DeadLetterCapabilities`
+- [x] 5. **`studio-implementer`.** Dead letter queue and one dead letter (WM-5 `41b4bf00e`, its follow-ups in WM-6): filters by what `DeadLetterCapabilities`
   reports, grouped counts, headers masked, the body in `JsonView`. Live: reads change no row of any `wolverine_*` table.
 - [ ] 6. **`studio-implementer`.** Replay and discard: guard, write policy, the recount, the operation, the audit
   entry. Live: a replayed message is handled again by Wolverine and audited; a refusal is audited and changes nothing.
