@@ -60,5 +60,6 @@
     <Project Path="tests/DataStudio.Kafka.Integration.Tests/DataStudio.Kafka.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Wolverine.Tests/DataStudio.Kafka.Wolverine.Tests.csproj" />
     <Project Path="tests/DataStudio.Wolverine.Tests/DataStudio.Wolverine.Tests.csproj" />
+    <Project Path="tests/DataStudio.Wolverine.Integration.Tests/DataStudio.Wolverine.Integration.Tests.csproj" />
   </Folder>
 </Solution>

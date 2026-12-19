@@ -608,12 +608,19 @@ tests/DataStudio.Kafka.Wolverine.Tests/Verify/    DataStudio.Kafka.Wolverine's p
 tests/DataStudio.Kafka.Integration.Tests/Wolverine/ A real Wolverine host on two brokers: the adapter lists its cluster and its tenant, and a scan reads the tenant's broker
 src/DataStudio.Wolverine/                         The Wolverine module's Razor Class Library (D57): the public registration (AddWolverine), its options, capabilities and resource. It joins the shell
                                          with a rail section and reads a message store only through Wolverine's own API (hard rule 18). References the shell and WolverineFx only (WolverineFenceTests)
-src/DataStudio.Wolverine/Internal/                The version guard (the shell's build, the Wolverine floor) and the options validation
-src/DataStudio.Wolverine/Services/                The module itself, its words and the store catalog: the stores IWolverineRuntime already holds, listed and never refreshed (D57)
+src/DataStudio.Wolverine/Components/              The module's components: the header's store selector, the page frame every page sits in and the Message stores page
+src/DataStudio.Wolverine/Components/Layout/       The store selector (the module's ScopeSelector): the store, and the tenant filter
+src/DataStudio.Wolverine/Components/Pages/        The pages: Message stores, at /wolverine
+src/DataStudio.Wolverine/Components/Shared/       The page frame: it resolves the scope before a body is created, and says why there is none
+src/DataStudio.Wolverine/Internal/                The version guard (the shell's build, the Wolverine floor), the options validation and the startup guard (no Wolverine, a capability with no policy). The log-value rules and the once-per-window helper are compiled in from the database core as linked sources (hard rule 5)
+src/DataStudio.Wolverine/Services/                The module itself, its words, the store catalog (the stores IWolverineRuntime already holds, listed and never refreshed, D57), the scope, the authorization and its audit gate, the read runner and the shared snapshots
 tests/DataStudio.Wolverine.Tests/                 The Wolverine module's fast suite (D16): no Docker and no Wolverine host. AddWolverine in a host with the shell
 tests/DataStudio.Wolverine.Tests/Conventions/     The fence, the IL allow-list of Wolverine's members the module may call, the version guard, the words and the async-void scan
-tests/DataStudio.Wolverine.Tests/Modules/         The registration, the options validation and the module's composition beside the Kafka module
-tests/DataStudio.Wolverine.Tests/Services/        The store catalog over a fake of what the runtime holds
-tests/DataStudio.Wolverine.Tests/Support/         The fakes of a message store and of what the runtime holds, and the container a test builds
+tests/DataStudio.Wolverine.Tests/Components/      The Message stores page and the store selector in the real shell (bUnit), over a fake of what Wolverine holds
+tests/DataStudio.Wolverine.Tests/Modules/         The registration, the options validation, the startup guard and the module's composition beside the Kafka module
+tests/DataStudio.Wolverine.Tests/Services/        The store catalog over a fake of what the runtime holds, the scope, the authorization, the capability guard and the audit gate, the read runner and the shared snapshots
+tests/DataStudio.Wolverine.Tests/Support/         The fakes of a message store and of what the runtime holds, the recording authorization service, and the containers a test builds
+tests/DataStudio.Wolverine.Integration.Tests/    The Wolverine module's live suite (D16, D57): a real Wolverine on a real PostgreSQL in containers, hard rule 18's live half
+tests/DataStudio.Wolverine.Integration.Tests/Support/ The live host (Wolverine, the module and the stores a test seeds), the snapshots of a database and the fast suite's bUnit doubles, linked
 tests/DataStudio.Wolverine.Tests/Verify/          DataStudio.Wolverine's public API and words baselines
 ```

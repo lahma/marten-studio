@@ -8,19 +8,19 @@ namespace DataStudio.Wolverine.Tests.Support;
 internal sealed class FakeStoreParts : IWolverineStoreParts
 {
     /// <inheritdoc />
-    public WolverineHostState State { get; init; } = WolverineHostState.Started;
+    public WolverineHostState State { get; set; } = WolverineHostState.Started;
 
     /// <inheritdoc />
-    public IMessageStore? Main { get; init; }
+    public IMessageStore? Main { get; set; }
 
     /// <inheritdoc />
-    public IReadOnlyList<WolverineTenantedParts> MultiTenanted { get; init; } = [];
+    public IReadOnlyList<WolverineTenantedParts> MultiTenanted { get; set; } = [];
 
     /// <inheritdoc />
-    public IReadOnlyList<IMessageStore> Ancillary { get; init; } = [];
+    public IReadOnlyList<IMessageStore> Ancillary { get; set; } = [];
 
     /// <inheritdoc />
-    public IReadOnlyList<IMessageStore> Registered { get; init; } = [];
+    public IReadOnlyList<IMessageStore> Registered { get; set; } = [];
 }
 
 /// <summary>Parts of a host that is not running: every member but <c>State</c> throws, so a catalog that read one before the host started fails.</summary>

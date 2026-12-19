@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 using Wolverine;
 using Wolverine.Configuration.Capabilities;
+using Wolverine.Logging;
 using Wolverine.Persistence;
 using Wolverine.Persistence.Durability;
 using Wolverine.Runtime;
@@ -17,11 +18,11 @@ namespace DataStudio.Wolverine.Tests.Conventions;
 
 /// <summary>
 /// Hard rule 18 and D57, "The allow-list": the Wolverine module calls only the members of Wolverine's and JasperFx's store API that <see cref="Allowed" /> names. The compiled module
-/// (<c>DataStudio.Wolverine.dll</c>) is read at the IL, so a call in a lambda, a closure or an async state machine is found and a comment that mentions a call is not. Four things are reported, each by a
+/// (<c>DataStudio.Wolverine.dll</c>) is read at the IL, so a call in a lambda, a closure or an async state machine is found and a comment that mentions a call is not. These are reported, each by a
 /// detection of its own that a fixture case proves (<see cref="Detections" />): <b>a call</b> (<c>call</c>, <c>callvirt</c>, <c>newobj</c>, <c>ldftn</c>, <c>ldvirtftn</c>) whose target is declared in an assembly whose name starts
 /// with <c>Wolverine</c> or <c>JasperFx</c>; <b>a call of a generic method</b> declared elsewhere whose type arguments include such a type (<c>GetService&lt;IWolverineRuntime&gt;()</c> resolves Wolverine's runtime);
 /// <b>a call of a member of <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c> on a receiver that can be a Wolverine or JasperFx object</b>, because disposing or stopping one would close
-/// the host's store or stop its runtime (the receiver's static type is read from the instruction that loads it, so the module's own <c>foreach</c>, <c>using</c> and <c>await using</c> of the BCL's are not reported; what cannot be traced is); and <b>a load or store of a field</b> declared on such a type. A token that cannot be resolved is a failure, never a skip.
+/// the host's store or stop its runtime (the receiver's static type is read from the instruction that loads it, so the module's own <c>foreach</c>, <c>using</c> and <c>await using</c> of the BCL's are not reported; what cannot be traced is); and <b>a load or store of a field</b> declared on such a type. Three more close the ways round those: <b>a disposable handed to a parameter</b> of type <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c> is judged as a receiver is (<c>await using (store.ConfigureAwait(false))</c> disposes the store through a struct that implements none of the four); <b>a type token</b> (<c>typeof</c>) of a type of such an assembly is reported by the calling type and the token's type (<c>GetService(typeof(IWolverineRuntime))</c> resolves Wolverine without a generic argument); and <b>a receiver whose static type is an unsealed base type or an interface of a public Wolverine or JasperFx type</b> (<c>BackgroundService</c>, which <c>HeartbeatBackgroundService</c> derives from) cannot be told from that type, so it is reported, with <c>IEnumerator&lt;T&gt;</c> and <c>IAsyncEnumerator&lt;T&gt;</c> the exceptions (disposing an enumerator ends that enumeration, never its source). A token that cannot be resolved is a failure, never a skip.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -49,6 +50,8 @@ public partial class WolverineCallAllowListTests
 
     private const string Catalog = "DataStudio.Wolverine.Services.WolverineStoreCatalog";
 
+    private const string Stores = "DataStudio.Wolverine.Services.WolverineStoresService";
+
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
     /// </summary>
@@ -64,9 +67,20 @@ public partial class WolverineCallAllowListTests
         (Parts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once the host has started"),
         (Parts, typeof(ServiceProviderServiceExtensions), "System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.AncillaryMessageStore] GetServices[AncillaryMessageStore](System.IServiceProvider)", "read: the ancillary stores of the container, built by the time the host has started"),
         (Parts, typeof(ServiceProviderServiceExtensions), "System.Collections.Generic.IEnumerable`1[Wolverine.Persistence.Durability.IMessageStore] GetServices[IMessageStore](System.IServiceProvider)", "read: the stores registered directly, which Wolverine demotes to ancillary when two claim to be the main one"),
+        (Parts, typeof(IWolverineRuntime), "typeof: Wolverine.Runtime.IWolverineRuntime", "read: asks the registrations whether the host has a Wolverine runtime, which resolves nothing (IServiceProviderIsService.IsService)"),
         (Catalog, typeof(IMessageStore), "Wolverine.Persistence.Durability.MessageStoreRole get_Role()", "read: whether a store is a composite, whose parts are listed instead"),
         (Catalog, typeof(IMessageStore), "System.Uri get_Uri()", "read: the store's key, as Wolverine writes it"),
         (Catalog, typeof(IMessageStore), "System.Collections.Generic.List`1[System.String] get_TenantIds()", "read: the tenant ids a store holds, copied"),
+        (Stores, typeof(IMessageStore), "Wolverine.Persistence.Durability.IMessageStoreAdmin get_Admin()", "read: the store's admin, for the one count read below"),
+        (Stores, typeof(IMessageStoreAdmin), "System.Threading.Tasks.Task`1[Wolverine.Logging.PersistedCounts] FetchCountsAsync()", "read: Wolverine's exact counts of one store, one query per store per refresh interval; loads no row and no body"),
+        (Stores, typeof(PersistedCounts), "Int32 get_Incoming()", "read: the durable inbox's count"),
+        (Stores, typeof(PersistedCounts), "Int32 get_Scheduled()", "read: the scheduled messages' count"),
+        (Stores, typeof(PersistedCounts), "System.Nullable`1[System.Int32] get_ScheduledDue()", "read: how many scheduled messages are due, when the store reports it"),
+        (Stores, typeof(PersistedCounts), "Int32 get_Outgoing()", "read: the durable outbox's count"),
+        (Stores, typeof(PersistedCounts), "System.Nullable`1[System.DateTimeOffset] get_OldestOutgoing()", "read: when the oldest outgoing message was persisted, when the store reports it"),
+        (Stores, typeof(PersistedCounts), "Int32 get_Handled()", "read: the handled messages kept for idempotency"),
+        (Stores, typeof(PersistedCounts), "Int32 get_DeadLetter()", "read: the dead letters' count"),
+        (Stores, typeof(PersistedCounts), "System.Collections.Generic.Dictionary`2[System.String,Wolverine.Logging.PersistedCounts] get_Tenants()", "read: the counts per tenant the store reports"),
     ];
 
     /// <summary>
@@ -113,7 +127,10 @@ public partial class WolverineCallAllowListTests
         GenericArguments = 2,
         Disposal = 4,
         Fields = 8,
-        All = CallsOfWolverine | GenericArguments | Disposal | Fields,
+        DisposableArguments = 16,
+        TypeTokens = 32,
+        UnsealedBases = 64,
+        All = CallsOfWolverine | GenericArguments | Disposal | Fields | DisposableArguments | TypeTokens | UnsealedBases,
     }
 
     /// <summary>One thing the scan found: the outermost type, the type declaring the member, the member's full signature, its name and the studio method it was found in.</summary>
@@ -287,6 +304,9 @@ public partial class WolverineCallAllowListTests
             ("IHostedService", "StartAsync", Detections.Disposal, false),
             ("MessageStoreCollection", "DisposeAsync", Detections.CallsOfWolverine, true),
             ("MessageStoreCollection", "DurabilityCapabilityUri", Detections.Fields, false),
+            ("TaskAsyncEnumerableExtensions", "ConfigureAwait", Detections.DisposableArguments, false),
+            ("IWolverineRuntime", "IWolverineRuntime", Detections.TypeTokens, false),
+            ("BackgroundService", "StopAsync", Detections.Disposal, false),
         ];
 
         foreach ((string target, string member, Detections kind, bool isBanned) in expected)
@@ -311,6 +331,8 @@ public partial class WolverineCallAllowListTests
     [InlineData(Detections.GenericArguments, "GetService")]
     [InlineData(Detections.Disposal, "Dispose")]
     [InlineData(Detections.Fields, "DurabilityCapabilityUri")]
+    [InlineData(Detections.DisposableArguments, "ConfigureAwait")]
+    [InlineData(Detections.TypeTokens, "IWolverineRuntime")]
     public void Each_detection_is_needed_the_fixture_is_found_with_it_and_not_without_it(Detections detection, string marker)
     {
         Found[] with = [.. Scan(FixtureTypes(), [], Detections.All)];
@@ -330,6 +352,7 @@ public partial class WolverineCallAllowListTests
     [InlineData("DisposeOnCallReturn", "DisposeAsync")]
     [InlineData("StopTheRuntime", "StopAsync")]
     [InlineData("StopTheRuntimeClass", "StopAsync")]
+    [InlineData("StopTheBaseClass", "StopAsync")]
     public void A_disposal_or_a_stop_on_a_receiver_that_can_be_a_wolverine_object_is_reported_and_the_detection_is_what_reports_it(string origin, string member)
     {
         Found[] with = [.. Scan(FixtureTypes(), [], Detections.All).Where(x => x.Origin == origin && x.Kind == Detections.Disposal)];
@@ -345,12 +368,14 @@ public partial class WolverineCallAllowListTests
     [InlineData("ForeachOverAList")]
     [InlineData("UsingATokenSource")]
     [InlineData("AwaitUsingABclType")]
+    [InlineData("AwaitUsingConfiguredBcl")]
+    [InlineData("PassATokenSource")]
     public void A_foreach_a_using_and_an_await_using_of_the_BCLs_are_not_reported_and_would_be_without_the_judgement_of_the_receiver(string origin)
     {
         Found[] judged = [.. Scan(QuietTypes(), [], Detections.All).Where(x => x.Origin == origin)];
-        Found[] naive = [.. Scan(QuietTypes(), [], Detections.All, judgeReceivers: false).Where(x => x.Origin == origin && x.Kind == Detections.Disposal)];
+        Found[] naive = [.. Scan(QuietTypes(), [], Detections.All, judgeReceivers: false).Where(x => x.Origin == origin && x.Kind is Detections.Disposal or Detections.DisposableArguments)];
 
-        judged.Where(static x => x.Kind == Detections.Disposal).Should().BeEmpty($"{origin} disposes only what the BCL made");
+        judged.Where(static x => x.Kind is Detections.Disposal or Detections.DisposableArguments).Should().BeEmpty($"{origin} disposes only what the BCL made");
         naive.Should().NotBeEmpty($"{origin} does dispose something, so the scan without the judgement of receivers reports it: the judgement is what keeps it quiet");
     }
 
@@ -367,8 +392,51 @@ public partial class WolverineCallAllowListTests
         MayBeWolverineObject(typeof(IWolverineRuntime)).Should().BeTrue();
         MayBeWolverineObject(typeof(MessageStoreCollection)).Should().BeTrue();
         MayBeWolverineObject(typeof(CancellationTokenSource)).Should().BeFalse();
+        MayBeWolverineObject(typeof(Stream)).Should().BeFalse();
+        MayBeWolverineObject(typeof(System.Text.Json.Utf8JsonWriter)).Should().BeFalse();
+        MayBeWolverineObject(typeof(BackgroundService)).Should().BeTrue("Wolverine's public HeartbeatBackgroundService derives from it, so a receiver of this type can be it");
+        MayBeWolverineObject(typeof(BackgroundService), judgeBases: false).Should().BeFalse("the judgement of bases is what finds it");
+        MayBeWolverineObject(typeof(IAsyncEnumerator<IMessageStore>)).Should().BeFalse("an enumerator is the BCL's, whatever it enumerates");
         MayBeWolverineObject(typeof(IEnumerator<IMessageStore>)).Should().BeFalse("an enumerator is the BCL's, whatever it enumerates");
         MayBeWolverineObject(typeof(List<IMessageStore>.Enumerator)).Should().BeFalse();
+    }
+
+    /// <summary>A stop on a .NET base class of a public Wolverine type is found by the judgement of bases, and by nothing else.</summary>
+    [Fact]
+    public void A_stop_on_a_dotnet_base_class_of_a_wolverine_type_is_found_by_the_judgement_of_bases_alone()
+    {
+        Found[] with = [.. Scan(FixtureTypes(), [], Detections.All).Where(static x => x.Origin == "StopTheBaseClass" && x.Kind == Detections.Disposal)];
+        Found[] without = [.. Scan(FixtureTypes(), [], Detections.All & ~Detections.UnsealedBases).Where(static x => x.Origin == "StopTheBaseClass" && x.Kind == Detections.Disposal)];
+
+        with.Should().Contain(static x => x.Name == "StopAsync");
+        without.Should().BeEmpty("without the judgement of bases a BackgroundService receiver looks like the BCL's");
+    }
+
+    /// <summary>
+    /// <c>await using (store.ConfigureAwait(false))</c> is reported through the argument, and the same line on a <c>Utf8JsonWriter</c> or a <c>CancellationTokenSource</c> is not; the first is the only thing that
+    /// finds it, since the call it makes is neither Wolverine's nor generic and its receiver is a struct that implements none of the four interfaces.
+    /// </summary>
+    [Fact]
+    public void A_disposable_handed_to_a_parameter_is_reported_when_it_can_be_wolverines_and_not_when_it_is_the_BCLs()
+    {
+        Found[] found = [.. Scan(FixtureTypes(), [], Detections.All).Where(static x => x.Origin == "DisposeThroughAParameter")];
+
+        found.Should().ContainSingle(static x => x.Kind == Detections.DisposableArguments && x.Name == "ConfigureAwait");
+        found.Where(static x => x.Kind != Detections.DisposableArguments).Should().BeEmpty("nothing else sees the line: that is the hole");
+
+        Scan(FixtureTypes(), [], Detections.All & ~Detections.DisposableArguments).Where(static x => x.Origin == "DisposeThroughAParameter").Should().BeEmpty();
+        Scan(QuietTypes(), [], Detections.All).Where(static x => x.Kind == Detections.DisposableArguments).Should().BeEmpty("a Utf8JsonWriter and a CancellationTokenSource are the BCL's");
+    }
+
+    /// <summary>A type token of a Wolverine type is reported by the calling type and the token's type, and a studio type's is not.</summary>
+    [Fact]
+    public void A_type_token_of_a_wolverine_type_is_reported_and_one_of_a_studio_type_is_not()
+    {
+        Found[] found = [.. Scan(FixtureTypes(), [], Detections.All).Where(static x => x.Kind == Detections.TypeTokens)];
+
+        found.Should().ContainSingle().Which.Should().Match<Found>(static x => x.Target == typeof(IWolverineRuntime) && x.Origin == "ResolveWithATypeToken" && x.Signature == "typeof: Wolverine.Runtime.IWolverineRuntime");
+        Scan(QuietTypes(), [], Detections.All).Where(static x => x.Kind == Detections.TypeTokens).Should().BeEmpty();
+        Scan([typeof(WolverineModuleOptions)], [], Detections.All).Where(static x => x.Kind == Detections.TypeTokens).Should().BeEmpty();
     }
 
     private static IEnumerable<Type> FixtureTypes() => [typeof(Fixture), .. Nested(typeof(Fixture))];
@@ -434,6 +502,11 @@ public partial class WolverineCallAllowListTests
     {
         string name = NameOf(signature);
         Type[] owners = [target, .. target.GetInterfaces()];
+
+        if (signature.StartsWith("typeof: ", StringComparison.Ordinal))
+        {
+            return "typeof: " + target == signature;
+        }
 
         if (signature.StartsWith("field: ", StringComparison.Ordinal))
         {
@@ -501,8 +574,9 @@ public partial class WolverineCallAllowListTests
                     OpCode code = instruction.Code;
                     bool isCall = code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj || code == OpCodes.Ldftn || code == OpCodes.Ldvirtftn;
                     bool isField = code == OpCodes.Ldfld || code == OpCodes.Ldflda || code == OpCodes.Ldsfld || code == OpCodes.Ldsflda || code == OpCodes.Stfld || code == OpCodes.Stsfld;
+                    bool isToken = code == OpCodes.Ldtoken;
 
-                    if (!isCall && !isField)
+                    if (!isCall && !isField && !isToken)
                     {
                         continue;
                     }
@@ -516,11 +590,31 @@ public partial class WolverineCallAllowListTests
                         continue;
                     }
 
+                    if (isToken)
+                    {
+                        // typeof(X): the type of a Wolverine or JasperFx assembly named by a token resolves Wolverine unseen (GetService(typeof(IWolverineRuntime)), ActivatorUtilities.CreateInstance(provider, typeof(...))).
+                        if (enabled.HasFlag(Detections.TypeTokens) && member is Type token && Expand(token).Any(IsWolverineOrJasperFx))
+                        {
+                            yield return new Found(caller, token, "typeof: " + token, token.Name, Detections.TypeTokens, origin);
+                        }
+
+                        continue;
+                    }
+
                     if (member.DeclaringType is { } declaring)
                     {
                         int at = index;
+                        bool judgeBases = enabled.HasFlag(Detections.UnsealedBases);
 
-                        foreach (Found found in Classify(caller, origin, member, declaring, enabled, judgeReceivers, () => MayBeWolverineObject(context, at, member)))
+                        foreach (Found found in Classify(
+                            caller,
+                            origin,
+                            member,
+                            declaring,
+                            enabled,
+                            judgeReceivers,
+                            () => MayBeWolverineObject(context, at, member, judgeBases),
+                            () => DisposableArgumentMayBeWolverine(context, at, member as MethodBase, judgeBases)))
                         {
                             yield return found;
                         }
@@ -546,7 +640,15 @@ public partial class WolverineCallAllowListTests
     }
 
     /// <summary>What a member the IL touches is, as far as the allow-list is concerned: nothing, or one report for each detection that finds it.</summary>
-    private static IEnumerable<Found> Classify(string caller, string origin, MemberInfo member, Type declaring, Detections enabled, bool judgeReceivers, Func<bool> receiverMayBeWolverine)
+    private static IEnumerable<Found> Classify(
+        string caller,
+        string origin,
+        MemberInfo member,
+        Type declaring,
+        Detections enabled,
+        bool judgeReceivers,
+        Func<bool> receiverMayBeWolverine,
+        Func<bool> argumentMayBeWolverine)
     {
         if (member is FieldInfo field)
         {
@@ -577,6 +679,15 @@ public partial class WolverineCallAllowListTests
         {
             yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.Disposal, origin);
         }
+
+        // A disposable handed to a parameter of type IDisposable, IAsyncDisposable, IHostedService or IHostedLifecycleService is judged as a receiver is: `await using (store.ConfigureAwait(false))` disposes the store
+        // through ConfiguredAsyncDisposable, which implements none of the four, and ConfigureAwait(IAsyncDisposable, bool) is neither generic nor Wolverine's.
+        if (enabled.HasFlag(Detections.DisposableArguments)
+            && method.GetParameters().Any(static x => DisposalAndHostedTypes.Contains(x.ParameterType))
+            && (!judgeReceivers || argumentMayBeWolverine()))
+        {
+            yield return new Found(caller, declaring, method.ToString()!, method.Name, Detections.DisposableArguments, origin);
+        }
     }
 
     /// <summary>A member of <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c>, or the member of a type that implements one of them that has such a member's name.</summary>
@@ -590,14 +701,119 @@ public partial class WolverineCallAllowListTests
     /// knowable: <c>object</c>, <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> and <c>IHostedLifecycleService</c> themselves, a type parameter, or a receiver the walk cannot trace (a branch, a join, a <c>dup</c>, more
     /// than <see cref="WalkLimit" /> instructions). When in doubt it is reported: a false alarm costs an allow-list entry, a miss costs the host's store.
     /// </summary>
-    private static bool MayBeWolverineObject(Body context, int callIndex, MemberInfo called)
+    private static bool MayBeWolverineObject(Body context, int callIndex, MemberInfo called, bool judgeBases = true)
     {
         Type? receiver = ReceiverType(context, callIndex, called as MethodBase);
 
-        return receiver is null || MayBeWolverineObject(receiver);
+        return receiver is null || MayBeWolverineObject(receiver, judgeBases);
     }
 
-    private static bool MayBeWolverineObject(Type receiver)
+    /// <summary>
+    /// Whether any argument of the call at <paramref name="callIndex" /> that goes to a parameter of type <c>IDisposable</c>, <c>IAsyncDisposable</c>, <c>IHostedService</c> or <c>IHostedLifecycleService</c> can be a Wolverine or
+    /// JasperFx object: each is judged exactly as a receiver is, from the instruction that pushed its slot.
+    /// </summary>
+    private static bool DisposableArgumentMayBeWolverine(Body context, int callIndex, MethodBase? called, bool judgeBases)
+    {
+        if (called is null)
+        {
+            return true;
+        }
+
+        ParameterInfo[] parameters = called.GetParameters();
+
+        for (int index = 0; index < parameters.Length; index++)
+        {
+            if (!DisposalAndHostedTypes.Contains(parameters[index].ParameterType))
+            {
+                continue;
+            }
+
+            // The last argument is on top of the stack; the first is under the others.
+            Type? argument = SlotType(context, callIndex, parameters.Length - 1 - index);
+
+            if (argument is null || MayBeWolverineObject(argument, judgeBases))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The types some public type of a Wolverine or JasperFx assembly derives from or implements, generic ones by definition: a receiver of one of them (<c>BackgroundService</c>, say, which Wolverine's public
+    /// <c>HeartbeatBackgroundService</c> derives from) can be that Wolverine object, and is not knowable from its static type.
+    /// </summary>
+    private static readonly Lazy<HashSet<Type>> BasesOfWolverineTypes = new(static () =>
+    {
+        HashSet<Type> bases = [];
+        HashSet<string> visited = new(StringComparer.Ordinal);
+        Queue<Assembly> queue = new([typeof(IWolverineRuntime).Assembly, .. Module.GetReferencedAssemblies().Where(static x => IsWolverineOrJasperFxName(x.Name)).Select(Assembly.Load)]);
+
+        while (queue.TryDequeue(out Assembly? assembly))
+        {
+            if (!visited.Add(assembly.GetName().Name!))
+            {
+                continue;
+            }
+
+            foreach (AssemblyName reference in assembly.GetReferencedAssemblies().Where(static x => IsWolverineOrJasperFxName(x.Name)))
+            {
+                try
+                {
+                    queue.Enqueue(Assembly.Load(reference));
+                }
+                catch (Exception e) when (e is FileNotFoundException or FileLoadException or BadImageFormatException)
+                {
+                    // An assembly of the graph that is not loadable here has no type the module's receivers can have.
+                }
+            }
+
+            Type[] types;
+
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = [.. e.Types.Where(static x => x is not null).Select(static x => x!)];
+            }
+
+            foreach (Type type in types.Where(static x => x.IsPublic || x.IsNestedPublic))
+            {
+                for (Type? parent = type.BaseType; parent is not null; parent = parent.BaseType)
+                {
+                    bases.Add(DefinitionOf(parent));
+                }
+
+                foreach (Type implemented in type.GetInterfaces())
+                {
+                    bases.Add(DefinitionOf(implemented));
+                }
+            }
+        }
+
+        return bases;
+    });
+
+    private static Type DefinitionOf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+
+    private static bool IsWolverineOrJasperFxName(string? name) =>
+        name is not null && (name.StartsWith("Wolverine", StringComparison.Ordinal) || name.StartsWith("JasperFx", StringComparison.Ordinal));
+
+    /// <summary>Whether an unsealed type, or an interface, is a base of a public Wolverine or JasperFx type; an enumerator is the exception, since disposing one ends that enumeration and never its source.</summary>
+    private static bool IsBaseOfAWolverineType(Type type)
+    {
+        Type definition = DefinitionOf(type);
+
+        return !type.IsSealed
+            && definition != typeof(IEnumerator<>)
+            && definition != typeof(IAsyncEnumerator<>)
+            && BasesOfWolverineTypes.Value.Contains(definition);
+    }
+
+    private static bool MayBeWolverineObject(Type receiver, bool judgeBases = true)
     {
         if (receiver.IsByRef)
         {
@@ -605,6 +821,11 @@ public partial class WolverineCallAllowListTests
         }
 
         if (receiver.IsGenericParameter || receiver == typeof(object) || DisposalAndHostedTypes.Contains(receiver) || IsWolverineOrJasperFx(receiver))
+        {
+            return true;
+        }
+
+        if (judgeBases && IsBaseOfAWolverineType(receiver))
         {
             return true;
         }
@@ -638,8 +859,12 @@ public partial class WolverineCallAllowListTests
         }
 
         // The receiver is under the call's arguments: walk back to the instruction that pushed that slot, over what the others pushed and popped.
-        int depth = called.GetParameters().Length;
+        return SlotType(context, callIndex, called.GetParameters().Length);
+    }
 
+    /// <summary>The static type of the value in the stack slot <paramref name="depth" /> places under the top at the call (0 is the last argument), or <see langword="null" /> when it cannot be told.</summary>
+    private static Type? SlotType(Body context, int callIndex, int depth)
+    {
         for (int index = callIndex - 1; index >= 0 && callIndex - index <= WalkLimit; index--)
         {
             Instruction instruction = context.Instructions[index];
@@ -972,6 +1197,21 @@ public partial class WolverineCallAllowListTests
         /// <summary>StopAsync on the runtime's own class, whose static type is a Wolverine one that implements <c>IHostedService</c>.</summary>
         public static Task StopTheRuntimeClass(WolverineRuntime runtime) => runtime.StopAsync(CancellationToken.None);
 
+        /// <summary>A disposable handed to a parameter: <c>ConfigureAwait(IAsyncDisposable, bool)</c> is neither generic nor Wolverine's, and the <c>ConfiguredAsyncDisposable</c> it returns implements none of the four interfaces.</summary>
+        public static async Task DisposeThroughAParameter(IMessageStore store)
+        {
+            await using (store.ConfigureAwait(false))
+            {
+            }
+        }
+
+        /// <summary>The non-generic resolve of a Wolverine type by a type token.</summary>
+        public static object? ResolveWithATypeToken(IServiceProvider services) => services.GetService(typeof(IWolverineRuntime));
+
+        /// <summary>A stop on the .NET base class of Wolverine's public <c>HeartbeatBackgroundService</c>.</summary>
+        public static Task StopTheBaseClass(IHostedService hosted) =>
+            hosted is BackgroundService worker ? worker.StopAsync(CancellationToken.None) : Task.CompletedTask;
+
         private static IMessageStore Held() => throw new NotSupportedException();
     }
 
@@ -1011,6 +1251,19 @@ public partial class WolverineCallAllowListTests
             using CancellationTokenSource source = new();
             source.Cancel();
         }
+
+        /// <summary>An await using of a BCL <c>IAsyncDisposable</c> through <c>ConfigureAwait</c>, the house idiom: the argument is a <c>Utf8JsonWriter</c>.</summary>
+        public static async Task AwaitUsingConfiguredBcl(Stream stream)
+        {
+            await using (new System.Text.Json.Utf8JsonWriter(stream).ConfigureAwait(false))
+            {
+            }
+        }
+
+        /// <summary>A <c>CancellationTokenSource</c> handed to a parameter of type <c>IDisposable</c>.</summary>
+        public static void PassATokenSource() => Hold(new CancellationTokenSource());
+
+        private static void Hold(IDisposable disposable) => _ = disposable;
 
         /// <summary>An await using of a BCL <c>IAsyncDisposable</c>, in an async state machine.</summary>
         public static async Task AwaitUsingABclType(Stream stream)

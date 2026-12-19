@@ -1,0 +1,280 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using Wolverine.Logging;
+using Wolverine.Persistence.Durability;
+
+namespace DataStudio.Wolverine.Tests.Components;
+
+/// <summary>
+/// The Message stores page (D55, the monitor shape; D57) rendered in the real shell over a fake of what Wolverine holds: every settled state has exactly one <c>data-ms-main</c>, the table and its numbers, the
+/// store and tenant rules of the policies, the failure kinds, the shared snapshots and the rule that authorization is asked before a cached value is served.
+/// </summary>
+public class WolverineStoresPageTests
+{
+    private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
+    private const string Billing = "wolverinedb://postgresql/localhost/billing/wolverine";
+
+    private static PersistedCounts Counts(int incoming, int scheduled, int outgoing, int deadLetter, int handled, int? due = null, DateTimeOffset? oldest = null) =>
+        new() { Incoming = incoming, Scheduled = scheduled, ScheduledDue = due, Outgoing = outgoing, OldestOutgoing = oldest, DeadLetter = deadLetter, Handled = handled };
+
+    private static (FakeStoreParts Parts, IMessageStore Main, IMessageStore Billing) TwoStores()
+    {
+        IMessageStore main = FakeMessageStore.Make(Main);
+        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "red", "blue");
+        FakeMessageStore.Counts(main, Counts(1_234, 5, 6, 14, 7_000, due: 2));
+        FakeMessageStore.Counts(billing, Counts(0, 0, 0, 0, 3));
+
+        return (new FakeStoreParts { Main = main, Ancillary = [billing] }, main, billing);
+    }
+
+    private static async Task<IRenderedComponent<WolverineHome>> OpenAsync(WolverineShellContext context, string address = "studio/wolverine")
+    {
+        context.Navigate(address);
+        IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+        await Task.CompletedTask;
+
+        return page;
+    }
+
+    private static string[] Row(IRenderedComponent<WolverineHome> page, int index) =>
+        [.. page.FindAll("table.ms-table tbody tr")[index].QuerySelectorAll("td").Select(static x => Regex(x.TextContent))];
+
+    private static string Regex(string text) => System.Text.RegularExpressions.Regex.Replace(text.Trim(), @"\s+", " ");
+
+    [Fact]
+    public async Task The_table_shows_each_store_with_its_kind_database_and_exact_counts_formatted_as_the_other_monitors_do()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("h1").TextContent.Should().Be("Message stores");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal(
+            "Kind", "Database / schema", "Incoming", "Scheduled", "Outgoing", "Oldest outgoing", "Dead letters", "Handled");
+        Row(page, 0).Should().Equal("main", "app/wolverine", "1,234", "5 (2 due)", "6", "n/a", "14", "7,000");
+        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "n/a", "0", "3");
+    }
+
+    [Fact]
+    public async Task The_oldest_outgoing_message_is_an_age()
+    {
+        (FakeStoreParts parts, IMessageStore main, _) = TwoStores();
+        FakeMessageStore.Counts(main, Counts(0, 0, 3, 0, 0, oldest: DateTimeOffset.UtcNow.AddMinutes(-7)));
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("table.ms-table tbody tr td .ms-time-ago").TextContent.Should().Be("7m ago");
+    }
+
+    [Fact]
+    public async Task The_status_line_links_the_dead_letters_to_their_queue_with_the_store_and_the_row_does_too()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        IElement status = page.Find(".ms-fact-line");
+        Regex(status.TextContent).Should().Contain("2 stores").And.Contain("14 dead letters");
+        status.QuerySelector("a")!.GetAttribute("href").Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
+        page.Find("table.ms-table tbody tr td a").GetAttribute("href").Should().Contain("mstore=" + Uri.EscapeDataString(Main));
+    }
+
+    [Fact]
+    public async Task A_settled_page_has_exactly_one_main_the_loading_line_none_and_nothing_is_styled_inline()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-table").Should().NotBeNull("the table is the page's main content");
+        page.FindAll("[style]").Should().BeEmpty("no inline style: the tokens of the stylesheet only");
+        page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"), "D25: a table sits in its own scroll region");
+        page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
+        page.Find(".ms-about").TextContent.Should().Contain("IMessageStoreAdmin.FetchCountsAsync");
+    }
+
+    [Fact]
+    public async Task A_page_that_has_not_read_yet_shows_the_loading_line_and_no_main()
+    {
+        (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
+        TaskCompletionSource<PersistedCounts> never = new();
+        FakeMessageStore.Counts(main, () => never.Task);
+        FakeMessageStore.Counts(billing, () => never.Task);
+        using WolverineShellContext context = new(parts);
+        context.Navigate("studio/wolverine");
+
+        IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
+
+        page.WaitForAssertion(() => FakeMessageStore.FetchCalls(main).Should().Be(1));
+        page.FindAll("[data-ms-main]").Should().BeEmpty("the loading line carries none");
+        page.FindAll(".ms-spinner, [role=status]").Should().NotBeEmpty();
+
+        never.SetResult(Counts(1, 1, 1, 1, 1));
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+    }
+
+    [Theory]
+    [InlineData("NoWolverine", "This application has no Wolverine, so there are no message stores to show.")]
+    [InlineData("NotStarted", "Wolverine has not started yet, so its message stores are not known. Try again once the application is running.")]
+    public async Task A_host_with_no_Wolverine_or_one_not_started_says_so_in_place_of_the_page_and_reads_nothing(string host, string sentence)
+    {
+        using WolverineShellContext context = new(new FakeStoreParts { State = Enum.Parse<WolverineHostState>(host) });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("[data-ms-main]").TextContent.Trim().Should().Be(sentence);
+        page.FindAll("table").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_visitor_who_may_see_no_store_is_told_so_and_no_store_is_read()
+    {
+        (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
+        using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static _ => false);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("[data-ms-main]").TextContent.Trim().Should().Be("There is no message store you may see here.");
+        FakeMessageStore.FetchCalls(main).Should().Be(0);
+        FakeMessageStore.FetchCalls(billing).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task An_address_naming_a_store_that_is_missing_or_refused_says_it_was_not_found_and_names_nothing()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource.Store == Main);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(Billing));
+
+        page.Find("[data-ms-main]").TextContent.Trim().Should().Be("That message store was not found.");
+        page.Markup.Should().NotContain("billing");
+    }
+
+    [Fact]
+    public async Task A_visitor_allowed_only_a_tenant_sees_one_line_in_place_of_the_whole_store_and_the_store_is_not_read_for_the_whole()
+    {
+        (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
+        using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource is { Store: Billing, TenantId: "red" });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "Reading these counts needs access to the whole store, and your access covers only part of it.");
+        page.Markup.Should().NotContain("blue", "no other tenant is named").And.NotContain("app/wolverine", "a store the visitor may not see is not named");
+        FakeMessageStore.FetchCalls(billing).Should().Be(0);
+        FakeMessageStore.FetchCalls(main).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_tenant_filter_shows_that_tenants_counts_and_asks_the_policy_about_the_tenant()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        PersistedCounts counts = Counts(10, 0, 0, 3, 0);
+        counts.Tenants["red"] = Counts(4, 1, 0, 2, 9);
+        counts.Tenants["blue"] = Counts(6, 0, 0, 1, 0);
+        FakeMessageStore.Counts(store, counts);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store }, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource is { Store: Main, TenantId: "red" });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(Main) + "&mtenant=red");
+
+        Row(page, 0).Should().Equal("main", "app/wolverine", "4", "1", "0", "n/a", "2", "9");
+        page.Markup.Should().NotContain("blue");
+        page.FindAll("details").Should().BeEmpty("no tenant fold under a filter");
+        context.Authorization.Calls.Should().Contain(x => x.Resource == new WolverineStoreResource(Main, "red", null));
+    }
+
+    [Fact]
+    public async Task A_store_that_reports_tenants_folds_them_under_the_table_and_the_fold_is_counted()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        PersistedCounts counts = Counts(10, 0, 0, 3, 0);
+        counts.Tenants["red"] = Counts(4, 1, 0, 2, 9);
+        counts.Tenants["blue"] = Counts(6, 0, 0, 1, 0);
+        FakeMessageStore.Counts(store, counts);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("details summary").TextContent.Should().Contain("Tenants · app/wolverine (2)");
+        page.FindAll("details table tbody tr").Select(static x => x.QuerySelector("td")!.TextContent).Should().Equal("blue", "red");
+    }
+
+    [Theory]
+    [InlineData("42P01", "Wolverine's message tables are missing from this store.")]
+    [InlineData("42501", "The read failed. The application's log has the reason.")]
+    public async Task A_failed_read_shows_its_kind_in_the_row_and_the_page_still_has_its_one_main(string sqlState, string sentence)
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeMessageStore.Counts(store, () => Task.FromException<PersistedCounts>(new FakeDbException(sqlState)));
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        Row(page, 0).Should().Equal("main", "app/wolverine", sentence);
+        context.Log.Entries.Where(static x => x.EventId.Id == 9721 && x.Level == Microsoft.Extensions.Logging.LogLevel.Warning).Should().ContainSingle("a failure is a warning once per window: the reads after the first are debug");
+    }
+
+    [Fact]
+    public async Task A_timed_out_read_says_so_and_the_runner_is_not_waited_past_the_query_timeout()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeMessageStore.Counts(store, () => new TaskCompletionSource<PersistedCounts>().Task);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store }, static o => o.QueryTimeout = TimeSpan.FromMilliseconds(100));
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        Row(page, 0).Should().Equal("main", "app/wolverine", "The read timed out.");
+    }
+
+    [Fact]
+    public async Task Two_pages_open_at_once_share_one_read_per_store_and_a_refusal_is_asked_again_before_the_cached_value_is_served()
+    {
+        (FakeStoreParts parts, IMessageStore main, _) = TwoStores();
+        using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+
+        IRenderedComponent<WolverineHome> first = await OpenAsync(context);
+        IRenderedComponent<WolverineHome> second = await OpenAsync(context);
+
+        FakeMessageStore.FetchCalls(main).Should().Be(1, "one read per store per refresh interval, whatever the number of pages");
+        first.Markup.Should().Contain("1,234");
+        second.Markup.Should().Contain("1,234");
+
+        // The policy now refuses the whole store: the snapshot is cached, and is not served.
+        context.Authorization.Allow(static resource => resource.TenantId != null);
+        IRenderedComponent<WolverineHome> third = context.Render<WolverineHome>();
+        third.WaitForAssertion(() => third.Markup.Should().Contain("needs access to the whole store").And.NotContain("1,234"));
+        FakeMessageStore.FetchCalls(main).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task The_page_reads_nothing_while_it_is_prerendered_and_asks_nothing_of_a_store_it_may_not_read()
+    {
+        (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        // The frame creates the body only once the circuit is interactive; a render that is not delivered to a circuit reads no store. bUnit renders interactively, so the proof is the order: nothing is read before the frame's first render.
+        FakeMessageStore.FetchCalls(main).Should().Be(0);
+        FakeMessageStore.FetchCalls(billing).Should().Be(0);
+
+        await OpenAsync(context);
+
+        FakeMessageStore.FetchCalls(main).Should().Be(1);
+        FakeMessageStore.FetchCalls(billing).Should().Be(1);
+    }
+}

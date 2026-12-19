@@ -96,16 +96,15 @@ public class WolverineRegistrationTests
         host.GetRequiredService<IOptions<WolverineModuleOptions>>().Value.QueryTimeout.Should().Be(TimeSpan.FromMilliseconds(milliseconds));
     }
 
-    /// <summary>The module changes nothing of the host: it adds no hosted service, and in a container with no Wolverine its catalog says so without starting anything.</summary>
+    /// <summary>The module changes nothing of the host: its one hosted service is the startup guard, which starts nothing, and in a container with no Wolverine its catalog says so without starting anything.</summary>
     [Fact]
     public void Registering_connects_nothing_and_starts_nothing_in_a_host_that_never_starts()
     {
         using ServiceProvider without = WolverineHost.Build(calls: 0);
         using ServiceProvider with = WolverineHost.Build();
 
-        with.GetServices<IHostedService>().Select(static x => x.GetType()).Should().BeEquivalentTo(
-            without.GetServices<IHostedService>().Select(static x => x.GetType()),
-            "the module adds no hosted service in this packet (its startup guard is the next packet's): the shell's own are the same with and without it");
+        with.GetServices<IHostedService>().Select(static x => x.GetType()).Except(without.GetServices<IHostedService>().Select(static x => x.GetType()))
+            .Should().ContainSingle().Which.Should().Be<DataStudio.Wolverine.Internal.WolverineStartupGuard>("the module's only hosted service is its startup guard (D57)");
 
         // Resolving and asking the catalog reads the container for a Wolverine runtime and finds none: no connection, no store, nothing started.
         WolverineStoreList list = with.GetRequiredService<WolverineStoreCatalog>().Stores();

@@ -1,0 +1,114 @@
+@implements IDisposable
+@inject WolverineState State
+
+@* Every Wolverine page renders its body inside this frame (D34, D57). It draws a spinner until the store scope has resolved, then the body or the sentence that stands in for it: no Wolverine, not started, no store the
+   visitor may see, store not found. A refused store reads as a missing one and names nothing. The frame is a convenience - every Data Studio service asks the policy itself (hard rule 5).
+
+   Nothing below the frame starts while the page is prerendered (the shell's rule, as the Kafka module's frame holds it). The body is created only after the first render has been delivered to a live circuit
+   (OnAfterRenderAsync is the signal the shell already uses for "this render is interactive"), so prerendering reads no message store. The same moment completes the Task cascaded under ReadyName, and a page body's
+   reads start from that, never from its own OnInitializedAsync. *@
+
+<div>
+    @if (State.Status is WolverineScopeStatus.Ready && interactive)
+    {
+        <CascadingValue Name="@ReadyName" Value="@ready.Task" IsFixed="true">
+            @ChildContent
+        </CascadingValue>
+    }
+    else if (State.Status is WolverineScopeStatus.NoWolverine)
+    {
+        @Notice(WolverineText.NoWolverine)
+    }
+    else if (State.Status is WolverineScopeStatus.NotStarted)
+    {
+        @Notice(WolverineText.NotStarted)
+    }
+    else if (State.Status is WolverineScopeStatus.NoStoreYouMaySee)
+    {
+        @Notice(WolverineText.NoStoreYouMaySee)
+    }
+    else if (State.Status is WolverineScopeStatus.NotFound)
+    {
+        @Notice(WolverineText.StoreNotFound)
+    }
+    else
+    {
+        <LoadingSpinner />
+    }
+</div>
+
+@code {
+    /// <summary>The name the frame cascades its <see cref="Task" /> under: <c>[CascadingParameter(Name = WolverinePageFrame.ReadyName)] public Task? Ready</c>.</summary>
+    public const string ReadyName = "Wolverine.PageReady";
+
+    private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private bool interactive;
+    private bool disposed;
+
+    /// <summary>The page's body: created once the scope resolved to a store. Its reads start from the cascaded <c>Ready</c> task, never from its own <c>OnInitializedAsync</c>.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>One sentence that stands in for the page, and is its one main content.</summary>
+    private static RenderFragment Notice(string text) => @<div class="ms-page">
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-description">@text</p>
+        </div>
+    </div>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Every Wolverine page's first render takes the scope its address names.
+            await State.ApplyAddressAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The listing failed: the page stays on its spinner, and the next load asks again.
+        }
+
+        State.ScopeChanged += OnScopeChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        interactive = true;
+        CompleteReadyIfReady();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Releases the body's reads: once the circuit is interactive and a store is in scope. Never for a scope that has none, whose body does not exist.</summary>
+    private void CompleteReadyIfReady()
+    {
+        if (interactive && State.Status is WolverineScopeStatus.Ready)
+        {
+            ready.TrySetResult();
+        }
+    }
+
+    private async Task OnScopeChanged()
+    {
+        CompleteReadyIfReady();
+
+        if (!disposed)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        State.ScopeChanged -= OnScopeChanged;
+
+        // A body still waiting for Ready is told the page is gone (a cancelled task is ignored by the component that awaits it).
+        ready.TrySetCanceled();
+    }
+}

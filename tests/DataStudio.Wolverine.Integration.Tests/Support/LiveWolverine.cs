@@ -1,0 +1,236 @@
+using Bunit;
+
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using JasperFx.Resources;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+using Npgsql;
+
+using Wolverine;
+using Wolverine.Persistence.Durability;
+using Wolverine.Runtime;
+using Wolverine.Transports;
+
+namespace DataStudio.Wolverine.Integration.Tests.Support;
+
+/// <summary>What a live test puts in a message store, so that what the page shows can be compared with it.</summary>
+/// <param name="Incoming">Envelopes in the durable inbox.</param>
+/// <param name="Scheduled">Scheduled envelopes.</param>
+/// <param name="Outgoing">Envelopes in the durable outbox.</param>
+/// <param name="Handled">Handled envelopes.</param>
+/// <param name="DeadLetters">Dead letters.</param>
+public sealed record SeededCounts(int Incoming, int Scheduled, int Outgoing, int Handled, int DeadLetters);
+
+/// <summary>A real Wolverine on the live PostgreSQL, with the Wolverine module registered beside it (D57), and the helpers every live class shares.</summary>
+internal static class LiveWolverine
+{
+    /// <summary>
+    /// Starts a Wolverine host with no handler (so there is nothing to generate and no runtime compiler is needed), in <c>Serverless</c> durability so that no agent claims, recovers or moves what a test seeds, with its
+    /// message tables built at start as a host's resource setup does, and the module registered beside it.
+    /// </summary>
+    /// <param name="persistence">Wolverine's own persistence, and anything else a test sets on its options.</param>
+    /// <param name="studio">The module's options.</param>
+    /// <param name="services">The host's own services.</param>
+    public static async Task<IHost> StartAsync(Action<WolverineOptions> persistence, Action<WolverineModuleOptions>? studio = null, Action<IServiceCollection>? services = null)
+    {
+        IHost host = Host.CreateDefaultBuilder()
+            .UseEnvironment(Environments.Production)
+            .UseWolverine(options =>
+            {
+                options.ServiceName = "wm-4";
+                options.CodeGeneration.TypeLoadMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
+                options.Durability.Mode = DurabilityMode.Serverless;
+                options.Discovery.DisableConventionalDiscovery();
+                options.Services.AddResourceSetupOnStartup();
+                persistence(options);
+            })
+            .ConfigureServices(host =>
+            {
+                RemoveTheShellsStartupGuard(host.AddDataStudio().AddWolverine(studio).Services);
+                services?.Invoke(host);
+            })
+            .Build();
+
+        try
+        {
+            await host.StartAsync();
+        }
+        catch
+        {
+            host.Dispose();
+            throw;
+        }
+
+        return host;
+    }
+
+    /// <summary>The shell's own hosted service checks that the studio was mapped; a host with no endpoints has nothing to map, and these tests are about the Wolverine module.</summary>
+    public static void RemoveTheShellsStartupGuard(IServiceCollection services)
+    {
+        foreach (ServiceDescriptor descriptor in services.Where(static x => x.ServiceType == typeof(IHostedService) && x.ImplementationType?.Namespace == "DataStudio.Internal").ToList())
+        {
+            services.Remove(descriptor);
+        }
+    }
+
+    /// <summary>The module's catalog, as the host the test started has it.</summary>
+    /// <param name="host">The running host.</param>
+    public static WolverineStoreList Stores(IHost host) => host.Services.GetRequiredService<WolverineStoreCatalog>().Stores();
+
+    /// <summary>The module's real reading of this host's Wolverine, which a page's container is built over.</summary>
+    /// <param name="host">The running host.</param>
+    public static IWolverineStoreParts PartsOf(IHost host) =>
+        new WolverineRuntimeStoreParts(host.Services, host.Services.GetRequiredService<IHostApplicationLifetime>());
+
+    /// <summary>A bUnit container for the studio with the module, reading this host's real stores.</summary>
+    /// <param name="host">The running host.</param>
+    /// <param name="configure">The module's options.</param>
+    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null) => new(PartsOf(host), configure);
+
+    /// <summary>Renders the Message stores page of a container and waits for it to settle on its one main content.</summary>
+    /// <param name="context">The container.</param>
+    /// <param name="address">The address the circuit is at, relative to the studio's base.</param>
+    public static IRenderedComponent<WolverineHome> RenderPage(WolverineShellContext context, string address = "studio/wolverine")
+    {
+        context.Navigate(address);
+        IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    /// <summary>The cells of one row of the page's table, whitespace collapsed.</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="index">The row.</param>
+    public static string[] Row(IRenderedComponent<WolverineHome> page, int index) =>
+        [.. page.FindAll("table.ms-table")[0].QuerySelectorAll("tbody tr")[index].QuerySelectorAll("td").Select(static x => System.Text.RegularExpressions.Regex.Replace(x.TextContent.Trim(), @"\s+", " "))];
+
+    /// <summary>
+    /// Puts <paramref name="counts" /> in a store through Wolverine's own inbox and outbox: incoming and scheduled envelopes, outgoing ones, handled ones (stored, then marked), and dead letters (stored, then moved).
+    /// </summary>
+    /// <param name="store">The store.</param>
+    /// <param name="counts">What to put there.</param>
+    /// <param name="ownerId">The node that owns the incoming and outgoing envelopes.</param>
+    public static async Task SeedAsync(IMessageStore store, SeededCounts counts, int ownerId = 0)
+    {
+        for (int i = 0; i < counts.Incoming; i++)
+        {
+            await store.Inbox.StoreIncomingAsync(Envelope(EnvelopeStatus.Incoming, ownerId));
+        }
+
+        for (int i = 0; i < counts.Scheduled; i++)
+        {
+            Envelope scheduled = Envelope(EnvelopeStatus.Scheduled, ownerId);
+            scheduled.ScheduledTime = DateTimeOffset.UtcNow.AddHours(1);
+            await store.Inbox.StoreIncomingAsync(scheduled);
+        }
+
+        for (int i = 0; i < counts.Outgoing; i++)
+        {
+            await store.Outbox.StoreOutgoingAsync(Envelope(EnvelopeStatus.Outgoing, ownerId), ownerId);
+        }
+
+        for (int i = 0; i < counts.Handled; i++)
+        {
+            Envelope handled = Envelope(EnvelopeStatus.Incoming, ownerId);
+            await store.Inbox.StoreIncomingAsync(handled);
+            await store.Inbox.MarkIncomingEnvelopeAsHandledAsync(handled);
+        }
+
+        for (int i = 0; i < counts.DeadLetters; i++)
+        {
+            Envelope dead = Envelope(EnvelopeStatus.Incoming, ownerId);
+            await store.Inbox.StoreIncomingAsync(dead);
+            await store.Inbox.MoveToDeadLetterStorageAsync(dead, new InvalidOperationException("seeded by a live test"));
+        }
+    }
+
+    private static Envelope Envelope(EnvelopeStatus status, int ownerId) => new()
+    {
+        Id = Guid.NewGuid(),
+        Data = [1, 2, 3, 4],
+        MessageType = "Seeded",
+        Destination = status == EnvelopeStatus.Outgoing ? new Uri("tcp://localhost:5999") : TransportConstants.RepliesUri,
+        ContentType = EnvelopeConstants.JsonContentType,
+        Source = "wm-4",
+        OwnerId = ownerId,
+        SentAt = DateTimeOffset.UtcNow,
+        Status = status,
+    };
+
+    /// <summary>
+    /// What a database holds that Wolverine owns, as text: every row of every table of the message schema, hashed and ordered, and every object (<c>pg_class</c>) of every schema but the catalogs'. Two snapshots are
+    /// equal only if nothing was written, changed or created between them.
+    /// </summary>
+    /// <param name="connectionString">The database.</param>
+    /// <param name="schema">The message schema.</param>
+    public static async Task<string> SnapshotAsync(string connectionString, string schema)
+    {
+        System.Text.StringBuilder snapshot = new();
+        await using NpgsqlConnection connection = new(connectionString);
+        await connection.OpenAsync();
+
+        List<string> tables = [];
+
+        await using (NpgsqlCommand list = new("select tablename from pg_tables where schemaname = @schema order by tablename", connection))
+        {
+            list.Parameters.AddWithValue("schema", schema);
+
+            await using NpgsqlDataReader reader = await list.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        foreach (string table in tables)
+        {
+            await using NpgsqlCommand rows = new($"select coalesce(string_agg(md5(t::text), ',' order by md5(t::text)), '') from {WolverineFixture.Quote(schema)}.{WolverineFixture.Quote(table)} t", connection);
+            snapshot.Append(table).Append(": ").AppendLine((string?) await rows.ExecuteScalarAsync());
+        }
+
+        await using (NpgsqlCommand objects = new(
+            "select n.nspname || '.' || c.relname || ' ' || c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast') order by 1",
+            connection))
+        {
+            await using NpgsqlDataReader reader = await objects.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                snapshot.AppendLine(reader.GetString(0));
+            }
+        }
+
+        return snapshot.ToString();
+    }
+
+    /// <summary>The names of the tables of a database whose names start with <c>wolverine_</c>, in any schema.</summary>
+    /// <param name="connectionString">The database.</param>
+    public static async Task<string[]> WolverineTablesAsync(string connectionString)
+    {
+        await using NpgsqlConnection connection = new(connectionString);
+        await connection.OpenAsync();
+        await using NpgsqlCommand command = new("select schemaname || '.' || tablename from pg_tables where tablename like 'wolverine\\_%' order by 1", connection);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
+
+        List<string> tables = [];
+
+        while (await reader.ReadAsync())
+        {
+            tables.Add(reader.GetString(0));
+        }
+
+        return [.. tables];
+    }
+
+    /// <summary>The runtime of a started host.</summary>
+    /// <param name="host">The running host.</param>
+    public static IWolverineRuntime Runtime(IHost host) => host.Services.GetRequiredService<IWolverineRuntime>();
+}

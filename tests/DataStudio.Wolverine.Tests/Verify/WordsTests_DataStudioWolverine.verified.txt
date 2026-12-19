@@ -1,6 +1,12 @@
 [AllCapabilitiesOption]
 WolverineCapabilities.All()
 
+[AllTenants]
+All tenants
+
+[ApplyTenant]
+Apply tenant
+
 [AuditEventIds]
 9700-9704
 
@@ -10,20 +16,95 @@ writes
 [CapabilitiesNull]
 WolverineModuleOptions.Capabilities cannot be null: use new WolverineCapabilities() for none, or WolverineCapabilities.All()
 
+[ColumnDeadLetters]
+Dead letters
+
+[ColumnHandled]
+Handled
+
+[ColumnIncoming]
+Incoming
+
+[ColumnKind]
+Kind
+
+[ColumnOldestOutgoing]
+Oldest outgoing
+
+[ColumnOutgoing]
+Outgoing
+
+[ColumnScheduled]
+Scheduled
+
+[ColumnStore]
+Database / schema
+
+[CouldNotRefresh]
+Could not refresh: showing what was last read. The next refresh will try again.
+
+[DeadLetterNoun]
+dead letter
+
+[DeadLettersNoun]
+dead letters
+
 [DiscardDeadLettersOption]
 WolverineModuleOptions.Capabilities.DiscardDeadLetters
 
 [ExposedSentence]
 The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
 
+[FailureMissingTables]
+Wolverine's message tables are missing from this store.
+
+[FailureOther]
+The read failed. The application's log has the reason.
+
+[FailureTimeout]
+The read timed out.
+
+[FailureUnreachable]
+The store could not be reached.
+
 [Key]
 wolverine
+
+[KindAncillary]
+ancillary
+
+[KindMain]
+main
+
+[KindTenantDatabase]
+tenant database
+
+[MessageStoresAbout]
+Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own exact counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
 
 [MessageStoresLabel]
 Message stores
 
+[MessageStoresStatusLabel]
+Message stores at a glance
+
+[MessageStoresTableLabel]
+Message stores
+
+[MessageStoresTitle]
+Message stores
+
+[NoStoreYouMaySee]
+There is no message store you may see here.
+
 [NoWolverine]
 This application has no Wolverine, so there are no message stores to show.
+
+[NoWolverineRegistered]
+The Wolverine module needs Wolverine in the host: call UseWolverine() on the host builder or AddWolverine() on its services (package WolverineFx).
+
+[NotRead]
+n/a
 
 [NotStarted]
 Wolverine has not started yet, so its message stores are not known. Try again once the application is running.
@@ -37,23 +118,68 @@ WolverineModuleOptions.QueryTimeout must be between one second and ten minutes
 [RailSection]
 Wolverine
 
+[ReadFailed]
+Could not read the message stores. The application's log has the reason.
+
 [ReadOnlyOption]
 WolverineModuleOptions.ReadOnly
+
+[RefusedEntry]
+Refused by the store or write policy.
 
 [ReplayDeadLettersOption]
 WolverineModuleOptions.Capabilities.ReplayDeadLetters
 
+[StoreLabel]
+Store
+
+[StoreNotFound]
+That message store was not found.
+
+[StoreNoun]
+store
+
+[StoresNoun]
+stores
+
 [Summary]
 Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.
 
+[TenantLabel]
+Tenant
+
+[TenantsFold]
+Tenants
+
+[TenantsFoldKey]
+wolverine:tenants
+
+[WholeStoreNeeded]
+Reading these counts needs access to the whole store, and your access covers only part of it.
+
+[CapabilityNotAvailable("<action>")]
+<action> is not available here.
+
+[CapabilityWithoutPolicy("<capabilities>", "<readOnlyOption>")]
+Data Studio has <capabilities> enabled and no policy decides who may use them: every visitor admitted to the studio could replay or discard the dead letters of every message store. Set WolverineModuleOptions.WriteAuthorizationPolicy (asked for each use of a capability) or WolverineModuleOptions.StoreAuthorizationPolicy (asked for every read and, without a write policy, for each write), or turn the capabilities off; WolverineModuleOptions.ReadOnly = true or <readOnlyOption> = true turns them all off.
+
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
+
+[ScheduledDue("<due>")]
+<due> due
+
+[ScopeLabel("<store>", "<tenant>")]
+<store> / <tenant>
 
 [ShellNotDeployed("<version>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this application was deployed without DataStudio. The usual cause is a central PackageVersion for DataStudio at another version under CentralPackageTransitivePinningEnabled: NuGet then drops DataStudio from the graph without a warning. The packages are released together: pin DataStudio to <required>, or remove its PackageVersion row and let DataStudio.Wolverine bring it.
 
 [ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
+
+[TenantCountsLabel("<store>")]
+Tenant counts of <store>
 
 [WolverineRefusal("<version>", "<found>", "<range>", "<floor>", "<major>")]
 DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx <range>, and this application uses Wolverine <found>. Use a WolverineFx <floor> or later of major version <major> for this Data Studio.

@@ -1,0 +1,10 @@
+@page "/wolverine"
+
+<PageTitle>@WolverineText.MessageStoresTitle</PageTitle>
+
+@* The Message stores page, the home of the Wolverine section (D57). The page itself holds no logic: everything that reads is in the body below the frame, which is created only once the frame has released reads, so
+   prerendering reads no message store. *@
+
+<WolverinePageFrame>
+    <WolverineStoresBody />
+</WolverinePageFrame>

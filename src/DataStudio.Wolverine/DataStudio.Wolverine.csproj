@@ -36,6 +36,15 @@
     <SupportedPlatform Include="browser" />
   </ItemGroup>
 
+  <!--
+    The one copy of the log-value rules (hard rule 5: a value a visitor could shape is escaped, a backslash doubled and the whole bounded) and of the once-per-window helper, compiled in from the database core, which this
+    module may not reference (hard rule 16). Both name nothing but the BCL and Microsoft.Extensions.Logging, so they are the same text, not a third copy. They stay internal to this assembly, in their own namespace.
+  -->
+  <ItemGroup>
+    <Compile Include="../DataStudio.Database.Core/Services/StudioLogValue.cs" Link="Internal/Linked/StudioLogValue.cs" />
+    <Compile Include="../DataStudio.Database.Core/Services/StudioLogThrottle.cs" Link="Internal/Linked/StudioLogThrottle.cs" />
+  </ItemGroup>
+
   <!-- The floor the Wolverine version guard compares the loaded Wolverine with (WolverineVersionGuard): the build's own DataStudioWolverineFloor, so that no literal in the source can drift from it. -->
   <ItemGroup>
     <AssemblyMetadata Include="DataStudioWolverineFloor" Value="$(DataStudioWolverineFloor)" />

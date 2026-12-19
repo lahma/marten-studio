@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 
+using DataStudio.Database.Services;
+using DataStudio.Services;
 using DataStudio.Services.Settings;
 using DataStudio.Wolverine;
 using DataStudio.Wolverine.Internal;
@@ -7,6 +9,7 @@ using DataStudio.Wolverine.Services;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace DataStudio;
 
@@ -71,5 +74,23 @@ public static class WolverineDataStudioBuilderExtensions
         // The store catalog: pure, reads what the host's Wolverine already holds when asked, and connects to nothing.
         services.TryAddSingleton<IWolverineStoreParts, WolverineRuntimeStoreParts>();
         services.TryAddSingleton<WolverineStoreCatalog>();
+
+        // Process-wide: the once-per-window helper of events 9720 and 9721, the capability guard (read live from the options), the shared snapshots of the stores' counts and the read runner.
+        services.TryAddSingleton(static _ => new StudioLogThrottle());
+        services.TryAddSingleton<WolverineCapabilityGuard>();
+        services.TryAddSingleton<WolverineSnapshotCache>();
+        services.TryAddSingleton<WolverineReads>();
+
+        // Scoped, because each is about one circuit: the visitor, the store it is pointed at and what it has been told.
+        services.TryAddScoped<WolverineAuthorization>();
+        services.TryAddScoped<WolverineState>();
+        services.TryAddScoped<WolverineActionLog>();
+        services.TryAddScoped<WolverineStoresService>();
+
+        // The Activity page shows an entry of this module only to a visitor who may make the same read.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, WolverineAuditGate>());
+
+        // The module's only hosted service: refuses to start a host with no Wolverine, or a capability no policy answers.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, WolverineStartupGuard>());
     }
 }

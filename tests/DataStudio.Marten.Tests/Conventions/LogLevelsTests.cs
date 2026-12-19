@@ -254,6 +254,12 @@ public class LogLevelsTests
         ["src/DataStudio.Kafka/Services/KafkaLog.cs : 9611 LiveUpdateHandlerFailedCore"] = (Verdict.Throttled,
             "9220's twin: a Kafka page's own refresh-failure handler threw, on a loop that runs every RefreshInterval; the level comes from the throttle."),
 
+        // ---- The Wolverine module's own events (D57) -------------------------------------------------------------
+        ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9720 PolicyFailedCore"] = (Verdict.Throttled,
+            "The host's store or write policy threw while the module asked about one store; asked by every Wolverine page and data call in every circuit, and a refusal; the level comes from StudioLogThrottle, once per window per policy and kind of failure."),
+        ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9721 StoreReadFailedCore"] = (Verdict.Throttled,
+            "A read of a message store timed out or failed, on a page that polls at RefreshInterval in every circuit (one shared read per store); the level comes from StudioLogThrottle, once per window per store and kind of failure."),
+
         // ---- KS-UI-A: the catalog pages (D-UI decisions 7 to 9) --------------------------------------
         ["src/DataStudio.Kafka/Components/Pages/KafkaTopicsBody.razor : The Kafka topics page failed to read the catalog"] = (Verdict.VisitorAction,
             "The engine returns broker errors as values, so an exception here is a fault in a page the visitor opened or filtered; one line per load, the page says the same, and a poll's failure goes to the Failed handler, not here."),
