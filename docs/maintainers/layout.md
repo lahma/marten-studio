@@ -24,7 +24,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   VersionSwitches.cs                     The five version switches as one table, the derived reach of each, the one version resolver, the shards a workflow has; also compiled into DataStudio.Marten.Tests
   GlobalUsings.cs                        The four implicit usings the two shared files above leave unwritten
   ShardedGitHubActionsAttribute.cs       A [GitHubActions] workflow with one job per shard (build.yml, marten-latest.yml)
-  Build.Publish.cs                       Pack (the fourteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the fifteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)

@@ -28,7 +28,7 @@ public class VersionSwitchReachTests
     private static readonly string[] SkippedDirectories = ["bin", "obj", "artifacts", ".alta", ".git", "node_modules"];
 
     /// <summary>
-    /// The reach of the ten test projects, written out: which of the five switches that reach by project references a change of its version would move in
+    /// The reach of the twelve test projects, written out: which of the five switches that reach by project references a change of its version would move in
     /// that project's packages. The build derives it from the project files (<c>VersionSwitches.ReachOf</c>); this is the independent statement, so a reference
     /// that changes it is a reviewed change to this table, because it changes what <c>marten-latest.yml</c> runs.
     /// </summary>

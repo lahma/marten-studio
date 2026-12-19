@@ -133,7 +133,7 @@ public class CurrentCultureTextAnalyzerTests
         string[] projects = [.. Directory.EnumerateFiles(source, "*.csproj", SearchOption.AllDirectories)
             .Where(static x => !SourceScanner.Relative(x).Split('/').Any(static segment => segment is "bin" or "obj"))];
 
-        projects.Should().HaveCount(15, "the fourteen packages and the Wolverine module, which is not packable yet (step 11 of the Wolverine plan packs it; step 12 makes it fifteen packages)");
+        projects.Should().HaveCount(15, "the fifteen packages");
 
         foreach (string project in projects)
         {

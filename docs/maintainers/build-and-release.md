@@ -4,7 +4,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 
 ## D3
 
-**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Fourteen packages, one version:
+**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Fifteen packages, one version:
 
 | Package | Takes |
 |---|---|
@@ -122,7 +122,7 @@ depends on, does not exist there — and would regenerate the workflows backward
 Do not "update" to it; move to a new stable release when one ships.
 
 **The solution is `data-studio.slnx`, and `Test` runs its test projects as shards.** Without `--shard`, `ITest.TestProjects` is every project of it
-that matches `*.Tests`, the ten test projects, with no filter: that is `publish.yml`'s run and a local `.\build.ps1 Test`. With `--shard <name>` it is
+that matches `*.Tests`, the twelve test projects, with no filter: that is `publish.yml`'s run and a local `.\build.ps1 Test`. With `--shard <name>` it is
 that shard's projects, each with the shard's VSTest filter. The one table of shards is `build/TestShards.cs`: `fast` (the seven suites that need no
 Docker), `marten-health`, `marten-browser` and `marten-rest`, `postgres-query` and `postgres-rest`, `kafka-wire` and `kafka-rest` (each integration suite split by namespace: Marten in three, because its `Browser` namespace disables parallelization and ran alone for the last third of the longest job).
 That file holds the pure functions over the table too (`ComputeTestPlan`, the filters, `Validate`) and uses nothing of Fallout, so that `DataStudio.Marten.Tests` compiles it and tests it (`TestShardPlanTests`); the build's own half is `build/Build.Shards.cs`.
@@ -139,7 +139,7 @@ shard of the table, side by side, each `dotnet fallout Test --shard <name>` with
 `WorkflowGenerationTests` requires the table's names, its own pinned list of eight and `build.yml`'s job ids to be equal, and compares each CI workflow's jobs with the generator's own answer (`VersionSwitches.ShardsWithWork` over the workflow's `env:`).
 
 **The latest leg runs only what differs from the floor run.** A test project sees other packages in `marten-latest.yml` only if a version that run moves reaches it.
-`build/VersionSwitches.cs` (pure, like `TestShards.cs`, and compiled into `DataStudio.Marten.Tests`, which pins the reach of the ten test projects and checks it against each project's `project.assets.json`: `VersionSwitchReachTests`) holds the five version switches as one table (Marten, Confluent, Dekaf, Sqlite and Npgsql: the variable Fallout binds, the two
+`build/VersionSwitches.cs` (pure, like `TestShards.cs`, and compiled into `DataStudio.Marten.Tests`, which pins the reach of the twelve test projects and checks it against each project's `project.assets.json`: `VersionSwitchReachTests`) holds the five version switches as one table (Marten, Confluent, Dekaf, Sqlite and Npgsql: the variable Fallout binds, the two
 `Directory.Packages.props` properties and the package each moves); a switch is *moved* when the version a run resolved is not its floor. The first four reach a test
 project when the project's transitive `ProjectReference` closure holds a project file with a direct `PackageReference` to the switch's package, derived from the project
 files as text (every `ItemGroup`, whatever its `Condition`) and never written by hand; Npgsql reaches the test projects of `data-studio-postgres.slnf`, in the Npgsql pass only.
@@ -246,17 +246,17 @@ engine or shell fails in the loader when it is first called, with a `FileNotFoun
 `KafkaWolverineVersionGuard` (the engine). `AddPostgresDiagnostics` and every other public entry point of the engine run `DatabaseCoreVersionGuard` first, which
 checks the core (the one package below the engine); the core itself needs none.
 
-**One version, a prerelease of it included.** The version is one number from one file, CHANGELOG.md, and all fourteen packages take it as it
+**One version, a prerelease of it included.** The version is one number from one file, CHANGELOG.md, and all fifteen packages take it as it
 stands: no project sets a `PackageVersion` or an `InformationalVersion` of its own (`Version` is a global property that `Pack` passes, so
 the projects read it and never set it; `AssemblyVersion` and `FileVersion` stay numeric), and `PackReadinessTests` holds that none does and that
 no label exists. A prerelease of the family is the same: the CHANGELOG's header carries the suffix (`# 2.0.0-beta.1`), `ReleaseNotesParser` and
-`SemVersion` accept it, and `Pack` names the fourteen files `<id>.2.0.0-beta.1.nupkg` and writes `[2.0.0-beta.1]` into every exact pin.
+`SemVersion` accept it, and `Pack` names the fifteen files `<id>.2.0.0-beta.1.nupkg` and writes `[2.0.0-beta.1]` into every exact pin.
 `Directory.Build.props`' `VersionPrefix` stays the numeric `2.0.0` (the fallback of a plain `dotnet build`; `VersionFallbackTests` compares it with the
 CHANGELOG's top version without the suffix), so the suffix lives only in the CHANGELOG. `ICreateGitHubRelease.Prerelease` is true for any
 version with a hyphen, so the GitHub Release of a beta is marked a prerelease, and the release body is the section's bullets as for any release.
 The version guards compare informational versions up to the `+`, so the suffix is part of what must match:
 `KafkaWolverineVersionGuard` compares the adapter with `DataStudio.Kafka.Core`, and `KafkaCoreVersionGuard` compares the shell and
-`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all fourteen against the last release (below). The documentation of a
+`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all fifteen against the last release (below). The documentation of a
 beta said so in marked places (the README's note and install lines, the package READMEs' and the Kafka and database pages' install lines, the notes of `docs/upgrading.md` and `docs/stability.md`, and `SECURITY.md`'s 1.3.x row), each carrying an HTML comment that one `git grep` found; 2.0.0 removed what each marked. A later prerelease marks its places the same way: in prose and tables an HTML comment, and for a command block the comment on the line directly above its fence, because inside the fence it would be shown and a `#` comment after a command breaks it when pasted into `cmd.exe`. 3.0's previews marked theirs the same way, with a comment that one `git grep` found; 3.0.0 removed what each marked.
 
 `build/_build.csproj` restores with no warnings. Fallout 10.4.0 brought `System.Security.Cryptography.Xml` and `.Pkcs` 10.0.10
@@ -304,7 +304,7 @@ BOM and say why in its comment), reviewed the same way; a suppression that is no
 the store kit in 3.0.0-preview.6, went when the baseline moved to `3.0.0-preview.6`, and 3.0's break against 2.0.2 was suppressed until the baseline moved
 to `3.0.0-preview.1`; the shell's, the database kit's, the Postgres module's and the store kit's, for the Razor components the 3.0 page-anatomy work removed or reshaped after `3.0.0-preview.9`, went when the baseline moved to `3.0.0`. No project has one today.
 
-The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All fourteen packages are consumed
+The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All fifteen packages are consumed
 by `PackageReference`; there is nothing a user could usefully download, and attaching a copy of a .nupkg
 would only invite installing a file that never went through the trusted-publishing path. The release body
 is written by `Build.WriteReleaseNotes` into `artifacts/release-notes.md`: `ICreateGitHubRelease` composes

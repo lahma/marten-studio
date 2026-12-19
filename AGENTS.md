@@ -30,7 +30,7 @@ endpoint pipeline:
 - **The store kit** is what the event-store modules share, and a host never references it (D53): `DataStudio.JasperFx` holds the pages and services for documents, events, projections, tenants
   and stores, which the Marten and Fisher modules bring. **The Fisher module** (`DataStudio.Fisher`, for [Fisher](https://github.com/JasperFx/fisher), the SQLite event store) is built on the SQLite module and the store kit (D54).
 
-That is fourteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
+That is fifteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
 configured Marten that way: aliases, duplicated fields, soft delete, tenancy, projections and metadata columns all come from
 `StoreOptions`. That is the whole reason a Marten UI is better than pgAdmin, and it is why the data layer is keyed on
@@ -220,7 +220,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D13** The SQL console is off by default, and its real guard is the transaction | [Postgres](src/DataStudio.Postgres/AGENTS.md) |
 | **D14** No live SQL tail | [Marten](src/DataStudio.Marten/AGENTS.md) |
 | **D15** Fallout's stable channel (10.5.0), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing for nuget.org | [build](build/AGENTS.md) |
-| **D16** xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, ten test projects all matching `*.Tests` | [tests](tests/AGENTS.md) |
+| **D16** xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, twelve test projects all matching `*.Tests` | [tests](tests/AGENTS.md) |
 | **D17** The demo domain lives in `samples/DataStudio.Sample.Marten.Domain` and does not reference `DataStudio.Marten` | [samples](samples/AGENTS.md) |
 | **D18** The sample host starts a throwaway Postgres when no connection string is configured | [samples](samples/AGENTS.md) |
 | **D19** Playwright browsers are installed by a Fallout `Browsers` target; locally the browser suite skips with a reason, on CI a missing browser throws | [tests](tests/AGENTS.md) |
@@ -358,7 +358,7 @@ longer exists. The roots in brief:
   the engine's Confluent.Kafka and Dekaf drivers and its Wolverine adapter. `src/DataStudio.Wolverine/` is the Wolverine module (D57). A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
 - `analyzers/` holds DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`).
 - `samples/` holds the demo hosts and their demo data (D17, D18).
-- `tests/` holds the ten test projects ([tests/AGENTS.md](tests/AGENTS.md)).
+- `tests/` holds the twelve test projects ([tests/AGENTS.md](tests/AGENTS.md)).
 - `build/` is the Fallout orchestrator.
 - `docs/` holds the user documentation. `docs/maintainers/` holds the layout tree, the budget's dated entries and the
   decision notes.
@@ -373,8 +373,8 @@ projects that set `DataStudioPostgresPinsNpgsql`, and the shell they reference, 
 ## Build, test, release
 
 ```powershell
-.\build.ps1 Test                           # restore, compile, run all ten test projects
-.\build.ps1 Pack                           # the fourteen NuGet packages into artifacts/packages
+.\build.ps1 Test                           # restore, compile, run all twelve test projects
+.\build.ps1 Pack                           # the fifteen NuGet packages into artifacts/packages
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone
 ```
 

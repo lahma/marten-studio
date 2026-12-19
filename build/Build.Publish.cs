@@ -452,7 +452,7 @@ partial class Build
         {
             AssertPublishContext();
 
-            // All fifteen packages or none: a DataStudio.Postgres.Diagnostics on nuget.org whose exact DataStudio.Database.Core is not there, a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
+            // All fifteen packages or none: a DataStudio.Wolverine on nuget.org whose exact DataStudio is not there,a DataStudio.Postgres.Diagnostics on nuget.org whose exact DataStudio.Database.Core is not there, a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
             // there, a DataStudio.Marten whose exact DataStudio.Postgres or DataStudio.JasperFx is not, a DataStudio.JasperFx whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, a DataStudio.Sqlite whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, a DataStudio.Fisher whose exact DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite or DataStudio.JasperFx is not, or a DataStudio.Kafka whose exact DataStudio or DataStudio.Kafka.Core
             // is not, cannot be restored by anybody. Checked
             // before the key is minted, so a wrong set wastes nothing that expires.
