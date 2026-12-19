@@ -1,8 +1,11 @@
 using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
 using DataStudio.Kafka.Services;
+using DataStudio.Kafka.Tests.Contract;
+using DataStudio.Kafka.Tests.Support.FakeKafka;
 using DataStudio.Postgres.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -69,7 +72,32 @@ public class KafkaEngineClockTests
     }
 
     [Fact]
-    public void A_service_the_container_builds_by_injection_is_given_the_host_clock()
+    public async Task A_service_the_container_builds_by_injection_stamps_with_the_host_clock_registered_after_the_engine()
+    {
+        ManualTimeProvider clock = new(new DateTimeOffset(2031, 3, 4, 5, 6, 7, TimeSpan.Zero));
+        FakeKafkaCluster cluster = new(clock);
+        cluster.CreateTopic("orders", 1, null);
+
+        KafkaEngineOptions options = new();
+        options.AddCluster(EngineHarness.ClusterKey, new global::Confluent.Kafka.ClientConfig { BootstrapServers = "fake:9092" });
+
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddSingleton<IKafkaWireFactory>(new SingleWireFactory(new FakeKafkaWire(cluster, EngineHarness.ClusterKey)));
+        KafkaEngineRegistration.Add(services, _ => options, _ => new TestEngineSettings(TimeSpan.Zero));
+        services.TryAddSingleton<TimeProvider>(clock);
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        // KafkaDiagnostics is built by KafkaEngineClock.Create<T>: it stamps its result with the clock it was given.
+        KafkaClusterStatus status = await provider.GetRequiredService<IKafkaDiagnostics>().GetClusterAsync(EngineHarness.ClusterKey, ["orders"], Ct);
+
+        status.ReadAt.Should().Be(clock.GetUtcNow());
+        status.ReadAt.Should().NotBeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromDays(1));
+    }
+
+    [Fact]
+    public void A_service_the_container_builds_by_injection_resolves()
     {
         ManualTimeProvider clock = new();
         ServiceCollection services = new();
