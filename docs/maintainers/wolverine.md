@@ -119,5 +119,6 @@ the log only through `StudioLogValue`.
 | 9704 | `DeadLetterOpened` | Information | audit: one dead letter, its headers and body, was shown |
 | 9720 | `WolverinePolicyFailed` | Warning | a policy threw; once per ten minutes per policy and kind of failure, Debug in between |
 | 9721 | `WolverineStoreReadFailed` | Warning | a read timed out or failed; once per ten minutes per store and kind, Debug in between |
+| 9722 | `WolverinePageFailed` | Warning | a page could not draw what it read (the listing or a body threw); once per ten minutes per page and kind, Debug in between |
 
-9722 to 9749 are held for the module.
+9723 to 9749 are held for the module.
