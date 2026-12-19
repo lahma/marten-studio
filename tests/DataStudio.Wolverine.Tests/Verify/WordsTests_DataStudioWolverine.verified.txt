@@ -301,6 +301,9 @@ WolverineModuleOptions.Capabilities.DiscardDeadLetters
 [DiscardExplanation]
 Discarding deletes the dead letters from the message store. It cannot be undone.
 
+[DiscardExplanationOne]
+Discarding deletes this dead letter from the message store. It cannot be undone.
+
 [DiscardMatchingTitle]
 Discard all matching dead letters?
 

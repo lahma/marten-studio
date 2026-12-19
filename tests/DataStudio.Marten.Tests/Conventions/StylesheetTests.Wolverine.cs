@@ -80,8 +80,8 @@ public partial class StylesheetTests
     {
         string section = SectionAt(Wm16Banner);
 
-        Regex.Matches(section, @"(?<selector>[^{}]+)\{(?<body>[^}]*)\}", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => (m.Groups["selector"].Value.Trim(), Regex.Replace(m.Groups["body"].Value, @"\s+", " ").Trim()))
-            .Should().Equal((".ms-doc-meta-section .ms-kv-row", "grid-template-columns: 7rem 1fr;"));
+        // The one rule stands in a query for 1025 px and up: the base rule stacks a row at 1024 px and below, and this selector is the more specific.
+        Regex.Replace(section, @"\s+", " ").Trim().Should().Be("@media (min-width: 1025px) { .ms-doc-meta-section .ms-kv-row { grid-template-columns: 7rem 1fr; } }");
 
         string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
         css.Should().NotContain(".ms-wdl-grid").And.NotContain(".ms-wdl-primary").And.NotContain(".ms-wdl-side", "no component draws them since the detail page took the document detail's split");

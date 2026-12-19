@@ -208,7 +208,7 @@
     @* The shell's confirmation: a replay's button is the view's one primary, a discard's the only danger-styled one. *@
     <ConfirmDialog IsOpen="@(dialogReplay is not null)"
                    Title="@(dialogReplay == true ? WolverineText.ReplayOneTitle : WolverineText.DiscardOneTitle)"
-                   Message="@(dialogReplay == true ? WolverineText.ReplayExplanationOne : WolverineText.DiscardExplanation)"
+                   Message="@(dialogReplay == true ? WolverineText.ReplayExplanationOne : WolverineText.DiscardExplanationOne)"
                    ConfirmPrimary="@(dialogReplay == true)"
                    ConfirmText="@(busy ? WolverineText.Working : (dialogReplay == true ? WolverineText.ReplayButton : WolverineText.DiscardButton))"
                    ConfirmBlockedReason="@(busy ? WolverineText.Working : null)"
