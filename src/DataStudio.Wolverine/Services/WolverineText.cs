@@ -327,8 +327,11 @@ internal static class WolverineText
     /// <summary>The header of the tenant.</summary>
     public const string ColumnTenant = "Tenant";
 
-    /// <summary>The header of the replay count.</summary>
+    /// <summary>The header of the last column of the queue when the store counts replays: the count, and the chips of a row.</summary>
     public const string ColumnReplays = "Replays";
+
+    /// <summary>The header of the last column of the queue when the store counts no replays and the column only carries the chips of a row (marked for replay, archived).</summary>
+    public const string ColumnStatus = "Status";
 
     /// <summary>The header of a group's key.</summary>
     public const string ColumnGroupKey = "Group";
@@ -633,9 +636,18 @@ internal static class WolverineText
         "Replay marks the dead letters for replay. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. "
         + "The studio sends nothing and runs no handler.";
 
+    /// <summary>What a replay of one dead letter is, in the words of the dialog that confirms it.</summary>
+    public const string ReplayExplanationOne =
+        "Replay marks this dead letter for replay. Wolverine's durability agent then moves it back to the inbox, where the application's handlers run it again. "
+        + "The studio sends nothing and runs no handler.";
+
     /// <summary>The sentence a replay's dialog adds when the application's durability mode runs no durability agent.</summary>
     public const string NoDurabilityAgent =
         "This application's durability mode runs no durability agent, so the dead letters stay marked for replay until an agent runs.";
+
+    /// <summary>The sentence the dialog of a replay of one dead letter adds when the application's durability mode runs no durability agent.</summary>
+    public const string NoDurabilityAgentOne =
+        "This application's durability mode runs no durability agent, so the dead letter stays marked for replay until an agent runs.";
 
     /// <summary>What a discard is, in the words of the dialog that confirms it.</summary>
     public const string DiscardExplanation = "Discarding deletes the dead letters from the message store. It cannot be undone.";
@@ -793,6 +805,9 @@ internal static class WolverineText
 
     /// <summary>The audit's message of a replay of one dead letter, or of selected rows, that was refused because every one named is archived.</summary>
     public const string AuditArchivedRowsNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and every dead letter named is archived.";
+
+    /// <summary>What Replay says about why it is not offered on a dead letter that is already marked for replay: marking again changes nothing.</summary>
+    public const string ReplayAlreadyMarked = "This dead letter is already marked for replay.";
 
     /// <summary>What an archived dead letter's Replay says about why it is not offered.</summary>
     public const string ReplayArchivedOneFirst = "This dead letter is archived, and Wolverine's replay leaves archived dead letters out: restore it first.";

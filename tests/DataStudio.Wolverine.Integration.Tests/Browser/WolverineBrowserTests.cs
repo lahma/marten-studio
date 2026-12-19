@@ -489,6 +489,129 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>The free space left of the Find box and the free space right of it in the header's row: they are equal while the Find box has not grown to its largest and nothing wraps.</summary>
+    private const string FindSpaceScript =
+        """
+        () => {
+            const h = document.querySelector('header.ms-header');
+            const left = h.querySelector('.ms-header-left').getBoundingClientRect();
+            const find = h.querySelector('.ms-header-find').getBoundingClientRect();
+            const right = h.querySelector('.ms-header-right').getBoundingClientRect();
+            const margin = parseFloat(getComputedStyle(h.querySelector('.ms-header-find')).marginLeft) || 0;
+            return { before: find.left - margin - left.right, after: right.left - (find.right + margin), find: find.width, height: h.getBoundingClientRect().height };
+        }
+        """;
+
+    /// <summary>
+    /// WM-16 item 1: with "Other…" closed the Find box stands midway between the scope and the actions, as it did before the header could wrap: the free space on its two sides is the same, on a Marten page and on a Wolverine page. At 1440 px
+    /// the Find box fills all the free space (it is narrower than its largest), so the check is also made at 1920 px, where it has reached its largest and the rest is shared by the margins.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_find_box_stands_midway_between_the_scope_and_the_actions_on_a_marten_page_and_on_a_wolverine_page()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-find-midway", fixture.Host, "staff", async studio =>
+        {
+            List<string> problems = [];
+
+            foreach ((int width, string name, string address) in new[]
+            {
+                (1440, "Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten")),
+                (1440, "Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters")),
+                (1920, "Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten")),
+                (1920, "Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters")),
+                (1920, "Wolverine message stores", fixture.Host.WolverineUrl()),
+            })
+            {
+                await studio.Page.SetViewportSizeAsync(width, StudioPage.ViewportHeight);
+                await studio.GoAsync(address);
+                await studio.Page.Locator("header.ms-header .ms-header-find").WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+                await studio.WaitForInteractiveAsync();
+
+                JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(FindSpaceScript);
+                double before = m.GetProperty("before").GetDouble();
+                double after = m.GetProperty("after").GetDouble();
+                TestContext.Current.TestOutputHelper?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{5} px, {0}: free space left of Find {1:0.#} px, right of it {2:0.#} px (Find {3:0.#} px wide, header {4:0.#} px)", name, before, after, m.GetProperty("find").GetDouble(), m.GetProperty("height").GetDouble(), width));
+
+                if (Math.Abs(before - after) > 2)
+                {
+                    problems.Add($"{name} at {width} px: the free space is {before:0.#} px left of the Find box and {after:0.#} px right of it, expected the same within 2 px");
+                }
+
+                if (m.GetProperty("height").GetDouble() > 57)
+                {
+                    problems.Add($"{name}: the header is {m.GetProperty("height").GetDouble():0.#} px, expected one row");
+                }
+            }
+
+            problems.Should().BeEmpty("the Find box stands where it did: {0}", string.Join("; ", problems));
+            studio.AssertClean("measuring the header's free space");
+        });
+    }
+
+    /// <summary>
+    /// WM-16 items 4 and 5: in a detail page's side panel, on the Wolverine dead letter and on the Marten document, every key is one line and fits its column (7rem), and the headers table's body cells are padded as its headings are.
+    /// </summary>
+    [BrowserFact]
+    public async Task A_side_panels_keys_are_one_line_and_the_headers_table_lines_up_with_its_headings()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-side-panel", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            List<string> problems = [];
+            const string KeysScript =
+                """
+                () => [...document.querySelectorAll('.ms-doc-meta-section .ms-kv-row')].map(r => {
+                    const k = r.querySelector('.ms-kv-key');
+                    const v = r.querySelector('.ms-kv-value');
+                    const lh = parseFloat(getComputedStyle(k).lineHeight) || 20;
+                    const range = document.createRange();
+                    range.selectNodeContents(k);
+                    return { key: k.textContent.trim(), keyWidth: Math.round(k.getBoundingClientRect().width), keyLines: Math.round(range.getBoundingClientRect().height / lh), valueWidth: Math.round(v.getBoundingClientRect().width), valueLines: Math.round(v.getBoundingClientRect().height / (parseFloat(getComputedStyle(v).lineHeight) || 20)) };
+                })
+                """;
+
+            async Task CheckKeysAsync(string name)
+            {
+                JsonElement rows = await studio.Page.EvaluateAsync<JsonElement>(KeysScript);
+                List<string> lines = [];
+
+                foreach (JsonElement row in rows.EnumerateArray())
+                {
+                    string key = row.GetProperty("key").GetString() ?? string.Empty;
+                    lines.Add($"{key}: key {row.GetProperty("keyWidth").GetInt32()}px/{row.GetProperty("keyLines").GetInt32()} line(s), value {row.GetProperty("valueWidth").GetInt32()}px/{row.GetProperty("valueLines").GetInt32()} line(s)");
+
+                    if (row.GetProperty("keyLines").GetInt32() != 1 || row.GetProperty("keyWidth").GetInt32() > 112)
+                    {
+                        problems.Add($"{name}: the key '{key}' is {row.GetProperty("keyWidth").GetInt32()} px wide over {row.GetProperty("keyLines").GetInt32()} lines, expected one line in 7rem");
+                    }
+                }
+
+                TestContext.Current.TestOutputHelper?.WriteLine(name + ": " + string.Join("; ", lines));
+            }
+
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner"));
+            await SettledAsync(studio, "one dead letter");
+            await CheckKeysAsync("Wolverine dead letter");
+
+            // The headers table: a body cell and a heading of one column start their text at the same inline offset.
+            string[] paddings = await studio.Page.EvaluateAsync<string[]>("() => ['table.ms-wm-headers thead th', 'table.ms-wm-headers tbody td'].map(q => [...document.querySelectorAll(q)].map(e => getComputedStyle(e).paddingLeft + '/' + getComputedStyle(e).paddingRight).join(',')).map(x => [...new Set(x.split(','))].join('|'))");
+            paddings.Distinct().Count().Should().Be(1, $"the headings and the cells of the headers table are padded alike: headings {paddings[0]}, cells {paddings[1]}");
+
+            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten/documents"));
+            ILocator collection = studio.Page.Locator("a[href*='documents/order']").First;
+            await collection.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+            await studio.GoAsync(await collection.EvaluateAsync<string>("e => e.href"));
+            ILocator row = studio.Page.Locator("a[href*='/doc?']").First;
+            await row.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+            await studio.GoAsync(await row.EvaluateAsync<string>("e => e.href"));
+            await SettledAsync(studio, "document detail");
+            await CheckKeysAsync("Marten document");
+
+            problems.Should().BeEmpty("a side panel's keys fit their column: {0}", string.Join("; ", problems));
+            studio.AssertClean("measuring the side panels");
+        });
+    }
+
     /// <summary>WM-15 item 5: the one dead letter's main content starts where the Marten document detail's does on the same host.</summary>
     [BrowserFact]
     public async Task The_one_dead_letters_main_starts_where_the_marten_document_detail_does()

@@ -3,14 +3,16 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// The Wolverine module's two sections of the stylesheet (D26): WM-14, the module's own classes, and WM-15, the one shell rule that keeps the header one row with "Other…" open in every module. Each is appended
-/// once, after the WM-10 (review) section and before UX3-BRAND, which UX3-LOOK follows and ends the stylesheet; the module's own section holds only <c>ms-wm-</c> classes, as the module's earlier sections hold only theirs.
+/// The Wolverine module's three sections of the stylesheet (D26): WM-14, the module's own classes; WM-15, the shell rule that keeps the header one row with "Other…" open in every module; and WM-16, the shell rule that gives a
+/// detail page's side panel a key column that fits it. Each is appended once, after the WM-10 (review) section and before UX3-BRAND, which UX3-LOOK follows and ends the stylesheet; the module's own section holds only
+/// <c>ms-wm-</c> classes, as the module's earlier sections hold only theirs.
 /// </summary>
 public partial class StylesheetTests
 {
     private const string Wm10ReviewBanner = "/* ===== WM-10 (review): a compact filter bar";
     private const string Wm14Banner = "/* ===== WM-14: the Wolverine module's pages in the shape of the Marten pages";
     private const string Wm15Banner = "/* ===== WM-15: the header stays one row with \"Other…\" open";
+    private const string Wm16Banner = "/* ===== WM-16: a side panel's key column fits the panel";
 
     private static string SectionAt(string banner)
     {
@@ -33,13 +35,16 @@ public partial class StylesheetTests
         int wm10 = css.IndexOf(Wm10ReviewBanner, StringComparison.Ordinal);
         int wm14 = css.IndexOf(Wm14Banner, StringComparison.Ordinal);
         int wm15 = css.IndexOf(Wm15Banner, StringComparison.Ordinal);
+        int wm16 = css.IndexOf(Wm16Banner, StringComparison.Ordinal);
 
         css.Split(Wm14Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-14 is appended once");
         css.Split(Wm15Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-15 is appended once");
+        css.Split(Wm16Banner, StringSplitOptions.None).Length.Should().Be(2, "WM-16 is appended once");
         wm14.Should().BeGreaterThan(wm10, "D26: a section is appended, so a later one wins by source order");
         wm15.Should().BeGreaterThan(wm14);
-        wm15.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "they are page sections, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
-        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(wm15, "UX3-LOOK stays last");
+        wm16.Should().BeGreaterThan(wm15);
+        wm16.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "they are page sections, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
+        css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(wm16, "UX3-LOOK stays last");
     }
 
     [Fact]
@@ -59,10 +64,26 @@ public partial class StylesheetTests
         string section = SectionAt(Wm15Banner);
 
         section.Should().Contain("@media (min-width: 1024px)");
-        selectorsOf(section).Should().BeEquivalentTo(".ms-header", ".ms-header .ms-header-right", ".ms-header .ms-header-find", ".ms-scope-selector .ms-input.ms-header-select");
+        selectorsOf(section).Should().BeEquivalentTo(
+            ".ms-header",
+            ".ms-header .ms-header-left",
+            ".ms-header .ms-header-right",
+            ".ms-header .ms-header-find",
+            ".ms-scope-selector select + .ms-input.ms-header-select");
         Regex.IsMatch(section, @"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(").Should().BeFalse("a colour is a token");
 
         static IEnumerable<string> selectorsOf(string text) =>
             Regex.Matches(text, @"(?<selector>[^{}@]+)\{", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["selector"].Value.Trim()).Where(static x => x.Length > 0 && !x.StartsWith("media", StringComparison.Ordinal));
+    }
+    [Fact]
+    public void The_WM_16_rule_changes_only_the_key_column_of_a_detail_panels_rows_and_the_dead_wolverine_rules_are_gone()
+    {
+        string section = SectionAt(Wm16Banner);
+
+        Regex.Matches(section, @"(?<selector>[^{}]+)\{(?<body>[^}]*)\}", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => (m.Groups["selector"].Value.Trim(), Regex.Replace(m.Groups["body"].Value, @"\s+", " ").Trim()))
+            .Should().Equal((".ms-doc-meta-section .ms-kv-row", "grid-template-columns: 7rem 1fr;"));
+
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        css.Should().NotContain(".ms-wdl-grid").And.NotContain(".ms-wdl-primary").And.NotContain(".ms-wdl-side", "no component draws them since the detail page took the document detail's split");
     }
 }

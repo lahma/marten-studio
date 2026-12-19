@@ -162,7 +162,8 @@ the envelope's facts (source, destination, sent and execution times, correlation
 With the capabilities on: *Replay* and *Discard* on a dead letter's page, *Replay selected* and *Discard selected* for the rows you tick (at most a page),
 and *Replay all matching…* and *Discard all matching…* in the page's `⋯` menu for every dead letter the filter matches. Each opens a confirmation that says
 what it does; a discard of a set asks you to type its count, because it cannot be undone. Before a set is written it is counted again under the same
-filter, and nothing is written if the number changed. Archived dead letters are never replayed (Wolverine skips them): restore them first.
+filter, and nothing is written if the number changed. Archived dead letters are never replayed (Wolverine skips them): restore them first. *Replay* is off on a dead
+letter that is already marked for replay (it says so), since marking it again changes nothing.
 
 Replay only marks the rows. **Wolverine's own durability agent moves them back to the inbox**, so in a durability mode that runs no agent
 (`MediatorOnly`, the serverless modes) they stay marked, and the confirmation says so. Every write is audited (9700, 9701) whatever its outcome: done,

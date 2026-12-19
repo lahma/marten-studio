@@ -131,7 +131,8 @@ public class WolverineDeadLetterWritePageTests
 
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay this dead letter?");
-        Text(dialog).Should().Contain("marks the dead letters for replay").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
+        Text(dialog).Should().Contain("Replay marks this dead letter for replay.").And.Contain("moves it back to the inbox").And.Contain("run it again").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
+        Text(dialog).Should().NotContain("dead letters", "the dialog of one dead letter speaks of one");
         dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle().Which.TextContent.Should().Be("Replay");
         dialog.QuerySelectorAll(".ms-button-danger").Should().BeEmpty();
         dialog.QuerySelector("button[data-ms-dialog-focus]")!.TextContent.Should().Be("Cancel", "Cancel takes the focus");
@@ -153,7 +154,28 @@ public class WolverineDeadLetterWritePageTests
 
         Button(page, "Replay").Click();
 
-        Text(Dialog(page)).Should().Contain(WolverineText.NoDurabilityAgent);
+        Text(Dialog(page)).Should().Contain(WolverineText.NoDurabilityAgentOne).And.Contain("so the dead letter stays marked for replay until an agent runs.");
+    }
+
+    [Fact]
+    public void Replay_is_off_on_a_dead_letter_already_marked_for_replay_with_the_reason_in_its_title_and_discard_is_not()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope marked = FakeDeadLetters.Letter(replayable: true);
+        DeadLetterEnvelope unmarked = FakeDeadLetters.Letter(replayable: false);
+        letters.Items.AddRange([marked, unmarked]);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, marked.Id);
+
+        Button(page, "Replay").HasAttribute("disabled").Should().BeTrue();
+        Button(page, "Replay").GetAttribute("title").Should().Be("This dead letter is already marked for replay.");
+        Button(page, "Discard").HasAttribute("disabled").Should().BeFalse();
+        page.Find(".ms-page-head-actions").TextContent.Should().Contain("This dead letter is already marked for replay.", "the reason is beside the button, as the other disabled reasons are");
+
+        IRenderedComponent<WolverineDeadLetter> other = OpenOne(context, unmarked.Id);
+
+        Button(other, "Replay").HasAttribute("disabled").Should().BeFalse();
     }
 
     [Fact]

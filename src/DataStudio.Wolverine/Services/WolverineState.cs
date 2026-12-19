@@ -111,22 +111,21 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
         requestedStore = WolverineAddress.Get(navigation.Uri, WolverineAddress.StoreParameter);
         requestedTenant = WolverineAddress.NormalizeTenant(WolverineAddress.Get(navigation.Uri, WolverineAddress.TenantParameter));
 
-        await ResolveAsync(relist: true, cancellationToken);
+        await ResolveAsync(cancellationToken);
         AddressRead = true;
     }
 
-    /// <summary>Lists the stores again and resolves the scope again: what a tenant database Wolverine found since, or a policy that changed, did. Notifies only when something moved.</summary>
-    /// <param name="relistTenants">
-    /// Whether the header's tenant list is asked of the policy again (a question a tenant). A page that reloads on a timer passes <see langword="false" />: the list is then taken again only when the store in scope, or the tenant ids
-    /// Wolverine holds for it, changed.
-    /// </param>
+    /// <summary>
+    /// Lists the stores again and resolves the scope again: what a tenant database Wolverine found since, or a policy that changed, did. Notifies only when something moved. The header's tenant list is not asked of the policy again
+    /// (a question a tenant): it is kept unless the store in scope, or the tenant ids Wolverine holds for it, changed, so a page that reloads on a timer costs the policy nothing.
+    /// </summary>
     /// <param name="cancellationToken">Cancels the listing.</param>
-    public async Task ReloadAsync(bool relistTenants = true, CancellationToken cancellationToken = default)
+    public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
 
         string before = Fingerprint();
-        await ResolveAsync(relistTenants, cancellationToken);
+        await ResolveAsync(cancellationToken);
 
         if (!string.Equals(before, Fingerprint(), StringComparison.Ordinal))
         {
@@ -191,7 +190,7 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
 
         requestedStore = store;
         requestedTenant = tenant;
-        await ResolveAsync(relist: false, CancellationToken.None);
+        await ResolveAsync(CancellationToken.None);
 
         if (!string.Equals(before, Fingerprint(), StringComparison.Ordinal))
         {
@@ -200,10 +199,10 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
     }
 
     /// <summary>
-    /// Decides the scope, then the tenants the selector offers for the store it settled on. The list costs one policy question a tenant (D57), so it is taken when the store in scope changes (or the tenant ids Wolverine holds for it
-    /// did) and when <paramref name="relist" /> says so, and is kept across the navigations that move neither (every page asks for the scope on its first render).
+    /// Decides the scope, then the tenants the selector offers for the store it settled on. The list costs one policy question a tenant (D57), so it is taken when the studio is loaded in the browser and when the store in scope, or the
+    /// tenant ids Wolverine holds for it, change: never on a navigation (every page asks for the scope on its first render) or a page's refresh.
     /// </summary>
-    private async Task ResolveAsync(bool relist, CancellationToken cancellationToken)
+    private async Task ResolveAsync(CancellationToken cancellationToken)
     {
         await ResolveScopeAsync(cancellationToken);
 
@@ -216,7 +215,7 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
 
         string key = active.Store + '\u001f' + string.Join('\u001f', active.TenantIds.Take(MaxListedTenants));
 
-        if (relist || !string.Equals(key, tenantsFor, StringComparison.Ordinal))
+        if (!string.Equals(key, tenantsFor, StringComparison.Ordinal))
         {
             AvailableTenants = await authorization.FilterTenantsAsync(active, MaxListedTenants, cancellationToken);
             tenantsFor = key;

@@ -270,7 +270,7 @@
                                 <th>@WolverineText.ColumnEndpoint</th>
                                 @if (ShowReplays)
                                 {
-                                    <th>@WolverineText.ColumnReplays</th>
+                                    <th>@(queue.Features.ReplayHistory ? WolverineText.ColumnReplays : WolverineText.ColumnStatus)</th>
                                 }
                             </tr>
                         </thead>
