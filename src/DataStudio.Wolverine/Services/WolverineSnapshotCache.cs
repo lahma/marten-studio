@@ -8,8 +8,8 @@ namespace DataStudio.Wolverine.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Authorization is the caller's, asked before a cached value is served, every time:</b> this class knows no visitor. A key is a store address the catalog listed, so the cache holds one entry per store
-/// and is bounded by them.
+/// <b>Authorization is the caller's, asked before a cached value is served, every time:</b> this class knows no visitor. A key is a kind of read and a store address the catalog listed, so the cache holds one entry per
+/// kind per store and is bounded by them; the kind is what keeps two reads of one store (the counts, the stuck messages) from being served each other's value.
 /// </para>
 /// <para>
 /// The read runs on its own token, never a caller's (a visitor leaving must not cancel what others wait on), and every caller waits on it with its own (<c>WaitAsync</c>). The read is expected to apply its own
@@ -36,15 +36,20 @@ internal sealed class WolverineSnapshotCache(IShellSettings settings, TimeProvid
         }
     }
 
-    /// <summary>The value of <paramref name="key" />, read by <paramref name="load" /> when none is fresh and none is being read.</summary>
-    /// <typeparam name="T">What the read gives.</typeparam>
-    /// <param name="key">The store's address as the catalog lists it.</param>
+    /// <summary>The value of the <paramref name="kind" /> of read of <paramref name="store" />, read by <paramref name="load" /> when none is fresh and none is being read.</summary>
+    /// <typeparam name="T">What the read gives: one type for each kind.</typeparam>
+    /// <param name="kind">The kind of read (<c>counts</c>), a literal of the module's.</param>
+    /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="load">The read: it returns a failure as a value, and a value that did not succeed is not kept.</param>
     /// <param name="cancellationToken">Abandons this caller's wait, and nothing else.</param>
-    public async Task<WolverineReadResult<T>> GetAsync<T>(string key, Func<Task<WolverineReadResult<T>>> load, CancellationToken cancellationToken)
+    public async Task<WolverineReadResult<T>> GetAsync<T>(string kind, string store, Func<Task<WolverineReadResult<T>>> load, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentException.ThrowIfNullOrEmpty(kind);
+        ArgumentException.ThrowIfNullOrEmpty(store);
         ArgumentNullException.ThrowIfNull(load);
+
+        // The unit separator is in neither a kind nor a store address.
+        string key = kind + '\u001f' + store;
 
         Task<object> flight;
         TimeSpan interval = settings.RefreshInterval;

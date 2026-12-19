@@ -117,8 +117,8 @@ internal sealed class WolverineAuthorization(
     }
 
     /// <summary>
-    /// The stores of <paramref name="stores" /> the visitor may see, in the order they arrived: a store is listed when the store policy allows <c>(Store, null, null)</c> or allows <c>(Store, t, null)</c> for at
-    /// least one tenant id Wolverine knows for it. The principal is fetched once; a store whose question throws is not listed, and 9720 says so once.
+    /// The stores of <paramref name="stores" /> the visitor may see, in the order they arrived: a store is listed when the store policy allows <c>(Store, null, null)</c>, or when the store is exclusively one tenant's
+    /// database and it allows <c>(Store, t, null)</c>. The principal is fetched once; a store whose question throws is not listed, and 9720 says so once.
     /// </summary>
     /// <param name="stores">The catalog's entries.</param>
     /// <param name="cancellationToken">Checked between questions.</param>
@@ -156,6 +156,11 @@ internal sealed class WolverineAuthorization(
     /// <summary>Who the circuit belongs to, <c>anonymous</c> when nothing has said, and <c>(unknown)</c> when the authentication state provider could not answer.</summary>
     public ValueTask<string> UserNameAsync() => StudioVisitor.NameOfAsync(authenticationStateProvider);
 
+    /// <summary>
+    /// Whether a store is listed: the store policy allows <c>(Store, null, null)</c>, or the store is exclusively one tenant's database (<see cref="WolverineStoreEntry.ExclusiveTenant" />) and it allows
+    /// <c>(Store, tenant, null)</c>. At most two questions a store, however many tenant ids Wolverine holds for it: Wolverine keeps no tenant filter inside one database, so a store shared by tenants is the whole
+    /// store's to read (D57).
+    /// </summary>
     private async ValueTask<bool> IsListedAsync(ClaimsPrincipal user, WolverineStoreEntry entry, CancellationToken cancellationToken)
     {
         if (await IsAuthorizedAsync(user, entry.Store, null, null, cancellationToken).ConfigureAwait(false))
@@ -163,17 +168,7 @@ internal sealed class WolverineAuthorization(
             return true;
         }
 
-        foreach (string tenant in entry.TenantIds)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (await IsAuthorizedAsync(user, entry.Store, tenant, null, cancellationToken).ConfigureAwait(false))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return entry.ExclusiveTenant is { } tenant && await IsAuthorizedAsync(user, entry.Store, tenant, null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The raw question: the policies against the resource, throwing whatever the host's service throws. The overloads above convert a throw into a refusal.</summary>

@@ -80,7 +80,6 @@ public partial class WolverineCallAllowListTests
         (Stores, typeof(PersistedCounts), "System.Nullable`1[System.DateTimeOffset] get_OldestOutgoing()", "read: when the oldest outgoing message was persisted, when the store reports it"),
         (Stores, typeof(PersistedCounts), "Int32 get_Handled()", "read: the handled messages kept for idempotency"),
         (Stores, typeof(PersistedCounts), "Int32 get_DeadLetter()", "read: the dead letters' count"),
-        (Stores, typeof(PersistedCounts), "System.Collections.Generic.Dictionary`2[System.String,Wolverine.Logging.PersistedCounts] get_Tenants()", "read: the counts per tenant the store reports"),
     ];
 
     /// <summary>

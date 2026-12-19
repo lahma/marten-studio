@@ -54,6 +54,12 @@ public class DynamicTenancyLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderPage(context, "studio/wolverine").Dispose();
 
             (await LiveWolverine.WolverineTablesAsync(late)).Should().BeEmpty("a read never migrates: the late tenant's database has no Wolverine table");
+
+            // The positive control: the tenant was discoverable all along, and only the module left it alone. Wolverine's own listing of every store (the call the module may never make) finds it, and migrates it.
+            _ = await LiveWolverine.Runtime(host).Stores.FindAllAsync();
+
+            (await LiveWolverine.WolverineTablesAsync(late)).Should().NotBeEmpty("Wolverine's own FindAllAsync found the late tenant and built its message tables, which proves the test could have seen one");
+            LiveWolverine.Stores(host).Stores.Select(static x => WolverineDisplay.StoreName(x.Store)).Should().Contain("wm4_dyn_late/wolverine", "once Wolverine itself has found the tenant, the catalog lists it");
         }
         finally
         {

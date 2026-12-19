@@ -3,6 +3,7 @@
 @inject WolverineStoresService Stores
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IShellSettings Settings
+@inject WolverinePageLog PageLog
 
 @* The body of Message stores (D55, the monitor shape): the title with its About, one status line that links to what needs attention, then the table, which is the page's one main content. It lives under
    WolverinePageFrame and reads only once the frame has released reads, so prerendering reads no message store. The counts come from the module's shared snapshots (one read per store per refresh interval, whatever the
@@ -17,7 +18,7 @@
 
     @if (refreshError is not null)
     {
-        <div class="ms-muted" role="status">@refreshError</div>
+        <p class="ms-muted" role="status">@refreshError</p>
     }
 
     @if (error is not null)
@@ -36,9 +37,8 @@
             <Fact Value="@WolverineDisplay.Number(rows.Count)" Label="@WolverineDisplay.Noun(rows.Count, WolverineText.StoreNoun, WolverineText.StoresNoun)" />
             @if (DeadLetterTotal is { } deadLetters)
             {
-                <Fact Value="@WolverineDisplay.Number(deadLetters)"
-                      Label="@WolverineDisplay.Noun(deadLetters, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)"
-                      Href="@(deadLetters > 0 ? DeadLettersHref(DeadLetterStore) : null)" />
+                @* The total spans stores, so it links nowhere: each row's own number opens that store's dead letters. *@
+                <Fact Value="@WolverineDisplay.Number(deadLetters)" Label="@WolverineDisplay.Noun(deadLetters, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)" />
             }
         </FactLine>
 
@@ -82,8 +82,8 @@
                                     else if (row.Counts is { } counts)
                                     {
                                         <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Incoming)</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">
-                                            @WolverineDisplay.Number(counts.Scheduled)
+                                        <td class="ms-table-cell">
+                                            <span class="ms-table-cell-mono">@WolverineDisplay.Number(counts.Scheduled)</span>
                                             @if (counts.ScheduledDue is > 0 and { } due)
                                             {
                                                 <span class="ms-muted"> (@WolverineText.ScheduledDue(WolverineDisplay.Number(due)))</span>
@@ -123,41 +123,6 @@
                     </table>
                 </TableScroll>
             </div>
-
-            @foreach (WolverineStoreRow row in rows.Where(static x => x.Tenants.Count > 0))
-            {
-                string name = WolverineDisplay.StoreName(row.Entry.Store);
-
-                <Collapsible Title="@(WolverineText.TenantsFold + " · " + name + " (" + WolverineDisplay.Number(row.TenantCount) + ")")" RememberKey="@(WolverineText.TenantsFoldKey + ":" + row.Entry.Store)">
-                    <TableScroll Label="@WolverineText.TenantCountsLabel(name)">
-                        <table class="ms-table">
-                            <thead>
-                                <tr>
-                                    <th>@WolverineText.TenantLabel</th>
-                                    <th>@WolverineText.ColumnIncoming</th>
-                                    <th>@WolverineText.ColumnScheduled</th>
-                                    <th>@WolverineText.ColumnOutgoing</th>
-                                    <th>@WolverineText.ColumnDeadLetters</th>
-                                    <th>@WolverineText.ColumnHandled</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (KeyValuePair<string, WolverineCounts> tenant in row.Tenants)
-                                {
-                                    <tr class="ms-table-row" @key="tenant.Key">
-                                        <td class="ms-table-cell ms-table-cell-mono">@tenant.Key</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Incoming)</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Scheduled)</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Outgoing)</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.DeadLetters)</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Handled)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </TableScroll>
-                </Collapsible>
-            }
         }
     }
 </div>
@@ -181,9 +146,6 @@
 
     /// <summary>The dead letters of the rows whose counts were read, or <see langword="null" /> when none was.</summary>
     private long? DeadLetterTotal => rows.Any(static x => x.Counts is not null) ? rows.Where(static x => x.Counts is not null).Sum(static x => (long) x.Counts!.DeadLetters) : null;
-
-    /// <summary>The store whose dead letters the status line opens: the first that has any.</summary>
-    private string? DeadLetterStore => rows.FirstOrDefault(static x => x.Counts is { DeadLetters: > 0 })?.Entry.Store;
 
     private string DeadLettersHref(string? store) => WolverineAddress.Href(WolverineAddress.DeadLettersRoute, store, State.Tenant);
 
@@ -242,12 +204,14 @@
             await InvokeAsync(StateHasChanged);
             await LoadAsync(lifetime.Token);
         }
-        catch (OperationCanceledException) when (disposed)
+        catch (Exception) when (disposed)
         {
-            // The page was left.
+            // The page was left, and what was in flight went with it.
         }
-        catch (Exception e) when (!StudioLiveUpdates.IsInteropUnavailable(e))
+        catch (Exception e) when (e is not OperationCanceledException)
         {
+            // Not the interop filter the live pages use for a browser that went away: this block calls no JavaScript, and an InvalidOperationException here is a failure to read, which the log must have (9722).
+            PageLog.Failed(WolverineText.MessageStoresTitle, e);
             error = WolverineText.ReadFailed;
             loading = false;
         }
@@ -265,6 +229,7 @@
 
     private async Task OnLiveFailedAsync(Exception exception)
     {
+        PageLog.Failed(WolverineText.MessageStoresTitle, exception);
         refreshError = WolverineText.CouldNotRefresh;
         await InvokeAsync(StateHasChanged);
     }

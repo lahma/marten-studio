@@ -18,7 +18,7 @@ public class WolverineCapabilityGuardTests
         new(Options.Create(options), settings ?? new FakeShellSettings());
 
     [Fact]
-    public void Every_capability_is_off_by_default_and_the_guard_refuses_each_naming_the_option_that_turns_it_on()
+    public void Every_capability_is_off_by_default_and_the_guard_refuses_each_in_words_that_name_no_option_and_logs_the_option()
     {
         WolverineCapabilityGuard guard = Guard(new WolverineModuleOptions());
 
@@ -29,9 +29,11 @@ public class WolverineCapabilityGuardTests
         WolverineCapabilityDeniedException discard = FluentActions.Invoking(() => guard.Require(WolverineCapability.DiscardDeadLetters)).Should().Throw<WolverineCapabilityDeniedException>().Which;
 
         replay.Reason.Should().Be(CapabilityDenialReason.Disabled);
-        replay.VisitorText.Should().Contain("WolverineModuleOptions.Capabilities.ReplayDeadLetters");
+        replay.VisitorText.Should().Be("Replaying dead letters is not available here.", "the service's refusal is reached without its control: it names no option (D4, #74, #88)");
         replay.Message.Should().Contain("WolverineModuleOptions.Capabilities.ReplayDeadLetters is false");
-        discard.VisitorText.Should().Contain("WolverineModuleOptions.Capabilities.DiscardDeadLetters");
+        discard.VisitorText.Should().Be("Discarding dead letters is not available here.");
+        replay.VisitorText.Should().NotContain("WolverineModuleOptions");
+        WolverineCapabilityGuard.OptionFor(WolverineCapability.ReplayDeadLetters).Should().Be("WolverineModuleOptions.Capabilities.ReplayDeadLetters", "the option's name is the disabled control's hint's");
         discard.CapabilityOption.Should().Be("WolverineModuleOptions.Capabilities.DiscardDeadLetters");
     }
 

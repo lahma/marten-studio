@@ -165,7 +165,7 @@ internal static class LiveWolverine
     };
 
     /// <summary>
-    /// What a database holds that Wolverine owns, as text: every row of every table of the message schema, hashed and ordered, and every object (<c>pg_class</c>) of every schema but the catalogs'. Two snapshots are
+    /// What a database holds that Wolverine owns, as text: every row of every table of the message schema, hashed and ordered, every object (<c>pg_class</c>) of every schema but the catalogs', and every function (<c>pg_proc</c>) of the message schema with its body hashed. Two snapshots are
     /// equal only if nothing was written, changed or created between them.
     /// </summary>
     /// <param name="connectionString">The database.</param>
@@ -205,6 +205,21 @@ internal static class LiveWolverine
             while (await reader.ReadAsync())
             {
                 snapshot.AppendLine(reader.GetString(0));
+            }
+        }
+
+        // The functions of the message schema too: a read that replaced one would change what its body says.
+        await using (NpgsqlCommand functions = new(
+            "select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') ' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = @schema order by 1",
+            connection))
+        {
+            functions.Parameters.AddWithValue("schema", schema);
+
+            await using NpgsqlDataReader reader = await functions.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                snapshot.AppendLine("function " + reader.GetString(0));
             }
         }
 

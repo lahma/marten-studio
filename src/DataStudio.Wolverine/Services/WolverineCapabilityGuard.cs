@@ -86,8 +86,8 @@ internal sealed class WolverineCapabilityGuard(IOptions<WolverineModuleOptions> 
 }
 
 /// <summary>
-/// What a Wolverine service throws when the capability it needs is not enabled. <see cref="VisitorText" /> names the option a host would have to set (D4); <see cref="Exception.Message" /> is for the audit
-/// and the log. Thrown by the service, not by the component: hiding a button is a convenience (AGENTS.md hard rule 5).
+/// What a Wolverine service throws when the capability it needs is not enabled. <see cref="VisitorText" /> says only that the action is not available here (D4, #74, #88: the service's refusal is reached without its
+/// control, and the option's name belongs to the disabled control's hint, <see cref="WolverineCapabilityGuard.OptionFor" />); <see cref="Exception.Message" /> is for the audit and the log. Thrown by the service, not by the component: hiding a button is a convenience (AGENTS.md hard rule 5).
 /// </summary>
 internal sealed class WolverineCapabilityDeniedException : InvalidOperationException
 {
@@ -97,18 +97,16 @@ internal sealed class WolverineCapabilityDeniedException : InvalidOperationExcep
     /// <param name="readOnlyOption">The master switch that is on, spelled as its options spell it.</param>
     public WolverineCapabilityDeniedException(WolverineCapability capability, CapabilityDenialReason reason, string readOnlyOption)
         : base(reason == CapabilityDenialReason.ReadOnly
-            ? $"Data Studio refused '{capability}' because {readOnlyOption} is true, which turns every capability off."
-            : $"Data Studio refused '{capability}' because {WolverineCapabilityGuard.OptionFor(capability)} is false.")
+            ? WolverineText.CapabilityRefusedReadOnly(capability.ToString(), readOnlyOption)
+            : WolverineText.CapabilityRefusedDisabled(capability.ToString(), WolverineCapabilityGuard.OptionFor(capability)))
     {
         Capability = capability;
         Reason = reason;
         CapabilityOption = WolverineCapabilityGuard.OptionFor(capability);
-        VisitorText = reason == CapabilityDenialReason.ReadOnly
-            ? WolverineText.CapabilityNotAvailable(Describe(capability)) + $" {readOnlyOption} is true, which turns every capability off."
-            : WolverineText.CapabilityNotAvailable(Describe(capability)) + $" Set {CapabilityOption} to enable it.";
+        VisitorText = WolverineText.CapabilityNotAvailable(Describe(capability));
     }
 
-    /// <summary>What a page shows a visitor: a sentence that names the option a host would have to set.</summary>
+    /// <summary>What a page shows a visitor: one neutral sentence with no option name.</summary>
     public string VisitorText { get; }
 
     /// <summary>The capability that was refused.</summary>
@@ -122,8 +120,8 @@ internal sealed class WolverineCapabilityDeniedException : InvalidOperationExcep
 
     private static string Describe(WolverineCapability capability) => capability switch
     {
-        WolverineCapability.ReplayDeadLetters => "Replaying dead letters",
-        WolverineCapability.DiscardDeadLetters => "Discarding dead letters",
+        WolverineCapability.ReplayDeadLetters => WolverineText.ReplayDeadLettersAction,
+        WolverineCapability.DiscardDeadLetters => WolverineText.DiscardDeadLettersAction,
         _ => capability.ToString(),
     };
 }

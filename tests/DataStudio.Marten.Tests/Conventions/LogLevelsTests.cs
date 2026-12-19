@@ -259,6 +259,8 @@ public class LogLevelsTests
             "The host's store or write policy threw while the module asked about one store; asked by every Wolverine page and data call in every circuit, and a refusal; the level comes from StudioLogThrottle, once per window per policy and kind of failure."),
         ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9721 StoreReadFailedCore"] = (Verdict.Throttled,
             "A read of a message store timed out or failed, on a page that polls at RefreshInterval in every circuit (one shared read per store); the level comes from StudioLogThrottle, once per window per store and kind of failure."),
+        ["src/DataStudio.Wolverine/Services/WolverineLog.cs : 9722 PageFailedCore"] = (Verdict.Throttled,
+            "A Wolverine page could not draw what it read (its listing of stores or its body threw, which the read runner's values never do), on a page every circuit polls at RefreshInterval; the level comes from StudioLogThrottle, once per window per page and kind of failure."),
 
         // ---- KS-UI-A: the catalog pages (D-UI decisions 7 to 9) --------------------------------------
         ["src/DataStudio.Kafka/Components/Pages/KafkaTopicsBody.razor : The Kafka topics page failed to read the catalog"] = (Verdict.VisitorAction,

@@ -31,9 +31,19 @@ internal enum WolverineStoreKind
 /// <summary>One message store the catalog lists: what the module keys a read on, and the store Wolverine reads it from.</summary>
 /// <param name="Store">The store's <c>Uri</c> as Wolverine writes it: the resource's <c>Store</c>, and the key of the entry.</param>
 /// <param name="Kind">What the store is to the application.</param>
-/// <param name="TenantIds">The tenant ids the store holds, copied: empty for a store with none.</param>
+/// <param name="TenantIds">
+/// The tenant ids Wolverine holds for the database, copied, distinct and sorted (ordinal): the ids of every store that shares this <c>Uri</c> (Wolverine's PostgreSQL tenancy builds one store per tenant id, even when two
+/// tenants share a database), empty for a store with none.
+/// </param>
 /// <param name="MessageStore">Wolverine's store.</param>
-internal sealed record WolverineStoreEntry(string Store, WolverineStoreKind Kind, IReadOnlyList<string> TenantIds, IMessageStore MessageStore);
+internal sealed record WolverineStoreEntry(string Store, WolverineStoreKind Kind, IReadOnlyList<string> TenantIds, IMessageStore MessageStore)
+{
+    /// <summary>
+    /// The one tenant this database is exclusively, when <see cref="TenantIds" /> is exactly that tenant, and <see langword="null" /> otherwise. Wolverine keeps no tenant filter inside one database (D57): a
+    /// store is read as that tenant's alone only when it holds no other, and a store with no ids (a conjoined one, say) or with two or more is shared.
+    /// </summary>
+    public string? ExclusiveTenant => TenantIds.Count == 1 ? TenantIds[0] : null;
+}
 
 /// <summary>The stores the catalog lists, and the state of the host that says why there may be none.</summary>
 /// <param name="State">The host's state.</param>
@@ -147,18 +157,21 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
         }
 
         List<WolverineStoreEntry> entries = [];
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        Dictionary<string, SortedSet<string>> tenantIds = new(StringComparer.Ordinal);
 
-        Add(mains, entries, seen, sort: false);
-        Add(tenants, entries, seen, sort: true);
-        Add(ancillary, entries, seen, sort: true);
-        Add(registered, entries, seen, sort: true);
+        Add(mains, entries, tenantIds, sort: false);
+        Add(tenants, entries, tenantIds, sort: true);
+        Add(ancillary, entries, tenantIds, sort: true);
+        Add(registered, entries, tenantIds, sort: true);
 
-        return new WolverineStoreList(WolverineHostState.Started, entries);
+        return new WolverineStoreList(WolverineHostState.Started, [.. entries.Select(entry => entry with { TenantIds = [.. tenantIds[entry.Store]] })]);
     }
 
-    /// <summary>Appends a group to the list, by <c>Uri</c> when it is to be sorted, keeping the first store seen of each <c>Uri</c>.</summary>
-    private static void Add(List<(IMessageStore Store, WolverineStoreKind Kind)> group, List<WolverineStoreEntry> entries, HashSet<string> seen, bool sort)
+    /// <summary>
+    /// Appends a group to the list, by <c>Uri</c> when it is to be sorted, keeping the first store seen of each <c>Uri</c> and merging into it the tenant ids of every other store that shares the <c>Uri</c>, in this group
+    /// or an earlier or later one.
+    /// </summary>
+    private static void Add(List<(IMessageStore Store, WolverineStoreKind Kind)> group, List<WolverineStoreEntry> entries, Dictionary<string, SortedSet<string>> tenants, bool sort)
     {
         List<(string Uri, IMessageStore Store, WolverineStoreKind Kind)> keyed = [];
 
@@ -174,9 +187,23 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
 
         foreach ((string uri, IMessageStore store, WolverineStoreKind kind) in keyed)
         {
-            if (seen.Add(uri))
+            bool first = !tenants.TryGetValue(uri, out SortedSet<string>? merged);
+
+            if (first)
             {
-                entries.Add(new WolverineStoreEntry(uri, kind, CopyTenantIds(store), store));
+                merged = new SortedSet<string>(StringComparer.Ordinal);
+                tenants[uri] = merged;
+            }
+
+            foreach (string id in CopyTenantIds(store))
+            {
+                merged!.Add(id);
+            }
+
+            if (first)
+            {
+                // The ids are filled in when every group has been read: a later store of this Uri still adds its own.
+                entries.Add(new WolverineStoreEntry(uri, kind, [], store));
             }
         }
     }

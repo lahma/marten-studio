@@ -42,7 +42,11 @@ public class StandingProseTests
     /// The most standing paragraphs the studio may have. Each converting packet lowers it to the new total; a
     /// number in the baseline only falls.
     /// </summary>
-    private const int Ceiling = 683;
+    /// <remarks>
+    /// Raised from 683 by one, a named change: the Wolverine module's Message stores page draws the notice that its last refresh failed as one <c>&lt;p&gt;</c>, as the Kafka pages draw theirs
+    /// (<c>KafkaTopicsBody</c>), because D55 rule 4 keeps a notice that changes how to read the screen (here: what is shown is not the latest) visible, as one sentence. The counter is unchanged.
+    /// </remarks>
+    private const int Ceiling = 684;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -205,14 +205,19 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
 
         if (requestedStore is not null)
         {
-            // A store the catalog does not hold is not found. One it holds is open when it is listed, or when the address names a tenant the policy allows; and the tenant named must be one the policy allows.
+            // A store the catalog does not hold is not found. One it holds is open when it is listed, or when the address names a tenant the policy allows for it and the store may hold (it holds no tenant id, or this one);
+            // and a tenant named must be one the policy allows and the store may hold.
             WolverineStoreEntry? named = list.Stores.FirstOrDefault(x => string.Equals(x.Store, requestedStore, StringComparison.Ordinal));
 
-            bool open = named is not null
-                && (available.Contains(named)
-                    || (requestedTenant is not null && await authorization.IsAuthorizedAsync(named.Store, requestedTenant, null, cancellationToken)))
-                && (requestedTenant is null
-                    || await authorization.IsAuthorizedAsync(named.Store, requestedTenant, null, cancellationToken));
+            bool open = false;
+
+            if (named is not null)
+            {
+                bool mayHold = requestedTenant is null || named.TenantIds.Count == 0 || named.TenantIds.Contains(requestedTenant, StringComparer.Ordinal);
+                bool tenantAllowed = requestedTenant is not null && mayHold && await authorization.IsAuthorizedAsync(named.Store, requestedTenant, null, cancellationToken);
+
+                open = requestedTenant is null ? available.Contains(named) : tenantAllowed;
+            }
 
             ActiveStore = open ? named : null;
             Tenant = open ? requestedTenant : null;
@@ -228,13 +233,23 @@ internal sealed class WolverineState(WolverineStoreCatalog catalog, WolverineAut
             return;
         }
 
-        // No store named: the first one listed, with the tenant filter if the policy allows it for that store.
-        WolverineStoreEntry first = available[0];
-        bool tenantOpen = requestedTenant is null || await authorization.IsAuthorizedAsync(first.Store, requestedTenant, null, cancellationToken);
+        // No store named: the first one listed. With a tenant filter, the first listed that may hold the tenant (it holds no tenant id, or this one) and that the policy allows for it.
+        WolverineStoreEntry? chosen = null;
 
-        ActiveStore = tenantOpen ? first : null;
-        Tenant = tenantOpen ? requestedTenant : null;
-        Status = tenantOpen ? WolverineScopeStatus.Ready : WolverineScopeStatus.NotFound;
+        foreach (WolverineStoreEntry candidate in available)
+        {
+            if (requestedTenant is null
+                || ((candidate.TenantIds.Count == 0 || candidate.TenantIds.Contains(requestedTenant, StringComparer.Ordinal))
+                    && await authorization.IsAuthorizedAsync(candidate.Store, requestedTenant, null, cancellationToken)))
+            {
+                chosen = candidate;
+                break;
+            }
+        }
+
+        ActiveStore = chosen;
+        Tenant = chosen is null ? null : requestedTenant;
+        Status = chosen is null ? WolverineScopeStatus.NotFound : WolverineScopeStatus.Ready;
     }
 
     /// <summary>What a handler of <see cref="ScopeChanged" /> would redraw for: the status, the store, the tenant and the stores listed.</summary>

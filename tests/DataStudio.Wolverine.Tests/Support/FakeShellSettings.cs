@@ -32,6 +32,13 @@ internal sealed class FakeShellSettings : IShellSettings
     /// <inheritdoc />
     public string ReadOnlyOptionName => "DataStudioOptions.ReadOnly";
 
+    /// <summary>Whether reading the refresh interval throws, which a snapshot cache built over these settings does on every ask: a read that fails outside the runner.</summary>
+    public bool ThrowOnRefreshInterval { get; set; }
+
     /// <inheritdoc />
-    public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromSeconds(5);
+    public TimeSpan RefreshInterval
+    {
+        get => ThrowOnRefreshInterval ? throw new InvalidOperationException("the settings are broken") : field;
+        set;
+    } = TimeSpan.FromSeconds(5);
 }

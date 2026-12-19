@@ -184,17 +184,38 @@ public class WolverineAuthorizationTests
     }
 
     [Fact]
-    public async Task A_store_is_listed_when_the_whole_store_is_allowed_or_one_tenant_Wolverine_knows_is()
+    public async Task A_store_is_listed_when_the_whole_store_is_allowed_or_it_is_exclusively_one_tenants_and_that_tenant_is()
     {
+        const string C = "wolverinedb://postgresql/localhost/c/wolverine";
+        const string D = "wolverinedb://postgresql/localhost/d/wolverine";
+        const string E = "wolverinedb://postgresql/localhost/e/wolverine";
+
         using Rig rig = new(static o => o.StoreAuthorizationPolicy = "stores");
-        rig.Authorization.Allow(static resource => (resource.Store, resource.TenantId) is (A, null) or (B, "t1"));
+
+        // A: the whole store is allowed. B: shared by two tenants, one of which the policy allows. C: exclusively t1's, which the policy allows. D: exclusively t1's, refused. E: no tenant id, and only a tenant is allowed.
+        rig.Authorization.Allow(static resource => (resource.Store, resource.TenantId) is (A, null) or (B, "t1") or (C, "t1") or (E, "t1"));
 
         IReadOnlyList<WolverineStoreEntry> listed = await rig.Subject.FilterStoresAsync(
-            [Entry(A), Entry(B, "t0", "t1"), Entry("wolverinedb://postgresql/localhost/c/wolverine", "t0")],
+            [Entry(A), Entry(B, "t0", "t1"), Entry(C, "t1"), Entry(D, "t2"), Entry(E)],
             TestContext.Current.CancellationToken);
 
-        listed.Select(static x => x.Store).Should().Equal(A, B);
+        listed.Select(static x => x.Store).Should().Equal(A, C);
         rig.Authorization.Calls.Should().OnlyContain(static x => x.Policy == "stores" && x.Resource.Capability == null);
+    }
+
+    [Fact]
+    public async Task The_listing_asks_at_most_two_questions_a_store_however_many_tenant_ids_it_holds()
+    {
+        using Rig rig = new(static o => o.StoreAuthorizationPolicy = "stores");
+        rig.Authorization.Allow(static _ => false);
+
+        string[] tenants = [.. Enumerable.Range(0, 500).Select(static i => "tenant" + i)];
+
+        await rig.Subject.FilterStoresAsync([Entry(A, tenants), Entry(B, "only"), Entry("wolverinedb://postgresql/localhost/c/wolverine")], TestContext.Current.CancellationToken);
+
+        rig.Authorization.Calls.GroupBy(static x => x.Resource.Store).Should().OnlyContain(static group => group.Count() <= 2);
+        rig.Authorization.Calls.Should().HaveCount(1 + 2 + 1, "the whole store, then the one tenant of a store that is exclusively that tenant's; a shared store has no second question");
+        rig.Authorization.Calls.Select(static x => x.Resource.TenantId).Should().Equal([null, null, "only", null]);
     }
 
     [Fact]

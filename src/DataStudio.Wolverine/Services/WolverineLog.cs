@@ -10,8 +10,8 @@ namespace DataStudio.Wolverine.Services;
 /// (AGENTS.md hard rule 5).
 /// </summary>
 /// <remarks>
-/// 9700 to 9704 are the audit events of the steps that write or open a message; 9720 is a policy that threw while it was asked, and 9721 a read of a message store that failed. 9722 to 9749 are held for the module.
-/// Neither event names a tenant: a tenant is a thing a visitor types, and the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same).
+/// 9700 to 9704 are the audit events of the steps that write or open a message; 9720 is a policy that threw while it was asked, 9721 a read of a message store that failed and 9722 a page that could not draw what it read. 9723 to 9749 are held for the module.
+/// No event names a tenant: a tenant is a thing a visitor types, and the store is the catalog's own address, a store Wolverine holds, never a spelling the visitor sent (it is capped all the same).
 /// </remarks>
 internal static partial class WolverineLog
 {
@@ -46,4 +46,20 @@ internal static partial class WolverineLog
 
     [LoggerMessage(EventId = 9721, EventName = "WolverineStoreReadFailed", Message = "Data Studio could not read Wolverine message store {Store}: {Kind}")]
     private static partial void StoreReadFailedCore(ILogger logger, LogLevel level, Exception exception, string store, WolverineReadFailure kind);
+
+    /// <summary>9722: a page could not draw what it read: its listing of stores or its body threw.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="level">Warning the first time in a window per page and kind of failure, Debug after.</param>
+    /// <param name="exception">What was thrown.</param>
+    /// <param name="page">The page, a literal of the module's.</param>
+    /// <param name="kind">The kind of failure: the exception's type, and its SQLSTATE when it carries one.</param>
+    public static void PageFailed(this ILogger logger, LogLevel level, Exception exception, string page, string kind)
+    {
+        (page, kind) = (StudioLogValue.Cap(page)!, StudioLogValue.Cap(kind)!);
+
+        PageFailedCore(logger, level, exception, page, kind);
+    }
+
+    [LoggerMessage(EventId = 9722, EventName = "WolverinePageFailed", Message = "Data Studio could not draw the Wolverine page {Page}: {Kind}")]
+    private static partial void PageFailedCore(ILogger logger, LogLevel level, Exception exception, string page, string kind);
 }

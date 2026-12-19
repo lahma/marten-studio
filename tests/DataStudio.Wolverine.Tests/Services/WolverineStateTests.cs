@@ -16,11 +16,12 @@ public class WolverineStateTests
     private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
     private const string Billing = "wolverinedb://postgresql/localhost/billing/wolverine";
     private const string Conjoined = "wolverinedb://postgresql/localhost/shared/wolverine";
+    private const string Shared = "wolverinedb://postgresql/localhost/two/wolverine";
 
     private static FakeStoreParts Parts() => new()
     {
         Main = FakeMessageStore.Make(Main),
-        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "t1", "t2")],
+        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "t1")],
         Registered = [FakeMessageStore.Make(Conjoined, MessageStoreRole.Ancillary)],
     };
 
@@ -85,7 +86,7 @@ public class WolverineStateTests
     }
 
     [Fact]
-    public async Task A_policy_that_allows_one_tenant_lists_the_store_when_Wolverine_knows_the_tenant_and_lets_the_address_in()
+    public async Task A_policy_that_allows_one_tenant_lists_the_store_that_is_exclusively_that_tenants_and_lets_the_address_in()
     {
         using WolverineShellContext context = new(Parts(), static o => o.StoreAuthorizationPolicy = "stores");
         context.Authorization.Allow(static resource => resource is { Store: Billing, TenantId: "t1" });
@@ -94,11 +95,65 @@ public class WolverineStateTests
 
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
 
-        state.AvailableStores.Select(static x => x.Store).Should().Equal([Billing], "t1 is among the tenant ids Wolverine knows for it");
+        state.AvailableStores.Select(static x => x.Store).Should().Equal([Billing], "the store is exclusively t1's");
         state.Status.Should().Be(WolverineScopeStatus.Ready);
         state.ActiveStore!.Store.Should().Be(Billing);
         state.Tenant.Should().Be("t1");
         context.Authorization.Calls.Should().OnlyContain(static x => x.Policy == "stores" && x.Resource.Capability == null);
+    }
+
+    [Fact]
+    public async Task A_store_two_tenants_share_is_not_listed_for_a_visitor_allowed_one_of_them_and_the_address_that_names_it_lets_either_tenant_in()
+    {
+        // Wolverine keeps no tenant filter inside one database: a store t1 and t2 share is the whole store's to list.
+        FakeStoreParts parts = Parts();
+        parts.Registered = [.. parts.Registered, FakeMessageStore.Make(Shared, MessageStoreRole.Ancillary, "t2", "t1")];
+
+        foreach (string tenant in new[] { "t1", "t2" })
+        {
+            using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+            context.Authorization.Allow(resource => resource.Store == Shared && resource.TenantId == tenant);
+            context.Navigate("studio/wolverine?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=" + tenant);
+            WolverineState state = StateOf(context);
+
+            await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+            state.AvailableStores.Should().BeEmpty(tenant + " alone does not list a store the other tenant shares");
+            state.Status.Should().Be(WolverineScopeStatus.Ready, "the address names a tenant the store holds and the policy allows");
+            state.ActiveStore!.Store.Should().Be(Shared);
+            state.Tenant.Should().Be(tenant);
+        }
+
+        // A tenant the store does not hold is not found, whatever the policy says.
+        using WolverineShellContext other = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        other.Authorization.Allow(static resource => resource.TenantId == "t3");
+        other.Navigate("studio/wolverine?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t3");
+        WolverineState missing = StateOf(other);
+
+        await missing.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+        missing.Status.Should().Be(WolverineScopeStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task With_a_tenant_and_no_store_named_the_first_listed_store_that_may_hold_the_tenant_is_taken()
+    {
+        using WolverineShellContext context = new(Parts());
+        context.Navigate("studio/wolverine?mtenant=t1");
+        WolverineState state = StateOf(context);
+
+        await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+        state.Status.Should().Be(WolverineScopeStatus.Ready);
+        state.ActiveStore!.Store.Should().Be(Main, "a store that holds no tenant id may hold any, and it is listed first");
+
+        using WolverineShellContext none = new(new FakeStoreParts { Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "t1")] });
+        none.Navigate("studio/wolverine?mtenant=t9");
+
+        WolverineState nowhere = StateOf(none);
+        await nowhere.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+        nowhere.Status.Should().Be(WolverineScopeStatus.NotFound, "no listed store holds t9");
     }
 
     [Fact]
@@ -271,11 +326,11 @@ public class WolverineStateTests
         WolverineState state = StateOf(context);
 
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
-        context.Navigate("wolverine?mstore=" + Uri.EscapeDataString(Billing) + "&mtenant=t2");
+        context.Navigate("wolverine?mstore=" + Uri.EscapeDataString(Billing) + "&mtenant=t1");
         await state.ApplyAddressAsync();
 
         state.ActiveStore!.Store.Should().Be(Billing);
-        state.Tenant.Should().Be("t2");
+        state.Tenant.Should().Be("t1");
 
         context.Navigate("wolverine");
         await state.ApplyAddressAsync();

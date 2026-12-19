@@ -70,6 +70,9 @@ internal static class WolverineText
     /// <summary>The tenant filter's placeholder, and what it means while it is empty.</summary>
     public const string AllTenants = "All tenants";
 
+    /// <summary>The tenant filter's apply button.</summary>
+    public const string ApplyTenantButton = "Apply";
+
     /// <summary>The accessible name of the tenant filter's apply button.</summary>
     public const string ApplyTenant = "Apply tenant";
 
@@ -140,18 +143,11 @@ internal static class WolverineText
     /// <summary>What a count that was not read says.</summary>
     public const string NotRead = "n/a";
 
-    /// <summary>The label of the fold that holds a store's tenants.</summary>
-    public const string TenantsFold = "Tenants";
-
-    /// <summary>The remember key prefix of a store's tenant fold.</summary>
-    public const string TenantsFoldKey = "wolverine:tenants";
-
-    /// <summary>The accessible name of the tenant counts of one store.</summary>
-    /// <param name="store">The store's database and schema.</param>
-    public static string TenantCountsLabel(string store) => $"Tenant counts of {store}";
-
-    /// <summary>The line a store the visitor may read only for tenants shows in place of its counts: it names no policy and no tenant.</summary>
-    public const string WholeStoreNeeded = "Reading these counts needs access to the whole store, and your access covers only part of it.";
+    /// <summary>
+    /// The line a store shows in place of its counts when they are the whole store's and the visitor's access, or the tenant filter, is of one tenant: Wolverine keeps no tenant filter inside one database, so the counts of a
+    /// store its tenants share are every tenant's. It names no policy and no tenant.
+    /// </summary>
+    public const string WholeStoreNeeded = "These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
 
     /// <summary>What the page says while a refresh failed and the last numbers stay on screen.</summary>
     public const string CouldNotRefresh = "Could not refresh: showing what was last read. The next refresh will try again.";
@@ -191,9 +187,27 @@ internal static class WolverineText
     // Capabilities, the startup guard and the audit log (WM-4)
     // ------------------------------------------------------------------------------------------------
 
-    /// <summary>What a visitor is told when a capability is off: neutral, naming no option (#74); the log has the option.</summary>
+    /// <summary>What a visitor is told when a service refuses a capability that is off: neutral, naming no option (D4, #74, #88); the disabled control's hint and the log have the option.</summary>
     /// <param name="action">What was tried.</param>
     public static string CapabilityNotAvailable(string action) => action + " is not available here.";
+
+    /// <summary>The words for replaying dead letters, as an action.</summary>
+    public const string ReplayDeadLettersAction = "Replaying dead letters";
+
+    /// <summary>The words for discarding dead letters, as an action.</summary>
+    public const string DiscardDeadLettersAction = "Discarding dead letters";
+
+    /// <summary>The log's and the audit's sentence for a capability refused by a master switch.</summary>
+    /// <param name="capability">The capability's name.</param>
+    /// <param name="option">The master switch that is on, as a host writes it.</param>
+    public static string CapabilityRefusedReadOnly(string capability, string option) =>
+        $"Data Studio refused '{capability}' because {option} is true, which turns every capability off.";
+
+    /// <summary>The log's and the audit's sentence for a capability that is off.</summary>
+    /// <param name="capability">The capability's name.</param>
+    /// <param name="option">The option that would turn it on, as a host writes it.</param>
+    public static string CapabilityRefusedDisabled(string capability, string option) =>
+        $"Data Studio refused '{capability}' because {option} is false.";
 
     /// <summary>The audit message of an entry a store or tenant policy refused: it names nothing.</summary>
     public const string RefusedEntry = "Refused by the store or write policy.";

@@ -7,6 +7,9 @@ All tenants
 [ApplyTenant]
 Apply tenant
 
+[ApplyTenantButton]
+Apply
+
 [AuditEventIds]
 9700-9704
 
@@ -48,6 +51,9 @@ dead letter
 
 [DeadLettersNoun]
 dead letters
+
+[DiscardDeadLettersAction]
+Discarding dead letters
 
 [DiscardDeadLettersOption]
 WolverineModuleOptions.Capabilities.DiscardDeadLetters
@@ -127,6 +133,9 @@ WolverineModuleOptions.ReadOnly
 [RefusedEntry]
 Refused by the store or write policy.
 
+[ReplayDeadLettersAction]
+Replaying dead letters
+
 [ReplayDeadLettersOption]
 WolverineModuleOptions.Capabilities.ReplayDeadLetters
 
@@ -148,17 +157,17 @@ Dead letters, stuck and scheduled messages, and nodes of the application's Wolve
 [TenantLabel]
 Tenant
 
-[TenantsFold]
-Tenants
-
-[TenantsFoldKey]
-wolverine:tenants
-
 [WholeStoreNeeded]
-Reading these counts needs access to the whole store, and your access covers only part of it.
+These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
 
 [CapabilityNotAvailable("<action>")]
 <action> is not available here.
+
+[CapabilityRefusedDisabled("<capability>", "<option>")]
+Data Studio refused '<capability>' because <option> is false.
+
+[CapabilityRefusedReadOnly("<capability>", "<option>")]
+Data Studio refused '<capability>' because <option> is true, which turns every capability off.
 
 [CapabilityWithoutPolicy("<capabilities>", "<readOnlyOption>")]
 Data Studio has <capabilities> enabled and no policy decides who may use them: every visitor admitted to the studio could replay or discard the dead letters of every message store. Set WolverineModuleOptions.WriteAuthorizationPolicy (asked for each use of a capability) or WolverineModuleOptions.StoreAuthorizationPolicy (asked for every read and, without a write policy, for each write), or turn the capabilities off; WolverineModuleOptions.ReadOnly = true or <readOnlyOption> = true turns them all off.
@@ -177,9 +186,6 @@ DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this app
 
 [ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
-
-[TenantCountsLabel("<store>")]
-Tenant counts of <store>
 
 [WolverineRefusal("<version>", "<found>", "<range>", "<floor>", "<major>")]
 DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx <range>, and this application uses Wolverine <found>. Use a WolverineFx <floor> or later of major version <major> for this Data Studio.
