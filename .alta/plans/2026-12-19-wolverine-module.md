@@ -182,7 +182,8 @@ independent once step 4 is in.
 - [x] 12. **`studio-grunt`.** (WM-12 `57f11ecef`) The counts and lists every document repeats: fourteen packages to fifteen, ten test
   projects to twelve, in `AGENTS.md`, `build/AGENTS.md`, `tests/AGENTS.md`, `docs/maintainers/*`, `README.md`, from
   a table the orchestrator writes.
-- [ ] 13. **Orchestrator.** (The docs are done in the commit after WM-12 `57f11ecef`; the `CHANGELOG.md` section, `VersionPrefix`, the validation baseline and the new id's empty baseline wait for the `v3.0.1` tag.) User documentation and the release note: `docs/wolverine.md`,
+- [x] 13. **Orchestrator.** (Done: the docs in `0afc48f5a`; `v3.0.1` tagged and published on 2026-12-19, then the `# 3.1.0` section, `VersionPrefix` 3.1.0 and
+  validation against 3.0.1 in `7b89e19ee`; the new id keeps its empty baseline until it has a release.) User documentation and the release note: `docs/wolverine.md`,
   `src/DataStudio.Wolverine/README.md`, `docs/authorization.md`, `docs/security.md`, `docs/screens.md`,
   `docs/limits.md`, `docs/stability.md` (the event ids), the root `AGENTS.md`, and a new `# 3.1.0` section at the
   top of `CHANGELOG.md`, written once `v3.0.1` is tagged, with `Directory.Build.props`'s `VersionPrefix` and
