@@ -1,8 +1,8 @@
 # Hard rules
 
-This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area files (`src/DataStudio.Marten/AGENTS.md` and its like, which the root's table *Where the rules live* lists) state each rule in brief, each rule in one of them; this document holds the detail and wins where they differ. In rule 1, 'this file' and 'below' mean the package budget in `build/AGENTS.md`. Where a rule names a studio's module it names the module, as 2.0 does: **Marten**, **Postgres** and **Kafka** attach to the one shell, **Data Studio** (`DataStudio`), the engines are `DataStudio.Postgres.Diagnostics` and `DataStudio.Kafka.Core`, and the database modules share the database core (`DataStudio.Database.Core`) and the database kit (`DataStudio.Database`, D51); the SQLite module (`DataStudio.Sqlite`) is built on them too.
+This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area files (`src/DataStudio.Marten/AGENTS.md` and its like, which the root's table *Where the rules live* lists) state each rule in brief, each rule in one of them; this document holds the detail and wins where they differ. In rule 1, 'this file' and 'below' mean the package budget in `build/AGENTS.md`. Where a rule names a studio's module it names the module, as 2.0 does: **Marten**, **Postgres**, **Kafka** and **Wolverine** attach to the one shell, **Data Studio** (`DataStudio`), the engines are `DataStudio.Postgres.Diagnostics` and `DataStudio.Kafka.Core`, and the database modules share the database core (`DataStudio.Database.Core`) and the database kit (`DataStudio.Database`, D51); the SQLite module (`DataStudio.Sqlite`) is built on them too.
 
-## Hard rules 1-17
+## Hard rules 1-18
 
 1. **No new NuGet package without a decision recorded in this file.** The package budget below is
    complete. If a package looks necessary, add a dated entry to *Package budget changes*
@@ -308,3 +308,11 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     seam has no produce, commit, delete or alter method. `DekafCallbackCheckTests`, `DekafCallbackDriverTests` and `WolverineCallbackLiveTests` hold the exception, and `ForbiddenDekafCallsTests` holds the allow-list of private members of Dekaf the driver reaches empty (since 3.0.0-preview.3 the check reads Dekaf's public views). D37 has the overrides; `ConfluentOverridesTests`,
     `ReadNeverWritesMetadataLiveTests` and `ReadNeverWritesScanLiveTests` hold them, and `ForbiddenConfluentCallsTests` scans the IL of
     `DataStudio.Kafka.Confluent` (the only assembly that references the client) for every call that would write. It is the Kafka analogue of hard rule 14.
+18. **In the Wolverine module, a read never sends, runs, migrates or claims.** The module reads a message store only through the members of Wolverine's
+    store API on the allow-list of `WolverineCallAllowListTests`, which scans the IL of `DataStudio.Wolverine.dll` for every call into a `Wolverine*` or
+    `JasperFx*` assembly and fails on a call that is not on the list and on an entry no call uses. No member of `IMessageBus`, `IMessageContext`,
+    `IMessageInbox` or `IMessageOutbox` is on it, nor `MessageStoreCollection.FindAllAsync()`, `FindDatabaseAsync` or `FindForTenantAsync`, nor
+    `ITenantedSource.RefreshAsync()` (a dynamic tenancy's refresh migrates a newly found tenant database), nor any member that deserializes a body with
+    the host's serializer. Its only writes are replay and discard of dead letters, each capability-gated and audited (hard rule 5).
+    `WolverineReadsWriteNothingLiveTests` proves on a real PostgreSQL that the reads changed no row and created no object. D57 has the rest. It is the
+    Wolverine analogue of hard rule 17.
