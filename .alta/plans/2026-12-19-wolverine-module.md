@@ -1,6 +1,6 @@
 ---
 title: A Wolverine module, read through Wolverine's own store API
-status: in-progress
+status: done
 created: 2026-12-19
 summary: Add DataStudio.Wolverine, a fifteenth package, which shows a Wolverine 7 application's durable messaging (dead letters, stuck and scheduled messages, nodes and agents, handlers) through Wolverine's own store API, with no SQL and no driver, and replay and discard off by default. The work is cut into packets for the project's agents, which the orchestrator steers.
 ---
