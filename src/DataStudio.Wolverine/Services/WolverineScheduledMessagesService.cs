@@ -172,7 +172,7 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
                 message.Id,
                 message.MessageType ?? string.Empty,
                 due,
-                message.Destination,
+                message.Destination is { } destination ? WolverineDisplay.Address(destination) : null,
                 message.Attempts,
                 WolverineTenant.Normalize(message.TenantId),
                 SourceWords(message.Source),

@@ -91,8 +91,21 @@ internal static class LiveWolverine
     /// <summary>A bUnit container for the studio with the module, reading this host's real stores.</summary>
     /// <param name="host">The running host.</param>
     /// <param name="configure">The module's options.</param>
-    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null) =>
-        new(PartsOf(host), configure, services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new WolverineRuntimeDurabilityParts(host.Services))));
+    /// <param name="clock">The studio container's own clock, or <see langword="null" /> for the system's.</param>
+    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null, TimeProvider? clock = null) =>
+        new(
+            PartsOf(host),
+            configure,
+            services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new WolverineRuntimeDurabilityParts(host.Services)));
+
+                // The studio's container is the test's own, apart from the Wolverine host's: a clock given here is the page's "now" and nothing of the host's.
+                if (clock is not null)
+                {
+                    services.Replace(ServiceDescriptor.Singleton(clock));
+                }
+            });
 
     /// <summary>Renders the Message stores page of a container and waits for it to settle on its one main content.</summary>
     /// <param name="context">The container.</param>

@@ -176,7 +176,7 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
             rows.Add(new WolverineStuckRow(
                 envelope.Id,
                 envelope.MessageType ?? string.Empty,
-                envelope.Destination?.ToString(),
+                envelope.Destination is { } destination ? WolverineDisplay.Address(destination.ToString()) : null,
                 when,
                 envelope.OwnerId,
                 envelope.Attempts,

@@ -242,7 +242,7 @@ public partial class WolverineCallAllowListTests
         (HandlerParts, typeof(IWolverineRuntime), "Wolverine.WolverineOptions get_Options()", "read: the application's options, in memory"),
         (HandlerParts, typeof(WolverineOptions), "Wolverine.TransportCollection get_Transports()", "read: the application's transports, in memory"),
         (HandlerParts, typeof(WolverineOptions), "System.Reflection.Assembly get_ApplicationAssembly()", "read: the application assembly, which Wolverine searches for handlers"),
-        (HandlerParts, typeof(TransportCollection), "Wolverine.Configuration.Endpoint[] AllEndpoints()", "read: every endpoint Wolverine knows, from memory (each transport's own list)"),
+        (HandlerParts, typeof(TransportCollection), "Wolverine.Configuration.Endpoint[] AllEndpoints()", "read: every endpoint Wolverine knows, from memory (each transport's own list). Three transports (Azure Service Bus, SQS, Pub/Sub) fill their dead-letter queue endpoints in memory when the endpoints are enumerated, which Wolverine itself does at start, so after start it is a no-op"),
         (HandlerParts, typeof(HandlerGraph), "System.Collections.Generic.IEnumerable`1[Wolverine.Runtime.Handlers.HandlerChain] AllChains()", "read: the handler chains, from memory"),
         (HandlerParts, typeof(HandlerGraph), "System.Collections.Generic.IEnumerable`1[System.Reflection.Assembly] get_ExtensionAssemblies()", "read: the assemblies Wolverine searches for handlers"),
         (HandlerParts, typeof(HandlerChain), "System.Type get_MessageType()", "read: a fact of one chain"),

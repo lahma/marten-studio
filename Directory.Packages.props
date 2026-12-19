@@ -263,7 +263,7 @@
   </ItemGroup>
 
   <!--
-    The Wolverine module's live suite only (tests/DataStudio.Wolverine.Integration.Tests, which sets DataStudioWolverinePinsWolverine): WolverineFx.Postgresql, the PostgreSQL message store the suite runs a real Wolverine on,
+    The Wolverine module's live suite and samples/DataStudio.Sample.Wolverine only (tests/DataStudio.Wolverine.Integration.Tests and the sample, which set DataStudioWolverinePinsWolverine): WolverineFx.Postgresql, the PostgreSQL message store the suite runs a real Wolverine on,
     and WolverineFx.Marten, for the one host that integrates Wolverine with a Marten store and an ancillary one. Both at the module's version and range, and neither referenced by a shipped project (WolverineFenceTests).
     WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor: the project raises DataStudioMartenVersion itself, only when it is lower.
   -->
@@ -345,7 +345,7 @@
     Wolverine's runtime code generation, for samples/DataStudio.Sample.Kafka only (the Kafka module M4, SAMPLE-M4; Package budget changes, 2026-11-12 entry
     "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine no longer ships its Roslyn compiler (since 6.61), and a host with a handler needs this package
     (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0. No shipped project references it; of the test projects only
-    tests/DataStudio.Wolverine.Integration.Tests does, for the host whose handler fails once in its replay test (Package budget changes, 2026-12-19).
+    tests/DataStudio.Wolverine.Integration.Tests does (and samples/DataStudio.Sample.Wolverine, for its handlers), for the host whose handler fails once in its replay test (Package budget changes, 2026-12-19).
   -->
   <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka) and the Wolverine module's live suite">
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0" />

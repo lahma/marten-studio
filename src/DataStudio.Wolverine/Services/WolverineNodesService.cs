@@ -181,11 +181,11 @@ internal sealed class WolverineNodesService(
 
             foreach (Uri agent in node.ActiveAgents)
             {
-                agents.Add(agent.ToString());
+                agents.Add(WolverineDisplay.Address(agent.ToString()));
             }
 
             agents.Sort(StringComparer.Ordinal);
-            nodes.Add(new WolverineNodeRow(node.NodeId, node.AssignedNodeNumber, node.Description, node.Started, node.LastHealthCheck, node.Version.ToString(), node.IsLeader(), agents));
+            nodes.Add(new WolverineNodeRow(node.NodeId, node.AssignedNodeNumber, WolverineDisplay.AddressesIn(node.Description), node.Started, node.LastHealthCheck, node.Version.ToString(), node.IsLeader(), agents));
         }
 
         nodes.Sort(static (left, right) => left.Number.CompareTo(right.Number));
@@ -194,7 +194,7 @@ internal sealed class WolverineNodesService(
 
         foreach (AgentRestriction restriction in loaded.Restrictions.Current)
         {
-            restrictions.Add(new WolverineRestrictionRow(restriction.AgentUri.ToString(), restriction.Type == AgentRestrictionType.Pinned, restriction.NodeNumber));
+            restrictions.Add(new WolverineRestrictionRow(WolverineDisplay.Address(restriction.AgentUri.ToString()), restriction.Type == AgentRestrictionType.Pinned, restriction.NodeNumber));
         }
 
         restrictions.Sort(static (left, right) => string.CompareOrdinal(left.Agent, right.Agent));
@@ -213,10 +213,10 @@ internal sealed class WolverineNodesService(
         foreach (NodeRecord record in fetch.Result)
         {
             // A record that names no agent carries the URI none://, which is the default and not an agent.
-            string agent = record.AgentUri.ToString();
+            string agent = WolverineDisplay.Address(record.AgentUri.ToString());
             string? named = agent.StartsWith("none:", StringComparison.Ordinal) ? null : agent;
 
-            rows.Add(new WolverineNodeRecordRow(record.Timestamp, record.NodeNumber, record.RecordType.ToString(), record.Description, named));
+            rows.Add(new WolverineNodeRecordRow(record.Timestamp, record.NodeNumber, record.RecordType.ToString(), WolverineDisplay.AddressesIn(record.Description), named));
         }
 
         return rows;

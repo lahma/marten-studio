@@ -183,7 +183,7 @@ public class WolverineDeadLetterPageTests
 
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
 
-        page.WaitForAssertion(() => letters.Lookups.Should().HaveCount(1));
+        Polling.Until(() => letters.Lookups.Count == 1, "the page to look the dead letter up");
         page.FindAll("[data-ms-main]").Should().BeEmpty();
 
         never.SetResult();

@@ -21,12 +21,20 @@ namespace DataStudio.Wolverine.Integration.Tests;
 
 /// <summary>
 /// Nodes and agents and Message handlers on a real Wolverine and a real PostgreSQL (D57): a Balanced host keeps its node, its leader agent and its node records in Wolverine's own tables, and the page lists them (and calls a health
-/// check older than the stale node timeout stale, after the check is aged in the table); the handlers page lists the chains and endpoints of a host with handlers and says what it searched when a host has none. What the node reads
+/// check older than the stale node timeout stale, judged by a page whose clock is two days ahead); the handlers page lists the chains and endpoints of a host with handlers and says what it searched when a host has none. What the node reads
 /// changed in the database is proven by <c>WolverineReadsWriteNothingLiveTests</c>, which renders the page against a host whose node tables hold a node.
 /// </summary>
 public class NodesAndHandlersLiveTests(WolverineFixture fixture)
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(90);
+
+    /// <summary>The system clock, a fixed span ahead of it.</summary>
+    /// <param name="ahead">How far ahead.</param>
+    private sealed class AheadTimeProvider(TimeSpan ahead) : TimeProvider
+    {
+        /// <inheritdoc />
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + ahead;
+    }
 
     private static async Task<long> ScalarAsync(string connection, string sql)
     {
@@ -52,7 +60,7 @@ public class NodesAndHandlersLiveTests(WolverineFixture fixture)
         }
     }
 
-    /// <summary>A Balanced host: it registers its node, becomes the leader and keeps node records. A node is stale after a day, so that the leader ejects nothing while a test ages the health check, which it reads back before the node's next heartbeat.</summary>
+    /// <summary>A Balanced host: it registers its node, becomes the leader and keeps node records. A node is stale after a day, which the leader's own clock never reaches in a test.</summary>
     private static Task<IHost> StartBalancedAsync(string connection) =>
         LiveWolverine.StartAsync(options =>
         {
@@ -90,10 +98,9 @@ public class NodesAndHandlersLiveTests(WolverineFixture fixture)
                 page.FindAll("details.ms-collapsible").Should().HaveCount(2);
             }
 
-            await WolverineFixture.ExecuteAsync(connection, "update wolverine.wolverine_nodes set health_check = now() - interval '2 days'", TestContext.Current.CancellationToken);
-
-            // A container of its own, so that the shared snapshot of the first is not served.
-            using WolverineShellContext aged = LiveWolverine.Context(host);
+            // A container of its own (so that the shared snapshot of the first is not served) whose clock is two days ahead: the page judges the live node's real health check against a later "now". Nothing is written to
+            // wolverine_nodes, no heartbeat can land in a window (there is none), and the leader, whose clock is the real one, has nothing to eject.
+            using WolverineShellContext aged = LiveWolverine.Context(host, clock: new AheadTimeProvider(TimeSpan.FromDays(2)));
             WolverineNodesReport stale = await aged.Services.GetRequiredService<WolverineNodesService>().ReadAsync(TestContext.Current.CancellationToken);
 
             stale.StaleNodes.Should().ContainSingle();

@@ -172,6 +172,10 @@ samples/DataStudio.Sample.Kafka/Kafka/            Its Kafka container, seeder an
 samples/DataStudio.Sample.Kafka/Auth/             Its cookie sign-in, copied from the Marten sample
 samples/DataStudio.Sample.Kafka/Wolverine/        Its Wolverine application: the checkout handler, document and startup sender (D-CORR decision 11)
 samples/DataStudio.Sample.Kafka/Properties/       Its launch profile, port 5212
+samples/DataStudio.Sample.Wolverine/               The Wolverine sample (D18; issue #220): Marten and Wolverine in one host on a throwaway PostgreSQL, with the Marten and Wolverine modules mounted, three demo users and a hosted sender of demo traffic
+samples/DataStudio.Sample.Wolverine/Auth/          Its cookie sign-in, copied from the Kafka sample, the three demo users (staff, operator, acme) and the policies for the Wolverine and Marten modules
+samples/DataStudio.Sample.Wolverine/Messaging/     Its Wolverine application: the messages, the documents of the two Marten stores, the handlers (some fail), the Wolverine configuration and the traffic sender
+samples/DataStudio.Sample.Wolverine/Properties/    Its launch profile, port 5215
 samples/DataStudio.Sample.Postgres/           The Postgres sample host (D18), no Marten: an admin database and three
                                          tenant databases through its own IPostgresDatabaseSource - README snippet regions
 samples/DataStudio.Sample.Postgres/Auth/      Cookie auth, the three demo users, the studio policy and the per-capability one
@@ -622,5 +626,6 @@ tests/DataStudio.Wolverine.Tests/Services/        The store catalog over a fake 
 tests/DataStudio.Wolverine.Tests/Support/         The fakes of a message store and of what the runtime holds, the recording authorization service, and the containers a test builds
 tests/DataStudio.Wolverine.Integration.Tests/    The Wolverine module's live suite (D16, D57): a real Wolverine on a real PostgreSQL in containers, hard rule 18's live half
 tests/DataStudio.Wolverine.Integration.Tests/Support/ The live host (Wolverine, the module and the stores a test seeds), the snapshots of a database and the fast suite's bUnit doubles, linked
+tests/DataStudio.Wolverine.Integration.Tests/Browser/ The Wolverine sample walked in Chromium (needs Docker and Chromium; skipped with a reason locally without either, a failure on CI, D19): the seven pages as staff at 1440x900 (one main content within 300 px, the studio's faces, no console error, no sideways scroll, both modules on the rail), a webhook address and a credential header masked, the tenant user's whole-store line and the operator's replay of one dead letter
 tests/DataStudio.Wolverine.Tests/Verify/          DataStudio.Wolverine's public API and words baselines
 ```

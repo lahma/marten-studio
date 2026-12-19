@@ -1,0 +1,280 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+using DataStudio.Wolverine.Services;
+
+using Microsoft.Playwright;
+
+namespace DataStudio.Wolverine.Integration.Tests.Browser;
+
+/// <summary>
+/// The Wolverine module's seven pages in a real browser, on the Wolverine sample (WM-10), so that the final UI walk confirms rather than finds: at 1440x900 as <c>staff</c>, each page settles with exactly one visible main content that
+/// starts within 300 px of the top (D55), draws no element in a browser default font once the studio's faces are loaded (D56), says nothing to the console, does not scroll the page sideways (D25), and has the Wolverine section on the rail beside
+/// the Marten one; as the tenant user the shared store's pages say that the whole store is needed; as the operator one dead letter is replayed through the UI. A failure names the page, the element and the measurement.
+/// </summary>
+[Collection(WolverineBrowserSuite.Name)]
+public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
+{
+    /// <summary>D55's budget: the page's main content starts within this many pixels of the top of the window at 1440x900.</summary>
+    private const double MainBudget = 300;
+
+    /// <summary>A measurement within this many pixels of the budget is reported.</summary>
+    private const double NearBudget = 20;
+
+    /// <summary>The secret the sample puts in the address of its webhook queue (<c>local://webhooks?code=abc123</c>): no page may ever draw it.</summary>
+    private const string Secret = "abc123";
+
+    /// <summary>The tenant the <c>acme</c> user may read.</summary>
+    private const string DataStudioTenant = "acme";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+
+    /// <summary>Waits for both families the studio ships to be in use, so what a test measures is the face and not the fallback.</summary>
+    private const string PlexLoadedScript =
+        "() => document.fonts.status === 'loaded' && document.fonts.check('16px \"IBM Plex Sans\"') && document.fonts.check('16px \"IBM Plex Mono\"')";
+
+    /// <summary>The page's visible main contents, and what a layout rule would measure.</summary>
+    private const string MeasureScript =
+        """
+        () => {
+            const mains = [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility());
+            return {
+                visibleMains: mains.length,
+                mainTop: mains.length > 0 ? mains[0].getBoundingClientRect().top : -1,
+                sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+                sections: [...document.querySelectorAll('.ms-sidebar-section')].filter(e => e.checkVisibility()).map(e => e.textContent.trim()),
+                railPaths: [...document.querySelectorAll('.ms-sidebar a[href]')].filter(e => e.checkVisibility()).map(e => new URL(e.href).pathname),
+            };
+        }
+        """;
+
+    /// <summary>Every visible element that draws text, and every form control and code element, with a first family that is not one of the studio's two.</summary>
+    private const string FontOffendersScript =
+        """
+        () => {
+            const allowed = new Set(['IBM Plex Sans', 'IBM Plex Mono']);
+            const always = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'CODE', 'KBD', 'SAMP', 'PRE']);
+            const skip = new Set(['SCRIPT', 'STYLE', 'OPTION', 'HEAD', 'TITLE', 'NOSCRIPT']);
+            const out = new Map();
+            for (const e of document.body.querySelectorAll('*')) {
+                if (skip.has(e.tagName) || !e.checkVisibility()) continue;
+                const ownText = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
+                if (!ownText && !always.has(e.tagName)) continue;
+                const first = getComputedStyle(e).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+                if (!allowed.has(first)) {
+                    const key = e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' [' + first + ']';
+                    out.set(key, (out.get(key) || 0) + 1);
+                }
+            }
+            return [...out].map(([k, n]) => k + ' x' + n);
+        }
+        """;
+
+    private static readonly (string Name, string Path)[] Pages =
+    [
+        ("Message stores", ""),
+        ("Dead letter queue", "dead-letters"),
+        ("One dead letter", "dead-letter"),
+        ("Stuck messages", "stuck"),
+        ("Scheduled messages", "scheduled"),
+        ("Nodes and agents", "nodes"),
+        ("Message handlers", "handlers"),
+    ];
+
+    private static async Task SettledAsync(StudioPage studio, string what)
+    {
+        // Exactly one visible main content: the loading line carries none (D55), so this is also "the read finished".
+        await studio.Page.WaitForFunctionAsync(
+            "() => [...document.querySelectorAll('[data-ms-main]')].filter(e => e.checkVisibility()).length === 1",
+            null,
+            new PageWaitForFunctionOptions { Timeout = (float) Patience.TotalMilliseconds });
+        await studio.Page.WaitForFunctionAsync(PlexLoadedScript, null, new PageWaitForFunctionOptions { Timeout = StudioPage.ContentTimeout });
+        _ = what;
+    }
+
+    /// <summary>The address of the first dead letter of the list, which the "one dead letter" page is opened at.</summary>
+    private static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string query = "")
+    {
+        await studio.GoAsync(host.WolverineUrl("dead-letters" + query));
+        ILocator link = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr td a[href*='dead-letter?']").First;
+        await link.WaitForAsync(new LocatorWaitForOptions { Timeout = (float) Patience.TotalMilliseconds });
+
+        // The property, not the attribute: the studio's links are relative to its base address.
+        return await link.EvaluateAsync<string>("e => e.href");
+    }
+
+    [BrowserFact]
+    public async Task Every_page_as_staff_has_one_main_within_the_budget_the_studios_fonts_no_console_error_no_sideways_scroll_and_both_modules_on_the_rail()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-pages", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+
+            List<string> problems = [];
+            List<string> measurements = [];
+
+            foreach ((string name, string path) in Pages)
+            {
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                await studio.GoAsync(address);
+                await SettledAsync(studio, name);
+
+                JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(MeasureScript);
+                double top = m.GetProperty("mainTop").GetDouble();
+                measurements.Add(string.Format(CultureInfo.InvariantCulture, "{0} ({1}, {2}x{3}): main content top {4:0.#} px of {5:0} px", name, path.Length == 0 ? "/" : path, StudioPage.ViewportWidth, StudioPage.ViewportHeight, top, MainBudget));
+
+                // D55: one visible main content, starting within the budget.
+                if (m.GetProperty("visibleMains").GetInt32() != 1)
+                {
+                    problems.Add($"{name}: {m.GetProperty("visibleMains").GetInt32()} visible [data-ms-main] elements, expected exactly one");
+                }
+
+                if (top is < 0 or > MainBudget)
+                {
+                    problems.Add($"{name}: the main content starts {top:0.#} px from the top, over the {MainBudget:0} px budget (D55)");
+                }
+
+                // D25: the page never scrolls sideways.
+                if (m.GetProperty("sideways").GetBoolean())
+                {
+                    problems.Add($"{name}: the page scrolls sideways (document scrollWidth over clientWidth, D25)");
+                }
+
+                // The rail: the Wolverine section beside the Marten module's entries (the Marten module's sections are its own: Data, Events, Operations).
+                string[] sections = [.. m.GetProperty("sections").EnumerateArray().Select(static x => x.GetString() ?? string.Empty)];
+                string[] railPaths = [.. m.GetProperty("railPaths").EnumerateArray().Select(static x => x.GetString() ?? string.Empty)];
+
+                if (!sections.Contains("Wolverine") || !railPaths.Any(static x => x.StartsWith("/studio/marten", StringComparison.Ordinal)) || !railPaths.Any(static x => x.StartsWith("/studio/wolverine", StringComparison.Ordinal)))
+                {
+                    problems.Add($"{name}: the rail shows the sections [{string.Join(", ", sections)}] and {railPaths.Length} entries, expected the Wolverine section beside the Marten module's entries");
+                }
+
+                // The sample has two message stores (the main Marten store and the billing store): the Message stores page lists both.
+                if (path.Length == 0)
+                {
+                    int stores = await studio.Page.Locator("[data-ms-main] table.ms-table tbody tr").CountAsync();
+
+                    if (stores != 2)
+                    {
+                        problems.Add($"{name}: lists {stores} message stores, expected the main store and the billing store");
+                    }
+                }
+
+                // D56: no element in a browser default font.
+                foreach (string offender in await studio.Page.EvaluateAsync<string[]>(FontOffendersScript))
+                {
+                    problems.Add($"{name}: draws in a browser default font (D56): {offender}");
+                }
+
+                // An address that carries a secret is never drawn with it.
+                string html = await studio.Page.ContentAsync();
+
+                if (html.Contains(Secret, StringComparison.Ordinal))
+                {
+                    problems.Add($"{name}: the markup holds the secret of the webhook queue's address");
+                }
+            }
+
+            string directory = Path.Combine(AppContext.BaseDirectory, "browser-measurements");
+            Directory.CreateDirectory(directory);
+            await File.AppendAllLinesAsync(Path.Combine(directory, "wolverine-page-anatomy.txt"), measurements, TestContext.Current.CancellationToken);
+
+            foreach (string line in measurements)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(line);
+            }
+
+            problems.Should().BeEmpty("every page holds D55, D56 and D25: {0}", string.Join("; ", problems));
+            studio.AssertClean("walking the seven pages");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_handlers_page_draws_the_webhook_queues_address_with_its_query_masked()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-handlers-address", fixture.Host, "staff", async studio =>
+        {
+            await studio.GoAsync(fixture.Host.WolverineUrl("handlers"));
+            await SettledAsync(studio, "handlers");
+
+            // The endpoints are folded below the table of message types: opened, the address is what the visitor reads.
+            ILocator summary = studio.Page.Locator("details.ms-collapsible summary").Filter(new LocatorFilterOptions { HasText = "Endpoints" });
+            await summary.First.ClickAsync();
+
+            ILocator cell = studio.Page.Locator("table.ms-table td").Filter(new LocatorFilterOptions { HasText = "webhooks?code=" + WolverineText.MaskedQueryValue }).First;
+            await cell.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+
+            (await studio.Page.ContentAsync()).Should().NotContain(Secret, "the address of the webhook queue carries ?code=" + Secret + " and the module masks it");
+            studio.AssertClean("reading the endpoints");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_dead_letters_credential_header_is_masked_and_its_value_is_never_in_the_page()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-masked-header", fixture.Host, "staff", async studio =>
+        {
+            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host, "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner");
+            await studio.GoAsync(address);
+            await SettledAsync(studio, "one dead letter");
+
+            ILocator row = studio.Page.Locator("table.ms-table tbody tr").Filter(new LocatorFilterOptions { HasText = "authorization" });
+            await row.First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+
+            (await row.First.InnerTextAsync()).Should().Contain(WolverineText.MaskedHeader);
+            (await studio.Page.ContentAsync()).Should().NotContain("sample-token-not-a-real-secret");
+            studio.AssertClean("reading a dead letter's headers");
+        });
+    }
+
+    [BrowserFact]
+    public async Task A_tenant_user_is_told_the_shared_stores_pages_need_the_whole_store()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-tenant-user", fixture.Host, "acme", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+
+            foreach ((string path, string sentence) in new[]
+            {
+                ("", WolverineText.WholeStoreNeeded),
+                ("dead-letters", WolverineText.WholeStoreNeededForList),
+                ("nodes", WolverineText.NodesWholeStoreNeeded),
+            })
+            {
+                // This user is refused the store as a whole, so no store is listed for them: the address names the store and the tenant they may read, as the header's tenant box does.
+                await studio.GoAsync(fixture.Host.WolverineUrl(path) + "?mstore=" + Uri.EscapeDataString(fixture.MainStore) + "&mtenant=" + DataStudioTenant);
+                await SettledAsync(studio, path);
+
+                string main = Regex.Replace(await studio.Page.Locator("[data-ms-main]").First.InnerTextAsync(), @"\s+", " ");
+                main.Should().Contain(sentence, $"the page '{(path.Length == 0 ? "/" : path)}' of a tenant-only user on the shared store says that the whole store is needed");
+            }
+
+            studio.AssertClean("reading as a tenant user");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_operator_replays_one_dead_letter_through_the_page_and_reads_the_outcome()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-operator-replay", fixture.Host, "operator", async studio =>
+        {
+            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host);
+            await studio.GoAsync(address);
+            await SettledAsync(studio, "one dead letter");
+
+            await studio.Page.Locator(".ms-page-head-actions button", new PageLocatorOptions { HasTextString = WolverineText.ReplayButton }).First.ClickAsync();
+
+            // The shell's confirmation: its confirming button is the one primary of the view, and it carries the same word.
+            ILocator dialog = studio.Page.GetByRole(AriaRole.Dialog);
+            await dialog.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+            await dialog.Locator("button.ms-button-primary").ClickAsync();
+
+            ILocator outcome = studio.Page.Locator("[role=status]").Filter(new LocatorFilterOptions { HasText = "replayable" });
+            await outcome.First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+
+            Regex.Replace(await outcome.First.InnerTextAsync(), @"\s+", " ").Should().Match("*Marked 1 * replayable.*");
+            studio.AssertClean("replaying one dead letter");
+        });
+    }
+}

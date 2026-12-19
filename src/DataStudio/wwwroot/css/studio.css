@@ -19519,6 +19519,74 @@ dialog.ms-modal::backdrop {
     }
 }
 
+/* ===== WM-10: the Wolverine module's list pages start within 300 px (D55 rule 1) ===== */
+
+/* Dead letters, Scheduled messages and Message handlers each open with a filter bar, a status line and (for the first two) a one-line notice before the list. Measured in Chromium at 1440 x 900 the stacked filters made the list
+   start at 442, 366 and 329 px. From 1200 px (the content width at which a filter and its label fit one line; the rail takes 240 of it) a filter's label stands beside its box, so the bar is one row of a box's height, and the
+   page's rows are spaced by half the page's gap, as the store kit's Dead letters page does (.ms-dl-page); below 1200 px the filters stack as they always did. Every class here is new and every value a token (D26). */
+.ms-wl-page {
+    gap: var(--ms-space-sm);
+}
+
+.ms-wl-page .ms-event-filters {
+    margin-bottom: 0;
+    padding: var(--ms-space-sm) var(--ms-space-md);
+    gap: var(--ms-space-sm) var(--ms-space-md);
+}
+
+@media (min-width: 1200px) {
+    .ms-wl-page .ms-event-filter {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--ms-space-sm);
+    }
+
+    .ms-wl-page .ms-event-filter-label {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .ms-wl-page .ms-event-filter .ms-input {
+        width: auto;
+    }
+
+    /* A text box is ten characters of the studio's face wide, which is what the filters here take (a type name scrolls inside it), so that the bar's four filters, its Clear button and the fold's summary share one row. */
+    .ms-wl-page .ms-event-filter input.ms-input[type="text"] {
+        width: 10rem;
+    }
+}
+
+/* The Dead letter queue has nine filters, which are not one row at any width. The four a visitor starts from stand in the bar; the others fold in a disclosure of the bar's own (the browser keeps no memory of it, and it opens
+   by itself while one of them filters, so a filter in force is never hidden). */
+.ms-wl-more {
+    flex: none;
+}
+
+.ms-wl-more[open] {
+    flex: 1 0 100%;
+}
+
+.ms-wl-more > summary {
+    cursor: pointer;
+    color: var(--ms-color-text-secondary);
+    font-size: var(--ms-font-size-sm);
+}
+
+.ms-wl-more > .ms-wl-more-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--ms-space-sm) var(--ms-space-md);
+    margin-top: var(--ms-space-sm);
+}
+
+@media (min-width: 1200px) {
+    .ms-wl-page .ms-wl-more-filters .ms-event-filter {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
 /* ==========================================================================
    UX3-BRAND: the studio's own look (D56, step 16 of the page-anatomy plan)
 

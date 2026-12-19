@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace DataStudio.Wolverine.Services;
 
@@ -36,6 +37,105 @@ internal static class WolverineDisplay
         return segments.Length == 3
             ? Uri.UnescapeDataString(segments[1]) + "/" + Uri.UnescapeDataString(segments[2])
             : store;
+    }
+
+    /// <summary>
+    /// An address as the module may draw it: without its user info, with the value of every query parameter masked (<c>?code=•••</c>, the names kept) and without its fragment. Scheme, host, port and path are left as they are.
+    /// Addresses can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>), and Wolverine's HTTP transport makes an endpoint's address the outbound URL itself, so every address the module draws goes through here.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>By hand, for every string.</b> System.Uri would normalize what it parses (a trailing slash, a lower-cased host, an escaped path) and cannot parse a relative or a malformed address at all, so the same rule is applied to the text of an
+    /// absolute address, a relative one and one that is neither, and an address without <c>@</c>, <c>?</c> and <c>#</c> is returned unchanged (the same text, so that it still equals what a filter compares it with).
+    /// </para>
+    /// <para>
+    /// The rule: everything from the first <c>#</c> is dropped; the user info is whatever stands before the last <c>@</c> of the authority, which is the text after <c>scheme://</c> (or after a leading <c>//</c>, or from the start of a string with no
+    /// scheme) up to the first <c>/</c> or <c>\</c>, and it is removed with its <c>@</c>; the query is what follows the first <c>?</c>, split at <c>&amp;</c>: <c>name=value</c> becomes <c>name=•••</c> (a pair with an empty value is left, there is nothing to hide),
+    /// and a pair with no <c>=</c> becomes <c>•••</c> whole, because a bare token is as likely to be the secret as to be a name. An <c>@</c> in the path stays.
+    /// </para>
+    /// </remarks>
+    /// <param name="address">The address, or any text that is shown as one.</param>
+    public static string Address(string address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        if (address.AsSpan().IndexOfAny('@', '?', '#') < 0)
+        {
+            return address;
+        }
+
+        string text = address;
+        int fragment = text.IndexOf('#', StringComparison.Ordinal);
+
+        if (fragment >= 0)
+        {
+            text = text[..fragment];
+        }
+
+        string? query = null;
+        int mark = text.IndexOf('?', StringComparison.Ordinal);
+
+        if (mark >= 0)
+        {
+            query = text[(mark + 1)..];
+            text = text[..mark];
+        }
+
+        text = WithoutUserInfo(text);
+
+        return string.IsNullOrEmpty(query) ? text : text + "?" + MaskedQuery(query);
+    }
+
+    /// <summary>
+    /// Free text that may hold addresses (a node's description, a node record's): each <c>scheme://…</c> in it goes through <see cref="Address(string)" />, the rest is as it was.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static string AddressesIn(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return text.Contains("://", StringComparison.Ordinal) ? AddressInText.Replace(text, static match => Address(match.Value)) : text;
+    }
+
+    private static readonly Regex AddressInText = new(@"[A-Za-z][A-Za-z0-9+.\-]*://[^\s""'<>]+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static string WithoutUserInfo(string text)
+    {
+        int start = 0;
+        int scheme = text.IndexOf("://", StringComparison.Ordinal);
+
+        if (scheme > 0 && IsScheme(text.AsSpan(0, scheme)))
+        {
+            start = scheme + 3;
+        }
+        else if (text.StartsWith("//", StringComparison.Ordinal))
+        {
+            start = 2;
+        }
+
+        int end = text.AsSpan(start).IndexOfAny('/', '\\');
+        end = end < 0 ? text.Length : start + end;
+
+        int at = text.AsSpan(start, end - start).LastIndexOf('@');
+
+        return at < 0 ? text : text.Remove(start, at + 1);
+    }
+
+    /// <summary>Whether what stands before a <c>://</c> is a scheme for this rule's purpose: anything with no slash in it, so that a malformed scheme (a space, a stray character) still ends where the authority begins and its user info is removed.</summary>
+    private static bool IsScheme(ReadOnlySpan<char> scheme) => scheme.IndexOfAny('/', '\\') < 0;
+
+    private static string MaskedQuery(string query)
+    {
+        List<string> pairs = [];
+
+        foreach (string pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int equals = pair.IndexOf('=', StringComparison.Ordinal);
+
+            pairs.Add(equals < 0 ? WolverineText.MaskedQueryValue : equals == pair.Length - 1 ? pair : pair[..(equals + 1)] + WolverineText.MaskedQueryValue);
+        }
+
+        return string.Join('&', pairs);
     }
 
     /// <summary>The words for a store's kind.</summary>

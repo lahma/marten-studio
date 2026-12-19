@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web" TreatAsLocalProperty="DataStudioMartenVersion">
+
+  <!-- The host of issue #220: Marten and Wolverine in one ASP.NET Core application on one PostgreSQL, with the Marten and Wolverine modules of Data Studio mounted over them. -->
+  <PropertyGroup>
+    <UserSecretsId>data-studio-wolverine-sample</UserSecretsId>
+    <IsPackable>false</IsPackable>
+
+    <!-- Selects the WolverineFx rows of Directory.Packages.props, as the module and its live suite do. -->
+    <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
+
+    <!-- WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor (10.0.0), and restore fails with NU1109 at the floor: this project raises the version it restores, and only when it is lower, so that a run
+         at a later Marten (-p:DataStudioMartenVersion=...) still moves it. The build passes the version it resolved as a global property, which a project cannot assign over unless it says so: TreatAsLocalProperty on the
+         project element. The Marten module's own floor stays 10.0.0; the live suite does the same. -->
+    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '10.0.1'))">10.0.1</DataStudioMartenVersion>
+
+    <!--
+      Deliberately NO `RequiresAspNetWebAssets`, as in the other samples: the studio's own PackageReference to Microsoft.AspNetCore.App.Internal.Assets brings blazor.web.js here
+      transitively, and the fact that /studio is interactive without the property is the shape a real host has.
+    -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <!-- Wolverine's PostgreSQL message store and its Marten integration: the durable inbox, outbox, scheduled messages and dead letters the Wolverine module reads. -->
+    <PackageReference Include="WolverineFx.Marten" />
+    <!-- Wolverine no longer ships its Roslyn compiler (since 6.61): the handlers below are generated at run time, which is what a sample wants (Package budget changes, 2026-11-12 and 2026-12-19). -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
+    <ProjectReference Include="../../src/DataStudio.Wolverine/DataStudio.Wolverine.csproj" />
+  </ItemGroup>
+
+</Project>

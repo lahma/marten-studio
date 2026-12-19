@@ -37,12 +37,16 @@
     <!-- WM-6: the one host whose handler fails and then succeeds (a dead letter exists, and its replay ends handled) needs Wolverine's code generation at run time, and Wolverine no longer ships its compiler: the row
          that already serves samples/DataStudio.Sample.Kafka (Directory.Packages.props, version 7.0.0). Pre-generated code would need a generation step of its own for one handler class. -->
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
+    <!-- WM-10: the browser checks drive samples/DataStudio.Sample.Wolverine in Chromium, the way the Marten and Fisher suites drive theirs (D19: skipped with a reason locally without Chromium, a failure on CI). -->
+    <PackageReference Include="Microsoft.Playwright" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Wolverine/DataStudio.Wolverine.csproj" />
     <!-- Only for WolverineWithMartenLiveTests: the Wolverine module sits beside the Marten module in one host, with Marten integrated with Wolverine. -->
     <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
+    <!-- Built first, never loaded: the browser checks start the sample from its own build output as a child process (its runtimeconfig is not copied here). -->
+    <ProjectReference Include="../../samples/DataStudio.Sample.Wolverine/DataStudio.Sample.Wolverine.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- The fast suite's doubles for the shell, compiled in rather than copied: the container a page is rendered in (its stores are what the test hands it), the recording authorization service, the visitor and the

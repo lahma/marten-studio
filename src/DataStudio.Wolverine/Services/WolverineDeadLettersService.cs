@@ -58,7 +58,9 @@ internal sealed record WolverineDeadLetterPage(IReadOnlyList<WolverineDeadLetter
 /// <param name="Count">How many dead letters are in it.</param>
 /// <param name="FirstFailedAt">When the earliest failure in it happened.</param>
 /// <param name="LastFailedAt">When the latest did.</param>
-internal sealed record WolverineDeadLetterGroup(string Key, string? Title, int Count, DateTimeOffset? FirstFailedAt, DateTimeOffset? LastFailedAt);
+/// <param name="Filterable">Whether the group's key is a value a filter can be built from. An endpoint's address that carries user info, a query or a fragment is shown cleaned (<see cref="WolverineDisplay.Address(string)" />), and the cleaned text is not the address Wolverine
+/// matches: the module writes no secret into the address of a page, so such a group is shown and not linked.</param>
+internal sealed record WolverineDeadLetterGroup(string Key, string? Title, int Count, DateTimeOffset? FirstFailedAt, DateTimeOffset? LastFailedAt, bool Filterable = true);
 
 /// <summary>The groups of a store's dead letters.</summary>
 /// <param name="Groups">The groups, the largest first.</param>
@@ -369,7 +371,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 deadLetter.MessageType,
                 deadLetter.ExceptionType,
                 deadLetter.ExceptionMessage,
-                deadLetter.ReceivedAt,
+                WolverineDisplay.Address(deadLetter.ReceivedAt),
                 WolverineTenant.Normalize(deadLetter.Envelope.TenantId),
                 deadLetter.FailedAt ?? deadLetter.SentAt,
                 deadLetter.Replayable,
@@ -448,7 +450,10 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         foreach (DeadLetterGroupSummary summary in fetch.Result)
         {
-            groups.Add(new WolverineDeadLetterGroup(summary.Key, summary.Title, summary.Count, summary.FirstFailedAt, summary.LastFailedAt));
+            // Only an endpoint's key is an address; the others are names of types and groups, which the address may carry.
+            string key = filter.Grouping == WolverineGrouping.Endpoint ? WolverineDisplay.Address(summary.Key) : summary.Key;
+
+            groups.Add(new WolverineDeadLetterGroup(key, summary.Title, summary.Count, summary.FirstFailedAt, summary.LastFailedAt, string.Equals(key, summary.Key, StringComparison.Ordinal)));
         }
 
         return new WolverineDeadLetterGroups(groups, features, SharedByTenants(entry, false));
@@ -507,10 +512,10 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             deadLetter.ExceptionMessage,
             Empty(deadLetter.FailureTitle),
             Empty(deadLetter.FailureGroup),
-            deadLetter.ReceivedAt,
-            deadLetter.Source,
-            envelope.Destination?.ToString(),
-            envelope.ReplyUri?.ToString(),
+            WolverineDisplay.Address(deadLetter.ReceivedAt),
+            WolverineDisplay.Address(deadLetter.Source),
+            envelope.Destination is { } destination ? WolverineDisplay.Address(destination.ToString()) : null,
+            envelope.ReplyUri is { } reply ? WolverineDisplay.Address(reply.ToString()) : null,
             loaded.TenantId,
             Empty(envelope.CorrelationId),
             envelope.ConversationId == Guid.Empty ? null : envelope.ConversationId.ToString("D", CultureInfo.InvariantCulture),
