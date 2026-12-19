@@ -54,7 +54,8 @@ A store is named by Wolverine's own address, `wolverinedb://{engine}/{server}/{d
 Wolverine finds after the host started appears once Wolverine itself has found it**: the module never asks Wolverine to look, because that lookup
 migrates a newly found database. Before the host has started, the pages say that Wolverine has not started yet.
 
-The header's selector picks a store, and its tenant box a tenant; both travel in the address (`mstore`, `mtenant`), so a link reproduces the view.
+The header's selector picks a store and a tenant: its tenant list holds the tenants Wolverine knows for the store that you may read (at most 200), and "Other…"
+opens a box for any other. Both travel in the address (`mstore`, `mtenant`), so a link reproduces the view.
 
 ## Authorization
 
