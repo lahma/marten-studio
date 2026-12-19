@@ -139,6 +139,43 @@ public class WolverineDisplayAddressTests
     public void An_http_address_in_any_case_and_one_with_no_scheme_still_mask_a_token_in_the_path(string address, string shown) =>
         WolverineDisplay.Address(address).Should().Be(shown);
 
+    [Theory]
+    [InlineData("Callbackhttps://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData("x-https://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData(" https://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData("git+https://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    [InlineData("Callbackhttp://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token")]
+    public void A_scheme_that_ends_with_http_or_https_is_a_web_scheme_whatever_stands_before_it(string address)
+    {
+        string text = WolverineDisplay.Address(address);
+
+        text.Should().EndWith("/services/T0123ABCD/B0123ABCD/•••").And.NotContain("xoxbSecret");
+    }
+
+    [Fact]
+    public void A_web_address_glued_to_the_word_before_it_in_text_is_cleaned_too()
+    {
+        WolverineDisplay.AddressesIn("see.https://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token failed").Should().NotContain("xoxbSecret");
+        WolverineDisplay.AddressesIn("x-Callbackhttps://hooks.example.com/api/not-a-real-webhook-token").Should().NotContain("xoxbSecret");
+    }
+
+    [Theory]
+    [InlineData("local://orders/queue-with-a-long-name-here", "local://orders/queue-with-a-long-name-here")]
+    [InlineData("azureservicebus://queue/checkout-orders-queue-long", "azureservicebus://queue/checkout-orders-queue-long")]
+    [InlineData("pubsub://project/checkout-orders-subscription", "pubsub://project/checkout-orders-subscription")]
+    [InlineData("tcp://localhost:5000/checkout-orders-endpoint", "tcp://localhost:5000/checkout-orders-endpoint")]
+    public void The_schemes_wolverine_has_keep_their_paths(string address, string shown) =>
+        WolverineDisplay.Address(address).Should().Be(shown);
+
+    [Theory]
+    [InlineData("(see https://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token) and more", "(see https://hooks.example.com/services/T0123ABCD/B0123ABCD/•••) and more")]
+    [InlineData("failed at https://hooks.example.com/api/orders.", "failed at https://hooks.example.com/api/orders.")]
+    [InlineData("to https://hooks.example.com/api/orders, then", "to https://hooks.example.com/api/orders, then")]
+    [InlineData("https://hooks.example.com/api/not-a-real-webhook-token.", "https://hooks.example.com/api/•••.")]
+    [InlineData("see https://en.example.com/wiki/Thing_(x) here", "see https://en.example.com/wiki/Thing_(x) here")]
+    public void The_punctuation_that_ends_a_sentence_is_not_part_of_the_address_in_text(string text, string shown) =>
+        WolverineDisplay.AddressesIn(text).Should().Be(shown);
+
     [Fact]
     public void A_path_segment_of_sixteen_characters_is_masked_and_one_of_fifteen_is_kept()
     {

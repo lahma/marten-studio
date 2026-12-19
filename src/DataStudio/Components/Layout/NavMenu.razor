@@ -41,7 +41,7 @@
 
                 @* A section is a native <details> that folds and that the browser remembers (data-ms-remember, restored and stored by martenStudio.remember like a
                    page's About and a Collapsible). It is drawn open: the script closes what the visitor folded, before the first paint. The section that holds the page on
-                   screen says so in data-ms-current, which the script reads: the visitor arrives in it open whatever was stored, and that opening is not stored as their choice;
+                   screen says so in data-ms-current (a fold that holds what is on screen: the rail's section of the current page, or a filter fold with a filter in force), which the script reads: the visitor arrives in it open whatever was stored, and that opening is not stored as their choice;
                    folding it is their choice and is stored, like any other. Below 1024 px the rail is 56 px wide and a section is its chevron: the same fold, a tooltip with the section's name, and the badges of what it holds
                    while it is folded. *@
                 <li class="ms-rail-fold-item" @key="section.Title">

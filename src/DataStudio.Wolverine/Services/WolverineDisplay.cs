@@ -89,7 +89,7 @@ internal static class WolverineDisplay
     }
 
     /// <summary>
-    /// Whether the path of an address can hold a webhook's token: an <c>http</c> or <c>https</c> address, and one with no scheme (a relative one, or one that only looks like a host and a path). The path of any other scheme
+    /// Whether the path of an address can hold a webhook's token: an address whose scheme, trimmed, ends with <c>http</c> or <c>https</c> (ignoring case, so a URL glued to a word in text counts), and one with no scheme (a relative one, or one that only looks like a host and a path). The path of any other scheme
     /// (<c>rabbitmq://queue/checkout-orders-queue</c>, <c>kafka://topic/checkout.confirmed.v1</c>, an agent's) names a queue, a topic or a projection and keeps its segments, however long.
     /// </summary>
     private static bool TokensInPath(string text, int authorityStart)
@@ -99,9 +99,11 @@ internal static class WolverineDisplay
             return true;
         }
 
-        ReadOnlySpan<char> scheme = text.AsSpan(0, authorityStart - 3);
+        // Recognised by its ending, trimmed: a URL glued to the word before it in text (Callbackhttps://), a padded scheme and a compound one (git+https://) are web addresses too. None of Wolverine's own schemes ends so
+        // (local, rabbitmq, kafka, sqs, azureservicebus, pubsub, tcp, wolverinedb, event-subscriptions).
+        ReadOnlySpan<char> scheme = text.AsSpan(0, authorityStart - 3).Trim();
 
-        return scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
+        return scheme.EndsWith("http", StringComparison.OrdinalIgnoreCase) || scheme.EndsWith("https", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The shortest path segment that is taken for a token and masked whole: Slack's, Discord's and Telegram's tokens are 24, 68 and 35 characters, a meaningful segment (<c>orders</c>, <c>webhooks</c>) is shorter.</summary>
@@ -116,7 +118,23 @@ internal static class WolverineDisplay
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return text.Contains("://", StringComparison.Ordinal) ? AddressInText.Replace(text, static match => Address(match.Value)) : text;
+        return text.Contains("://", StringComparison.Ordinal) ? AddressInText.Replace(text, static match => AddressWithTrailingPunctuation(match.Value)) : text;
+    }
+
+    /// <summary>A match of <see cref="AddressInText" /> cleaned, without the <c>)</c>, <c>.</c> or <c>,</c> that ends the sentence it stands in when the address has no <c>(</c>: those are left where they were, after it.</summary>
+    private static string AddressWithTrailingPunctuation(string match)
+    {
+        int end = match.Length;
+
+        if (!match.Contains('(', StringComparison.Ordinal))
+        {
+            while (end > 0 && match[end - 1] is ')' or '.' or ',')
+            {
+                end--;
+            }
+        }
+
+        return Address(match[..end]) + match[end..];
     }
 
     private static readonly Regex AddressInText = new(@"[A-Za-z][A-Za-z0-9+.\-]*://[^\s""'<>]+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));

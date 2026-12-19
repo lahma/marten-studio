@@ -113,7 +113,7 @@ window.martenStudio = window.martenStudio || {};
             }
         }
 
-        // A fold that holds what is on screen (data-ms-current: the rail's section of the page the visitor arrives on) is opened on arrival (a load, or a navigation
+        // A fold that holds what is on screen (data-ms-current: a fold that holds what is on screen: the rail's section of the current page, or a filter fold with a filter in force) is opened on arrival (a load, or a navigation
         // that moves the attribute to it) whatever was stored, and that opening is not the visitor's choice, so nothing is stored. The others, and a fold that has
         // lost the attribute, take what the browser remembers. A visitor's own click on its summary folds it like any other and is stored.
         function restoreFold(fold, state) {
@@ -195,14 +195,14 @@ window.martenStudio = window.martenStudio || {};
             if (typeof window.MutationObserver === "function" && document.documentElement) {
                 // On the document element, not the body: this runs in the <head>, before there is a body, and the parser's own inserts are restored in the
                 // observer's microtask, before the browser paints them. The same pass restores what the interactive render inserts later. It only reads and sets
-                // attributes (open, hidden, aria-expanded), none of which is in the attribute filter, which names data-ms-current alone (the rail's fold of
-                // the page on screen): no loop.
+                // attributes (open, hidden, aria-expanded), none of which is in the attribute filter, which names data-ms-current alone (a fold that holds what is on screen: the rail's section of the current page, or a filter fold with a
+                // filter in force): no loop.
                 new window.MutationObserver(function (records) {
                     let state = null;
                     let added = null;
                     for (const record of records) {
                         if (record.type === "attributes") {
-                            // data-ms-current moved to or from a fold (the rail's section of the page on screen changed): open the one the visitor arrived in, or give the one they left what is stored.
+                            // data-ms-current moved to or from a fold (a fold that holds what is on screen: the rail's section of the current page, or a filter fold with a filter in force, changed): open the one the visitor arrived in, or give the one they left what is stored.
                             const target = record.target;
                             if (target && target.nodeType === 1 && typeof target.matches === "function" && target.matches("details[data-ms-remember]")) {
                                 state = state || read();
