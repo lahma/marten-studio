@@ -23,22 +23,23 @@ references no driver, and works on any message store Wolverine has; only Postgre
 | Stuck messages | `IDurabilityPassInboxSource.CountRecoverableIncomingAsync`, `LoadRecoverableIncomingAsync`, `CountDueScheduledAsync`, `LoadDueScheduledAsync`; `IStaleOutgoingSource.CountStaleOutgoingAsync`, `LoadStaleOutgoingAsync` | the count, and the first 50 of each |
 | Scheduled messages | `IScheduledMessages.QueryAsync` | 50 a page |
 | Nodes and agents | `INodeAgentPersistence.LoadNodeAgentStateAsync`, `FetchRecentRecordsAsync(100)` | the main store; 100 records |
-| Message handlers | `HandlerGraph.AllChains()` with `new MessageHandlerDescriptor(chain, graph)`, `Transports.AllEndpoints()` with `new EndpointDescriptor(endpoint)` | configuration only, no IO |
+| Message handlers | `HandlerGraph.AllChains()` and each chain's plain members, `Transports.AllEndpoints()` and each endpoint's plain members | configuration only, no IO |
 
-A header filter is never sent, because Wolverine evaluates one in memory over every match. The same holds on the Scheduled messages page for a tenant (it only routes a query to a tenant's database), a saga id (applied in memory), a group id and message ids: none is sent. A message type filter *is* sent, and at 7.0.0 Wolverine applies it in memory too (a scheduled send held for an endpoint without native scheduling carries its real type only in its stored body, GH-6191): it reads the rows of that stored type and every wrapper row, then pages the matches. It is the visitor's own filter and bounded by `QueryTimeout`, and the page's About says so. The Stuck messages page asks each of its three questions on the store when the store implements the interface (a type test, never a call), counts first, and reads the first 50 rows of a finding that has any, in the same pass: the page lists a finding that has rows and says "none" in its status line for one that has not. `Load*` reads bodies too, so the page reads an envelope's facts and never its `Data`. A store that answers neither `IDurabilityPassInboxSource` nor
+A header filter is never sent, because Wolverine evaluates one in memory over every match. The same holds on the Scheduled messages page for a tenant (it only routes a query to a tenant's database), a saga id (applied in memory), a group id and message ids: none is sent. Nor is a message type filter: at 7.0.0 Wolverine applies it in memory too (a scheduled send held for an endpoint without native scheduling carries its real type only in its stored body, GH-6191), reading the rows of that stored type and every wrapper row, bodies included, before it pages the matches, which `QueryTimeout` bounds in time but not in memory. The page's counts per message type (`SummarizeAsync`) stand in for it. The Stuck messages page asks each of its three questions on the store when the store implements the interface (a type test, never a call), counts first, and reads the first 50 rows of a finding that has any, in the same pass: the page lists a finding that has rows and says "none" in its status line for one that has not. `Load*` reads bodies too, so the page reads an envelope's facts and never its `Data`. A store that answers neither `IDurabilityPassInboxSource` nor
 `IStaleOutgoingSource` says so on the Stuck messages page instead of showing zero. Every read runs under `WolverineModuleOptions.QueryTimeout` (30 seconds,
 one second to ten minutes): a token cancelled at the timeout, and `WaitAsync` around a member that takes none. A timeout, an unreachable store and missing
 tables are values on the page, and the studio never creates what is missing.
 
-*The look-alikes.* Five members of Wolverine read and do something more, so the module calls none of them:
+*The look-alikes.* These members of Wolverine read and do something more, so the module calls none of them:
 
 | Member | What else it does | Instead |
 |---|---|---|
 | `MessageStoreCollection.FindAllAsync()`, `FindDatabaseAsync`, `FindForTenantAsync` | refreshes a dynamic tenancy (`ITenantedSource.RefreshAsync()`), and that refresh migrates a newly found tenant database unless `AutoCreate` is `None` | the stores Wolverine already knows (below) |
 | `MessageStoreCollection.FetchDeadLetterEnvelopesAsync` | deserializes every body with the host's serializer | `IDeadLetters.QueryAsync` on one store |
 | `IMessageStoreAdmin.AllIncomingAsync()`, `AllOutgoingAsync()` | loads the whole table, bodies included | the bounded recoverable and stale reads |
-| `ServiceCapabilities.ReadFrom` | also reads every event store, document store and `DbContext` | the two descriptor constructors |
-| `new MessageDescriptor(Type, IWolverineRuntime)` | builds the message's routing | `MessageHandlerDescriptor`, which reads the chain |
+| `ServiceCapabilities.ReadFrom` | also reads every event store, document store and `DbContext` | the chains' and endpoints' own plain members |
+| `new MessageDescriptor(Type, IWolverineRuntime)` | builds the message's routing | the chain's plain members |
+| `new MessageHandlerDescriptor(…)`, `new EndpointDescriptor(…)` | their base, JasperFx's `OptionsDescription(object)`, calls every public getter of the chain or endpoint it describes, by reflection | the plain members, read one by one, each a getter read in the 7.0.0 source |
 
 *The stores.* The module lists what Wolverine already holds, and refreshes nothing: `Stores.Main` when it is neither a composite
 (`MessageStoreRole.Composite`) nor Wolverine's empty `NullMessageStore`; for each `Stores.MultiTenanted` store, its `Main` and its
