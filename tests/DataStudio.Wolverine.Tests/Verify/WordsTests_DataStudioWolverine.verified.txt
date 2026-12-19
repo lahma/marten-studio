@@ -520,6 +520,9 @@ Marked the dead letters replayable. Wolverine did not report how many.
 [MaskedHeader]
 masked
 
+[MaskedQueryValue]
+•••
+
 [MessageNoun]
 message
 
@@ -555,6 +558,9 @@ More dead letter actions
 
 [MoreActionsText]
 ⋯
+
+[MoreFilters]
+More filters
 
 [NoBodyStored]
 No body is stored for this dead letter.

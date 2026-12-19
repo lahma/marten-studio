@@ -376,6 +376,12 @@ internal static class WolverineText
     /// <summary>The replacement of a credential header's value.</summary>
     public const string MaskedHeader = "masked";
 
+    /// <summary>The fold of the Dead letter queue's less used filters.</summary>
+    public const string MoreFilters = "More filters";
+
+    /// <summary>The replacement of the value of a query parameter in an address the module shows (<c>?code=•••</c>): an address can carry a secret there, and the module never shows one.</summary>
+    public const string MaskedQueryValue = "•••";
+
     /// <summary>The heading of the exception's facts.</summary>
     public const string SectionException = "Exception";
 

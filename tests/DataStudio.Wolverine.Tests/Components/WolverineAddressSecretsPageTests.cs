@@ -1,0 +1,162 @@
+using Bunit;
+
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using Wolverine;
+using Wolverine.Persistence.Durability;
+using Wolverine.Runtime.Agents;
+
+namespace DataStudio.Wolverine.Tests.Components;
+
+/// <summary>
+/// An address can carry a secret (a webhook's <c>?code=</c>, a <c>user:password@</c>), and Wolverine's HTTP transport makes an endpoint's address the outbound URL itself (D57): every page that draws an address draws it
+/// through <see cref="WolverineDisplay.Address(string)" />, and the secret never reaches the markup. One test for each page that shows one.
+/// </summary>
+public class WolverineAddressSecretsPageTests
+{
+    private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
+    private const string Secret = "abc123";
+    private const string Hook = "http://hook-user:" + Secret + "@hooks.example.com:8443/in?code=" + Secret + "&sig=" + Secret + "#" + Secret;
+    private const string Cleaned = "http://hooks.example.com:8443/in?code=•••&sig=•••";
+
+    /// <summary>The same, as markup writes it.</summary>
+    private const string CleanedHtml = "http://hooks.example.com:8443/in?code=•••&amp;sig=•••";
+
+    private static void NoSecret(string markup) => markup.Should().NotContain(Secret).And.NotContain("hook-user");
+
+    [Fact]
+    public void The_handlers_page_draws_an_endpoints_address_its_name_and_a_sticky_endpoint_without_the_secret()
+    {
+        WolverineHandlersSnapshot snapshot = new(
+            [FakeHandlerParts.Chain("Orders.Cancel", "Orders.CancelHandler", sticky: Hook)],
+            [FakeHandlerParts.Endpoint(Hook)],
+            ["Orders.Api"]);
+        using WolverineShellContext context = new(
+            new FakeStoreParts { Main = FakeMessageStore.Make(Main) },
+            null,
+            services => services.Replace(ServiceDescriptor.Singleton<IWolverineHandlerParts>(new FakeHandlerParts(snapshot))));
+        context.Navigate("studio/wolverine/handlers");
+
+        IRenderedComponent<WolverineHandlers> page = context.Render<WolverineHandlers>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+        page.FindAll("[data-ms-main] table.ms-table tbody td div").Select(static x => x.TextContent).Should().Contain(Cleaned, "the sticky endpoint");
+
+        // The endpoints are folded below, in the markup though closed: the address and the name (an HTTP endpoint's name is its address too).
+        page.Markup.Should().Contain("title=\"" + CleanedHtml + "\"");
+        page.FindAll("td").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(2, "the endpoint's address and its name");
+        NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_nodes_page_draws_agents_restrictions_and_records_without_the_secret()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeNodes nodes = FakeMessageStore.NodesOf(store);
+        nodes.Nodes.Add(FakeNodes.Node(1, DateTimeOffset.UtcNow.AddSeconds(-10), leader: true, agents: [Hook], description: "web on " + Hook));
+        nodes.Restrictions.Add(new AgentRestriction(Guid.NewGuid(), new Uri(Hook), AgentRestrictionType.Paused, 0));
+        nodes.Records.Add(new NodeRecord { NodeNumber = 1, RecordType = NodeRecordType.AgentStarted, Timestamp = DateTimeOffset.UtcNow.AddMinutes(-2), Description = "Started " + Hook + " ok", AgentUri = new Uri(Hook) });
+        using WolverineShellContext context = new(
+            new FakeStoreParts { Main = store },
+            null,
+            services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new FakeDurability(new WolverineDurabilitySettings(null, null, true, null, TimeSpan.FromMinutes(1), "Balanced")))));
+        context.Navigate("studio/wolverine/nodes");
+
+        IRenderedComponent<WolverineNodes> page = context.Render<WolverineNodes>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        // Open each node's agents (a button of the page); the restrictions and the records are in the markup, folded.
+        foreach (AngleSharp.Dom.IElement toggle in page.FindAll("button").Where(static x => x.TextContent.Contains("Show agents", StringComparison.Ordinal)))
+        {
+            toggle.Click();
+        }
+
+        page.WaitForAssertion(() => page.Markup.Should().Contain(CleanedHtml));
+        page.Markup.Should().Contain("web on " + CleanedHtml).And.Contain("Started " + CleanedHtml + " ok");
+        NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_dead_letter_page_draws_received_at_source_destination_and_reply_without_the_secret()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(endpoint: Hook);
+        letter.Envelope.ReplyUri = new Uri(Hook);
+        letters.Items.Add(letter);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+        context.Navigate("studio/wolverine/dead-letter?id=" + letter.Id.ToString("D"));
+
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        page.Markup.Should().Contain(CleanedHtml);
+        page.FindAll(".ms-fact").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(3, "received at, destination and reply to");
+        NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_dead_letters_list_draws_the_endpoint_column_and_an_endpoint_group_without_the_secret_and_links_no_group_whose_address_was_cleaned()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        letters.Items.Add(FakeDeadLetters.Letter(endpoint: Hook));
+        letters.Items.Add(FakeDeadLetters.Letter(endpoint: "local://orders/"));
+
+        foreach (string query in new[] { "", "?group=endpoint" })
+        {
+            using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+            context.Navigate("studio/wolverine/dead-letters" + query);
+
+            IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+            page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+            page.Markup.Should().Contain(CleanedHtml);
+            NoSecret(page.Markup);
+
+            if (query.Length > 0)
+            {
+                page.FindAll("table.ms-table tbody a").Select(static x => x.GetAttribute("href")).Should().ContainSingle("only the group whose address is what Wolverine matches is a link")
+                    .Which.Should().Contain("endpoint=local").And.NotContain("hooks.example.com");
+            }
+        }
+    }
+
+    [Fact]
+    public void The_stuck_messages_page_draws_an_address_without_the_secret()
+    {
+        IFakeDurableStore store = FakeDurableStore.Make(Main);
+        Envelope stuck = FakeDurableStore.Stuck(sentAt: DateTimeOffset.UtcNow.AddMinutes(-7));
+        stuck.Destination = new Uri(Hook);
+        FakeDurableStore.Of(store).Incoming.Add(stuck);
+        using WolverineShellContext context = new(
+            new FakeStoreParts { Main = store },
+            null,
+            services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new FakeDurability(new WolverineDurabilitySettings(null, null, true)))));
+        context.Navigate("studio/wolverine/stuck");
+
+        IRenderedComponent<WolverineStuck> page = context.Render<WolverineStuck>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+        page.WaitForAssertion(() => page.Markup.Should().Contain(CleanedHtml));
+        NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_scheduled_messages_page_draws_a_destination_without_the_secret()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeMessageStore.ScheduledOf(store).Items.Add(FakeScheduledMessages.Message(destination: Hook));
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+        context.Navigate("studio/wolverine/scheduled");
+
+        IRenderedComponent<WolverineScheduled> page = context.Render<WolverineScheduled>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        page.Markup.Should().Contain(CleanedHtml);
+        NoSecret(page.Markup);
+    }
+}

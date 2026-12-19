@@ -59,3 +59,54 @@ The studio's own services are measured against the Medium set in every integrati
 runs under `MARTENSTUDIO_LARGE=1`. See [`samples/DataStudio.Sample.Marten/README.md`](../samples/DataStudio.Sample.Marten/README.md).
 The same panel has **Make it unhealthy** switches - a pinned gap, a session idle in a transaction, a bloated
 table, a hogged pool - each turning itself off after ten minutes; see the sample's README.
+
+## Wolverine sample
+
+```shell
+dotnet run --project samples/DataStudio.Sample.Wolverine
+```
+
+Then open <http://localhost:5215>. Marten and Wolverine 7 run in one host on one PostgreSQL, with the Marten and Wolverine modules of Data Studio
+mounted at `/studio`. With no `ConnectionStrings:Postgres` the sample starts a throwaway `postgres:17-alpine` container, prints a loud banner saying it did, and
+never falls back to `localhost`; without Docker it throws with guidance. A database of your own is used only with `--allow-data-generation`, because Wolverine
+builds its tables there (the schemas `orders`, `billing`, `wolverine` and `wolverine_billing`) and the sample sends messages through them.
+
+What it runs: Marten with conjoined multi-tenancy (`acme`, `globex`, `initech`) integrated with Wolverine, a second Marten store (`IBillingStore`) integrated
+the same way, so the store selector has two stores, durable inbox and outbox with inbox partitioning, `InboxStaleTime` and `OutboxStaleTime` of ten minutes,
+`UnknownMessageBehavior.DeadLetterQueue`, Wolverine-managed event subscription distribution and the `Balanced` durability mode. A hosted sender publishes a
+few messages every few seconds through Wolverine itself (nothing writes a `wolverine_*` table by hand), and some of them fail:
+
+- `PlaceOrder` fails by the customer's name, with three exception types: a declined card, an item out of stock, a blocked customer. The dead letters carry real
+  exceptions and all three tenants.
+- `NotifyPartner` always times out and carries an `Authorization` header, which the dead letter page shows masked.
+- `RemindCustomer` is scheduled two minutes, seven minutes, twenty-five minutes, two hours, nine hours and two days ahead, which the Scheduled messages page lists.
+- `UnknownNotice` has no handler: Wolverine dead-letters it as an unknown message.
+- `WebhookEvent` goes to a queue whose address, `local://webhooks?code=abc123`, carries a secret in its query, as an HTTP endpoint's address does. The Message
+  handlers page shows it as `local://webhooks?code=•••`.
+
+Sign in as `staff`, `operator` or `acme`; the password is the user name.
+
+| User | Wolverine module | Marten module |
+|---|---|---|
+| `staff` | reads every store and tenant; replay and discard are off for this user | read-only |
+| `operator` | reads everything, and may replay and discard dead letters (`WolverineCapabilities.All()` with `WriteAuthorizationPolicy`) | read-only |
+| `acme` | reads the tenant `acme` only: the store as a whole is refused, so no store is listed until the address names it with `mtenant=acme`, and the pages of a store its tenants share say that they need the whole store | read-only, the tenant `acme` only |
+
+What each page shows in it:
+
+| Page | In this sample |
+|---|---|
+| Message stores | the main store and the billing store, with the counts of the inbox, scheduled messages, outbox, dead letters and handled messages growing as the sender runs |
+| Dead letter queue | dead letters of three exception types and all three tenants, and the unknown-message dead letter; filter by type, group by exception, replay and discard as `operator` |
+| One dead letter | the exception, the envelope, the headers with `authorization` masked and the body in the JSON viewer |
+| Stuck messages | the findings of Wolverine's own durability reads: normally none, which the page says |
+| Scheduled messages | the six `RemindCustomer` messages, with their due times and tenants |
+| Nodes and agents | the one node, the leader, its agents and the node's records |
+| Message handlers | the five handled message types and the endpoints, with the webhook queue's address masked |
+
+| Switch | |
+|---|---|
+| `--allow-data-generation` | Use the database in `ConnectionStrings:Postgres`, creating the schemas `orders`, `billing`, `wolverine` and `wolverine_billing` in it and sending messages through them. Without it a configured database is refused. |
+
+See [`samples/DataStudio.Sample.Wolverine/README.md`](../samples/DataStudio.Sample.Wolverine/README.md). The Wolverine module's live suite and its browser checks
+(`tests/DataStudio.Wolverine.Integration.Tests`) run this host in Chromium.

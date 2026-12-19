@@ -123,7 +123,8 @@ public class WolverineStoresPageTests
 
         IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
 
-        page.WaitForAssertion(() => FakeMessageStore.FetchCalls(main).Should().Be(1));
+        // Not a WaitForAssertion: the read starts on the thread pool after the page's last render and never answers, so nothing renders again (see Polling).
+        Polling.Until(() => FakeMessageStore.FetchCalls(main) == 1, "the page to ask the store for its counts");
         page.FindAll("[data-ms-main]").Should().BeEmpty("the loading line carries none");
         page.FindAll(".ms-spinner, [role=status]").Should().NotBeEmpty();
 

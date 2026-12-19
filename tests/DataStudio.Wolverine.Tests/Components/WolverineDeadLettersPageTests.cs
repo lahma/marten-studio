@@ -93,7 +93,7 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
 
-        page.WaitForAssertion(() => letters.Queries.Should().HaveCount(1));
+        Polling.Until(() => letters.Queries.Count == 1, "the page to query the dead letters");
         page.FindAll("[data-ms-main]").Should().BeEmpty("the loading line carries none");
 
         never.SetResult();
@@ -169,7 +169,7 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> none = Open(context);
 
-        none.FindAll("form label").Select(static x => x.TextContent).Should().Equal("Message type", "Exception type", "Endpoint", "Failed from (UTC)", "Failed until (UTC)", "Replayable", "Group by");
+        none.FindAll("form label").Select(static x => x.TextContent).Should().Equal("Message type", "Exception type", "Endpoint", "Group by", "Failed from (UTC)", "Failed until (UTC)", "Replayable");
         none.FindAll("#ms-wdl-group option").Select(static x => x.TextContent).Should().Equal("none", "message type", "exception type", "endpoint");
         none.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().NotContain("Replays");
 
@@ -180,6 +180,25 @@ public class WolverineDeadLettersPageTests
         all.FindAll("form label").Select(static x => x.TextContent).Should().Contain(["Exception message contains", "Archived"]);
         all.FindAll("#ms-wdl-group option").Select(static x => x.TextContent).Should().Contain("failure group");
         all.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Replays");
+    }
+
+    [Fact]
+    public void The_less_used_filters_fold_and_the_fold_opens_by_itself_while_one_of_them_is_in_force()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(replayable: true));
+
+        IRenderedComponent<WolverineDeadLetters> quiet = Open(context);
+
+        quiet.Find("details.ms-wl-more summary").TextContent.Should().Be("More filters");
+        quiet.Find("details.ms-wl-more").HasAttribute("open").Should().BeFalse("no folded filter is in force");
+        quiet.Find("details.ms-wl-more").QuerySelectorAll("label").Select(static x => x.TextContent).Should().Contain(["Failed from (UTC)", "Failed until (UTC)", "Replayable"]);
+        quiet.Find("form > .ms-event-filter:first-child label").TextContent.Should().Be("Message type", "the filters a visitor starts from stand in the bar");
+
+        IRenderedComponent<WolverineDeadLetters> filtered = Open(context, "?replayable=yes");
+
+        filtered.Find("details.ms-wl-more").HasAttribute("open").Should().BeTrue("a filter in force is never hidden");
     }
 
     [Fact]

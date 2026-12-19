@@ -96,7 +96,8 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts)
                 || (x.SagaType?.Contains(handler, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        List<WolverineHandlerChain> matched = [.. chains];
+        // Every address is cleaned here, once, whatever the parts read (an HTTP endpoint's address is its outbound URL, with whatever secret it carries).
+        List<WolverineHandlerChain> matched = [.. chains.Select(static x => x with { StickyEndpoints = [.. x.StickyEndpoints.Select(WolverineDisplay.Address)] })];
         matched.Sort(static (left, right) =>
         {
             int type = string.CompareOrdinal(left.MessageType, right.MessageType);
@@ -104,7 +105,7 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts)
             return type != 0 ? type : string.CompareOrdinal(FirstHandler(left), FirstHandler(right));
         });
 
-        List<WolverineEndpointInfo> endpoints = [.. snapshot.Endpoints];
+        List<WolverineEndpointInfo> endpoints = [.. snapshot.Endpoints.Select(static x => x with { Uri = WolverineDisplay.Address(x.Uri), Name = WolverineDisplay.Address(x.Name) })];
         endpoints.Sort(static (left, right) => string.CompareOrdinal(left.Uri, right.Uri));
 
         return new WolverineHandlersPage(matched, snapshot.Chains.Count, endpoints, snapshot.SearchedAssemblies);

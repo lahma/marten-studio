@@ -13,7 +13,7 @@
    reads only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the
    view. The list refreshes on demand and never on a timer: a list a visitor reads must not move under them. *@
 
-<div class="ms-page">
+<div class="ms-page ms-wl-page">
     <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@HeaderActions">
         <About>
             <p>@WolverineText.DeadLettersAbout</p>
@@ -61,50 +61,10 @@
                 </datalist>
             </div>
 
-            @if (features.ExceptionMessage)
-            {
-                <div class="ms-event-filter">
-                    <label class="ms-event-filter-label" for="ms-wdl-message">@WolverineText.FilterExceptionMessage</label>
-                    <input id="ms-wdl-message" type="text" class="ms-input" value="@filter.ExceptionMessage" @onchange="e => Apply(f => f with { ExceptionMessage = Clean(e.Value) })" />
-                </div>
-            }
-
             <div class="ms-event-filter">
                 <label class="ms-event-filter-label" for="ms-wdl-endpoint">@WolverineText.FilterEndpoint</label>
                 <input id="ms-wdl-endpoint" type="text" class="ms-input" value="@filter.Endpoint" @onchange="e => Apply(f => f with { Endpoint = Clean(e.Value) })" />
             </div>
-
-            <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-from">@WolverineText.ZonedLabel(WolverineText.FilterFrom, ZoneName)</label>
-                @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
-                <input id="ms-wdl-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
-            </div>
-
-            <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-to">@WolverineText.ZonedLabel(WolverineText.FilterTo, ZoneName)</label>
-                <input id="ms-wdl-to" type="@DateTimeLocal" class="ms-input" @bind:get="ToText" @bind:event="onchange" @bind:set="SetTo" />
-            </div>
-
-            <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-replayable">@WolverineText.FilterReplayable</label>
-                <select id="ms-wdl-replayable" class="ms-input" @onchange="e => Apply(f => f with { Replayable = ReplayableOf(e.Value?.ToString()) })">
-                    <option value="" selected="@(filter.Replayable is null)">@WolverineText.AnyOption</option>
-                    <option value="@WolverineText.YesOption" selected="@(filter.Replayable == true)">@WolverineText.YesOption</option>
-                    <option value="@WolverineText.NoOption" selected="@(filter.Replayable == false)">@WolverineText.NoOption</option>
-                </select>
-            </div>
-
-            @if (features.Archive)
-            {
-                <div class="ms-event-filter">
-                    <label class="ms-event-filter-label" for="ms-wdl-archived">@WolverineText.FilterArchived</label>
-                    <select id="ms-wdl-archived" class="ms-input" @onchange="e => Apply(f => f with { Archived = ArchivedOf(e.Value?.ToString()) })">
-                        <option value="" selected="@(filter.Archived == WolverineArchived.Exclude)">@WolverineText.ArchivedNo</option>
-                        <option value="only" selected="@(filter.Archived == WolverineArchived.Only)">@WolverineText.ArchivedOnly</option>
-                        <option value="any" selected="@(filter.Archived == WolverineArchived.Any)">@WolverineText.AnyOption</option>
-                    </select>
-                </div>
-            }
 
             <div class="ms-event-filter">
                 <label class="ms-event-filter-label" for="ms-wdl-group">@WolverineText.FilterGroupBy</label>
@@ -131,6 +91,52 @@
             <div class="ms-event-filter">
                 <a class="ms-btn ms-btn-sm" href="@ClearHref">@WolverineText.ClearFilters</a>
             </div>
+            @* The filters a visitor starts from stand in the bar; the others fold here, and the fold opens by itself while one of them is in force (D55: an optional panel folds where it stands). *@
+            <details class="ms-wl-more" open="@MoreFiltersInForce">
+                <summary>@WolverineText.MoreFilters</summary>
+                <div class="ms-wl-more-filters">
+                @if (features.ExceptionMessage)
+                {
+                    <div class="ms-event-filter">
+                        <label class="ms-event-filter-label" for="ms-wdl-message">@WolverineText.FilterExceptionMessage</label>
+                        <input id="ms-wdl-message" type="text" class="ms-input" value="@filter.ExceptionMessage" @onchange="e => Apply(f => f with { ExceptionMessage = Clean(e.Value) })" />
+                    </div>
+                }
+
+                <div class="ms-event-filter">
+                    <label class="ms-event-filter-label" for="ms-wdl-from">@WolverineText.ZonedLabel(WolverineText.FilterFrom, ZoneName)</label>
+                    @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
+                    <input id="ms-wdl-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
+                </div>
+
+                <div class="ms-event-filter">
+                    <label class="ms-event-filter-label" for="ms-wdl-to">@WolverineText.ZonedLabel(WolverineText.FilterTo, ZoneName)</label>
+                    <input id="ms-wdl-to" type="@DateTimeLocal" class="ms-input" @bind:get="ToText" @bind:event="onchange" @bind:set="SetTo" />
+                </div>
+
+                <div class="ms-event-filter">
+                    <label class="ms-event-filter-label" for="ms-wdl-replayable">@WolverineText.FilterReplayable</label>
+                    <select id="ms-wdl-replayable" class="ms-input" @onchange="e => Apply(f => f with { Replayable = ReplayableOf(e.Value?.ToString()) })">
+                        <option value="" selected="@(filter.Replayable is null)">@WolverineText.AnyOption</option>
+                        <option value="@WolverineText.YesOption" selected="@(filter.Replayable == true)">@WolverineText.YesOption</option>
+                        <option value="@WolverineText.NoOption" selected="@(filter.Replayable == false)">@WolverineText.NoOption</option>
+                    </select>
+                </div>
+
+                @if (features.Archive)
+                {
+                    <div class="ms-event-filter">
+                        <label class="ms-event-filter-label" for="ms-wdl-archived">@WolverineText.FilterArchived</label>
+                        <select id="ms-wdl-archived" class="ms-input" @onchange="e => Apply(f => f with { Archived = ArchivedOf(e.Value?.ToString()) })">
+                            <option value="" selected="@(filter.Archived == WolverineArchived.Exclude)">@WolverineText.ArchivedNo</option>
+                            <option value="only" selected="@(filter.Archived == WolverineArchived.Only)">@WolverineText.ArchivedOnly</option>
+                            <option value="any" selected="@(filter.Archived == WolverineArchived.Any)">@WolverineText.AnyOption</option>
+                        </select>
+                    </div>
+                }
+
+                </div>
+            </details>
         </form>
 
         @if (queue is not null || groups is not null)
@@ -213,9 +219,17 @@
                                 {
                                     <tr class="ms-table-row" @key="group.Key">
                                         <td class="ms-table-cell" title="@group.Key">
-                                            <a href="@Href(filter.ForGroup(filter.Grouping, group.Key))">
+                                            @if (group.Filterable)
+                                            {
+                                                <a href="@Href(filter.ForGroup(filter.Grouping, group.Key))">
+                                                    <BreakableName Value="@GroupLabel(group)" />
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                @* An address cleaned of what it carried (a secret) is not the address Wolverine matches, and none is written into this page's address. *@
                                                 <BreakableName Value="@GroupLabel(group)" />
-                                            </a>
+                                            }
                                         </td>
                                         <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(group.Count)</td>
                                         <td class="ms-table-cell">@Time(group.FirstFailedAt)</td>
@@ -679,6 +693,9 @@
     /// <summary>The keys of a grouping the visitor already counted (this view's groups, or the last grouped view's), offered as suggestions to a text filter: nothing is read for them.</summary>
     private IEnumerable<string> KeysOf(WolverineGrouping grouping) =>
         (grouping == WolverineGrouping.MessageType ? typeKeys : exceptionKeys).Select(static x => x.Key).Take(100);
+
+    /// <summary>Whether one of the folded filters filters: the fold is then open, so a filter in force is never hidden.</summary>
+    private bool MoreFiltersInForce => filter.ExceptionMessage is not null || filter.From is not null || filter.To is not null || filter.Replayable is not null || filter.Archived != WolverineArchived.Exclude;
 
     private string GroupLabel(WolverineDeadLetterGroup group) => filter.Grouping switch
     {
