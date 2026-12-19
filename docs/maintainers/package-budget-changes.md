@@ -1275,3 +1275,7 @@ Wolverine message store through Wolverine, which is what D57 requires instead of
 - **`WolverineFx.RuntimeCompilation` 7.0.0, already in the budget for the Kafka sample, is also referenced by `tests/DataStudio.Wolverine.Integration.Tests`**
   (packet WM-6): its replay test runs a host whose handler fails once, so that a replayed dead letter is handled again, and Wolverine 7 starts no host
   with a handler without its code generation or pre-generated code; pre-generating would need a build step of its own for one handler class.
+- **`samples/DataStudio.Sample.Wolverine`** (packet WM-10), the host of #220, takes `WolverineFx.Marten` (and through it `WolverineFx.Postgresql`), `WolverineFx.RuntimeCompilation`
+  for its handlers and `Testcontainers.PostgreSql` for its throwaway database (D18), all already in the budget, and restores Marten 10.0.1 by the live suite's switch.
+  **`Microsoft.Playwright` 1.62.0** is also referenced by `tests/DataStudio.Wolverine.Integration.Tests`, whose `Browser/` folder walks the module's seven pages over that
+  sample and holds D55's budget, D56's fonts, a clean console and no sideways scroll; it skips with a reason without Chromium locally and throws on CI (D19).

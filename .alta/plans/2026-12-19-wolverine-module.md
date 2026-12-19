@@ -170,10 +170,10 @@ independent once step 4 is in.
   entry. Live: a replayed message is handled again by Wolverine and audited; a refusal is audited and changes nothing.
 - [x] 7. **`studio-implementer`.** (WM-7 `bab730d72`; its follow-ups in WM-8) Stuck messages and Scheduled messages. A store that answers neither
   `IDurabilityPassInboxSource` nor `IStaleOutgoingSource` says so instead of showing zero.
-- [ ] 8. **`studio-implementer`.** Nodes and agents: agents grouped by scheme, a stale health check flagged against
+- [x] 8. **`studio-implementer`.** (WM-8 `271323486`, with step 9; its follow-ups in WM-10) Nodes and agents: agents grouped by scheme, a stale health check flagged against
   Wolverine's own setting.
-- [ ] 9. **`studio-implementer`.** Message handlers, from the two descriptor constructors only.
-- [ ] 10. **`studio-implementer`.** `samples/DataStudio.Sample.Wolverine` and `docs/sample.md`. The sample and the
+- [x] 9. **`studio-implementer`.** (WM-8 `271323486`) Message handlers, from the two descriptor constructors only.
+- [x] 10. **`studio-implementer`.** (WM-10 `61c0b7849`, with the module's `Browser/` checks over the sample) `samples/DataStudio.Sample.Wolverine` and `docs/sample.md`. The sample and the
   live suite resolve Marten 10.0.1, which `WolverineFx.Marten` 7.0.0 declares, through a switch of their own; the
   Marten module's floor stays 10.0.0.
 - [ ] 11. **`studio-implementer`.** Build and release: `build/Build.Publish.cs` (pack after the shell, the nuspec

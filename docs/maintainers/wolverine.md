@@ -120,6 +120,12 @@ shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A
 that no policy answers refuses the host at start (`WolverineStartupGuard`), as does a host with no Wolverine. A message body is opened under the store
 policy, as a document is, with no capability of its own, and the opening is audited.
 
+*Addresses carry secrets.* Wolverine 7.0.0's HTTP transport makes an endpoint's URI the outbound URL itself, and a host may give any endpoint a URI with user
+info, so every address the module draws — endpoint and sticky-endpoint URIs, an endpoint's name when it is its URI, agent URIs, a dead letter's received-at,
+source and destination, a reply URI, the stuck and scheduled messages' addresses, URIs inside node records — is shown without its user info and fragment
+and with the value of every query parameter masked (`WolverineDisplay`); a cleaned address is not linked. The store's own `Uri`
+(`wolverinedb://engine/server/database/schema`) carries neither and is shown as it is.
+
 *What is shown of a message.* A body is drawn by the shell's `JsonView` when its content type says JSON and it parses, and otherwise as its size and
 content type; it is never deserialized into the message's CLR type, and `JsonView`'s download stays off. The headers the Kafka module masks
 (`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, compared ignoring case) are masked here too. A value a visitor typed reaches
