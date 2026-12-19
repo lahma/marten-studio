@@ -166,9 +166,9 @@ independent once step 4 is in.
   store; a new tenant database is neither listed nor migrated by a read.
 - [x] 5. **`studio-implementer`.** Dead letter queue and one dead letter (WM-5 `41b4bf00e`, its follow-ups in WM-6): filters by what `DeadLetterCapabilities`
   reports, grouped counts, headers masked, the body in `JsonView`. Live: reads change no row of any `wolverine_*` table.
-- [ ] 6. **`studio-implementer`.** Replay and discard: guard, write policy, the recount, the operation, the audit
+- [x] 6. **`studio-implementer`.** (WM-6 `64759e4df`; its review fixes in WM-7 `bab730d72`, the shell's `ConfirmDialog` gaining `ConfirmPrimary`) Replay and discard: guard, write policy, the recount, the operation, the audit
   entry. Live: a replayed message is handled again by Wolverine and audited; a refusal is audited and changes nothing.
-- [ ] 7. **`studio-implementer`.** Stuck messages and Scheduled messages. A store that answers neither
+- [x] 7. **`studio-implementer`.** (WM-7 `bab730d72`; its follow-ups in WM-8) Stuck messages and Scheduled messages. A store that answers neither
   `IDurabilityPassInboxSource` nor `IStaleOutgoingSource` says so instead of showing zero.
 - [ ] 8. **`studio-implementer`.** Nodes and agents: agents grouped by scheme, a stale health check flagged against
   Wolverine's own setting.
