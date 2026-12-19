@@ -27,8 +27,8 @@ using Project = Fallout.Solutions.Project;
 /// Marten - the floor, or the latest-tested 9.x - in <c>Build.Marten.cs</c>, and the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
 /// <c>Build.Npgsql.cs</c>, the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>, and the choice of Microsoft.Data.Sqlite.Core for the SQLite module in <c>Build.Sqlite.cs</c>.
-/// There is no publish or archive target: Data Studio ships as fourteen NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
-/// DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
+/// There is no publish or archive target: Data Studio ships as fifteen NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
+/// DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka, DataStudio.Kafka.Wolverine and DataStudio.Wolverine), released
 /// together at one version, and nothing else.
 /// </remarks>
 [ShutdownDotNetAfterServerBuild]
@@ -133,6 +133,9 @@ partial class Build : FalloutBuild,
         // Build.Sqlite.cs: the floor, or the latest-tested Microsoft.Data.Sqlite.Core for the SQLite module, its tests and its sample.
         ResolveSqliteVersion();
 
+        // Build.Wolverine.cs: the floor, or the latest-tested Wolverine for the Wolverine module, its tests and its sample.
+        ResolveWolverineVersion();
+
         // Build.Shards.cs: the shard table against the solution, and --shard against the table, on every run.
         ValidateShards();
     }
@@ -165,7 +168,8 @@ partial class Build : FalloutBuild,
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
-        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     Configure<DotNetBuildSettings> ICompile.CompileSettings => _ => _
         .SetProperty("Version", Version)
@@ -173,7 +177,8 @@ partial class Build : FalloutBuild,
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
-        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     Configure<DotNetTestSettings> ITest.TestSettings => _ => _
         .SetProperty("Version", Version)
@@ -181,7 +186,8 @@ partial class Build : FalloutBuild,
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
         .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
-        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion)
+        .SetProperty(WolverineVersionProperty, ResolvedWolverineVersion);
 
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
     // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the

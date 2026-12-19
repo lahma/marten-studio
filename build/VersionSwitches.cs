@@ -12,7 +12,7 @@ namespace DataStudio.Ci;
 internal sealed record VersionSwitch(string Name, string EnvVariable, string FloorProperty, string LatestProperty, string Package, bool ReachedByProjectReferences);
 
 /// <summary>
-/// The version switches (<c>--marten-version</c> and its four siblings) as one table, and which test projects each one reaches.
+/// The version switches (<c>--marten-version</c> and its five siblings) as one table, and which test projects each one reaches.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,7 +22,7 @@ internal sealed record VersionSwitch(string Name, string EnvVariable, string Flo
 /// the plan leaves it out (<see cref="TestShards.ComputeTestPlan"/>: the one function the run and the workflow generator share).
 /// </para>
 /// <para>
-/// <b>Reach is derived, never written.</b> A switch of the first four rows <b>reaches</b> a test project when the project's transitive
+/// <b>Reach is derived, never written.</b> A switch of the first five rows <b>reaches</b> a test project when the project's transitive
 /// <c>ProjectReference</c> closure, the project itself included, holds a project file with a direct <c>PackageReference</c> to the switch's
 /// package (<see cref="ReachOf"/>). The Npgsql switch reaches the test projects of <c>data-studio-postgres.slnf</c> in the Npgsql pass only, as
 /// before. A switch is <em>moved</em> when the version a run resolved for it is not its floor.
@@ -34,13 +34,14 @@ internal sealed record VersionSwitch(string Name, string EnvVariable, string Flo
 /// </remarks>
 internal static class VersionSwitches
 {
-    /// <summary>The switches the build has. Marten, Confluent, Dekaf and Sqlite reach by project references in the whole-solution pass; Npgsql in its own pass.</summary>
+    /// <summary>The switches the build has. Marten, Confluent, Dekaf, Sqlite and Wolverine reach by project references in the whole-solution pass; Npgsql in its own pass.</summary>
     internal static readonly VersionSwitch[] Table =
     [
         new("Marten", "MARTEN_VERSION", "DataStudioMartenFloor", "DataStudioMartenLatest", "Marten", true),
         new("Confluent", "CONFLUENT_VERSION", "DataStudioConfluentFloor", "DataStudioConfluentLatest", "Confluent.Kafka", true),
         new("Dekaf", "DEKAF_VERSION", "DataStudioDekafFloor", "DataStudioDekafLatest", "Dekaf", true),
         new("Sqlite", "SQLITE_VERSION", "DataStudioSqliteFloor", "DataStudioSqliteLatest", "Microsoft.Data.Sqlite.Core", true),
+        new("Wolverine", "WOLVERINE_VERSION", "DataStudioWolverineFloor", "DataStudioWolverineLatest", "WolverineFx", true),
         new("Npgsql", "NPGSQL_VERSION", "DataStudioNpgsqlFloor", "DataStudioNpgsqlLatest", "Npgsql", false),
     ];
 
@@ -53,7 +54,7 @@ internal static class VersionSwitches
     private static readonly ConcurrentDictionary<(string Root, string Project), IReadOnlySet<string>> ReachCache = new();
 
     /// <summary>
-    /// The names of the switches of <see cref="Table"/> (first four rows) whose package is referenced directly by a project in the
+    /// The names of the switches of <see cref="Table"/> (first five rows) whose package is referenced directly by a project in the
     /// transitive <c>ProjectReference</c> closure of <c>tests/&lt;project&gt;/&lt;project&gt;.csproj</c>, the project included. Pure over the project files, which
     /// are read as text whatever the <c>Condition</c> of an item group (counting too much is safe, too little is not), and memoised per root.
     /// </summary>

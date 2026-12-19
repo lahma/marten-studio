@@ -252,10 +252,21 @@
     DataStudioWolverineVersion is what is restored (empty: the floor). A range that excludes Wolverine 8: one build of the module cannot run on two majors (D3).
     Conditional: only the projects that set DataStudioWolverinePinsWolverine see the row, because an unconditional row would pin, through CentralPackageTransitivePinningEnabled,
     the WolverineFx the Kafka adapter takes through WolverineFx.Kafka, and write it into the adapter's nuspec.
+    DataStudioWolverineLatest is the newest Wolverine the suites are also run at (7.2.0, read 2026-12-19): the marten-latest workflow runs them with WOLVERINE_VERSION=latest, the Fallout
+    parameter wolverine-version (build/Build.Wolverine.cs); Pack refuses anything but the floor, as for Dekaf. The version moves WolverineFx, WolverineFx.Postgresql, WolverineFx.Marten
+    and WolverineFx.RuntimeCompilation together, in the projects that set DataStudioWolverinePinsWolverine only.
+    WolverineFx.Marten asks for a Marten above the Marten module's floor: 10.0.1 at Wolverine 7.0.0 and 10.3.1 (with Weasel 10.2.0) at 7.2.0. DataStudioWolverineMartenMinimum is the Marten the projects
+    that integrate the two (the module's live suite and its sample, which set DataStudioWolverinePinsWolverine) raise DataStudioMartenVersion to, only when it is lower: it follows the Wolverine version
+    restored, the latest's Marten at the latest and the floor's at every other version, and no project that does not set DataStudioWolverinePinsWolverine reads it. The Marten module's own floor does not move.
   -->
   <PropertyGroup Label="Wolverine module version">
     <DataStudioWolverineFloor>7.0.0</DataStudioWolverineFloor>
+    <DataStudioWolverineLatest>7.2.0</DataStudioWolverineLatest>
+    <DataStudioWolverineMartenFloor>10.0.1</DataStudioWolverineMartenFloor>
+    <DataStudioWolverineMartenLatest>10.3.1</DataStudioWolverineMartenLatest>
     <DataStudioWolverineVersion Condition="'$(DataStudioWolverineVersion)' == ''">$(DataStudioWolverineFloor)</DataStudioWolverineVersion>
+    <DataStudioWolverineMartenMinimum>$(DataStudioWolverineMartenFloor)</DataStudioWolverineMartenMinimum>
+    <DataStudioWolverineMartenMinimum Condition="'$(DataStudioWolverineVersion)' == '$(DataStudioWolverineLatest)'">$(DataStudioWolverineMartenLatest)</DataStudioWolverineMartenMinimum>
   </PropertyGroup>
 
   <ItemGroup Label="Wolverine module (src/DataStudio.Wolverine; it sets DataStudioWolverinePinsWolverine)" Condition="'$(DataStudioWolverinePinsWolverine)' == 'true'">
@@ -347,8 +358,13 @@
     (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0. No shipped project references it; of the test projects only
     tests/DataStudio.Wolverine.Integration.Tests does (and samples/DataStudio.Sample.Wolverine, for its handlers), for the host whose handler fails once in its replay test (Package budget changes, 2026-12-19).
   -->
-  <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka) and the Wolverine module's live suite">
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0" />
+  <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0" Condition="'$(DataStudioWolverinePinsWolverine)' != 'true'" />
+  </ItemGroup>
+
+  <!-- The same package for the Wolverine module's live suite and sample (they set DataStudioWolverinePinsWolverine): at the Wolverine version restored, so that the latest leg runs Wolverine's own pair of packages. -->
+  <ItemGroup Label="Wolverine module live suite and sample (they set DataStudioWolverinePinsWolverine)" Condition="'$(DataStudioWolverinePinsWolverine)' == 'true'">
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="[$(DataStudioWolverineVersion), 8.0.0)" />
   </ItemGroup>
 
   <!--

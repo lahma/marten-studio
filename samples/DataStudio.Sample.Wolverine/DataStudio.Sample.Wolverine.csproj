@@ -11,7 +11,7 @@
     <!-- WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor (10.0.0), and restore fails with NU1109 at the floor: this project raises the version it restores, and only when it is lower, so that a run
          at a later Marten (-p:DataStudioMartenVersion=...) still moves it. The build passes the version it resolved as a global property, which a project cannot assign over unless it says so: TreatAsLocalProperty on the
          project element. The Marten module's own floor stays 10.0.0; the live suite does the same. -->
-    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '10.0.1'))">10.0.1</DataStudioMartenVersion>
+    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '$(DataStudioWolverineMartenMinimum)'))">$(DataStudioWolverineMartenMinimum)</DataStudioMartenVersion>
 
     <!--
       Deliberately NO `RequiresAspNetWebAssets`, as in the other samples: the studio's own PackageReference to Microsoft.AspNetCore.App.Internal.Assets brings blazor.web.js here

@@ -30,6 +30,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)
   Build.Sqlite.cs                        --sqlite-version: the SQLite module's floor, latest-tested Microsoft.Data.Sqlite.Core or an exact one (D52)
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
+  Build.Wolverine.cs                     --wolverine-version: the Wolverine module's floor, latest-tested WolverineFx or an exact one (D57)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the three modules and the engines
 src/DataStudio.Database.Core/            The database-neutral core under the database modules, with no ASP.NET Core and no driver: the store, database and

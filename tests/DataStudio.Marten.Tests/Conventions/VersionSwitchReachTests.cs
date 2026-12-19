@@ -13,7 +13,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// other packages there.
 /// </summary>
 /// <remarks>
-/// So no props or targets file may reference one of the four switch packages, and the only <c>ProjectReference</c> they may declare is the
+/// So no props or targets file may reference one of the five switch packages, and the only <c>ProjectReference</c> they may declare is the
 /// analyzer's (<c>src/Directory.Build.props</c>), a build-time project that references no switch package and no project. The package ids are
 /// also compared with the switch table (<c>VersionSwitches.Table</c>), so a rename there fails here. <c>PackageVersion</c> rows in <c>Directory.Packages.props</c> are not references.
 /// <para>
@@ -23,12 +23,12 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </remarks>
 public class VersionSwitchReachTests
 {
-    private static readonly string[] SwitchPackages = ["Marten", "Confluent.Kafka", "Dekaf", "Microsoft.Data.Sqlite.Core"];
+    private static readonly string[] SwitchPackages = ["Marten", "Confluent.Kafka", "Dekaf", "Microsoft.Data.Sqlite.Core", "WolverineFx"];
 
     private static readonly string[] SkippedDirectories = ["bin", "obj", "artifacts", ".alta", ".git", "node_modules"];
 
     /// <summary>
-    /// The reach of the ten test projects, written out: which of the four switches that reach by project references a change of its version would move in
+    /// The reach of the ten test projects, written out: which of the five switches that reach by project references a change of its version would move in
     /// that project's packages. The build derives it from the project files (<c>VersionSwitches.ReachOf</c>); this is the independent statement, so a reference
     /// that changes it is a reviewed change to this table, because it changes what <c>marten-latest.yml</c> runs.
     /// </summary>
@@ -41,19 +41,19 @@ public class VersionSwitchReachTests
         ["DataStudio.Fisher.Tests"] = ["Sqlite"],
         ["DataStudio.Kafka.Tests"] = ["Confluent", "Dekaf"],
         ["DataStudio.Kafka.Wolverine.Tests"] = [],
-        ["DataStudio.Wolverine.Tests"] = [],
+        ["DataStudio.Wolverine.Tests"] = ["Wolverine"],
         ["DataStudio.Marten.Integration.Tests"] = ["Marten"],
         ["DataStudio.Postgres.Integration.Tests"] = [],
         ["DataStudio.Kafka.Integration.Tests"] = ["Marten", "Confluent", "Dekaf"],
-        ["DataStudio.Wolverine.Integration.Tests"] = ["Marten"],
+        ["DataStudio.Wolverine.Integration.Tests"] = ["Marten", "Wolverine"],
     };
 
     /// <summary>
-    /// The one package a test project resolves that the derived reach does not name its switch for, and why: <c>DataStudio.Kafka.Wolverine.Tests</c> gets
-    /// <c>Dekaf</c> through <c>WolverineFx.Kafka</c>, at Wolverine's version, and the Dekaf switch does not move it (its central rows are seen by the driver project only, which
-    /// that project does not reference). The check below fails when an exception is no longer needed, so this list cannot outlive its reason.
+    /// The packages a test project resolves that the derived reach does not name its switch for, and why: <c>DataStudio.Kafka.Wolverine.Tests</c> gets
+    /// <c>Dekaf</c> and <c>WolverineFx</c> through <c>WolverineFx.Kafka</c> (and <c>DataStudio.Kafka.Integration.Tests</c> <c>WolverineFx</c>, through its sample), at Wolverine's version, and neither switch moves them (the Dekaf rows are seen by the driver project only, which
+    /// that project does not reference, and the <c>WolverineFx</c> row by the projects that set <c>DataStudioWolverinePinsWolverine</c>, which it is not). The check below fails when an exception is no longer needed, so this list cannot outlive its reason.
     /// </summary>
-    private static readonly (string Project, string Switch)[] ResolvedButNotMoved = [("DataStudio.Kafka.Wolverine.Tests", "Dekaf")];
+    private static readonly (string Project, string Switch)[] ResolvedButNotMoved = [("DataStudio.Kafka.Wolverine.Tests", "Dekaf"), ("DataStudio.Kafka.Wolverine.Tests", "Wolverine"), ("DataStudio.Kafka.Integration.Tests", "Wolverine")];
 
     [Fact]
     public void The_reach_of_the_test_projects_is_the_pinned_table()
@@ -71,7 +71,7 @@ public class VersionSwitchReachTests
     }
 
     /// <summary>
-    /// The derived reach covers what NuGet resolved. For every test project whose <c>obj/project.assets.json</c> exists, every switch package (of the four that reach by
+    /// The derived reach covers what NuGet resolved. For every test project whose <c>obj/project.assets.json</c> exists, every switch package (of the five that reach by
     /// project references) it resolves must be named by the derived reach, or be the one written-out exception, which must itself still hold. Not every project is restored
     /// by a bare <c>dotnet test tests/DataStudio.Marten.Tests</c> on a clean clone (that restores this project and what it references), so the other nine are checked when
     /// their record exists, and must exist on GitHub Actions, where the build restores the whole solution; this project's own must always be there, and at least one
