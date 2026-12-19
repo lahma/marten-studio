@@ -25,6 +25,8 @@ internal sealed class WolverineModule(IOptions<WolverineModuleOptions> options) 
             [
                 new StudioNavItem(WolverineText.MessageStoresLabel, WolverineText.Key, "grid"),
                 new StudioNavItem(WolverineText.DeadLettersLabel, WolverineAddress.DeadLettersRoute, "alert"),
+                new StudioNavItem(WolverineText.StuckLabel, WolverineAddress.StuckRoute, "pulse"),
+                new StudioNavItem(WolverineText.ScheduledLabel, WolverineAddress.ScheduledRoute, "list"),
             ]),
     ];
 

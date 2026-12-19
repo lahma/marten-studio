@@ -7,6 +7,7 @@
 @inject StudioPreferences Preferences
 @inject WolverinePageLog PageLog
 @inject WolverineDeadLetterWrites Writes
+@inject IWolverineDurabilityParts Durability
 @inject WolverineCapabilityGuard Capabilities
 
 @* The body of one dead letter (D55, the detail shape): the message type as the title with its id, one identity line, then the message body, which is the page's one main content, with the exception, the envelope's
@@ -169,14 +170,25 @@
         </div>
     }
 
-    <WolverineWriteDialog IsOpen="@(dialogReplay is not null)" Replay="@(dialogReplay == true)" Title="@(dialogReplay == true ? WolverineText.ReplayOneTitle : WolverineText.DiscardOneTitle)" Busy="@busy"
-                          OnConfirm="ConfirmAsync" OnCancel="CancelDialogAsync">
+    @* The shell's confirmation: a replay's button is the view's one primary, a discard's the only danger-styled one. *@
+    <ConfirmDialog IsOpen="@(dialogReplay is not null)"
+                   Title="@(dialogReplay == true ? WolverineText.ReplayOneTitle : WolverineText.DiscardOneTitle)"
+                   Message="@(dialogReplay == true ? WolverineText.ReplayExplanation : WolverineText.DiscardExplanation)"
+                   ConfirmPrimary="@(dialogReplay == true)"
+                   ConfirmText="@(busy ? WolverineText.Working : (dialogReplay == true ? WolverineText.ReplayButton : WolverineText.DiscardButton))"
+                   ConfirmBlockedReason="@(busy ? WolverineText.Working : null)"
+                   OnConfirm="ConfirmAsync"
+                   OnCancel="CancelDialogAsync">
+        @if (dialogReplay == true && !Durability.RunsDurabilityAgent)
+        {
+            <p>@WolverineText.NoDurabilityAgent</p>
+        }
         <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
         @if (deadLetter is not null)
         {
             <p>@WolverineText.DialogDeadLetter(WolverineDisplay.ShortName(deadLetter.MessageType), deadLetter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture))</p>
         }
-    </WolverineWriteDialog>
+    </ConfirmDialog>
 </div>
 
 @code {

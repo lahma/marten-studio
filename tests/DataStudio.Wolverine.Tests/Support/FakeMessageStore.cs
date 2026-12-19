@@ -2,6 +2,7 @@ using System.Reflection;
 
 using Wolverine.Logging;
 using Wolverine.Persistence.Durability;
+using Wolverine.Persistence.Durability.ScheduledMessageManagement;
 
 namespace DataStudio.Wolverine.Tests.Support;
 
@@ -19,6 +20,7 @@ public class FakeMessageStore : DispatchProxy
     private IMessageStoreAdmin? admin;
     private int fetchCalls;
     private IDeadLetters? deadLetters;
+    private IScheduledMessages? scheduledMessages;
 
     /// <summary>Makes a store.</summary>
     /// <param name="uri">The store's <c>Uri</c>, as Wolverine writes it.</param>
@@ -58,6 +60,16 @@ public class FakeMessageStore : DispatchProxy
         fake.deadLetters ??= FakeDeadLetters.Make(out _);
 
         return (FakeDeadLetters) (object) fake.deadLetters;
+    }
+
+    /// <summary>Gives the store scheduled messages a test fills and reads, and returns them.</summary>
+    /// <param name="store">A store made by <see cref="Make" />.</param>
+    public static FakeScheduledMessages ScheduledOf(IMessageStore store)
+    {
+        FakeMessageStore fake = (FakeMessageStore) (object) store;
+        fake.scheduledMessages ??= FakeScheduledMessages.Make(out _);
+
+        return (FakeScheduledMessages) (object) fake.scheduledMessages;
     }
 
     /// <summary>How many times the store's admin was asked for its counts.</summary>
@@ -103,6 +115,7 @@ public class FakeMessageStore : DispatchProxy
         "get_TenantIds" => tenantIdFailures-- > 0 ? throw new ArgumentException("Destination array was not long enough.") : tenantIds,
         "get_HasDisposed" => false,
         "get_Admin" => admin ??= AdminOf(this),
+        "get_ScheduledMessages" => scheduledMessages ?? throw new InvalidOperationException("No scheduled messages were set on the fake store"),
         "get_DeadLetters" => deadLetters ?? throw new InvalidOperationException("No dead letters were set on the fake store"),
         _ => throw new NotSupportedException("The fake message store answers Uri, Role, TenantIds and HasDisposed only; the catalog asked for " + targetMethod?.Name),
     };

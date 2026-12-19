@@ -55,6 +55,26 @@ public class ModalDialogTests
     }
 
     [Fact]
+    public void A_confirmation_is_a_danger_alertdialog_unless_the_owner_says_it_destroys_nothing()
+    {
+        using BunitContext context = Context();
+
+        IRenderedComponent<ConfirmDialog> byDefault = Confirm(context);
+        byDefault.Find("dialog").GetAttribute("role").Should().Be("alertdialog");
+        byDefault.Find(".ms-confirm-actions button").ClassList.Should().Contain("ms-button-danger").And.NotContain("ms-button-primary", "the 20 other uses of the dialog keep the danger style");
+
+        IRenderedComponent<ConfirmDialog> primary = context.Render<ConfirmDialog>(parameters => parameters
+            .Add(x => x.IsOpen, true)
+            .Add(x => x.ConfirmPrimary, true)
+            .Add(x => x.ConfirmText, "Replay"));
+        primary.Find("dialog").GetAttribute("role").Should().Be("dialog", "nothing is destroyed, so it is not an alert dialog");
+        IElement confirm = primary.Find(".ms-confirm-actions button");
+        confirm.ClassList.Should().Contain("ms-button-primary").And.NotContain("ms-button-danger");
+        confirm.TextContent.Trim().Should().Be("Replay");
+        primary.FindAll(".ms-confirm-actions button")[^1].HasAttribute("data-ms-dialog-focus").Should().BeTrue("focus still goes to Cancel, never to the confirming button");
+    }
+
+    [Fact]
     public void An_open_confirmation_is_a_native_dialog_rendered_open_around_the_same_panel()
     {
         using BunitContext context = Context();

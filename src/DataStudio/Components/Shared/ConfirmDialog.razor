@@ -1,7 +1,9 @@
 @* A native modal (1.2-A11Y, ModalDialog): focus goes to the typed-confirmation box when there is one - the phrase is the safeguard,
-   and it is what the visitor does next - and to Cancel when there is not, because every confirm button here is a destructive one
-   (ms-button-danger). Esc is Cancel, Tab stays inside, and focus goes back to the control that opened the dialog. *@
-<ModalDialog IsOpen="IsOpen" Role="alertdialog" Label="@Title" OnCancel="CancelAsync">
+   and it is what the visitor does next - and to Cancel when there is not, because a confirm button is never the thing to do by a stray Enter.
+   Its confirm button is the danger button by default (D55 rule 5: the danger style belongs to the button that confirms a destructive step),
+   and the view's one primary, in a dialog of role `dialog`, when the owner says the confirmation destroys nothing (ConfirmPrimary).
+   Esc is Cancel, Tab stays inside, and focus goes back to the control that opened the dialog. *@
+<ModalDialog IsOpen="IsOpen" Role="@(ConfirmPrimary ? "dialog" : "alertdialog")" Label="@Title" OnCancel="CancelAsync">
     <div class="ms-confirm-dialog">
         <h3>@Title</h3>
         <p>@Message</p>
@@ -34,7 +36,7 @@
                so Tab pressed before the round trip that enables it landed on Cancel. It stays focusable, looks disabled, and ConfirmAsync
                refuses until CanConfirm. A blocked reason from the owner (an action that is a no-op) still disables it outright. *@
             <button type="button"
-                    class="ms-button ms-button-danger"
+                    class="@(ConfirmPrimary ? "ms-button ms-button-primary" : "ms-button ms-button-danger")"
                     disabled="@HardBlocked"
                     aria-disabled="@(AwaitsPhrase ? "true" : null)"
                     title="@ConfirmBlockedReason"
@@ -85,6 +87,13 @@
     /// </remarks>
     [Parameter]
     public string? ConfirmationPhrase { get; set; }
+
+    /// <summary>
+    /// Whether the confirm button is the view's primary button and the dialog a plain <c>dialog</c>, for a confirmation that destroys nothing (D55 rule 5).
+    /// The default, <see langword="false" />, is the danger button of an <c>alertdialog</c>, which every other use of the dialog keeps.
+    /// </summary>
+    [Parameter]
+    public bool ConfirmPrimary { get; set; }
 
     /// <summary>What the confirm button says.</summary>
     [Parameter]

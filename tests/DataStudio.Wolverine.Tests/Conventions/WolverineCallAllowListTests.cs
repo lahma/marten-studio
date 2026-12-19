@@ -14,6 +14,7 @@ using Wolverine.Logging;
 using Wolverine.Persistence;
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.DeadLetterManagement;
+using Wolverine.Persistence.Durability.ScheduledMessageManagement;
 using Wolverine.Runtime;
 using Wolverine.Runtime.Serialization;
 
@@ -60,6 +61,10 @@ public partial class WolverineCallAllowListTests
     private const string Writes = "DataStudio.Wolverine.Services.WolverineDeadLetterWrites";
 
     private const string Durability = "DataStudio.Wolverine.Services.WolverineRuntimeDurabilityParts";
+
+    private const string Stuck = "DataStudio.Wolverine.Services.WolverineStuckMessagesService";
+
+    private const string Scheduled = "DataStudio.Wolverine.Services.WolverineScheduledMessagesService";
 
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
@@ -155,6 +160,45 @@ public partial class WolverineCallAllowListTests
         (Durability, typeof(WolverineOptions), "Wolverine.DurabilitySettings get_Durability()", "read: the application's durability settings, in memory"),
         (Durability, typeof(DurabilitySettings), "Wolverine.DurabilityMode get_Mode()", "read: whether the durability mode runs a durability agent, which a replay's dialog says"),
         (Durability, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened a dialog, which the host's start precedes"),
+
+        // WM-7: the Stuck messages and Scheduled messages pages, whole-store reads on the store's own interfaces.
+        (Durability, typeof(DurabilitySettings), "System.Nullable`1[System.TimeSpan] get_InboxStaleTime()", "read: the inbox stale time in force, which the Stuck messages page names"),
+        (Durability, typeof(DurabilitySettings), "System.Nullable`1[System.TimeSpan] get_OutboxStaleTime()", "read: the outbox stale time in force, which the Stuck messages page names"),
+        (Stuck, typeof(IDurabilityPassInboxSource), "System.Threading.Tasks.Task`1[System.Int32] CountRecoverableIncomingAsync(System.Nullable`1[System.DateTimeOffset], System.Guid[], System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the count of the inbox rows no live node is handling)"),
+        (Stuck, typeof(IDurabilityPassInboxSource), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Envelope]] LoadRecoverableIncomingAsync(System.Nullable`1[System.DateTimeOffset], System.Guid[], Int32, System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the first 50; the envelope's facts only, its Data is never read)"),
+        (Stuck, typeof(IDurabilityPassInboxSource), "System.Threading.Tasks.Task`1[System.Int32] CountDueScheduledAsync(System.DateTimeOffset, System.Guid[], System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the count of scheduled messages past due)"),
+        (Stuck, typeof(IDurabilityPassInboxSource), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Envelope]] LoadDueScheduledAsync(System.DateTimeOffset, System.Guid[], Int32, System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the first 50; the envelope's facts only, its Data is never read)"),
+        (Stuck, typeof(IStaleOutgoingSource), "System.Threading.Tasks.Task`1[System.Int32] CountStaleOutgoingAsync(System.Nullable`1[System.DateTimeOffset], System.Guid[], System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the count of outbox rows no node owns)"),
+        (Stuck, typeof(IStaleOutgoingSource), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Envelope]] LoadStaleOutgoingAsync(System.Nullable`1[System.DateTimeOffset], System.Guid[], Int32, System.Threading.CancellationToken)", "read: what no node is moving, as Wolverine counts and lists it; the count first, then the first 50 rows of a finding that has any; never claims, restarts, reassigns or releases a row (the first 50, oldest first; the envelope's facts only, its Data is never read)"),
+        (Stuck, typeof(Envelope), "System.Guid get_Id()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "System.String get_MessageType()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "Int32 get_OwnerId()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "System.DateTimeOffset get_SentAt()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "System.Nullable`1[System.DateTimeOffset] get_ScheduledTime()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "System.Uri get_Destination()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "Int32 get_Attempts()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Stuck, typeof(Envelope), "System.String get_TenantId()", "read: a fact of a stuck envelope shown in the finding's table; its body is never read"),
+        (Scheduled, typeof(IDurabilityPassInboxSource), "System.Threading.Tasks.Task`1[System.Int32] CountDueScheduledAsync(System.DateTimeOffset, System.Guid[], System.Threading.CancellationToken)", "read: how many scheduled messages are due now, when the store implements the interface (a type test)"),
+        (Scheduled, typeof(IMessageStore), "Wolverine.Persistence.Durability.ScheduledMessageManagement.IScheduledMessages get_ScheduledMessages()", "read: the store's own scheduled messages, never a composite's and never IWolverineRuntime.QueryScheduledAsync"),
+        (Scheduled, typeof(IScheduledMessages), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageResults] QueryAsync(Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageQuery, System.Threading.CancellationToken)", "read: Wolverine's own query of one store's scheduled messages, 50 a page, with the message type and the due time's bounds and never a tenant, a saga id, a group id or message ids; its count is exact"),
+        (Scheduled, typeof(IScheduledMessages), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageCount]] SummarizeAsync(System.String, System.Threading.CancellationToken)", "read: counts per message type; the service name only labels the result (read in 7.0.0's MessageDatabase), so none is given"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void .ctor()", "read: builds the query Wolverine is asked with, which sends nothing"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void set_PageNumber(Int32)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void set_PageSize(Int32)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void set_MessageType(System.String)", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void set_ExecutionTimeFrom(System.Nullable`1[System.DateTimeOffset])", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
+        (Scheduled, typeof(ScheduledMessageQuery), "Void set_ExecutionTimeTo(System.Nullable`1[System.DateTimeOffset])", "read: one filter or option of the query Wolverine is asked with (never TenantId, SagaId, GroupId or MessageIds)"),
+        (Scheduled, typeof(ScheduledMessageResults), "Int32 get_TotalCount()", "read: a fact of the page of scheduled messages and Wolverine's exact count"),
+        (Scheduled, typeof(ScheduledMessageResults), "System.Collections.Generic.List`1[Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageSummary] get_Messages()", "read: a fact of the page of scheduled messages and Wolverine's exact count"),
+        (Scheduled, typeof(ScheduledMessageSummary), "System.Guid get_Id()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "System.String get_MessageType()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "System.Nullable`1[System.DateTimeOffset] get_ScheduledTime()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "System.String get_Destination()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "Int32 get_Attempts()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "System.String get_TenantId()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageSummary), "Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageSource get_Source()", "read: a fact of one scheduled message of the table"),
+        (Scheduled, typeof(ScheduledMessageCount), "System.String get_MessageType()", "read: a group of the grouped table"),
+        (Scheduled, typeof(ScheduledMessageCount), "Int32 get_Count()", "read: a group of the grouped table"),
     ];
 
     /// <summary>
@@ -175,6 +219,13 @@ public partial class WolverineCallAllowListTests
         (typeof(MessageDescriptor), [".ctor"]),
         (typeof(IMessageStore), ["Initialize", "DrainAsync", "StartScheduledJobs", "TryClaimIncomingAsync", "ReassignIncomingAsync", "LoadPageOfGloballyOwnedIncomingAsync"]),
         (typeof(IDeadLetters), ["ReplayAsync", "DiscardAsync", "EditAndReplayAsync", "ArchiveMatchingAsync", "RestoreMatchingAsync"]),
+
+        // WM-7: the stuck messages are read and never claimed, restarted, reassigned or released, and a scheduled message is never cancelled or rescheduled; its query never carries a tenant (it only routes), a saga id
+        // (Wolverine filters it in memory), a group id or message ids.
+        (typeof(IStaleOutgoingSource), ["RestartStaleOutgoingAsync"]),
+        (typeof(IMessageStoreWithDurabilityPass), ["TryAcquireDurabilityPassLockAsync", "BuildDurabilityPassSteps"]),
+        (typeof(IScheduledMessages), ["CancelAsync", "RescheduleAsync", "TryCancelAsync", "TryRescheduleAsync"]),
+        (typeof(ScheduledMessageQuery), ["get_TenantId", "set_TenantId", "get_SagaId", "set_SagaId", "get_GroupId", "set_GroupId", "get_MessageIds", "set_MessageIds"]),
 
         // WM-5: a body is never deserialized into a CLR type, and a dead letter's query never carries a header, a tenant or message ids (Wolverine evaluates a header filter in memory over every match, filters nothing of a
         // tenant inside one database, and a list of ids is not a view). The envelope's constructors build a message and its Message and Serializer read or write one.

@@ -59,6 +59,13 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderDeadLetter(context, deadLetter).Dispose();
             LiveWolverine.RenderDeadLetter(context, Guid.NewGuid()).Dispose();
 
+            // Stuck messages and Scheduled messages (WM-7): every finding, the lists with their filters, the grouping and the due count. Rows owned by a node, so that a read that claimed, restarted, reassigned or released one
+            // would change a row, and the stuck and scheduled ones among them.
+            LiveWolverine.RenderStuck(context).Dispose();
+            LiveWolverine.RenderScheduled(context).Dispose();
+            LiveWolverine.RenderScheduled(context, "?type=Seeded&from=2020-01-01T00%3A00Z&to=2099-01-01T00%3A00Z&page=2").Dispose();
+            LiveWolverine.RenderScheduled(context, "?group=type").Dispose();
+
             WolverineState state = context.Services.GetRequiredService<WolverineState>();
             await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
             await state.ReloadAsync(TestContext.Current.CancellationToken);

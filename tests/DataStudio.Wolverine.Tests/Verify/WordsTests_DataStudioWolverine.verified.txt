@@ -25,6 +25,9 @@ attempt
 [AttemptsNoun]
 attempts
 
+[AuditArchivedNotReplayed]
+Not run: Wolverine's replay leaves archived dead letters out, and the filter selects only archived ones.
+
 [AuditCountChanged]
 Not run: the count of matching dead letters changed since it was confirmed.
 
@@ -67,17 +70,32 @@ archived
 [ChipNotReplayable]
 not replayable
 
+[ChipPastDue]
+past due
+
 [ChipReplayable]
 replayable
 
 [ClearFilters]
 Clear
 
+[ColumnAddress]
+Address
+
+[ColumnAttempts]
+Attempts
+
 [ColumnCount]
 Dead letters
 
 [ColumnDeadLetters]
 Dead letters
+
+[ColumnDue]
+Due
+
+[ColumnDueSince]
+Due since
 
 [ColumnEndpoint]
 Endpoint
@@ -103,6 +121,9 @@ Name
 [ColumnHeaderValue]
 Value
 
+[ColumnId]
+Id
+
 [ColumnIncoming]
 Incoming
 
@@ -121,6 +142,9 @@ Oldest outgoing
 [ColumnOutgoing]
 Outgoing
 
+[ColumnOwner]
+Owner node
+
 [ColumnReplayable]
 Replayable
 
@@ -129,6 +153,15 @@ Replays
 
 [ColumnScheduled]
 Scheduled
+
+[ColumnScheduledCount]
+Scheduled messages
+
+[ColumnSent]
+Sent
+
+[ColumnSource]
+Source
 
 [ColumnStore]
 Database / schema
@@ -201,6 +234,9 @@ Discard this dead letter?
 
 [DiscardedUnreported]
 Discarded the dead letters. Wolverine did not report how many.
+
+[DueNowLabel]
+due now
 
 [ExposedSentence]
 The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
@@ -277,6 +313,12 @@ The store could not be reached.
 [FilterArchived]
 Archived
 
+[FilterDueFrom]
+Due from
+
+[FilterDueTo]
+Due until
+
 [FilterEndpoint]
 Endpoint
 
@@ -334,11 +376,17 @@ main
 [KindTenantDatabase]
 tenant database
 
+[LessThanAMinute]
+less than a minute
+
 [MarkedReplayableUnreported]
 Marked the dead letters replayable. Wolverine did not report how many.
 
 [MaskedHeader]
 masked
+
+[MessageNoun]
+message
 
 [MessageStoresAbout]
 Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own exact counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
@@ -354,6 +402,15 @@ Message stores
 
 [MessageStoresTitle]
 Message stores
+
+[MessageTypeNoun]
+message type
+
+[MessageTypesNoun]
+message types
+
+[MessagesNoun]
+messages
 
 [MoreActionsLabel]
 More dead letter actions
@@ -388,6 +445,15 @@ No headers.
 [NoOption]
 no
 
+[NoScheduledInStore]
+This message store has no scheduled messages.
+
+[NoScheduledMatch]
+No scheduled messages match
+
+[NoScheduledMatchFilter]
+No scheduled message matches these filters.
+
 [NoStoreYouMaySee]
 There is no message store you may see here.
 
@@ -409,8 +475,17 @@ Wolverine has not started yet, so its message stores are not known. Try again on
 [NothingSelected]
 Select at least one dead letter first.
 
+[NothingStuck]
+Nothing is stuck
+
+[NothingStuckDescription]
+No node-less message is waiting in this message store.
+
 [OutcomeLabel]
 Outcome of the last action
+
+[OwnerNone]
+none
 
 [ProductName]
 Wolverine
@@ -439,6 +514,9 @@ Remove
 [ReplayAllMatching]
 Replay all matching…
 
+[ReplayArchivedFirst]
+Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived.
+
 [ReplayButton]
 Replay
 
@@ -457,8 +535,41 @@ Replay all matching dead letters?
 [ReplayOneTitle]
 Replay this dead letter?
 
+[ReplaySkipsArchived]
+Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.
+
 [ReplayableNoun]
 replayable
+
+[ScheduledAbout]
+These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. A filter by message type is applied by Wolverine in memory over every scheduled message of that type, so it is slower on a large backlog. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing.
+
+[ScheduledFiltersLabel]
+Scheduled message filters
+
+[ScheduledGroupsTableLabel]
+Scheduled messages per message type
+
+[ScheduledLabel]
+Scheduled messages
+
+[ScheduledNoun]
+scheduled message
+
+[ScheduledNouns]
+scheduled messages
+
+[ScheduledReadFailed]
+Could not read the scheduled messages of this store.
+
+[ScheduledStatusLabel]
+Scheduled messages at a glance
+
+[ScheduledTableLabel]
+Scheduled messages
+
+[ScheduledTitle]
+Scheduled messages
 
 [ScopeFilter]
 filter
@@ -484,8 +595,29 @@ Select every dead letter on this page
 [SelectionBarLabel]
 Actions on the selected dead letters
 
+[SeverityWarning]
+Warning
+
 [SharedStoreList]
 Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.
+
+[SharedStoreMessages]
+Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant box does not filter them.
+
+[SourceInMemory]
+in memory
+
+[SourceNative]
+native
+
+[SourceOutbox]
+outbox
+
+[SourceStore]
+store
+
+[StaleTimeNotSet]
+not set
 
 [StoreLabel]
 Store
@@ -498,6 +630,57 @@ store
 
 [StoresNoun]
 stores
+
+[StuckIncoming]
+Incoming messages no node is handling
+
+[StuckIncomingMeaning]
+Inbox rows that no live node is handling: released by their node (owner none), or, with an inbox stale time, held by a node for longer than it.
+
+[StuckIncomingShort]
+incoming, no node handling
+
+[StuckLabel]
+Stuck messages
+
+[StuckNoAgent]
+This application's durability mode runs no durability agent, so nothing moves these rows but an external durability pass.
+
+[StuckNoSource]
+This message store does not report stuck messages: it answers neither IDurabilityPassInboxSource nor IStaleOutgoingSource, so nothing is shown here, and no count is zero.
+
+[StuckNone]
+none
+
+[StuckNotReported]
+not reported
+
+[StuckOutgoing]
+Outgoing messages no node is sending
+
+[StuckOutgoingMeaning]
+Outbox rows owned by no node, oldest first, which no sending agent has taken.
+
+[StuckOutgoingShort]
+outgoing, no node sending
+
+[StuckRowsNotRead]
+The rows could not be read.
+
+[StuckScheduled]
+Scheduled messages past due
+
+[StuckScheduledMeaning]
+Scheduled inbox rows whose execution time has passed and that have not been released to a handler.
+
+[StuckScheduledShort]
+scheduled, past due
+
+[StuckStatusLabel]
+Stuck messages at a glance
+
+[StuckTitle]
+Stuck messages
 
 [Summary]
 Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.
@@ -516,6 +699,9 @@ These counts are the whole store's, which its tenants share. Reading them needs 
 
 [WholeStoreNeededForList]
 These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
+
+[WholeStoreNeededForMessages]
+These messages are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
 
 [Working]
 Working…
@@ -541,6 +727,9 @@ About <action>
 [AuditFilter("<count>", "<filter>")]
 all matching (<count> confirmed): <filter>
 
+[AuditMayHaveRun("<action>", "<kind>")]
+<action> may have run: the operation did not answer (<kind>).
+
 [AuditSelected("<count>")]
 <count> selected
 
@@ -565,6 +754,9 @@ Data Studio has <capabilities> enabled and no policy decides who may use them: e
 [CountChanged("<now>", "<confirmed>")]
 The matching dead letters changed since you confirmed: <now> now, <confirmed> confirmed. Review them and confirm again.
 
+[Days("<count>")]
+<count> days
+
 [DialogCount("<count>", "<noun>")]
 Matching when you opened this: <count> <noun>.
 
@@ -576,6 +768,9 @@ Filter: <filter>.
 
 [DialogStore("<store>")]
 Message store: <store>.
+
+[DiscardPhrase("<count>")]
+discard <count>
 
 [DiscardSelected("<count>")]
 Discard selected (<count>)
@@ -622,11 +817,23 @@ message type <value>
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
 
+[Hours("<count>")]
+<count> hours
+
+[InTime("<duration>")]
+in <duration>
+
 [MarkedReplayable("<count>", "<noun>")]
 Marked <count> <noun> replayable.
 
+[Minutes("<count>")]
+<count> minutes
+
 [OpaqueBody("<size>", "<contentType>")]
 <size> bytes of <contentType>. The studio shows a body only when it is JSON.
+
+[OwnerNumber("<owner>")]
+node <owner>
 
 [ReadOnlyHint("<option>")]
 Read-only: <option> is true, which turns every action that changes dead letters off.
@@ -652,6 +859,24 @@ DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this app
 [ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
 
+[StuckAbout("<inbox>", "<outbox>")]
+These are the messages of one message store that no node is moving: Wolverine's durability agent recovers them, so a row here waits for an agent that is not running, or that has not got to it yet. Incoming: the inbox rows a node released (owner none) and, when the application set an inbox stale time, the rows any node has held for longer than it (inbox stale time: <inbox>). Outgoing: the outbox rows no node owns, oldest first, written before the outbox stale time (outbox stale time: <outbox>). Scheduled: the scheduled messages whose time has passed and that have not been released. Each count is Wolverine's own (IDurabilityPassInboxSource and IStaleOutgoingSource), and each list shows the first 50 rows, never a message body. The studio claims, restarts, reassigns and releases nothing.
+
+[StuckCount("<count>", "<noun>")]
+<count> <noun>
+
+[StuckFirst("<shown>", "<total>")]
+The first <shown> of <total>, as Wolverine returns them.
+
+[StuckReadFailed("<reason>")]
+could not be read. <reason>
+
+[StuckTableLabel("<finding>")]
+<finding>
+
+[TimeAgo("<duration>")]
+<duration> ago
+
 [TooManySelected("<max>")]
 A write on selected dead letters takes at most <max>: a page.
 
@@ -660,6 +885,9 @@ DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx
 
 [WriteFailed("<action>", "<reason>")]
 <action> did not finish. <reason> Wolverine runs it as one statement, so it changed either none or all of the dead letters it named: reload the list to see.
+
+[WriteMayHaveRun("<action>")]
+<action> may have run: the store did not answer, so it is not known whether it changed the dead letters.
 
 [ZonedLabel("<label>", "<zone>")]
 <label> (<zone>)

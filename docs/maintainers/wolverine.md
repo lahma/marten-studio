@@ -25,7 +25,7 @@ references no driver, and works on any message store Wolverine has; only Postgre
 | Nodes and agents | `INodeAgentPersistence.LoadNodeAgentStateAsync`, `FetchRecentRecordsAsync(100)` | the main store; 100 records |
 | Message handlers | `HandlerGraph.AllChains()` with `new MessageHandlerDescriptor(chain, graph)`, `Transports.AllEndpoints()` with `new EndpointDescriptor(endpoint)` | configuration only, no IO |
 
-A header filter is never sent, because Wolverine evaluates one in memory over every match. A store that answers neither `IDurabilityPassInboxSource` nor
+A header filter is never sent, because Wolverine evaluates one in memory over every match. The same holds on the Scheduled messages page for a tenant (it only routes a query to a tenant's database), a saga id (applied in memory), a group id and message ids: none is sent. A message type filter *is* sent, and at 7.0.0 Wolverine applies it in memory too (a scheduled send held for an endpoint without native scheduling carries its real type only in its stored body, GH-6191): it reads the rows of that stored type and every wrapper row, then pages the matches. It is the visitor's own filter and bounded by `QueryTimeout`, and the page's About says so. The Stuck messages page asks each of its three questions on the store when the store implements the interface (a type test, never a call), counts first, and reads the first 50 rows of a finding that has any, in the same pass: the page lists a finding that has rows and says "none" in its status line for one that has not. `Load*` reads bodies too, so the page reads an envelope's facts and never its `Data`. A store that answers neither `IDurabilityPassInboxSource` nor
 `IStaleOutgoingSource` says so on the Stuck messages page instead of showing zero. Every read runs under `WolverineModuleOptions.QueryTimeout` (30 seconds,
 one second to ten minutes): a token cancelled at the timeout, and `WaitAsync` around a member that takes none. A timeout, an unreachable store and missing
 tables are values on the page, and the studio never creates what is missing.
@@ -66,7 +66,7 @@ its gate (`read`, or the capability of a write). It is checked both ways: a call
 because a stale entry would let the next call through unseen. A ban list holds what may never be allowed — every member of `IMessageBus`,
 `IMessageContext`, `IMessageInbox`, `IMessageOutbox` and `IMessageSerializer`, `ITenantedSource.RefreshAsync`, the look-alikes above, every member of
 `IMessageStoreAdmin` but `FetchCountsAsync`, an `Envelope`'s message, serializer and constructors, a dead-letter query's header, tenant and id filters,
-disposing or stopping a Wolverine object — and a member is banned on every type that implements or derives from the banned one
+disposing or stopping a Wolverine object, `IStaleOutgoingSource.RestartStaleOutgoingAsync`, `IMessageStoreWithDurabilityPass`'s lock and steps, `IScheduledMessages`' cancel and reschedule members, a scheduled-message query's tenant, saga id, group id and message ids — and a member is banned on every type that implements or derives from the banned one
 (`MultiTenantedMessageStore` is public and implements four of them). `WolverineReadsWriteNothingLiveTests`, on a real PostgreSQL, is what sees a read
 the list misses: after every page's reads, no row of the message schema changed and no object was created, and a tenant database added after the host
 started was neither listed nor migrated.
@@ -84,7 +84,12 @@ marks rows replayable, and Wolverine's own durability agent moves them back to t
 marked. A write takes one message, the selected rows, or the filtered set; for a set, the visitor confirms the store, the filter and the count, and the
 service counts again under the same query and refuses when the number changed. A write on ids refuses an empty list, because a query with no ids
 matches every dead letter. Each goes `WolverineCapabilityGuard.Require` → the store policy → the write
-policy → the operation → the audit entry, written on a refusal and a failure as well (hard rule 5).
+policy → the operation → the audit entry, written on a refusal and a failure as well (hard rule 5). **A write that ran always reaches its audit entry**: from the
+moment the operation starts, the caller's token is not passed on (a page left, a closed tab and Back cancel it, and Npgsql's cancel request can lose the race, so the statement may have committed); its only
+cancellation is the runner's own `QueryTimeout`. A timeout, or an unreachable store, *during the operation* is the outcome `Unknown` ("may have run": the sentence and the audit entry say so, and the list reloads);
+every other failure, and any failure before the operation, keeps its outcome. Wolverine's `ReplayMatchingAsync` always leaves archived dead letters out, so a replay of a set is refused under the archived-only filter
+(restore them first) and, under "archived: any", counted and run as the unarchived ones. The confirmation is the shell's `ConfirmDialog`: a replay's button is its primary and its dialog a plain `dialog`
+(`ConfirmPrimary`), a discard's the only danger button, and a discard of a set is confirmed by typing its count (`discard 1284`).
 
 *Authorization* (D5's layers, on a resource of the module's own, never handed to another module's handler: D30):
 
@@ -101,7 +106,7 @@ exclusively one tenant's only when every store Wolverine has on its `Uri` is a t
 exactly `[tenant]`: Wolverine's own tenancy builds one store per tenant even when tenants share a database, and lets a tenant point at the main database
 (GH-5840), whose untenanted messages a tenant must never read. A message with no tenant in a database exclusively one tenant's is that tenant's too. Wolverine's default tenant is no tenant: an empty
 or blank tenant id and `*DEFAULT*` (JasperFx's `IsDefaultTenant()`) are read as none wherever the module reads a tenant from Wolverine — a message's, a
-store's tenant ids — before any policy question, column or audit entry. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
+store's tenant ids — before any policy question, column or audit entry, a tenant typed in the header's box included. The tenant box narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
 shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
 envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
 shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on

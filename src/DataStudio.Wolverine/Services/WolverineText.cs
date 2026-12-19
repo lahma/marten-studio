@@ -758,6 +758,25 @@ internal static class WolverineText
     public static string WriteFailed(string action, string reason) =>
         $"{action} did not finish. {reason} Wolverine runs it as one statement, so it changed either none or all of the dead letters it named: reload the list to see.";
 
+    /// <summary>The audit's message of a write whose operation did not answer in time, or whose store could not be reached while it ran: the statement may have run.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    /// <param name="kind">The kind of failure.</param>
+    public static string AuditMayHaveRun(string action, string kind) => $"{action} may have run: the operation did not answer ({kind}).";
+
+    /// <summary>The sentence after a write that did not answer: it is one statement, and it may have run.</summary>
+    /// <param name="action">What was tried, as a gerund.</param>
+    public static string WriteMayHaveRun(string action) =>
+        $"{action} may have run: the store did not answer, so it is not known whether it changed the dead letters.";
+
+    /// <summary>What a menu item says about why a replay of a set is not offered under the archived-only filter: Wolverine's replay leaves archived dead letters out.</summary>
+    public const string ReplayArchivedFirst = "Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived.";
+
+    /// <summary>The audit's message of a replay of a set that was refused because the filter selects archived dead letters only.</summary>
+    public const string AuditArchivedNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and the filter selects only archived ones.";
+
+    /// <summary>The line a replay's dialog adds under the archived-any filter: the count and the replay are of the dead letters that are not archived.</summary>
+    public const string ReplaySkipsArchived = "Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.";
+
     /// <summary>The refusal of a write that names no dead letter.</summary>
     public const string NothingSelected = "Select at least one dead letter first.";
 
@@ -787,6 +806,252 @@ internal static class WolverineText
     /// <param name="zone">The circuit's zone, as the studio names it.</param>
     public static string ZonedLabel(string label, string zone) => $"{label} ({zone})";
 
+    /// <summary>The phrase a visitor types to confirm discarding a set: the count it was confirmed at, with no separator.</summary>
+    /// <param name="count">The count of dead letters.</param>
+    public static string DiscardPhrase(string count) => $"discard {count}";
+
     /// <summary>The label of the busy button of a dialog whose write is running.</summary>
     public const string Working = "Working…";
+
+    // ------------------------------------------------------------------------------------------------
+    // Stuck messages and Scheduled messages (WM-7)
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>The label of the rail's entry for stuck messages.</summary>
+    public const string StuckLabel = "Stuck messages";
+
+    /// <summary>The title of the Stuck messages page.</summary>
+    public const string StuckTitle = "Stuck messages";
+
+    /// <summary>The label of the rail's entry for scheduled messages.</summary>
+    public const string ScheduledLabel = "Scheduled messages";
+
+    /// <summary>The title of the Scheduled messages page.</summary>
+    public const string ScheduledTitle = "Scheduled messages";
+
+    /// <summary>What a stale time says when the application did not set one.</summary>
+    public const string StaleTimeNotSet = "not set";
+
+    /// <summary>What the Stuck messages page's About says: what each finding is in Wolverine's words, what the stale times in force are, and what the studio does not do.</summary>
+    /// <param name="inbox">The inbox stale time in force, or the word for none.</param>
+    /// <param name="outbox">The outbox stale time in force, or the word for none.</param>
+    public static string StuckAbout(string inbox, string outbox) =>
+        "These are the messages of one message store that no node is moving: Wolverine's durability agent recovers them, so a row here waits for an agent that is not running, or that has not got to it yet. "
+        + $"Incoming: the inbox rows a node released (owner none) and, when the application set an inbox stale time, the rows any node has held for longer than it (inbox stale time: {inbox}). "
+        + $"Outgoing: the outbox rows no node owns, oldest first, written before the outbox stale time (outbox stale time: {outbox}). "
+        + "Scheduled: the scheduled messages whose time has passed and that have not been released. Each count is Wolverine's own (IDurabilityPassInboxSource and IStaleOutgoingSource), and each list shows the first 50 rows, "
+        + "never a message body. The studio claims, restarts, reassigns and releases nothing.";
+
+    /// <summary>The line above the findings when the application's durability mode runs no durability agent.</summary>
+    public const string StuckNoAgent = "This application's durability mode runs no durability agent, so nothing moves these rows but an external durability pass.";
+
+    /// <summary>What the page says in place of its findings when the store answers neither question, instead of a zero it did not read.</summary>
+    public const string StuckNoSource = "This message store does not report stuck messages: it answers neither IDurabilityPassInboxSource nor IStaleOutgoingSource, so nothing is shown here, and no count is zero.";
+
+    /// <summary>What the page says in place of its findings when the visitor may not read the whole store.</summary>
+    public const string WholeStoreNeededForMessages = "These messages are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
+
+    /// <summary>The line above the findings or the table of a store its tenants share: the rows are every tenant's.</summary>
+    public const string SharedStoreMessages =
+        "Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant box does not filter them.";
+
+    /// <summary>The accessible name of the status line of the Stuck messages page.</summary>
+    public const string StuckStatusLabel = "Stuck messages at a glance";
+
+    /// <summary>The word of a finding's severity, which colour never says alone.</summary>
+    public const string SeverityWarning = "Warning";
+
+    /// <summary>The finding of incoming rows no node is handling.</summary>
+    public const string StuckIncoming = "Incoming messages no node is handling";
+
+    /// <summary>The finding of outgoing rows no node is sending.</summary>
+    public const string StuckOutgoing = "Outgoing messages no node is sending";
+
+    /// <summary>The finding of scheduled messages whose time has passed.</summary>
+    public const string StuckScheduled = "Scheduled messages past due";
+
+    /// <summary>The short label of the incoming finding, for the status line.</summary>
+    public const string StuckIncomingShort = "incoming, no node handling";
+
+    /// <summary>The short label of the outgoing finding, for the status line.</summary>
+    public const string StuckOutgoingShort = "outgoing, no node sending";
+
+    /// <summary>The short label of the scheduled finding, for the status line.</summary>
+    public const string StuckScheduledShort = "scheduled, past due";
+
+    /// <summary>What a finding's body says about incoming rows: what Wolverine means.</summary>
+    public const string StuckIncomingMeaning =
+        "Inbox rows that no live node is handling: released by their node (owner none), or, with an inbox stale time, held by a node for longer than it.";
+
+    /// <summary>What a finding's body says about outgoing rows: what Wolverine means.</summary>
+    public const string StuckOutgoingMeaning = "Outbox rows owned by no node, oldest first, which no sending agent has taken.";
+
+    /// <summary>What a finding's body says about scheduled messages: what Wolverine means.</summary>
+    public const string StuckScheduledMeaning = "Scheduled inbox rows whose execution time has passed and that have not been released to a handler.";
+
+    /// <summary>What a status line's fact says for a question the store does not answer.</summary>
+    public const string StuckNotReported = "not reported";
+
+    /// <summary>What a status line's fact says for a finding with no rows.</summary>
+    public const string StuckNone = "none";
+
+    /// <summary>The empty state's title when nothing is stuck.</summary>
+    public const string NothingStuck = "Nothing is stuck";
+
+    /// <summary>The empty state's sentence when nothing is stuck.</summary>
+    public const string NothingStuckDescription = "No node-less message is waiting in this message store.";
+
+    /// <summary>The summary line of a finding that has rows.</summary>
+    /// <param name="count">The count, formatted.</param>
+    /// <param name="noun">The noun for it.</param>
+    public static string StuckCount(string count, string noun) => $"{count} {noun}";
+
+    /// <summary>The summary line of a finding that could not be read.</summary>
+    /// <param name="reason">Why, in the words of a failed read.</param>
+    public static string StuckReadFailed(string reason) => $"could not be read. {reason}";
+
+    /// <summary>The line above a finding's table when it shows the first rows of more.</summary>
+    /// <param name="shown">How many rows are listed.</param>
+    /// <param name="total">How many there are.</param>
+    public static string StuckFirst(string shown, string total) => $"The first {shown} of {total}, as Wolverine returns them.";
+
+    /// <summary>The line above a finding's table when the rows could not be read though the count was.</summary>
+    public const string StuckRowsNotRead = "The rows could not be read.";
+
+    /// <summary>The accessible name of a finding's table.</summary>
+    /// <param name="finding">The finding's title.</param>
+    public static string StuckTableLabel(string finding) => finding;
+
+    /// <summary>The noun of a message.</summary>
+    public const string MessageNoun = "message";
+
+    /// <summary>The plural of <see cref="MessageNoun" />.</summary>
+    public const string MessagesNoun = "messages";
+
+    /// <summary>The header of the id column.</summary>
+    public const string ColumnId = "Id";
+
+    /// <summary>The header of the address column of an incoming row (where it was received) and an outgoing one (where it goes).</summary>
+    public const string ColumnAddress = "Address";
+
+    /// <summary>The header of the owner node column.</summary>
+    public const string ColumnOwner = "Owner node";
+
+    /// <summary>The header of the attempts column.</summary>
+    public const string ColumnAttempts = "Attempts";
+
+    /// <summary>The header of the time a row has been waiting since (sent for an inbox or outbox row).</summary>
+    public const string ColumnSent = "Sent";
+
+    /// <summary>The header of the time a scheduled message was due.</summary>
+    public const string ColumnDueSince = "Due since";
+
+    /// <summary>The word for a row no node owns.</summary>
+    public const string OwnerNone = "none";
+
+    /// <summary>The label of the owner node's number.</summary>
+    /// <param name="owner">The node number.</param>
+    public static string OwnerNumber(string owner) => $"node {owner}";
+
+    // ---- Scheduled messages
+
+    /// <summary>What the Scheduled messages page's About says: what the list is, where it comes from and what the studio does not do.</summary>
+    public const string ScheduledAbout =
+        "These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. "
+        + "A filter by message type is applied by Wolverine in memory over every scheduled message of that type, so it is slower on a large backlog. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's "
+        + "scheduled messages, each with its tenant. The studio cancels and reschedules nothing.";
+
+    /// <summary>The accessible name of the filter row of the Scheduled messages page.</summary>
+    public const string ScheduledFiltersLabel = "Scheduled message filters";
+
+    /// <summary>The accessible name of the status line of the Scheduled messages page.</summary>
+    public const string ScheduledStatusLabel = "Scheduled messages at a glance";
+
+    /// <summary>The accessible name of the table of scheduled messages.</summary>
+    public const string ScheduledTableLabel = "Scheduled messages";
+
+    /// <summary>The accessible name of the table of scheduled messages per message type.</summary>
+    public const string ScheduledGroupsTableLabel = "Scheduled messages per message type";
+
+    /// <summary>The lower time bound's label: the due time.</summary>
+    public const string FilterDueFrom = "Due from";
+
+    /// <summary>The upper time bound's label.</summary>
+    public const string FilterDueTo = "Due until";
+
+    /// <summary>The noun of a scheduled message.</summary>
+    public const string ScheduledNoun = "scheduled message";
+
+    /// <summary>The plural of <see cref="ScheduledNoun" />.</summary>
+    public const string ScheduledNouns = "scheduled messages";
+
+    /// <summary>The label of the fact that counts the scheduled messages whose time has passed.</summary>
+    public const string DueNowLabel = "due now";
+
+    /// <summary>The label of the status line's count of message types.</summary>
+    public const string MessageTypeNoun = "message type";
+
+    /// <summary>The plural of <see cref="MessageTypeNoun" />.</summary>
+    public const string MessageTypesNoun = "message types";
+
+    /// <summary>The header of the due time.</summary>
+    public const string ColumnDue = "Due";
+
+    /// <summary>The header of the count of scheduled messages in a group.</summary>
+    public const string ColumnScheduledCount = "Scheduled messages";
+
+    /// <summary>The header of where Wolverine holds the message.</summary>
+    public const string ColumnSource = "Source";
+
+    /// <summary>The chip of a scheduled message whose time has passed.</summary>
+    public const string ChipPastDue = "past due";
+
+    /// <summary>The empty state's title when no scheduled message matches.</summary>
+    public const string NoScheduledMatch = "No scheduled messages match";
+
+    /// <summary>The empty state's sentence when a filter is set.</summary>
+    public const string NoScheduledMatchFilter = "No scheduled message matches these filters.";
+
+    /// <summary>The empty state's sentence when none is.</summary>
+    public const string NoScheduledInStore = "This message store has no scheduled messages.";
+
+    /// <summary>What the page says when the read of the scheduled messages failed, in place of its table.</summary>
+    public const string ScheduledReadFailed = "Could not read the scheduled messages of this store.";
+
+    /// <summary>The word for a scheduled message held in a message store.</summary>
+    public const string SourceStore = "store";
+
+    /// <summary>The word for a scheduled message held in a process's memory.</summary>
+    public const string SourceInMemory = "in memory";
+
+    /// <summary>The word for a scheduled message held as an outbox row.</summary>
+    public const string SourceOutbox = "outbox";
+
+    /// <summary>The word for a scheduled message handed to a broker to schedule.</summary>
+    public const string SourceNative = "native";
+
+    // ---- Time relative to now, both ways
+
+    /// <summary>The duration of less than a minute.</summary>
+    public const string LessThanAMinute = "less than a minute";
+
+    /// <summary>A duration in minutes.</summary>
+    /// <param name="count">The number of minutes.</param>
+    public static string Minutes(string count) => count == "1" ? "1 minute" : $"{count} minutes";
+
+    /// <summary>A duration in hours.</summary>
+    /// <param name="count">The number of hours.</param>
+    public static string Hours(string count) => count == "1" ? "1 hour" : $"{count} hours";
+
+    /// <summary>A duration in days.</summary>
+    /// <param name="count">The number of days.</param>
+    public static string Days(string count) => count == "1" ? "1 day" : $"{count} days";
+
+    /// <summary>A time that has not come.</summary>
+    /// <param name="duration">How long until it.</param>
+    public static string InTime(string duration) => $"in {duration}";
+
+    /// <summary>A time that has passed.</summary>
+    /// <param name="duration">How long since it.</param>
+    public static string TimeAgo(string duration) => $"{duration} ago";
 }

@@ -83,10 +83,18 @@
                                     {
                                         <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Incoming)</td>
                                         <td class="ms-table-cell">
-                                            <span class="ms-table-cell-mono">@WolverineDisplay.Number(counts.Scheduled)</span>
+                                            @* The scheduled count opens the list it counts, and the due ones, which are what Wolverine's durability pass is waiting to release, open the stuck messages that say so: one link to each number. *@
+                                            @if (counts.Scheduled > 0)
+                                            {
+                                                <a class="ms-table-cell-mono" href="@ScheduledHref(row.Entry.Store)">@WolverineDisplay.Number(counts.Scheduled)</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="ms-table-cell-mono">@WolverineDisplay.Number(counts.Scheduled)</span>
+                                            }
                                             @if (counts.ScheduledDue is > 0 and { } due)
                                             {
-                                                <span class="ms-muted"> (@WolverineText.ScheduledDue(WolverineDisplay.Number(due)))</span>
+                                                <span class="ms-muted"> (<a href="@StuckHref(row.Entry.Store)">@WolverineText.ScheduledDue(WolverineDisplay.Number(due))</a>)</span>
                                             }
                                         </td>
                                         <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Outgoing)</td>
@@ -146,6 +154,10 @@
 
     /// <summary>The dead letters of the rows whose counts were read, or <see langword="null" /> when none was.</summary>
     private long? DeadLetterTotal => rows.Any(static x => x.Counts is not null) ? rows.Where(static x => x.Counts is not null).Sum(static x => (long) x.Counts!.DeadLetters) : null;
+
+    private string ScheduledHref(string? store) => WolverineAddress.Href(WolverineAddress.ScheduledRoute, store, State.Tenant);
+
+    private string StuckHref(string? store) => WolverineAddress.Href(WolverineAddress.StuckRoute, store, State.Tenant);
 
     private string DeadLettersHref(string? store) => WolverineAddress.Href(WolverineAddress.DeadLettersRoute, store, State.Tenant);
 

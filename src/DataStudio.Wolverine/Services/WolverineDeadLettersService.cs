@@ -227,18 +227,29 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// <summary>What the visitor may read of the store's dead letters: the whole store, or the store that is exclusively one tenant's, or nothing (the line that says it needs the whole store).</summary>
     /// <param name="entry">The store.</param>
     /// <param name="cancellationToken">Cancels the question.</param>
-    public async ValueTask<WolverineRowAccess> AccessAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    public ValueTask<WolverineRowAccess> AccessAsync(WolverineStoreEntry entry, CancellationToken cancellationToken) => authorization.ReadAccessAsync(entry, cancellationToken);
+
+    /// <summary>
+    /// How many dead letters a replay of the set <paramref name="filter" /> selects would mark: Wolverine's replay leaves archived dead letters out, so the count is of the unarchived ones under the same other filters (the count a
+    /// visitor confirms under "archived: any"). <see langword="null" /> when the visitor may not read the whole store, or the read failed.
+    /// </summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the visitor is on.</param>
+    /// <param name="cancellationToken">Abandons the call.</param>
+    public async Task<int?> ReplayableCountAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(filter);
 
-        if (await authorization.IsAuthorizedAsync(entry.Store, null, null, cancellationToken))
+        if (await AccessAsync(entry, cancellationToken) is WolverineRowAccess.NeedsWholeStore)
         {
-            return WolverineRowAccess.Whole;
+            return null;
         }
 
-        return entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken)
-            ? WolverineRowAccess.Tenant
-            : WolverineRowAccess.NeedsWholeStore;
+        WolverineDeadLetterFilter unarchived = filter with { Archived = WolverineArchived.Exclude };
+        WolverineReadResult<int> result = await reads.RunAsync(entry.Store, token => CountMatchingAsync(entry, unarchived, token), cancellationToken);
+
+        return result.Failure is null ? result.Value : null;
     }
 
     /// <summary>One page of the dead letters of <paramref name="entry" /> that <paramref name="filter" /> selects.</summary>
@@ -409,7 +420,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// Whether the list is every tenant's and should say so: the store is not exclusively one tenant's and it holds tenant ids, or a row of the page has a tenant (Wolverine's default tenant is none). A store of an application with
     /// no tenancy has neither, and the sentence would only be noise.
     /// </summary>
-    private static bool SharedByTenants(WolverineStoreEntry entry, bool rowHasTenant) => entry.ExclusiveTenant is null && (entry.TenantIds.Count > 0 || rowHasTenant);
+    internal static bool SharedByTenants(WolverineStoreEntry entry, bool rowHasTenant) => entry.ExclusiveTenant is null && (entry.TenantIds.Count > 0 || rowHasTenant);
 
     private static async Task<WolverineDeadLetterGroups> QueryGroupsAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
     {

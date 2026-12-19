@@ -1,0 +1,10 @@
+@page "/wolverine/stuck"
+
+<PageTitle>@WolverineText.StuckTitle</PageTitle>
+
+@* Stuck messages (D57, D55 report shape). The page holds no logic: everything that reads is in the body below the frame, which is created only once the frame has released reads, so prerendering reads
+   no message store. *@
+
+<WolverinePageFrame Title="@WolverineText.StuckTitle">
+    <WolverineStuckBody />
+</WolverinePageFrame>

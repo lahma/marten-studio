@@ -98,6 +98,8 @@ public class PageAnatomyTests
         ["src/DataStudio.Wolverine/Components/Pages/WolverineHome.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineStoresBody.razor", "data-ms-main"),
         ["src/DataStudio.Wolverine/Components/Pages/WolverineDeadLetters.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineDeadLettersBody.razor", "data-ms-main"),
         ["src/DataStudio.Wolverine/Components/Pages/WolverineDeadLetter.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineDeadLetterBody.razor", "data-ms-main"),
+        ["src/DataStudio.Wolverine/Components/Pages/WolverineStuck.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineStuckBody.razor", "data-ms-main"),
+        ["src/DataStudio.Wolverine/Components/Pages/WolverineScheduled.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineScheduledBody.razor", "data-ms-main"),
     };
 
     [Fact]

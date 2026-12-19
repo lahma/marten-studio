@@ -7,6 +7,7 @@
 @inject WolverinePageLog PageLog
 @inject WolverineDeadLetterWrites Writes
 @inject WolverineCapabilityGuard Capabilities
+@inject IWolverineDurabilityParts Durability
 
 @* The body of the Dead letter queue (D55, the list shape): the title with its About, a filter row, one status line, then the table, which is the page's one main content. It lives under WolverinePageFrame and
    reads only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the
@@ -313,14 +314,31 @@
         }
     }
 
-    <WolverineWriteDialog IsOpen="@(dialogReplay is not null)" Replay="@(dialogReplay == true)" Title="@DialogTitle" Busy="@busy" OnConfirm="ConfirmAsync" OnCancel="CancelDialogAsync">
+    @* The shell's confirmation: the danger button is a discard's alone, a replay's is the view's one primary, and a discard of a set is confirmed by typing its count (it cannot be undone). *@
+    <ConfirmDialog IsOpen="@(dialogReplay is not null)"
+                   Title="@DialogTitle"
+                   Message="@(dialogReplay == true ? WolverineText.ReplayExplanation : WolverineText.DiscardExplanation)"
+                   ConfirmPrimary="@(dialogReplay == true)"
+                   ConfirmText="@(busy ? WolverineText.Working : (dialogReplay == true ? WolverineText.ReplayButton : WolverineText.DiscardButton))"
+                   ConfirmBlockedReason="@(busy ? WolverineText.Working : null)"
+                   ConfirmationPhrase="@DialogPhrase"
+                   OnConfirm="ConfirmAsync"
+                   OnCancel="CancelDialogAsync">
+        @if (dialogReplay == true && !Durability.RunsDurabilityAgent)
+        {
+            <p>@WolverineText.NoDurabilityAgent</p>
+        }
         <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
         @if (dialogMatching)
         {
             <p>@WolverineText.DialogFilter(WolverineDeadLetterWrites.Words(dialogFilter))</p>
             <p>@WolverineText.DialogCount(WolverineDisplay.Number(dialogCount), WolverineDisplay.Noun(dialogCount, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun))</p>
+            @if (dialogReplay == true && dialogFilter.Archived == WolverineArchived.Any)
+            {
+                <p>@WolverineText.ReplaySkipsArchived</p>
+            }
         }
-    </WolverineWriteDialog>
+    </ConfirmDialog>
 </div>
 
 @code {
@@ -408,6 +426,9 @@
 
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
 
+    /// <summary>Why "Replay all matching…" is not offered: the capability, or the archived-only filter, whose dead letters Wolverine's replay leaves out.</summary>
+    private string? ReplayAllOff => ReplayOff ?? (filter.Archived == WolverineArchived.Only ? WolverineText.ReplayArchivedFirst : null);
+
     private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
 
     private bool PageIsSelected => queue is { Rows.Count: > 0 } && queue.Rows.All(x => selected.Contains(x.Id));
@@ -458,18 +479,42 @@
         dialogReplay = replay;
     }
 
-    private Task OpenMatching(bool replay)
+    /// <summary>The phrase a discard of a set is confirmed with: its count (the dialog's own check; the service recounts under the same filter and refuses when it changed). None for any other write.</summary>
+    private string? DialogPhrase => dialogReplay == false && dialogMatching
+        ? WolverineText.DiscardPhrase(dialogCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        : null;
+
+    /// <summary>
+    /// Opens the confirmation of a write on everything the filter matches. A replay leaves archived dead letters out (Wolverine's own), so under "archived: any" the count it confirms is of the unarchived ones,
+    /// which the service asks for; under "archived: only" the menu does not offer it at all.
+    /// </summary>
+    private async Task OpenMatching(bool replay)
     {
-        if (queue is not null)
+        if (queue is null || State.ActiveStore is not { } entry)
         {
-            outcome = null;
-            dialogMatching = true;
-            dialogFilter = filter;
-            dialogCount = queue.Total;
-            dialogReplay = replay;
+            return;
         }
 
-        return Task.CompletedTask;
+        outcome = null;
+        int count = queue.Total;
+
+        if (replay && filter.Archived == WolverineArchived.Any)
+        {
+            int? replayable = await DeadLetters.ReplayableCountAsync(entry, filter, lifetime.Token);
+
+            if (replayable is not { } known)
+            {
+                outcome = WolverineText.DeadLettersReadFailed;
+                return;
+            }
+
+            count = known;
+        }
+
+        dialogMatching = true;
+        dialogFilter = filter;
+        dialogCount = count;
+        dialogReplay = replay;
     }
 
     private Task CancelDialogAsync()
@@ -503,7 +548,7 @@
 
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
-            reload = result.Status is WolverineWriteStatus.Done or WolverineWriteStatus.CountChanged or WolverineWriteStatus.Failed;
+            reload = result.Status is WolverineWriteStatus.Done or WolverineWriteStatus.CountChanged or WolverineWriteStatus.Failed or WolverineWriteStatus.Unknown;
 
             if (result.Succeeded)
             {
@@ -547,7 +592,7 @@
 
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MenuItems =>
     [
-        (WolverineText.ReplayAllMatching, ReplayOff, () => OpenMatching(true)),
+        (WolverineText.ReplayAllMatching, ReplayAllOff, () => OpenMatching(true)),
         (WolverineText.DiscardAllMatching, DiscardOff, () => OpenMatching(false)),
     ];
 
@@ -557,7 +602,7 @@
         {
             HashSet<int> off = [];
 
-            if (ReplayOff is not null)
+            if (ReplayAllOff is not null)
             {
                 off.Add(0);
             }

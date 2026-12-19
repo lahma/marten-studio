@@ -5,6 +5,12 @@ using Wolverine.Runtime;
 
 namespace DataStudio.Wolverine.Services;
 
+/// <summary>The durability settings the Stuck messages page names: how long a row waits before Wolverine takes it for stuck, and whether an agent runs.</summary>
+/// <param name="InboxStaleTime">How long a node may hold an inbox row before it is recoverable, or <see langword="null" /> when none is set.</param>
+/// <param name="OutboxStaleTime">How long an outbox row may wait before it is stale, or <see langword="null" /> when none is set.</param>
+/// <param name="RunsAgent">Whether the durability mode runs a durability agent.</param>
+internal sealed record WolverineDurabilitySettings(TimeSpan? InboxStaleTime, TimeSpan? OutboxStaleTime, bool RunsAgent);
+
 /// <summary>What the module reads of the application's Wolverine to say what a replay will do: whether a durability agent runs (D57, "Writes").</summary>
 internal interface IWolverineDurabilityParts
 {
@@ -13,6 +19,9 @@ internal interface IWolverineDurabilityParts
     /// <c>ServerlessWithOutbox</c>; <see langword="true" /> otherwise, and when the mode cannot be read (no sentence is better than a wrong one).
     /// </summary>
     bool RunsDurabilityAgent { get; }
+
+    /// <summary>The settings the Stuck messages page says: the two stale times in force and whether an agent runs. A reading that has no stale times says none.</summary>
+    WolverineDurabilitySettings Settings => new(null, null, RunsDurabilityAgent);
 }
 
 /// <summary>
@@ -22,6 +31,27 @@ internal interface IWolverineDurabilityParts
 /// <param name="services">The application's root service provider.</param>
 internal sealed class WolverineRuntimeDurabilityParts(IServiceProvider services) : IWolverineDurabilityParts
 {
+    /// <inheritdoc />
+    public WolverineDurabilitySettings Settings
+    {
+        get
+        {
+            IWolverineRuntime? runtime = services.GetService<IWolverineRuntime>();
+
+            if (runtime is null)
+            {
+                return new WolverineDurabilitySettings(null, null, true);
+            }
+
+            DurabilitySettings durability = runtime.Options.Durability;
+
+            return new WolverineDurabilitySettings(
+                durability.InboxStaleTime,
+                durability.OutboxStaleTime,
+                durability.Mode is not (DurabilityMode.MediatorOnly or DurabilityMode.Serverless or DurabilityMode.ServerlessWithOutbox));
+        }
+    }
+
     /// <inheritdoc />
     public bool RunsDurabilityAgent
     {
