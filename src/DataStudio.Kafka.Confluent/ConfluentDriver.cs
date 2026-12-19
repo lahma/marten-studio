@@ -80,7 +80,7 @@ internal sealed partial class ConfluentDriver : IKafkaDriver
         ArgumentNullException.ThrowIfNull(services);
 
         KafkaEngineSnapshot snapshot = services.GetRequiredService<KafkaEngineSnapshot>();
-        TimeProvider time = services.GetRequiredService<TimeProvider>();
+        TimeProvider time = services.GetRequiredService<KafkaEngineClock>().Time;
         KafkaEngineLoggers loggers = services.GetRequiredService<KafkaEngineLoggers>();
         ConfluentClientEvents events = new(loggers, services.GetRequiredService<KafkaLogOnce>(), time);
         string prefix = GroupIdPrefix;

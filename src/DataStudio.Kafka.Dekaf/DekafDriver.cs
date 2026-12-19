@@ -114,7 +114,7 @@ internal sealed class DekafDriver : IKafkaDriver
         RegisterCodecs(CompressionCodecRegistry.Default);
 
         KafkaEngineSnapshot snapshot = services.GetRequiredService<KafkaEngineSnapshot>();
-        TimeProvider time = services.GetRequiredService<TimeProvider>();
+        TimeProvider time = services.GetRequiredService<KafkaEngineClock>().Time;
         KafkaEngineLoggers loggers = services.GetRequiredService<KafkaEngineLoggers>();
         DekafClientLoggers clientLoggers = new(loggers);
         TimeSpan retiredWait = snapshot.RequestTimeout + TimeSpan.FromSeconds(1);
