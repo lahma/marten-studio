@@ -333,6 +333,30 @@ internal static class WolverineDisplay
         return dot < 0 || dot == typeName.Length - 1 ? typeName : typeName[(dot + 1)..];
     }
 
+    /// <summary>The most characters an address takes in a table's cell (<see cref="ShortAddress(string)" />).</summary>
+    public const int ShortAddressLength = 32;
+
+    /// <summary>
+    /// An address as a table cell shows it: as it is when it holds at most <see cref="ShortAddressLength" /> characters, else its scheme and <c>://</c>, <c>…</c>, and as many of its last characters as make that length (an address
+    /// with no <c>://</c>: <c>…</c> and its last <c>ShortAddressLength - 1</c> characters). What tells local queues or topics apart is the ending, so the ending stays. It only shortens a value already cleaned by <see cref="Address(string)" /> or
+    /// <see cref="AddressesIn(string)" />: whatever was masked stays masked, and the whole cleaned value is the cell's title.
+    /// </summary>
+    /// <param name="cleaned">The cleaned address.</param>
+    public static string ShortAddress(string cleaned)
+    {
+        ArgumentNullException.ThrowIfNull(cleaned);
+
+        if (cleaned.Length <= ShortAddressLength)
+        {
+            return cleaned;
+        }
+
+        int scheme = cleaned.IndexOf("://", StringComparison.Ordinal);
+        string head = scheme > 0 && scheme + 3 < ShortAddressLength - 1 ? cleaned[..(scheme + 3)] : string.Empty;
+
+        return head + "…" + cleaned[^(ShortAddressLength - head.Length - 1)..];
+    }
+
     /// <summary>The first line of a message, cut at 160 characters.</summary>
     /// <param name="text">The text.</param>
     public static string FirstLine(string text)

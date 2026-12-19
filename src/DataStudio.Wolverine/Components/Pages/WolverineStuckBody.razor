@@ -100,7 +100,7 @@
                                                     {
                                                         <td class="ms-table-cell">@row.TenantId</td>
                                                     }
-                                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Address"><span class="ms-wm-clip ms-wm-clip-address">@row.Address</span></td>
+                                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Address">@(row.Address is { } address ? WolverineDisplay.ShortAddress(address) : null)</td>
                                                     <td class="ms-table-cell"><span title="@Preferences.FormatInSelectedTimeZone(row.Time, "yyyy-MM-dd HH:mm:ss")"><TimeAgo Timestamp="@row.Time" /></span></td>
                                                     @* Who holds the row is words (none, node 3), so the UI font. *@
                                                     <td class="ms-table-cell">@(row.OwnerId == 0 ? WolverineText.OwnerNone : WolverineText.OwnerNumber(WolverineDisplay.Number(row.OwnerId)))</td>

@@ -213,7 +213,7 @@ internal static class LiveWolverine
     /// <param name="query">More of the query string, starting with an ampersand, or none.</param>
     public static IRenderedComponent<WolverineDeadLetter> RenderDeadLetter(WolverineShellContext context, Guid id, string query = "")
     {
-        context.Navigate("studio/wolverine/dead-letter?id=" + id.ToString("D") + query);
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + id.ToString("D") + query);
         IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
 
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));

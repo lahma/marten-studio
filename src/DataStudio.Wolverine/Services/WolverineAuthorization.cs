@@ -173,6 +173,44 @@ internal sealed class WolverineAuthorization(
         return allowed;
     }
 
+    /// <summary>
+    /// The tenant ids of <paramref name="entry" /> the visitor may address, in the entry's order, at most <paramref name="max" /> of them: the store policy is asked <c>(Store, tenant, null)</c> about each, for one principal fetched
+    /// once. With no policy configured every one of them. A tenant whose question throws is not listed, and 9720 says so once; a principal the provider cannot name lists none.
+    /// </summary>
+    /// <param name="entry">The store.</param>
+    /// <param name="max">The most tenants to consider (and to ask about).</param>
+    /// <param name="cancellationToken">Checked between questions.</param>
+    public async ValueTask<IReadOnlyList<string>> FilterTenantsAsync(WolverineStoreEntry entry, int max, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        string[] candidates = [.. entry.TenantIds.Take(max)];
+
+        if (!IsEnabled)
+        {
+            return candidates;
+        }
+
+        if (candidates.Length == 0 || await PrincipalOrNullAsync(entry.Store, cancellationToken).ConfigureAwait(false) is not { } user)
+        {
+            return [];
+        }
+
+        List<string> allowed = [];
+
+        foreach (string tenant in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (await IsAuthorizedAsync(user, entry.Store, tenant, null, cancellationToken).ConfigureAwait(false))
+            {
+                allowed.Add(tenant);
+            }
+        }
+
+        return allowed;
+    }
+
     /// <summary>Who the circuit belongs to, <c>anonymous</c> when nothing has said, and <c>(unknown)</c> when the authentication state provider could not answer.</summary>
     public ValueTask<string> UserNameAsync() => StudioVisitor.NameOfAsync(authenticationStateProvider);
 

@@ -55,16 +55,38 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
 
         page.Find("h1").TextContent.Should().Be("Dead letter queue");
-        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Endpoint", "Replayable", "Replays");
-        Row(page, 0)[1..].Should().Equal("PlaceOrder", "InvalidOperationException boom", "local://orders/", "replayable", "0");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Endpoint", "Replays");
+        Row(page, 0)[1..].Should().Equal("PlaceOrder", "InvalidOperationException boom", "local://orders/", "0 marked for replay");
         page.Find("table.ms-table tbody td:nth-child(2)").GetAttribute("title").Should().Be("Orders.PlaceOrder", "the full name is in the title");
-        page.Find("table.ms-table tbody td:nth-child(2) a").GetAttribute("href").Should().Contain("wolverine/dead-letter?").And.Contain("id=" + letter.Id.ToString("D"));
+        page.Find("table.ms-table tbody td:nth-child(2) a").GetAttribute("href").Should().Contain("wolverine/dead-letters/message?").And.Contain("id=" + letter.Id.ToString("D"));
         page.Find("table.ms-table tbody td:nth-child(3)").GetAttribute("title").Should().Be("System.InvalidOperationException: boom\nsecond line", "the whole text is the cell's title");
         page.Find("table.ms-table tbody td:nth-child(3) .ms-wm-clip").Should().NotBeNull("the exception is one line, cut by an ellipsis");
         page.Find("table.ms-table tbody td:nth-child(4)").ClassList.Should().Contain("ms-table-cell-mono");
-        page.Find("table.ms-table tbody td:nth-child(4) .ms-wm-clip-address").TextContent.Should().Be("local://orders/");
+        page.Find("table.ms-table tbody td:nth-child(4)").GetAttribute("title").Should().Be("local://orders/", "the whole cleaned address is the cell's title");
         page.Find("table.ms-table tbody td:nth-child(1) span[title]").GetAttribute("title").Should().Be("2026-12-01 10:00:00", "the exact time is on hover, in the circuit's zone");
-        Text(page.Find(".ms-fact-line")).Should().Contain("1 dead letter").And.Contain("1 replayable");
+        Text(page.Find(".ms-fact-line")).Should().Contain("1 dead letter").And.Contain("1 marked for replay");
+    }
+
+    [Fact]
+    public void A_dead_letter_that_is_not_marked_for_replay_wears_no_chip_and_the_status_line_says_nothing_of_the_replay_until_one_is()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(replayable: false));
+
+        IRenderedComponent<WolverineDeadLetters> unmarked = Open(context);
+
+        unmarked.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().NotContain("Replayable");
+        Row(unmarked, 0)[^1].Should().Be("0", "the count of replays, and no chip for a dead letter that is not marked: \"not replayable\" read as \"this cannot be replayed\"");
+        unmarked.FindAll("table.ms-table tbody .ms-chip").Should().BeEmpty();
+        Text(unmarked.Find(".ms-fact-line")).Should().Be("1 dead letter");
+        unmarked.Markup.Should().NotContain("not replayable");
+
+        letters.Items.Add(FakeDeadLetters.Letter(replayable: true));
+        IRenderedComponent<WolverineDeadLetters> marked = Open(context);
+
+        marked.FindAll("table.ms-table tbody .ms-chip").Select(static x => x.TextContent).Should().Equal("marked for replay");
+        Text(marked.Find(".ms-fact-line")).Should().Contain("1 marked for replay");
     }
 
     [Fact]
@@ -143,9 +165,9 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mtenant=t1");
 
-        Text(page.Find(".ms-wdl-shared")).Should().Be("Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.");
+        Text(page.Find(".ms-wdl-shared")).Should().Be("Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant chosen does not filter them.");
         page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
-        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Tenant", "Endpoint", "Replayable", "Replays");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Failed at", "Message type", "Exception", "Tenant", "Endpoint", "Replays");
         // The tenant stands before the endpoint, which is cut.
         page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[3].TextContent).Should().BeEquivalentTo("t1", "t2");
     }
@@ -186,7 +208,7 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> none = Open(context);
 
-        none.FindAll("form label").Select(static x => x.TextContent).Should().Equal("Message type", "Exception type", "Endpoint", "Group by", "Failed from (UTC)", "Failed until (UTC)", "Replayable");
+        none.FindAll("form label").Select(static x => x.TextContent).Should().Equal("Message type", "Exception type", "Endpoint", "Group by", "Failed from (UTC)", "Failed until (UTC)", "Marked for replay");
         none.FindAll("#ms-wdl-group option").Select(static x => x.TextContent).Should().Equal("none", "message type", "exception type", "endpoint");
         none.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().NotContain("Replays");
 
@@ -211,7 +233,7 @@ public class WolverineDeadLettersPageTests
         quiet.Find("details.ms-filter-fold summary").TextContent.Should().Be("More filters");
         quiet.Find("details.ms-filter-fold").HasAttribute("open").Should().BeFalse("no folded filter is in force");
         quiet.Find("details.ms-filter-fold").GetAttribute("data-ms-remember").Should().Be("wolverine.dead-letters.filters", "the browser remembers the fold");
-        quiet.Find("details.ms-filter-fold").QuerySelectorAll("label").Select(static x => x.TextContent).Should().Contain(["Failed from (UTC)", "Failed until (UTC)", "Replayable"]);
+        quiet.Find("details.ms-filter-fold").QuerySelectorAll("label").Select(static x => x.TextContent).Should().Contain(["Failed from (UTC)", "Failed until (UTC)", "Marked for replay"]);
         quiet.Find("form > .ms-event-filter:first-child label").TextContent.Should().Be("Message type", "the filters a visitor starts from stand in the bar");
 
         IRenderedComponent<WolverineDeadLetters> filtered = Open(context, "?replayable=yes");

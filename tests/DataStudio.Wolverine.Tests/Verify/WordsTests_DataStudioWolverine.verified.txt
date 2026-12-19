@@ -79,14 +79,11 @@ archived
 [ChipLeader]
 leader
 
-[ChipNotReplayable]
-not replayable
-
 [ChipPastDue]
 past due
 
 [ChipReplayable]
-replayable
+marked for replay
 
 [ChipStale]
 stale
@@ -202,9 +199,6 @@ Owner node
 [ColumnRecordType]
 Record
 
-[ColumnReplayable]
-Replayable
-
 [ColumnReplays]
 Replays
 
@@ -269,7 +263,7 @@ Could not read this dead letter. The application's log has the reason.
 Dead letter
 
 [DeadLettersAbout]
-A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
+A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
 
 [DeadLettersLabel]
 Dead letter queue
@@ -437,7 +431,7 @@ Message type
 Message type contains
 
 [FilterReplayable]
-Replayable
+Marked for replay
 
 [FilterTo]
 Failed until
@@ -509,7 +503,7 @@ none
 less than a minute
 
 [MarkedReplayableUnreported]
-Marked the dead letters replayable. Wolverine did not report how many.
+Marked the dead letters for replay. Wolverine did not report how many.
 
 [MaskedHeader]
 masked
@@ -572,7 +566,7 @@ No dead letters match
 No dead letter matches these filters.
 
 [NoDurabilityAgent]
-This application's durability mode runs no durability agent, so the dead letters stay marked replayable until an agent runs.
+This application's durability mode runs no durability agent, so the dead letters stay marked for replay until an agent runs.
 
 [NoEndpoints]
 Wolverine has no endpoint of its own or of the application's.
@@ -746,7 +740,7 @@ Replaying dead letters
 WolverineModuleOptions.Capabilities.ReplayDeadLetters
 
 [ReplayExplanation]
-Replay marks the dead letters replayable. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. The studio sends nothing and runs no handler.
+Replay marks the dead letters for replay. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. The studio sends nothing and runs no handler.
 
 [ReplayMatchingTitle]
 Replay all matching dead letters?
@@ -758,7 +752,7 @@ Replay this dead letter?
 Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.
 
 [ReplayableNoun]
-replayable
+marked for replay
 
 [RestrictionPaused]
 paused
@@ -833,10 +827,10 @@ Actions on the selected dead letters
 Warning
 
 [SharedStoreList]
-Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.
+Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant chosen does not filter them.
 
 [SharedStoreMessages]
-Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant box does not filter them.
+Wolverine keeps no tenant filter inside one database: this store's messages are every tenant's, each with its tenant, and the tenant chosen does not filter them.
 
 [SourceInMemory]
 in memory
@@ -1052,10 +1046,10 @@ failed from <value> UTC
 exception message contains <value>
 
 [FilterWordReplayable(false)]
-not replayable
+not marked for replay
 
 [FilterWordReplayable(true)]
-replayable
+marked for replay
 
 [FilterWordTo("<value>")]
 failed until <value> UTC
@@ -1076,7 +1070,7 @@ Hide agents (<count>)
 in <duration>
 
 [MarkedReplayable("<count>", "<noun>")]
-Marked <count> <noun> replayable.
+Marked <count> <noun> for replay.
 
 [Minutes("<count>")]
 <count> minutes

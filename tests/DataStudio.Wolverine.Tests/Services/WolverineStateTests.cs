@@ -326,11 +326,11 @@ public class WolverineStateTests
         };
 
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
-        await state.ReloadAsync(TestContext.Current.CancellationToken);
+        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
         announced.Should().Be(0);
 
         parts.Registered = [.. parts.Registered, FakeMessageStore.Make("wolverinedb://postgresql/localhost/zzz/wolverine", MessageStoreRole.Ancillary)];
-        await state.ReloadAsync(TestContext.Current.CancellationToken);
+        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         announced.Should().Be(1);
         state.AvailableStores.Should().HaveCount(4);
@@ -352,5 +352,74 @@ public class WolverineStateTests
         context.Navigate("wolverine");
         await state.ApplyAddressAsync();
         state.ActiveStore!.Store.Should().Be(Billing, "an address that names nothing changes nothing");
+    }
+    [Fact]
+    public async Task The_tenant_list_asks_the_policy_once_a_tenant_for_one_visitor_when_the_store_in_scope_changes_or_a_page_reloads_and_never_on_a_navigation()
+    {
+        using WolverineShellContext context = new(
+            new FakeStoreParts
+            {
+                Main = FakeMessageStore.Make(Main, MessageStoreRole.Main, "red", "blue", "green"),
+                Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "x", "y")],
+            },
+            static o => o.StoreAuthorizationPolicy = "stores");
+        WolverineState state = StateOf(context);
+
+        int Asked(string store) => context.Authorization.Calls.Count(x => x.Resource.Store == store && x.Resource.TenantId is not null);
+
+        await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+        state.AvailableTenants.Should().Equal("blue", "green", "red");
+        Asked(Main).Should().Be(3, "the policy is asked about each listed tenant once");
+
+        // Navigations that move neither the store nor the page's reads: every page asks for the scope on its first render, and the selector and the frame both do.
+        context.Authorization.ClearCalls();
+        context.Navigate("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
+        await state.ApplyAddressAsync();
+        await state.ApplyAddressAsync();
+        context.Navigate("wolverine/stuck?mstore=" + Uri.EscapeDataString(Main));
+        await state.ApplyAddressAsync();
+        state.AvailableTenants.Should().Equal("blue", "green", "red");
+        Asked(Main).Should().Be(0, "a navigation on one store asks about no tenant");
+
+        // The store in scope changes: its tenants are asked about, once.
+        await state.SetStoreAsync(Billing);
+        state.AvailableTenants.Should().Equal("x", "y");
+        Asked(Billing).Should().Be(2);
+
+        context.Authorization.ClearCalls();
+        await state.SetStoreAsync(Main);
+        Asked(Main).Should().Be(3, "going back to a store is a change of the store in scope");
+
+        // A timer's reload (the Stores and Nodes pages) keeps the list: it asks again only when the store's tenant ids changed.
+        context.Authorization.ClearCalls();
+        await state.ReloadAsync(relistTenants: false, TestContext.Current.CancellationToken);
+        Asked(Main).Should().Be(0);
+
+        // A reload that says so asks again.
+        await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Asked(Main).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task The_tenant_list_holds_only_the_tenants_the_policy_allows_and_with_no_policy_every_one()
+    {
+        FakeStoreParts parts = new() { Main = FakeMessageStore.Make(Main, MessageStoreRole.Main, "red", "blue", "green") };
+
+        using (WolverineShellContext open = new(parts))
+        {
+            WolverineState state = StateOf(open);
+            await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+            state.AvailableTenants.Should().Equal("blue", "green", "red");
+            open.Authorization.Calls.Should().BeEmpty("with no policy nothing is asked");
+        }
+
+        using WolverineShellContext restricted = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        restricted.Authorization.Allow(static resource => resource.TenantId is null or "red");
+        WolverineState filtered = StateOf(restricted);
+        await filtered.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+
+        filtered.AvailableTenants.Should().Equal("red");
     }
 }

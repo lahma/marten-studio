@@ -215,7 +215,7 @@ public class WolverineStuckPageTests
         page.Find(".ms-finding-body .ms-table-scroll").ClassList.Should().Contain("ms-wm-flat", "one box: the finding's, with no border of the table's own");
         page.Find("table tbody tr td:last-child").ClassList.Should().Contain("ms-id-cell");
         page.Find("table tbody tr td:last-child .ms-id-text").GetAttribute("title").Should().NotBeNullOrEmpty();
-        page.Find("table tbody tr td:nth-child(2) .ms-wm-clip-address").Should().NotBeNull();
+        page.Find("table tbody tr td:nth-child(2)").GetAttribute("title").Should().NotBeNullOrEmpty("an address is cut to its ending and the whole cleaned one is the cell's title");
         page.Find("table tbody tr td:nth-child(4)").ClassList.Should().NotContain("ms-table-cell-mono", "who holds the row is words, in the UI font");
     }
 

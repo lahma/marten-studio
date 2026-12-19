@@ -230,4 +230,59 @@ public class WolverineDisplayAddressTests
 
         WolverineDisplay.AddressesIn("Node started on HOST/4242").Should().Be("Node started on HOST/4242");
     }
+    [Theory]
+    [InlineData("local://orders/")]
+    [InlineData("local://datastudio.sample.wolve")]
+    [InlineData("")]
+    [InlineData("rabbitmq://queue/checkout")]
+    public void An_address_of_at_most_32_characters_is_the_same_in_a_cell(string address)
+    {
+        address.Length.Should().BeLessThanOrEqualTo(WolverineDisplay.ShortAddressLength);
+        WolverineDisplay.ShortAddress(address).Should().Be(address);
+    }
+
+    [Theory]
+    [InlineData("placeorder")]
+    [InlineData("notifypartner")]
+    [InlineData("syncinventory")]
+    public void A_long_address_keeps_its_scheme_and_its_ending_at_exactly_32_characters_so_what_tells_two_apart_is_shown(string queue)
+    {
+        string address = "local://datastudio.sample.wolverine.messaging." + queue + "/";
+
+        string cell = WolverineDisplay.ShortAddress(address);
+
+        cell.Length.Should().Be(WolverineDisplay.ShortAddressLength);
+        cell.Should().StartWith("local://…").And.EndWith(queue + "/").And.Be("local://…" + address[^(WolverineDisplay.ShortAddressLength - "local://…".Length)..]);
+    }
+
+    [Fact]
+    public void Different_local_queues_with_one_long_prefix_are_told_apart_by_their_cells()
+    {
+        string[] queues = ["placeorder", "notifypartner", "syncinventory", "remindcustomer"];
+
+        queues.Select(static x => WolverineDisplay.ShortAddress("local://datastudio.sample.wolverine.messaging." + x + "/")).Distinct().Should().HaveCount(queues.Length);
+    }
+
+    [Fact]
+    public void A_masked_value_stays_masked_in_the_cell_and_the_cell_shortens_only_what_is_cleaned()
+    {
+        string cleaned = WolverineDisplay.Address("http://user:pw@hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token?code=abc123");
+
+        string cell = WolverineDisplay.ShortAddress(cleaned);
+
+        cell.Length.Should().Be(WolverineDisplay.ShortAddressLength);
+        cell.Should().NotContain("pw").And.NotContain("xoxb").And.NotContain("abc123");
+        cell.Should().EndWith("?code=" + WolverineText.MaskedQueryValue);
+    }
+
+    [Fact]
+    public void An_address_with_no_scheme_is_an_ellipsis_and_its_last_31_characters()
+    {
+        string text = "datastudio.sample.wolverine.messaging.placeorder";
+
+        string cell = WolverineDisplay.ShortAddress(text);
+
+        cell.Should().Be("…" + text[^31..]);
+        cell.Length.Should().Be(WolverineDisplay.ShortAddressLength);
+    }
 }

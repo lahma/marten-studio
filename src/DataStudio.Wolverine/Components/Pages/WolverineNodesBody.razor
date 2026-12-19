@@ -361,7 +361,7 @@
 
     private async Task TickAsync(CancellationToken cancellationToken)
     {
-        await State.ReloadAsync(cancellationToken);
+        await State.ReloadAsync(relistTenants: false, cancellationToken);
         await LoadAsync(cancellationToken);
         refreshError = null;
         await InvokeAsync(StateHasChanged);

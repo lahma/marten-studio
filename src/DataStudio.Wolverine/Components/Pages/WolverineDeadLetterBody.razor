@@ -14,14 +14,30 @@
    facts and its headers at the side. It reads once per address, after the frame's Ready - never while prerendering. A malformed id, a missing dead letter and one the visitor may not read show one sentence, so a
    refusal does not tell a visitor that the id exists. The body is drawn by the shell's JsonView or as its size: never deserialized into a CLR type, never downloaded. *@
 
-<div class="ms-page">
-    <nav class="ms-db-breadcrumb" aria-label="Breadcrumb">
-        <a href="@BackHref">@WolverineText.BackToQueue</a>
-        <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
-        <span>@(deadLetter is null ? WolverineText.DeadLetterTitle : WolverineDisplay.ShortName(deadLetter.MessageType))</span>
-    </nav>
-
-    <PageHeader Title="@HeaderTitle" TitleDetail="@HeaderId" Identity="@IdentityLine" Actions="@WriteActions" />
+<div class="ms-page ms-doc-detail-page">
+    @* The head is the document detail's (D55, the detail shape): the way back and the message type's name beside the title inside the head, the id in the title's detail, and one identity line that says what this dead letter is. *@
+    <PageHeader Title="@WolverineText.DeadLetterTitle" Identity="@IdentityLine" Actions="@WriteActions">
+        @* The id of a dead letter that was found: a malformed, a missing and a refused id are one sentence in one markup (it names nothing of any of them). *@
+        <TitleDetail>@if (HeaderId is { } headerId){<span class="ms-mono ms-detail-id">@headerId</span>}</TitleDetail>
+        <TitleContent>
+            <nav class="ms-breadcrumb ms-detail-crumb" aria-label="Breadcrumb">
+                <a href="@BackHref">@WolverineText.BackToQueue</a>
+                <span aria-hidden="true">/</span>
+                @if (deadLetter is null)
+                {
+                    <span>@WolverineText.DeadLetterTitle</span>
+                }
+                else if (TypeHref is { } typeHref)
+                {
+                    <a href="@typeHref" title="@deadLetter.MessageType">@WolverineDisplay.ShortName(deadLetter.MessageType)</a>
+                }
+                else
+                {
+                    <span title="@deadLetter.MessageType">@WolverineDisplay.ShortName(deadLetter.MessageType)</span>
+                }
+            </nav>
+        </TitleContent>
+    </PageHeader>
 
     @if (outcome is not null)
     {
@@ -52,8 +68,8 @@
     }
     else
     {
-        <div class="ms-wdl-grid">
-            <div class="ms-wdl-primary" data-ms-main>
+        <div class="ms-split ms-doc-detail-split">
+            <div class="ms-split-pane ms-doc-detail-json" data-ms-main>
                 @switch (deadLetter.Body.Kind)
                 {
                     case WolverineBodyKind.Json:
@@ -71,83 +87,83 @@
                 }
             </div>
 
-            @* The side's sections are the sections of the other pages: a small heading over a rule (`.ms-section > h2`), never a page-sized one. A type name or an address is drawn with BreakableName, so it breaks at its dots and never in a word. *@
-            <aside class="ms-wdl-side" aria-label="@WolverineText.FactsLabel">
-                <section class="ms-section">
-                    <h2>@WolverineText.SectionException</h2>
-                    <FactLine Label="@WolverineText.SectionException">
-                        @BreakableFact(WolverineText.FactExceptionType, deadLetter.ExceptionType)
+            @* The side is the document detail's metadata panel (DocumentMetadataPanel): a small heading and a key and value list a section, the identity line's facts (failed at, tenant) not repeated. An id, a type name, a header name
+               and an address are in the code font, a type name and an address with soft breaks; a time and a count are in the UI font. *@
+            <aside class="ms-split-pane ms-doc-meta ms-doc-detail-meta" aria-label="@WolverineText.FactsLabel">
+                <section class="ms-doc-meta-section">
+                    <h3 class="ms-doc-meta-title">@WolverineText.SectionException</h3>
+                    <div class="ms-kv">
+                        @KeyBreakable(WolverineText.FactExceptionType, deadLetter.ExceptionType)
+                        @if (deadLetter.ExceptionMessage.Length > 0)
+                        {
+                            @* A long fact folds: the message is one line cut by an ellipsis, and whole when it is opened. *@
+                            <div class="ms-kv-row">
+                                <span class="ms-kv-key">@WolverineText.FactExceptionMessage</span>
+                                <span class="ms-kv-value ms-wm-kv-fold"><LineDisclosure Kind="@LineDisclosure.Datum" Text="@deadLetter.ExceptionMessage" /></span>
+                            </div>
+                        }
                         @if (deadLetter.FailureTitle is { } title)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactFailureTitle" Value="@title" />
+                            <div class="ms-kv-row">
+                                <span class="ms-kv-key">@WolverineText.FactFailureTitle</span>
+                                <span class="ms-kv-value"><BreakableName Value="@title" /></span>
+                            </div>
                         }
                         @if (deadLetter.FailureGroup is { } group)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactFailureGroup" Value="@group" />
+                            @KeyMono(WolverineText.FactFailureGroup, group)
                         }
-                    </FactLine>
-                    @if (deadLetter.ExceptionMessage.Length > 0)
-                    {
-                        @* A long fact folds: the message is one line cut by an ellipsis, and whole when it is opened. *@
-                        <span class="ms-muted">@WolverineText.FactExceptionMessage</span>
-                        <LineDisclosure Kind="@LineDisclosure.Datum" Text="@deadLetter.ExceptionMessage" />
-                    }
-
+                    </div>
                 </section>
 
-                <section class="ms-section">
-                    <h2>@WolverineText.SectionEnvelope</h2>
-                    <FactLine Label="@WolverineText.SectionEnvelope">
-                        @BreakableFact(WolverineText.FactSource, deadLetter.Source)
+                <section class="ms-doc-meta-section">
+                    <h3 class="ms-doc-meta-title">@WolverineText.SectionEnvelope</h3>
+                    <div class="ms-kv">
+                        @KeyBreakable(WolverineText.FactSource, deadLetter.Source)
                         @if (deadLetter.Destination is { } destination)
                         {
-                            @BreakableFact(WolverineText.FactDestination, destination)
+                            @KeyBreakable(WolverineText.FactDestination, destination)
                         }
-                        @BreakableFact(WolverineText.FactReceivedAt, deadLetter.Endpoint)
+                        @KeyBreakable(WolverineText.FactReceivedAt, deadLetter.Endpoint)
                         @if (deadLetter.ReplyUri is { } reply)
                         {
-                            @BreakableFact(WolverineText.FactReplyUri, reply)
+                            @KeyBreakable(WolverineText.FactReplyUri, reply)
                         }
-                        <Fact LabelFirst="true" Label="@WolverineText.FactSentAt" Value="@Text(deadLetter.SentAt)" />
+                        @KeyText(WolverineText.FactSentAt, Text(deadLetter.SentAt))
                         @if (deadLetter.ExecutionTime is { } execution)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactExecutionTime" Value="@Text(execution)" />
+                            @KeyText(WolverineText.FactExecutionTime, Text(execution))
                         }
                         @if (deadLetter.CorrelationId is { } correlation)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactCorrelationId" Value="@correlation" />
+                            @KeyMono(WolverineText.FactCorrelationId, correlation)
                         }
                         @if (deadLetter.ConversationId is { } conversation)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactConversationId" Value="@conversation" />
+                            @KeyMono(WolverineText.FactConversationId, conversation)
                         }
                         @if (deadLetter.SagaId is { } saga)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactSagaId" Value="@saga" />
+                            @KeyMono(WolverineText.FactSagaId, saga)
                         }
-                        @if (deadLetter.TenantId is { } tenant)
-                        {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactTenant" Value="@tenant" />
-                        }
-                        <Fact LabelFirst="true" Label="@WolverineText.FactAttempts" Value="@WolverineDisplay.Number(deadLetter.Attempts)" />
+                        @KeyText(WolverineText.FactAttempts, WolverineDisplay.Number(deadLetter.Attempts))
                         @if (deadLetter.Features.ReplayHistory)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactReplayCount" Value="@WolverineDisplay.Number(deadLetter.ReplayCount)" />
+                            @KeyText(WolverineText.FactReplayCount, WolverineDisplay.Number(deadLetter.ReplayCount))
                             @if (deadLetter.LastReplayedAt is { } replayed)
                             {
-                                <Fact LabelFirst="true" Label="@WolverineText.FactLastReplayedAt" Value="@Text(replayed)" />
+                                @KeyText(WolverineText.FactLastReplayedAt, Text(replayed))
                             }
                         }
                         @if (deadLetter.ArchivedAt is { } archived)
                         {
-                            <Fact LabelFirst="true" Label="@WolverineText.FactArchivedAt" Value="@Text(archived)" />
+                            @KeyText(WolverineText.FactArchivedAt, Text(archived))
                         }
-                    </FactLine>
-
+                    </div>
                 </section>
 
-                <section class="ms-section">
-                    <h2>@WolverineText.SectionHeaders</h2>
+                <section class="ms-doc-meta-section">
+                    <h3 class="ms-doc-meta-title">@WolverineText.SectionHeaders</h3>
                     @if (deadLetter.Headers.Count == 0)
                     {
                         <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.NoHeaders" />
@@ -155,7 +171,7 @@
                     else
                     {
                         <TableScroll Label="@WolverineText.SectionHeaders">
-                            <table class="ms-table ms-wm-headers">
+                            <table class="ms-table ms-doc-meta-table ms-wm-headers">
                                 <thead>
                                     <tr>
                                         <th>@WolverineText.ColumnHeaderName</th>
@@ -234,31 +250,38 @@
 
     private string BackHref => backTo.Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant);
 
-    private string HeaderTitle => deadLetter is null ? WolverineText.DeadLetterTitle : WolverineDisplay.ShortName(deadLetter.MessageType);
+    /// <summary>The id of the dead letter the page read, or none.</summary>
+    private string? HeaderId => deadLetter is { } letter ? letter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture) : null;
 
-    private RenderFragment? HeaderId => deadLetter is null
-        ? null
-        : @<span title="@deadLetter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture)">@deadLetter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture)</span>;
+    /// <summary>The list filtered to this dead letter's message type, when the list's message-type filter can say it (it compares exactly, and takes a value of at most <see cref="WolverineDeadLetterFilter.MaxTextLength" />); otherwise none.</summary>
+    private string? TypeHref => deadLetter is { } letter && letter.MessageType.Trim() == letter.MessageType && letter.MessageType.Length <= WolverineDeadLetterFilter.MaxTextLength
+        ? new WolverineDeadLetterFilter { MessageType = letter.MessageType }.Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant)
+        : null;
 
-    /// <summary>Failed at, the exception, whether it is replayable, how many attempts and its tenant: what the dead letter is, before its body.</summary>
+    /// <summary>What this dead letter is, before its body: its message type in full (the code font), when it failed, its tenant, and whether it is marked for replay. The exception and the attempts are the side's.</summary>
     private RenderFragment? IdentityLine => deadLetter is not { } letter
         ? null
         : @<text>
-            <FactLine Label="@WolverineText.DeadLettersStatusLabel">
-                <Fact LabelFirst="true" Label="@WolverineText.ColumnFailedAt" Value="@Text(letter.FailedAt)" />
-                <Fact LabelFirst="true" Label="@WolverineText.SectionException" Value="@WolverineDisplay.ShortName(letter.ExceptionType)" Title="@letter.ExceptionType" />
-                <Fact Value="@WolverineDisplay.Number(letter.Attempts)" Label="@WolverineDisplay.Noun(letter.Attempts, WolverineText.AttemptNoun, WolverineText.AttemptsNoun)" />
-                @if (letter.TenantId is { } tenant)
-                {
-                    <Fact LabelFirst="true" Label="@WolverineText.FactTenant" Value="@tenant" />
-                }
-            </FactLine>
-            <span class="ms-chip">@(letter.Replayable ? WolverineText.ChipReplayable : WolverineText.ChipNotReplayable)</span>
-            @if (letter.ArchivedAt is not null)
+            <span class="ms-mono ms-detail-type">@letter.MessageType</span>
+            <span>@WolverineText.ColumnFailedAt @Text(letter.FailedAt)</span>
+            @if (letter.TenantId is { } tenant)
             {
-                <span class="ms-chip">@WolverineText.ChipArchived</span>
+                <span>@WolverineText.FactTenant @tenant</span>
+            }
+            @if (letter.Replayable)
+            {
+                <span class="ms-chip">@WolverineText.ChipReplayable</span>
             }
         </text>;
+
+    private static RenderFragment KeyMono(string key, string value) =>
+        @<div class="ms-kv-row"><span class="ms-kv-key">@key</span><span class="ms-kv-value ms-mono">@value</span></div>;
+
+    private static RenderFragment KeyBreakable(string key, string value) =>
+        @<div class="ms-kv-row"><span class="ms-kv-key">@key</span><span class="ms-kv-value ms-mono"><BreakableName Value="@value" /></span></div>;
+
+    private static RenderFragment KeyText(string key, string value) =>
+        @<div class="ms-kv-row"><span class="ms-kv-key">@key</span><span class="ms-kv-value">@value</span></div>;
 
     /// <summary>Why Replay is not offered: the capability, or an archived dead letter, which Wolverine's replay skips by id and marks nothing.</summary>
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
@@ -354,10 +377,6 @@
     private const int LongHeaderValue = 48;
 
     private static bool IsLong(string value) => value.Length > LongHeaderValue || value.Contains('\n', StringComparison.Ordinal);
-
-    /// <summary>A fact whose value is a type name or an address, in the fact's own markup with the value drawn by BreakableName: a <see cref="Fact" />'s value is text and breaks anywhere.</summary>
-    private static RenderFragment BreakableFact(string label, string value) =>
-        @<li class="ms-fact"><span class="ms-fact-label">@label</span> <span class="ms-fact-value"><BreakableName Value="@value" /></span></li>;
 
     private string Text(DateTimeOffset time) => Preferences.FormatInSelectedTimeZone(time, "yyyy-MM-dd HH:mm:ss");
 

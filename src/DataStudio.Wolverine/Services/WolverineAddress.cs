@@ -37,8 +37,8 @@ internal static class WolverineAddress
     /// <summary>The message handlers.</summary>
     public const string HandlersRoute = "wolverine/handlers";
 
-    /// <summary>One dead letter.</summary>
-    public const string DeadLetterRoute = "wolverine/dead-letter";
+    /// <summary>One dead letter, below its list's address (as the store kit's detail pages are below their lists'), so the rail lights the list.</summary>
+    public const string DeadLetterRoute = "wolverine/dead-letters/message";
 
     /// <summary>The query-string name the dead letter's id travels under.</summary>
     public const string IdParameter = "id";

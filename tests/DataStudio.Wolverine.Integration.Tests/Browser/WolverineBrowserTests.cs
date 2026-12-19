@@ -103,7 +103,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     /// <summary>Every visible body row of a data table that is taller than the table's row height allows with a chip or a link in it: a cell that wraps.</summary>
     private const string TallRowsScript =
         """
-        () => [...document.querySelectorAll('table.ms-table tbody tr')].filter(e => e.checkVisibility() && e.closest('.ms-wdl-side') === null && ![...e.cells].some(c => c.colSpan > 1) && e.getBoundingClientRect().height > 40)
+        () => [...document.querySelectorAll('table.ms-table tbody tr')].filter(e => e.checkVisibility() && e.closest('.ms-doc-meta') === null && ![...e.cells].some(c => c.colSpan > 1) && e.getBoundingClientRect().height > 40)
             .map(e => Math.round(e.getBoundingClientRect().height) + ' px: ' + e.innerText.replace(/\s+/g, ' ').slice(0, 80))
         """;
 
@@ -143,7 +143,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     internal static async Task<string> FirstDeadLetterAddressAsync(StudioPage studio, SampleSite host, string query = "")
     {
         await studio.GoAsync(host.WolverineUrl("dead-letters" + query));
-        ILocator link = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr td a[href*='dead-letter?']").First;
+        ILocator link = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr td a[href*='dead-letters/message?']").First;
         await link.WaitForAsync(new LocatorWaitForOptions { Timeout = (float) Patience.TotalMilliseconds });
 
         // The property, not the attribute: the studio's links are relative to its base address.
@@ -260,12 +260,21 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
             List<string> measurements = [];
 
-            async Task<double> MeasureAsync(string name)
+            // A measurement of the quiet page would pass the budget too: what it measured is asserted to have been there (the tenant in the address is what makes the notice stand).
+            List<string> missing = [];
+
+            async Task<double> MeasureAsync(string name, params string[] expected)
             {
                 JsonElement m = await studio.Page.EvaluateAsync<JsonElement>(StandingLinesScript);
                 double top = m.GetProperty("mainTop").GetDouble();
                 double standing = m.GetProperty("standing").GetDouble();
                 string lines = string.Join(", ", m.GetProperty("lines").EnumerateArray().Select(static x => x.GetString()));
+
+                foreach (string line in expected.Where(x => !lines.Contains(x, StringComparison.Ordinal)))
+                {
+                    missing.Add($"{name}: the standing line '{line}' was not on the page (the lines were: {lines})");
+                }
+
                 measurements.Add(string.Format(CultureInfo.InvariantCulture, "{0}: main content top {1:0.#} px with the standing lines present ({2}), the rows of those lines {3:0.#} px, so {4:0.#} px of {5:0} px", name, top, lines, standing, top - standing, MainBudget));
 
                 return top - standing;
@@ -274,14 +283,14 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             // Scheduled messages: the notice that stays is on the page. It stands only while a tenant is chosen (D55 rule 4: it changes how to read the list only then), so the address chooses one.
             await studio.GoAsync(fixture.Host.WolverineUrl("scheduled") + "?mtenant=" + DataStudioTenant);
             await SettledAsync(studio, "scheduled");
-            double scheduled = await MeasureAsync("Scheduled messages (notice)");
+            double scheduled = await MeasureAsync("Scheduled messages (notice)", "ms-line-disclosure-notice");
 
             // The Dead letter queue: the notice, then a write's outcome sentence (one row selected and replayed), then, reported only, the selection bar with another row selected.
             await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters") + "?mtenant=" + DataStudioTenant);
             await SettledAsync(studio, "dead letters");
             ILocator boxes = studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]");
             await boxes.First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
-            double notice = await MeasureAsync("Dead letter queue (notice)");
+            double notice = await MeasureAsync("Dead letter queue (notice)", "ms-wdl-shared");
 
             await boxes.First.CheckAsync();
             await studio.Page.Locator("[role=group] button", new PageLocatorOptions { HasTextString = "Replay selected" }).First.ClickAsync();
@@ -290,7 +299,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await dialog.Locator("button.ms-button-primary").ClickAsync();
             await studio.Page.Locator("[role=status][aria-label='" + WolverineText.OutcomeLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
             await SettledAsync(studio, "dead letters after a write");
-            double outcome = await MeasureAsync("Dead letter queue (notice, outcome)");
+            double outcome = await MeasureAsync("Dead letter queue (notice, outcome)", "ms-wdl-shared", WolverineText.OutcomeLabel);
 
             await studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]").Nth(1).CheckAsync();
             await studio.Page.Locator("[role=group][aria-label='" + WolverineText.SelectionBarLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
@@ -304,6 +313,8 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             {
                 TestContext.Current.TestOutputHelper?.WriteLine(line);
             }
+
+            missing.Should().BeEmpty("every standing line the measurement names was on the page");
 
             foreach ((string name, double top) in new[] { ("Scheduled messages", scheduled), ("Dead letter queue, notice", notice), ("Dead letter queue, notice and outcome", outcome) })
             {
@@ -383,6 +394,127 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             problems.Should().BeEmpty("the Wolverine pages read as the Marten pages do: {0}", string.Join("; ", problems));
             studio.AssertClean("measuring the header, the rows and the tables");
+        });
+    }
+
+    /// <summary>Every visible rail entry the shell lights: the page's own is the only one.</summary>
+    private const string ActiveRailScript = "() => [...document.querySelectorAll('.ms-sidebar .ms-nav-active')].filter(e => e.checkVisibility()).map(e => e.textContent.trim())";
+
+    /// <summary>WM-15 item 4: on every Wolverine page, the detail included, the rail lights the page's own entry and no other.</summary>
+    [BrowserFact]
+    public async Task Every_wolverine_page_lights_its_own_rail_entry_and_the_one_dead_letter_lights_the_queue()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-rail", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            List<string> problems = [];
+
+            foreach ((string name, string path, string entry) in new[]
+            {
+                ("Message stores", "", "Message stores"),
+                ("Dead letter queue", "dead-letters", "Dead letter queue"),
+                ("One dead letter", "dead-letter", "Dead letter queue"),
+                ("Stuck messages", "stuck", "Stuck messages"),
+                ("Scheduled messages", "scheduled", "Scheduled messages"),
+                ("Nodes and agents", "nodes", "Nodes and agents"),
+                ("Message handlers", "handlers", "Message handlers"),
+            })
+            {
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                await studio.GoAsync(address);
+                await SettledAsync(studio, name);
+
+                string[] active = await studio.Page.EvaluateAsync<string[]>(ActiveRailScript);
+
+                if (active.Length != 1 || active[0] != entry)
+                {
+                    problems.Add($"{name} ({new Uri(studio.Page.Url).AbsolutePath}): the rail lights [{string.Join(", ", active)}], expected only '{entry}'");
+                }
+            }
+
+            problems.Should().BeEmpty("the rail lights the page's own entry: {0}", string.Join("; ", problems));
+            studio.AssertClean("walking the rail");
+        });
+    }
+
+    /// <summary>WM-15 item 3: with "Other…" open the header is still one 56 px row, on a Wolverine page and on a Marten page, at 1440 px.</summary>
+    [BrowserFact]
+    public async Task The_header_stays_one_row_with_other_open_on_a_wolverine_page_and_on_a_marten_page()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-other-open", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+            List<string> problems = [];
+            List<string> measurements = [];
+
+            foreach ((string name, string address, string select, string box) in new[]
+            {
+                ("Wolverine dead letter queue", fixture.Host.WolverineUrl("dead-letters"), "#ms-wolverine-tenant", "#ms-wolverine-tenant-other"),
+                ("Marten overview", fixture.Host.Url(SampleSite.StudioPath + "/marten"), "#ms-tenant-select", "#ms-tenant-other"),
+            })
+            {
+                await studio.GoAsync(address);
+                await studio.Page.Locator("header.ms-header " + select).WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+                await studio.WaitForInteractiveAsync();
+
+                double closed = await studio.Page.EvaluateAsync<double>(HeaderHeightScript);
+
+                await studio.Page.SelectOptionAsync(select, " (other)");
+                await studio.Page.Locator("header.ms-header " + box).WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+
+                double open = await studio.Page.EvaluateAsync<double>(HeaderHeightScript);
+                double[] tops = await studio.Page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('header.ms-header .ms-scope-selector > .ms-header-control')].map(e => Math.round(e.getBoundingClientRect().top))");
+                double find = await studio.Page.EvaluateAsync<double>("() => { const f = document.querySelector('header.ms-header .ms-header-find'); return f === null ? -1 : f.getBoundingClientRect().width; }");
+                string parts = await studio.Page.EvaluateAsync<string>("() => [...document.querySelectorAll('header.ms-header, header.ms-header > *, header.ms-header .ms-scope-selector > *, header.ms-header .ms-header-right > *')].map(e => (e.className.toString().split(' ')[0] || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height)).join('; ')");
+                measurements.Add(string.Format(CultureInfo.InvariantCulture, "{0}: header {1:0.#} px closed, {2:0.#} px with Other… open (Find box {3:0.#} px wide) [{4}]", name, closed, open, find, parts));
+
+                if (Math.Abs(open - closed) > 1 || open > 57)
+                {
+                    problems.Add($"{name}: the header is {open:0.#} px with Other… open ({closed:0.#} px closed), expected one 56 px row");
+                }
+
+                if (tops.Distinct().Count() > 1)
+                {
+                    problems.Add($"{name}: the selector's controls stand on {tops.Distinct().Count()} rows ({string.Join(", ", tops)}) with Other… open");
+                }
+            }
+
+            foreach (string line in measurements)
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(line);
+            }
+
+            problems.Should().BeEmpty("the header is one row with Other… open: {0}; {1}", string.Join("; ", problems), string.Join(" | ", measurements));
+            studio.AssertClean("opening Other… in the header");
+        });
+    }
+
+    /// <summary>WM-15 item 5: the one dead letter's main content starts where the Marten document detail's does on the same host.</summary>
+    [BrowserFact]
+    public async Task The_one_dead_letters_main_starts_where_the_marten_document_detail_does()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-detail-top", fixture.Host, "staff", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
+
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host));
+            await SettledAsync(studio, "one dead letter");
+            double dead = (await studio.Page.EvaluateAsync<JsonElement>(MeasureScript)).GetProperty("mainTop").GetDouble();
+
+            // A Marten document of the sample's store: its order collection (seven documents), and the first row. The studio's links are relative to its base, so they are read as the property.
+            await studio.GoAsync(fixture.Host.Url(SampleSite.StudioPath + "/marten/documents"));
+            ILocator collection = studio.Page.Locator("a[href*='documents/order']").First;
+            await collection.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+            await studio.GoAsync(await collection.EvaluateAsync<string>("e => e.href"));
+            ILocator row = studio.Page.Locator("a[href*='/doc?']").First;
+            await row.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+            await studio.GoAsync(await row.EvaluateAsync<string>("e => e.href"));
+            await SettledAsync(studio, "document detail");
+            double document = (await studio.Page.EvaluateAsync<JsonElement>(MeasureScript)).GetProperty("mainTop").GetDouble();
+
+            TestContext.Current.TestOutputHelper?.WriteLine(string.Format(CultureInfo.InvariantCulture, "One dead letter: main content top {0:0.#} px; Marten document detail: {1:0.#} px", dead, document));
+            Math.Abs(dead - document).Should().BeLessThanOrEqualTo(2, $"the dead letter's main starts at {dead:0.#} px and the Marten document detail's at {document:0.#} px (D55, the detail shape)");
+            studio.AssertClean("measuring the detail pages");
         });
     }
 
@@ -466,10 +598,10 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await dialog.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
             await dialog.Locator("button.ms-button-primary").ClickAsync();
 
-            ILocator outcome = studio.Page.Locator("[role=status]").Filter(new LocatorFilterOptions { HasText = "replayable" });
+            ILocator outcome = studio.Page.Locator("[role=status]").Filter(new LocatorFilterOptions { HasText = "for replay" });
             await outcome.First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
 
-            Regex.Replace(await outcome.First.InnerTextAsync(), @"\s+", " ").Should().Match("*Marked 1 * replayable.*");
+            Regex.Replace(await outcome.First.InnerTextAsync(), @"\s+", " ").Should().Match("*Marked 1 * for replay.*");
             studio.AssertClean("replaying one dead letter");
         });
     }

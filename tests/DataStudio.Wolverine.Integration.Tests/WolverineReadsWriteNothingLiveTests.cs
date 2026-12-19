@@ -94,7 +94,7 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
 
             WolverineState state = context.Services.GetRequiredService<WolverineState>();
             await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
-            await state.ReloadAsync(TestContext.Current.CancellationToken);
+            await state.ReloadAsync(cancellationToken: TestContext.Current.CancellationToken);
             await state.SetTenantAsync("red");
             await state.SetTenantAsync(null);
 

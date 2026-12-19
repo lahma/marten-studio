@@ -141,9 +141,10 @@ number that has a page links to it.
 ### Dead letter queue
 
 A store's dead letters, 50 to a page, in the order Wolverine's own query returns them: when it failed, the message type, the exception type and the first line of its message, the
-endpoint it was received at, its tenant when it has one, whether it is marked replayable, and how many times it was replayed when the store keeps that.
+endpoint it was received at (shortened to its ending in the table, the whole address on hover), its tenant when it has one, and how many times it was replayed when the store keeps that,
+with a *marked for replay* chip on a dead letter that Wolverine's replay has marked (Wolverine's own flag is called replayable; a dead letter that is not marked wears no chip).
 Filters: message type, exception type, the exception message (where the store can match it), the endpoint, a failure time window in your time zone,
-replayable, and archived (where the store archives); the less used ones fold under *More filters*, which opens by itself while one of them is in force.
+whether it is marked for replay, and archived (where the store archives); the less used ones fold under *More filters*, which opens by itself while one of them is in force.
 *Group by* shows counts per message type, exception type, endpoint or failure group instead, each a link that filters the list. The filters are
 Wolverine's own query; a header filter is never offered, because Wolverine evaluates one in memory over every match.
 
@@ -151,10 +152,10 @@ On a store shared by several tenants, one line says that the list shows every te
 
 ### One dead letter
 
-Its message type, id, failure time, exception type, replayable state, attempts and tenant; then the body, drawn by the studio's JSON viewer when it is
-JSON (never deserialized into your message type) and otherwise as its size and content type, and not drawn at all above 1 MiB; and beside it the whole
-exception message, the envelope's facts (source, destination, sent and execution times, correlation and conversation ids, saga id, attempts, replays)
-and its headers. The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `x-api-key` are masked. Opening one is audited (9704).
+It is at `/studio/wolverine/dead-letters/message`, under its list, so the rail lights the Dead letter queue. Its head is a document's: the way back to the queue and the message type (a link to the queue filtered
+to that type) beside the title, the id in the title, and one line of what it is (the message type in full, when it failed, its tenant, and whether it is marked for replay); then the body, drawn by the studio's JSON viewer when it is
+JSON (never deserialized into your message type) and otherwise as its size and content type, and not drawn at all above 1 MiB; and beside it, as a document's metadata panel, the exception (type, the whole message, failure, failure group),
+the envelope's facts (source, destination, sent and execution times, correlation and conversation ids, saga id, attempts, replays) and its headers. The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `x-api-key` are masked. Opening one is audited (9704).
 
 ### Replay and discard
 

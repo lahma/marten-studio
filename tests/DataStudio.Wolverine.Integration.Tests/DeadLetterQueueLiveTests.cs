@@ -66,7 +66,7 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderQueue(context, "?group=failure").FindAll("table.ms-table tbody tr").Should().NotBeEmpty();
 
             var detail = LiveWolverine.RenderDeadLetter(context, first);
-            detail.Find("h1").TextContent.Should().Contain("PlaceOrder");
+            detail.Find(".ms-page-head nav.ms-breadcrumb").TextContent.Should().Contain("PlaceOrder");
             detail.Markup.Should().Contain("orderId").And.NotContain("top-secret-token");
             detail.FindAll("aside table tbody tr").Select(static x => string.Join('|', x.QuerySelectorAll("td").Select(static y => y.TextContent.Trim()))).Should().Contain("Authorization|masked");
             context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Action == "OpenDeadLetter" && x.Succeeded);
@@ -126,7 +126,7 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
             queue.Markup.Should().NotContain("Seeded.");
             LiveWolverine.RenderQueue(tenant, "?group=type" + address).Markup.Should().NotContain("Seeded.", "no group key of a shared store");
 
-            LiveWolverine.RenderDeadLetter(tenant, mine, address).Find("h1").TextContent.Should().Contain("Mine");
+            LiveWolverine.RenderDeadLetter(tenant, mine, address).Find(".ms-page-head nav.ms-breadcrumb").TextContent.Should().Contain("Mine");
             LiveWolverine.RenderDeadLetter(tenant, theirs, address).Markup.Should().NotContain("Theirs").And.Contain("That dead letter was not found.");
         }
         finally

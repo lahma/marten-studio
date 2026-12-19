@@ -178,7 +178,7 @@
                                     {
                                         <td class="ms-table-cell">@row.TenantId</td>
                                     }
-                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Destination"><span class="ms-wm-clip ms-wm-clip-address">@row.Destination</span></td>
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Destination">@(row.Destination is { } destination ? WolverineDisplay.ShortAddress(destination) : null)</td>
                                     <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.Attempts)</td>
                                     @if (listed.ShowsSource)
                                     {

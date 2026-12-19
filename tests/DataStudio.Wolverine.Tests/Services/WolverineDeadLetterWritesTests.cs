@@ -255,7 +255,7 @@ public class WolverineDeadLetterWritesTests
 
         WolverineWriteResult result = await One(rig, WolverineCapability.ReplayDeadLetters, letter.Id);
 
-        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter replayable.", 1));
+        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
         (string operation, DeadLetterEnvelopeQuery query) = rig.Letters.Writes.Should().ContainSingle().Which;
         operation.Should().Be("Replay");
         query.MessageIds.Should().Equal(letter.Id);
@@ -324,7 +324,7 @@ public class WolverineDeadLetterWritesTests
 
         WolverineWriteResult result = await Matching(rig, WolverineCapability.ReplayDeadLetters, filter, confirmed: 3);
 
-        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters replayable.", 3));
+        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters for replay.", 3));
         rig.Letters.Queries.Should().ContainSingle("the recount");
         DeadLetterEnvelopeQuery query = rig.Letters.Writes.Should().ContainSingle().Which.Query;
         (query.MessageType, query.ExceptionType, query.Replayable).Should().Be(("T", "System.InvalidOperationException", false));
@@ -334,7 +334,7 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Items.Count(static x => x.Replayable).Should().Be(3);
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Target.Should().StartWith("all matching (3 confirmed): message type T; exception type System.InvalidOperationException; not replayable");
+        entry.Target.Should().StartWith("all matching (3 confirmed): message type T; exception type System.InvalidOperationException; not marked for replay");
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("scope filter").And.Contain("confirmed 3").And.Contain("affected 3").And.Contain("message type T");
     }
 
@@ -351,7 +351,7 @@ public class WolverineDeadLetterWritesTests
     }
 
     [Theory]
-    [InlineData(true, "Marked the dead letters replayable. Wolverine did not report how many.", 9700)]
+    [InlineData(true, "Marked the dead letters for replay. Wolverine did not report how many.", 9700)]
     [InlineData(false, "Discarded the dead letters. Wolverine did not report how many.", 9701)]
     public async Task A_store_that_reports_no_count_is_said_not_to_have(bool replay, string sentence, int eventId)
     {
@@ -411,7 +411,7 @@ public class WolverineDeadLetterWritesTests
 
         WolverineWriteResult result = await write.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter replayable.", 1));
+        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
         rig.Letters.Items.Single().Replayable.Should().BeTrue();
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle("a write that ran is audited whatever the visitor did").Which;
         entry.Succeeded.Should().BeTrue();
@@ -520,7 +520,7 @@ public class WolverineDeadLetterWritesTests
         // The visitor confirms the two that a replay marks, not the three the list shows.
         WolverineWriteResult replay = await Matching(rig, WolverineCapability.ReplayDeadLetters, Filter("?archived=any"), 2);
 
-        replay.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 2 dead letters replayable.", 2));
+        replay.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 2 dead letters for replay.", 2));
         rig.Letters.Queries.Should().ContainSingle().Which.Archived.Should().BeNull("the recount is of the unarchived ones");
         rig.Letters.Writes.Should().ContainSingle().Which.Query.Archived.Should().BeNull("and so is the statement");
         Audit(rig).Single().Target.Should().Contain("archived or not", "the audit says what the visitor asked for");

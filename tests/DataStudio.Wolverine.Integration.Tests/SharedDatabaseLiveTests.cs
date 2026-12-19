@@ -161,7 +161,7 @@ public class SharedDatabaseLiveTests(WolverineFixture fixture)
             queue.Find("[data-ms-main]").TextContent.Trim().Should().Be("These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.");
             queue.Markup.Should().NotContain("Seeded.");
 
-            LiveWolverine.RenderDeadLetter(context, mine, "&" + address).Find("h1").TextContent.Should().Contain("Tenanted");
+            LiveWolverine.RenderDeadLetter(context, mine, "&" + address).Find(".ms-page-head nav.ms-breadcrumb").TextContent.Should().Contain("Tenanted");
         }
         finally
         {

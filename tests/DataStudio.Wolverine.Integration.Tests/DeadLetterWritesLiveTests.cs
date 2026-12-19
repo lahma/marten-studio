@@ -167,7 +167,7 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
             // One by id: the row is marked and, Wolverine's agent running, leaves the table and the handler ran.
             WolverineWriteResult one = await WriteAsync(context, WolverineWriteRequest.OfOne(WolverineCapability.ReplayDeadLetters, store.Store, flakyIds[0]));
 
-            one.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter replayable.", 1));
+            one.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
             await WaitAsync(async () => await CountAsync(connection, $"id = '{flakyIds[0]}'") == 0, "the replayed row to leave wolverine_dead_letters");
             await WaitAsync(() => Task.FromResult(FlakyState.Handled.Count == 1), "the handler to run again");
             (await CountAsync(connection)).Should().Be(4, "its neighbours stayed");
@@ -185,7 +185,7 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
             // The right count: the three are replayed, handled, and the stubborn one is left.
             WolverineWriteResult right = await WriteAsync(context, WolverineWriteRequest.OfMatching(WolverineCapability.ReplayDeadLetters, store.Store, WolverineDeadLetterFilter.FromAddress("https://host/studio/wolverine/dead-letters" + filter), confirmed: 3));
 
-            right.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters replayable.", 3));
+            right.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters for replay.", 3));
             await WaitAsync(() => Task.FromResult(FlakyState.Handled.Count == 4), "three more handled");
             FlakyState.Handled.Distinct().Should().BeEquivalentTo(keys);
             await WaitAsync(async () => await CountAsync(connection) == 1, "only the stubborn dead letter to stay");
