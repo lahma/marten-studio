@@ -106,6 +106,8 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    - **`DataStudio.Fisher`** (`tests/DataStudio.Fisher.Tests`, `PublicApiTest_DataStudioFisher.verified.txt`), one static class, two classes and one record:
      `FisherDataStudioBuilderExtensions` (`AddFisher`), `FisherOptions`, `FisherCapabilities` and `FisherStoreResource`. The module was first packed in 3.0.0-preview.6,
      whose CHANGELOG entry names the surface it ships.
+   - **`DataStudio.Wolverine`** (`tests/DataStudio.Wolverine.Tests`, `PublicApiTest_DataStudioWolverine.verified.txt`), one static class, two classes and one record:
+     `WolverineDataStudioBuilderExtensions` (`AddWolverine`), `WolverineModuleOptions`, `WolverineCapabilities` and `WolverineStoreResource`.
    - **`DataStudio.Kafka`** (`tests/DataStudio.Kafka.Tests`), one static class, two classes and one record:
      `KafkaDataStudioBuilderExtensions` (`AddKafka`), `KafkaOptions`, `KafkaCapabilities` and `KafkaTopicResource`.
      **`DataStudio.Kafka.Core`**'s is its own, beside it: the builders, limits, decoders and the record-index seam, under
@@ -231,7 +233,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
     Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
-    Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`), and what no arrow
+    Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core, Wolverine → shell** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`), and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
       or Weasel, no `Confluent.*`, no Wolverine and no module. `ShellFenceTests` (`DataStudio.Tests`) holds it at the project
@@ -294,6 +296,8 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
       **`DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
       `WolverineFx.Kafka` only**: no shell, no module, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
       `DataStudio.Kafka.Tests` does not reference it.
+    - **The Wolverine module, `src/DataStudio.Wolverine`, references the shell and `WolverineFx` with what it brings only**: no driver, no kit, no other module and no `WolverineFx.*` package
+      (`WolverineFenceTests`).
     - **A page assembly's compile-time root is one segment and unique, and the segment it is served at is one segment and never one the shell uses.**
       The shell serves `activity`, and mirrors `_blazor`, `_framework`, `_content` and `opaque-redirect`; a module's pages sit below a segment of their own
       under the mount (`/postgres`, `/marten`, `/kafka`). An assembly is served at its root's segment unless it says otherwise: the database kit's pages

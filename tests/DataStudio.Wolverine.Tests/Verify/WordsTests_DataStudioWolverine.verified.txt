@@ -1,0 +1,59 @@
+[AllCapabilitiesOption]
+WolverineCapabilities.All()
+
+[AuditEventIds]
+9700-9704
+
+[CapabilitiesGroup]
+writes
+
+[CapabilitiesNull]
+WolverineModuleOptions.Capabilities cannot be null: use new WolverineCapabilities() for none, or WolverineCapabilities.All()
+
+[DiscardDeadLettersOption]
+WolverineModuleOptions.Capabilities.DiscardDeadLetters
+
+[ExposedSentence]
+The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
+
+[Key]
+wolverine
+
+[MessageStoresLabel]
+Message stores
+
+[NoWolverine]
+This application has no Wolverine, so there are no message stores to show.
+
+[NotStarted]
+Wolverine has not started yet, so its message stores are not known. Try again once the application is running.
+
+[ProductName]
+Wolverine
+
+[QueryTimeoutOutOfBounds]
+WolverineModuleOptions.QueryTimeout must be between one second and ten minutes
+
+[RailSection]
+Wolverine
+
+[ReadOnlyOption]
+WolverineModuleOptions.ReadOnly
+
+[ReplayDeadLettersOption]
+WolverineModuleOptions.Capabilities.ReplayDeadLetters
+
+[Summary]
+Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.
+
+[FloorMissing("<metadataKey>", "<shown>")]
+DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
+
+[ShellNotDeployed("<version>", "<required>")]
+DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this application was deployed without DataStudio. The usual cause is a central PackageVersion for DataStudio at another version under CentralPackageTransitivePinningEnabled: NuGet then drops DataStudio from the graph without a warning. The packages are released together: pin DataStudio to <required>, or remove its PackageVersion row and let DataStudio.Wolverine bring it.
+
+[ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
+DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
+
+[WolverineRefusal("<version>", "<found>", "<range>", "<floor>", "<major>")]
+DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx <range>, and this application uses Wolverine <found>. Use a WolverineFx <floor> or later of major version <major> for this Data Studio.

@@ -71,6 +71,7 @@ internal static class TestShards
             new("DataStudio.Fisher.Tests"),
             new("DataStudio.Kafka.Tests"),
             new("DataStudio.Kafka.Wolverine.Tests"),
+            new("DataStudio.Wolverine.Tests"),
         ]),
         new("marten-health", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Health")]),
         new("marten-browser", [new("DataStudio.Marten.Integration.Tests", "DataStudio.Marten.Integration.Tests.Browser")]),

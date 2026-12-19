@@ -34,7 +34,7 @@ public class DatabaseFenceTests
         "Npgsql", "Microsoft.Data.Sqlite", "SQLitePCLRaw",
         "Marten", "JasperFx", "Weasel",
         "Confluent", "Dekaf", "Wolverine", "librdkafka",
-        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher", "DataStudio.JasperFx",
+        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher", "DataStudio.Wolverine", "DataStudio.JasperFx",
     ];
 
     /// <summary>A using directive of, or a qualified name in, a namespace the kit may not bind.</summary>

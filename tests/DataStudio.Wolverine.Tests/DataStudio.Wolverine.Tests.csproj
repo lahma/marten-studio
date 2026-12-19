@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Wolverine module's fast suite (AGENTS.md D16, D57): no Docker and no Wolverine host. The registration in a container with the shell, the store catalog over a fake of what the
+       runtime holds, the IL allow-list of what the module may call of Wolverine's, the fence, the version guard, the words, the async-void scan and the public API baseline. The module's pages
+       and the live proof that a read changes nothing in a real message store are in DataStudio.Wolverine.Integration.Tests (a later packet). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <!-- Selects the WolverineFx row of Directory.Packages.props, as the module does: the suite references the module only, and WolverineFx arrives through it. -->
+    <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
+  </PropertyGroup>
+
+  <!-- Global usings: `Xunit` comes from Verify.XunitV3's build props. -->
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="GitHubActionsTestLogger" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="PublicApiGenerator" />
+  </ItemGroup>
+
+  <!-- Not a package: the shared framework brings the container and logging implementations the module's real registration is tested with (DataStudio.Wolverine has the reference too). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The module only: the shell and WolverineFx arrive through it, and no other module, so the output folder proves at the file level that the module brings none (WolverineFenceTests). -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Wolverine/DataStudio.Wolverine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
+    <!-- Writes the words of a static class as one text a Verify baseline pins (D49), as the other suites do for their modules. -->
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
+    <!-- The signed-in visitor of the container a test builds, as the other fast suites' hosts have. -->
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
+  </ItemGroup>
+
+</Project>

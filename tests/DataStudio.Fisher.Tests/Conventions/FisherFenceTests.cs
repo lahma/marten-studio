@@ -27,7 +27,7 @@ public class FisherFenceTests
     [
         "Npgsql", "Marten", "Weasel.Postgresql",
         "Confluent", "Dekaf", "Wolverine", "librdkafka",
-        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka",
+        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Wolverine",
     ];
 
     /// <summary>What the module may not reference <em>itself</em>, in its project file: what Fisher brings is Fisher's, so a native bundle, a Microsoft.Data.Sqlite or a Weasel or JasperFx package is not named here.</summary>

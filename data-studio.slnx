@@ -36,6 +36,7 @@
     <Project Path="src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
     <Project Path="src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
     <Project Path="src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj" />
+    <Project Path="src/DataStudio.Wolverine/DataStudio.Wolverine.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/DataStudio.Sample.Marten.Domain/DataStudio.Sample.Marten.Domain.csproj" />
@@ -58,5 +59,6 @@
     <Project Path="tests/DataStudio.Kafka.Tests/DataStudio.Kafka.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Integration.Tests/DataStudio.Kafka.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Wolverine.Tests/DataStudio.Kafka.Wolverine.Tests.csproj" />
+    <Project Path="tests/DataStudio.Wolverine.Tests/DataStudio.Wolverine.Tests.csproj" />
   </Folder>
 </Solution>
