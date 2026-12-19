@@ -45,6 +45,7 @@ public class VersionSwitchReachTests
         ["DataStudio.Marten.Integration.Tests"] = ["Marten"],
         ["DataStudio.Postgres.Integration.Tests"] = [],
         ["DataStudio.Kafka.Integration.Tests"] = ["Marten", "Confluent", "Dekaf"],
+        ["DataStudio.Wolverine.Integration.Tests"] = ["Marten"],
     };
 
     /// <summary>

@@ -176,8 +176,24 @@ internal sealed class WolverineStoreCatalog(IWolverineStoreParts parts)
         {
             if (seen.Add(uri))
             {
-                entries.Add(new WolverineStoreEntry(uri, kind, new List<string>(store.TenantIds), store));
+                entries.Add(new WolverineStoreEntry(uri, kind, CopyTenantIds(store), store));
             }
+        }
+    }
+
+    /// <summary>
+    /// The tenant ids a store holds, copied. <c>IMessageStore.TenantIds</c> is the store's own live <c>List&lt;string&gt;</c>, to which Wolverine adds a tenant while the host runs, and copying a list that grows during the
+    /// copy can throw an <see cref="ArgumentException" /> (the destination is smaller than the source was when it was counted). One retry settles it: a second collision in a row would need another tenant added in the same few microseconds.
+    /// </summary>
+    private static List<string> CopyTenantIds(IMessageStore store)
+    {
+        try
+        {
+            return new List<string>(store.TenantIds);
+        }
+        catch (ArgumentException)
+        {
+            return new List<string>(store.TenantIds);
         }
     }
 

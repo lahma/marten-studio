@@ -1,0 +1,337 @@
+@implements IAsyncDisposable
+@inject WolverineState State
+@inject WolverineStoresService Stores
+@inject StudioLiveUpdatesFactory LiveFactory
+@inject IShellSettings Settings
+
+@* The body of Message stores (D55, the monitor shape): the title with its About, one status line that links to what needs attention, then the table, which is the page's one main content. It lives under
+   WolverinePageFrame and reads only once the frame has released reads, so prerendering reads no message store. The counts come from the module's shared snapshots (one read per store per refresh interval, whatever the
+   number of circuits, D10), judged for this visitor before a snapshot is served. *@
+
+<div class="ms-page">
+    <PageHeader Title="@WolverineText.MessageStoresTitle" AboutKey="wolverine:stores">
+        <About>
+            <p>@WolverineText.MessageStoresAbout</p>
+        </About>
+    </PageHeader>
+
+    @if (refreshError is not null)
+    {
+        <div class="ms-muted" role="status">@refreshError</div>
+    }
+
+    @if (error is not null)
+    {
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="ReloadAsync" />
+        </div>
+    }
+    else if (loading)
+    {
+        <LoadingSpinner />
+    }
+    else
+    {
+        <FactLine Label="@WolverineText.MessageStoresStatusLabel">
+            <Fact Value="@WolverineDisplay.Number(rows.Count)" Label="@WolverineDisplay.Noun(rows.Count, WolverineText.StoreNoun, WolverineText.StoresNoun)" />
+            @if (DeadLetterTotal is { } deadLetters)
+            {
+                <Fact Value="@WolverineDisplay.Number(deadLetters)"
+                      Label="@WolverineDisplay.Noun(deadLetters, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)"
+                      Href="@(deadLetters > 0 ? DeadLettersHref(DeadLetterStore) : null)" />
+            }
+        </FactLine>
+
+        @if (rows.Count == 0)
+        {
+            <div class="ms-empty" role="status" data-ms-main>
+                <p class="ms-empty-description">@WolverineText.NoStoreYouMaySee</p>
+            </div>
+        }
+        else
+        {
+            <div data-ms-main>
+                <TableScroll Label="@WolverineText.MessageStoresTableLabel">
+                    <table class="ms-table">
+                        <thead>
+                            <tr>
+                                <th>@WolverineText.ColumnKind</th>
+                                <th>@WolverineText.ColumnStore</th>
+                                <th>@WolverineText.ColumnIncoming</th>
+                                <th>@WolverineText.ColumnScheduled</th>
+                                <th>@WolverineText.ColumnOutgoing</th>
+                                <th>@WolverineText.ColumnOldestOutgoing</th>
+                                <th>@WolverineText.ColumnDeadLetters</th>
+                                <th>@WolverineText.ColumnHandled</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (WolverineStoreRow row in rows)
+                            {
+                                <tr class="ms-table-row" @key="row.Entry.Store">
+                                    <td class="ms-table-cell">@WolverineDisplay.Kind(row.Entry.Kind)</td>
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Entry.Store"><BreakableName Value="@WolverineDisplay.StoreName(row.Entry.Store)" /></td>
+                                    @if (row.Access is WolverineRowAccess.NeedsWholeStore)
+                                    {
+                                        <td class="ms-table-cell ms-muted" colspan="6">@WolverineText.WholeStoreNeeded</td>
+                                    }
+                                    else if (row.Failure is { } failure)
+                                    {
+                                        <td class="ms-table-cell ms-muted" colspan="6">@WolverineDisplay.Failure(failure)</td>
+                                    }
+                                    else if (row.Counts is { } counts)
+                                    {
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Incoming)</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">
+                                            @WolverineDisplay.Number(counts.Scheduled)
+                                            @if (counts.ScheduledDue is > 0 and { } due)
+                                            {
+                                                <span class="ms-muted"> (@WolverineText.ScheduledDue(WolverineDisplay.Number(due)))</span>
+                                            }
+                                        </td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Outgoing)</td>
+                                        <td class="ms-table-cell">
+                                            @if (counts.OldestOutgoing is { } oldest)
+                                            {
+                                                <TimeAgo Timestamp="@oldest" />
+                                            }
+                                            else
+                                            {
+                                                <span class="ms-muted">@WolverineText.NotRead</span>
+                                            }
+                                        </td>
+                                        <td class="ms-table-cell ms-table-cell-mono">
+                                            @if (counts.DeadLetters > 0)
+                                            {
+                                                <a href="@DeadLettersHref(row.Entry.Store)">@WolverineDisplay.Number(counts.DeadLetters)</a>
+                                            }
+                                            else
+                                            {
+                                                @WolverineDisplay.Number(counts.DeadLetters)
+                                            }
+                                        </td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(counts.Handled)</td>
+                                    }
+                                    else
+                                    {
+                                        @* A tenant filter on a store that reports nothing for the tenant: not read, never zero. *@
+                                        <td class="ms-table-cell ms-muted" colspan="6">@WolverineText.NotRead</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            </div>
+
+            @foreach (WolverineStoreRow row in rows.Where(static x => x.Tenants.Count > 0))
+            {
+                string name = WolverineDisplay.StoreName(row.Entry.Store);
+
+                <Collapsible Title="@(WolverineText.TenantsFold + " · " + name + " (" + WolverineDisplay.Number(row.TenantCount) + ")")" RememberKey="@(WolverineText.TenantsFoldKey + ":" + row.Entry.Store)">
+                    <TableScroll Label="@WolverineText.TenantCountsLabel(name)">
+                        <table class="ms-table">
+                            <thead>
+                                <tr>
+                                    <th>@WolverineText.TenantLabel</th>
+                                    <th>@WolverineText.ColumnIncoming</th>
+                                    <th>@WolverineText.ColumnScheduled</th>
+                                    <th>@WolverineText.ColumnOutgoing</th>
+                                    <th>@WolverineText.ColumnDeadLetters</th>
+                                    <th>@WolverineText.ColumnHandled</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (KeyValuePair<string, WolverineCounts> tenant in row.Tenants)
+                                {
+                                    <tr class="ms-table-row" @key="tenant.Key">
+                                        <td class="ms-table-cell ms-table-cell-mono">@tenant.Key</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Incoming)</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Scheduled)</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Outgoing)</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.DeadLetters)</td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(tenant.Value.Handled)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </Collapsible>
+            }
+        }
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private StudioLiveUpdates? live;
+    private IReadOnlyList<WolverineStoreRow> rows = [];
+    private string? error;
+    private string? refreshError;
+    private bool loading = true;
+    private bool disposed;
+    private bool ready;
+    private bool started;
+
+    /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
+    [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
+    public Task? Ready { get; set; }
+
+    /// <summary>The dead letters of the rows whose counts were read, or <see langword="null" /> when none was.</summary>
+    private long? DeadLetterTotal => rows.Any(static x => x.Counts is not null) ? rows.Where(static x => x.Counts is not null).Sum(static x => (long) x.Counts!.DeadLetters) : null;
+
+    /// <summary>The store whose dead letters the status line opens: the first that has any.</summary>
+    private string? DeadLetterStore => rows.FirstOrDefault(static x => x.Counts is { DeadLetters: > 0 })?.Entry.Store;
+
+    private string DeadLettersHref(string? store) => WolverineAddress.Href(WolverineAddress.DeadLettersRoute, store, State.Tenant);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Ready is not null)
+            {
+                await Ready;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The frame went away before it released reads: there is nothing to show.
+            return;
+        }
+
+        if (disposed)
+        {
+            return;
+        }
+
+        State.ScopeChanged += OnScopeChangedAsync;
+        ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not keyed on firstRender: a body created before the frame released reads becomes ready after its first render.
+        if (disposed || !ready || started)
+        {
+            return;
+        }
+
+        started = true;
+
+        await ReloadAsync();
+
+        if (disposed)
+        {
+            return;
+        }
+
+        live = LiveFactory.Create();
+        live.Failed += OnLiveFailedAsync;
+        await live.StartAsync(Settings.RefreshInterval, TickAsync, lifetime.Token);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            loading = true;
+            error = null;
+            await InvokeAsync(StateHasChanged);
+            await LoadAsync(lifetime.Token);
+        }
+        catch (OperationCanceledException) when (disposed)
+        {
+            // The page was left.
+        }
+        catch (Exception e) when (!StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            error = WolverineText.ReadFailed;
+            loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        await State.ReloadAsync(cancellationToken);
+        await LoadAsync(cancellationToken);
+        refreshError = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnLiveFailedAsync(Exception exception)
+    {
+        refreshError = WolverineText.CouldNotRefresh;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        if (disposed || !started)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task LoadAsync(CancellationToken poll)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, poll);
+
+        await gate.WaitAsync(linked.Token);
+
+        try
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            // The stores the visitor is listed, and the one an address let in for a tenant (a store whose tenants Wolverine does not list is not in the listing).
+            IReadOnlyList<WolverineStoreEntry> stores = State.ActiveStore is { } active && !State.AvailableStores.Contains(active)
+                ? [.. State.AvailableStores, active]
+                : State.AvailableStores;
+
+            IReadOnlyList<WolverineStoreRow> read = await Stores.ReadAsync(stores, State.Tenant, linked.Token);
+
+            if (disposed)
+            {
+                return;
+            }
+
+            rows = read;
+            error = null;
+            loading = false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        await lifetime.CancelAsync();
+
+        if (live is not null)
+        {
+            live.Failed -= OnLiveFailedAsync;
+            await live.DisposeAsync();
+        }
+
+        lifetime.Dispose();
+    }
+}

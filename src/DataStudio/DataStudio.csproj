@@ -60,6 +60,7 @@
     <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
     <InternalsVisibleTo Include="DataStudio.Wolverine.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Wolverine.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>
 

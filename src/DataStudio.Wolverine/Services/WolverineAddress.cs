@@ -1,0 +1,81 @@
+using DataStudio.Components;
+
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace DataStudio.Wolverine.Services;
+
+/// <summary>
+/// The Wolverine pages' addresses (D9, D57): the store and the tenant travel in the query string as <c>mstore</c> and <c>mtenant</c>, which no other module reads, and a link is relative to the studio's base
+/// so that it honours the mount. Reading is tolerant - a malformed value is absent - and writing never produces a value the reader would not give back.
+/// </summary>
+internal static class WolverineAddress
+{
+    /// <summary>The query-string name the store travels under.</summary>
+    public const string StoreParameter = "mstore";
+
+    /// <summary>The query-string name the tenant filter travels under.</summary>
+    public const string TenantParameter = "mtenant";
+
+    /// <summary>The longest tenant filter taken from an address or a box: the same bound the log keeps of a name.</summary>
+    public const int MaxTenantLength = 256;
+
+    /// <summary>The message stores page, the module's home.</summary>
+    public const string StoresRoute = "wolverine";
+
+    /// <summary>The dead letter queue (a later step of the module's plan).</summary>
+    public const string DeadLettersRoute = "wolverine/dead-letters";
+
+    /// <summary>Whether an absolute address is the page at <paramref name="route" />, below any mount.</summary>
+    /// <param name="uri">An absolute address.</param>
+    /// <param name="route">The route below the studio root.</param>
+    public static bool IsPage(string uri, string route) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out Uri? parsed)
+        && parsed.AbsolutePath.TrimEnd('/').EndsWith("/" + route, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The first value of the query-string parameter <paramref name="name" /> of an absolute address, or <see langword="null" />.</summary>
+    /// <param name="uri">An absolute address.</param>
+    /// <param name="name">The parameter.</param>
+    public static string? Get(string uri, string name)
+    {
+        int query = uri.IndexOf('?', StringComparison.Ordinal);
+        if (query < 0)
+        {
+            return null;
+        }
+
+        int fragment = uri.IndexOf('#', query);
+        string text = fragment < 0 ? uri[query..] : uri[query..fragment];
+
+        return QueryHelpers.ParseQuery(text).TryGetValue(name, out var values) && values.Count > 0 && !string.IsNullOrEmpty(values[0]) ? values[0] : null;
+    }
+
+    /// <summary>A tenant as a filter: trimmed, empty is none, and a value past <see cref="MaxTenantLength" /> is none as well (it is no tenant Wolverine holds, and is never logged).</summary>
+    /// <param name="text">What a box or an address said.</param>
+    public static string? NormalizeTenant(string? text)
+    {
+        string? trimmed = text?.Trim();
+
+        return string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxTenantLength ? null : trimmed;
+    }
+
+    /// <summary>A link to <paramref name="route" /> below the studio, naming the store and the tenant; a <see langword="null" /> value is left out.</summary>
+    /// <param name="route">The route below the studio root.</param>
+    /// <param name="store">The store's address, or <see langword="null" /> to name none.</param>
+    /// <param name="tenant">The tenant filter, or <see langword="null" />.</param>
+    public static string Href(string route, string? store, string? tenant = null)
+    {
+        string href = StudioLink.To(route);
+
+        if (!string.IsNullOrEmpty(store))
+        {
+            href = QueryHelpers.AddQueryString(href, StoreParameter, store);
+        }
+
+        if (!string.IsNullOrEmpty(tenant))
+        {
+            href = QueryHelpers.AddQueryString(href, TenantParameter, tenant);
+        }
+
+        return href;
+    }
+}

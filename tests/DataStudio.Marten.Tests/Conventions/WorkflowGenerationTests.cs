@@ -288,7 +288,7 @@ public class WorkflowGenerationTests
     /// that left a workflow is a part of the suite no job runs.
     /// </summary>
     private static readonly string[] Shards =
-        ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest"];
+        ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest", "wolverine"];
 
     /// <summary>
     /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table, in its order: the table
@@ -350,7 +350,7 @@ public class WorkflowGenerationTests
         Names(VersionSwitches.ShardsWithWork(root, [$"{SkipVariable}: true"])).Should().Equal(Shards, "the flag with nothing moved is the floor run");
         Names(VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: floor", $"{SkipVariable}: true"])).Should().Equal(Shards);
         Names(VersionSwitches.ShardsWithWork(root, ["MARTEN_VERSION: 99.0.0", $"{SkipVariable}: true"]))
-            .Should().Equal("fast", "marten-health", "marten-browser", "marten-rest", "kafka-wire", "kafka-rest");
+            .Should().Equal("fast", "marten-health", "marten-browser", "marten-rest", "kafka-wire", "kafka-rest", "wolverine");
         Names(VersionSwitches.ShardsWithWork(root, ["NPGSQL_VERSION: 99.0.0", $"{SkipVariable}: true"]))
             .Should().Equal("fast", "postgres-query", "postgres-rest");
         Names(VersionSwitches.ShardsWithWork(root, ["SQLITE_VERSION: 99.0.0", $"{SkipVariable}: true"])).Should().Equal("fast");
@@ -388,7 +388,8 @@ public class WorkflowGenerationTests
 
             var atFloor = VersionSwitches.ShardsWithWork(Copy(floor), env).Select(x => x.Name).ToList();
             var bumped = VersionSwitches.ShardsWithWork(Copy("99.0.0"), env).Select(x => x.Name).ToList();
-            string[] marten = ["marten-health", "marten-browser", "marten-rest"];
+            // The Wolverine module's live suite reaches Marten alone (one host integrates Wolverine with a Marten store), so a Marten off its floor is what gives it a job on this leg.
+            string[] marten = ["marten-health", "marten-browser", "marten-rest", "wolverine"];
 
             atFloor.Should().NotContain(marten, "a Marten at its floor reaches nothing the floor run has not run");
             bumped.Should().Contain(marten, "a Marten off its floor reaches the Marten suites");

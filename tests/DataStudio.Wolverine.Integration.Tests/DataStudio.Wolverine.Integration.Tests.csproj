@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="DataStudioMartenVersion">
+
+  <!-- The Wolverine module's live suite (AGENTS.md D16, D57): a real Wolverine on a real PostgreSQL in a container, through WolverineFx.Postgresql, and one host with Marten
+       integrated with Wolverine (WolverineFx.Marten). It is hard rule 18's live half: no read of the module writes a row or creates an object, and a tenant database Wolverine finds after the
+       host started is neither listed nor migrated. It needs Docker: without it every live test skips with a reason locally and fails on CI. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <!-- Selects the WolverineFx rows of Directory.Packages.props, as the module does. -->
+    <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
+    <!-- WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor (10.0.0): this project raises the version it restores, and only when it is lower, so that a run at a later Marten
+         (-p:DataStudioMartenVersion=...) still moves it. The build passes the version it resolved (the floor, 10.0.0, by default) as a global property, which a project cannot assign over unless
+         it says so: TreatAsLocalProperty on the project element. -->
+    <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '10.0.1'))">10.0.1</DataStudioMartenVersion>
+    <!-- The linked Wolverine fast-suite support documents itself with crefs to types of that project. -->
+    <NoWarn>$(NoWarn);CS1574</NoWarn>
+  </PropertyGroup>
+
+  <!-- Global usings: no Verify here, so `Xunit` is declared rather than inherited. -->
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="GitHubActionsTestLogger" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="WolverineFx.Postgresql" />
+    <PackageReference Include="WolverineFx.Marten" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Wolverine/DataStudio.Wolverine.csproj" />
+    <!-- Only for WolverineWithMartenLiveTests: the Wolverine module sits beside the Marten module in one host, with Marten integrated with Wolverine. -->
+    <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
+  </ItemGroup>
+
+  <!-- The fast suite's doubles for the shell, compiled in rather than copied: the container a page is rendered in (its stores are what the test hands it), the recording authorization service, the visitor and the
+       logger that keeps what is written. -->
+  <ItemGroup>
+    <Compile Include="../DataStudio.Wolverine.Tests/Support/WolverineShellContext.cs" Link="Support/Linked/WolverineShellContext.cs" />
+    <Compile Include="../DataStudio.Wolverine.Tests/Support/RecordingAuthorizationService.cs" Link="Support/Linked/RecordingAuthorizationService.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <!-- The studio's static assets are served from a file provider a test hands the host, as the fast suites' endpoint tests do. -->
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,95 @@
+
+using DataStudio.Wolverine.Integration.Tests.Support;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+using Wolverine.Postgresql;
+
+using TestContext = Xunit.TestContext;
+
+namespace DataStudio.Wolverine.Integration.Tests;
+
+/// <summary>
+/// Hard rule 18's live half (D57): on a real PostgreSQL, no read of the module writes a row of the message schema or creates an object. The rows of every <c>wolverine_*</c> table (each hashed, ordered) and every
+/// object of every schema are snapshotted before and after the page renders and every read the module makes (the catalog, the scope, the counts with and without a tenant filter); the two are equal. The
+/// allow-list (<c>WolverineCallAllowListTests</c>) is what the IL says; this is what the database says, and it sees a read the list misses.
+/// </summary>
+public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
+{
+    private const string Database = "wm4_nothing";
+
+    [WolverineFact]
+    public async Task The_page_and_every_read_of_the_module_leave_every_row_and_every_object_as_they_were()
+    {
+        string connection = await fixture.CreateDatabaseAsync(Database, TestContext.Current.CancellationToken);
+        using IHost host = await LiveWolverine.StartAsync(options => options.PersistMessagesWithPostgresql(connection, "wolverine"));
+
+        try
+        {
+            WolverineStoreEntry store = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+
+            // Owned by a node, so that a read that released ownership would change a row; and every status the counts cover.
+            await LiveWolverine.SeedAsync(store.MessageStore, new SeededCounts(Incoming: 3, Scheduled: 2, Outgoing: 2, Handled: 1, DeadLetters: 2), ownerId: 123);
+
+            string before = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            before.Should().Contain("wolverine_incoming_envelopes").And.Contain("wolverine_dead_letters");
+
+            using WolverineShellContext context = LiveWolverine.Context(host);
+
+            // The page, with and without a tenant filter and with the store named, then what it reads, one by one.
+            LiveWolverine.RenderPage(context).Dispose();
+            LiveWolverine.RenderPage(context, "studio/wolverine?mtenant=red").Dispose();
+            LiveWolverine.RenderPage(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(store.Store)).Dispose();
+
+            WolverineState state = context.Services.GetRequiredService<WolverineState>();
+            await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+            await state.ReloadAsync(TestContext.Current.CancellationToken);
+            await state.SetTenantAsync("red");
+            await state.SetTenantAsync(null);
+
+            WolverineStoresService stores = context.Services.GetRequiredService<WolverineStoresService>();
+            (await stores.ReadAsync(state.AvailableStores, null, TestContext.Current.CancellationToken)).Should().ContainSingle().Which.Counts.Should().NotBeNull();
+            await stores.ReadAsync(state.AvailableStores, "red", TestContext.Current.CancellationToken);
+
+            LiveWolverine.Stores(host).Stores.Should().ContainSingle();
+
+            string after = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            after.Should().Be(before, "a read of the module changes no row of the message schema and creates no object");
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [WolverineFact]
+    public async Task The_snapshot_sees_a_write_and_an_object_that_is_created_so_the_proof_above_is_not_vacuous()
+    {
+        string connection = await fixture.CreateDatabaseAsync(Database + "_control", TestContext.Current.CancellationToken);
+        using IHost host = await LiveWolverine.StartAsync(options => options.PersistMessagesWithPostgresql(connection, "wolverine"));
+
+        try
+        {
+            WolverineStoreEntry store = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+            string before = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            await LiveWolverine.SeedAsync(store.MessageStore, new SeededCounts(1, 0, 0, 0, 0));
+            string afterRow = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            await WolverineFixture.ExecuteAsync(connection, "create table wolverine.created_by_a_read (id int)", TestContext.Current.CancellationToken);
+            string afterObject = await LiveWolverine.SnapshotAsync(connection, "wolverine");
+
+            afterRow.Should().NotBe(before, "a row written is a different snapshot");
+            afterObject.Should().NotBe(afterRow, "an object created is a different snapshot");
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+}

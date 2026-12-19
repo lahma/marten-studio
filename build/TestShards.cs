@@ -80,6 +80,7 @@ internal static class TestShards
         new("postgres-rest", [new("DataStudio.Postgres.Integration.Tests")]),
         new("kafka-wire", [new("DataStudio.Kafka.Integration.Tests", "DataStudio.Kafka.Integration.Tests.Wire")]),
         new("kafka-rest", [new("DataStudio.Kafka.Integration.Tests")]),
+        new("wolverine", [new("DataStudio.Wolverine.Integration.Tests")]),
     ];
 
     private static readonly Regex ShardName = new("^[a-z][a-z0-9-]*$", RegexOptions.CultureInvariant);

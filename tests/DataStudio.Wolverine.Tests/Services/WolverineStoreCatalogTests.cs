@@ -186,4 +186,25 @@ public class WolverineStoreCatalogTests
 
         list.Stores.Should().ContainSingle().Which.Kind.Should().Be(WolverineStoreKind.Main);
     }
+
+    [Fact]
+    public void A_copy_of_the_tenant_ids_that_collides_with_a_tenant_Wolverine_adds_is_retried_once()
+    {
+        // Copying IMessageStore.TenantIds, the store's own live list, throws an ArgumentException when Wolverine grows it during the copy.
+        IMessageStore main = FakeMessageStore.Make(MainUri, MessageStoreRole.Main, "red");
+        FakeMessageStore.FailTenantIds(main, 1);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts { Main = main }).Stores();
+
+        list.Stores.Should().ContainSingle().Which.TenantIds.Should().Equal("red");
+    }
+
+    [Fact]
+    public void A_second_collision_in_a_row_is_not_hidden()
+    {
+        IMessageStore main = FakeMessageStore.Make(MainUri, MessageStoreRole.Main, "red");
+        FakeMessageStore.FailTenantIds(main, 2);
+
+        FluentActions.Invoking(() => Catalog(new FakeStoreParts { Main = main }).Stores()).Should().Throw<ArgumentException>();
+    }
 }

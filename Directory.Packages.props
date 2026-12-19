@@ -263,6 +263,16 @@
   </ItemGroup>
 
   <!--
+    The Wolverine module's live suite only (tests/DataStudio.Wolverine.Integration.Tests, which sets DataStudioWolverinePinsWolverine): WolverineFx.Postgresql, the PostgreSQL message store the suite runs a real Wolverine on,
+    and WolverineFx.Marten, for the one host that integrates Wolverine with a Marten store and an ancillary one. Both at the module's version and range, and neither referenced by a shipped project (WolverineFenceTests).
+    WolverineFx.Marten 7.0.0 asks for Marten 10.0.1, above the central row's floor: the project raises DataStudioMartenVersion itself, only when it is lower.
+  -->
+  <ItemGroup Label="Wolverine module live suite (tests/DataStudio.Wolverine.Integration.Tests)" Condition="'$(DataStudioWolverinePinsWolverine)' == 'true'">
+    <PackageVersion Include="WolverineFx.Postgresql" Version="[$(DataStudioWolverineVersion), 8.0.0)" />
+    <PackageVersion Include="WolverineFx.Marten" Version="[$(DataStudioWolverineVersion), 8.0.0)" />
+  </ItemGroup>
+
+  <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
     DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
     host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest

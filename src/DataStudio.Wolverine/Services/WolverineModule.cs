@@ -40,7 +40,7 @@ internal sealed class WolverineModule(IOptions<WolverineModuleOptions> options) 
     public IReadOnlyList<StudioNavSection> Navigation => navigation;
 
     /// <inheritdoc />
-    public Type? ScopeSelector => null;
+    public Type? ScopeSelector => typeof(Components.Layout.WolverineStoreSelector);
 
     /// <inheritdoc />
     public Type? HeaderSearch => null;

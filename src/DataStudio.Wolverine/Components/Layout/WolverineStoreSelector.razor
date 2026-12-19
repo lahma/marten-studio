@@ -1,0 +1,235 @@
+@using Microsoft.Extensions.Logging
+@implements IDisposable
+@inject WolverineState State
+@inject NavigationManager Navigation
+@inject StudioShellDescriptor Descriptor
+@inject IShellSettings Settings
+@inject ILogger<WolverineStoreSelector> Logger
+
+@* The header's scope on a Wolverine page (D34, D57): the module's own selector, drawn by the shell in place of the host's ScopeSelector, with the same markup and classes. A picker only while the
+   visitor may see two or more stores - the rule the other selectors apply - and a tenant filter beside it, typed, "All tenants" while it is empty. The address carries ?mstore=<address>&mtenant=<id> and
+   nothing of any other module's scope. *@
+
+<div class="ms-scope-selector">
+    @if (State.AvailableStores.Count > 1)
+    {
+        <div class="ms-header-control">
+            <label class="ms-header-control-label" for="ms-wolverine-store-select">@WolverineText.StoreLabel</label>
+            <select id="ms-wolverine-store-select"
+                    class="ms-select ms-header-select"
+                    aria-label="@WolverineText.StoreLabel"
+                    value="@State.ActiveStore?.Store"
+                    @onchange="OnStorePickedAsync">
+                @foreach (WolverineStoreEntry store in State.AvailableStores)
+                {
+                    @* `selected` as well as the select's `value`: during static server-side rendering `value` on a <select> is ignored. *@
+                    <option value="@store.Store" selected="@(store.Store == State.ActiveStore?.Store)">@Label(store)</option>
+                }
+            </select>
+        </div>
+    }
+    else if (State.ActiveStore is { } only)
+    {
+        <div class="ms-header-control">
+            <span class="ms-header-control-label">@WolverineText.StoreLabel</span>
+            <span>@Label(only)</span>
+        </div>
+    }
+
+    @if (State.AvailableStores.Count > 0)
+    {
+        <div class="ms-header-control">
+            <label class="ms-header-control-label" for="ms-wolverine-tenant">@WolverineText.TenantLabel</label>
+            <input id="ms-wolverine-tenant"
+                   type="text"
+                   class="ms-input ms-header-select"
+                   placeholder="@WolverineText.AllTenants"
+                   aria-label="@WolverineText.TenantLabel"
+                   maxlength="@WolverineAddress.MaxTenantLength"
+                   autocomplete="off"
+                   spellcheck="false"
+                   @bind:get="tenantText"
+                   @bind:set="OnTenantTypedAsync"
+                   @bind:event="oninput"
+                   @onkeydown="OnTenantKeyAsync" />
+            <button type="button" class="ms-btn ms-btn-sm" aria-label="@WolverineText.ApplyTenant" @onclick="ApplyTenantAsync">Apply</button>
+        </div>
+    }
+</div>
+
+@code {
+    private bool interactive;
+    private bool subscribed;
+    private bool addressApplied;
+    private string tenantText = string.Empty;
+
+    /// <summary>A store as its kind and its database and schema.</summary>
+    private static string Label(WolverineStoreEntry store) => WolverineDisplay.Kind(store.Kind) + ": " + WolverineDisplay.StoreName(store.Store);
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        subscribed = true;
+
+        try
+        {
+            await State.EnsureInitializedAsync();
+
+            // This selector is drawn when a module's page comes on screen, so its first render is every Wolverine page's: the scope the address names is taken here, before the address is written
+            // (SyncAddress), or arriving from another page or by Back would rewrite the address to the scope the state last held.
+            if (IsWolverineAddress(Navigation.Uri))
+            {
+                await State.ApplyAddressAsync();
+            }
+
+            tenantText = State.Tenant ?? string.Empty;
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // The circuit went away while the stores were being listed.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Logger.LogDebug(e, "Data Studio could not list the message stores this visitor may see");
+        }
+        finally
+        {
+            addressApplied = true;
+        }
+
+        SyncAddress();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // The one signal that says "this render is interactive" (the shell's rule): a NavigateTo while prerendering is a redirect.
+        interactive = true;
+        SyncAddress();
+    }
+
+    /// <summary>A change event's value comes from the browser: <see cref="WolverineState.SetStoreAsync" /> takes only an address it lists.</summary>
+    private async Task OnStorePickedAsync(ChangeEventArgs args)
+    {
+        try
+        {
+            await State.SetStoreAsync(args.Value?.ToString());
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // The circuit went away while the store was being picked.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Logger.LogDebug(e, "Data Studio could not move to the message store the visitor picked");
+        }
+    }
+
+    /// <summary>What the box says, kept as typed: only Apply, or Enter, moves the scope.</summary>
+    private Task OnTenantTypedAsync(string? text)
+    {
+        tenantText = text ?? string.Empty;
+        return Task.CompletedTask;
+    }
+
+    private async Task OnTenantKeyAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await ApplyTenantAsync();
+        }
+    }
+
+    private async Task ApplyTenantAsync()
+    {
+        try
+        {
+            await State.SetTenantAsync(tenantText);
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // The circuit went away while the tenant was being applied.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Logger.LogDebug(e, "Data Studio could not apply the tenant filter the visitor typed");
+        }
+    }
+
+    private async Task OnScopeChanged()
+    {
+        tenantText = State.Tenant ?? tenantText;
+        SyncAddress();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// A link the visitor clicked to another store's address moves the scope to it; any other Wolverine address is rewritten to name the scope on screen. A handler that starts the work and does not wait for it,
+    /// never an async lambda (hard rule 6).
+    /// </summary>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!IsWolverineAddress(e.Location))
+        {
+            return;
+        }
+
+        string? named = WolverineAddress.Get(e.Location, WolverineAddress.StoreParameter);
+        if (e.IsNavigationIntercepted
+            && named is not null
+            && !string.Equals(named, State.ActiveStore?.Store, StringComparison.Ordinal)
+            && State.AvailableStores.Any(x => string.Equals(x.Store, named, StringComparison.Ordinal)))
+        {
+            _ = InvokeAsync(() => OnStorePickedAsync(new ChangeEventArgs { Value = named }));
+            return;
+        }
+
+        SyncAddress();
+    }
+
+    /// <summary>
+    /// Writes the scope on screen into the address, so a link someone pastes reopens the same one (D9). Only once interactive and only after the address's own scope was applied: a rewrite earlier would strip a
+    /// pasted ?mstore= or write the first store over it. A scope that is not ready (not found, no store) leaves the address as it is.
+    /// </summary>
+    private void SyncAddress()
+    {
+        if (!interactive || !addressApplied || !State.AddressRead || State.ActiveStore is not { } active || !IsWolverineAddress(Navigation.Uri))
+        {
+            return;
+        }
+
+        string target = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [WolverineAddress.StoreParameter] = active.Store,
+            [WolverineAddress.TenantParameter] = State.Tenant,
+        });
+
+        if (!string.Equals(target, Navigation.Uri, StringComparison.Ordinal))
+        {
+            Navigation.NavigateTo(target, forceLoad: false, replace: true);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="uri" /> is a page of the Wolverine module, by the page the route table matches, never by the address's text: this selector is drawn on a module's page and goes away with it, and an
+    /// address of another module must never be given a ?mstore=.
+    /// </summary>
+    private bool IsWolverineAddress(string uri) =>
+        StudioLink.ToDashboardRelativePath(uri, Navigation.BaseUri, Settings) is { } relative
+        && Descriptor.Routes.Match(relative, Settings) is { } match
+        && Descriptor.ModuleOf(match.PageType)?.Key == WolverineText.Key;
+
+    public void Dispose()
+    {
+        if (subscribed)
+        {
+            State.ScopeChanged -= OnScopeChanged;
+            Navigation.LocationChanged -= OnLocationChanged;
+        }
+    }
+}

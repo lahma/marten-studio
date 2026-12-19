@@ -26,7 +26,7 @@ public class WolverineModuleTests
         module.Summary.Should().Be("Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.");
         module.AuditEventIds.Should().Be("9700-9704");
         module.Shortcuts.Should().BeEmpty();
-        module.ScopeSelector.Should().BeNull();
+        module.ScopeSelector.Should().Be<DataStudio.Wolverine.Components.Layout.WolverineStoreSelector>();
         module.HeaderSearch.Should().BeNull();
         module.CircuitHost.Should().BeNull();
         module.ScopeGate.Should().BeNull();

@@ -95,6 +95,7 @@ public class PageAnatomyTests
         ["src/DataStudio.Marten/Components/Pages/Schema/Schema.razor"] = ("src/DataStudio.Marten/Components/Pages/Schema/Schema.razor", "data-ms-main"),
         ["src/DataStudio/Components/Pages/Front.razor"] = ("src/DataStudio/Components/Pages/Front.razor", MainMarker),
         ["src/DataStudio.Kafka/Components/Pages/KafkaSettingsPage.razor"] = ("src/DataStudio.Kafka/Components/Pages/KafkaSettingsBody.razor", MainMarker),
+        ["src/DataStudio.Wolverine/Components/Pages/WolverineHome.razor"] = ("src/DataStudio.Wolverine/Components/Pages/WolverineStoresBody.razor", "data-ms-main"),
     };
 
     [Fact]
