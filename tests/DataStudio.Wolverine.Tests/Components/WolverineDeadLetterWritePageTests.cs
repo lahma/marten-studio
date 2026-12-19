@@ -1,0 +1,373 @@
+using AngleSharp.Dom;
+
+using Bunit;
+
+using DataStudio.Services;
+using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
+using DataStudio.Wolverine.Tests.Support;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using Wolverine.Persistence.Durability;
+
+namespace DataStudio.Wolverine.Tests.Components;
+
+/// <summary>
+/// Replay and discard on the two pages (D55 rule 5, D4, D57): one dead letter's actions (neutral buttons, disabled with a note that names the option, never hidden), the list's checkboxes, its selection bar and its menu of the
+/// rare actions, the dialogs (one primary for a replay's confirming button, the danger style only on a discard's), the one sentence of the outcome where the action was, and the circuit's zone in the time boxes. The pages
+/// only hide or disable: the service's refusals are in <c>WolverineDeadLetterWritesTests</c>.
+/// </summary>
+public class WolverineDeadLetterWritePageTests
+{
+    private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
+
+    private sealed class NoAgent : IWolverineDurabilityParts
+    {
+        public bool RunsDurabilityAgent => false;
+    }
+
+    private static (WolverineShellContext Context, FakeDeadLetters Letters) Rig(bool replay = true, bool discard = true, bool readOnly = false, bool noAgent = false, bool policy = false)
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        WolverineShellContext context = new(
+            new FakeStoreParts { Main = store },
+            options =>
+            {
+                options.Capabilities = new WolverineCapabilities { ReplayDeadLetters = replay, DiscardDeadLetters = discard };
+                options.ReadOnly = readOnly;
+
+                if (policy)
+                {
+                    options.StoreAuthorizationPolicy = "stores";
+                }
+            },
+            noAgent ? static services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts, NoAgent>()) : null);
+
+        return (context, letters);
+    }
+
+    private static IRenderedComponent<WolverineDeadLetter> OpenOne(WolverineShellContext context, Guid id)
+    {
+        context.Navigate("studio/wolverine/dead-letter?id=" + id.ToString("D"));
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    private static IRenderedComponent<WolverineDeadLetters> OpenList(WolverineShellContext context, string query = "")
+    {
+        context.Navigate("studio/wolverine/dead-letters" + query);
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    private static string Text(IElement element) => System.Text.RegularExpressions.Regex.Replace(element.TextContent.Trim(), @"\s+", " ");
+
+    private static IElement Button(IRenderedComponent<WolverineDeadLetter> page, string label) =>
+        page.FindAll(".ms-page-head-actions button").Single(x => Text(x) == label);
+
+    private static IElement Dialog<T>(IRenderedComponent<T> page) where T : Microsoft.AspNetCore.Components.IComponent => page.Find("dialog[open]");
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- one dead letter
+
+    [Fact]
+    public void Replay_and_discard_are_neutral_buttons_among_the_headers_actions_and_neither_is_primary_or_danger()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        foreach (string label in new[] { "Replay", "Discard" })
+        {
+            IElement button = Button(page, label);
+            button.HasAttribute("disabled").Should().BeFalse();
+            button.ClassList.Should().Contain("ms-btn").And.NotContain("ms-btn-primary").And.NotContain("ms-btn-danger");
+        }
+
+        page.FindAll("dialog").Should().BeEmpty("a dialog is rendered only while it is open");
+        page.FindAll(".ms-hint").Should().BeEmpty("no note: nothing is off");
+    }
+
+    [Theory]
+    [InlineData(false, false, "WolverineModuleOptions.Capabilities.ReplayDeadLetters", "WolverineModuleOptions.Capabilities.DiscardDeadLetters")]
+    [InlineData(true, true, "WolverineModuleOptions.ReadOnly", "WolverineModuleOptions.ReadOnly")]
+    public void An_action_whose_capability_is_off_is_drawn_disabled_with_a_note_that_names_the_option_never_hidden(bool on, bool readOnly, string replayOption, string discardOption)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(on, on, readOnly);
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").HasAttribute("disabled").Should().BeTrue();
+        Button(page, "Discard").HasAttribute("disabled").Should().BeTrue();
+        string[] notes = [.. page.FindAll(".ms-hint-popover").Select(Text)];
+        notes.Should().HaveCount(2);
+        notes[0].Should().Contain(replayOption);
+        notes[1].Should().Contain(discardOption);
+        page.FindAll(".ms-hint-button").Select(static x => x.GetAttribute("aria-label")).Should().Equal("About Replay", "About Discard");
+    }
+
+    [Fact]
+    public void Replay_opens_a_dialog_whose_confirming_button_is_the_one_primary_and_that_says_what_a_replay_is_and_cancel_leaves_everything()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").Click();
+
+        IElement dialog = Dialog(page);
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay this dead letter?");
+        Text(dialog).Should().Contain("marks the dead letters replayable").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
+        dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle().Which.TextContent.Should().Be("Replay");
+        dialog.QuerySelectorAll(".ms-button-danger").Should().BeEmpty();
+        dialog.QuerySelector("button[data-ms-dialog-focus]")!.TextContent.Should().Be("Cancel", "Cancel takes the focus");
+
+        dialog.QuerySelectorAll("button").Single(static x => x.TextContent == "Cancel").Click();
+
+        page.FindAll("dialog").Should().BeEmpty();
+        letters.Writes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_replay_in_an_application_that_runs_no_durability_agent_says_the_dead_letters_stay_marked_until_one_runs()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(noAgent: true);
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").Click();
+
+        Text(Dialog(page)).Should().Contain(WolverineText.NoDurabilityAgent);
+    }
+
+    [Fact]
+    public void Discard_opens_a_dialog_whose_confirming_button_is_the_only_danger_styled_button_on_the_page()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Discard").Click();
+
+        IElement dialog = Dialog(page);
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard this dead letter?");
+        Text(dialog).Should().Contain("It cannot be undone.");
+        dialog.GetAttribute("role").Should().Be("alertdialog");
+        page.FindAll(".ms-button-danger, .ms-btn-danger").Should().ContainSingle().Which.TextContent.Should().Be("Discard");
+        page.FindAll(".ms-button-primary, .ms-btn-primary").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Confirming_a_replay_asks_the_service_and_the_outcome_is_one_sentence_where_the_action_was()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+        Button(page, "Replay").Click();
+
+        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => page.Find("[aria-label='Outcome of the last action']").TextContent.Trim().Should().Be("Marked 1 dead letter replayable."));
+        letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(letter.Id);
+        page.FindAll("dialog").Should().BeEmpty();
+        page.Find(".ms-page-identity").TextContent.Should().Contain("replayable").And.NotContain("not replayable");
+    }
+
+    [Fact]
+    public void Confirming_a_discard_says_it_is_gone_with_a_link_to_the_list()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+        Button(page, "Discard").Click();
+
+        Dialog(page).QuerySelector(".ms-button-danger")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[data-ms-main]")).Should().Contain("This dead letter was discarded."));
+        Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 1 dead letter.");
+        page.Find("[data-ms-main] a").TextContent.Should().Be("Dead letter queue");
+        letters.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_write_the_policy_refuses_is_said_in_one_sentence_and_changes_nothing()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(policy: true);
+        using WolverineShellContext owner = context;
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.Authorization.Allow((policy, _) => policy == "stores");
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+        Button(page, "Discard").Click();
+
+        Dialog(page).QuerySelector(".ms-button-danger")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.WriteNotFound));
+        letters.Writes.Should().BeEmpty();
+        letters.Items.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_long_exception_message_folds_to_one_line_and_opens_whole()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(exceptionMessage: "first line\nsecond line of the message");
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        IElement fold = page.Find("aside details.ms-line-disclosure-datum");
+        fold.TextContent.Should().Contain("first line").And.Contain("second line of the message");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- the list
+
+    [Fact]
+    public void With_both_capabilities_off_the_list_has_no_checkboxes_and_the_menus_items_are_drawn_disabled_with_their_reason()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(false, false);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+
+        page.FindAll("input[type=checkbox]").Should().BeEmpty();
+        IElement[] items = [.. page.FindAll(".ms-menu-item")];
+        items.Select(Text).Should().Equal(
+            "Replay all matching…Not enabled. A host turns it on with WolverineModuleOptions.Capabilities.ReplayDeadLetters = true.",
+            "Discard all matching…Not enabled. A host turns it on with WolverineModuleOptions.Capabilities.DiscardDeadLetters = true.");
+        items.Should().OnlyContain(static x => x.GetAttribute("aria-disabled") == "true");
+
+        items[0].Click();
+        page.FindAll("dialog").Should().BeEmpty("a disabled item does nothing");
+    }
+
+    [Fact]
+    public void Selecting_rows_shows_the_bar_and_the_header_checkbox_selects_the_page()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B"), FakeDeadLetters.Letter(messageType: "C")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+
+        page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("nothing is selected");
+        page.FindAll("tbody input[type=checkbox]").Should().HaveCount(3);
+
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+
+        IElement bar = page.Find("[aria-label='Actions on the selected dead letters']");
+        bar.QuerySelectorAll("button").Select(Text).Should().Equal("Replay selected (1)", "Discard selected (1)");
+        bar.QuerySelectorAll("button").Should().OnlyContain(static x => x.ClassList.Contains("ms-btn") && !x.ClassList.Contains("ms-btn-danger") && !x.ClassList.Contains("ms-btn-primary"));
+
+        page.Find("thead input[type=checkbox]").Change(true);
+
+        page.FindAll("tbody input[type=checkbox]").Should().OnlyContain(static x => x.HasAttribute("checked"));
+        page.Find("[aria-label='Actions on the selected dead letters']").QuerySelectorAll("button").Select(Text).First().Should().Be("Replay selected (3)");
+    }
+
+    [Fact]
+    public void Replaying_the_selected_rows_sends_their_ids_and_the_list_reloads_with_the_outcome_where_the_bar_was()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope[] rows = [FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B"), FakeDeadLetters.Letter(messageType: "C")];
+        letters.Items.AddRange(rows);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+        page.FindAll("tbody input[type=checkbox]")[2].Change(true);
+
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).Click();
+
+        IElement dialog = Dialog(page);
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 2 selected dead letters?");
+        dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle();
+        dialog.QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters replayable."));
+        letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
+        page.WaitForAssertion(() => page.FindAll("tbody tr").Count(static x => x.TextContent.Contains("not replayable", StringComparison.Ordinal)).Should().Be(1));
+        page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
+    }
+
+    [Fact]
+    public void Discarding_all_matching_names_the_store_the_filter_and_the_count_and_only_the_confirming_button_is_danger()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "U")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?type=T");
+
+        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
+
+        IElement dialog = Dialog(page);
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard all matching dead letters?");
+        Text(dialog).Should().Contain("Message store: app/wolverine.").And.Contain("Filter: message type T.").And.Contain("Matching when you opened this: 2 dead letters.").And.Contain("It cannot be undone.");
+        page.FindAll(".ms-button-danger").Should().ContainSingle();
+        page.FindAll(".ms-btn-danger, .ms-button-primary, .ms-btn-primary").Should().BeEmpty();
+
+        dialog.QuerySelector(".ms-button-danger")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 2 dead letters."));
+        letters.Items.Select(static x => x.MessageType).Should().Equal("U");
+    }
+
+    [Fact]
+    public void When_the_matching_count_changed_after_the_dialog_opened_nothing_is_written_and_the_page_says_how_many_there_are_now()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(), FakeDeadLetters.Letter()]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal)).Click();
+        letters.Items.Add(FakeDeadLetters.Letter());
+
+        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should()
+            .Be("The matching dead letters changed since you confirmed: 3 now, 2 confirmed. Review them and confirm again."));
+        letters.Writes.Should().BeEmpty();
+        Text(page.Find(".ms-fact-line")).Should().Contain("3 dead letters", "the list reloaded to the count now");
+    }
+
+    [Fact]
+    public void The_time_boxes_read_the_circuits_zone_and_the_address_stays_utc_with_a_z()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(false, false);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+        context.Services.GetRequiredService<StudioPreferences>().SelectedTimeZoneId = "Europe/Helsinki";
+
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?from=2026-12-01T08%3A00Z");
+
+        page.FindAll("form label").Select(static x => x.TextContent).Should().Contain(["Failed from (Europe/Helsinki)", "Failed until (Europe/Helsinki)"]);
+        page.Find("#ms-wdl-from").GetAttribute("value").Should().Be("2026-12-01T10:00", "08:00 UTC is 10:00 in Helsinki in December");
+
+        page.Find("#ms-wdl-to").Change("2026-12-02T12:00");
+
+        context.CurrentUri.Should().Contain("from=2026-12-01T08%3A00Z").And.Contain("to=2026-12-02T10%3A00Z");
+    }
+}

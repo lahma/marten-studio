@@ -55,7 +55,7 @@ public class WolverineDeadLetterFilterTests
     [InlineData("?from=garbage")]
     [InlineData("?to=2026-13-45T99:99")]
     [InlineData("?replayable=maybe")]
-    [InlineData("?on=sometimes")]
+    [InlineData("?archived=sometimes")]
     [InlineData("?group=nothing")]
     public void A_value_that_is_malformed_is_no_filter(string query) =>
         WolverineDeadLetterFilter.FromAddress(Page + query).Should().Be(new WolverineDeadLetterFilter());
@@ -73,7 +73,8 @@ public class WolverineDeadLetterFilterTests
     {
         WolverineDeadLetterFilter.ParseTime("2026-12-01T08:30").Should().Be(new DateTimeOffset(2026, 12, 1, 8, 30, 0, TimeSpan.Zero));
         WolverineDeadLetterFilter.ParseTime("2026-12-01T08:30:15Z").Should().Be(new DateTimeOffset(2026, 12, 1, 8, 30, 15, TimeSpan.Zero));
-        WolverineDeadLetterFilter.FormatTime(new DateTimeOffset(2026, 12, 1, 10, 30, 0, TimeSpan.FromHours(2))).Should().Be("2026-12-01T08:30");
+        WolverineDeadLetterFilter.FormatTime(new DateTimeOffset(2026, 12, 1, 10, 30, 0, TimeSpan.FromHours(2))).Should().Be("2026-12-01T08:30Z", "the address is UTC with a Z, so that a link means the same instant in every zone");
+        WolverineDeadLetterFilter.ParseTime("2026-12-01T08:30Z").Should().Be(new DateTimeOffset(2026, 12, 1, 8, 30, 0, TimeSpan.Zero));
 
         Guid id = Guid.NewGuid();
         string href = new WolverineDeadLetterFilter { MessageType = "T", Page = 3 }.DetailHref("s", null, id);

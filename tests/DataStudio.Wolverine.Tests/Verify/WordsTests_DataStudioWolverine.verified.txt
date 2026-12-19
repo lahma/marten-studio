@@ -25,14 +25,35 @@ attempt
 [AttemptsNoun]
 attempts
 
+[AuditCountChanged]
+Not run: the count of matching dead letters changed since it was confirmed.
+
+[AuditDiscarded]
+Discarded
+
+[AuditDiscarding]
+Discarding
+
 [AuditEventIds]
 9700-9704
+
+[AuditNothingRun]
+Not run: no dead letter, or too many, were named.
+
+[AuditReplayed]
+Replayed
+
+[AuditReplaying]
+Replaying
 
 [BackToQueue]
 Dead letter queue
 
 [BodyLabel]
 Message body
+
+[CancelButton]
+Cancel
 
 [CapabilitiesGroup]
 writes
@@ -118,6 +139,9 @@ Tenant
 [CouldNotRefresh]
 Could not refresh: showing what was last read. The next refresh will try again.
 
+[DeadLetterDiscarded]
+This dead letter was discarded.
+
 [DeadLetterGroupsTableLabel]
 Dead letter groups
 
@@ -134,7 +158,7 @@ Could not read this dead letter. The application's log has the reason.
 Dead letter
 
 [DeadLettersAbout]
-A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. This page only reads: replaying a dead letter marks it replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
+A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
 
 [DeadLettersLabel]
 Dead letter queue
@@ -154,11 +178,29 @@ Dead letters
 [DeadLettersTitle]
 Dead letter queue
 
+[DiscardAllMatching]
+Discard all matching…
+
+[DiscardButton]
+Discard
+
 [DiscardDeadLettersAction]
 Discarding dead letters
 
 [DiscardDeadLettersOption]
 WolverineModuleOptions.Capabilities.DiscardDeadLetters
+
+[DiscardExplanation]
+Discarding deletes the dead letters from the message store. It cannot be undone.
+
+[DiscardMatchingTitle]
+Discard all matching dead letters?
+
+[DiscardOneTitle]
+Discard this dead letter?
+
+[DiscardedUnreported]
+Discarded the dead letters. Wolverine did not report how many.
 
 [ExposedSentence]
 The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
@@ -248,7 +290,7 @@ Exception type
 Failure group
 
 [FilterFrom]
-Failed from (UTC)
+Failed from
 
 [FilterGroupBy]
 Group by
@@ -260,7 +302,7 @@ Message type
 Replayable
 
 [FilterTo]
-Failed until (UTC)
+Failed until
 
 [FiltersLabel]
 Dead letter filters
@@ -292,6 +334,9 @@ main
 [KindTenantDatabase]
 tenant database
 
+[MarkedReplayableUnreported]
+Marked the dead letters replayable. Wolverine did not report how many.
+
 [MaskedHeader]
 masked
 
@@ -310,6 +355,12 @@ Message stores
 [MessageStoresTitle]
 Message stores
 
+[MoreActionsLabel]
+More dead letter actions
+
+[MoreActionsText]
+⋯
+
 [NoBodyStored]
 No body is stored for this dead letter.
 
@@ -324,6 +375,12 @@ No dead letters match
 
 [NoDeadLettersMatchFilter]
 No dead letter matches these filters.
+
+[NoDurabilityAgent]
+This application's durability mode runs no durability agent, so the dead letters stay marked replayable until an agent runs.
+
+[NoFilterWords]
+none, so every dead letter of the store
 
 [NoHeaders]
 No headers.
@@ -343,8 +400,17 @@ The Wolverine module needs Wolverine in the host: call UseWolverine() on the hos
 [NotRead]
 n/a
 
+[NotReported]
+not reported
+
 [NotStarted]
 Wolverine has not started yet, so its message stores are not known. Try again once the application is running.
+
+[NothingSelected]
+Select at least one dead letter first.
+
+[OutcomeLabel]
+Outcome of the last action
 
 [ProductName]
 Wolverine
@@ -370,14 +436,38 @@ Refused by the store or write policy.
 [RemoveFilter]
 Remove
 
+[ReplayAllMatching]
+Replay all matching…
+
+[ReplayButton]
+Replay
+
 [ReplayDeadLettersAction]
 Replaying dead letters
 
 [ReplayDeadLettersOption]
 WolverineModuleOptions.Capabilities.ReplayDeadLetters
 
+[ReplayExplanation]
+Replay marks the dead letters replayable. Wolverine's durability agent then moves them back to the inbox, where the application's handlers run them again. The studio sends nothing and runs no handler.
+
+[ReplayMatchingTitle]
+Replay all matching dead letters?
+
+[ReplayOneTitle]
+Replay this dead letter?
+
 [ReplayableNoun]
 replayable
+
+[ScopeFilter]
+filter
+
+[ScopeOne]
+one
+
+[ScopeSelected]
+selected
 
 [SectionEnvelope]
 Envelope
@@ -387,6 +477,12 @@ Exception
 
 [SectionHeaders]
 Headers
+
+[SelectAllRows]
+Select every dead letter on this page
+
+[SelectionBarLabel]
+Actions on the selected dead letters
 
 [SharedStoreList]
 Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.
@@ -409,6 +505,9 @@ Dead letters, stuck and scheduled messages, and nodes of the application's Wolve
 [TenantLabel]
 Tenant
 
+[UnknownStore]
+(unknown store)
+
 [UntitledGroup]
 (no title)
 
@@ -418,14 +517,41 @@ These counts are the whole store's, which its tenants share. Reading them needs 
 [WholeStoreNeededForList]
 These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.
 
+[Working]
+Working…
+
+[WriteNotFound]
+That dead letter or message store was not found, or changing it is not allowed here.
+
+[WriteThrew]
+The action failed unexpectedly. The application's log has the reason.
+
 [YesOption]
 yes
+
+[ActionHintLabel("<action>")]
+About <action>
+
+[AuditDone("<action>", "<affected>")]
+<action>: <affected> affected.
+
+[AuditFailed("<action>", "<kind>")]
+<action> failed: <kind>.
+
+[AuditFilter("<count>", "<filter>")]
+all matching (<count> confirmed): <filter>
+
+[AuditSelected("<count>")]
+<count> selected
 
 [BodyTooLarge("<size>")]
 The body is <size> bytes, too large to show here.
 
 [CapabilityNotAvailable("<action>")]
 <action> is not available here.
+
+[CapabilityOffHint("<option>")]
+Not enabled. A host turns it on with <option> = true.
 
 [CapabilityRefusedDisabled("<capability>", "<option>")]
 Data Studio refused '<capability>' because <option> is false.
@@ -436,11 +562,80 @@ Data Studio refused '<capability>' because <option> is true, which turns every c
 [CapabilityWithoutPolicy("<capabilities>", "<readOnlyOption>")]
 Data Studio has <capabilities> enabled and no policy decides who may use them: every visitor admitted to the studio could replay or discard the dead letters of every message store. Set WolverineModuleOptions.WriteAuthorizationPolicy (asked for each use of a capability) or WolverineModuleOptions.StoreAuthorizationPolicy (asked for every read and, without a write policy, for each write), or turn the capabilities off; WolverineModuleOptions.ReadOnly = true or <readOnlyOption> = true turns them all off.
 
+[CountChanged("<now>", "<confirmed>")]
+The matching dead letters changed since you confirmed: <now> now, <confirmed> confirmed. Review them and confirm again.
+
+[DialogCount("<count>", "<noun>")]
+Matching when you opened this: <count> <noun>.
+
+[DialogDeadLetter("<messageType>", "<id>")]
+Dead letter: <messageType> <id>.
+
+[DialogFilter("<filter>")]
+Filter: <filter>.
+
+[DialogStore("<store>")]
+Message store: <store>.
+
+[DiscardSelected("<count>")]
+Discard selected (<count>)
+
+[DiscardSelectedTitle("<count>")]
+Discard <count> selected dead letters?
+
+[DiscardedCount("<count>", "<noun>")]
+Discarded <count> <noun>.
+
+[FilterWordArchived(false)]
+archived or not
+
+[FilterWordArchived(true)]
+archived only
+
+[FilterWordEndpoint("<value>")]
+received at <value>
+
+[FilterWordException("<value>")]
+exception type <value>
+
+[FilterWordFailureGroup("<value>")]
+failure group <value>
+
+[FilterWordFrom("<value>")]
+failed from <value> UTC
+
+[FilterWordMessage("<value>")]
+exception message contains <value>
+
+[FilterWordReplayable(false)]
+not replayable
+
+[FilterWordReplayable(true)]
+replayable
+
+[FilterWordTo("<value>")]
+failed until <value> UTC
+
+[FilterWordType("<value>")]
+message type <value>
+
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
 
+[MarkedReplayable("<count>", "<noun>")]
+Marked <count> <noun> replayable.
+
 [OpaqueBody("<size>", "<contentType>")]
 <size> bytes of <contentType>. The studio shows a body only when it is JSON.
+
+[ReadOnlyHint("<option>")]
+Read-only: <option> is true, which turns every action that changes dead letters off.
+
+[ReplaySelected("<count>")]
+Replay selected (<count>)
+
+[ReplaySelectedTitle("<count>")]
+Replay <count> selected dead letters?
 
 [ScheduledDue("<due>")]
 <due> due
@@ -448,11 +643,23 @@ DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <sh
 [ScopeLabel("<store>", "<tenant>")]
 <store> / <tenant>
 
+[SelectRow("<messageType>")]
+Select dead letter <messageType>
+
 [ShellNotDeployed("<version>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this application was deployed without DataStudio. The usual cause is a central PackageVersion for DataStudio at another version under CentralPackageTransitivePinningEnabled: NuGet then drops DataStudio from the graph without a warning. The packages are released together: pin DataStudio to <required>, or remove its PackageVersion row and let DataStudio.Wolverine bring it.
 
 [ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
 
+[TooManySelected("<max>")]
+A write on selected dead letters takes at most <max>: a page.
+
 [WolverineRefusal("<version>", "<found>", "<range>", "<floor>", "<major>")]
 DataStudio.Wolverine <version> reads Wolverine's message stores with WolverineFx <range>, and this application uses Wolverine <found>. Use a WolverineFx <floor> or later of major version <major> for this Data Studio.
+
+[WriteFailed("<action>", "<reason>")]
+<action> did not finish. <reason> Wolverine runs it as one statement, so it changed either none or all of the dead letters it named: reload the list to see.
+
+[ZonedLabel("<label>", "<zone>")]
+<label> (<zone>)

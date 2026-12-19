@@ -5,13 +5,15 @@
 @inject NavigationManager Navigation
 @inject StudioPreferences Preferences
 @inject WolverinePageLog PageLog
+@inject WolverineDeadLetterWrites Writes
+@inject WolverineCapabilityGuard Capabilities
 
 @* The body of the Dead letter queue (D55, the list shape): the title with its About, a filter row, one status line, then the table, which is the page's one main content. It lives under WolverinePageFrame and
    reads only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the
    view. The list refreshes on demand and never on a timer: a list a visitor reads must not move under them. *@
 
 <div class="ms-page">
-    <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@RefreshAction">
+    <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@HeaderActions">
         <About>
             <p>@WolverineText.DeadLettersAbout</p>
         </About>
@@ -72,13 +74,13 @@
             </div>
 
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-from">@WolverineText.FilterFrom</label>
+                <label class="ms-event-filter-label" for="ms-wdl-from">@WolverineText.ZonedLabel(WolverineText.FilterFrom, ZoneName)</label>
                 @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
                 <input id="ms-wdl-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
             </div>
 
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-to">@WolverineText.FilterTo</label>
+                <label class="ms-event-filter-label" for="ms-wdl-to">@WolverineText.ZonedLabel(WolverineText.FilterTo, ZoneName)</label>
                 <input id="ms-wdl-to" type="@DateTimeLocal" class="ms-input" @bind:get="ToText" @bind:event="onchange" @bind:set="SetTo" />
             </div>
 
@@ -154,6 +156,29 @@
             }
         }
 
+        @if (outcome is not null)
+        {
+            <div role="status" aria-label="@WolverineText.OutcomeLabel">
+                <LineDisclosure Kind="@LineDisclosure.Notice" Text="@outcome" />
+            </div>
+        }
+
+        @if (queue is not null && Selectable && selected.Count > 0)
+        {
+            <div class="ms-event-filters" role="group" aria-label="@WolverineText.SelectionBarLabel">
+                <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplayOff is not null || busy)" @onclick="@(() => OpenSelected(true))">@WolverineText.ReplaySelected(WolverineDisplay.Number(selected.Count))</button>
+                @if (ReplayOff is { } replayWhy)
+                {
+                    <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
+                }
+                <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" @onclick="@(() => OpenSelected(false))">@WolverineText.DiscardSelected(WolverineDisplay.Number(selected.Count))</button>
+                @if (DiscardOff is { } discardWhy)
+                {
+                    <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.DiscardButton)">@discardWhy</InfoHint>
+                }
+            </div>
+        }
+
         @if (failure is { } failed)
         {
             <div data-ms-main>
@@ -216,6 +241,12 @@
                     <table class="ms-table">
                         <thead>
                             <tr>
+                                @if (Selectable)
+                                {
+                                    <th scope="col">
+                                        <input type="checkbox" aria-label="@WolverineText.SelectAllRows" title="@WolverineText.SelectAllRows" checked="@PageIsSelected" @onchange="ToggleAll" />
+                                    </th>
+                                }
                                 <th>@WolverineText.ColumnFailedAt</th>
                                 <th>@WolverineText.ColumnMessageType</th>
                                 <th>@WolverineText.ColumnException</th>
@@ -235,6 +266,12 @@
                             @foreach (WolverineDeadLetterRow row in queue.Rows)
                             {
                                 <tr class="ms-table-row" @key="row.Id">
+                                    @if (Selectable)
+                                    {
+                                        <td class="ms-table-cell">
+                                            <input type="checkbox" aria-label="@WolverineText.SelectRow(WolverineDisplay.ShortName(row.MessageType))" checked="@selected.Contains(row.Id)" @onchange="@(() => Toggle(row.Id))" />
+                                        </td>
+                                    }
                                     <td class="ms-table-cell">@Time(row.FailedAt)</td>
                                     <td class="ms-table-cell" title="@row.MessageType">
                                         <a href="@filter.DetailHref(State.ActiveStore?.Store, State.Tenant, row.Id)"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></a>
@@ -275,6 +312,15 @@
                         OnPageChanged="OnPageChangedAsync" />
         }
     }
+
+    <WolverineWriteDialog IsOpen="@(dialogReplay is not null)" Replay="@(dialogReplay == true)" Title="@DialogTitle" Busy="@busy" OnConfirm="ConfirmAsync" OnCancel="CancelDialogAsync">
+        <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
+        @if (dialogMatching)
+        {
+            <p>@WolverineText.DialogFilter(WolverineDeadLetterWrites.Words(dialogFilter))</p>
+            <p>@WolverineText.DialogCount(WolverineDisplay.Number(dialogCount), WolverineDisplay.Noun(dialogCount, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun))</p>
+        }
+    </WolverineWriteDialog>
 </div>
 
 @code {
@@ -289,6 +335,13 @@
     private WolverineDeadLetterFeatures features = WolverineDeadLetterFeatures.None;
     private IReadOnlyList<WolverineDeadLetterGroup> typeKeys = [];
     private IReadOnlyList<WolverineDeadLetterGroup> exceptionKeys = [];
+    private readonly HashSet<Guid> selected = [];
+    private WolverineDeadLetterFilter dialogFilter = new();
+    private bool? dialogReplay;
+    private bool dialogMatching;
+    private int dialogCount;
+    private bool busy;
+    private string? outcome;
     private string? error;
     private bool loading = true;
     private bool disposed;
@@ -301,13 +354,222 @@
 
     private const string DateTimeLocal = "datetime-local";
 
-    private string FromText => WolverineDeadLetterFilter.FormatTime(filter.From) ?? string.Empty;
+    private const string BoxFormat = "yyyy-MM-dd'T'HH:mm";
 
-    private string ToText => WolverineDeadLetterFilter.FormatTime(filter.To) ?? string.Empty;
+    /// <summary>The boxes read and write the circuit's zone (the one the page's times are shown in), and the address stays UTC with a <c>Z</c>, so that a link means the same instant in every zone.</summary>
+    private string ZoneName => Preferences.SelectedTimeZoneName;
 
-    private Task SetFrom(string? text) => Apply(f => f with { From = WolverineDeadLetterFilter.ParseTime(text) });
+    private TimeZoneInfo Zone
+    {
+        get
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(Preferences.SelectedTimeZoneId);
+            }
+            catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                return TimeZoneInfo.Local;
+            }
+        }
+    }
 
-    private Task SetTo(string? text) => Apply(f => f with { To = WolverineDeadLetterFilter.ParseTime(text) });
+    private string FromText => BoxText(filter.From);
+
+    private string ToText => BoxText(filter.To);
+
+    private string BoxText(DateTimeOffset? instant) =>
+        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(BoxFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+
+    private Task SetFrom(string? text) => Apply(f => f with { From = ParseBox(text) });
+
+    private Task SetTo(string? text) => Apply(f => f with { To = ParseBox(text) });
+
+    /// <summary>A time the visitor typed in the circuit's zone, as the instant it names; one the zone skips (its clocks jump over it) is read an hour later, and anything unreadable is none.</summary>
+    private DateTimeOffset? ParseBox(string? text)
+    {
+        if (!DateTime.TryParseExact(text, [BoxFormat, "yyyy-MM-dd'T'HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
+        {
+            return null;
+        }
+
+        TimeZoneInfo zone = Zone;
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+
+        if (zone.IsInvalidTime(local))
+        {
+            local = local.AddHours(1);
+        }
+
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+    }
+
+    private bool Selectable => ReplayOff is null || DiscardOff is null;
+
+    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
+
+    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
+
+    private bool PageIsSelected => queue is { Rows.Count: > 0 } && queue.Rows.All(x => selected.Contains(x.Id));
+
+    private string DialogTitle => (dialogReplay, dialogMatching) switch
+    {
+        (true, true) => WolverineText.ReplayMatchingTitle,
+        (false, true) => WolverineText.DiscardMatchingTitle,
+        (true, false) => WolverineText.ReplaySelectedTitle(WolverineDisplay.Number(selected.Count)),
+        (false, false) => WolverineText.DiscardSelectedTitle(WolverineDisplay.Number(selected.Count)),
+        _ => string.Empty,
+    };
+
+    private void Toggle(Guid id)
+    {
+        if (!selected.Remove(id))
+        {
+            selected.Add(id);
+        }
+    }
+
+    private void ToggleAll()
+    {
+        if (queue is null)
+        {
+            return;
+        }
+
+        bool all = PageIsSelected;
+
+        foreach (WolverineDeadLetterRow row in queue.Rows)
+        {
+            if (all)
+            {
+                selected.Remove(row.Id);
+            }
+            else
+            {
+                selected.Add(row.Id);
+            }
+        }
+    }
+
+    private void OpenSelected(bool replay)
+    {
+        outcome = null;
+        dialogMatching = false;
+        dialogReplay = replay;
+    }
+
+    private Task OpenMatching(bool replay)
+    {
+        if (queue is not null)
+        {
+            outcome = null;
+            dialogMatching = true;
+            dialogFilter = filter;
+            dialogCount = queue.Total;
+            dialogReplay = replay;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task CancelDialogAsync()
+    {
+        if (!busy)
+        {
+            dialogReplay = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Asks the service, which refuses: the dialog closes and one sentence of the outcome stands where the action was; a write that ran, or whose count had changed, reloads the list.</summary>
+    private async Task ConfirmAsync()
+    {
+        if (busy || dialogReplay is not { } replay)
+        {
+            return;
+        }
+
+        busy = true;
+        bool reload = false;
+
+        try
+        {
+            WolverineCapability capability = replay ? WolverineCapability.ReplayDeadLetters : WolverineCapability.DiscardDeadLetters;
+            string? store = State.ActiveStore?.Store;
+            WolverineWriteRequest request = dialogMatching
+                ? WolverineWriteRequest.OfMatching(capability, store, dialogFilter, dialogCount)
+                : WolverineWriteRequest.OfSelected(capability, store, [.. selected]);
+
+            WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
+            outcome = result.Sentence;
+            reload = result.Status is WolverineWriteStatus.Done or WolverineWriteStatus.CountChanged or WolverineWriteStatus.Failed;
+
+            if (result.Succeeded)
+            {
+                selected.Clear();
+            }
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PageLog.Failed(WolverineText.DeadLettersTitle, e);
+            outcome = WolverineText.WriteThrew;
+        }
+        finally
+        {
+            busy = false;
+            dialogReplay = null;
+        }
+
+        if (reload && !disposed)
+        {
+            await ReloadAsync();
+        }
+        else
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>The page's actions: Refresh, and the menu of the rare ones (D55 rule 5), whose items are drawn disabled with their reason when a capability is off, never left out.</summary>
+    private RenderFragment HeaderActions =>
+        @<text>
+            @RefreshAction
+            @if (queue is not null)
+            {
+                <MenuButton Owner="this" Label="@WolverineText.MoreActionsLabel" Text="@WolverineText.MoreActionsText" Items="@MenuItems" DisabledItems="@DisabledMenuItems" />
+            }
+        </text>;
+
+    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MenuItems =>
+    [
+        (WolverineText.ReplayAllMatching, ReplayOff, () => OpenMatching(true)),
+        (WolverineText.DiscardAllMatching, DiscardOff, () => OpenMatching(false)),
+    ];
+
+    private IReadOnlySet<int> DisabledMenuItems
+    {
+        get
+        {
+            HashSet<int> off = [];
+
+            if (ReplayOff is not null)
+            {
+                off.Add(0);
+            }
+
+            if (DiscardOff is not null)
+            {
+                off.Add(1);
+            }
+
+            return off;
+        }
+    }
 
     private bool ShowTenant => queue is not null && queue.Rows.Any(static x => x.TenantId is not null);
 
@@ -451,6 +713,12 @@
             return;
         }
 
+        // Another store: its message types and exception types are not this one's, and nothing selected here is selected there.
+        typeKeys = [];
+        exceptionKeys = [];
+        selected.Clear();
+        outcome = null;
+
         await ReloadAsync();
     }
 
@@ -538,6 +806,8 @@
                 features = listing.Value?.Features ?? features;
             }
 
+            // Only what is still on the page stays selected.
+            selected.IntersectWith(queue?.Rows.Select(static x => x.Id) ?? []);
             error = null;
             loading = false;
         }

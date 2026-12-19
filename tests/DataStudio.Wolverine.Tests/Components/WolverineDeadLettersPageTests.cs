@@ -75,7 +75,7 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
 
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-table").Should().NotBeNull();
-        page.FindAll("[style]").Should().BeEmpty();
+        page.FindAll("[style]").Where(static x => x.Closest(".ms-menu-button, .ms-hint") is null).Should().BeEmpty("no inline style of the page's own: the shell's menu and hint place their popovers by an anchor of their own");
         page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
         page.Find(".ms-about").TextContent.Should().Contain("IDeadLetters.QueryAsync").And.Contain("50 to a page");

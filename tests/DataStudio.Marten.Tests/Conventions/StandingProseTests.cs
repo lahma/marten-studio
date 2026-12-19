@@ -57,7 +57,8 @@ public class StandingProseTests
     /// <summary>Elements whose paragraphs are not standing text.</summary>
     private static readonly HashSet<string> ExemptElements = new(StringComparer.Ordinal)
     {
-        "About", "InfoHint", "ModalDialog", "ConfirmDialog", "FindingRow", "Collapsible",
+        // WolverineWriteDialog is the Wolverine module's confirmation of a replay or a discard, a native modal on ModalDialog like ConfirmDialog (which cannot style its confirming button as a replay's primary): what it holds is shown on request.
+        "About", "InfoHint", "ModalDialog", "ConfirmDialog", "WolverineWriteDialog", "FindingRow", "Collapsible",
     };
 
     /// <summary>Elements whose body is detail on request, closed until the visitor opens it: a member written in <c>@code</c> and drawn inside one is exempt as the element is.</summary>

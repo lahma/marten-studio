@@ -14,7 +14,8 @@ namespace DataStudio.Wolverine.Services;
 /// </remarks>
 /// <param name="authorization">The module's policies.</param>
 /// <param name="capabilities">Which capabilities the process has on.</param>
-internal sealed class WolverineAuditGate(WolverineAuthorization authorization, WolverineCapabilityGuard capabilities) : IStudioAuditScopeGate
+/// <param name="catalog">The stores Wolverine holds, for the one that is exclusively a tenant's.</param>
+internal sealed class WolverineAuditGate(WolverineAuthorization authorization, WolverineCapabilityGuard capabilities, WolverineStoreCatalog catalog) : IStudioAuditScopeGate
 {
     /// <inheritdoc />
     public string Kind => WolverineText.Key;
@@ -24,11 +25,11 @@ internal sealed class WolverineAuditGate(WolverineAuthorization authorization, W
     {
         ArgumentNullException.ThrowIfNull(principal);
 
-        return new Sweep(principal, authorization, capabilities);
+        return new Sweep(principal, authorization, capabilities, catalog);
     }
 
     /// <summary>One sweep: the answers are this visitor's, kept for the sweep only and never where another circuit could read them.</summary>
-    private sealed class Sweep(Func<ValueTask<ClaimsPrincipal>> principal, WolverineAuthorization authorization, WolverineCapabilityGuard capabilities) : IStudioAuditSweep
+    private sealed class Sweep(Func<ValueTask<ClaimsPrincipal>> principal, WolverineAuthorization authorization, WolverineCapabilityGuard capabilities, WolverineStoreCatalog catalog) : IStudioAuditSweep
     {
         private readonly Dictionary<Question, bool> answers = [];
         private ClaimsPrincipal? user;
@@ -57,12 +58,34 @@ internal sealed class WolverineAuditGate(WolverineAuthorization authorization, W
                 capability = parsed;
             }
 
-            if (!await AskAsync(scope, capability: null, cancellationToken).ConfigureAwait(false))
+            // An entry with no tenant is the whole store's, or, in a database that is exclusively one tenant's, that tenant's: the rule the list and the opening of a dead letter follow (D57).
+            if (await AskAsync(scope, capability: null, cancellationToken).ConfigureAwait(false))
             {
-                return false;
+                return capability is null || await AskAsync(scope, capability, cancellationToken).ConfigureAwait(false);
             }
 
-            return capability is null || await AskAsync(scope, capability, cancellationToken).ConfigureAwait(false);
+            if (scope.TenantId is null && ExclusiveTenantOf(scope.Store) is { } only)
+            {
+                WolverineAuditScope tenant = scope with { TenantId = only };
+
+                return await AskAsync(tenant, capability: null, cancellationToken).ConfigureAwait(false)
+                    && (capability is null || await AskAsync(tenant, capability, cancellationToken).ConfigureAwait(false));
+            }
+
+            return false;
+        }
+
+        private string? ExclusiveTenantOf(string store)
+        {
+            foreach (WolverineStoreEntry entry in catalog.Stores().Stores)
+            {
+                if (string.Equals(entry.Store, store, StringComparison.Ordinal))
+                {
+                    return entry.ExclusiveTenant;
+                }
+            }
+
+            return null;
         }
 
         private async ValueTask<bool> AskAsync(WolverineAuditScope scope, WolverineCapability? capability, CancellationToken cancellationToken)

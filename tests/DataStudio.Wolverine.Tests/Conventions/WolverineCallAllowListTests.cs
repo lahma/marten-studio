@@ -57,6 +57,10 @@ public partial class WolverineCallAllowListTests
 
     private const string DeadLetters = "DataStudio.Wolverine.Services.WolverineDeadLettersService";
 
+    private const string Writes = "DataStudio.Wolverine.Services.WolverineDeadLetterWrites";
+
+    private const string Durability = "DataStudio.Wolverine.Services.WolverineRuntimeDurabilityParts";
+
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
     /// </summary>
@@ -140,6 +144,17 @@ public partial class WolverineCallAllowListTests
         (DeadLetters, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeResults] QueryAsync(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeQuery, System.Threading.CancellationToken)", "read: Wolverine's own query of one store's dead letters, 50 a page, with the filters of the address and never Headers, TenantId or MessageIds; its count is exact"),
         (DeadLetters, typeof(IDeadLetters), "Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterCapabilities get_Capabilities()", "read: which filters and columns the store supports"),
         (DeadLetters, typeof(IMessageStore), "Wolverine.Persistence.Durability.IDeadLetters get_DeadLetters()", "read: the store's own dead letters, never a composite's"),
+
+        // WM-6: the module's only writes, in one service, in the order capability, store, authorization, recount, operation, audit.
+        (Writes, typeof(IMessageStore), "Wolverine.Persistence.Durability.IDeadLetters get_DeadLetters()", "ReplayDeadLetters: the store's own dead letters, never a composite's (and DiscardDeadLetters)"),
+        (Writes, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterOperationResult] ReplayMatchingAsync(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeQuery, System.Threading.CancellationToken)", "ReplayDeadLetters: marks the dead letters the query names replayable (one update over its where clause, archived ones excluded); the studio sends nothing and runs no handler"),
+        (Writes, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterOperationResult] DiscardMatchingAsync(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeQuery, System.Threading.CancellationToken)", "DiscardDeadLetters: deletes the dead letters the query names (one delete over its where clause)"),
+        (Writes, typeof(DeadLetterEnvelopeQuery), "Void .ctor(System.Guid[])", "ReplayDeadLetters: the query of one dead letter or of the rows selected on a page, which names their ids and nothing else; never empty, since a query with no ids matches everything (and DiscardDeadLetters)"),
+        (Writes, typeof(DeadLetterOperationResult), "System.Nullable`1[System.Int32] get_Affected()", "read: how many dead letters the write affected, or none when the store does not report it"),
+        (Durability, typeof(IWolverineRuntime), "Wolverine.WolverineOptions get_Options()", "read: the application's options, in memory"),
+        (Durability, typeof(WolverineOptions), "Wolverine.DurabilitySettings get_Durability()", "read: the application's durability settings, in memory"),
+        (Durability, typeof(DurabilitySettings), "Wolverine.DurabilityMode get_Mode()", "read: whether the durability mode runs a durability agent, which a replay's dialog says"),
+        (Durability, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened a dialog, which the host's start precedes"),
     ];
 
     /// <summary>
@@ -242,7 +257,9 @@ public partial class WolverineCallAllowListTests
     [Fact]
     public void The_allow_list_holds_no_constructor_that_takes_message_ids_and_no_member_that_reads_a_header_a_tenant_or_ids_of_a_query()
     {
-        Allowed.Select(static x => x.Signature).Intersect(BannedSignatures, StringComparer.Ordinal).Should().BeEmpty("a query is never selected by message ids");
+        Allowed.Where(static x => x.Type != Writes).Select(static x => x.Signature).Intersect(BannedSignatures, StringComparer.Ordinal).Should().BeEmpty("a read is never selected by message ids: the write service alone names ids, for one dead letter and for the rows selected on a page");
+        Allowed.Where(static x => x.Type == Writes).Select(static x => x.Signature).Intersect(BannedSignatures, StringComparer.Ordinal).Should().ContainSingle("the write service's one query by ids");
+        Allowed.Where(static x => x.Type == Writes && x.Target == typeof(DeadLetterEnvelopeQuery)).Select(static x => x.Signature).Should().Equal(BannedSignatures, "nothing else of the query is the write service's: its filters are built by the list's own function");
         typeof(DeadLetterEnvelopeQuery).GetConstructors().Select(static x => x.ToString()).Should().Contain(BannedSignatures, "a renamed constructor would ban nothing");
         Allowed.Where(static x => x.Target == typeof(DeadLetterEnvelopeQuery)).Select(static x => NameOf(x.Signature)).Should()
             .NotContain(["set_Headers", "get_Headers", "Header", "set_TenantId", "get_TenantId", "set_MessageIds", "get_MessageIds"]);

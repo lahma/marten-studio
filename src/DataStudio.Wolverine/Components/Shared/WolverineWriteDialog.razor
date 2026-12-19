@@ -1,0 +1,52 @@
+@inject IWolverineDurabilityParts Durability
+
+@* The confirmation of a replay or a discard (D55 rule 5): a native modal on the shell's ModalDialog. The confirming button is the view's one primary for a replay and the only danger-styled button for a discard; Cancel takes
+   the focus, since neither is a thing to do by a stray Enter, and Esc is Cancel. The owner runs the write (the service is what refuses), so this component holds no logic of its own and takes only public types, as a
+   component's parameters must. A replay says what a replay is, and, when the application's durability mode runs no durability agent, that the dead letters stay marked until one runs. *@
+
+<ModalDialog IsOpen="IsOpen" Role="@(Replay ? "dialog" : "alertdialog")" Label="@Title" OnCancel="OnCancel">
+    <div class="ms-confirm-dialog">
+        <h3>@Title</h3>
+        <p>@(Replay ? WolverineText.ReplayExplanation : WolverineText.DiscardExplanation)</p>
+        @if (Replay && !Durability.RunsDurabilityAgent)
+        {
+            <p>@WolverineText.NoDurabilityAgent</p>
+        }
+        @ChildContent
+
+        <div class="ms-confirm-actions">
+            <button type="button" class="@(Replay ? "ms-button ms-button-primary" : "ms-button ms-button-danger")" disabled="@Busy" @onclick="OnConfirm">@(Busy ? WolverineText.Working : (Replay ? WolverineText.ReplayButton : WolverineText.DiscardButton))</button>
+            <button type="button" class="ms-button" data-ms-dialog-focus="true" @onclick="OnCancel">@WolverineText.CancelButton</button>
+        </div>
+    </div>
+</ModalDialog>
+
+@code {
+    /// <summary>Whether the dialog is open.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>A replay (the confirming button is the primary) or a discard (the only danger-styled one).</summary>
+    [Parameter]
+    public bool Replay { get; set; }
+
+    /// <summary>The dialog's title and accessible name.</summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Whether the write is running: the confirming button is disabled and says so.</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>What the write is aimed at: the store, the filter and the count.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The confirming button.</summary>
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>The Cancel button and Esc.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+}

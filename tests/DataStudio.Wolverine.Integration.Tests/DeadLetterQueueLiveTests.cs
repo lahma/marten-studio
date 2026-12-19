@@ -53,7 +53,7 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
 
             Types(LiveWolverine.RenderQueue(context, "?type=Seeded.Orders.PlaceOrder")).Should().Equal("Seeded.Orders.PlaceOrder", "Seeded.Orders.PlaceOrder");
             LiveWolverine.RenderQueue(context, "?exception=" + Uri.EscapeDataString("System.InvalidOperationException")).FindAll("table.ms-table tbody tr").Should().HaveCount(2);
-            LiveWolverine.RenderQueue(context, "?message=billing").FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+            LiveWolverine.RenderQueue(context, "?error=billing").FindAll("table.ms-table tbody tr").Should().HaveCount(2);
             LiveWolverine.RenderQueue(context, "?replayable=yes").Find("[data-ms-main]").TextContent.Should().Contain("No dead letters match");
             LiveWolverine.RenderQueue(context, "?replayable=no").FindAll("table.ms-table tbody tr").Should().HaveCount(4);
             LiveWolverine.RenderQueue(context, "?from=" + DateTimeOffset.UtcNow.AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm", System.Globalization.CultureInfo.InvariantCulture)).FindAll("table.ms-table tbody tr").Should().HaveCount(4);

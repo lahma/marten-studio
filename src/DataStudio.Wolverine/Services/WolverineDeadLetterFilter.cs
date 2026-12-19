@@ -50,7 +50,7 @@ internal sealed record WolverineDeadLetterFilter
     public const string ExceptionParameter = "exception";
 
     /// <summary>The query-string name of the exception message filter.</summary>
-    public const string MessageParameter = "message";
+    public const string MessageParameter = "error";
 
     /// <summary>The query-string name of the endpoint filter.</summary>
     public const string EndpointParameter = "endpoint";
@@ -62,7 +62,7 @@ internal sealed record WolverineDeadLetterFilter
     public const string ToParameter = "to";
 
     /// <summary>The query-string name of the archived filter.</summary>
-    public const string ArchivedParameter = "on";
+    public const string ArchivedParameter = "archived";
 
     /// <summary>The query-string name of the replayable filter.</summary>
     public const string ReplayableParameter = "replayable";
@@ -79,9 +79,9 @@ internal sealed record WolverineDeadLetterFilter
     /// <summary>The longest text taken from an address for a filter.</summary>
     public const int MaxTextLength = 512;
 
-    private const string TimeFormat = "yyyy-MM-dd'T'HH:mm";
+    private const string TimeFormat = "yyyy-MM-dd'T'HH:mm'Z'";
 
-    private static readonly string[] TimeFormats = [TimeFormat, "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mmK"];
+    private static readonly string[] TimeFormats = [TimeFormat, "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mmK"];
 
     /// <summary>Message type, compared as Wolverine compares it (exactly).</summary>
     public string? MessageType { get; init; }
@@ -185,7 +185,7 @@ internal sealed record WolverineDeadLetterFilter
         _ => this,
     }) with { Grouping = WolverineGrouping.None, Page = 1 };
 
-    /// <summary>A time as the address and the box write it: UTC, to the minute.</summary>
+    /// <summary>A time as the address writes it: UTC with a <c>Z</c> suffix, to the minute, so that a link means the same instant in every zone. The page's boxes are in the circuit's zone and convert at the edge.</summary>
     /// <param name="time">The time, or <see langword="null" />.</param>
     public static string? FormatTime(DateTimeOffset? time) => time?.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
 
@@ -225,7 +225,7 @@ internal sealed record WolverineDeadLetterFilter
         return string.IsNullOrEmpty(value) || value.Length > MaxTextLength ? null : value;
     }
 
-    /// <summary>A time as the address and the box write it, read back as UTC; anything else is none.</summary>
+    /// <summary>A time as the address writes it, read back as UTC (a value with no suffix is taken as UTC too); anything else is none.</summary>
     /// <param name="text">What the address or the box said.</param>
     public static DateTimeOffset? ParseTime(string? text) =>
         text is not null && DateTimeOffset.TryParseExact(text, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset parsed)

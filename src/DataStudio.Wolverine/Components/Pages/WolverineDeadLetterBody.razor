@@ -6,6 +6,8 @@
 @inject NavigationManager Navigation
 @inject StudioPreferences Preferences
 @inject WolverinePageLog PageLog
+@inject WolverineDeadLetterWrites Writes
+@inject WolverineCapabilityGuard Capabilities
 
 @* The body of one dead letter (D55, the detail shape): the message type as the title with its id, one identity line, then the message body, which is the page's one main content, with the exception, the envelope's
    facts and its headers at the side. It reads once per address, after the frame's Ready - never while prerendering. A malformed id, a missing dead letter and one the visitor may not read show one sentence, so a
@@ -18,7 +20,14 @@
         <span>@(deadLetter is null ? WolverineText.DeadLetterTitle : WolverineDisplay.ShortName(deadLetter.MessageType))</span>
     </nav>
 
-    <PageHeader Title="@HeaderTitle" TitleDetail="@HeaderId" Identity="@IdentityLine" />
+    <PageHeader Title="@HeaderTitle" TitleDetail="@HeaderId" Identity="@IdentityLine" Actions="@WriteActions" />
+
+    @if (outcome is not null)
+    {
+        <div role="status" aria-label="@WolverineText.OutcomeLabel">
+            <LineDisclosure Kind="@LineDisclosure.Notice" Text="@outcome" />
+        </div>
+    }
 
     @if (error is not null)
     {
@@ -33,7 +42,11 @@
     else if (deadLetter is null)
     {
         <div class="ms-empty" role="status" data-ms-main>
-            <p class="ms-empty-description">@(failure is { } failed ? $"{WolverineText.DeadLetterReadFailed} {WolverineDisplay.Failure(failed)}" : WolverineText.DeadLetterNotFound)</p>
+            <p class="ms-empty-description">@(gone ? WolverineText.DeadLetterDiscarded : failure is { } failed ? $"{WolverineText.DeadLetterReadFailed} {WolverineDisplay.Failure(failed)}" : WolverineText.DeadLetterNotFound)</p>
+            @if (gone)
+            {
+                <p><a href="@BackHref">@WolverineText.BackToQueue</a></p>
+            }
         </div>
     }
     else
@@ -61,7 +74,6 @@
                 <h2 class="ms-section-title">@WolverineText.SectionException</h2>
                 <FactLine Label="@WolverineText.SectionException">
                     <Fact LabelFirst="true" Label="@WolverineText.FactExceptionType" Value="@deadLetter.ExceptionType" />
-                    <Fact LabelFirst="true" Label="@WolverineText.FactExceptionMessage" Value="@deadLetter.ExceptionMessage" />
                     @if (deadLetter.FailureTitle is { } title)
                     {
                         <Fact LabelFirst="true" Label="@WolverineText.FactFailureTitle" Value="@title" />
@@ -71,6 +83,12 @@
                         <Fact LabelFirst="true" Label="@WolverineText.FactFailureGroup" Value="@group" />
                     }
                 </FactLine>
+                @if (deadLetter.ExceptionMessage.Length > 0)
+                {
+                    @* A long fact folds: the message is one line cut by an ellipsis, and whole when it is opened. *@
+                    <span class="ms-muted">@WolverineText.FactExceptionMessage</span>
+                    <LineDisclosure Kind="@LineDisclosure.Datum" Text="@deadLetter.ExceptionMessage" />
+                }
 
                 <h2 class="ms-section-title">@WolverineText.SectionEnvelope</h2>
                 <FactLine Label="@WolverineText.SectionEnvelope">
@@ -150,6 +168,15 @@
             </aside>
         </div>
     }
+
+    <WolverineWriteDialog IsOpen="@(dialogReplay is not null)" Replay="@(dialogReplay == true)" Title="@(dialogReplay == true ? WolverineText.ReplayOneTitle : WolverineText.DiscardOneTitle)" Busy="@busy"
+                          OnConfirm="ConfirmAsync" OnCancel="CancelDialogAsync">
+        <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
+        @if (deadLetter is not null)
+        {
+            <p>@WolverineText.DialogDeadLetter(WolverineDisplay.ShortName(deadLetter.MessageType), deadLetter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture))</p>
+        }
+    </WolverineWriteDialog>
 </div>
 
 @code {
@@ -165,6 +192,10 @@
     private bool disposed;
     private bool ready;
     private bool started;
+    private bool? dialogReplay;
+    private bool busy;
+    private bool gone;
+    private string? outcome;
 
     /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
@@ -197,6 +228,91 @@
                 <span class="ms-chip">@WolverineText.ChipArchived</span>
             }
         </text>;
+
+    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
+
+    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
+
+    /// <summary>Replay and Discard, neutral buttons; one whose capability is off is drawn disabled with a note that names the option (D4). Hiding them is a convenience: the service is what refuses.</summary>
+    private RenderFragment? WriteActions => deadLetter is null
+        ? null
+        : @<text>
+            <button type="button" class="ms-btn ms-btn-sm" disabled="@(ReplayOff is not null || busy)" @onclick="@(() => OpenDialog(true))">@WolverineText.ReplayButton</button>
+            @if (ReplayOff is { } replayWhy)
+            {
+                <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
+            }
+            <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" @onclick="@(() => OpenDialog(false))">@WolverineText.DiscardButton</button>
+            @if (DiscardOff is { } discardWhy)
+            {
+                <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.DiscardButton)">@discardWhy</InfoHint>
+            }
+        </text>;
+
+    private void OpenDialog(bool replay)
+    {
+        outcome = null;
+        dialogReplay = replay;
+    }
+
+    private Task CancelDialogAsync()
+    {
+        if (!busy)
+        {
+            dialogReplay = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Asks the service, which refuses: the dialog closes and the one sentence of the outcome stands where the action was. Never an async void, and a failure is on screen.</summary>
+    private async Task ConfirmAsync()
+    {
+        if (busy || dialogReplay is not { } replay || deadLetter is not { } letter)
+        {
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            WolverineWriteRequest request = WolverineWriteRequest.OfOne(
+                replay ? WolverineCapability.ReplayDeadLetters : WolverineCapability.DiscardDeadLetters,
+                State.ActiveStore?.Store,
+                letter.Id);
+
+            WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
+            outcome = result.Sentence;
+
+            if (result.Succeeded && !replay)
+            {
+                gone = true;
+                deadLetter = null;
+            }
+            else if (result.Succeeded && result.Affected is not 0)
+            {
+                // The row is marked replayable now; opening it again for the page would be audited as an opening.
+                deadLetter = letter with { Replayable = true };
+            }
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PageLog.Failed(WolverineText.DeadLetterTitle, e);
+            outcome = WolverineText.WriteThrew;
+        }
+        finally
+        {
+            busy = false;
+            dialogReplay = null;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
 
     private string Text(DateTimeOffset time) => Preferences.FormatInSelectedTimeZone(time, "yyyy-MM-dd HH:mm:ss");
 
@@ -324,6 +440,7 @@
 
             deadLetter = opening.DeadLetter;
             failure = opening.Failure;
+            gone = false;
             error = null;
             loading = false;
         }

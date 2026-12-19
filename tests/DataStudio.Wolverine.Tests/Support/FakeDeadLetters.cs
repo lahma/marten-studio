@@ -10,7 +10,8 @@ namespace DataStudio.Wolverine.Tests.Support;
 
 /// <summary>
 /// A store's <c>IDeadLetters</c> over a list a test fills: it answers the three reads the module makes (<c>QueryAsync</c>, the options overload of <c>SummarizeAllAsync</c> and <c>DeadLetterEnvelopeByIdAsync</c>) and its
-/// <c>Capabilities</c>, filters as Wolverine's own stores do for the criteria the module sends, records every query it was asked, and throws on any other member (a replay or a discard is not a read). A
+/// <c>Capabilities</c>, filters as Wolverine's own stores do for the criteria the module sends, records every query it was asked, answers the two writes the module makes (<c>ReplayMatchingAsync</c> and <c>DiscardMatchingAsync</c>,
+/// recorded with the query they were asked), and throws on any other member (the other writes among them). A
 /// <see cref="DispatchProxy" />, which is the BCL's.
 /// </summary>
 public class FakeDeadLetters : DispatchProxy
@@ -19,6 +20,7 @@ public class FakeDeadLetters : DispatchProxy
     private readonly List<DeadLetterEnvelopeQuery> queries = [];
     private readonly List<DeadLetterSummaryOptions> summaries = [];
     private readonly List<Guid> lookups = [];
+    private readonly List<(string Operation, DeadLetterEnvelopeQuery Query)> writes = [];
 
     /// <summary>The dead letters the store holds.</summary>
     public List<DeadLetterEnvelope> Items { get; } = [];
@@ -61,6 +63,24 @@ public class FakeDeadLetters : DispatchProxy
             lock (gate)
             {
                 return [.. lookups];
+            }
+        }
+    }
+
+    /// <summary>Whether the writes say how many dead letters they affected; when not, <c>Affected</c> is <see langword="null" />, as a store that does not report it answers.</summary>
+    public bool ReportsAffected { get; set; } = true;
+
+    /// <summary>When set, every write waits for it first: a test makes a write fail or never come.</summary>
+    public Func<Task>? BeforeWrite { get; set; }
+
+    /// <summary>Every write, in order: <c>Replay</c> or <c>Discard</c> and the query it was asked with.</summary>
+    public IReadOnlyList<(string Operation, DeadLetterEnvelopeQuery Query)> Writes
+    {
+        get
+        {
+            lock (gate)
+            {
+                return [.. writes];
             }
         }
     }
@@ -129,7 +149,8 @@ public class FakeDeadLetters : DispatchProxy
     {
         DateTimeOffset time = query.RangeOn == DeadLetterTimeField.FailedAt ? item.FailedAt ?? item.SentAt : item.SentAt;
 
-        return (string.IsNullOrEmpty(query.MessageType) || item.MessageType == query.MessageType)
+        return (query.MessageIds is not { Length: > 0 } || query.MessageIds.Contains(item.Id))
+            && (string.IsNullOrEmpty(query.MessageType) || item.MessageType == query.MessageType)
             && (string.IsNullOrEmpty(query.ExceptionType) || item.ExceptionType == query.ExceptionType)
             && (string.IsNullOrEmpty(query.ReceivedAt) || item.ReceivedAt == query.ReceivedAt)
             && query.MatchesExceptionMessage(item.ExceptionMessage)
@@ -178,6 +199,42 @@ public class FakeDeadLetters : DispatchProxy
         return DeadLetterSummaries.Group(Items.Where(item => Matches(options.Query, item)), string.Empty, null, options.Grouping);
     }
 
+    private async Task<DeadLetterOperationResult> WriteAsync(string operation, DeadLetterEnvelopeQuery query)
+    {
+        lock (gate)
+        {
+            writes.Add((operation, query));
+        }
+
+        if (BeforeWrite is not null)
+        {
+            await BeforeWrite();
+        }
+
+        // Replay never touches an archived dead letter; a discard follows the query's own archive filter. Everything else is the query's.
+        List<DeadLetterEnvelope> matching = [.. Items.Where(item => Matches(query, item) && (operation == "Discard" || item.ArchivedAt is null))];
+
+        foreach (DeadLetterEnvelope item in matching)
+        {
+            if (operation == "Discard")
+            {
+                Items.Remove(item);
+            }
+            else
+            {
+                int index = Items.IndexOf(item);
+                Items[index] = new DeadLetterEnvelope(item.Id, item.ExecutionTime, item.Envelope, item.MessageType, item.ReceivedAt, item.Source, item.ExceptionType, item.ExceptionMessage, item.SentAt, replayable: true)
+                {
+                    FailedAt = item.FailedAt,
+                    FailureGroup = item.FailureGroup,
+                    FailureTitle = item.FailureTitle,
+                };
+            }
+        }
+
+        return ReportsAffected ? new DeadLetterOperationResult(matching.Count) : DeadLetterOperationResult.NotReported;
+    }
+
     private async Task<DeadLetterEnvelope?> ByIdAsync(Guid id)
     {
         lock (gate)
@@ -200,6 +257,8 @@ public class FakeDeadLetters : DispatchProxy
         "QueryAsync" => QueryAsync((DeadLetterEnvelopeQuery) args![0]!),
         "SummarizeAllAsync" when args!.Length == 3 && args[1] is DeadLetterSummaryOptions options => SummarizeAsync(options),
         "DeadLetterEnvelopeByIdAsync" => ByIdAsync((Guid) args![0]!),
-        _ => throw new NotSupportedException("The fake dead letters answer QueryAsync, SummarizeAllAsync, DeadLetterEnvelopeByIdAsync and Capabilities only; the module asked for " + targetMethod?.Name),
+        "ReplayMatchingAsync" => WriteAsync("Replay", (DeadLetterEnvelopeQuery) args![0]!),
+        "DiscardMatchingAsync" => WriteAsync("Discard", (DeadLetterEnvelopeQuery) args![0]!),
+        _ => throw new NotSupportedException("The fake dead letters answer QueryAsync, SummarizeAllAsync, DeadLetterEnvelopeByIdAsync, ReplayMatchingAsync, DiscardMatchingAsync and Capabilities only; the module asked for " + targetMethod?.Name),
     };
 }
