@@ -179,6 +179,284 @@ internal static class WolverineText
     /// <summary>The plural of <see cref="DeadLetterNoun" />.</summary>
     public const string DeadLettersNoun = "dead letters";
 
+    // ------------------------------------------------------------------------------------------------
+    // The Dead letter queue and one dead letter (WM-5)
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>The label of the rail's second entry, the dead letter queue.</summary>
+    public const string DeadLettersLabel = "Dead letter queue";
+
+    /// <summary>The title of the Dead letter queue.</summary>
+    public const string DeadLettersTitle = "Dead letter queue";
+
+    /// <summary>The title of the page of one dead letter, before its message type is known.</summary>
+    public const string DeadLetterTitle = "Dead letter";
+
+    /// <summary>What the queue's About says: what a dead letter is in Wolverine, what the list is and what the studio does not do.</summary>
+    public const string DeadLettersAbout =
+        "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
+        + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
+        + "share lists every tenant's dead letters, each with its tenant. This page only reads: replaying a dead letter marks it replayable, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
+
+    /// <summary>The accessible name of the queue's table of dead letters.</summary>
+    public const string DeadLettersTableLabel = "Dead letters";
+
+    /// <summary>The accessible name of the queue's table of groups.</summary>
+    public const string DeadLetterGroupsTableLabel = "Dead letter groups";
+
+    /// <summary>The accessible name of the queue's status line.</summary>
+    public const string DeadLettersStatusLabel = "Dead letters at a glance";
+
+    /// <summary>The line above the table of a store its tenants share: the list is every tenant's.</summary>
+    public const string SharedStoreList =
+        "Wolverine keeps no tenant filter inside one database: this store's dead letters are every tenant's, each with its tenant, and the tenant box does not filter them.";
+
+    /// <summary>What the page says in place of a store's dead letters when the visitor may not read the whole store.</summary>
+    public const string WholeStoreNeededForList = "These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
+
+    /// <summary>What the table says when no dead letter matches.</summary>
+    public const string NoDeadLettersMatch = "No dead letters match";
+
+    /// <summary>The empty state's sentence when a filter is set.</summary>
+    public const string NoDeadLettersMatchFilter = "No dead letter matches these filters.";
+
+    /// <summary>The empty state's sentence when none is.</summary>
+    public const string NoDeadLettersInStore = "This message store has no dead letters.";
+
+    /// <summary>What the page says when the read of the dead letters failed, in place of its table.</summary>
+    public const string DeadLettersReadFailed = "Could not read the dead letters of this store.";
+
+    /// <summary>The label of the refresh button.</summary>
+    public const string Refresh = "Refresh";
+
+    /// <summary>The label of the button that clears the filters.</summary>
+    public const string ClearFilters = "Clear";
+
+    /// <summary>The accessible name of the filter row.</summary>
+    public const string FiltersLabel = "Dead letter filters";
+
+    /// <summary>The message type filter's label.</summary>
+    public const string FilterMessageType = "Message type";
+
+    /// <summary>The exception type filter's label.</summary>
+    public const string FilterExceptionType = "Exception type";
+
+    /// <summary>The exception message filter's label.</summary>
+    public const string FilterExceptionMessage = "Exception message contains";
+
+    /// <summary>The endpoint filter's label.</summary>
+    public const string FilterEndpoint = "Endpoint";
+
+    /// <summary>The lower time bound's label: the failure time, in UTC.</summary>
+    public const string FilterFrom = "Failed from (UTC)";
+
+    /// <summary>The upper time bound's label.</summary>
+    public const string FilterTo = "Failed until (UTC)";
+
+    /// <summary>The replayable filter's label.</summary>
+    public const string FilterReplayable = "Replayable";
+
+    /// <summary>The archived filter's label.</summary>
+    public const string FilterArchived = "Archived";
+
+    /// <summary>The group-by select's label.</summary>
+    public const string FilterGroupBy = "Group by";
+
+    /// <summary>The failure group filter's label, drawn only while a group's link set it.</summary>
+    public const string FilterFailureGroup = "Failure group";
+
+    /// <summary>The link that removes the failure group filter.</summary>
+    public const string RemoveFilter = "Remove";
+
+    /// <summary>The option that applies no filter.</summary>
+    public const string AnyOption = "any";
+
+    /// <summary>The option of a yes.</summary>
+    public const string YesOption = "yes";
+
+    /// <summary>The option of a no.</summary>
+    public const string NoOption = "no";
+
+    /// <summary>The archived filter's option for the dead letters that are not archived.</summary>
+    public const string ArchivedNo = "not archived";
+
+    /// <summary>The archived filter's option for the archived ones only.</summary>
+    public const string ArchivedOnly = "archived only";
+
+    /// <summary>The group-by select's option for no grouping.</summary>
+    public const string GroupByNone = "none";
+
+    /// <summary>The group-by select's option for the message type.</summary>
+    public const string GroupByMessageType = "message type";
+
+    /// <summary>The group-by select's option for the exception type.</summary>
+    public const string GroupByExceptionType = "exception type";
+
+    /// <summary>The group-by select's option for the endpoint.</summary>
+    public const string GroupByEndpoint = "endpoint";
+
+    /// <summary>The group-by select's option for the failure group.</summary>
+    public const string GroupByFailureGroup = "failure group";
+
+    /// <summary>The header of the failure time.</summary>
+    public const string ColumnFailedAt = "Failed at";
+
+    /// <summary>The header of the message type.</summary>
+    public const string ColumnMessageType = "Message type";
+
+    /// <summary>The header of the exception.</summary>
+    public const string ColumnException = "Exception";
+
+    /// <summary>The header of the endpoint.</summary>
+    public const string ColumnEndpoint = "Endpoint";
+
+    /// <summary>The header of the tenant.</summary>
+    public const string ColumnTenant = "Tenant";
+
+    /// <summary>The header of the replayable state.</summary>
+    public const string ColumnReplayable = "Replayable";
+
+    /// <summary>The header of the replay count.</summary>
+    public const string ColumnReplays = "Replays";
+
+    /// <summary>The header of a group's key.</summary>
+    public const string ColumnGroupKey = "Group";
+
+    /// <summary>The header of a group's count.</summary>
+    public const string ColumnCount = "Dead letters";
+
+    /// <summary>The header of a group's first failure.</summary>
+    public const string ColumnFirstFailure = "First failure";
+
+    /// <summary>The header of a group's last failure.</summary>
+    public const string ColumnLastFailure = "Last failure";
+
+    /// <summary>The chip of a dead letter that is marked replayable.</summary>
+    public const string ChipReplayable = "replayable";
+
+    /// <summary>The chip of a dead letter that is not.</summary>
+    public const string ChipNotReplayable = "not replayable";
+
+    /// <summary>The chip of an archived dead letter.</summary>
+    public const string ChipArchived = "archived";
+
+    /// <summary>The status line's noun for the dead letters that are replayable, as a label after the count.</summary>
+    public const string ReplayableNoun = "replayable";
+
+    /// <summary>The text of a failure group's key that the store gave no title for.</summary>
+    public const string UntitledGroup = "(no title)";
+
+    /// <summary>The title of the link back to the queue.</summary>
+    public const string BackToQueue = "Dead letter queue";
+
+    /// <summary>What the page of one dead letter says for an id that is malformed, missing or refused: one sentence for the three.</summary>
+    public const string DeadLetterNotFound = "That dead letter was not found.";
+
+    /// <summary>What the page of one dead letter says when the store could not be read.</summary>
+    public const string DeadLetterReadFailed = "Could not read this dead letter. The application's log has the reason.";
+
+    /// <summary>The label of the body's viewer.</summary>
+    public const string BodyLabel = "Message body";
+
+    /// <summary>What the body says when the envelope stored none.</summary>
+    public const string NoBodyStored = "No body is stored for this dead letter.";
+
+    /// <summary>What the body says when it is not JSON: its size and its content type.</summary>
+    /// <param name="size">The size, formatted.</param>
+    /// <param name="contentType">The content type, or the word for none.</param>
+    public static string OpaqueBody(string size, string contentType) => $"{size} bytes of {contentType}. The studio shows a body only when it is JSON.";
+
+    /// <summary>What the body says when it is over the bound.</summary>
+    /// <param name="size">The size, formatted.</param>
+    public static string BodyTooLarge(string size) => $"The body is {size} bytes, too large to show here.";
+
+    /// <summary>The word for a content type the envelope did not say.</summary>
+    public const string NoContentType = "unknown content type";
+
+    /// <summary>The replacement of a credential header's value.</summary>
+    public const string MaskedHeader = "masked";
+
+    /// <summary>The heading of the exception's facts.</summary>
+    public const string SectionException = "Exception";
+
+    /// <summary>The heading of the envelope's facts.</summary>
+    public const string SectionEnvelope = "Envelope";
+
+    /// <summary>The heading of the headers.</summary>
+    public const string SectionHeaders = "Headers";
+
+    /// <summary>The accessible name of the side of the page.</summary>
+    public const string FactsLabel = "Facts of this dead letter";
+
+    /// <summary>The label of the exception type.</summary>
+    public const string FactExceptionType = "Type";
+
+    /// <summary>The label of the exception message.</summary>
+    public const string FactExceptionMessage = "Message";
+
+    /// <summary>The label of a failure group's title.</summary>
+    public const string FactFailureTitle = "Failure";
+
+    /// <summary>The label of a failure group's key.</summary>
+    public const string FactFailureGroup = "Failure group";
+
+    /// <summary>The label of the source.</summary>
+    public const string FactSource = "Source";
+
+    /// <summary>The label of the destination.</summary>
+    public const string FactDestination = "Destination";
+
+    /// <summary>The label of the endpoint that received the message.</summary>
+    public const string FactReceivedAt = "Received at";
+
+    /// <summary>The label of the reply address.</summary>
+    public const string FactReplyUri = "Reply to";
+
+    /// <summary>The label of the time the message was sent.</summary>
+    public const string FactSentAt = "Sent at";
+
+    /// <summary>The label of the execution time.</summary>
+    public const string FactExecutionTime = "Execution time";
+
+    /// <summary>The label of the correlation id.</summary>
+    public const string FactCorrelationId = "Correlation id";
+
+    /// <summary>The label of the conversation id.</summary>
+    public const string FactConversationId = "Conversation id";
+
+    /// <summary>The label of the saga id.</summary>
+    public const string FactSagaId = "Saga id";
+
+    /// <summary>The label of the tenant.</summary>
+    public const string FactTenant = "Tenant";
+
+    /// <summary>The label of the attempts.</summary>
+    public const string FactAttempts = "Attempts";
+
+    /// <summary>The label of the replay count.</summary>
+    public const string FactReplayCount = "Replays";
+
+    /// <summary>The label of the time of the last replay.</summary>
+    public const string FactLastReplayedAt = "Last replayed";
+
+    /// <summary>The label of the time the dead letter was archived.</summary>
+    public const string FactArchivedAt = "Archived";
+
+    /// <summary>The header of the headers table's names.</summary>
+    public const string ColumnHeaderName = "Name";
+
+    /// <summary>The header of the headers table's values.</summary>
+    public const string ColumnHeaderValue = "Value";
+
+    /// <summary>What the headers section says when the envelope has none.</summary>
+    public const string NoHeaders = "No headers.";
+
+    /// <summary>The status line's attempts: <c>3 attempts</c>.</summary>
+    public const string AttemptNoun = "attempt";
+
+    /// <summary>The plural of <see cref="AttemptNoun" />.</summary>
+    public const string AttemptsNoun = "attempts";
+
     /// <summary>What a store's row says about the number of scheduled messages that are due.</summary>
     /// <param name="due">How many of them are due.</param>
     public static string ScheduledDue(string due) => $"{due} due";

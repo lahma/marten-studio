@@ -233,4 +233,67 @@ public class WolverineStoreCatalogTests
         list.Stores.Single(static x => x.Store.Contains("alone", StringComparison.Ordinal)).ExclusiveTenant.Should().Be("t3");
         list.Stores.Single(static x => x.Store == MainUri).ExclusiveTenant.Should().BeNull("a store with no tenant id is shared");
     }
+
+    [Fact]
+    public void A_tenant_that_points_at_the_main_database_does_not_make_the_main_store_exclusively_that_tenants()
+    {
+        // GH-5840: a tenant may point at the main database. Wolverine's tenancy builds a store for it (role Tenant) with the main store's own Uri, and the main store itself holds no tenant id.
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+        IMessageStore tenant = FakeMessageStore.Make(MainUri, MessageStoreRole.Tenant, "t1");
+        IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts
+        {
+            Main = composite,
+            MultiTenanted = [new WolverineTenantedParts(composite, main, [tenant])],
+        }).Stores();
+
+        WolverineStoreEntry entry = list.Stores.Should().ContainSingle().Which;
+        entry.Kind.Should().Be(WolverineStoreKind.Main);
+        entry.TenantIds.Should().Equal("t1");
+        entry.ExclusiveTenant.Should().BeNull("the untenanted messages of the main database are in it too");
+    }
+
+    [Fact]
+    public void A_tenant_that_points_at_an_ancillary_or_a_directly_registered_store_does_not_make_it_exclusively_that_tenants()
+    {
+        IMessageStore main = FakeMessageStore.Make(MainUri);
+        IMessageStore ancillary = FakeMessageStore.Make(AncillaryUri, MessageStoreRole.Ancillary);
+        IMessageStore registered = FakeMessageStore.Make("wolverinedb://postgresql/localhost/app/direct", MessageStoreRole.Ancillary);
+        IMessageStore tenantOfAncillary = FakeMessageStore.Make(AncillaryUri, MessageStoreRole.Tenant, "t1");
+        IMessageStore tenantOfRegistered = FakeMessageStore.Make("wolverinedb://postgresql/localhost/app/direct", MessageStoreRole.Tenant, "t2");
+        IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts
+        {
+            Main = main,
+            Ancillary = [ancillary],
+            Registered = [registered],
+            MultiTenanted = [new WolverineTenantedParts(composite, FakeMessageStore.Make("wolverinedb://postgresql/localhost/other/wolverine"), [tenantOfAncillary, tenantOfRegistered])],
+        }).Stores();
+
+        list.Stores.Single(static x => x.Store == AncillaryUri).TenantIds.Should().Equal("t1");
+        list.Stores.Single(static x => x.Store == AncillaryUri).ExclusiveTenant.Should().BeNull();
+        list.Stores.Single(static x => x.Store.EndsWith("/direct", StringComparison.Ordinal)).TenantIds.Should().Equal("t2");
+        list.Stores.Single(static x => x.Store.EndsWith("/direct", StringComparison.Ordinal)).ExclusiveTenant.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_database_only_tenant_stores_have_is_exclusively_that_tenants_even_when_a_tenant_store_is_met_before_a_non_tenant_one_of_its_uri()
+    {
+        // The order the groups are read in must not decide: the tenant database first, an ancillary store of the same Uri after it.
+        const string uri = "wolverinedb://postgresql/localhost/mixed/wolverine";
+        IMessageStore tenant = FakeMessageStore.Make(uri, MessageStoreRole.Tenant, "t1");
+        IMessageStore ancillary = FakeMessageStore.Make(uri, MessageStoreRole.Ancillary);
+        IMessageStore composite = FakeMessageStore.Make("wolverinedb://multitenanted", MessageStoreRole.Composite);
+
+        WolverineStoreList list = Catalog(new FakeStoreParts
+        {
+            Main = composite,
+            MultiTenanted = [new WolverineTenantedParts(composite, FakeMessageStore.Make(MainUri), [tenant])],
+            Ancillary = [ancillary],
+        }).Stores();
+
+        list.Stores.Single(static x => x.Store == uri).ExclusiveTenant.Should().BeNull();
+    }
 }

@@ -151,6 +151,61 @@ internal static class LiveWolverine
         }
     }
 
+    /// <summary>
+    /// Puts one dead letter in a store through Wolverine's own inbox: a message of the given type, with a JSON body, an optional tenant of its envelope and an optional <c>Authorization</c> header, moved to dead letter storage with
+    /// the given exception. Returns its id.
+    /// </summary>
+    /// <param name="store">The store.</param>
+    /// <param name="messageType">The envelope's message type.</param>
+    /// <param name="exception">What failed.</param>
+    /// <param name="tenant">The envelope's tenant, or <see langword="null" />.</param>
+    /// <param name="body">The stored body, as JSON text.</param>
+    /// <param name="authorization">The value of an <c>Authorization</c> header, or <see langword="null" /> for none.</param>
+    public static async Task<Guid> SeedDeadLetterAsync(IMessageStore store, string messageType, Exception exception, string? tenant = null, string body = "{\"order\":1}", string? authorization = null)
+    {
+        Envelope dead = Envelope(EnvelopeStatus.Incoming, 0);
+        dead.MessageType = messageType;
+        dead.TenantId = tenant;
+        dead.Data = System.Text.Encoding.UTF8.GetBytes(body);
+
+        if (authorization is not null)
+        {
+            dead.Headers["Authorization"] = authorization;
+        }
+
+        await store.Inbox.StoreIncomingAsync(dead);
+        await store.Inbox.MoveToDeadLetterStorageAsync(dead, exception);
+
+        return dead.Id;
+    }
+
+    /// <summary>Renders the Dead letter queue of a container and waits for it to settle on its one main content.</summary>
+    /// <param name="context">The container.</param>
+    /// <param name="query">The query string of the address, with its question mark, or none.</param>
+    public static IRenderedComponent<WolverineDeadLetters> RenderQueue(WolverineShellContext context, string query = "")
+    {
+        context.Navigate("studio/wolverine/dead-letters" + query);
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
+    /// <summary>Renders one dead letter of a container and waits for it to settle on its one main content.</summary>
+    /// <param name="context">The container.</param>
+    /// <param name="id">The id in the address.</param>
+    /// <param name="query">More of the query string, starting with an ampersand, or none.</param>
+    public static IRenderedComponent<WolverineDeadLetter> RenderDeadLetter(WolverineShellContext context, Guid id, string query = "")
+    {
+        context.Navigate("studio/wolverine/dead-letter?id=" + id.ToString("D") + query);
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        return page;
+    }
+
     private static Envelope Envelope(EnvelopeStatus status, int ownerId) => new()
     {
         Id = Guid.NewGuid(),

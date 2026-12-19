@@ -52,6 +52,10 @@
     private bool disposed;
     private bool failed;
 
+    /// <summary>The page's title, which names the page in event 9722 when the listing of stores fails; the Message stores page's when none is given.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
     /// <summary>The page's body: created once the scope resolved to a store. Its reads start from the cascaded <c>Ready</c> task, never from its own <c>OnInitializedAsync</c>.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -74,7 +78,7 @@
         {
             // The listing failed: the page says so, in the words of a body that failed (one main content), and the log has it (9722). The next scope change asks again.
             failed = true;
-            PageLog.Failed(WolverineText.MessageStoresTitle, e);
+            PageLog.Failed(Title ?? WolverineText.MessageStoresTitle, e);
         }
 
         State.ScopeChanged += OnScopeChanged;

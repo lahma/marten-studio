@@ -87,6 +87,7 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddScoped<WolverineState>();
         services.TryAddScoped<WolverineActionLog>();
         services.TryAddScoped<WolverineStoresService>();
+        services.TryAddScoped<WolverineDeadLettersService>();
 
         // The Activity page shows an entry of this module only to a visitor who may make the same read.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, WolverineAuditGate>());

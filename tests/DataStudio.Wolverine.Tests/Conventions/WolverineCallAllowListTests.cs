@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 
+using JasperFx.Core;
 using JasperFx.MultiTenancy;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +13,9 @@ using Wolverine.Configuration.Capabilities;
 using Wolverine.Logging;
 using Wolverine.Persistence;
 using Wolverine.Persistence.Durability;
+using Wolverine.Persistence.Durability.DeadLetterManagement;
 using Wolverine.Runtime;
+using Wolverine.Runtime.Serialization;
 
 namespace DataStudio.Wolverine.Tests.Conventions;
 
@@ -52,6 +55,8 @@ public partial class WolverineCallAllowListTests
 
     private const string Stores = "DataStudio.Wolverine.Services.WolverineStoresService";
 
+    private const string DeadLetters = "DataStudio.Wolverine.Services.WolverineDeadLettersService";
+
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
     /// </summary>
@@ -80,6 +85,61 @@ public partial class WolverineCallAllowListTests
         (Stores, typeof(PersistedCounts), "System.Nullable`1[System.DateTimeOffset] get_OldestOutgoing()", "read: when the oldest outgoing message was persisted, when the store reports it"),
         (Stores, typeof(PersistedCounts), "Int32 get_Handled()", "read: the handled messages kept for idempotency"),
         (Stores, typeof(PersistedCounts), "Int32 get_DeadLetter()", "read: the dead letters' count"),
+        (DeadLetters, typeof(TimeRange), "Void .ctor(System.Nullable`1[System.DateTimeOffset], System.Nullable`1[System.DateTimeOffset])", "read: the failure time's range of the query"),
+        (DeadLetters, typeof(Envelope), "Byte[] get_Data()", "read: the stored body's bytes, shown by JsonView or as a size and never deserialized; with none stored the getter throws and the service reads that as no body"),
+        (DeadLetters, typeof(Envelope), "Int32 get_Attempts()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.Collections.Generic.Dictionary`2[System.String,System.String] get_Headers()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.Guid get_ConversationId()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.String get_ContentType()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.String get_CorrelationId()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.String get_SagaId()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.String get_TenantId()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.Uri get_Destination()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(Envelope), "System.Uri get_ReplyUri()", "read: a fact of the envelope shown beside its body (headers are masked where they carry a credential)"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "Boolean get_Replayable()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "Int32 get_ReplayCount()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.DateTimeOffset get_SentAt()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.Guid get_Id()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.Nullable`1[System.DateTimeOffset] get_ArchivedAt()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.Nullable`1[System.DateTimeOffset] get_ExecutionTime()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.Nullable`1[System.DateTimeOffset] get_FailedAt()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.Nullable`1[System.DateTimeOffset] get_LastReplayedAt()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_ExceptionMessage()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_ExceptionType()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_FailureGroup()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_FailureTitle()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_MessageType()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_ReceivedAt()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "System.String get_Source()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelope), "Wolverine.Envelope get_Envelope()", "read: a fact of one dead letter's row, shown in the table or beside its body"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void .ctor()", "read: builds the query or the options Wolverine is asked with, which sends nothing"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_Archived(System.Nullable`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterArchiveFilter])", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_ExceptionMessage(System.String)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_ExceptionMessageMatch(System.Nullable`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterMessageMatch])", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_ExceptionType(System.String)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_FailureGroup(System.String)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_MessageType(System.String)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_PageNumber(Int32)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_PageSize(Int32)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_Range(JasperFx.Core.TimeRange)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_RangeOn(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterTimeField)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_ReceivedAt(System.String)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeQuery), "Void set_Replayable(System.Nullable`1[System.Boolean])", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterEnvelopeResults), "Int32 get_TotalCount()", "read: the page of dead letters and Wolverine's exact count"),
+        (DeadLetters, typeof(DeadLetterEnvelopeResults), "System.Collections.Generic.List`1[Wolverine.Persistence.Durability.DeadLetterEnvelope] get_Envelopes()", "read: the page of dead letters and Wolverine's exact count"),
+        (DeadLetters, typeof(DeadLetterGroupSummary), "Int32 get_Count()", "read: a group of the grouped table"),
+        (DeadLetters, typeof(DeadLetterGroupSummary), "System.Nullable`1[System.DateTimeOffset] get_FirstFailedAt()", "read: a group of the grouped table"),
+        (DeadLetters, typeof(DeadLetterGroupSummary), "System.Nullable`1[System.DateTimeOffset] get_LastFailedAt()", "read: a group of the grouped table"),
+        (DeadLetters, typeof(DeadLetterGroupSummary), "System.String get_Key()", "read: a group of the grouped table"),
+        (DeadLetters, typeof(DeadLetterGroupSummary), "System.String get_Title()", "read: a group of the grouped table"),
+        (DeadLetters, typeof(DeadLetterSummaryOptions), "Void .ctor()", "read: builds the query or the options Wolverine is asked with, which sends nothing"),
+        (DeadLetters, typeof(DeadLetterSummaryOptions), "Void set_Grouping(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterGrouping)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(DeadLetterSummaryOptions), "Void set_Query(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeQuery)", "read: one filter or option of the query Wolverine is asked with (never Headers, TenantId or MessageIds)"),
+        (DeadLetters, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterGroupSummary]] SummarizeAllAsync(System.String, Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterSummaryOptions, System.Threading.CancellationToken)", "read: the options overload, counts per group over the same filters; the service name only labels the result (read in 7.0.0's MessageDatabase), so none is given"),
+        (DeadLetters, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.DeadLetterEnvelope] DeadLetterEnvelopeByIdAsync(System.Guid, System.String)", "read: one dead letter by its id, no tenant (a store of one database ignores it); its own tenant is what the policy is asked afterwards"),
+        (DeadLetters, typeof(IDeadLetters), "System.Threading.Tasks.Task`1[Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeResults] QueryAsync(Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterEnvelopeQuery, System.Threading.CancellationToken)", "read: Wolverine's own query of one store's dead letters, 50 a page, with the filters of the address and never Headers, TenantId or MessageIds; its count is exact"),
+        (DeadLetters, typeof(IDeadLetters), "Wolverine.Persistence.Durability.DeadLetterManagement.DeadLetterCapabilities get_Capabilities()", "read: which filters and columns the store supports"),
+        (DeadLetters, typeof(IMessageStore), "Wolverine.Persistence.Durability.IDeadLetters get_DeadLetters()", "read: the store's own dead letters, never a composite's"),
     ];
 
     /// <summary>
@@ -100,7 +160,17 @@ public partial class WolverineCallAllowListTests
         (typeof(MessageDescriptor), [".ctor"]),
         (typeof(IMessageStore), ["Initialize", "DrainAsync", "StartScheduledJobs", "TryClaimIncomingAsync", "ReassignIncomingAsync", "LoadPageOfGloballyOwnedIncomingAsync"]),
         (typeof(IDeadLetters), ["ReplayAsync", "DiscardAsync", "EditAndReplayAsync", "ArchiveMatchingAsync", "RestoreMatchingAsync"]),
+
+        // WM-5: a body is never deserialized into a CLR type, and a dead letter's query never carries a header, a tenant or message ids (Wolverine evaluates a header filter in memory over every match, filters nothing of a
+        // tenant inside one database, and a list of ids is not a view). The envelope's constructors build a message and its Message and Serializer read or write one.
+        (typeof(IMessageSerializer), null),
+        (typeof(Envelope), ["get_Message", "set_Message", "get_Serializer", "set_Serializer", ".ctor"]),
+        (typeof(DeadLetterEnvelope), ["get_Message", "set_Message"]),
+        (typeof(DeadLetterEnvelopeQuery), ["get_Headers", "set_Headers", "Header", "get_TenantId", "set_TenantId", "get_MessageIds", "set_MessageIds"]),
     ];
+
+    /// <summary>The one member a ban by name cannot say: the query's constructor that takes message ids, beside the parameterless one the module calls.</summary>
+    private static readonly string[] BannedSignatures = ["Void .ctor(System.Guid[])"];
 
     /// <summary>Of an entry banned whole, the members that are allowed: the one count read of a store, which loads no row and no body.</summary>
     private static readonly (Type Type, string Member)[] BannedExceptions = [(typeof(IMessageStoreAdmin), "FetchCountsAsync")];
@@ -167,6 +237,16 @@ public partial class WolverineCallAllowListTests
         string[] found = [.. Allowed.Where(static x => IsBanned(x.Target, NameOf(x.Signature))).Select(static x => $"{x.Type} calls {x.Target.Name}::{x.Signature} ({x.Needs})")];
 
         found.Should().BeEmpty("hard rule 18: these members send, run, migrate, claim, refresh a tenancy, read a body, dispose or stop, and no read of the module may call one");
+    }
+
+    [Fact]
+    public void The_allow_list_holds_no_constructor_that_takes_message_ids_and_no_member_that_reads_a_header_a_tenant_or_ids_of_a_query()
+    {
+        Allowed.Select(static x => x.Signature).Intersect(BannedSignatures, StringComparer.Ordinal).Should().BeEmpty("a query is never selected by message ids");
+        typeof(DeadLetterEnvelopeQuery).GetConstructors().Select(static x => x.ToString()).Should().Contain(BannedSignatures, "a renamed constructor would ban nothing");
+        Allowed.Where(static x => x.Target == typeof(DeadLetterEnvelopeQuery)).Select(static x => NameOf(x.Signature)).Should()
+            .NotContain(["set_Headers", "get_Headers", "Header", "set_TenantId", "get_TenantId", "set_MessageIds", "get_MessageIds"]);
+        Allowed.Where(static x => x.Target == typeof(Envelope)).Select(static x => NameOf(x.Signature)).Should().NotContain(["get_Message", "set_Message", "get_Serializer", "set_Serializer", ".ctor"]);
     }
 
     [Fact]

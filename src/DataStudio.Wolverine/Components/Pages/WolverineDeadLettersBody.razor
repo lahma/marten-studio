@@ -1,0 +1,559 @@
+@implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject WolverineState State
+@inject WolverineDeadLettersService DeadLetters
+@inject NavigationManager Navigation
+@inject StudioPreferences Preferences
+@inject WolverinePageLog PageLog
+
+@* The body of the Dead letter queue (D55, the list shape): the title with its About, a filter row, one status line, then the table, which is the page's one main content. It lives under WolverinePageFrame and
+   reads only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the
+   view. The list refreshes on demand and never on a timer: a list a visitor reads must not move under them. *@
+
+<div class="ms-page">
+    <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@RefreshAction">
+        <About>
+            <p>@WolverineText.DeadLettersAbout</p>
+        </About>
+    </PageHeader>
+
+    @if (error is not null)
+    {
+        <div data-ms-main>
+            <ErrorAlert Message="@error" OnRetry="RefreshAsync" />
+        </div>
+    }
+    else if (loading)
+    {
+        <LoadingSpinner />
+    }
+    else if (access is WolverineRowAccess.NeedsWholeStore)
+    {
+        <div class="ms-empty" role="status" data-ms-main>
+            <p class="ms-empty-description">@WolverineText.WholeStoreNeededForList</p>
+        </div>
+    }
+    else
+    {
+        <form class="ms-event-filters" role="search" aria-label="@WolverineText.FiltersLabel" @onsubmit:preventDefault="true">
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-type">@WolverineText.FilterMessageType</label>
+                <input id="ms-wdl-type" type="text" class="ms-input" list="ms-wdl-type-keys" value="@filter.MessageType" @onchange="e => Apply(f => f with { MessageType = Clean(e.Value) })" />
+                <datalist id="ms-wdl-type-keys">
+                    @foreach (string key in KeysOf(WolverineGrouping.MessageType))
+                    {
+                        <option value="@key"></option>
+                    }
+                </datalist>
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-exception">@WolverineText.FilterExceptionType</label>
+                <input id="ms-wdl-exception" type="text" class="ms-input" list="ms-wdl-exception-keys" value="@filter.ExceptionType" @onchange="e => Apply(f => f with { ExceptionType = Clean(e.Value) })" />
+                <datalist id="ms-wdl-exception-keys">
+                    @foreach (string key in KeysOf(WolverineGrouping.ExceptionType))
+                    {
+                        <option value="@key"></option>
+                    }
+                </datalist>
+            </div>
+
+            @if (features.ExceptionMessage)
+            {
+                <div class="ms-event-filter">
+                    <label class="ms-event-filter-label" for="ms-wdl-message">@WolverineText.FilterExceptionMessage</label>
+                    <input id="ms-wdl-message" type="text" class="ms-input" value="@filter.ExceptionMessage" @onchange="e => Apply(f => f with { ExceptionMessage = Clean(e.Value) })" />
+                </div>
+            }
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-endpoint">@WolverineText.FilterEndpoint</label>
+                <input id="ms-wdl-endpoint" type="text" class="ms-input" value="@filter.Endpoint" @onchange="e => Apply(f => f with { Endpoint = Clean(e.Value) })" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-from">@WolverineText.FilterFrom</label>
+                @* The type is not written as a literal: the compiler binds a literal datetime-local as a DateTime, and these boxes keep the text the browser gives. *@
+                <input id="ms-wdl-from" type="@DateTimeLocal" class="ms-input" @bind:get="FromText" @bind:event="onchange" @bind:set="SetFrom" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-to">@WolverineText.FilterTo</label>
+                <input id="ms-wdl-to" type="@DateTimeLocal" class="ms-input" @bind:get="ToText" @bind:event="onchange" @bind:set="SetTo" />
+            </div>
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-replayable">@WolverineText.FilterReplayable</label>
+                <select id="ms-wdl-replayable" class="ms-input" @onchange="e => Apply(f => f with { Replayable = ReplayableOf(e.Value?.ToString()) })">
+                    <option value="" selected="@(filter.Replayable is null)">@WolverineText.AnyOption</option>
+                    <option value="@WolverineText.YesOption" selected="@(filter.Replayable == true)">@WolverineText.YesOption</option>
+                    <option value="@WolverineText.NoOption" selected="@(filter.Replayable == false)">@WolverineText.NoOption</option>
+                </select>
+            </div>
+
+            @if (features.Archive)
+            {
+                <div class="ms-event-filter">
+                    <label class="ms-event-filter-label" for="ms-wdl-archived">@WolverineText.FilterArchived</label>
+                    <select id="ms-wdl-archived" class="ms-input" @onchange="e => Apply(f => f with { Archived = ArchivedOf(e.Value?.ToString()) })">
+                        <option value="" selected="@(filter.Archived == WolverineArchived.Exclude)">@WolverineText.ArchivedNo</option>
+                        <option value="only" selected="@(filter.Archived == WolverineArchived.Only)">@WolverineText.ArchivedOnly</option>
+                        <option value="any" selected="@(filter.Archived == WolverineArchived.Any)">@WolverineText.AnyOption</option>
+                    </select>
+                </div>
+            }
+
+            <div class="ms-event-filter">
+                <label class="ms-event-filter-label" for="ms-wdl-group">@WolverineText.FilterGroupBy</label>
+                <select id="ms-wdl-group" class="ms-input" @onchange="e => Apply(f => f with { Grouping = GroupingOf(e.Value?.ToString()) })">
+                    <option value="" selected="@(filter.Grouping == WolverineGrouping.None)">@WolverineText.GroupByNone</option>
+                    <option value="type" selected="@(filter.Grouping == WolverineGrouping.MessageType)">@WolverineText.GroupByMessageType</option>
+                    <option value="exception" selected="@(filter.Grouping == WolverineGrouping.ExceptionType)">@WolverineText.GroupByExceptionType</option>
+                    <option value="endpoint" selected="@(filter.Grouping == WolverineGrouping.Endpoint)">@WolverineText.GroupByEndpoint</option>
+                    @if (features.FailureGroups)
+                    {
+                        <option value="failure" selected="@(filter.Grouping == WolverineGrouping.FailureGroup)">@WolverineText.GroupByFailureGroup</option>
+                    }
+                </select>
+            </div>
+
+            @if (filter.FailureGroup is { } failureGroup)
+            {
+                <div class="ms-event-filter">
+                    <span class="ms-event-filter-label">@WolverineText.FilterFailureGroup</span>
+                    <span><span class="ms-chip" title="@failureGroup">@failureGroup</span> <a href="@Href(filter with { FailureGroup = null, Page = 1 })">@WolverineText.RemoveFilter</a></span>
+                </div>
+            }
+
+            <div class="ms-event-filter">
+                <a class="ms-btn ms-btn-sm" href="@ClearHref">@WolverineText.ClearFilters</a>
+            </div>
+        </form>
+
+        @if (queue is not null || groups is not null)
+        {
+            <FactLine Label="@WolverineText.DeadLettersStatusLabel">
+                @if (queue is not null)
+                {
+                    <Fact Value="@WolverineDisplay.Number(queue.Total)" Label="@WolverineDisplay.Noun(queue.Total, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)" />
+                    @if (queue.ReplayableTotal is { } replayable)
+                    {
+                        <Fact Value="@WolverineDisplay.Number(replayable)" Label="@WolverineText.ReplayableNoun" />
+                    }
+                }
+                else if (groups is not null)
+                {
+                    <Fact Value="@WolverineDisplay.Number(groups.Groups.Count)" Label="@GroupNoun" />
+                    <Fact Value="@WolverineDisplay.Number(groups.Groups.Sum(static x => (long) x.Count))" Label="@WolverineDisplay.Noun(groups.Groups.Sum(static x => (long) x.Count), WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)" />
+                }
+            </FactLine>
+
+            @if ((queue?.ShowsEveryTenant ?? groups?.ShowsEveryTenant) == true)
+            {
+                <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.SharedStoreList" Class="ms-wdl-shared" />
+            }
+        }
+
+        @if (failure is { } failed)
+        {
+            <div data-ms-main>
+                <ErrorAlert Message="@($"{WolverineText.DeadLettersReadFailed} {WolverineDisplay.Failure(failed)}")" OnRetry="RefreshAsync" />
+            </div>
+        }
+        else if (groups is not null)
+        {
+            @if (groups.Groups.Count == 0)
+            {
+                <div class="ms-empty" role="status" data-ms-main>
+                    <p class="ms-empty-title">@WolverineText.NoDeadLettersMatch</p>
+                    <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore)</p>
+                </div>
+            }
+            else
+            {
+                <div data-ms-main>
+                    <TableScroll Label="@WolverineText.DeadLetterGroupsTableLabel">
+                        <table class="ms-table">
+                            <thead>
+                                <tr>
+                                    <th>@WolverineText.ColumnGroupKey</th>
+                                    <th>@WolverineText.ColumnCount</th>
+                                    <th>@WolverineText.ColumnFirstFailure</th>
+                                    <th>@WolverineText.ColumnLastFailure</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (WolverineDeadLetterGroup group in groups.Groups)
+                                {
+                                    <tr class="ms-table-row" @key="group.Key">
+                                        <td class="ms-table-cell" title="@group.Key">
+                                            <a href="@Href(filter.ForGroup(filter.Grouping, group.Key))">
+                                                <BreakableName Value="@GroupLabel(group)" />
+                                            </a>
+                                        </td>
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(group.Count)</td>
+                                        <td class="ms-table-cell">@Time(group.FirstFailedAt)</td>
+                                        <td class="ms-table-cell">@Time(group.LastFailedAt)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </div>
+            }
+        }
+        else if (queue is { Rows.Count: 0 })
+        {
+            <div class="ms-empty" role="status" data-ms-main>
+                <p class="ms-empty-title">@WolverineText.NoDeadLettersMatch</p>
+                <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore)</p>
+            </div>
+        }
+        else if (queue is not null)
+        {
+            <div data-ms-main>
+                <TableScroll Label="@WolverineText.DeadLettersTableLabel">
+                    <table class="ms-table">
+                        <thead>
+                            <tr>
+                                <th>@WolverineText.ColumnFailedAt</th>
+                                <th>@WolverineText.ColumnMessageType</th>
+                                <th>@WolverineText.ColumnException</th>
+                                <th>@WolverineText.ColumnEndpoint</th>
+                                @if (ShowTenant)
+                                {
+                                    <th>@WolverineText.ColumnTenant</th>
+                                }
+                                <th>@WolverineText.ColumnReplayable</th>
+                                @if (queue.Features.ReplayHistory)
+                                {
+                                    <th>@WolverineText.ColumnReplays</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (WolverineDeadLetterRow row in queue.Rows)
+                            {
+                                <tr class="ms-table-row" @key="row.Id">
+                                    <td class="ms-table-cell">@Time(row.FailedAt)</td>
+                                    <td class="ms-table-cell" title="@row.MessageType">
+                                        <a href="@filter.DetailHref(State.ActiveStore?.Store, State.Tenant, row.Id)"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></a>
+                                    </td>
+                                    <td class="ms-table-cell" title="@row.ExceptionType">
+                                        <span><BreakableName Value="@WolverineDisplay.ShortName(row.ExceptionType)" /></span>
+                                        @if (WolverineDisplay.FirstLine(row.ExceptionMessage) is { Length: > 0 } line)
+                                        {
+                                            <span class="ms-muted">@(" ")@line</span>
+                                        }
+                                    </td>
+                                    <td class="ms-table-cell ms-table-cell-mono" title="@row.Endpoint">@row.Endpoint</td>
+                                    @if (ShowTenant)
+                                    {
+                                        <td class="ms-table-cell">@row.TenantId</td>
+                                    }
+                                    <td class="ms-table-cell">
+                                        <span class="ms-chip">@(row.Replayable ? WolverineText.ChipReplayable : WolverineText.ChipNotReplayable)</span>
+                                        @if (row.Archived)
+                                        {
+                                            <span class="ms-chip">@WolverineText.ChipArchived</span>
+                                        }
+                                    </td>
+                                    @if (queue.Features.ReplayHistory)
+                                    {
+                                        <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(row.ReplayCount)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+            </div>
+
+            <Pagination TotalItems="@queue.Total"
+                        PageSize="@WolverineDeadLettersService.PageSize"
+                        CurrentPage="@filter.Page"
+                        OnPageChanged="OnPageChangedAsync" />
+        }
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private WolverineDeadLetterFilter filter = new();
+    private WolverineRowAccess access = WolverineRowAccess.Whole;
+    private WolverineDeadLetterPage? queue;
+    private WolverineDeadLetterGroups? groups;
+    private WolverineReadFailure? failure;
+    private WolverineDeadLetterFeatures features = WolverineDeadLetterFeatures.None;
+    private IReadOnlyList<WolverineDeadLetterGroup> typeKeys = [];
+    private IReadOnlyList<WolverineDeadLetterGroup> exceptionKeys = [];
+    private string? error;
+    private bool loading = true;
+    private bool disposed;
+    private bool ready;
+    private bool started;
+
+    /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
+    [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
+    public Task? Ready { get; set; }
+
+    private const string DateTimeLocal = "datetime-local";
+
+    private string FromText => WolverineDeadLetterFilter.FormatTime(filter.From) ?? string.Empty;
+
+    private string ToText => WolverineDeadLetterFilter.FormatTime(filter.To) ?? string.Empty;
+
+    private Task SetFrom(string? text) => Apply(f => f with { From = WolverineDeadLetterFilter.ParseTime(text) });
+
+    private Task SetTo(string? text) => Apply(f => f with { To = WolverineDeadLetterFilter.ParseTime(text) });
+
+    private bool ShowTenant => queue is not null && queue.Rows.Any(static x => x.TenantId is not null);
+
+    private string GroupNoun => filter.Grouping switch
+    {
+        WolverineGrouping.MessageType => WolverineText.GroupByMessageType,
+        WolverineGrouping.ExceptionType => WolverineText.GroupByExceptionType,
+        WolverineGrouping.Endpoint => WolverineText.GroupByEndpoint,
+        _ => WolverineText.GroupByFailureGroup,
+    };
+
+    private string ClearHref => new WolverineDeadLetterFilter().Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant);
+
+    private RenderFragment RefreshAction =>
+        @<button type="button" class="ms-btn ms-btn-sm" disabled="@loading" @onclick="RefreshAsync">@WolverineText.Refresh</button>;
+
+    private string Href(WolverineDeadLetterFilter view) => view.Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant);
+
+    private static string? Clean(object? value)
+    {
+        string? text = value?.ToString()?.Trim();
+
+        return string.IsNullOrEmpty(text) || text.Length > WolverineDeadLetterFilter.MaxTextLength ? null : text;
+    }
+
+    private static bool? ReplayableOf(string? value) => value switch
+    {
+        WolverineText.YesOption => true,
+        WolverineText.NoOption => false,
+        _ => null,
+    };
+
+    private static WolverineArchived ArchivedOf(string? value) => value switch
+    {
+        "only" => WolverineArchived.Only,
+        "any" => WolverineArchived.Any,
+        _ => WolverineArchived.Exclude,
+    };
+
+    private static WolverineGrouping GroupingOf(string? value) => value switch
+    {
+        "type" => WolverineGrouping.MessageType,
+        "exception" => WolverineGrouping.ExceptionType,
+        "endpoint" => WolverineGrouping.Endpoint,
+        "failure" => WolverineGrouping.FailureGroup,
+        _ => WolverineGrouping.None,
+    };
+
+    /// <summary>The keys of a grouping the visitor already counted (this view's groups, or the last grouped view's), offered as suggestions to a text filter: nothing is read for them.</summary>
+    private IEnumerable<string> KeysOf(WolverineGrouping grouping) =>
+        (grouping == WolverineGrouping.MessageType ? typeKeys : exceptionKeys).Select(static x => x.Key).Take(100);
+
+    private string GroupLabel(WolverineDeadLetterGroup group) => filter.Grouping switch
+    {
+        WolverineGrouping.MessageType or WolverineGrouping.ExceptionType => WolverineDisplay.ShortName(group.Key),
+        WolverineGrouping.FailureGroup => string.IsNullOrEmpty(group.Title) ? WolverineText.UntitledGroup : group.Title,
+        _ => group.Key,
+    };
+
+    private RenderFragment Time(DateTimeOffset? time) =>
+        @<span title="@(time is { } exact ? Preferences.FormatInSelectedTimeZone(exact, "yyyy-MM-dd HH:mm:ss") : null)"><TimeAgo Timestamp="@time" /></span>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Ready is not null)
+            {
+                await Ready;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The frame went away before it released reads: there is nothing to show.
+            return;
+        }
+
+        if (disposed)
+        {
+            return;
+        }
+
+        filter = WolverineDeadLetterFilter.FromAddress(Navigation.Uri);
+        State.ScopeChanged += OnScopeChangedAsync;
+        Navigation.LocationChanged += OnLocationChanged;
+        ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not keyed on firstRender: a body created before the frame released reads becomes ready after its first render.
+        if (disposed || !ready || started)
+        {
+            return;
+        }
+
+        started = true;
+
+        await ReloadAsync();
+    }
+
+    /// <summary>A filter writes the address and the address is the view: the location change reads it back.</summary>
+    private Task Apply(Func<WolverineDeadLetterFilter, WolverineDeadLetterFilter> change)
+    {
+        WolverineDeadLetterFilter next = change(filter) with { Page = 1 };
+        Navigation.NavigateTo(Href(next));
+
+        return Task.CompletedTask;
+    }
+
+    private Task OnPageChangedAsync(int number)
+    {
+        Navigation.NavigateTo(Href(filter.OnPage(number)));
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Starts the reload for an address that is this page's and names another view; the work is awaited by <see cref="ReloadAsync" />, which catches its own failures (hard rule 6: never an async lambda).</summary>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (disposed || !WolverineAddress.IsPage(e.Location, WolverineAddress.DeadLettersRoute))
+        {
+            return;
+        }
+
+        WolverineDeadLetterFilter next = WolverineDeadLetterFilter.FromAddress(e.Location);
+
+        if (next == filter)
+        {
+            return;
+        }
+
+        filter = next;
+        _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        if (disposed || !started)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task RefreshAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            loading = true;
+            error = null;
+            await InvokeAsync(StateHasChanged);
+            await LoadAsync(lifetime.Token);
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The read runner returns a failure of a store as a value: this is a dying circuit, and the log must have it (9722).
+            PageLog.Failed(WolverineText.DeadLettersTitle, e);
+            error = WolverineText.ReadFailed;
+            loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (disposed || State.ActiveStore is not { } entry)
+            {
+                return;
+            }
+
+            WolverineDeadLetterFilter view = filter;
+
+            if (view.Grouping != WolverineGrouping.None)
+            {
+                WolverineDeadLetterListing<WolverineDeadLetterGroups> listing = await DeadLetters.GroupsAsync(entry, view, cancellationToken);
+
+                if (disposed)
+                {
+                    return;
+                }
+
+                access = listing.Access;
+                groups = listing.Value;
+                queue = null;
+                failure = listing.Failure;
+                features = listing.Value?.Features ?? features;
+
+                if (listing.Value is { } counted && view.Grouping == WolverineGrouping.MessageType)
+                {
+                    typeKeys = counted.Groups;
+                }
+                else if (listing.Value is { } counted2 && view.Grouping == WolverineGrouping.ExceptionType)
+                {
+                    exceptionKeys = counted2.Groups;
+                }
+            }
+            else
+            {
+                WolverineDeadLetterListing<WolverineDeadLetterPage> listing = await DeadLetters.ListAsync(entry, view, cancellationToken);
+
+                if (disposed)
+                {
+                    return;
+                }
+
+                access = listing.Access;
+                queue = listing.Value;
+                groups = null;
+                failure = listing.Failure;
+                features = listing.Value?.Features ?? features;
+            }
+
+            error = null;
+            loading = false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+        Navigation.LocationChanged -= OnLocationChanged;
+
+        await lifetime.CancelAsync();
+        lifetime.Dispose();
+    }
+}

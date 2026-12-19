@@ -33,6 +33,7 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
 
             // Owned by a node, so that a read that released ownership would change a row; and every status the counts cover.
             await LiveWolverine.SeedAsync(store.MessageStore, new SeededCounts(Incoming: 3, Scheduled: 2, Outgoing: 2, Handled: 1, DeadLetters: 2), ownerId: 123);
+            Guid deadLetter = await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.Read", new InvalidOperationException("read"), tenant: "red", authorization: "Bearer x");
 
             string before = await LiveWolverine.SnapshotAsync(connection, "wolverine");
 
@@ -44,6 +45,19 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderPage(context).Dispose();
             LiveWolverine.RenderPage(context, "studio/wolverine?mtenant=red").Dispose();
             LiveWolverine.RenderPage(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(store.Store)).Dispose();
+
+            // The Dead letter queue and one dead letter (WM-5): the list, every filter, every grouping, the pages and the detail, and the dead letter that is refused or missing.
+            LiveWolverine.RenderQueue(context).Dispose();
+            LiveWolverine.RenderQueue(context, "?type=Seeded.Read&exception=System.InvalidOperationException&message=read&endpoint=local%3A%2F%2Fx&replayable=no&on=any&page=2").Dispose();
+            LiveWolverine.RenderQueue(context, "?from=2020-01-01T00%3A00&to=2099-01-01T00%3A00&failure=nope").Dispose();
+
+            foreach (string group in new[] { "type", "exception", "endpoint", "failure" })
+            {
+                LiveWolverine.RenderQueue(context, "?group=" + group).Dispose();
+            }
+
+            LiveWolverine.RenderDeadLetter(context, deadLetter).Dispose();
+            LiveWolverine.RenderDeadLetter(context, Guid.NewGuid()).Dispose();
 
             WolverineState state = context.Services.GetRequiredService<WolverineState>();
             await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);

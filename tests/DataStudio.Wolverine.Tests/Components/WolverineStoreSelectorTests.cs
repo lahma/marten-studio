@@ -19,7 +19,7 @@ public class WolverineStoreSelectorTests
     private static FakeStoreParts Two() => new()
     {
         Main = FakeMessageStore.Make(Main),
-        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary, "red")],
+        Ancillary = [FakeMessageStore.Make(Billing, MessageStoreRole.Tenant, "red")],
     };
 
     [Fact]
