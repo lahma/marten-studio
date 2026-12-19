@@ -257,7 +257,7 @@
     and WolverineFx.RuntimeCompilation together, in the projects that set DataStudioWolverinePinsWolverine only.
     WolverineFx.Marten asks for a Marten above the Marten module's floor: 10.0.1 at Wolverine 7.0.0 and 10.3.1 (with Weasel 10.2.0) at 7.2.0. DataStudioWolverineMartenMinimum is the Marten the projects
     that integrate the two (the module's live suite and its sample, which set DataStudioWolverinePinsWolverine) raise DataStudioMartenVersion to, only when it is lower: it follows the Wolverine version
-    restored, the latest's Marten at the latest and the floor's at every other version, and no project that does not set DataStudioWolverinePinsWolverine reads it. The Marten module's own floor does not move.
+    restored, the floor's Marten at the floor and the latest's at every other version (a version between the two raises Marten no lower than it needs; one past the latest that asks for more also needs the marten-version switch), and no project that does not set DataStudioWolverinePinsWolverine reads it. The Marten module's own floor does not move.
   -->
   <PropertyGroup Label="Wolverine module version">
     <DataStudioWolverineFloor>7.0.0</DataStudioWolverineFloor>
@@ -266,7 +266,7 @@
     <DataStudioWolverineMartenLatest>10.3.1</DataStudioWolverineMartenLatest>
     <DataStudioWolverineVersion Condition="'$(DataStudioWolverineVersion)' == ''">$(DataStudioWolverineFloor)</DataStudioWolverineVersion>
     <DataStudioWolverineMartenMinimum>$(DataStudioWolverineMartenFloor)</DataStudioWolverineMartenMinimum>
-    <DataStudioWolverineMartenMinimum Condition="'$(DataStudioWolverineVersion)' == '$(DataStudioWolverineLatest)'">$(DataStudioWolverineMartenLatest)</DataStudioWolverineMartenMinimum>
+    <DataStudioWolverineMartenMinimum Condition="'$(DataStudioWolverineVersion)' != '$(DataStudioWolverineFloor)'">$(DataStudioWolverineMartenLatest)</DataStudioWolverineMartenMinimum>
   </PropertyGroup>
 
   <ItemGroup Label="Wolverine module (src/DataStudio.Wolverine; it sets DataStudioWolverinePinsWolverine)" Condition="'$(DataStudioWolverinePinsWolverine)' == 'true'">

@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is fourteen packages, released together at one version.
+Data Studio is fifteen packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
