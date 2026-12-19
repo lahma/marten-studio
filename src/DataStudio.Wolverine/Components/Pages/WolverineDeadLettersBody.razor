@@ -13,7 +13,7 @@
    reads only once the frame has released reads, so prerendering reads no message store. The view (filters, grouping, page) is in the address and the address is what a filter writes, so a link reproduces the
    view. The list refreshes on demand and never on a timer: a list a visitor reads must not move under them. *@
 
-<div class="ms-page ms-wl-page">
+<div class="ms-page ms-compact-filters ms-compact-filters-tight">
     <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@HeaderActions">
         <About>
             <p>@WolverineText.DeadLettersAbout</p>
@@ -92,9 +92,7 @@
                 <a class="ms-btn ms-btn-sm" href="@ClearHref">@WolverineText.ClearFilters</a>
             </div>
             @* The filters a visitor starts from stand in the bar; the others fold here, and the fold opens by itself while one of them is in force (D55: an optional panel folds where it stands). *@
-            <details class="ms-wl-more" open="@MoreFiltersInForce">
-                <summary>@WolverineText.MoreFilters</summary>
-                <div class="ms-wl-more-filters">
+            <FilterFold Title="@WolverineText.MoreFilters" RememberKey="wolverine.dead-letters.filters" InForce="@MoreFiltersInForce">
                 @if (features.ExceptionMessage)
                 {
                     <div class="ms-event-filter">
@@ -135,8 +133,7 @@
                     </div>
                 }
 
-                </div>
-            </details>
+            </FilterFold>
         </form>
 
         @if (queue is not null || groups is not null)

@@ -27,14 +27,19 @@ public class WolverineAddressSecretsPageTests
     /// <summary>The same, as markup writes it.</summary>
     private const string CleanedHtml = "http://hooks.example.com:8443/in?code=•••&amp;sig=•••";
 
-    private static void NoSecret(string markup) => markup.Should().NotContain(Secret).And.NotContain("hook-user");
+    /// <summary>A webhook whose token is a segment of the path, as Slack's is.</summary>
+    private const string PathHook = "http://hooks.example.com/services/T0123ABCD/B0123ABCD/not-a-real-webhook-token";
+
+    private const string PathHookCleaned = "http://hooks.example.com/services/T0123ABCD/B0123ABCD/•••";
+
+    private static void NoSecret(string markup) => markup.Should().NotContain(Secret).And.NotContain("hook-user").And.NotContain("xoxbSecret");
 
     [Fact]
     public void The_handlers_page_draws_an_endpoints_address_its_name_and_a_sticky_endpoint_without_the_secret()
     {
         WolverineHandlersSnapshot snapshot = new(
-            [FakeHandlerParts.Chain("Orders.Cancel", "Orders.CancelHandler", sticky: Hook)],
-            [FakeHandlerParts.Endpoint(Hook)],
+            [FakeHandlerParts.Chain("Orders.Cancel", "Orders.CancelHandler", sticky: Hook), FakeHandlerParts.Chain("Orders.Notify", "Orders.NotifyHandler", sticky: PathHook)],
+            [FakeHandlerParts.Endpoint(Hook), FakeHandlerParts.Endpoint(PathHook)],
             ["Orders.Api"]);
         using WolverineShellContext context = new(
             new FakeStoreParts { Main = FakeMessageStore.Make(Main) },
@@ -49,6 +54,7 @@ public class WolverineAddressSecretsPageTests
         // The endpoints are folded below, in the markup though closed: the address and the name (an HTTP endpoint's name is its address too).
         page.Markup.Should().Contain("title=\"" + CleanedHtml + "\"");
         page.FindAll("td").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(2, "the endpoint's address and its name");
+        page.FindAll("[data-ms-main] table.ms-table tbody td div").Select(static x => x.TextContent).Should().Contain(PathHookCleaned, "a token in the path is masked");
         NoSecret(page.Markup);
     }
 
@@ -97,6 +103,51 @@ public class WolverineAddressSecretsPageTests
         page.Markup.Should().Contain(CleanedHtml);
         page.FindAll(".ms-fact").Count(static x => x.TextContent.Contains(Cleaned, StringComparison.Ordinal)).Should().BeGreaterThanOrEqualTo(3, "received at, destination and reply to");
         NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_dead_letter_page_draws_the_exception_message_the_failure_title_and_a_header_value_without_the_secret()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(exceptionMessage: "The outbound call to " + Hook + " and to " + PathHook + " failed with 500.");
+        letter.FailureTitle = "Call to " + PathHook + " failed";
+        letter.Envelope.Headers["x-callback"] = Hook;
+        letter.Envelope.Headers["x-hook"] = "see " + PathHook;
+        letters.Items.Add(letter);
+        using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+        context.Navigate("studio/wolverine/dead-letter?id=" + letter.Id.ToString("D"));
+
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        page.Markup.Should().Contain("The outbound call to " + CleanedHtml + " and to " + PathHookCleaned + " failed with 500.");
+        page.Markup.Should().Contain("Call to " + PathHookCleaned + " failed");
+        page.FindAll("table.ms-table tbody tr").Select(static x => x.TextContent).Should().Contain(static x => x.Contains("x-callback", StringComparison.Ordinal) && x.Contains(Cleaned, StringComparison.Ordinal));
+        NoSecret(page.Markup);
+    }
+
+    [Fact]
+    public void The_dead_letters_list_draws_the_first_line_of_an_exception_message_without_the_secret_and_the_failure_group_title_too()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(exceptionMessage: "The outbound call to " + Hook + " failed with 500.");
+        letter.FailureTitle = "Call to " + PathHook + " failed";
+        letters.Items.Add(letter);
+
+        foreach (string query in new[] { "", "?group=failure" })
+        {
+            using WolverineShellContext context = new(new FakeStoreParts { Main = store });
+            context.Navigate("studio/wolverine/dead-letters" + query);
+
+            IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+            page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+            // A breakable name carries <wbr> hints between its words.
+            page.Markup.Replace("<wbr>", string.Empty, StringComparison.Ordinal).Should().Contain(query.Length == 0 ? "The outbound call to " + CleanedHtml + " failed with 500." : "Call to " + PathHookCleaned + " failed");
+            NoSecret(page.Markup);
+        }
     }
 
     [Fact]
@@ -150,13 +201,14 @@ public class WolverineAddressSecretsPageTests
     {
         IMessageStore store = FakeMessageStore.Make(Main);
         FakeMessageStore.ScheduledOf(store).Items.Add(FakeScheduledMessages.Message(destination: Hook));
+        FakeMessageStore.ScheduledOf(store).Items.Add(FakeScheduledMessages.Message(destination: PathHook));
         using WolverineShellContext context = new(new FakeStoreParts { Main = store });
         context.Navigate("studio/wolverine/scheduled");
 
         IRenderedComponent<WolverineScheduled> page = context.Render<WolverineScheduled>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
-        page.Markup.Should().Contain(CleanedHtml);
+        page.Markup.Should().Contain(CleanedHtml).And.Contain(PathHookCleaned);
         NoSecret(page.Markup);
     }
 }

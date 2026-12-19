@@ -19,8 +19,8 @@ public sealed class FisherFinalBrowserTests(BrowserSuiteFixture fixture) : Fishe
     private const string FilterLabelsScript =
         """
         () => {
-            const labels = [...document.querySelectorAll('.ms-dl-page .ms-event-filter-label')].filter(e => e.checkVisibility());
-            const filters = [...document.querySelectorAll('.ms-dl-page .ms-event-filter')].filter(e => e.checkVisibility());
+            const labels = [...document.querySelectorAll('.ms-compact-filters .ms-event-filter-label')].filter(e => e.checkVisibility());
+            const filters = [...document.querySelectorAll('.ms-compact-filters .ms-event-filter')].filter(e => e.checkVisibility());
             return {
                 labels: labels.map(e => ({ text: e.textContent.trim(), height: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) })),
                 sameRow: new Set(filters.map(e => Math.round(e.getBoundingClientRect().top))).size === 1,

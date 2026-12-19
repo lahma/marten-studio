@@ -18,6 +18,10 @@ public sealed record ChargeInvoice(Guid InvoiceId, string Customer, decimal Amou
 /// <param name="Url">Where the notification goes.</param>
 public sealed record NotifyPartner(string Url);
 
+/// <summary>A command whose handler cannot reach the inventory service: it fails with a transient exception, the error policy requeues it and pauses its queue for thirty minutes, and the messages sent to the paused queue wait in the inbox.</summary>
+/// <param name="Sku">The item to synchronize.</param>
+public sealed record SyncInventory(string Sku);
+
 /// <summary>A command scheduled for a later time (in minutes or hours): it lives in the inbox as a scheduled message until it is due.</summary>
 /// <param name="OrderId">The order the reminder is about.</param>
 /// <param name="Customer">Who is reminded.</param>
@@ -66,6 +70,10 @@ public interface IBillingStore : IDocumentStore;
 /// <summary>An order's customer was refused by the card processor: the handler's failure with a business meaning.</summary>
 /// <param name="message">What happened.</param>
 public sealed class PaymentDeclinedException(string message) : Exception(message);
+
+/// <summary>The inventory service did not answer: a transient failure, which a requeue and a pause of the queue answer.</summary>
+/// <param name="message">What happened.</param>
+public sealed class InventoryUnavailableException(string message) : Exception(message);
 
 /// <summary>An order's item is not in stock.</summary>
 /// <param name="message">What happened.</param>

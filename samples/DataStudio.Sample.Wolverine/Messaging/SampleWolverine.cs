@@ -56,8 +56,8 @@ internal static class SampleWolverine
         // The inbox table partitioned by status, as Wolverine 7 offers it on PostgreSQL.
         options.Durability.EnableInboxPartitioning = true;
 
-        // A message stuck in the inbox or the outbox for ten minutes is Wolverine's to recover or to show as stale.
-        options.Durability.InboxStaleTime = TimeSpan.FromMinutes(10);
+        // An incoming row held for a minute is one Wolverine's own recovery counts as stuck, whoever owns it: the Stuck messages page lists it. The outbox's is ten minutes, and nothing in this host holds an outgoing message.
+        options.Durability.InboxStaleTime = TimeSpan.FromMinutes(1);
         options.Durability.OutboxStaleTime = TimeSpan.FromMinutes(10);
 
         // A message nothing handles is a dead letter, with the exception Wolverine writes for it.
@@ -70,6 +70,10 @@ internal static class SampleWolverine
         // A failure with a business meaning goes straight to the dead letters; any other exception is retried three times first (Wolverine's default) and then goes there too.
         options.OnException<PaymentDeclinedException>().MoveToErrorQueue();
         options.OnException<StockUnavailableException>().MoveToErrorQueue();
+
+        // A transient failure pauses the message's own durable local queue for thirty minutes: the failing message is requeued, and the messages sent to the queue meanwhile are released to the inbox, where Wolverine's recovery
+        // leaves them alone while the listener is not accepting (it asks for none of them). They are what the Stuck messages page shows, once they are older than InboxStaleTime.
+        options.OnException<InventoryUnavailableException>().Requeue().AndPauseProcessing(TimeSpan.FromMinutes(30));
 
         options.PublishMessage<UnknownNotice>().ToLocalQueue(NoticeQueue);
         options.PublishMessage<WebhookEvent>().ToLocalQueue(WebhookQueue);

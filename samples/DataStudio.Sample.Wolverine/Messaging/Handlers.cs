@@ -80,6 +80,19 @@ public static class NotifyPartnerHandler
     }
 }
 
+/// <summary>Always fails with a transient exception: the inventory service is down in this demo.</summary>
+public static class SyncInventoryHandler
+{
+    /// <summary>Always throws.</summary>
+    /// <param name="command">The command.</param>
+    public static void Handle(SyncInventory command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        throw new InventoryUnavailableException($"The inventory service did not answer for {command.Sku}.");
+    }
+}
+
 /// <summary>Handles the scheduled reminder: it only logs.</summary>
 public static class RemindCustomerHandler
 {

@@ -181,12 +181,50 @@ public partial class StylesheetTests
         Declaration(".ms-rel-main", "display", section).Should().Be("flex");
         Declaration(".ms-rel-main", "flex-direction", section).Should().Be("column");
 
-        Declaration(".ms-dl-page", "gap", section).Should().Be("var(--ms-space-sm)");
-        string inline = MediaBlock("min-width: 1200px", ".ms-dl-page .ms-event-filter");
-        Declaration(".ms-dl-page .ms-event-filter", "flex-direction", inline).Should().Be("row");
-        Declaration(".ms-dl-page .ms-event-filter-label", "white-space", inline).Should().Be("nowrap", "a label is one line");
-        Declaration(".ms-dl-page .ms-event-filter-label", "flex", inline).Should().Be("none");
-        Declaration(".ms-dl-page .ms-event-filter .ms-input", "width", inline).Should().Be("auto", "a box does not take the whole filter and squeeze the label");
+        // The Dead letters page's filter bar rules moved to the shell's compact filter bar (the WM-10 review section), as they were: see the test below.
+        section.Should().NotContain(".ms-dl-page", "the rules the Dead letters page's class held are the compact filter bar's now");
+    }
+
+    [Fact]
+    public void The_compact_filter_bar_is_one_shell_class_that_holds_what_the_dead_letters_page_held_and_the_tight_modifier_is_the_wolverine_lists()
+    {
+        string section = CompactFilterBarSection();
+
+        // Exactly what .ms-dl-page held (UX3-FINAL 7): half the page's gap, and from 1200 px a label beside its box.
+        Declaration(".ms-compact-filters", "gap", section).Should().Be("var(--ms-space-sm)");
+        string inline = MediaBlock("min-width: 1200px", ".ms-compact-filters .ms-event-filter");
+        Declaration(".ms-compact-filters .ms-event-filter", "flex-direction", inline).Should().Be("row");
+        Declaration(".ms-compact-filters .ms-event-filter", "align-items", inline).Should().Be("center");
+        Declaration(".ms-compact-filters .ms-event-filter", "gap", inline).Should().Be("var(--ms-space-sm)");
+        Declaration(".ms-compact-filters .ms-event-filter-label", "white-space", inline).Should().Be("nowrap", "a label is one line");
+        Declaration(".ms-compact-filters .ms-event-filter-label", "flex", inline).Should().Be("none");
+        Declaration(".ms-compact-filters .ms-event-filter .ms-input", "width", inline).Should().Be("auto", "a box does not take the whole filter and squeeze the label");
+
+        // The tight modifier: no margin under the bar, a smaller padding, and a text box 10rem (160 px) wide from 1200 px.
+        Declaration(".ms-compact-filters-tight .ms-event-filters", "margin-bottom", section).Should().Be("0");
+        Declaration(".ms-compact-filters-tight .ms-event-filters", "padding", section).Should().Be("var(--ms-space-sm) var(--ms-space-md)");
+        string text = MediaBlock("min-width: 1200px", ".ms-compact-filters-tight .ms-event-filter input.ms-input");
+        Declaration(".ms-compact-filters-tight .ms-event-filter input.ms-input[type=\"text\"]", "width", text).Should().Be("10rem");
+
+        // The fold takes the whole row open, and stands in the row closed.
+        Declaration(".ms-filter-fold", "flex", section).Should().Be("none");
+        Declaration(".ms-filter-fold[open]", "flex", section).Should().Be("1 0 100%");
+
+        // One copy: no page-specific class of either module is left.
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css")).Should().NotContain(".ms-dl-page").And.NotContain(".ms-wl-page").And.NotContain(".ms-wl-more");
+    }
+
+    private static string CompactFilterBarSection()
+    {
+        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+        int start = css.IndexOf("/* ===== WM-10 (review): a compact filter bar", StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+
+        int next = css.IndexOf("\n/* =====", start + 10, StringComparison.Ordinal);
+        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
+        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
+
+        return CommentExpression().Replace(section, string.Empty);
     }
 
     private static double HslLuminance(double hue, double saturation, double lightness)

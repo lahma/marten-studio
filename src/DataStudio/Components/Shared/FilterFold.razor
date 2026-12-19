@@ -1,0 +1,37 @@
+@*
+    The fold of a filter bar's less used filters (D55: an optional panel folds where it stands and the browser remembers it). It is a native <details> with a `data-ms-remember` key, restored and stored per browser by
+    the same script as Collapsible, and it is opened by itself while one of its filters is in force: that is `data-ms-current`, which the script reads as "this holds what is on screen" and opens the fold on arrival
+    whatever was stored, without storing it as the visitor's choice. The server renders `open` for it too, so that a render before the script runs shows it open. A visitor's own click folds it like any other and is remembered.
+    It stands in the bar's row (`.ms-event-filters`) and its filters are `.ms-event-filter`s, in the shape the page's `.ms-compact-filters` gives them.
+*@
+
+<details class="ms-filter-fold" @key="RememberKey" data-ms-remember="@RememberKey" open="@InForce" data-ms-current="@(InForce ? "true" : null)">
+    <summary>@Title</summary>
+    <div class="ms-filter-fold-body">@ChildContent</div>
+</details>
+
+@code {
+    /// <summary>The summary: what is folded, such as <c>More filters</c>. The caller's words, because the shell says nothing of a module's pages.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The fold's stable key, such as <c>wolverine.dead-letters.filters</c>: the browser remembers whether it is open under it. Required.</summary>
+    [Parameter, EditorRequired]
+    public string? RememberKey { get; set; }
+
+    /// <summary>Whether one of the folded filters filters: the fold is then open, so that a filter in force is never hidden.</summary>
+    [Parameter]
+    public bool InForce { get; set; }
+
+    /// <summary>The folded filters.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(RememberKey))
+        {
+            throw new InvalidOperationException("FilterFold has no RememberKey: the browser remembers whether it is open under the fold's key.");
+        }
+    }
+}

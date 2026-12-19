@@ -3023,8 +3023,8 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
     private const string FilterLabelsScript =
         """
         () => {
-            const labels = [...document.querySelectorAll('.ms-dl-page .ms-event-filter-label')].filter(e => e.checkVisibility());
-            const filters = [...document.querySelectorAll('.ms-dl-page .ms-event-filter')].filter(e => e.checkVisibility());
+            const labels = [...document.querySelectorAll('.ms-compact-filters .ms-event-filter-label')].filter(e => e.checkVisibility());
+            const filters = [...document.querySelectorAll('.ms-compact-filters .ms-event-filter')].filter(e => e.checkVisibility());
             return {
                 labels: labels.map(e => ({ text: e.textContent.trim(), height: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) })),
                 sameRow: new Set(filters.map(e => Math.round(e.getBoundingClientRect().top))).size === 1,
@@ -3049,7 +3049,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             {
                 await page.SetViewportSizeAsync(width, 900);
                 await studio.GoAsync(fixture.Root.StudioUrl("marten/events/dead-letters"));
-                await page.Locator(".ms-dl-page .ms-event-filters").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+                await page.Locator(".ms-compact-filters .ms-event-filters").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
                 JsonElement filters = await page.EvaluateAsync<JsonElement>(FilterLabelsScript);
                 filters.GetProperty("labels").GetArrayLength().Should().Be(3, "the three filters are drawn");
