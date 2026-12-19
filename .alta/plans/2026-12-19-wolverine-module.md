@@ -46,7 +46,7 @@ builder.Services.AddDataStudio(o => o.AuthorizationPolicy = "Staff")
 |---|---|---|
 | Message stores (`/wolverine`): incoming, scheduled and due, outgoing and its oldest, dead-lettered, handled | `IMessageStoreAdmin.FetchCountsAsync()` | one read per store per `RefreshInterval`, shared by every circuit (D10) |
 | Dead letter queue (`/wolverine/dead-letters`): list, filters, counts per message type, exception, endpoint | `IDeadLetters.QueryAsync(DeadLetterEnvelopeQuery, ct)`, `SummarizeAllAsync(serviceName, DeadLetterSummaryOptions, ct)` | 50 a page; never a header filter, which Wolverine evaluates in memory over every match |
-| One dead letter (`/wolverine/dead-letter?id=`): exception, headers, body | `IDeadLetters.DeadLetterEnvelopeByIdAsync(id, tenantId)` | one row |
+| One dead letter (`/wolverine/dead-letters/message?id=`): exception, headers, body | `IDeadLetters.DeadLetterEnvelopeByIdAsync(id, tenantId)` | one row |
 | Stuck messages (`/wolverine/stuck`) | `IDurabilityPassInboxSource.CountRecoverableIncomingAsync` and `LoadRecoverableIncomingAsync`, `CountDueScheduledAsync` and `LoadDueScheduledAsync`; `IStaleOutgoingSource.CountStaleOutgoingAsync` and `LoadStaleOutgoingAsync` | the count, and the first 50 of each |
 | Scheduled messages (`/wolverine/scheduled`): type, due time, destination, attempts | `IScheduledMessages.QueryAsync(ScheduledMessageQuery, ct)` | 50 a page |
 | Nodes and agents (`/wolverine/nodes`): nodes, last health check, leader, agents per node, pins and pauses, recent node records | `INodeAgentPersistence.LoadNodeAgentStateAsync(ct)`, `FetchRecentRecordsAsync(100)` | the main store; 100 records |

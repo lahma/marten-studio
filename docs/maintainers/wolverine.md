@@ -114,8 +114,9 @@ exactly `[tenant]`: Wolverine's own tenancy builds one store per tenant even whe
 (GH-5840), whose untenanted messages a tenant must never read. A message with no tenant in a database exclusively one tenant's is that tenant's too. Wolverine's default tenant is no tenant: an empty
 or blank tenant id and `*DEFAULT*` (JasperFx's `IsDefaultTenant()`) are read as none wherever the module reads a tenant from Wolverine — a message's, a
 store's tenant ids — before any policy question, column or audit entry, a tenant chosen or typed in the header's selector included. The header lists the tenants Wolverine holds for the store that the store policy lets the visitor address:
-the policy is asked about each (at most 200), for one visitor fetched once, when the store in scope changes and when a page reloads, never on every
-navigation; "Other…" takes any other. The header's tenant narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
+the policy is asked about each (at most 200), for one visitor fetched once, when the studio is loaded in the browser and when the store in scope, or the
+tenant ids Wolverine holds for it, change; never on a navigation inside the studio or a page's refresh, timed or not. The list only names tenants: every
+choice and every read asks the policy again. "Other…" takes any other. The header's tenant narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
 shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
 envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
 shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
