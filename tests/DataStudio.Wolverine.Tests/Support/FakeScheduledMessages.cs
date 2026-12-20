@@ -49,7 +49,10 @@ public class FakeScheduledMessages : DispatchProxy
     /// <param name="destination">Where it goes.</param>
     /// <param name="attempts">How many attempts it has had.</param>
     /// <param name="sentAt">When it was scheduled; the first of December 2026 at noon when none is given.</param>
-    public static ScheduledMessageSummary Message(string messageType = "Orders.RemindCustomer", DateTimeOffset? due = null, string? tenant = null, string destination = "local://orders/", int attempts = 0, DateTimeOffset? sentAt = null) => new()
+    /// <param name="sagaId">The saga that scheduled it.</param>
+    /// <param name="groupId">The group id it was scheduled with.</param>
+    /// <param name="cancellable">What Wolverine says of whether it can still be cancelled.</param>
+    public static ScheduledMessageSummary Message(string messageType = "Orders.RemindCustomer", DateTimeOffset? due = null, string? tenant = null, string destination = "local://orders/", int attempts = 0, DateTimeOffset? sentAt = null, string? sagaId = null, string? groupId = null, bool cancellable = true) => new()
     {
         Id = Guid.NewGuid(),
         MessageType = messageType,
@@ -58,6 +61,9 @@ public class FakeScheduledMessages : DispatchProxy
         Attempts = attempts,
         TenantId = tenant,
         SentAt = sentAt ?? new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+        SagaId = sagaId,
+        GroupId = groupId,
+        IsCancellable = cancellable,
     };
 
     private async Task<ScheduledMessageResults> QueryAsync(ScheduledMessageQuery query)

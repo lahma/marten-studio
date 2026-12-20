@@ -1093,6 +1093,49 @@ internal static class WolverineText
     /// <summary>The header of when a scheduled message was scheduled (sent).</summary>
     public const string ColumnScheduledSentAt = "Sent at";
 
+    /// <summary>The header of the column that opens a scheduled message.</summary>
+    public const string ColumnScheduledDetails = "Details";
+
+    /// <summary>The label of a scheduled message's envelope id.</summary>
+    public const string FactEnvelopeId = "Envelope id";
+
+    /// <summary>The label of a scheduled message's group id.</summary>
+    public const string FactGroupId = "Group id";
+
+    /// <summary>The label of whether Wolverine says a scheduled message can still be cancelled.</summary>
+    public const string FactCancellable = "Can be cancelled";
+
+    /// <summary>The word for a yes.</summary>
+    public const string Yes = "yes";
+
+    /// <summary>The word for a no.</summary>
+    public const string No = "no";
+
+    /// <summary>The text of the button that opens a scheduled message's details.</summary>
+    public const string ScheduledShow = "Show";
+
+    /// <summary>The text of the button that closes a scheduled message's details.</summary>
+    public const string ScheduledHide = "Hide";
+
+    /// <summary>The label of the button that opens a scheduled message's details.</summary>
+    /// <param name="type">The message type's short name.</param>
+    public static string ShowScheduledDetails(string type) => $"Show details of {type}";
+
+    /// <summary>The label of the button that closes a scheduled message's details.</summary>
+    /// <param name="type">The message type's short name.</param>
+    public static string HideScheduledDetails(string type) => $"Hide details of {type}";
+
+    /// <summary>The accessible name of the opened details of a scheduled message.</summary>
+    /// <param name="type">The message type's short name.</param>
+    public static string ScheduledDetailsOf(string type) => $"Details of the scheduled {type}";
+
+    /// <summary>The label of the button that copies a scheduled message's envelope id.</summary>
+    public const string CopyEnvelopeId = "Copy envelope id";
+
+    /// <summary>Why a scheduled message shows no body and no headers: D57, said on the page.</summary>
+    public const string ScheduledNoBodyNoHeaders =
+        "Wolverine's scheduled-message API returns no body and no headers, and the studio reads a store only through Wolverine's API, so they are not shown.";
+
     /// <summary>The header of the count of scheduled messages in a group.</summary>
     public const string ColumnScheduledCount = "Scheduled messages";
 
