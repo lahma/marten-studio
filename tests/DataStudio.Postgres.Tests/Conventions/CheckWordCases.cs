@@ -351,6 +351,8 @@ internal static class CheckWordCases
         yield return Case<PoolingOffCheck>("pooling on", ConnectionCheckFacts.Facts("Host=db.example"));
         yield return Case<SiblingPoolsCheck>("three pools to one database", ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(3, 300, 1)));
         yield return Case<SiblingPoolsCheck>("one pool", ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 0)));
+        yield return Case<SiblingPoolsCheck>("three pools and an unpooled data source", ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(3, 300, 0, Unpooled: 1, UnpooledConnections: 2)));
+        yield return Case<SiblingPoolsCheck>("one pool and unpooled data sources", ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 0, Unpooled: 2, UnpooledConnections: 1)));
 
         // C07 - a forgotten prepared transaction.
         yield return Case<PreparedTransactionCheck>("none prepared", new PreparedTransactionFacts(At, 10, []));

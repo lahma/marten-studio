@@ -396,23 +396,28 @@ public sealed class PoolChecksTests
         said.Should().NotContain("left out").And.NotContain("not reported by every pool");
     }
 
-    /// <summary>A pool with no ceiling no longer hides the others' sum, and the facts carry how many it could not include.</summary>
+    /// <summary>
+    /// A reading with no ceiling, in a pass where others report one, is an unpooled data source (#251) and no pool; where no reading
+    /// reports one (an Npgsql that publishes none) every pool is counted and says it did not report its ceiling.
+    /// </summary>
     [Fact]
-    public void A_pool_that_reported_no_ceiling_is_counted_apart_and_the_rest_are_still_added_up()
+    public void A_reading_without_a_ceiling_is_unpooled_where_others_have_one_and_a_pool_without_one_where_none_does()
     {
         string identity = ConnectionPoolSiblings.IdentityOf("Host=db.example;Database=app;Username=app")!;
         NpgsqlPoolReading[] readings =
         [
             new("Host=db.example;Database=app;Username=app", 0, 0, 100),
-            new("Host=db.example;Database=app;Username=app", 0, 0, null),
+            new("Host=db.example;Database=app;Username=app", 1, 2, null),
             new("Host=db.example;Database=app;Username=app", 0, 0, 50, Reporters: 2),
         ];
 
         ConnectionPoolSiblings.Count(identity, readings).Should().Be(
-            new ConnectionPoolSiblings(4, 200, 0, PoolsWithoutCeiling: 1),
-            "three pools reported 100 + 50 + 50, and the one without a ceiling is counted, not allowed to hide the sum");
+            new ConnectionPoolSiblings(3, 200, 0, Unpooled: 1, UnpooledConnections: 3),
+            "three pools reported 100 + 50 + 50, and the one without a ceiling is an unpooled data source, counted apart with its connections");
 
-        ConnectionPoolSiblings.Count(identity, [readings[1], readings[1]]).Should().Be(new ConnectionPoolSiblings(2, null, 0, PoolsWithoutCeiling: 2));
+        ConnectionPoolSiblings.Count(identity, [readings[1], readings[1]]).Should().Be(
+            new ConnectionPoolSiblings(2, null, 0, PoolsWithoutCeiling: 2),
+            "no reading of the pass has a ceiling: the loaded Npgsql publishes none, and nothing is called unpooled");
     }
 
     [Theory]

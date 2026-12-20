@@ -27,6 +27,11 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// and the verdict and the evidence count the pools it could not tell.
 /// </para>
 /// <para>
+/// <b>An unpooled data source is not a pool (issue #251).</b> Npgsql's meter reports the usage of every data source but a ceiling only
+/// for a pooling one, so in a pass where some reading has a ceiling, one without is a data source with <c>Pooling=false</c>: it is
+/// counted apart (<see cref="ConnectionPoolSiblings.Unpooled" />), never as a pool, a name to identify or a pool without a ceiling.
+/// </para>
+/// <para>
 /// <b>Why Info.</b> Several pools are often deliberate (a pool per tenant database is a different database and is not counted;
 /// a Wolverine pool beside Marten's is common). What the finding adds is the arithmetic: each pool may open its own Maximum Pool
 /// Size, so N pools of 100 can hold 100 × N connections of this process on one database - C01 and C03 judge one pool, and this is
@@ -95,6 +100,13 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
 
         evidence.Add(new("Maximum Pool Size, added up", Ceilings(siblings)));
 
+        if (siblings.Unpooled > 0)
+        {
+            evidence.Add(new(
+                "Unpooled data sources in this process, not counted",
+                siblings.Unpooled.ToString(CultureInfo.InvariantCulture) + ", " + Counted(siblings.UnpooledConnections, "connection", "connections") + " open now"));
+        }
+
         return HealthVerdict.Of(new HealthFinding
         {
             Code = "C18",
@@ -129,6 +141,10 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
                 + (siblings.SharedOwnName > 0
                     ? ". " + Capitalized(SharedOwnSubject(siblings)) + " " + SharedOwnPredicate(siblings)
                         + ", so " + (siblings.OwnHosts > 1 ? "they are" : "it is") + " not among the pools counted"
+                    : string.Empty)
+                + (siblings.Unpooled > 0
+                    ? ". A data source with Pooling=false reports its connections to Npgsql's meter but no ceiling, and is not a pool, so it is counted "
+                        + "apart and is not in the sum"
                     : string.Empty)
                 + ". A named pool the studio does not resolve can be identified by registering an IPostgresPoolIdentitySource that returns the data source"
                 + ". Several pools are sometimes deliberate - a separate pool for a long-running job - in which case the check can be "
@@ -167,6 +183,19 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
     /// not judge them - quiet is then not proof - and what it did find (issue #56).
     /// </summary>
     private static string QuietNote(ConnectionPoolSiblings siblings)
+    {
+        string note = QuietNoteOfPools(siblings);
+
+        // Issue #251: a data source with Pooling=false is no pool, so it is said apart, whatever else the note says, and never counted.
+        return siblings.Unpooled == 0
+            ? note
+            : note + " This process also has " + Counted(siblings.Unpooled, "data source", "data sources") + " with Pooling=false and "
+                + Counted(siblings.UnpooledConnections, "connection", "connections") + " open on "
+                + (siblings.Unpooled == 1 ? "it" : "them") + ", which "
+                + (siblings.Unpooled == 1 ? "is not a pool and is" : "are not pools and are") + " not counted.";
+    }
+
+    private static string QuietNoteOfPools(ConnectionPoolSiblings siblings)
     {
         if (siblings.UnparsedNames == 0)
         {
@@ -247,6 +276,9 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
             ? "report under one name" + Apart
             : "share their name with " + Pools(others) + " of this process" + Apart;
     }
+
+    private static string Counted(int count, string singular, string plural) =>
+        count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? singular : plural);
 
     private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 
