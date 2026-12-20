@@ -12,7 +12,8 @@ namespace DataStudio.Wolverine.Services;
 /// <param name="TenantId">The tenant it was scheduled for, or <see langword="null" /> (Wolverine's default tenant is none).</param>
 /// <param name="Source">Where Wolverine holds it, in words.</param>
 /// <param name="PastDue">Whether its time had passed when the page was read.</param>
-internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue);
+/// <param name="SentAt">When it was scheduled, or <see langword="null" /> when Wolverine recorded none (the first year).</param>
+internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue, DateTimeOffset? SentAt);
 
 /// <summary>A page of a store's scheduled messages.</summary>
 /// <param name="Rows">The page's rows.</param>
@@ -176,7 +177,8 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
                 message.Attempts,
                 WolverineTenant.Normalize(message.TenantId),
                 SourceWords(message.Source),
-                due is { } time && time <= now));
+                due is { } time && time <= now,
+                WolverineDisplay.Recorded(message.SentAt)));
         }
 
         return new WolverineScheduledRead(rows, results.TotalCount);
