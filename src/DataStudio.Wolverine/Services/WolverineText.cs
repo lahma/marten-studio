@@ -123,6 +123,15 @@ internal static class WolverineText
     /// <summary>The accessible name of the table of stores.</summary>
     public const string MessageStoresTableLabel = "Message stores";
 
+    /// <summary>The line under the stores' table when this node holds latched senders (3.1.2, issue #267): what it means for the outbox.</summary>
+    /// <param name="count">How many senders, as the page writes a count.</param>
+    public static string LatchedSendersLine(string count) => count == "1"
+        ? "On this node, 1 sender is latched: what it would send stays in the outbox until it recovers."
+        : $"On this node, {count} senders are latched: what they would send stays in the outbox until they recover.";
+
+    /// <summary>The link of <see cref="LatchedSendersLine" />, to the endpoints it names.</summary>
+    public const string LatchedSendersLink = "Message handlers › Endpoints";
+
     /// <summary>What the first page's About says: what the numbers are and how often they are read.</summary>
     public const string MessageStoresAbout =
         "Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, "
