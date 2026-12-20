@@ -176,7 +176,7 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             firstFacts[1].Should().Be("Saga id: saga-live-7");
             firstFacts[2].Should().Be("Group id: booking/live-42");
             second.QuerySelector("code")!.TextContent.Should().Be(plain.ToString("D"));
-            second.TextContent.Should().Contain("Wolverine records no saga and no group for this message.");
+            second.TextContent.Should().Contain("Wolverine's query returns no saga id and no group id for this message.");
 
             foreach (AngleSharp.Dom.IElement opened in new[] { first, second })
             {

@@ -644,7 +644,7 @@ no
 No agent is pinned or paused.
 
 [NoSagaNoGroup]
-Wolverine records no saga and no group for this message.
+Wolverine's query returns no saga id and no group id for this message.
 
 [NoScheduledInStore]
 This message store has no scheduled messages.

@@ -1113,7 +1113,7 @@ internal static class WolverineText
     public static string ScheduledDetailsButtonName(string type, string? due) => due is null ? $"Details of {type}" : $"Details of {type}, due {due}";
 
     /// <summary>What an opened scheduled message says when Wolverine's query returned neither a saga id nor a group id for it.</summary>
-    public const string NoSagaNoGroup = "Wolverine records no saga and no group for this message.";
+    public const string NoSagaNoGroup = "Wolverine's query returns no saga id and no group id for this message.";
 
     /// <summary>The label of the button that copies a scheduled message's envelope id.</summary>
     public const string CopyEnvelopeId = "Copy envelope id";

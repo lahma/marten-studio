@@ -100,7 +100,7 @@ public class WolverineScheduledPageTests
         facts[1..].Should().Equal("Saga id: saga-7", "Group id: booking/42");
         details.QuerySelector("code")!.TextContent.Should().Be(message.Id.ToString("D"));
         details.QuerySelector(".ms-copy-button")!.GetAttribute("aria-label").Should().Be("Copy envelope id");
-        Text(details).Should().NotContain("Sent at").And.NotContain("cancel").And.NotContain("Tenant").And.NotContain("Source").And.NotContain("Wolverine records no saga");
+        Text(details).Should().NotContain("Sent at").And.NotContain("cancel").And.NotContain("Tenant").And.NotContain("Source").And.NotContain("returns no saga id");
         details.QuerySelector("p").Should().BeNull("the sentence about the body and headers is the About's, not the row's");
 
         page.Find("table.ms-table tbody button").Click();
@@ -120,8 +120,11 @@ public class WolverineScheduledPageTests
 
         IElement details = page.Find("table.ms-table tbody tr:nth-child(2) div[role=group]");
         details.QuerySelectorAll(".ms-kv-key").Select(static x => Text(x)).Should().Equal("Envelope id");
-        Text(details.QuerySelectorAll(".ms-kv-row")[1]).Should().Be("Wolverine records no saga and no group for this message.");
-        details.QuerySelectorAll(".ms-kv-row")[1].QuerySelector(".ms-muted").Should().NotBeNull();
+        details.QuerySelectorAll(".ms-kv-row").Should().ContainSingle("the sentence is not a row of the key and value grid, whose key column it would wrap in");
+        IElement sentence = details.QuerySelector(".ms-kv + span.ms-muted")!;
+        Text(sentence).Should().Be("Wolverine's query returns no saga id and no group id for this message.");
+        sentence.Closest(".ms-kv").Should().BeNull();
+        details.QuerySelector("p").Should().BeNull();
     }
 
     [Fact]
@@ -136,7 +139,7 @@ public class WolverineScheduledPageTests
 
         IElement details = page.Find("table.ms-table tbody tr:nth-child(2) div[role=group]");
         details.QuerySelectorAll(".ms-kv-key").Select(static x => Text(x)).Should().Equal("Envelope id", "Group id");
-        Text(details).Should().Contain("booking/42").And.NotContain("Saga id").And.NotContain("Wolverine records no saga");
+        Text(details).Should().Contain("booking/42").And.NotContain("Saga id").And.NotContain("returns no saga id");
         Text(page.Find(".ms-about")).Should().Contain("Wolverine's scheduled-message query returns no body, no headers and no sent time, and the studio makes none of Wolverine's reads that would, so they are not shown.");
         page.FindAll("table thead th").Select(static x => x.TextContent).Should().NotContain("Sent at");
     }

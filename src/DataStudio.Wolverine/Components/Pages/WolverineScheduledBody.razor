@@ -212,11 +212,11 @@
                                                     {
                                                         <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactGroupId</span><span class="ms-kv-value ms-mono"><BreakableName Value="@groupId" /></span></div>
                                                     }
-                                                    @if (row.SagaId is null && row.GroupId is null)
-                                                    {
-                                                        <div class="ms-kv-row"><span class="ms-kv-value ms-muted">@WolverineText.NoSagaNoGroup</span></div>
-                                                    }
                                                 </div>
+                                                @if (row.SagaId is null && row.GroupId is null)
+                                                {
+                                                    <span class="ms-muted">@WolverineText.NoSagaNoGroup</span>
+                                                }
                                             </div>
                                         </td>
                                     </tr>

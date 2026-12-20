@@ -191,7 +191,7 @@ type, bodies included, so the counts per type stand in for it.
 A row opens in place (the Details button) to its envelope id (copyable) and, when Wolverine returned them, its saga id and group id; a message that has neither
 says so. **A scheduled message's body, its headers and the time it was scheduled are not shown**: Wolverine's scheduled-message query (`IScheduledMessages.QueryAsync`)
 returns none of them (a store's own query selects no sent time, so it would read "not recorded" for every row), and the studio makes none of Wolverine's reads
-that would, because it reads a store only through Wolverine's own store API and those reads load whole rows with their bodies. Nothing here cancels or
+that would: those load whole rows with their bodies. Nothing here cancels or
 reschedules a message.
 
 ### Nodes and agents
