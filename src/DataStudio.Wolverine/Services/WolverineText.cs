@@ -141,8 +141,8 @@ internal static class WolverineText
     public const string MessageStoresAbout =
         "Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, "
         + "and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters "
-        + "(IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; above 10,000 rows its PostgreSQL store estimates a table's count from the planner's statistics, "
-        + "and the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after "
+        + "(IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; its PostgreSQL store counts the outbox and the dead letters (and, with inbox partitioning, the incoming, scheduled and handled messages) "
+        + "from the planner's statistics once a table holds about 10,000 rows, and exactly below that; the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after "
         + "the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.";
 
     /// <summary>The header of the store's kind.</summary>
