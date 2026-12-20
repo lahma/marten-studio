@@ -746,17 +746,21 @@ appear by itself and is never said to connect here; it is said to be a pool of t
 could not read, which may add to the connections the process holds on the same server. *Maximum Pool Size, added up* adds the
 ceilings of the identified pools that reported one and says how many it could include: *"200 connections at most from 2 pools"*,
 *"100 connections at most from 1 pool; 1 pool did not report its ceiling"*, or *"not reported by any pool"*. Npgsql's meter reports
-the ceiling of every pooling data source, so a pool lacks one only when the loaded Npgsql does not publish ceilings at all.
+the ceiling of every pooling data source, so a pool lacks one only under Npgsql 8 and 9, when its usage was observed and its ceiling was
+not in the same pass (a data source created between the meter's two callbacks); from Npgsql 10 a reading without a ceiling is an
+unpooled data source, below.
 
-**An unpooled data source is not a pool.** Npgsql's meter reports the usage of every data source, but a ceiling only for a pooling
-one. A data source with `Pooling=false` - the one `new NpgsqlConnection(connectionString)` caches for the life of the process,
-for the one-off connections a host opens at startup, say - therefore reports connections and no ceiling. When some pool of the pass
-reports a ceiling, a reading without one is such a data source: it is left out of the pools, of the sum, of "could not be identified" and
-of "did not report its ceiling", wherever it connects and however it is named (an `Application Name` makes it look like a named pool),
-and the finding says so apart, as *Unpooled data sources in this process, not counted* (*"1, 2 connections open now"*). A quiet C18 ends
-with the same count. A name that has a ceiling is a pool, even when an unpooled data source shares the name: they cannot be told apart.
-A pooled data source created between the meter's two callbacks reports no ceiling in that one pass, so it is counted as unpooled until
-the next. Where no pool of the pass reports a ceiling (an Npgsql that publishes none), nothing is called unpooled.
+**An unpooled data source is not a pool.** From Npgsql 10 the meter reports the usage of every data source, but a ceiling only for a
+pooling one (Npgsql 8 and 9 report an unpooled data source not at all). A data source with `Pooling=false` - the one
+`new NpgsqlConnection(connectionString)` caches for the life of the process, for the one-off connections a host opens at startup, say - therefore
+reports connections and no ceiling. Each reading under Npgsql 10's instruments without a ceiling is such a data source, decided one reading
+at a time, whatever the others report: it is left out of the pools, of the sum, of "could not be identified" and of "did not report its
+ceiling", wherever it connects and however it is named (an `Application Name` makes it look like a named pool), and the finding says so
+apart, as *Unpooled data sources in this process, not counted* (*"1, 2 connections open now"*; without the connections when the
+data sources reporting under one name disagreed on them, since no number was reported). A quiet C18 ends with the same count. A host whose
+data sources are all unpooled (behind a pooler, as C17 advises) has no pool, so C18 is quiet. A name that has a ceiling is a pool, even
+when an unpooled data source shares the name: they cannot be told apart. A pooled data source created between the meter's two callbacks
+reports no ceiling in that one pass, so under Npgsql 10 it is counted as unpooled until the next.
 
 **Named data sources.** A data source built with `NpgsqlDataSourceBuilder.Name` reports that name to Npgsql's meter instead of
 its connection string, so the name alone says nothing about the database. **Npgsql 11 does the same with the `Application Name`**
