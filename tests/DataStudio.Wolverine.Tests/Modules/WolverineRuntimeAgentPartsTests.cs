@@ -71,13 +71,17 @@ public class WolverineRuntimeAgentPartsTests
     }
 
     [Fact]
-    public void A_local_queue_that_is_latched_without_a_pause_reads_too_busy_which_is_attention()
+    public void A_local_queue_that_is_too_busy_is_shown_in_the_warning_tone_and_is_not_attention_and_a_listener_that_is_too_busy_is()
     {
-        // Wolverine reports a latch of the receiver that is no timed pause as TooBusy (DurableLocalQueue: Latched ? TooBusy : Accepting).
-        WolverineAgentsSnapshot snapshot = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://orders/", ListeningStatus.TooBusy, queue: 3)], []);
+        // A node that gives up a global-partition slot latches the slot's companion durable local queue, which Wolverine reports as TooBusy until this node takes the slot back: shown, not counted.
+        WolverineAgentsSnapshot queue = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://orders/", ListeningStatus.TooBusy, queue: 3)], []);
+        WolverineAgentsSnapshot listener = WolverineRuntimeAgentParts.Map([], [new FakeListeningAgent("kafka://topic/in", ListeningStatus.TooBusy)]);
 
-        snapshot.Senders.Should().BeEmpty();
-        snapshot.ListenersNeedingAttention.Should().Be(1);
+        queue.Senders.Should().BeEmpty();
+        queue.Listeners.Should().ContainSingle().Which.Should().Match<WolverineListenerInfo>(static x => x.IsLocalQueue && x.ShowsWarning && !x.NeedsAttention);
+        queue.ListenersNeedingAttention.Should().Be(0);
+        listener.Listeners.Should().ContainSingle().Which.Should().Match<WolverineListenerInfo>(static x => !x.IsLocalQueue && x.ShowsWarning && x.NeedsAttention);
+        listener.ListenersNeedingAttention.Should().Be(1);
     }
 
     [Fact]
@@ -105,6 +109,19 @@ public class WolverineRuntimeAgentPartsTests
     [InlineData("Unknown", false, false)]
     public void A_listener_needs_attention_when_it_is_too_busy_or_latched_everywhere_or_its_receiver_faulted_and_a_paused_stopped_or_unknown_one_does_not(string status, bool faulted, bool attention) =>
         new WolverineListenerInfo("a://b/", Enum.Parse<WolverineListenerStatus>(status), 0, null, faulted).NeedsAttention.Should().Be(attention);
+
+    [Theory]
+    [InlineData("TooBusy", false, false, true)]
+    [InlineData("GloballyLatched", false, true, true)]
+    [InlineData("Accepting", true, true, true)]
+    [InlineData("Paused", false, false, false)]
+    [InlineData("Accepting", false, false, false)]
+    public void A_local_queue_is_attention_when_it_is_latched_everywhere_or_faulted_and_a_too_busy_one_is_shown_in_the_warning_tone_and_not_counted(string status, bool faulted, bool attention, bool warns)
+    {
+        WolverineListenerInfo queue = new("a://b/", Enum.Parse<WolverineListenerStatus>(status), 0, null, faulted, IsLocalQueue: true);
+
+        (queue.NeedsAttention, queue.ShowsWarning).Should().Be((attention, warns));
+    }
 
     [Fact]
     public void A_faulted_receiver_is_not_accepting_whatever_the_status_says()

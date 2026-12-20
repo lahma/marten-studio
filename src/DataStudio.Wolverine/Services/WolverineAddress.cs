@@ -40,6 +40,17 @@ internal static class WolverineAddress
     /// <summary>The element id of the Endpoints panel of the message handlers, which a link from another page lands on.</summary>
     public const string EndpointsPanelId = "ms-wm-endpoints";
 
+    /// <summary>Whether an absolute address ends in the fragment that names the Endpoints panel: <c>#ms-wm-endpoints</c>, nothing else.</summary>
+    /// <param name="uri">An absolute address.</param>
+    public static bool NamesEndpointsPanel(string uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+
+        int hash = uri.IndexOf('#', StringComparison.Ordinal);
+
+        return hash >= 0 && uri.Length - hash <= 64 && string.Equals(Uri.UnescapeDataString(uri[(hash + 1)..]), EndpointsPanelId, StringComparison.Ordinal);
+    }
+
     /// <summary>One dead letter, below its list's address (as the store kit's detail pages are below their lists'), so the rail lights the list.</summary>
     public const string DeadLetterRoute = "wolverine/dead-letters/message";
 

@@ -4,6 +4,7 @@
 @inject WolverineHandlersService Handlers
 @inject NavigationManager Navigation
 @inject WolverinePageLog PageLog
+@inject IJSRuntime JsRuntime
 
 @* The body of Message handlers (D55, the list shape): the title with its About, a filter row, one status line, then the table of handled message types, which is the page's one main content; below it the endpoints, folded.
    It reads the application's Wolverine configuration from memory (no message store, nothing routed or compiled), and only once the frame has released reads. The view is in the address and the address is what a filter
@@ -155,6 +156,9 @@
     private bool ready;
     private bool started;
 
+    /// <summary>Whether the address named the Endpoints panel (<c>#ms-wm-endpoints</c>) and the panel has not been brought into view yet: it is drawn only after the page reads, so the browser finds no element when the document arrives.</summary>
+    private bool revealPanel;
+
     /// <summary>Completed by the frame once the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
     public Task? Ready { get; set; }
@@ -192,8 +196,8 @@
     /// <summary>What a latch means for what the sender would send: it waits in the outbox when the agent is durable, and in this node's memory when it is not.</summary>
     private static string LatchedTitle(WolverineSendingAgentInfo sender) => sender.IsDurable ? WolverineText.SenderLatchedDurable : WolverineText.SenderLatchedInMemory;
 
-    /// <summary>The class of a listener's words: a chip in the warning tone for one that needs attention, muted for one that is paused, stopped or unknown (which are not attention), plain for one that accepts.</summary>
-    private static string? ListenerClass(WolverineListenerInfo listener) => listener.NeedsAttention ? "ms-chip ms-chip-warning" : listener.IsAccepting ? null : "ms-muted";
+    /// <summary>The class of a listener's words: a chip in the warning tone for one that needs attention or is a local queue that is too busy, muted for one that is paused, stopped or unknown (which are not attention), plain for one that accepts.</summary>
+    private static string? ListenerClass(WolverineListenerInfo listener) => listener.ShowsWarning ? "ms-chip ms-chip-warning" : listener.IsAccepting ? null : "ms-muted";
 
     private string? ListenerTitle(WolverineListenerInfo listener) =>
         listener.LastQueueActivityAt is { } moved ? WolverineText.ListenerLastActivity(Ago(moved)) : null;
@@ -317,6 +321,7 @@
         }
 
         filter = WolverineHandlersFilter.FromAddress(Navigation.Uri);
+        revealPanel = WolverineAddress.NamesEndpointsPanel(Navigation.Uri);
         Navigation.LocationChanged += OnLocationChanged;
         ready = true;
     }
@@ -358,6 +363,7 @@
         }
 
         filter = next;
+        revealPanel = WolverineAddress.NamesEndpointsPanel(e.Location);
         _ = InvokeAsync(ReloadAsync);
     }
 
@@ -384,6 +390,31 @@
         if (!disposed)
         {
             await InvokeAsync(StateHasChanged);
+        }
+
+        await RevealPanelAsync();
+    }
+
+    /// <summary>
+    /// Once the panel is drawn and the address names it (the Message stores page links to it), opens it and brings it into view, with the shell's own function for a Health finding's card: it looks for the element by id for a second and a
+    /// half, opens the <c>details</c> that is it, scrolls it to the top and marks it. It runs once, so a later read does not scroll the visitor back. The page is right without it, so a refused call says nothing.
+    /// </summary>
+    private async Task RevealPanelAsync()
+    {
+        if (!revealPanel || disposed || error is not null || page is null)
+        {
+            return;
+        }
+
+        revealPanel = false;
+
+        try
+        {
+            await JsRuntime.InvokeAsync<bool>("martenStudio.health.revealFinding", WolverineAddress.EndpointsPanelId);
+        }
+        catch (Exception e) when (e is OperationCanceledException || StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            // A circuit that closed, or a browser that refused: the panel is on the page, which is what the link said.
         }
     }
 

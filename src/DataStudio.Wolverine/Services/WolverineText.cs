@@ -1544,7 +1544,8 @@ internal static class WolverineText
 
     /// <summary>The sentence under the endpoints' title that says whose view the Sending and Listening columns are.</summary>
     public const string AgentsNote =
-        "Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing.";
+        "Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing. "
+        + "A local queue that is too busy is shown but not counted: a node that gives up a global-partition slot latches that slot's queue until it takes the slot back.";
 
     /// <summary>The word for a sending agent that sends.</summary>
     public const string SenderSending = "sending";

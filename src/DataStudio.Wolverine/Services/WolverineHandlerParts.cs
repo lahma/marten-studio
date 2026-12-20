@@ -53,16 +53,23 @@ internal sealed record WolverineEndpointInfo(string Uri, string Name, string Tra
                 return true;
             }
 
-            int query = Uri.IndexOf('?', StringComparison.Ordinal);
-            string path = (query < 0 ? Uri : Uri[..query]).TrimEnd('/');
-            string tail = query < 0 ? string.Empty : Uri[query..];
-            string whole = path + tail;
-            string last = path[(path.LastIndexOf('/') + 1)..] + tail;
-
-            string name = Name.TrimEnd('/');
+            // The name is split into its path and query the same way as the address is before they are compared, so a slash before the query (https://h/hook/?code=•••) is not a difference.
+            (string path, string query) = SplitAddress(Uri);
+            string whole = path + query;
+            string last = path[(path.LastIndexOf('/') + 1)..] + query;
+            (string namePath, string nameQuery) = SplitAddress(Name);
+            string name = namePath + nameQuery;
 
             return string.Equals(name, whole, StringComparison.OrdinalIgnoreCase) || string.Equals(name, last, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>An address as its path, with no trailing slash, and its query with its <c>?</c> (or none).</summary>
+    private static (string Path, string Query) SplitAddress(string address)
+    {
+        int query = address.IndexOf('?', StringComparison.Ordinal);
+
+        return query < 0 ? (address.TrimEnd('/'), string.Empty) : (address[..query].TrimEnd('/'), address[query..]);
     }
 }
 
