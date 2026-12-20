@@ -462,13 +462,13 @@ public class WolverineDeadLettersPageTests
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
-        letters.Summaries.Should().ContainSingle("the grouped view counted the keys");
+        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(4, "the grouping and the three dimensions' keys"));
 
         // The link of a group sets its key; a time window nothing falls in leaves the view empty, which is no short name's doing.
         context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced&from=2099-01-01T00%3A00Z");
 
         page.WaitForAssertion(() => Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter matches these filters."));
-        letters.Summaries.Should().ContainSingle("the keys were held, so no grouping was read to look the text up");
+        letters.Summaries.Should().HaveCount(4, "the keys were held, so no grouping was read to look the text up");
     }
 
     [Fact]
@@ -570,6 +570,67 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=Some.Namespace.OrderPlaced");
 
         page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+
+        // Nothing is read to look the text up: the only groupings read are the three dimensions' keys, one each, for the boxes.
+        page.WaitForAssertion(() => letters.Summaries.Select(static x => x.Grouping).Should().BeEquivalentTo([DeadLetterGrouping.MessageType, DeadLetterGrouping.ExceptionType, DeadLetterGrouping.Endpoint]));
+    }
+
+    [Fact]
+    public void The_three_boxes_suggest_the_keys_from_the_first_load_whatever_the_grouping_in_force()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.WaitForAssertion(() =>
+        {
+            page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("Some.Namespace.LabelQueueItemsAdded", "Some.Namespace.OrderPlaced");
+            page.FindAll("#ms-wdl-exception-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("Npgsql.PostgresException", "System.InvalidOperationException");
+            page.FindAll("#ms-wdl-endpoint-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("local://label.queue/", "rabbitmq://queue/orders");
+        });
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the list was not held back for the suggestions");
+
+        // Grouped by one dimension, the other two still suggest, and a filter in force does not narrow what a box suggests.
+        IRenderedComponent<WolverineDeadLetters> grouped = Open(context, "?group=endpoint&type=Some.Namespace.OrderPlaced");
+
+        grouped.WaitForAssertion(() =>
+        {
+            grouped.FindAll("#ms-wdl-type-keys option").Should().HaveCount(2);
+            grouped.FindAll("#ms-wdl-exception-keys option").Should().HaveCount(2);
+            grouped.FindAll("#ms-wdl-endpoint-keys option").Should().HaveCount(2);
+        });
+    }
+
+    [Fact]
+    public void The_keys_are_one_read_a_dimension_for_every_view_within_the_refresh_interval()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Should().HaveCount(2));
+
+        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+
+        letters.Summaries.Should().HaveCount(3, "the shared snapshot served the second view");
+        letters.Summaries.Select(static x => x.Query.MessageType ?? x.Query.ExceptionType ?? x.Query.ReceivedAt).Should().OnlyContain(static x => x == null, "no filter is in force on a keys read");
+    }
+
+    [Fact]
+    public void A_visitor_who_may_not_read_the_whole_store_gets_no_suggestion_and_no_grouping_is_read()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"], policy: true);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2", messageType: "Secret.Message"));
+        context.Authorization.Allow(static resource => resource.TenantId == "t1");
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
+
+        page.FindAll("[id^=ms-wdl-]").Should().BeEmpty("no box is drawn, so none suggests anything");
         letters.Summaries.Should().BeEmpty();
     }
 
