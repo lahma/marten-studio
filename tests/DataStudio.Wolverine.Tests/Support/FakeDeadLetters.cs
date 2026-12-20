@@ -31,6 +31,9 @@ public class FakeDeadLetters : DispatchProxy
     /// <summary>When set, every read waits for it first: a test makes a read slow, fail or never come.</summary>
     public Func<Task>? Before { get; set; }
 
+    /// <summary>When set, only <c>SummarizeAllAsync</c> waits for it (after <see cref="Before" />): a test holds the groupings and lets the list through.</summary>
+    public Func<Task>? BeforeSummary { get; set; }
+
     /// <summary>Every query asked of <c>QueryAsync</c>, in order, as it was sent (a copy of the criteria).</summary>
     public IReadOnlyList<DeadLetterEnvelopeQuery> Queries
     {
@@ -200,6 +203,11 @@ public class FakeDeadLetters : DispatchProxy
         if (Before is not null)
         {
             await Before();
+        }
+
+        if (BeforeSummary is not null)
+        {
+            await BeforeSummary();
         }
 
         return DeadLetterSummaries.Group(Items.Where(item => Matches(options.Query, item)), string.Empty, null, options.Grouping);

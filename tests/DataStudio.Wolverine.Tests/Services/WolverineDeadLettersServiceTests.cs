@@ -238,6 +238,39 @@ public class WolverineDeadLettersServiceTests
     }
 
     [Fact]
+    public async Task The_keys_are_the_three_dimensions_with_no_filter_and_a_refused_visitor_gets_nothing_from_a_snapshot_a_whole_store_visitor_filled()
+    {
+        using Rig rig = MakeRig(Shared, MessageStoreRole.Tenant, ["t1", "t2"], policy: true);
+        rig.Context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Placed", exceptionType: "System.A", endpoint: "local://a/", tenant: "t1"));
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Shipped", exceptionType: "System.B", endpoint: "local://b/", tenant: "t2"));
+
+        rig.Context.Authorization.Allow(static resource => resource.TenantId == null);
+        WolverineDeadLetterListing<WolverineDeadLetterKeys> whole = await rig.Service.KeysAsync(rig.Entry, TestContext.Current.CancellationToken);
+
+        whole.Access.Should().Be(WolverineRowAccess.Whole);
+        whole.Value!.MessageTypes.Select(static x => x.Key).Should().BeEquivalentTo("Orders.Placed", "Orders.Shipped");
+        whole.Value.ExceptionTypes.Select(static x => x.Key).Should().BeEquivalentTo("System.A", "System.B");
+        whole.Value.Endpoints.Select(static x => x.Key).Should().BeEquivalentTo("local://a/", "local://b/");
+        rig.Letters.Summaries.Should().HaveCount(3);
+        rig.Letters.Summaries.Should().OnlyContain(static x => x.Query.MessageType == null && x.Query.ExceptionType == null && x.Query.ReceivedAt == null, "no filter is in force");
+
+        // The snapshot now holds every tenant's keys: a visitor who may read a tenant only is refused before it is served, and nothing is read for them.
+        rig.Context.Authorization.Allow(static resource => resource.TenantId == "t1");
+        WolverineDeadLetterListing<WolverineDeadLetterKeys> tenantOnly = await rig.Service.KeysAsync(rig.Entry, TestContext.Current.CancellationToken);
+
+        tenantOnly.Access.Should().Be(WolverineRowAccess.NeedsWholeStore);
+        tenantOnly.Value.Should().BeNull();
+        tenantOnly.Failure.Should().BeNull();
+        rig.Letters.Summaries.Should().HaveCount(3);
+
+        // A whole-store visitor again is served by the snapshot, which read once.
+        rig.Context.Authorization.Allow(static resource => resource.TenantId == null);
+        (await rig.Service.KeysAsync(rig.Entry, TestContext.Current.CancellationToken)).Value.Should().NotBeNull();
+        rig.Letters.Summaries.Should().HaveCount(3);
+    }
+
+    [Fact]
     public async Task A_store_that_is_exclusively_one_tenants_reads_for_that_tenant_and_asks_for_it_by_name()
     {
         using Rig rig = MakeRig("wolverinedb://postgresql/localhost/red/wolverine", MessageStoreRole.Tenant, ["red"], policy: true);

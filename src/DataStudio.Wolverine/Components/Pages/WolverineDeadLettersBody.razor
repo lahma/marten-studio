@@ -402,6 +402,8 @@
     private IReadOnlyList<WolverineDeadLetterGroup> typeKeys = [];
     private IReadOnlyList<WolverineDeadLetterGroup> exceptionKeys = [];
     private IReadOnlyList<WolverineDeadLetterGroup> endpointKeys = [];
+    private string? keysStore;
+    private bool keysRefresh;
     private IReadOnlyList<Suggestion> suggestions = [];
     private readonly HashSet<Guid> selected = [];
     private WolverineDeadLetterFilter dialogFilter = new();
@@ -883,13 +885,19 @@
         typeKeys = [];
         exceptionKeys = [];
         endpointKeys = [];
+        keysStore = null;
         selected.Clear();
         outcome = null;
 
         await ReloadAsync();
     }
 
-    private async Task RefreshAsync() => await ReloadAsync();
+    /// <summary>An explicit Refresh (or a retry) is the one reload that reads the suggestions again: a filter, a page or the back button never does.</summary>
+    private async Task RefreshAsync()
+    {
+        keysRefresh = true;
+        await ReloadAsync();
+    }
 
     private async Task ReloadAsync()
     {
@@ -925,6 +933,7 @@
         await gate.WaitAsync(cancellationToken);
 
         WolverineDeadLetterFilter? redirect = null;
+        bool readKeys = false;
 
         // What this load was started for: a redirect is built from them, and is sent only while they are still the page's.
         WolverineStoreEntry? entry = State.ActiveStore;
@@ -987,16 +996,22 @@
             error = null;
             loading = redirect is not null;
 
-            if (redirect is null)
-            {
-                // The list is on the page before the suggestions are read: the first paint does not wait for them.
-                await InvokeAsync(StateHasChanged);
-                await ReadKeysAsync(entry, cancellationToken);
-            }
+            // The suggestions are read when the circuit holds none for this store, or on an explicit Refresh; never when the list failed, the visitor may not read the whole store or this load is about to redirect.
+            readKeys = redirect is null && failure is null && access is not WolverineRowAccess.NeedsWholeStore && (keysRefresh || !string.Equals(keysStore, entry.Store, StringComparison.Ordinal));
+            keysRefresh = false;
         }
         finally
         {
             gate.Release();
+        }
+
+        // Out of the gate: three whole-table summaries must never make a filter, a page or a Refresh wait. The list is on the page first, and the keys arrive after it.
+        if (readKeys && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
+        {
+            // Claimed before it is read, so that a load that starts meanwhile does not read it again; a read that failed is not repeated until a Refresh or another store.
+            keysStore = entry.Store;
+            await InvokeAsync(StateHasChanged);
+            await ReadKeysAsync(entry, cancellationToken);
         }
 
         if (redirect is not null && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
@@ -1008,12 +1023,23 @@
     }
 
     /// <summary>
-    /// Reads the keys the three boxes suggest (#273), independent of the grouping in force and of the filters: the shared snapshots serve one read per store per refresh interval. A visitor who may not read the whole store, a failed read and a store that was left
-    /// meanwhile leave the boxes with nothing to suggest.
+    /// Reads the keys the three boxes suggest (#273), independent of the grouping in force and of the filters: the shared snapshots serve one read per store per refresh interval across circuits, and a circuit asks once per store (and again on an explicit Refresh), after the list is on the page and outside the page's lock. A visitor who may not read
+    /// the whole store, a failed read and a store that was left meanwhile leave the boxes with nothing new to suggest.
     /// </summary>
     private async Task ReadKeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
     {
-        WolverineDeadLetterListing<WolverineDeadLetterKeys> listing = await DeadLetters.KeysAsync(entry, cancellationToken);
+        WolverineDeadLetterListing<WolverineDeadLetterKeys> listing;
+
+        try
+        {
+            listing = await DeadLetters.KeysAsync(entry, cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && !disposed)
+        {
+            // The suggestions are a convenience: a read that threw is logged and leaves the boxes as they were, never the page in error.
+            PageLog.Failed(WolverineText.DeadLettersTitle, e);
+            return;
+        }
 
         if (disposed || !ReferenceEquals(State.ActiveStore, entry))
         {
