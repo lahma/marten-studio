@@ -185,7 +185,9 @@ type, bodies included, so the counts per type stand in for it.
 
 Read from the main store: the nodes Wolverine records, the leader, when each last checked in (stale after `StaleNodeTimeout`), its version and how many
 agents it holds; each node's agents, grouped by kind (durability, event subscriptions, the leader, listeners); the agent restrictions (pinned or paused);
-and the last 100 node records. A durability mode that keeps no node records says so.
+and the last 100 node records. A durability mode that keeps no node records says so. An `AssignmentChanged` record that Wolverine wrote for one agent (assigned to a
+node, stopped on a node, moved between two) is drawn in words, naming each node by the number the table shows (a node the table no longer holds by the first eight
+digits of its id); the text Wolverine wrote stays as the cell's hover. A batched command, and any shape the studio does not know, keeps Wolverine's own text.
 
 ### Message handlers
 

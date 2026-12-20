@@ -205,6 +205,40 @@ public class WolverineNodesPageTests
     }
 
     [Fact]
+    public void An_assignment_record_is_in_words_naming_the_nodes_as_the_table_does_and_keeps_its_text_as_the_title()
+    {
+        (WolverineShellContext context, FakeNodes nodes) = Rig();
+        using WolverineShellContext owner = context;
+        WolverineNode first = FakeNodes.Node(1, DateTimeOffset.UtcNow, leader: true);
+        WolverineNode second = FakeNodes.Node(2, DateTimeOffset.UtcNow);
+        Guid gone = Guid.Parse("8b3fe0ff-818c-4fd4-b164-5311990d200d");
+        nodes.Nodes.AddRange([first, second]);
+        nodes.Records.Add(new NodeRecord { NodeNumber = 1, RecordType = NodeRecordType.AssignmentChanged, Timestamp = DateTimeOffset.UtcNow, Description = Command("AssignAgent", "wolverinedb://postgresql/localhost/app/public", second.NodeId) });
+        nodes.Records.Add(new NodeRecord { NodeNumber = 1, RecordType = NodeRecordType.AssignmentChanged, Timestamp = DateTimeOffset.UtcNow, Description = Command("StopRemoteAgent", "wolverine://leader/", gone) });
+        nodes.Records.Add(new NodeRecord
+        {
+            NodeNumber = 1,
+            RecordType = NodeRecordType.AssignmentChanged,
+            Timestamp = DateTimeOffset.UtcNow,
+            Description = $"ReassignAgent {{ AgentUri = wolverine://leader/, OriginalNode = NodeDestination {{ NodeId = {first.NodeId}, ControlUri = tcp://a/ }}, ActiveNode = NodeDestination {{ NodeId = {second.NodeId}, ControlUri = tcp://b/ }}, DestinationNodeId = {first.NodeId} }}",
+        });
+        nodes.Records.Add(new NodeRecord { NodeNumber = 1, RecordType = NodeRecordType.AssignmentChanged, Timestamp = DateTimeOffset.UtcNow, Description = "AssignAgents { AgentUris = System.Uri[] }" });
+
+        IRenderedComponent<WolverineNodes> page = Open(context);
+
+        IElement[] cells = [.. page.FindAll("details.ms-collapsible")[1].QuerySelectorAll("tbody tr").Select(static x => x.QuerySelectorAll("td")[3])];
+        cells.Select(static x => Text(x)).Should().Equal(
+            "wolverinedb://postgresql/localhost/app/public assigned to node 2",
+            "wolverine://leader/ stopped on node 8b3fe0ff",
+            "wolverine://leader/ moved from node 1 to node 2",
+            "AssignAgents { AgentUris = System.Uri[] }");
+        cells[0].GetAttribute("title").Should().StartWith("AssignAgent { AgentUri = wolverinedb://postgresql/localhost/app/public");
+    }
+
+    private static string Command(string name, string agent, Guid node) =>
+        $"{name} {{ AgentUri = {agent}, Destination = NodeDestination {{ NodeId = {node}, ControlUri = dbcontrol://{node}/ }}, DestinationNodeId = {node} }}";
+
+    [Fact]
     public void A_page_that_has_not_read_yet_shows_the_loading_line_and_no_main_and_a_failed_read_is_the_main()
     {
         (WolverineShellContext context, FakeNodes nodes) = Rig();
