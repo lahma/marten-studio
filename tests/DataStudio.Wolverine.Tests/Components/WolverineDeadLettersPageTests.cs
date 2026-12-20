@@ -37,12 +37,18 @@ public class WolverineDeadLettersPageTests
         return (new WolverineShellContext(new FakeStoreParts { Main = store }, policy ? static o => o.StoreAuthorizationPolicy = "stores" : null), letters);
     }
 
-    private static IRenderedComponent<WolverineDeadLetters> Open(WolverineShellContext context, string query = "")
+    /// <summary>Renders the list and waits for it. The keys read lands after the list and draws the page again, so the page is returned once it has (<see cref="DeadLetterListPage" />), unless <paramref name="keys" /> is false: a page whose keys are not read, or are held on purpose.</summary>
+    private static IRenderedComponent<WolverineDeadLetters> Open(WolverineShellContext context, string query = "", bool keys = true)
     {
         context.Navigate("studio/wolverine/dead-letters" + query);
         IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
 
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        if (keys)
+        {
+            DeadLetterListPage.WaitForKeys(context, page);
+        }
 
         return page;
     }
@@ -236,7 +242,7 @@ public class WolverineDeadLettersPageTests
         letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2", messageType: "Secret.Message"));
         context.Authorization.Allow(static resource => resource.TenantId == "t1");
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1", keys: false);
 
         Text(page.Find("[data-ms-main]")).Should().Be("These dead letters are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.");
         page.FindAll("table, .ms-fact-line, form").Should().BeEmpty("no row, no count, no group key and no filter");
@@ -409,7 +415,7 @@ public class WolverineDeadLettersPageTests
         using WolverineShellContext owner = context;
         letters.Before = () => Task.FromException(new FakeDbException("42P01"));
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, keys: false);
 
         Text(page.Find("[data-ms-main]")).Should().Contain("Could not read the dead letters of this store.").And.Contain("Wolverine's message tables are missing from this store.");
         page.FindAll("form").Should().ContainSingle();
@@ -482,7 +488,7 @@ public class WolverineDeadLettersPageTests
 
         context.Navigate("studio/wolverine/dead-letters?type=LabelQueueItemsAdded");
         IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
-        page.WaitForAssertion(() => letters.Summaries.Should().ContainSingle());
+        Polling.Until(() => letters.Summaries.Count == 1, "the keys read to start");
 
         // The visitor goes on to another view while the lookup is pending (the back button, a link).
         context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced");
@@ -503,7 +509,7 @@ public class WolverineDeadLettersPageTests
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
-        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(4, "the grouping and the three dimensions' keys"));
+        Polling.Until(() => letters.Summaries.Count == 4, "the grouping and the three dimensions' keys");
 
         // The link of a group sets its key; a time window nothing falls in leaves the view empty, which is no short name's doing.
         context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced&from=2099-01-01T00%3A00Z");
@@ -613,7 +619,8 @@ public class WolverineDeadLettersPageTests
         page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
 
         // Nothing is read to look the text up: the only groupings read are the three dimensions' keys, one each, for the boxes.
-        page.WaitForAssertion(() => letters.Summaries.Select(static x => x.Grouping).Should().BeEquivalentTo([DeadLetterGrouping.MessageType, DeadLetterGrouping.ExceptionType, DeadLetterGrouping.Endpoint]));
+        Polling.Until(() => letters.Summaries.Count == 3, "the keys read to ask for the three groupings");
+        letters.Summaries.Select(static x => x.Grouping).Should().BeEquivalentTo([DeadLetterGrouping.MessageType, DeadLetterGrouping.ExceptionType, DeadLetterGrouping.Endpoint]);
     }
 
     [Fact]
@@ -670,7 +677,7 @@ public class WolverineDeadLettersPageTests
         letters.Items.Add(FakeDeadLetters.Letter(tenant: "t2", messageType: "Secret.Message"));
         context.Authorization.Allow(static resource => resource.TenantId == "t1");
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1", keys: false);
 
         page.FindAll("[id^=ms-wdl-]").Should().BeEmpty("no box is drawn, so none suggests anything");
         letters.Summaries.Should().BeEmpty();
@@ -688,10 +695,10 @@ public class WolverineDeadLettersPageTests
         // Only the groupings are held: the list's own query goes through.
         letters.BeforeSummary = () => release.Task;
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, keys: false);
 
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the list is drawn before the suggestions are read");
-        page.WaitForAssertion(() => letters.Summaries.Should().ContainSingle("the keys read has started and is held"));
+        Polling.Until(() => letters.Summaries.Count == 1, "the keys read has started and is held");
         page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
 
         // The page's lock is free: a filter change completes while the keys are pending, and it starts no other keys read.
@@ -731,7 +738,7 @@ public class WolverineDeadLettersPageTests
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
-        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(3));
+        Polling.Until(() => letters.Summaries.Count == 3, "the keys read to ask for 3 groupings");
 
         // The snapshot is stale, and a filter still reads no keys: the circuit holds them.
         clock.Advance(TimeSpan.FromMinutes(1));
@@ -743,7 +750,7 @@ public class WolverineDeadLettersPageTests
         letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.Added"));
         page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
 
-        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(6));
+        Polling.Until(() => letters.Summaries.Count == 6, "the keys read to ask for 6 groupings");
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Contain("Some.Namespace.Added"));
     }
 
@@ -764,7 +771,7 @@ public class WolverineDeadLettersPageTests
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
-        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(3));
+        Polling.Until(() => letters.Summaries.Count == 3, "the keys read to ask for 3 groupings");
         clock.Advance(TimeSpan.FromMinutes(1));
 
         // Refresh, whose list read is held; before it returns, the visitor changes the filter, which the refresh's load is then no longer for.
@@ -772,13 +779,59 @@ public class WolverineDeadLettersPageTests
         int asked = letters.Queries.Count;
         letters.Before = () => hold.Task;
         page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
-        page.WaitForAssertion(() => letters.Queries.Should().HaveCount(asked + 1, "the refresh's list read has started and is held"));
+        Polling.Until(() => letters.Queries.Count == asked + 1, "the refresh's list read has started and is held");
         context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced");
         letters.Before = null;
         hold.SetResult();
 
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
-        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(6, "the Refresh's wish was not lost to the load that was overtaken"));
+        Polling.Until(() => letters.Summaries.Count == 6, "the Refresh's wish was not lost to the load that was overtaken");
+    }
+
+    [Fact]
+    public async Task Keys_that_are_the_ones_the_page_holds_draw_nothing_and_new_keys_draw_the_page_once()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        MovableClock clock = new(Noon);
+        using WolverineShellContext context = new(
+            new FakeStoreParts { Main = store },
+            replaceServices: services =>
+            {
+                services.RemoveAll<WolverineSnapshotCache>();
+                services.AddSingleton(provider => new WolverineSnapshotCache(provider.GetRequiredService<IShellSettings>(), clock));
+            });
+        context.ShellOptions.RefreshInterval = TimeSpan.FromSeconds(5);
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        letters.BeforeSummary = () => release.Task;
+
+        // A Refresh whose keys read is held: the list is drawn, and the page is as it will stay if the keys are the same.
+        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        Polling.Until(() => letters.Summaries.Count == 4, "the keys read to ask for 4 groupings");
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type").Should().ContainSingle());
+        IElement type = page.Find("#ms-wdl-type");
+        int rendered = page.RenderCount;
+
+        release.SetResult();
+        Polling.Until(() => letters.Summaries.Count == 6, "the keys read to ask for 6 groupings");
+        await page.InvokeAsync(static () => { });
+
+        // The same keys: no render, so the box's event handler the page handed out is still the page's.
+        page.RenderCount.Should().Be(rendered);
+        type.Change("Some.Namespace.OrderPlaced");
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+
+        // New keys: the page is drawn with them.
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.Added"));
+        letters.BeforeSummary = null;
+        clock.Advance(TimeSpan.FromMinutes(1));
+        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Contain("Some.Namespace.Added"));
     }
 
     [Fact]
@@ -796,14 +849,14 @@ public class WolverineDeadLettersPageTests
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         mainLetters.BeforeSummary = () => release.Task;
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
-        page.WaitForAssertion(() => mainLetters.Summaries.Should().ContainSingle("the main store's keys read is held"));
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, keys: false);
+        Polling.Until(() => mainLetters.Summaries.Count == 1, "the main store's keys read is held");
 
         await page.InvokeAsync(() => context.Services.GetRequiredService<WolverineState>().SetStoreAsync(Billing));
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Billing.InvoicePaid"));
 
         release.SetResult();
-        page.WaitForAssertion(() => mainLetters.Summaries.Should().HaveCount(3, "the main store's read finished"));
+        Polling.Until(() => mainLetters.Summaries.Count == 3, "the main store's read finished");
 
         // A read of the store that was left is not drawn for the one in scope.
         page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Billing.InvoicePaid");
@@ -825,9 +878,9 @@ public class WolverineDeadLettersPageTests
                 services.AddSingleton(new WolverineSnapshotCache(new FakeShellSettings { ThrowOnRefreshInterval = true }));
             });
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, keys: false);
 
-        page.WaitForAssertion(() => context.Log.Entries.Where(static x => x.EventId.Id == 9722 && x.Level == LogLevel.Warning).Should().ContainSingle());
+        Polling.Until(() => context.Log.Entries.Count(static x => x.EventId.Id == 9722 && x.Level == LogLevel.Warning) == 1, "the failure of the keys read to be logged");
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the suggestions are a convenience: the page keeps its list");
         page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
         letters.Summaries.Should().BeEmpty("the read threw before any grouping was asked");
@@ -840,7 +893,7 @@ public class WolverineDeadLettersPageTests
         using WolverineShellContext owner = failing;
         failedLetters.Before = () => Task.FromException(new FakeDbException("42P01"));
 
-        IRenderedComponent<WolverineDeadLetters> failed = Open(failing);
+        IRenderedComponent<WolverineDeadLetters> failed = Open(failing, keys: false);
 
         Text(failed.Find("[data-ms-main]")).Should().Contain("Could not read the dead letters of this store.");
         failedLetters.Summaries.Should().BeEmpty("a list that could not be read is not followed by three more reads of a store that is failing");
@@ -850,9 +903,9 @@ public class WolverineDeadLettersPageTests
         FillTypes(letters);
         letters.BeforeSummary = () => Task.FromException(new FakeDbException("42P01"));
 
-        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, keys: false);
 
-        page.WaitForAssertion(() => letters.Summaries.Should().NotBeEmpty());
+        Polling.Until(() => letters.Summaries.Count > 0, "the keys read to start");
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the suggestions are a convenience: their failure takes nothing off the page");
         page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
     }
