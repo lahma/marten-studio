@@ -93,7 +93,7 @@ public class OldestOutgoingLiveTests(WolverineFixture fixture)
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(second);
 
             OldestCell(LiveWolverine.Row(page, 0)).Should().Be("not reported");
-            page.Find("table.ms-table tbody tr td:nth-child(6) span").GetAttribute("title").Should().Contain("Durability.OutboxStaleTime");
+            page.Find("table.ms-table tbody tr td:nth-child(6) .ms-hint [role=note]").TextContent.Should().Contain("Durability.OutboxStaleTime").And.Contain("could not read the time it stored");
         }
         finally
         {

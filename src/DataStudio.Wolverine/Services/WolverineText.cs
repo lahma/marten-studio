@@ -140,8 +140,9 @@ internal static class WolverineText
     /// <summary>What the first page's About says: what the numbers are and how often they are read.</summary>
     public const string MessageStoresAbout =
         "Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, "
-        + "and the ancillary stores. The numbers are Wolverine's own exact counts of its durable inbox, scheduled messages, outbox and dead letters "
-        + "(IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching. A tenant database Wolverine finds after "
+        + "and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters "
+        + "(IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; above 10,000 rows its PostgreSQL store estimates a table's count from the planner's statistics, "
+        + "and the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after "
         + "the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.";
 
     /// <summary>The header of the store's kind.</summary>
@@ -177,8 +178,11 @@ internal static class WolverineText
     /// <summary>What the oldest outgoing message says when the outbox holds messages and Wolverine did not report when the oldest was stored.</summary>
     public const string OldestOutgoingNotReported = "not reported";
 
-    /// <summary>The title of <see cref="OldestOutgoingNotReported" />: Wolverine fills the time only for a store that measures it (the relational stores, from 7.0.0 to 7.2.0), while the outbox stale time is set (by default since 7.0, unless the application removed it).</summary>
-    public const string OldestOutgoingNotReportedWhy = "Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), or the outbox emptied between Wolverine's count and its read of the oldest.";
+    /// <summary>The note beside <see cref="OldestOutgoingNotReported" />: Wolverine fills the time only for a store that measures it (the relational stores, from 7.0.0 to 7.2.0), while the outbox stale time is set (by default since 7.0, unless the application removed it), and when it could read what it stored.</summary>
+    public const string OldestOutgoingNotReportedWhy = "Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), the outbox emptied between Wolverine's count and its read of the oldest, or Wolverine could not read the time it stored.";
+
+    /// <summary>The accessible name of the note beside <see cref="OldestOutgoingNotReported" />.</summary>
+    public const string OldestOutgoingNotReportedWhyLabel = "Why the oldest outgoing message is not reported";
 
     /// <summary>
     /// The line a store shows in place of its counts when they are the whole store's and the visitor's access, or the tenant filter, is of one tenant: Wolverine keeps no tenant filter inside one database, so the counts of a
