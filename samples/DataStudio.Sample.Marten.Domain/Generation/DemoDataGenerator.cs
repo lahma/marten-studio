@@ -123,10 +123,23 @@ public sealed class DemoDataGenerator
     /// <summary>The marker every document of this run carries.</summary>
     public string RunId { get; }
 
-    /// <summary>A fresh run id: short, sortable, and safe inside an email address.</summary>
+    /// <summary>
+    /// The last part of the next run id: a 32-bit counter that starts at a random point of its range, so that two processes start far
+    /// apart and one process never repeats itself.
+    /// </summary>
+    private static long nextRunNumber = Random.Shared.NextInt64(0, 1L << 32);
+
+    /// <summary>
+    /// A fresh run id: short, sortable, and safe inside an email address - the time to the second, then eight hex digits.
+    /// </summary>
+    /// <remarks>
+    /// The digits are a counter, not a fresh random number: two ids of one process differ by construction, also within one second
+    /// (a random 12 bits collided once in 4,096), and another process's counter starts at a random point of the 32-bit range, so two
+    /// processes collide only when both start runs in the same second with counters within a few calls of each other.
+    /// </remarks>
     public static string NewRunId() =>
         "g" + DateTime.UtcNow.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture)
-        + Random.Shared.Next(0, 4096).ToString("x3", CultureInfo.InvariantCulture);
+        + ((uint) Interlocked.Increment(ref nextRunNumber)).ToString("x8", CultureInfo.InvariantCulture);
 
     /// <summary>The stream id of generated stream <paramref name="index" /> of run <paramref name="runId" />.</summary>
     /// <remarks>
