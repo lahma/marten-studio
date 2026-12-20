@@ -32,6 +32,7 @@ internal sealed record WolverineDeadLetterFeatures(bool FailureGroups, bool Exce
 /// <param name="Replayable">Whether it is marked replayable.</param>
 /// <param name="ReplayCount">How many times it was replayed, when the store reports it.</param>
 /// <param name="Archived">Whether it is archived.</param>
+/// <param name="FailedAtIsSentAt">Whether <paramref name="FailedAt" /> is the time it was sent: Wolverine recorded no failure time (a dead letter recorded before it kept them) and the sent time stands in (#274).</param>
 internal sealed record WolverineDeadLetterRow(
     Guid Id,
     string MessageType,
@@ -42,7 +43,8 @@ internal sealed record WolverineDeadLetterRow(
     DateTimeOffset? FailedAt,
     bool Replayable,
     int ReplayCount,
-    bool Archived);
+    bool Archived,
+    bool FailedAtIsSentAt = false);
 
 /// <summary>A page of a store's dead letters.</summary>
 /// <param name="Rows">The page's rows.</param>
@@ -201,7 +203,8 @@ internal sealed record WolverineDeadLetterDetail(
     DateTimeOffset? ArchivedAt,
     IReadOnlyList<WolverineHeader> Headers,
     WolverineBody Body,
-    WolverineDeadLetterFeatures Features);
+    WolverineDeadLetterFeatures Features,
+    bool FailedAtIsSentAt = false);
 
 /// <summary>One dead letter as Wolverine returned it, with its tenant already normalized and nothing else mapped: what a service asks the policy about before it describes the row.</summary>
 /// <param name="Row">Wolverine's row, held only between the read and the question.</param>
@@ -520,7 +523,8 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 WolverineDisplay.Recorded(deadLetter.FailedAt) ?? WolverineDisplay.Recorded(deadLetter.SentAt),
                 deadLetter.Replayable,
                 deadLetter.ReplayCount,
-                deadLetter.ArchivedAt is not null));
+                deadLetter.ArchivedAt is not null,
+                IsSentTime(deadLetter)));
         }
 
         int total = results.TotalCount;
@@ -711,8 +715,13 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             deadLetter.ArchivedAt,
             headers,
             WolverineBody.Describe(data, envelope.ContentType),
-            FeaturesOf(deadLetters));
+            FeaturesOf(deadLetters),
+            IsSentTime(deadLetter));
     }
+
+    /// <summary>Whether the time shown as a dead letter's failure time is the time it was sent (#274): Wolverine recorded no failure time (none, or minus infinity) and recorded a sent time.</summary>
+    private static bool IsSentTime(DeadLetterEnvelope deadLetter) =>
+        WolverineDisplay.Recorded(deadLetter.FailedAt) is null && WolverineDisplay.Recorded(deadLetter.SentAt) is not null;
 
     /// <summary>The query a view sends to Wolverine: the filters the store can apply and nothing else (no header, no tenant, no message ids).</summary>
     internal static DeadLetterEnvelopeQuery BuildQuery(WolverineDeadLetterFilter filter, WolverineDeadLetterFeatures features, int pageSize, int page)

@@ -290,7 +290,15 @@
         ? null
         : @<text>
             <span class="ms-mono ms-detail-type">@letter.MessageType</span>
-            <span>@WolverineText.ColumnFailedAt @(letter.FailedAt is { } failed ? Text(failed) : WolverineText.TimeNotRecorded)</span>
+            @if (letter.FailedAtIsSentAt && letter.FailedAt is { } sentTime)
+            {
+                @* The failure time is the sent time standing in for one Wolverine did not keep: said, not shown as when it failed (#274). *@
+                <span>@WolverineText.ColumnFailedAt <span class="ms-muted">@WolverineText.FailedAtNotRecordedSent(Text(sentTime))</span></span>
+            }
+            else
+            {
+                <span>@WolverineText.ColumnFailedAt @(letter.FailedAt is { } failed ? Text(failed) : WolverineText.TimeNotRecorded)</span>
+            }
             @if (letter.TenantId is { } tenant)
             {
                 <span>@WolverineText.FactTenant @tenant</span>

@@ -212,6 +212,21 @@ public class WolverineDeadLetterPageTests
     }
 
     [Fact]
+    public void A_dead_letter_that_predates_failure_times_says_its_failed_at_is_not_recorded_and_when_it_was_sent_muted()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(predatesFailureTimes: true);
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        Text(page.Find(".ms-page-identity")).Should().Contain("Failed at Not recorded (sent 2026-12-01 10:00:00)");
+        page.Find(".ms-page-identity .ms-muted").TextContent.Should().Be("Not recorded (sent 2026-12-01 10:00:00)");
+        Text(page.FindAll("aside .ms-kv-row").Single(static x => Text(x.QuerySelector(".ms-kv-key")!) == "Sent at").QuerySelector(".ms-kv-value")!).Should().Be("2026-12-01 10:00:00");
+    }
+
+    [Fact]
     public void The_optional_rows_of_the_envelope_are_each_there_once_when_the_dead_letter_has_the_value_and_in_the_sections_order()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
