@@ -37,7 +37,11 @@ internal sealed record WolverineHandlerChain(string MessageType, IReadOnlyList<W
 /// <param name="ExternalSystem">The external system it names, or <see langword="null" />.</param>
 /// <param name="Sender">This node's sending agent for it, or <see langword="null" /> when this node has none (the page sets it; the reading of the configuration never does).</param>
 /// <param name="Listener">This node's listener on it, or <see langword="null" /> when this node has none (set by the page too).</param>
-internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null);
+internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null)
+{
+    /// <summary>Whether the name only repeats the address (a local queue's name is its path, a stub's too): the endpoints' table then has no column for it, so that the two columns of this node's agents fit beside the rest at 1440 px.</summary>
+    public bool NameRepeatsAddress => Uri.Replace("/", string.Empty, StringComparison.Ordinal).Contains(Name.Replace("/", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>What Wolverine's configuration holds of handlers and endpoints.</summary>
 /// <param name="Chains">The chains, one for each message type and handler type.</param>

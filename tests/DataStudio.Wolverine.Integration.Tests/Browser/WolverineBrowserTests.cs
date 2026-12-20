@@ -656,14 +656,44 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await SettledAsync(studio, "handlers");
 
             // The endpoints are folded below the table of message types: opened, the address is what the visitor reads.
-            ILocator summary = studio.Page.Locator("details.ms-collapsible summary").Filter(new LocatorFilterOptions { HasText = "Endpoints" });
-            await summary.First.ClickAsync();
+            // The sample node holds a latched sender (its SyncInventory queue), so the panel opens by itself on arrival: it is clicked only when it is closed.
+            ILocator endpoints = studio.Page.Locator("details.ms-collapsible").Filter(new LocatorFilterOptions { HasText = "Endpoints" }).First;
 
-            ILocator cell = studio.Page.Locator("table.ms-table td").Filter(new LocatorFilterOptions { HasText = "webhooks?code=" + WolverineText.MaskedQueryValue }).First;
+            if (!await endpoints.EvaluateAsync<bool>("e => e.open"))
+            {
+                await endpoints.Locator("summary").ClickAsync();
+            }
+
+            ILocator cell = studio.Page.Locator("table.ms-table td").Filter(new LocatorFilterOptions { HasText = "webhooks/?code=" + WolverineText.MaskedQueryValue }).First;
             await cell.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
 
             (await studio.Page.ContentAsync()).Should().NotContain(Secret, "the address of the webhook queue carries ?code=" + Secret + " and the module masks it");
             studio.AssertClean("reading the endpoints");
+        });
+    }
+
+    [BrowserFact]
+    public async Task The_endpoints_panel_draws_this_nodes_sending_and_listening_columns_and_says_whose_view_they_are()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-handlers-agents", fixture.Host, "staff", async studio =>
+        {
+            await studio.GoAsync(fixture.Host.WolverineUrl("handlers"));
+            await SettledAsync(studio, "handlers");
+
+            // A node whose senders and listeners all work leaves the panel folded, and one that has a latched sender or a listener that is not accepting opens it by itself: the visitor opens it here either way.
+            ILocator panel = studio.Page.Locator("details.ms-collapsible").Filter(new LocatorFilterOptions { HasText = "Endpoints" }).First;
+            ILocator summary = panel.Locator("summary");
+
+            if (!await panel.EvaluateAsync<bool>("e => e.open"))
+            {
+                await summary.ClickAsync();
+            }
+
+            await panel.Locator("th").Filter(new LocatorFilterOptions { HasText = "Listening" }).First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+
+            (await panel.Locator("th").AllTextContentsAsync()).Should().Contain(["Sending", "Listening"]);
+            (await panel.InnerTextAsync()).Should().Contain(WolverineText.AgentsNote);
+            studio.AssertClean("reading this node's agents");
         });
     }
 
