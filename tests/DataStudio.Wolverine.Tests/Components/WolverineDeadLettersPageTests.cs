@@ -817,7 +817,7 @@ public class WolverineDeadLettersPageTests
         int rendered = page.RenderCount;
 
         release.SetResult();
-        Polling.Until(() => letters.Summaries.Count == 6, "the keys read to ask for 6 groupings");
+        Polling.Until(() => letters.SummariesCompleted == 6, "the keys read to finish its three groupings");
         await page.InvokeAsync(static () => { });
 
         // The same keys: no render, so the box's event handler the page handed out is still the page's.
@@ -856,7 +856,10 @@ public class WolverineDeadLettersPageTests
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Billing.InvoicePaid"));
 
         release.SetResult();
-        Polling.Until(() => mainLetters.Summaries.Count == 3, "the main store's read finished");
+        Polling.Until(() => mainLetters.SummariesCompleted == 3, "the main store's read to finish its three groupings");
+
+        // What the read does when it lands is queued on the page's dispatcher: flushed before the page is looked at.
+        await page.InvokeAsync(static () => { });
 
         // A read of the store that was left is not drawn for the one in scope.
         page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Billing.InvoicePaid");
