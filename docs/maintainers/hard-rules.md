@@ -109,7 +109,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    - **`DataStudio.Wolverine`** (`tests/DataStudio.Wolverine.Tests`, `PublicApiTest_DataStudioWolverine.verified.txt`), one static class, two classes and one record:
      `WolverineDataStudioBuilderExtensions` (`AddWolverine`), `WolverineModuleOptions`, `WolverineCapabilities` and `WolverineStoreResource`; and, since 3.1.2 (#254), the host's two seams, which the host registers in its own
      container and `AddWolverine` and `WolverineModuleOptions` do not change for: the audit sink `IWolverineAuditSink` with its record `WolverineAuditRecord` and the enums `WolverineAuditAction`, `WolverineAuditTarget` and
-     `WolverineAuditOutcome`, and the replay gate `IWolverineReplayGate` with its verdict `WolverineReplayVerdict`. Nothing else is public; the record is extend-only, as the D31 read model is.
+     `WolverineAuditOutcome`, and the replay gate `IWolverineReplayGate` with its question `WolverineReplayQuestion` and its verdict `WolverineReplayVerdict`. Nothing else is public. All of it is extend-only, as the D31 read model is: the record and the question are sealed, non-positional records with `init` properties and no `required` member, the enums have explicit values, and the gate has one question and no overloads.
    - **`DataStudio.Kafka`** (`tests/DataStudio.Kafka.Tests`), one static class, two classes and one record:
      `KafkaDataStudioBuilderExtensions` (`AddKafka`), `KafkaOptions`, `KafkaCapabilities` and `KafkaTopicResource`.
      **`DataStudio.Kafka.Core`**'s is its own, beside it: the builders, limits, decoders and the record-index seam, under
