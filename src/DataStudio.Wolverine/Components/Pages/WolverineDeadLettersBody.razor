@@ -776,7 +776,7 @@
         _ => WolverineGrouping.None,
     };
 
-    /// <summary>The keys of a grouping the visitor already counted (this view's groups, or the last grouped view's), offered as suggestions to a text filter: nothing is read for them.</summary>
+    /// <summary>The keys of a dimension (<see cref="ReadKeysAsync" />), offered as suggestions to a text filter: nothing is read here.</summary>
     private IEnumerable<string> KeysOf(WolverineGrouping grouping) =>
         (grouping switch { WolverineGrouping.MessageType => typeKeys, WolverineGrouping.ExceptionType => exceptionKeys, _ => endpointKeys })
             .Where(static x => x.Filterable).Select(static x => x.Key).Take(100);
@@ -950,19 +950,6 @@
                 failure = listing.Failure;
                 features = listing.Value?.Features ?? features;
 
-                if (listing.Value is { } counted && view.Grouping == WolverineGrouping.MessageType)
-                {
-                    typeKeys = counted.Groups;
-                }
-                else if (listing.Value is { } counted2 && view.Grouping == WolverineGrouping.ExceptionType)
-                {
-                    exceptionKeys = counted2.Groups;
-                }
-                else if (listing.Value is { } counted3 && view.Grouping == WolverineGrouping.Endpoint)
-                {
-                    endpointKeys = counted3.Groups;
-                }
-
                 suggestions = [];
             }
             else
@@ -997,6 +984,13 @@
             refusals = await AskGatesAsync(entry, view, cancellationToken);
             error = null;
             loading = redirect is not null;
+
+            if (redirect is null)
+            {
+                // The list is on the page before the suggestions are read: the first paint does not wait for them.
+                await InvokeAsync(StateHasChanged);
+                await ReadKeysAsync(entry, cancellationToken);
+            }
         }
         finally
         {
@@ -1009,6 +1003,37 @@
             // while the keys were read is not taken back to this one.
             Navigation.NavigateTo(Href(redirect), new NavigationOptions { ReplaceHistoryEntry = true });
         }
+    }
+
+    /// <summary>
+    /// Reads the keys the three boxes suggest (#273), independent of the grouping in force and of the filters: the shared snapshots serve one read per store per refresh interval. A visitor who may not read the whole store, a failed read and a store that was left
+    /// meanwhile leave the boxes with nothing to suggest.
+    /// </summary>
+    private async Task ReadKeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        WolverineDeadLetterListing<WolverineDeadLetterKeys> listing = await DeadLetters.KeysAsync(entry, cancellationToken);
+
+        if (disposed || !ReferenceEquals(State.ActiveStore, entry))
+        {
+            return;
+        }
+
+        // A failed read keeps what an earlier one gave; no access to the whole store has nothing to suggest.
+        if (listing.Value is not { } keys)
+        {
+            if (listing.Failure is null)
+            {
+                keys = WolverineDeadLetterKeys.None;
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        typeKeys = keys.MessageTypes;
+        exceptionKeys = keys.ExceptionTypes;
+        endpointKeys = keys.Endpoints;
     }
 
     /// <summary>

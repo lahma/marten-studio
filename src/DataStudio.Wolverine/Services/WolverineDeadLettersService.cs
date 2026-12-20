@@ -86,6 +86,16 @@ internal sealed record WolverineDeadLetterMatches(IReadOnlyList<string> MessageT
     public static WolverineDeadLetterMatches None { get; } = new([], [], []);
 }
 
+/// <summary>The keys the three filter boxes suggest (#273): each dimension's groups with no filter in force, the first page.</summary>
+/// <param name="MessageTypes">The message types' groups.</param>
+/// <param name="ExceptionTypes">The exception types' groups.</param>
+/// <param name="Endpoints">The endpoints' groups.</param>
+internal sealed record WolverineDeadLetterKeys(IReadOnlyList<WolverineDeadLetterGroup> MessageTypes, IReadOnlyList<WolverineDeadLetterGroup> ExceptionTypes, IReadOnlyList<WolverineDeadLetterGroup> Endpoints)
+{
+    /// <summary>No key.</summary>
+    public static WolverineDeadLetterKeys None { get; } = new([], [], []);
+}
+
 /// <summary>How a body is shown.</summary>
 internal enum WolverineBodyKind
 {
@@ -227,8 +237,12 @@ internal sealed record WolverineOpening(WolverineOpeningStatus Status, Wolverine
 /// <param name="authorization">The module's policies.</param>
 /// <param name="reads">The runner every read goes through.</param>
 /// <param name="actions">The audit entries.</param>
-internal sealed class WolverineDeadLettersService(WolverineAuthorization authorization, WolverineReads reads, WolverineActionLog actions)
+/// <param name="cache">The shared snapshots, which hold the keys the filter boxes suggest.</param>
+internal sealed class WolverineDeadLettersService(WolverineAuthorization authorization, WolverineReads reads, WolverineActionLog actions, WolverineSnapshotCache cache)
 {
+    /// <summary>The kind of read the filter boxes' keys are, which keys them in the shared snapshots.</summary>
+    internal const string KeysRead = "dead-letter-keys";
+
     /// <summary>Dead letters on a page.</summary>
     public const int PageSize = 50;
 
@@ -309,6 +323,44 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         WolverineReadResult<WolverineDeadLetterGroups> result = await reads.RunAsync(entry.Store, token => QueryGroupsAsync(entry, filter, token), cancellationToken);
 
         return new WolverineDeadLetterListing<WolverineDeadLetterGroups>(access, result.Value, result.Failure);
+    }
+
+    /// <summary>
+    /// The keys the message type, exception type and endpoint boxes suggest (#273): the three groupings with no filter in force, read as <see cref="GroupsAsync" /> reads them (one read of Wolverine's own summary a dimension, the same
+    /// address masking), once per store per refresh interval whatever the number of circuits (the shared snapshots). Nothing is read for a visitor who may not read the whole store.
+    /// </summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="cancellationToken">Abandons the call; a read other circuits wait on goes on.</param>
+    public async Task<WolverineDeadLetterListing<WolverineDeadLetterKeys>> KeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        WolverineRowAccess access = await AccessAsync(entry, cancellationToken);
+
+        if (access is WolverineRowAccess.NeedsWholeStore)
+        {
+            return new WolverineDeadLetterListing<WolverineDeadLetterKeys>(access, null, null);
+        }
+
+        WolverineReadResult<WolverineDeadLetterKeys> result = await cache.GetAsync(
+            KeysRead,
+            entry.Store,
+            () => reads.RunAsync(entry.Store, token => QueryKeysAsync(entry, token), CancellationToken.None),
+            cancellationToken);
+
+        return new WolverineDeadLetterListing<WolverineDeadLetterKeys>(access, result.Value, result.Failure);
+    }
+
+    private static async Task<WolverineDeadLetterKeys> QueryKeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    {
+        WolverineDeadLetterFilter none = new();
+
+        // One after the other: the three are one read of the store, not three that compete for its connections.
+        WolverineDeadLetterGroups messageTypes = await QueryGroupsAsync(entry, none with { Grouping = WolverineGrouping.MessageType }, cancellationToken).ConfigureAwait(false);
+        WolverineDeadLetterGroups exceptionTypes = await QueryGroupsAsync(entry, none with { Grouping = WolverineGrouping.ExceptionType }, cancellationToken).ConfigureAwait(false);
+        WolverineDeadLetterGroups endpoints = await QueryGroupsAsync(entry, none with { Grouping = WolverineGrouping.Endpoint }, cancellationToken).ConfigureAwait(false);
+
+        return new WolverineDeadLetterKeys(messageTypes.Groups, exceptionTypes.Groups, endpoints.Groups);
     }
 
     /// <summary>
