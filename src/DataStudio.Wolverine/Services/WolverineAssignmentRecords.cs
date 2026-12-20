@@ -37,17 +37,17 @@ internal static class WolverineAssignmentRecords
     private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(250);
 
     private static readonly Regex Assign = new(
-        @"^AssignAgent \{ AgentUri = (?<agent>\S+), Destination = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}$",
+        @"^AssignAgent \{ AgentUri = (?<agent>\S+), Destination = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}\z",
         Options,
         Timeout);
 
     private static readonly Regex Stop = new(
-        @"^StopRemoteAgent \{ AgentUri = (?<agent>\S+), Destination = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}$",
+        @"^StopRemoteAgent \{ AgentUri = (?<agent>\S+), Destination = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}\z",
         Options,
         Timeout);
 
     private static readonly Regex Reassign = new(
-        @"^ReassignAgent \{ AgentUri = (?<agent>\S+), OriginalNode = NodeDestination \{ NodeId = (?<from>" + Guid36 + @"), ControlUri = \S+ \}, ActiveNode = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}$",
+        @"^ReassignAgent \{ AgentUri = (?<agent>\S+), OriginalNode = NodeDestination \{ NodeId = (?<from>" + Guid36 + @"), ControlUri = \S+ \}, ActiveNode = NodeDestination \{ NodeId = (?<node>" + Guid36 + @"), ControlUri = \S+ \}, DestinationNodeId = (?<dest>" + Guid36 + @") \}\z",
         Options,
         Timeout);
 

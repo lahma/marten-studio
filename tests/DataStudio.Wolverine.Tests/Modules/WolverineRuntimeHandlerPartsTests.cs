@@ -1,5 +1,6 @@
 using DataStudio.Wolverine.Services;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -86,6 +87,33 @@ public class WolverineRuntimeHandlerPartsTests
         routes.Add(new Microsoft.AspNetCore.Http.Endpoint(static _ => Task.CompletedTask, new EndpointMetadataCollection("anything else"), "minimal api"));
 
         new WolverineRuntimeHandlerParts(host.Services).Read().HttpEndpoints.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_real_web_application_counts_the_endpoint_that_carries_a_wolverine_chain_and_not_the_plain_one()
+    {
+        // Built and never run: the route table is what Wolverine.HTTP's mapping fills, and a real WebApplication shows that its container resolves it beside Wolverine's.
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        builder.Host.UseWolverine(static options =>
+        {
+            options.ServiceName = "wm-8";
+            options.CodeGeneration.TypeLoadMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
+            options.Discovery.DisableConventionalDiscovery();
+        });
+
+        await using WebApplication app = builder.Build();
+        Group(app, (typeof(PingWork), nameof(PingWork.Handle)));
+        IChain chain = app.Services.GetRequiredService<HandlerGraph>().AllChains().First();
+
+        app.MapGet("/with-chain", static () => "wolverine").WithMetadata(chain);
+        app.MapGet("/plain", static () => "plain");
+
+        // A route table the container resolves holds what was mapped only once the pipeline is built, which a started host does (the page reads only then) and a built one does not: UseEndpoints is the call that hands the
+        // mapped endpoints to the route options the container's EndpointDataSource reads. The pipeline is built here and never run: no server is started and no port is opened.
+        app.UseRouting();
+        app.UseEndpoints(static _ => { });
+
+        new WolverineRuntimeHandlerParts(app.Services).Read().HttpEndpoints.Should().Be(1);
     }
 
     [Fact]

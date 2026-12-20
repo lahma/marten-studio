@@ -1242,21 +1242,18 @@ internal static class WolverineText
     /// <summary>What the panel of node records says when there are none.</summary>
     public const string NoNodeRecords = "Wolverine has recorded no node events yet.";
 
-    /// <summary>A node record that assigned an agent to a node.</summary>
-    /// <param name="agent">The agent's address.</param>
+    /// <summary>The words that follow the agent in a node record that assigned it to a node.</summary>
     /// <param name="node">The node, as the node table names it (its number).</param>
-    public static string AgentAssignedTo(string agent, string node) => $"{agent} assigned to {NodeNumber(node)}";
+    public static string AssignedTo(string node) => $" assigned to {NodeNumber(node)}";
 
-    /// <summary>A node record that stopped an agent on a node.</summary>
-    /// <param name="agent">The agent's address.</param>
+    /// <summary>The words that follow the agent in a node record that stopped it on a node.</summary>
     /// <param name="node">The node, as the node table names it.</param>
-    public static string AgentStoppedOn(string agent, string node) => $"{agent} stopped on {NodeNumber(node)}";
+    public static string StoppedOn(string node) => $" stopped on {NodeNumber(node)}";
 
-    /// <summary>A node record that moved an agent from one node to another.</summary>
-    /// <param name="agent">The agent's address.</param>
+    /// <summary>The words that follow the agent in a node record that moved it from one node to another.</summary>
     /// <param name="from">The node it leaves, as the node table names it.</param>
     /// <param name="to">The node it moves to, as the node table names it.</param>
-    public static string AgentMovedBetween(string agent, string from, string to) => $"{agent} moved from {NodeNumber(from)} to {NodeNumber(to)}";
+    public static string MovedBetween(string from, string to) => $" moved from {NodeNumber(from)} to {NodeNumber(to)}";
 
     /// <summary>The sentence of an application whose durability mode registers no node.</summary>
     /// <param name="mode">The durability mode's name.</param>

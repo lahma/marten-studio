@@ -254,16 +254,28 @@
 </div>
 
 @code {
-    /// <summary>A record's description: an agent command in words, naming the nodes as the table does, or the text Wolverine wrote.</summary>
-    private string RecordWords(WolverineNodeRecordRow record) =>
-        record.Change is not { } change || report is null
-            ? record.Description
-            : change.Kind switch
-            {
-                WolverineAssignmentKind.Assigned => WolverineText.AgentAssignedTo(change.Agent, report.NodeName(change.Node)),
-                WolverineAssignmentKind.Stopped => WolverineText.AgentStoppedOn(change.Agent, report.NodeName(change.Node)),
-                _ => WolverineText.AgentMovedBetween(change.Agent, report.NodeName(change.FromNode ?? change.Node), report.NodeName(change.Node)),
-            };
+    /// <summary>A record's description: an agent command in words, naming the nodes as the table does (the agent in code), or the text Wolverine wrote.</summary>
+    private RenderFragment RecordWords(WolverineNodeRecordRow record) => builder =>
+    {
+        if (record.Change is not { } change || report is null)
+        {
+            builder.AddContent(0, record.Description);
+
+            return;
+        }
+
+        string rest = change.Kind switch
+        {
+            WolverineAssignmentKind.Assigned => WolverineText.AssignedTo(report.NodeName(change.Node)),
+            WolverineAssignmentKind.Stopped => WolverineText.StoppedOn(report.NodeName(change.Node)),
+            _ => WolverineText.MovedBetween(report.NodeName(change.FromNode ?? change.Node), report.NodeName(change.Node)),
+        };
+
+        builder.OpenElement(1, "code");
+        builder.AddContent(2, change.Agent);
+        builder.CloseElement();
+        builder.AddContent(3, rest);
+    };
 
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim gate = new(1, 1);

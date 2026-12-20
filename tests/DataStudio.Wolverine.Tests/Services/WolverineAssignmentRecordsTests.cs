@@ -53,6 +53,15 @@ public class WolverineAssignmentRecordsTests
     public void Any_other_text_is_no_match(string text) => WolverineAssignmentRecords.Read(text).Should().BeNull();
 
     [Fact]
+    public void A_text_with_a_trailing_newline_is_no_match()
+    {
+        string text = $"AssignAgent {{ AgentUri = wolverine://leader/, Destination = NodeDestination {{ NodeId = {Node}, ControlUri = tcp://x/ }}, DestinationNodeId = {Node} }}";
+
+        WolverineAssignmentRecords.Read(text).Should().NotBeNull();
+        WolverineAssignmentRecords.Read(text + "\n").Should().BeNull();
+    }
+
+    [Fact]
     public void A_text_that_is_far_too_long_is_no_match_and_costs_nothing()
     {
         string text = "AssignAgent { AgentUri = " + new string('a', 100_000);
