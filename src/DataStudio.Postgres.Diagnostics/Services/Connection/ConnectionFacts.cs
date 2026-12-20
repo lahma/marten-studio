@@ -51,9 +51,9 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// <param name="CutOff">Of those, how many the studio might have identified had its walk not been cut off by its time bound or its cap.</param>
 /// <param name="PoolsWithoutCeiling">
 /// Of <paramref name="Pools" />, how many reported no <c>Maximum Pool Size</c> to the meter in the pass that read them, so that
-/// <paramref name="SumMaxPoolSize" /> does not include them. Npgsql's meter reports every pooling data source's ceiling, so a pool lacks
-/// one only when its usage was observed and its ceiling was not in the same pass (a data source created between the meter's two
-/// callbacks), or the loaded Npgsql does not publish the ceiling at all.
+/// <paramref name="SumMaxPoolSize" /> does not include them. Npgsql's meter reports every pooling data source's ceiling, so in a pass
+/// where some reading has one, a reading without one is an unpooled data source (<paramref name="Unpooled" />), never a pool without a
+/// ceiling. A pool lacks one, then, only when the loaded Npgsql does not publish the ceiling at all (no reading of the pass has one).
 /// </param>
 /// <param name="SharedOwnName">
 /// How many <b>other</b> pools of this process report under the same name as the data source's own pool, when that name is no
@@ -66,7 +66,19 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// reports each host's pool under the data source's name, and the multi-host data source itself reports none). Read from the host
 /// list of the identity; only the words about <paramref name="SharedOwnName" /> use it, to tell a data source's own hosts from other data sources.
 /// </param>
-internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0, int OwnHosts = 1)
+/// <param name="Unpooled">
+/// How many data sources of this process, counted by reporters, are not pools: they reported their connections to Npgsql's meter and no
+/// ceiling, in a pass where the loaded Npgsql did report ceilings (issue #251). A data source with <c>Pooling=false</c> is one - Npgsql
+/// reports an <c>UnpooledDataSource</c>'s usage and never a ceiling, which only a <c>PoolingDataSource</c> has. They are counted wherever
+/// they connect (a named one cannot be compared) and are in none of the other counts or in the sum. A name that also has a ceiling is a
+/// pool: a pooled and an unpooled data source sharing a name cannot be told apart. A pooled data source created between the meter's two
+/// callbacks reports no ceiling in that one pass, so it is counted here until the next.
+/// </param>
+/// <param name="UnpooledConnections">
+/// The <c>Idle + Used</c> connections those <paramref name="Unpooled" /> data sources reported (for several reporters under one name, the
+/// reading's numbers once for each reporter, as the ceilings are added up).
+/// </param>
+internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0, int OwnHosts = 1, int Unpooled = 0, int UnpooledConnections = 0)
 {
     /// <summary>
     /// The identity two pools must share to be one database's pools: the sorted, lower-cased <c>host:port</c> list, the database
@@ -113,8 +125,17 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
     {
         ArgumentNullException.ThrowIfNull(readings);
 
-        return [.. readings.Where(static x => Classify(x.PoolName) is (null, false)).Select(static x => x.PoolName)];
+        NpgsqlPoolReading[] all = [.. readings];
+        bool ceilings = PublishesCeilings(all);
+
+        return [.. all.Where(x => !IsUnpooled(x, ceilings) && Classify(x.PoolName) is (null, false)).Select(static x => x.PoolName)];
     }
+
+    /// <summary>Whether the loaded Npgsql published a ceiling for any reading of the pass: only a pooling data source has one.</summary>
+    private static bool PublishesCeilings(IEnumerable<NpgsqlPoolReading> readings) => readings.Any(static x => x.Max is not null);
+
+    /// <summary>Whether <paramref name="reading" /> is an unpooled data source (<see cref="Unpooled" />): no ceiling, in a pass where others have one.</summary>
+    private static bool IsUnpooled(NpgsqlPoolReading reading, bool ceilings) => ceilings && reading.Max is null;
 
     /// <summary>The number of hosts in an <see cref="IdentityOf" /> (its sorted <c>host:port</c> list is the part before the first bar).</summary>
     private static int OwnHostsOf(string identity)
@@ -147,6 +168,10 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         ArgumentException.ThrowIfNullOrEmpty(identity);
         ArgumentNullException.ThrowIfNull(readings);
 
+        NpgsqlPoolReading[] all = [.. readings];
+        bool ceilings = PublishesCeilings(all);
+        int unpooled = 0;
+        int unpooledConnections = 0;
         int pools = 0;
         int unparsed = 0;
         int noHost = 0;
@@ -155,8 +180,17 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         int withoutCeiling = 0;
         int sharedOwn = 0;
 
-        foreach (NpgsqlPoolReading reading in readings)
+        foreach (NpgsqlPoolReading reading in all)
         {
+            if (IsUnpooled(reading, ceilings))
+            {
+                // Issue #251: usage with no ceiling, where Npgsql reports ceilings, is a data source with Pooling=false: not a pool, so
+                // it is in no name's count and no sum, however it is named.
+                unpooled += reading.Reporters;
+                unpooledConnections += (reading.Idle + reading.Used) * reading.Reporters;
+                continue;
+            }
+
             (string? other, bool hostless) = Classify(reading.PoolName);
 
             if (hostless)
@@ -208,7 +242,7 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
             }
         }
 
-        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling, sharedOwn, sharedOwn > 0 ? OwnHostsOf(identity) : 1);
+        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling, sharedOwn, sharedOwn > 0 ? OwnHostsOf(identity) : 1, unpooled, unpooledConnections);
     }
 }
 
