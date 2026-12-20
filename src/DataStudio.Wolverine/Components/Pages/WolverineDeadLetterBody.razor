@@ -557,11 +557,8 @@
             failure = opening.Failure;
             replayRefused = await AskGatesAsync(entry, opening.DeadLetter, cancellationToken);
 
-            // A sink of the host's that did not take the record of this opening is told once, as a write's is: the dead letter is shown all the same.
-            if (opening.AuditFailed)
-            {
-                outcome = WolverineText.AuditRecordFailed;
-            }
+            // A sink of the host's that did not take the record of this opening is told once, as a write's is: the dead letter is shown all the same. Each opening has its own sentence: what an earlier one (or an earlier write) said is not this one's.
+            outcome = opening.AuditFailed ? WolverineText.AuditRecordFailed : null;
             gone = false;
             error = null;
             loading = false;

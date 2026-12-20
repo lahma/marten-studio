@@ -895,6 +895,9 @@ internal static class WolverineText
     /// <summary>The reason given for a type when its gate threw or did not answer in time: it refuses.</summary>
     public const string ReplayGateFailedReason = "The application's replay policy could not be asked.";
 
+    /// <summary>The message of the exception written as event 9706 when a replay gate answers nothing: it reaches the host's log, so it is the module's word.</summary>
+    public const string ReplayGateNoVerdict = "The replay gate returned no verdict.";
+
     /// <summary>The reason given for a refusal that carried none.</summary>
     public const string ReplayRefusedNoReason = "no reason was given";
 

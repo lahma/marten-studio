@@ -814,6 +814,9 @@ Replay marks this dead letter for replay. Wolverine's durability agent then move
 [ReplayGateFailedReason]
 The application's replay policy could not be asked.
 
+[ReplayGateNoVerdict]
+The replay gate returned no verdict.
+
 [ReplayMatchingTitle]
 Replay all matching dead letters?
 

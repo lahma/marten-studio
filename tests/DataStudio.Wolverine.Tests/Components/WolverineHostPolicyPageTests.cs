@@ -130,6 +130,26 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
+    public void The_audit_notice_of_one_opening_is_not_kept_when_the_same_page_opens_another_dead_letter()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters, _, RecordingAuditSink sink) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope first = FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder");
+        DeadLetterEnvelope second = FakeDeadLetters.Letter(messageType: "Orders.Cancel");
+        letters.Items.AddRange([first, second]);
+        sink.Behaviour = static () => throw new InvalidOperationException("audit store down");
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, first.Id);
+        Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.AuditRecordFailed);
+
+        // The sink recovers, and the same component is taken to another dead letter: its opening was recorded, so it says nothing.
+        sink.Behaviour = null;
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + second.Id.ToString("D"));
+
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Cancel"));
+        page.FindAll("[aria-label='Outcome of the last action']").Should().BeEmpty("the notice was about the first opening");
+    }
+
+    [Fact]
     public void A_page_with_no_rows_and_no_groups_asks_no_gate_even_for_a_type_the_filter_names()
     {
         (WolverineShellContext context, _, ScriptedReplayGate gate, _) = Rig();
