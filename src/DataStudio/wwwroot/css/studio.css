@@ -1828,6 +1828,23 @@ a.ms-chip-interactive {
     text-decoration: none;
 }
 
+/* A link chip in a table cell keeps the chip's look: ".ms-table td > a" (accent text) and the later ".ms-table a:not(.ms-btn):not(.ms-button):hover" (UX3-LOOK 6: an underline on hover, and
+   in the document table, the key-value list, the configuration grid and a finding as well) outweigh the rules above. The cell's own rule names the table; the hover rule repeats the class
+   instead, as UX3-FINAL 3 does, so that it outweighs all of them without naming one. A tone or the ink on a link chip in a cell needs a rule of its own when the first one is drawn. */
+.ms-table td > a.ms-chip-interactive {
+    color: var(--ms-color-text-secondary);
+    text-decoration: none;
+}
+
+.ms-table td > a.ms-chip-interactive:hover {
+    color: var(--ms-color-text);
+    text-decoration: none;
+}
+
+a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover {
+    text-decoration: none;
+}
+
 .ms-chip-mono {
     font-family: var(--ms-font-mono);
 }

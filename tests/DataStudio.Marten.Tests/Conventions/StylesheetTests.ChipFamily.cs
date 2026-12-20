@@ -5,7 +5,8 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <summary>
 /// The chip family (#207): one base rule, <c>.ms-chip</c>, in section 27, and modifiers named <c>ms-chip-</c> and a word. The base is the one
 /// exception to "appended" in D26: it and its modifiers are edited in place, in one early section, and a page's own classes ride on it from
-/// later sections, so these tests hold the order (the base before everything that rides on it) and that nothing re-declares it.
+/// later sections, so these tests hold the order (the base before everything that rides on it, found in the markup), what each modifier and each
+/// rider declares, and that nothing re-declares the base.
 /// </summary>
 public partial class StylesheetTests
 {
@@ -32,23 +33,58 @@ public partial class StylesheetTests
         { ".ms-chip-square", "border-radius", "var(--ms-radius-sm)" },
         { ".ms-chip-mono", "font-family", "var(--ms-font-mono)" },
         { ".ms-chip-dashed", "border-style", "dashed" },
-        { ".ms-chip-interactive", "cursor", "pointer" },
     };
 
+    /// <summary>
+    /// The classes that ride on the base and what their own rule keeps, as the sorted property names: what the base cannot say. A class whose
+    /// rule grows a property the base already says fails here, which is how a duplicate of the base comes back.
+    /// </summary>
+    private static readonly (string Selector, string Properties)[] ChipRiderTable =
+    [
+        (".ms-k-chip", "cursor,margin"),
+        (".ms-k-profile-chip", "flex-shrink"),
+        (".ms-k-tail-chip", "max-width,overflow-wrap"),
+        (".ms-k-tail-chip-live", "background,border-color"),
+        (".ms-find-chip", "flex-shrink"),
+        (".ms-query-json-chip", "appearance,cursor"),
+        (".ms-plan-critical-flag", "border-color,color"),
+        (".ms-follow-pill", "cursor,padding-inline,white-space"),
+    ];
+
+    /// <summary>The theory rows of <see cref="ChipRiderTable" />.</summary>
+    public static TheoryData<string, string> ChipRiderDeclarations
+    {
+        get
+        {
+            TheoryData<string, string> rows = [];
+            foreach ((string selector, string properties) in ChipRiderTable)
+            {
+                rows.Add(selector, properties);
+            }
+
+            return rows;
+        }
+    }
+
+    /// <summary>
+    /// The base, the modifiers and the link rules of the interactive chip: each is one rule in the whole stylesheet, in the chip block of section 27.
+    /// </summary>
     private static readonly string[] ChipBaseSelectors =
     [
         ".ms-chip",
         ".ms-chip-quiet", ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
         ".ms-chip-ink", ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-xs", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
-        ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive", ".ms-chip-button",
+        ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive",
+        ".ms-table td > a.ms-chip-interactive", ".ms-table td > a.ms-chip-interactive:hover",
+        "a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover",
+        ".ms-chip-button",
     ];
 
-    /// <summary>The classes that ride on the base from a later section: each keeps only what the base cannot say.</summary>
-    private static readonly string[] ChipRiders =
-    [
-        ".ms-k-chip", ".ms-k-profile-chip", ".ms-k-tail-chip", ".ms-k-tail-chip-live", ".ms-find-chip", ".ms-query-json-chip", ".ms-plan-critical-flag",
-        ".ms-follow-pill",
-    ];
+    /// <summary>
+    /// A chip's class set from C# code, which the markup scan cannot see. There is none today (<see cref="No_source_file_sets_a_chip_class_in_code" />
+    /// says so); a class a component builds in code and that rides on the base is listed here, with the reason.
+    /// </summary>
+    private static readonly string[] ChipRidersSetInCode = [];
 
     /// <summary>Each tone sets the border, the fill and the text from one token pair, and nothing else.</summary>
     [Theory]
@@ -56,30 +92,73 @@ public partial class StylesheetTests
     public void Each_chip_tone_sets_its_token_pair(string tone, string token, string fill)
     {
         string selector = ".ms-chip-" + tone;
-        string rule = Rule(selector);
 
         Declaration(selector, "border-color").Should().Be("var(--ms-color-" + token + ")");
         Declaration(selector, "background").Should().Be("var(--ms-color-" + fill + ")");
         Declaration(selector, "color").Should().Be("var(--ms-color-" + token + ")");
-        Regex.Matches(rule, @"[a-z-]+\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(3, "a tone is the three declarations and no more, so a chip can add a size or a shape without undoing one");
+        RuleProperties(Rule(selector)).Should().Equal("background", "border-color", "color");
     }
 
-    /// <summary>The modifiers that are not tones each set the one thing their name says.</summary>
+    /// <summary>The modifiers that are not tones each set the one thing their name says, and nothing else.</summary>
     [Theory]
     [MemberData(nameof(ChipModifiers))]
     public void Each_chip_modifier_sets_one_thing(string selector, string property, string value)
     {
         Declaration(selector, property).Should().Be(value);
+        RuleProperties(Rule(selector)).Should().Equal([property], selector + " sets one thing, so a chip can combine it with another without undoing it");
     }
 
     /// <summary>The interactive chip is the pointer, the hover fill and the font a button would not inherit; a link in it is not underlined.</summary>
     [Fact]
     public void An_interactive_chip_has_a_pointer_a_hover_fill_and_the_page_font()
     {
+        Declaration(".ms-chip-interactive", "cursor").Should().Be("pointer");
         Declaration(".ms-chip-interactive", "font-family").Should().Be("inherit", "a button does not inherit the page font on its own");
+        RuleProperties(Rule(".ms-chip-interactive")).Should().Equal("cursor", "font-family");
+
         Declaration(".ms-chip-interactive:hover", "background").Should().Be("var(--ms-color-surface-hover)");
         Declaration(".ms-chip-interactive:hover", "color").Should().Be("var(--ms-color-text)");
+        RuleProperties(Rule(".ms-chip-interactive:hover")).Should().Equal("background", "color");
+
         Declaration("a.ms-chip-interactive", "text-decoration").Should().Be("none");
+        RuleProperties(Rule("a.ms-chip-interactive")).Should().Equal("text-decoration");
+    }
+
+    /// <summary>
+    /// A link chip in a table cell keeps the chip's look. The shell's link rules (accent text, and an underline on hover) are more specific than
+    /// the chip's, so the chip's link rules name the cell or repeat the class until they outweigh them.
+    /// </summary>
+    [Fact]
+    public void A_link_chip_outweighs_the_link_rules_of_a_table()
+    {
+        Declaration(".ms-table td > a.ms-chip-interactive", "color").Should().Be("var(--ms-color-text-secondary)", "the chip's own text, not the table link's accent");
+        Declaration(".ms-table td > a.ms-chip-interactive", "text-decoration").Should().Be("none");
+        RuleProperties(Rule(".ms-table td > a.ms-chip-interactive")).Should().Equal("color", "text-decoration");
+
+        Declaration(".ms-table td > a.ms-chip-interactive:hover", "color").Should().Be("var(--ms-color-text)", "the chip's hover colour");
+        Declaration(".ms-table td > a.ms-chip-interactive:hover", "text-decoration").Should().Be("none");
+
+        const string repeated = "a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover";
+        Declaration(repeated, "text-decoration").Should().Be("none");
+        RuleProperties(Rule(repeated)).Should().Equal("text-decoration");
+
+        string[] selectors = [.. Selectors()];
+        string[] tableLinks = [".ms-table td > a", ".ms-table td > a:hover"];
+        foreach (string link in tableLinks)
+        {
+            selectors.Should().Contain(link, "the rule the chip's link rule has to outweigh is there");
+        }
+
+        Specificity(".ms-table td > a.ms-chip-interactive").Should().BeGreaterThan(Specificity(".ms-table td > a"));
+        Specificity(".ms-table td > a.ms-chip-interactive:hover").Should().BeGreaterThan(Specificity(".ms-table td > a:hover"));
+
+        // UX3-LOOK 6 underlines a link on hover in a table, the document table, a key-value list, the configuration grid and a finding.
+        string[] underlines = [.. selectors.Where(static x => x.EndsWith("a:not(.ms-btn):not(.ms-button):hover", StringComparison.Ordinal))];
+        underlines.Should().NotBeEmpty("UX3-LOOK's underline on hover is what the repeated class outweighs");
+        foreach (string underline in underlines)
+        {
+            Specificity(repeated).Should().BeGreaterThan(Specificity(underline), repeated + " outweighs " + underline);
+        }
     }
 
     /// <summary>The capability chip's class stays as its hook and keeps only what belongs to the popover it opens.</summary>
@@ -87,32 +166,21 @@ public partial class StylesheetTests
     public void The_capability_chip_keeps_only_the_anchor_of_its_popover()
     {
         Declaration(".ms-chip-button", "anchor-name").Should().Be("--ms-capability-anchor");
-        Regex.Matches(Rule(".ms-chip-button"), @"[a-z-]+\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(1, "the pointer, the hover and the font moved to ms-chip-interactive");
-    }
-
-    /// <summary>The riders that moved onto the base keep only what the base cannot say.</summary>
-    [Theory]
-    [InlineData(".ms-follow-pill", "padding-inline", "var(--ms-space-md)")]
-    [InlineData(".ms-follow-pill", "white-space", "normal")]
-    [InlineData(".ms-follow-pill", "cursor", "pointer")]
-    [InlineData(".ms-k-chip", "cursor", "pointer")]
-    [InlineData(".ms-k-profile-chip", "flex-shrink", "0")]
-    public void A_chip_that_rides_on_the_base_keeps_only_what_the_base_cannot_say(string selector, string property, string value)
-    {
-        Declaration(selector, property).Should().Be(value);
+        RuleProperties(Rule(".ms-chip-button")).Should().Equal("anchor-name");
     }
 
     /// <summary>
-    /// The JSON chip of a result cell is a button that is not drawn as one and says so with a pointer; its code font and size, which the base and
-    /// UX3-LOOK's UI-font rule made redundant, are gone. It has two rules (this one and UX3-LOOK's list), so it is read by its blocks.
+    /// A rider keeps in its own rule what the base cannot say: a margin, a width, a pointer, a wrap the base forbids. The sorted property names of
+    /// its own rule (the one that names only it) are the table above.
     /// </summary>
-    [Fact]
-    public void The_json_chip_of_a_result_cell_keeps_its_appearance_and_pointer_only()
+    [Theory]
+    [MemberData(nameof(ChipRiderDeclarations))]
+    public void A_chip_that_rides_on_the_base_keeps_only_what_the_base_cannot_say(string selector, string properties)
     {
-        List<string> blocks = Matches(".ms-query-json-chip");
+        List<string> own = OwnRules(selector);
 
-        blocks.Should().Contain(static x => x.Contains("appearance: none", StringComparison.Ordinal) && x.Contains("cursor: pointer", StringComparison.Ordinal));
-        blocks.Should().NotContain(static x => x.Contains("--ms-font-mono", StringComparison.Ordinal), "the base is the size, and UX3-LOOK's rule is the font");
+        own.Should().HaveCount(1, selector + " has one rule of its own (a rule of a list or of a page's context is another rule)");
+        string.Join(',', RuleProperties(own[0])).Should().Be(properties);
     }
 
     /// <summary>A rule that only repeated the base, or that the later UI-font rule overrode, is gone; the class stays in the markup as a hook.</summary>
@@ -125,8 +193,9 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// The base and its modifiers are declared once, in section 27 before the popover, and the classes that ride on them come after: a later
-    /// section wins by source order (D26), which is what lets a rider keep its margin or its width.
+    /// The base and its modifiers are declared once, in section 27 before the popover, and every class that rides on them comes after: a later
+    /// section wins by source order (D26), which is what lets a rider keep its margin or its width. The riders are found in the markup: the other
+    /// <c>ms-</c> classes, with a rule, on an element whose literal class attribute carries <c>ms-chip</c>.
     /// </summary>
     [Fact]
     public void The_chip_base_comes_before_every_class_that_rides_on_it()
@@ -144,9 +213,18 @@ public partial class StylesheetTests
             lastBase = Math.Max(lastBase, at);
         }
 
-        foreach (string rider in ChipRiders)
+        SortedSet<string> riders = ChipRidersInMarkup();
+        riders.Should().Contain(
+            [".ms-k-chip", ".ms-k-profile-chip", ".ms-k-tail-chip", ".ms-find-chip", ".ms-query-json-chip", ".ms-plan-critical-flag", ".ms-follow-pill"],
+            "the scan of the markup finds the riders the family is made of; if it finds none, it is broken, not the stylesheet");
+
+        foreach (string rider in riders.Concat(ChipRidersSetInCode).Concat(ChipRiderTable.Select(static x => x.Selector)))
         {
-            FirstRuleIndex(css, rider).Should().BeGreaterThan(lastBase, rider + " rides on the base, so it comes after every rule of it");
+            int at = FirstRuleIndex(css, rider);
+            if (at >= 0)
+            {
+                at.Should().BeGreaterThan(lastBase, rider + " rides on the base, so it comes after every rule of it");
+            }
         }
     }
 
@@ -158,6 +236,158 @@ public partial class StylesheetTests
         {
             Matches(selector).Should().HaveCount(1, selector + " is one rule: a page class rides on the base and does not repeat it (D26)");
         }
+    }
+
+    /// <summary>
+    /// No C# source names a chip class: the scan of the markup sees every rider only while the classes are written in it. A component that builds a
+    /// chip's classes in code adds its riders to <see cref="ChipRidersSetInCode" /> instead.
+    /// </summary>
+    [Fact]
+    public void No_source_file_sets_a_chip_class_in_code()
+    {
+        string src = RepositoryRoot.Combine("src");
+        List<string> named = [];
+
+        foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (Regex.IsMatch(File.ReadAllText(file), @"""[^""\n]*\bms-chip\b", RegexOptions.None, TimeSpan.FromSeconds(10)))
+            {
+                named.Add(Path.GetRelativePath(src, file));
+            }
+        }
+
+        named.Should().BeEmpty("a chip class built in code is not seen by the markup scan: list its riders in ChipRidersSetInCode");
+    }
+
+    /// <summary>
+    /// The <c>.ms-</c> classes, with a rule in the stylesheet, that share an element with <c>ms-chip</c> in a literal class attribute of a component. An
+    /// attribute is read up to its closing quote, past the quotes inside <c>@(...)</c>, and a class that ends in a hyphen (an interpolation) is left out.
+    /// </summary>
+    internal static SortedSet<string> ChipRidersInMarkup()
+    {
+        SortedSet<string> riders = new(StringComparer.Ordinal);
+        string css = Css.Value;
+        string src = RepositoryRoot.Combine("src");
+
+        foreach (string file in Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (string attribute in ClassAttributes(File.ReadAllText(file)))
+            {
+                string[] tokens = [.. Regex.Matches(attribute, @"(?<![\w-])ms-[a-z0-9][a-z0-9-]*", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Value).Where(static x => !x.EndsWith('-'))];
+
+                if (!tokens.Contains("ms-chip", StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                foreach (string token in tokens.Where(static x => x != "ms-chip" && !x.StartsWith("ms-chip-", StringComparison.Ordinal)))
+                {
+                    if (FirstRuleIndex(css, "." + token) >= 0)
+                    {
+                        riders.Add("." + token);
+                    }
+                }
+            }
+        }
+
+        return riders;
+    }
+
+    /// <summary>The values of the literal <c>class="..."</c> attributes of a component, each read past the quotes inside an <c>@(...)</c> expression.</summary>
+    private static IEnumerable<string> ClassAttributes(string text)
+    {
+        int at = 0;
+        while ((at = text.IndexOf("class=\"", at, StringComparison.Ordinal)) >= 0)
+        {
+            int start = at + "class=\"".Length;
+            int i = start;
+            while (i < text.Length && text[i] != '"')
+            {
+                if (text[i] == '@' && i + 1 < text.Length && text[i + 1] == '(')
+                {
+                    int depth = 0;
+                    for (i += 1; i < text.Length; i++)
+                    {
+                        if (text[i] == '"')
+                        {
+                            for (i++; i < text.Length && text[i] != '"'; i++)
+                            {
+                                if (text[i] == '\\')
+                                {
+                                    i++;
+                                }
+                            }
+                        }
+                        else if (text[i] == '(')
+                        {
+                            depth++;
+                        }
+                        else if (text[i] == ')' && --depth == 0)
+                        {
+                            break;
+                        }
+                    }
+                }
+
+                i++;
+            }
+
+            yield return text[start..Math.Min(i, text.Length)];
+            at = i;
+        }
+    }
+
+    /// <summary>The rule blocks whose selector list is exactly <paramref name="selector" />: not a list that also names others, not a context.</summary>
+    private static List<string> OwnRules(string selector)
+    {
+        List<string> blocks = [];
+        foreach (Match match in RuleExpression().Matches(Css.Value))
+        {
+            string[] list = [.. SplitSelectors(match.Groups["selectors"].Value).Select(static x => x.Trim()).Where(static x => x.Length > 0)];
+            if (list.Length == 1 && string.Equals(list[0], selector, StringComparison.Ordinal))
+            {
+                blocks.Add(match.Value);
+            }
+        }
+
+        return blocks;
+    }
+
+    /// <summary>The property names a rule declares, sorted: what is between its braces, one name before each colon at the start of a declaration.</summary>
+    private static List<string> RuleProperties(string rule)
+    {
+        string body = rule[(rule.IndexOf('{', StringComparison.Ordinal) + 1)..rule.LastIndexOf('}')];
+        List<string> names = [.. Regex.Matches(body, @"(?:^|;)\s*(?<p>[a-z-]+)\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Groups["p"].Value)];
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>The specificity of a selector as (ids, classes and pseudo-classes and attributes, elements and pseudo-elements); <c>:not()</c> counts its argument, <c>:where()</c> nothing.</summary>
+    private static (int Ids, int Classes, int Types) Specificity(string selector)
+    {
+        string s = Regex.Replace(selector, @":where\([^)]*\)", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5));
+        s = Regex.Replace(s, @":(?:not|is)\(([^)]*)\)", " $1 ", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        int ids = Regex.Count(s, @"#[\w-]+", RegexOptions.None, TimeSpan.FromSeconds(5));
+        int classes = Regex.Count(s, @"\.[\w-]+", RegexOptions.None, TimeSpan.FromSeconds(5))
+            + Regex.Count(s, @"\[[^\]]*\]", RegexOptions.None, TimeSpan.FromSeconds(5))
+            + Regex.Count(s, @"(?<!:):(?!:)[\w-]+", RegexOptions.None, TimeSpan.FromSeconds(5));
+        int types = Regex.Count(s, @"::[\w-]+", RegexOptions.None, TimeSpan.FromSeconds(5))
+            + Regex.Count(s, @"(?:^|[\s>+~])[a-zA-Z][\w-]*", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        return (ids, classes, types);
     }
 
     private static int FirstRuleIndex(string css, string selector)
