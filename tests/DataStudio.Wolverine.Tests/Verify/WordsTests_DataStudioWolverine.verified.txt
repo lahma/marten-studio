@@ -7,6 +7,12 @@ Event subscriptions
 [AgentGroupLeader]
 Leader
 
+[AgentsNote]
+Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing.
+
+[AgentsSummarySeparator]
+ · 
+
 [AllCapabilitiesOption]
 WolverineCapabilities.All()
 
@@ -184,6 +190,9 @@ Last health check
 [ColumnListener]
 Listener
 
+[ColumnListening]
+Listening
+
 [ColumnMessageType]
 Message type
 
@@ -225,6 +234,9 @@ Scheduled messages
 
 [ColumnScheduledDetails]
 Details
+
+[ColumnSending]
+Sending
 
 [ColumnSent]
 Sent
@@ -529,6 +541,18 @@ main
 [KindTenantDatabase]
 tenant database
 
+[LatchedSenderNoun]
+latched sender
+
+[LatchedSendersNote]
+On this node, these durable senders stopped sending, so what they would send waits in the outbox until they recover, and the Outgoing counts include it. This is this node's own view: another node of the application has its own senders. The Endpoints panel of Message handlers names them.
+
+[LatchedSendersNoteLabel]
+About latched senders
+
+[LatchedSendersNoun]
+latched senders
+
 [LeaderLabel]
 leader
 
@@ -537,6 +561,27 @@ none
 
 [LessThanAMinute]
 less than a minute
+
+[ListenerAccepting]
+accepting
+
+[ListenerFaulted]
+faulted
+
+[ListenerGloballyLatched]
+globally latched
+
+[ListenerPaused]
+paused
+
+[ListenerStopped]
+stopped
+
+[ListenerTooBusy]
+too busy
+
+[ListenerUnknown]
+unknown
 
 [MarkedReplayableUnreported]
 Marked the dead letters for replay. Wolverine did not report how many.
@@ -907,6 +952,18 @@ Select every dead letter on this page
 [SelectionBarLabel]
 Actions on the selected dead letters
 
+[SenderLatched]
+latched
+
+[SenderLatchedDurable]
+Latched: what it would send waits in the outbox until it recovers.
+
+[SenderLatchedInMemory]
+Latched: what it would send waits in this node's memory.
+
+[SenderSending]
+sending
+
 [SeverityWarning]
 Warning
 
@@ -1171,6 +1228,15 @@ DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <sh
 [InTime("<duration>")]
 in <duration>
 
+[ListenerLastActivity("<ago>")]
+Its queue last moved <ago>
+
+[ListenerQueued("<count>")]
+<count> queued
+
+[ListenersNeedingAttention("<count>")]
+<count> listeners need attention
+
 [MarkedReplayable("<count>", "<noun>")]
 Marked <count> <noun> for replay.
 
@@ -1245,6 +1311,9 @@ Details of the scheduled <type>
 
 [SelectRow("<messageType>")]
 Select dead letter <messageType>
+
+[SendersLatched("<count>")]
+<count> senders latched
 
 [ShellNotDeployed("<version>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this application was deployed without DataStudio. The usual cause is a central PackageVersion for DataStudio at another version under CentralPackageTransitivePinningEnabled: NuGet then drops DataStudio from the graph without a warning. The packages are released together: pin DataStudio to <required>, or remove its PackageVersion row and let DataStudio.Wolverine bring it.
