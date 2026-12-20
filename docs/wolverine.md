@@ -182,39 +182,49 @@ Two hooks let a host switch `ReplayDeadLetters` and `DiscardDeadLetters` on and 
 container; `AddWolverine` and `WolverineModuleOptions` do not change, and a host that registers neither sees nothing different.
 
 **An audit sink** is called once per replay, discard and opening of a dead letter, in every outcome: it ran, it failed, it was not run, it may have run, or your replay gate refused it.
-It is not called for a refusal by a capability or a policy. The record names the visitor (`User`, the principal of the circuit), the store, the tenant and the capability, the scope (one, selected,
-filter), the ids you selected, the filter in words and the count the visitor confirmed for a filter, how many Wolverine affected, the outcome and, for a refusal, your gate's reasons. It never carries a body,
-a header or an exception message. Every registered sink is called, each on its own, and each is given `QueryTimeout` to answer. A sink that throws or runs out of time cannot undo the write: the page says
-"The application's audit record could not be written." after what was done, and the log gets event 9705 (Error) with the sink's type and the exception.
+It is not called for a refusal by a capability or a policy. The `WolverineAuditRecord` names the visitor (`User`, the principal of the circuit), the `Resource` (the store, the tenant and the capability), the scope (`Target`: one, selected,
+filter), the ids you selected, the filter in words and the count the visitor confirmed for a filter, how many Wolverine affected, the `Outcome` and a `Reason`: a sentence for a person (for a refusal, your gates' reasons; for a
+count that changed, a visitor who left or a failure, what the log says; none for a success). The reason is text to read and to keep beside the record, not a contract, so never match on it. A record never carries a body, a header or an exception message.
+Every registered sink is called at the same time, each on its own, and together they get `QueryTimeout` to answer, so an action waits for them no longer than that however many there are. Each is given its own copy of the record.
+A sink that throws or runs out of time cannot undo the write or hide the opening: the page says "The application's audit record could not be written." (after what was done, for a write; once, for an opening), and the log gets event 9705 (Error) with the sink's type and the exception.
+
+Register a sink that keeps a database as a **singleton that holds a factory**, never a scoped one that holds a `DbContext`: in Blazor Server a scoped service lives as long as the circuit, so a context injected into the sink would
+outlive every action of a long tab, keep its tracked entities and fail for good after its first connection error.
 
 ```csharp
-public sealed class AuditTrailSink(AuditDb db) : IWolverineAuditSink
+public sealed class AuditTrailSink(IDbContextFactory<AuditDb> contexts) : IWolverineAuditSink
 {
     public async Task RecordAsync(WolverineAuditRecord record, CancellationToken cancellationToken)
     {
+        await using AuditDb db = await contexts.CreateDbContextAsync(cancellationToken);
+
         db.Entries.Add(new AuditEntry(
-            record.User.Identity?.Name, $"wolverine.{record.Action}", record.Store.Store, record.Store.TenantId,
+            record.User.Identity?.Name, $"wolverine.{record.Action}", record.Resource.Store, record.Resource.TenantId,
             record.Target.ToString(), record.Ids, record.Filter, record.Confirmed, record.Affected,
-            record.Outcome.ToString(), record.RefusedBecause, record.At));
+            record.Outcome.ToString(), record.Reason, record.At));
 
         await db.SaveChangesAsync(cancellationToken);
     }
 }
 
-services.AddScoped<IWolverineAuditSink, AuditTrailSink>();
+services.AddDbContextFactory<AuditDb>(options => options.UseNpgsql(auditConnectionString));
+services.AddSingleton<IWolverineAuditSink, AuditTrailSink>();
 ```
 
 **A replay gate** is asked before a replay runs, once for each distinct message type the replay would touch, and can refuse with a reason the visitor reads. Every registered gate must allow every type; one
-refusal refuses the whole replay, nothing is marked, and the page names the refused types and your reasons. A gate that throws or runs out of time refuses (event 9706, Error). A discard is never asked of a gate, and a
+refusal refuses the whole replay, nothing is marked, and the page names the refused types and your reasons. The question is a `WolverineReplayQuestion`: the message type, the `Resource` (store, tenant and capability) and the `User`
+whose replay it is, so a policy that depends on who asks needs no scoped service. A gate that throws, returns nothing or runs out of time refuses (event 9706, Error); one call of the module has one time budget, `QueryTimeout`, for all its
+gates and types, so a gate that never answers holds a replay for one timeout and not for one per type. A discard is never asked of a gate, and a
 gate can only narrow what is on: with `ReplayDeadLetters` off, or `ReadOnly`, nothing changes. For selected rows the module reads each selected dead letter by its id first, to learn its type; that read happens only when a gate is registered.
-The page asks your gates up front for the message types it shows and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
+For a set of dead letters the types are asked before the set is counted again, so a set that grew while your gates were asked is refused as changed.
+The page asks your gates up front for the message types it shows (when it shows any) and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
 check before the replay is the real one.
 
 ```csharp
 public sealed class ReplayPolicy(IHandlerCatalog handlers) : IWolverineReplayGate
 {
-    public ValueTask<WolverineReplayVerdict> CanReplayAsync(string messageType, WolverineStoreResource store, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(handlers.Handles(messageType)
+    public ValueTask<WolverineReplayVerdict> CanReplayAsync(WolverineReplayQuestion question, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(handlers.Handles(question.MessageType)
             ? WolverineReplayVerdict.Allow()
             : WolverineReplayVerdict.Refuse("No handler in this build takes it any more."));
 }

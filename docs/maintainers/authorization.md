@@ -28,7 +28,7 @@ refuses a mapping that answered none of it, because "I forgot to add
 `RequireAuthorization`" must not be a silent state. The Postgres module has the same layers with
 `PostgresOptions.SourceAuthorizationPolicy` asked about a `PostgresResource` in place of the store policy (D30), and the
 Kafka module has `ClusterAuthorizationPolicy` and `CapabilityAuthorizationPolicy` on a `KafkaTopicResource` (D35). A module's options have no
-`AuthorizationPolicy` of their own.
+`AuthorizationPolicy` of their own. The Wolverine module has one further layer a host may add, which only narrows: the host's replay gates (`IWolverineReplayGate`, D57), asked about each message type a replay would touch after the capability and both policies passed, and able to refuse the whole replay but never to allow what a capability, a policy or `ReadOnly` refused.
 **A policy that cannot answer has allowed nothing.** When anything the host supplies for a question - the authentication state, the
 authorization service, a policy's handler - throws, the answer is "not authorized", for a question about *one* scope (the scope gate, every data call, a
 write policy) and for every *entry of a listing* alike: the entry is dropped like a `false`, the others are listed, and the fault is written as event 9231
