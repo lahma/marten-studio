@@ -103,6 +103,23 @@ public class WolverineDeadLetterPageTests
     }
 
     [Fact]
+    public void A_dead_letter_with_no_sent_time_says_not_recorded_muted_in_the_envelope_and_the_identity_line_and_never_the_first_year()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(unrecordedTime: true);
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        IElement sent = page.FindAll("aside .ms-kv-row").Single(static x => Text(x.QuerySelector(".ms-kv-key")!) == "Sent at").QuerySelector(".ms-kv-value")!;
+        Text(sent).Should().Be("Not recorded");
+        sent.ClassList.Should().Contain("ms-muted");
+        Text(page.Find(".ms-page-identity")).Should().Contain("Failed at Not recorded");
+        page.Markup.Should().NotContain("0001-01-01");
+    }
+
+    [Fact]
     public void The_optional_rows_of_the_envelope_are_each_there_once_when_the_dead_letter_has_the_value_and_in_the_sections_order()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

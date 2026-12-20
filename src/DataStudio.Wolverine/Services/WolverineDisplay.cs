@@ -15,6 +15,13 @@ internal static class WolverineDisplay
     /// <param name="value">The count, or <see langword="null" />.</param>
     public static string Number(long? value) => value is { } known ? Number(known) : WolverineText.NotRead;
 
+    /// <summary>
+    /// A time Wolverine recorded, or <see langword="null" /> for none: a message that failed before its time was read is stored at minus infinity, which reaches the module as <see cref="DateTimeOffset.MinValue" />
+    /// (the first year), and no time of that year is a time a message was sent or failed.
+    /// </summary>
+    /// <param name="time">The time as Wolverine returned it.</param>
+    public static DateTimeOffset? Recorded(DateTimeOffset? time) => time is { Year: > 1 } known ? known : null;
+
     /// <summary>A noun in its singular or plural form for a count.</summary>
     /// <param name="count">The count.</param>
     /// <param name="singular">The singular.</param>

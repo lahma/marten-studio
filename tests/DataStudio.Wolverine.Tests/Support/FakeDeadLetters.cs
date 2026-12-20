@@ -107,6 +107,7 @@ public class FakeDeadLetters : DispatchProxy
     /// <param name="contentType">The envelope's content type.</param>
     /// <param name="id">Its id, or a new one.</param>
     /// <param name="executionTime">When it was to run, or <see langword="null" /> for no time.</param>
+    /// <param name="unrecordedTime">Whether it failed before its time was read: sent at <see cref="DateTimeOffset.MinValue" /> (Wolverine stores minus infinity) and no failure time.</param>
     public static DeadLetterEnvelope Letter(
         string messageType = "Orders.PlaceOrder",
         string exceptionType = "System.InvalidOperationException",
@@ -118,10 +119,11 @@ public class FakeDeadLetters : DispatchProxy
         string? body = "{\"orderId\":42}",
         string? contentType = "application/json",
         Guid? id = null,
-        DateTimeOffset? executionTime = null)
+        DateTimeOffset? executionTime = null,
+        bool unrecordedTime = false)
     {
         Guid identity = id ?? Guid.NewGuid();
-        DateTimeOffset at = failedAt ?? new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        DateTimeOffset at = unrecordedTime ? DateTimeOffset.MinValue : failedAt ?? new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
 
         Envelope envelope = new()
         {
@@ -141,7 +143,7 @@ public class FakeDeadLetters : DispatchProxy
 
         return new DeadLetterEnvelope(identity, executionTime, envelope, messageType, endpoint, "orders-service", exceptionType, exceptionMessage, at, replayable)
         {
-            FailedAt = at,
+            FailedAt = unrecordedTime ? null : at,
             FailureGroup = exceptionType + "#1",
             FailureTitle = "Order failed",
         };

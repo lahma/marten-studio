@@ -401,6 +401,26 @@ public class WolverineDeadLettersServiceTests
     }
 
     [Fact]
+    public async Task A_dead_letter_that_failed_before_its_time_was_read_has_no_sent_time_and_no_failure_time_in_the_table_the_detail_and_the_groups()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope unrecorded = FakeDeadLetters.Letter(unrecordedTime: true);
+        DeadLetterEnvelope recorded = FakeDeadLetters.Letter(failedAt: Noon);
+        rig.Letters.Items.AddRange([unrecorded, recorded]);
+
+        WolverineDeadLetterDetail detail = (await rig.Service.ShowAsync(rig.Entry, unrecorded.Id.ToString("D"), TestContext.Current.CancellationToken)).DeadLetter!;
+        WolverineDeadLetterListing<WolverineDeadLetterPage> listing = await rig.Service.ListAsync(rig.Entry, Filter(), TestContext.Current.CancellationToken);
+
+        detail.SentAt.Should().BeNull("the first year is no time a message was sent");
+        detail.FailedAt.Should().BeNull();
+        listing.Value!.Rows.Single(x => x.Id == unrecorded.Id).FailedAt.Should().BeNull();
+        listing.Value.Rows.Single(x => x.Id == recorded.Id).FailedAt.Should().Be(Noon);
+        WolverineDisplay.Recorded(DateTimeOffset.MinValue).Should().BeNull();
+        WolverineDisplay.Recorded(Noon).Should().Be(Noon);
+        WolverineDisplay.Recorded(null).Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_dead_letter_with_no_body_stored_is_none_and_one_that_is_not_json_is_its_size()
     {
         using Rig rig = MakeRig();

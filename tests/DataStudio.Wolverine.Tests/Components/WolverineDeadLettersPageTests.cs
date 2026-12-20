@@ -72,6 +72,20 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
+    public void A_dead_letter_with_no_recorded_time_says_so_in_its_failed_at_cell_and_is_never_the_first_year()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(unrecordedTime: true));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        Row(page, 0)[0].Should().Be("Not recorded");
+        page.Find("table.ms-table tbody td:nth-child(1) span").ClassList.Should().Contain("ms-muted");
+        page.Markup.Should().NotContain("0001");
+    }
+
+    [Fact]
     public void The_last_column_is_headed_replays_when_the_store_counts_replays_and_status_when_it_only_carries_the_chips()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

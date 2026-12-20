@@ -961,6 +961,9 @@ Dead letters, stuck and scheduled messages, and nodes of the application's Wolve
 [TenantLabel]
 Tenant
 
+[TimeNotRecorded]
+Not recorded
+
 [UnknownStore]
 (unknown store)
 

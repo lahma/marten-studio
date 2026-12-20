@@ -304,7 +304,7 @@
                                             <input type="checkbox" aria-label="@WolverineText.SelectRow(WolverineDisplay.ShortName(row.MessageType))" checked="@selected.Contains(row.Id)" @onchange="@(() => Toggle(row.Id))" />
                                         </td>
                                     }
-                                    <td class="ms-table-cell">@Time(row.FailedAt)</td>
+                                    <td class="ms-table-cell">@if (row.FailedAt is { } failedAt){@Time(failedAt)}else{<span class="ms-muted">@WolverineText.TimeNotRecorded</span>}</td>
                                     <td class="ms-table-cell" title="@row.MessageType">
                                         <a href="@filter.DetailHref(State.ActiveStore?.Store, State.Tenant, row.Id)"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></a>
                                     </td>

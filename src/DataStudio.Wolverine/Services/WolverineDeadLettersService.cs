@@ -28,7 +28,7 @@ internal sealed record WolverineDeadLetterFeatures(bool FailureGroups, bool Exce
 /// <param name="ExceptionMessage">The exception's message.</param>
 /// <param name="Endpoint">The endpoint that received it, as an address, or empty.</param>
 /// <param name="TenantId">The envelope's tenant, or <see langword="null" />.</param>
-/// <param name="FailedAt">When it was dead lettered, or when it was sent for a dead letter that predates failure times.</param>
+/// <param name="FailedAt">When it was dead lettered, or when it was sent for a dead letter that predates failure times; <see langword="null" /> when neither was recorded (Wolverine keeps a message that failed before its time was read at minus infinity).</param>
 /// <param name="Replayable">Whether it is marked replayable.</param>
 /// <param name="ReplayCount">How many times it was replayed, when the store reports it.</param>
 /// <param name="Archived">Whether it is archived.</param>
@@ -39,7 +39,7 @@ internal sealed record WolverineDeadLetterRow(
     string ExceptionMessage,
     string Endpoint,
     string? TenantId,
-    DateTimeOffset FailedAt,
+    DateTimeOffset? FailedAt,
     bool Replayable,
     int ReplayCount,
     bool Archived);
@@ -181,8 +181,8 @@ internal sealed record WolverineDeadLetterDetail(
     string? CorrelationId,
     string? ConversationId,
     string? SagaId,
-    DateTimeOffset FailedAt,
-    DateTimeOffset SentAt,
+    DateTimeOffset? FailedAt,
+    DateTimeOffset? SentAt,
     DateTimeOffset? ExecutionTime,
     bool Replayable,
     int Attempts,
@@ -464,7 +464,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
                 WolverineDisplay.AddressesIn(deadLetter.ExceptionMessage),
                 WolverineDisplay.Address(deadLetter.ReceivedAt),
                 WolverineTenant.Normalize(deadLetter.Envelope.TenantId),
-                deadLetter.FailedAt ?? deadLetter.SentAt,
+                WolverineDisplay.Recorded(deadLetter.FailedAt) ?? WolverineDisplay.Recorded(deadLetter.SentAt),
                 deadLetter.Replayable,
                 deadLetter.ReplayCount,
                 deadLetter.ArchivedAt is not null));
@@ -544,7 +544,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             // Only an endpoint's key is an address; the others are names of types and groups, which the address may carry.
             string key = filter.Grouping == WolverineGrouping.Endpoint ? WolverineDisplay.Address(summary.Key) : summary.Key;
 
-            groups.Add(new WolverineDeadLetterGroup(key, summary.Title is { } title ? WolverineDisplay.AddressesIn(title) : null, summary.Count, summary.FirstFailedAt, summary.LastFailedAt, string.Equals(key, summary.Key, StringComparison.Ordinal)));
+            groups.Add(new WolverineDeadLetterGroup(key, summary.Title is { } title ? WolverineDisplay.AddressesIn(title) : null, summary.Count, WolverineDisplay.Recorded(summary.FirstFailedAt), WolverineDisplay.Recorded(summary.LastFailedAt), string.Equals(key, summary.Key, StringComparison.Ordinal)));
         }
 
         return new WolverineDeadLetterGroups(groups, features, SharedByTenants(entry, false));
@@ -611,8 +611,8 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             Empty(envelope.CorrelationId),
             envelope.ConversationId == Guid.Empty ? null : envelope.ConversationId.ToString("D", CultureInfo.InvariantCulture),
             Empty(envelope.SagaId),
-            deadLetter.FailedAt ?? deadLetter.SentAt,
-            deadLetter.SentAt,
+            WolverineDisplay.Recorded(deadLetter.FailedAt) ?? WolverineDisplay.Recorded(deadLetter.SentAt),
+            WolverineDisplay.Recorded(deadLetter.SentAt),
             deadLetter.ExecutionTime,
             deadLetter.Replayable,
             envelope.Attempts,
