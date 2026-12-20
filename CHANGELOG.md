@@ -1,6 +1,31 @@
 # 3.1.1
 
-3.1.1 is the first patch release of the 3.1 line.
+3.1.1 is the first patch release of the 3.1 line: the fixes for what the first hosts of 3.1.0 found, in the Postgres engine, the shell and the
+Wolverine module. Nothing a host writes changes, and no public type or member moves; the fifteen packages are at 3.1.1.
+
+- **Fix, Postgres and Marten modules and the engine, C18:** a data source with `Pooling=false` is no longer counted as a pool. From Npgsql 10,
+  Npgsql's meter reports the connections of every data source and a ceiling only for a pool, so an unpooled data source (the one
+  `new NpgsqlConnection(cs)` keeps for a connection string with `Pooling=false`, say) was a named pool C18 "could not identify", or a pool that
+  "did not report its ceiling". It is now counted apart, with the connections open on it, in an evidence row of its own and in the quiet note,
+  and a host whose every data source is unpooled (one behind PgBouncer, as C17 advises) has no pools to add up (#251).
+- **Fix, every module, the rail:** a host's own `Title` wider than the rail ends in an ellipsis, and the whole title is its tooltip. It was cut
+  mid-letter (#255).
+- **Fix, every module, raw JSON:** the raw view of a JSON value said "jsonb does not preserve member order or whitespace. This is Postgres's
+  copy…" wherever its page set no footnote of its own: a Kafka record, a query plan, a health snapshot, a database row of any type, a
+  stream's state, a Wolverine dead letter's body. A footnote is now drawn only where it is true: a document or an event as the store keeps it,
+  and the rows of a Marten query (#259).
+- **Fix, Wolverine module, Dead letters:** a message or exception type typed as the short name the list shows, or an endpoint typed as part of
+  its address, finds its dead letters. When the list is empty and the text names exactly one key, the filter becomes that key; when it names
+  several, the empty state lists them. The endpoint box suggests the endpoints, and each box says what it matches. Replay and discard act on the
+  filter in the address, as before (#258).
+- **Fix, Wolverine module, Dead letter detail:** the body's raw view says it is the body as Wolverine serialized it, and the endpoint a dead
+  letter was received on is labelled "Received on", where "Received at" read as a time (#259).
+- **Fix, Wolverine module, Nodes and agents:** an agent assignment record reads "`agent` assigned to node 2", "stopped on node 2" or "moved
+  from node 1 to node 2", naming the nodes as the node table does, where it showed Wolverine's text with the node's id three times. Any other
+  record keeps its text (#256).
+- **Fix, Wolverine module, Message handlers:** a host that uses Wolverine for HTTP endpoints and handles no messages is told so, with the count
+  of its Wolverine.HTTP endpoints, where the page read as a diagnosis of misconfigured handlers. For a host with neither, the advice is
+  conditional (#257).
 
 # 3.1.0
 
