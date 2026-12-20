@@ -45,6 +45,23 @@ public partial class StylesheetTests
     }
 
     /// <summary>
+    /// #255: a host's own title ellipsizes in the rail instead of being cut mid-letter. An inline-flex box does not ellipsize its text, so the title is a block, and
+    /// <c>min-width: 0</c> lets the flex item be narrower than the title. The 56 px rail still clips it the sr-only way (the test above).
+    /// </summary>
+    [Fact]
+    public void A_hosts_own_rail_title_ellipsizes()
+    {
+        Declaration(".ms-sidebar-brand-title", "display").Should().Be("block");
+        Declaration(".ms-sidebar-brand-title", "min-width").Should().Be("0");
+        Declaration(".ms-sidebar-brand-title", "overflow").Should().Be("hidden");
+        Declaration(".ms-sidebar-brand-title", "text-overflow").Should().Be("ellipsis");
+        Declaration(".ms-sidebar-brand-title", "white-space").Should().Be("nowrap");
+
+        string block = MediaBlock("max-width: 1024px", ".ms-nav-link-text");
+        Matches(".ms-sidebar-brand-title", block).Should().BeEmpty("the collapsed rail's clip is the .ms-sidebar-brand-text rule, which a host's title also wears");
+    }
+
+    /// <summary>
     /// A section heading names no control, so that one really does go away on a 56 px rail — and it is
     /// still its own rule, rather than being folded back in with the two that must not.
     /// </summary>

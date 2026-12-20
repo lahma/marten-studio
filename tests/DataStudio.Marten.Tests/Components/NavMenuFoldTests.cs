@@ -52,6 +52,28 @@ public class NavMenuFoldTests
             folds.Select(static x => x.QuerySelector("summary")!.GetAttribute("title")!), "the title of a summary is its section's heading, the tooltip on the 56 px rail");
     }
 
+    /// <summary>#255: a host's own title is cut by the rail with an ellipsis and says the whole of itself on hover; the default title, drawn as the wordmark, is neither.</summary>
+    [Fact]
+    public async Task A_hosts_own_title_ellipsizes_and_says_the_whole_title_on_hover_and_the_wordmark_does_neither()
+    {
+        const string Title = "Orders and Fulfilment - Data Studio";
+        await using StudioComponentContext own = new();
+        own.ShellOptions.Title = Title;
+        IRenderedComponent<NavMenu> custom = await RenderRailAsync(own);
+
+        IElement span = custom.Find(".ms-sidebar-brand-text");
+        span.ClassList.Should().Contain("ms-sidebar-brand-title");
+        span.GetAttribute("title").Should().Be(Title);
+        span.TextContent.Should().Be(Title);
+
+        await using StudioComponentContext standard = new();
+        IRenderedComponent<NavMenu> wordmark = await RenderRailAsync(standard);
+
+        IElement brand = wordmark.Find(".ms-sidebar-brand-text");
+        brand.ClassList.Should().NotContain("ms-sidebar-brand-title");
+        brand.HasAttribute("title").Should().BeFalse();
+    }
+
     [Fact]
     public async Task The_section_of_the_page_on_screen_is_marked_and_no_other_is_and_its_summary_folds_like_any_other()
     {

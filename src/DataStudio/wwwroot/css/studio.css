@@ -389,6 +389,16 @@ body {
     align-items: center;
 }
 
+/* A host's own title (the default one is drawn as the wordmark): a block, since an inline-flex box does not ellipsize its text, and min-width: 0 so the
+   flex item may be narrower than the title. The 56 px rail's sr-only clip (the media query below) still applies to it, as `.ms-sidebar-brand-text`. */
+.ms-sidebar-brand-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ms-sidebar-nav {
     flex: 1;
     padding: var(--ms-space-sm) 0;
