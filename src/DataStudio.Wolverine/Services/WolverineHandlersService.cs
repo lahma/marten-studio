@@ -60,7 +60,8 @@ internal sealed record WolverineHandlersFilter
 /// <param name="TotalChains">How many chains Wolverine holds, before the filter.</param>
 /// <param name="Endpoints">The endpoints, by address.</param>
 /// <param name="SearchedAssemblies">The assemblies searched for handlers.</param>
-internal sealed record WolverineHandlersPage(IReadOnlyList<WolverineHandlerChain> Chains, int TotalChains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies)
+/// <param name="HttpEndpoints">How many HTTP endpoints Wolverine.HTTP mapped in the host.</param>
+internal sealed record WolverineHandlersPage(IReadOnlyList<WolverineHandlerChain> Chains, int TotalChains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies, int HttpEndpoints = 0)
 {
     /// <summary>Whether Wolverine holds no handler chain at all.</summary>
     public bool NoHandlers => TotalChains == 0;
@@ -108,6 +109,6 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts)
         List<WolverineEndpointInfo> endpoints = [.. snapshot.Endpoints.Select(static x => x with { Uri = WolverineDisplay.Address(x.Uri), Name = WolverineDisplay.Address(x.Name) })];
         endpoints.Sort(static (left, right) => string.CompareOrdinal(left.Uri, right.Uri));
 
-        return new WolverineHandlersPage(matched, snapshot.Chains.Count, endpoints, snapshot.SearchedAssemblies);
+        return new WolverineHandlersPage(matched, snapshot.Chains.Count, endpoints, snapshot.SearchedAssemblies, snapshot.HttpEndpoints);
     }
 }

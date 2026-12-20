@@ -1,9 +1,12 @@
 using DataStudio.Wolverine.Services;
 
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using Wolverine;
+using Wolverine.Configuration;
 using Wolverine.Runtime.Handlers;
 
 namespace DataStudio.Wolverine.Tests.Modules;
@@ -14,8 +17,9 @@ namespace DataStudio.Wolverine.Tests.Modules;
 /// </summary>
 public class WolverineRuntimeHandlerPartsTests
 {
-    private static IHost Build(Action<WolverineOptions> configure) => Host.CreateDefaultBuilder()
+    private static IHost Build(Action<WolverineOptions> configure, Action<IServiceCollection>? services = null) => Host.CreateDefaultBuilder()
         .UseEnvironment(Environments.Production)
+        .ConfigureServices(x => services?.Invoke(x))
         .UseWolverine(options =>
         {
             options.ServiceName = "wm-8";
@@ -66,6 +70,31 @@ public class WolverineRuntimeHandlerPartsTests
 
         snapshot.Chains.Should().BeEmpty();
         snapshot.SearchedAssemblies.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void The_http_endpoints_are_the_routes_whose_metadata_holds_a_wolverine_chain()
+    {
+        List<Microsoft.AspNetCore.Http.Endpoint> routes = [];
+        using IHost host = Build(static options => options.Discovery.DisableConventionalDiscovery(), x => x.AddSingleton<EndpointDataSource>(_ => new DefaultEndpointDataSource(routes)));
+        Group(host, (typeof(PingWork), nameof(PingWork.Handle)));
+        IChain chain = host.Services.GetRequiredService<HandlerGraph>().AllChains().First();
+
+        // What Wolverine.HTTP does to every endpoint it maps (HttpChain.cs: .WithMetadata(this)), with a chain of the graph in its place; and an application's own endpoint, which has none.
+        routes.Add(new Microsoft.AspNetCore.Http.Endpoint(static _ => Task.CompletedTask, new EndpointMetadataCollection(chain), "wolverine get"));
+        routes.Add(new Microsoft.AspNetCore.Http.Endpoint(static _ => Task.CompletedTask, new EndpointMetadataCollection(chain), "wolverine post"));
+        routes.Add(new Microsoft.AspNetCore.Http.Endpoint(static _ => Task.CompletedTask, new EndpointMetadataCollection("anything else"), "minimal api"));
+
+        new WolverineRuntimeHandlerParts(host.Services).Read().HttpEndpoints.Should().Be(2);
+    }
+
+    [Fact]
+    public void A_host_with_no_routing_has_no_http_endpoint()
+    {
+        using IHost host = Build(static options => options.Discovery.DisableConventionalDiscovery());
+        Group(host);
+
+        new WolverineRuntimeHandlerParts(host.Services).Read().HttpEndpoints.Should().Be(0);
     }
 
     [Fact]

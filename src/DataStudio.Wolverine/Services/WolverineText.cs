@@ -1343,8 +1343,17 @@ internal static class WolverineText
 
     /// <summary>The empty state's sentence when Wolverine has no handler.</summary>
     public const string NoHandlersDescription =
-        "No chain of handlers is configured. A handler is found by its type name (it ends in Handler or Consumer) or by its attribute, in the assemblies below; "
-        + "include the assembly that holds yours with IncludeAssembly or by setting the application assembly.";
+        "If this application should handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: a handler is found by its type name (it ends in Handler or Consumer) "
+        + "or by its attribute, in the assemblies below.";
+
+    /// <summary>The empty state's title when Wolverine has no handler and the host maps Wolverine.HTTP endpoints.</summary>
+    public const string NoHandlersHttpTitle = "This application handles no messages";
+
+    /// <summary>The empty state's sentence when Wolverine has no handler and the host maps Wolverine.HTTP endpoints.</summary>
+    /// <param name="count">How many HTTP endpoints, as the page writes a count.</param>
+    public static string NoHandlersHttpDescription(string count) =>
+        $"Wolverine runs {count} HTTP {(count == "1" ? "endpoint" : "endpoints")} here and found no message handler. If the application should also handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: "
+        + "a handler is found by its type name (it ends in Handler or Consumer) or by its attribute.";
 
     /// <summary>The line that introduces the assemblies Wolverine searched.</summary>
     public const string SearchedAssembliesLabel = "Assemblies searched";

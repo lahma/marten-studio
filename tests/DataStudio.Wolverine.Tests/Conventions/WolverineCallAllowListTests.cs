@@ -239,6 +239,7 @@ public partial class WolverineCallAllowListTests
         // WM-8: Message handlers, the application's configuration from memory through plain getters, with no descriptor, no route, no invoker and no code generation.
         (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened the page, which the host's start precedes"),
         (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.Handlers.HandlerGraph GetService[HandlerGraph](System.IServiceProvider)", "read: Wolverine's handler graph, a singleton of the container (WolverineOptions.HandlerGraph is internal)"),
+        (HandlerParts, typeof(Microsoft.AspNetCore.Http.EndpointMetadataCollection), "Wolverine.Configuration.IChain GetMetadata[IChain]()", "read: whether an ASP.NET Core endpoint carries a Wolverine chain in its metadata (Wolverine.HTTP adds its HttpChain to every endpoint it maps), which is only counted; the chain is never read"),
         (HandlerParts, typeof(IWolverineRuntime), "Wolverine.WolverineOptions get_Options()", "read: the application's options, in memory"),
         (HandlerParts, typeof(WolverineOptions), "Wolverine.TransportCollection get_Transports()", "read: the application's transports, in memory"),
         (HandlerParts, typeof(WolverineOptions), "System.Reflection.Assembly get_ApplicationAssembly()", "read: the application assembly, which Wolverine searches for handlers"),
