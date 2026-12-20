@@ -82,7 +82,22 @@ public class WolverineDeadLettersPageTests
 
         Row(page, 0)[0].Should().Be("Not recorded");
         page.Find("table.ms-table tbody td:nth-child(1) span").ClassList.Should().Contain("ms-muted");
-        page.Markup.Should().NotContain("0001");
+        page.Markup.Should().NotContain("0001-01-01");
+    }
+
+    [Fact]
+    public void A_group_with_no_recorded_time_says_not_recorded_in_both_time_cells_and_never_says_never()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Lost", unrecordedTime: true));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Fine", failedAt: Noon));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
+
+        string[] lost = [.. page.FindAll("table.ms-table tbody tr").Single(static x => x.QuerySelector("td")!.TextContent.Contains("Lost", StringComparison.Ordinal)).QuerySelectorAll("td").Select(static x => Text(x))];
+        lost[2..].Should().Equal("Not recorded", "Not recorded");
+        page.Markup.Should().NotContain("never").And.NotContain("0001-01-01");
     }
 
     [Fact]

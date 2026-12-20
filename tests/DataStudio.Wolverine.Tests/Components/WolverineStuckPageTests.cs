@@ -77,6 +77,21 @@ public class WolverineStuckPageTests
     }
 
     [Fact]
+    public void An_envelope_stored_with_no_time_says_not_recorded_muted_in_its_time_cell_and_never_the_first_year()
+    {
+        (WolverineShellContext context, FakeDurableStore store) = Rig();
+        using WolverineShellContext owner = context;
+        store.Incoming.Add(FakeDurableStore.Stuck("Orders.PlaceOrder", DateTimeOffset.MinValue));
+
+        IRenderedComponent<WolverineStuck> page = Open(context);
+
+        IElement cell = page.Find("table.ms-table tbody tr td:nth-child(3)");
+        Text(cell).Should().Be("Not recorded");
+        cell.QuerySelector("span")!.ClassList.Should().Contain("ms-muted");
+        page.Markup.Should().NotContain("0001-01-01");
+    }
+
+    [Fact]
     public void A_settled_page_has_exactly_one_main_no_inline_style_and_every_table_in_its_own_scroll_region()
     {
         (WolverineShellContext context, FakeDurableStore store) = Rig();

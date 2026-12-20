@@ -20,11 +20,11 @@ internal enum WolverineStuckKind
 /// <param name="Id">The envelope's id.</param>
 /// <param name="MessageType">The message type's name.</param>
 /// <param name="Address">Where an incoming envelope was received or an outgoing one goes, or <see langword="null" />.</param>
-/// <param name="Time">The time that makes it stuck: when it was sent, or for a scheduled message when it was due.</param>
+/// <param name="Time">The time that makes it stuck: when it was sent, or for a scheduled message when it was due; <see langword="null" /> when Wolverine recorded none (stored at minus infinity).</param>
 /// <param name="OwnerId">The node that owns it, or 0 for none.</param>
 /// <param name="Attempts">How many times it was attempted.</param>
 /// <param name="TenantId">The envelope's tenant, or <see langword="null" /> (Wolverine's default tenant is none).</param>
-internal sealed record WolverineStuckRow(Guid Id, string MessageType, string? Address, DateTimeOffset Time, int OwnerId, int Attempts, string? TenantId);
+internal sealed record WolverineStuckRow(Guid Id, string MessageType, string? Address, DateTimeOffset? Time, int OwnerId, int Attempts, string? TenantId);
 
 /// <summary>One kind's answer.</summary>
 /// <param name="Kind">The kind.</param>
@@ -171,7 +171,7 @@ internal sealed class WolverineStuckMessagesService(WolverineAuthorization autho
 
         foreach (Envelope envelope in load.Result)
         {
-            DateTimeOffset when = kind == WolverineStuckKind.ScheduledPastDue ? envelope.ScheduledTime ?? envelope.SentAt : envelope.SentAt;
+            DateTimeOffset? when = WolverineDisplay.Recorded(kind == WolverineStuckKind.ScheduledPastDue ? envelope.ScheduledTime ?? envelope.SentAt : envelope.SentAt);
 
             rows.Add(new WolverineStuckRow(
                 envelope.Id,
