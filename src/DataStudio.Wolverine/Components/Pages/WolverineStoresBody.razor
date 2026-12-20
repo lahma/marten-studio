@@ -41,6 +41,12 @@
                 @* The total spans stores, so it links nowhere: each row's own number opens that store's dead letters. *@
                 <Fact Value="@WolverineDisplay.Number(deadLetters)" Label="@WolverineDisplay.Noun(deadLetters, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun)" />
             }
+            @if (latchedSenders > 0 && rows.Count > 0)
+            {
+                @* This node's own view, read from memory (no store is read for it): the durable senders that stopped sending leave what they would send in the outbox, which the Outgoing column counts. A fact of the status line (D55), linked to the
+                   Endpoints panel that names them, and its note says what it explains. It is drawn only while one is latched, and only to a visitor who has a store row. *@
+                <Fact Value="@WolverineDisplay.Number(latchedSenders)" Label="@WolverineDisplay.Noun(latchedSenders, WolverineText.LatchedSenderNoun, WolverineText.LatchedSendersNoun)" Href="@EndpointsHref" Note="@WolverineText.LatchedSendersNote" NoteLabel="@WolverineText.LatchedSendersNoteLabel" />
+            }
         </FactLine>
 
         @if (rows.Count == 0)
@@ -138,12 +144,6 @@
                     </table>
                 </TableScroll>
             </div>
-
-            @if (latchedSenders > 0)
-            {
-                @* This node's own view, read from memory (no store is read for it): a sender that stopped sending leaves what it would send in the outbox, which the counts above show growing. *@
-                <p class="ms-muted" role="status">@WolverineText.LatchedSendersLine(WolverineDisplay.Number(latchedSenders)) <a href="@HandlersHref">@WolverineText.LatchedSendersLink</a></p>
-            }
         }
     }
 </div>
@@ -173,7 +173,8 @@
 
     private string StuckHref(string? store) => WolverineAddress.Href(WolverineAddress.StuckRoute, store, State.Tenant);
 
-    private string HandlersHref => WolverineAddress.Href(WolverineAddress.HandlersRoute, State.ActiveStore?.Store, State.Tenant);
+    /// <summary>The Endpoints panel of Message handlers, which the address's fragment lands on.</summary>
+    private string EndpointsHref => WolverineAddress.Href(WolverineAddress.HandlersRoute, State.ActiveStore?.Store, State.Tenant) + "#" + WolverineAddress.EndpointsPanelId;
 
     private string DeadLettersHref(string? store) => WolverineAddress.Href(WolverineAddress.DeadLettersRoute, store, State.Tenant);
 
@@ -313,12 +314,12 @@
         }
     }
 
-    /// <summary>How many sending agents of this node are latched: in memory, and a failure of it costs this line only, never the table.</summary>
+    /// <summary>How many durable sending agents of this node are latched (what they would send waits in the outbox, which Outgoing counts): in memory, and a failure of it costs this fact only, never the table.</summary>
     private int LatchedSenders()
     {
         try
         {
-            return Agents.Read().LatchedSenders;
+            return Agents.Read().LatchedDurableSenders;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

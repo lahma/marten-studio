@@ -62,22 +62,29 @@ internal sealed record WolverineHandlersFilter
 /// <param name="SearchedAssemblies">The assemblies searched for handlers.</param>
 /// <param name="HttpEndpoints">How many HTTP endpoints Wolverine.HTTP mapped in the host.</param>
 /// <param name="Now">The time the page was read, which the agents' times are told against.</param>
-internal sealed record WolverineHandlersPage(IReadOnlyList<WolverineHandlerChain> Chains, int TotalChains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies, int HttpEndpoints = 0, DateTimeOffset Now = default)
+/// <param name="OnlyAgents">The rows of agents this node holds whose address matches no endpoint Wolverine lists (3.1.2): each has its address cleaned, its Sending or Listening state and no name.</param>
+internal sealed record WolverineHandlersPage(IReadOnlyList<WolverineHandlerChain> Chains, int TotalChains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies, int HttpEndpoints = 0, DateTimeOffset Now = default, IReadOnlyList<WolverineEndpointInfo>? OnlyAgents = null)
 {
     /// <summary>Whether Wolverine holds no handler chain at all.</summary>
     public bool NoHandlers => TotalChains == 0;
 
-    /// <summary>How many endpoints have a sending agent on this node that is latched.</summary>
-    public int LatchedSenders => Endpoints.Count(static x => x.Sender is { Latched: true });
+    /// <summary>The rows of agents that match no endpoint.</summary>
+    public IReadOnlyList<WolverineEndpointInfo> AgentRows => OnlyAgents ?? [];
 
-    /// <summary>How many endpoints have a listener on this node that does not take messages.</summary>
-    public int ListenersNotAccepting => Endpoints.Count(static x => x.Listener is { IsAccepting: false });
+    /// <summary>Every row of the Endpoints table: the endpoints Wolverine lists, and the agents of this node that match none, by address.</summary>
+    public IReadOnlyList<WolverineEndpointInfo> Rows => AgentRows.Count == 0 ? Endpoints : [.. Endpoints.Concat(AgentRows).OrderBy(static x => x.Uri, StringComparer.Ordinal)];
 
-    /// <summary>Whether something on this node needs attention: a latched sender, or a listener that does not take messages.</summary>
-    public bool NeedsAttention => LatchedSenders > 0 || ListenersNotAccepting > 0;
+    /// <summary>How many rows have a sending agent on this node that is latched.</summary>
+    public int LatchedSenders => Rows.Count(static x => x.Sender is { Latched: true });
+
+    /// <summary>How many rows have a listener on this node that needs attention (too busy, latched on every node, or a faulted receiver).</summary>
+    public int ListenersNeedingAttention => Rows.Count(static x => x.Listener is { NeedsAttention: true });
+
+    /// <summary>Whether something on this node needs attention: a latched sender, or a listener that needs it.</summary>
+    public bool NeedsAttention => LatchedSenders > 0 || ListenersNeedingAttention > 0;
 
     /// <summary>Whether one of Wolverine's own endpoints is what needs attention, which the table folds away unless it is asked for.</summary>
-    public bool SystemNeedsAttention => Endpoints.Any(static x => x.IsSystem && (x.Sender is { Latched: true } || x.Listener is { IsAccepting: false }));
+    public bool SystemNeedsAttention => Rows.Any(static x => x.IsSystem && (x.Sender is { Latched: true } || x.Listener is { NeedsAttention: true }));
 }
 
 /// <summary>
@@ -124,21 +131,44 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts, IWo
             return type != 0 ? type : string.CompareOrdinal(FirstHandler(left), FirstHandler(right));
         });
 
-        // This node's agents are matched to an endpoint by its address, before the address is cleaned. An endpoint this node has no agent for shows none: another node may have it, and this one cannot see that.
-        List<WolverineEndpointInfo> endpoints =
-        [
-            .. snapshot.Endpoints.Select(x => x with
+        // This node's agents are matched to an endpoint by its raw address, and only the cleaned address is kept in the page's model (a raw one, which may hold a secret, stays nowhere a later edit could render it). An endpoint this node has
+        // no agent for shows none: another node may have it, and this one cannot see that. An agent whose address matches no endpoint has a row of its own, so that both pages count what the table shows.
+        HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
+        List<WolverineEndpointInfo> endpoints = [];
+
+        foreach (WolverineEndpointInfo endpoint in snapshot.Endpoints)
+        {
+            known.Add(endpoint.Uri);
+            endpoints.Add(endpoint with
             {
-                Uri = WolverineDisplay.Address(x.Uri),
-                Name = WolverineDisplay.Address(x.Name),
-                Sender = SenderFor(node, x.Uri),
-                Listener = ListenerFor(node, x.Uri),
-            }),
-        ];
+                Uri = WolverineDisplay.Address(endpoint.Uri),
+                Name = WolverineDisplay.Address(endpoint.Name),
+                Sender = Cleaned(SenderFor(node, endpoint.Uri)),
+                Listener = Cleaned(ListenerFor(node, endpoint.Uri)),
+            });
+        }
+
         endpoints.Sort(static (left, right) => string.CompareOrdinal(left.Uri, right.Uri));
 
-        return new WolverineHandlersPage(matched, snapshot.Chains.Count, endpoints, snapshot.SearchedAssemblies, snapshot.HttpEndpoints, time.GetUtcNow());
+        List<WolverineEndpointInfo> onlyAgents = [];
+        HashSet<string> added = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string address in node.Senders.Select(static x => x.Destination).Concat(node.Listeners.Select(static x => x.Uri)))
+        {
+            if (!known.Contains(address) && added.Add(address))
+            {
+                onlyAgents.Add(new WolverineEndpointInfo(
+                    WolverineDisplay.Address(address), string.Empty, string.Empty, string.Empty, false, string.Empty, false, string.Empty, null,
+                    Cleaned(SenderFor(node, address)), Cleaned(ListenerFor(node, address)), AgentOnly: true));
+            }
+        }
+
+        return new WolverineHandlersPage(matched, snapshot.Chains.Count, endpoints, snapshot.SearchedAssemblies, snapshot.HttpEndpoints, time.GetUtcNow(), onlyAgents);
     }
+
+    private static WolverineSendingAgentInfo? Cleaned(WolverineSendingAgentInfo? sender) => sender is null ? null : sender with { Destination = WolverineDisplay.Address(sender.Destination) };
+
+    private static WolverineListenerInfo? Cleaned(WolverineListenerInfo? listener) => listener is null ? null : listener with { Uri = WolverineDisplay.Address(listener.Uri) };
 
     /// <summary>The sending agent for an address: a latched one when several answer it, else the first.</summary>
     private static WolverineSendingAgentInfo? SenderFor(WolverineAgentsSnapshot node, string uri)
@@ -156,14 +186,14 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts, IWo
         return found;
     }
 
-    /// <summary>The listener on an address: one that does not take messages when several answer it, else the first.</summary>
+    /// <summary>The listener on an address: one that needs attention when several answer it, else the first.</summary>
     private static WolverineListenerInfo? ListenerFor(WolverineAgentsSnapshot node, string uri)
     {
         WolverineListenerInfo? found = null;
 
         foreach (WolverineListenerInfo listener in node.Listeners)
         {
-            if (string.Equals(listener.Uri, uri, StringComparison.OrdinalIgnoreCase) && (found is null || (!listener.IsAccepting && found.IsAccepting)))
+            if (string.Equals(listener.Uri, uri, StringComparison.OrdinalIgnoreCase) && (found is null || (listener.NeedsAttention && !found.NeedsAttention)))
             {
                 found = listener;
             }

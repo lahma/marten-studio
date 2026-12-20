@@ -165,8 +165,8 @@
 
     private string Href(WolverineHandlersFilter view) => view.Href(State.ActiveStore?.Store, State.Tenant);
 
-    /// <summary>The endpoints the table lists: the application's own, and Wolverine's too when the box is checked.</summary>
-    private IEnumerable<WolverineEndpointInfo> ShownEndpoints => page is null ? [] : page.Endpoints.Where(x => showSystem || !x.IsSystem);
+    /// <summary>The rows the table lists: the application's own endpoints, and Wolverine's too when the box is checked, and the agents of this node that match no endpoint.</summary>
+    private IEnumerable<WolverineEndpointInfo> ShownEndpoints => page is null ? [] : page.Rows.Where(x => showSystem || !x.IsSystem);
 
     /// <summary>The endpoints' summary: what needs attention on this node, or how many endpoints there are.</summary>
     private string EndpointsSummary
@@ -180,17 +180,20 @@
                 parts.Add(WolverineText.SendersLatched(WolverineDisplay.Number(page.LatchedSenders)));
             }
 
-            if (page.ListenersNotAccepting > 0)
+            if (page.ListenersNeedingAttention > 0)
             {
-                parts.Add(WolverineText.ListenersNotAccepting(WolverineDisplay.Number(page.ListenersNotAccepting)));
+                parts.Add(WolverineText.ListenersNeedingAttention(WolverineDisplay.Number(page.ListenersNeedingAttention)));
             }
 
             return parts.Count > 0 ? string.Join(WolverineText.AgentsSummarySeparator, parts) : WolverineText.EndpointsSummary(WolverineDisplay.Number(page.Endpoints.Count));
         }
     }
 
-    private string SenderTitle(WolverineSendingAgentInfo sender) =>
-        sender.LastMessageSentAt is { } sent ? WolverineText.SenderLastSent(Ago(sent)) : WolverineText.SenderNeverSent;
+    /// <summary>What a latch means for what the sender would send: it waits in the outbox when the agent is durable, and in this node's memory when it is not.</summary>
+    private static string LatchedTitle(WolverineSendingAgentInfo sender) => sender.IsDurable ? WolverineText.SenderLatchedDurable : WolverineText.SenderLatchedInMemory;
+
+    /// <summary>The class of a listener's words: a chip in the warning tone for one that needs attention, muted for one that is paused, stopped or unknown (which are not attention), plain for one that accepts.</summary>
+    private static string? ListenerClass(WolverineListenerInfo listener) => listener.NeedsAttention ? "ms-chip ms-chip-warning" : listener.IsAccepting ? null : "ms-muted";
 
     private string? ListenerTitle(WolverineListenerInfo listener) =>
         listener.LastQueueActivityAt is { } moved ? WolverineText.ListenerLastActivity(Ago(moved)) : null;
@@ -201,7 +204,7 @@
     private int SystemEndpoints => page is null ? 0 : page.Endpoints.Count(static x => x.IsSystem);
 
     private RenderFragment EndpointsPanel =>
-        @<Collapsible Title="@WolverineText.EndpointsTitle" RememberKey="wolverine.handlers.endpoints" Attention="@(page!.NeedsAttention)">
+        @<Collapsible Title="@WolverineText.EndpointsTitle" RememberKey="wolverine.handlers.endpoints" Id="@WolverineAddress.EndpointsPanelId" Attention="@(page!.NeedsAttention)">
             <Summary>@EndpointsSummary</Summary>
             <ChildContent>
                 <p class="ms-muted">@WolverineText.AgentsNote</p>
@@ -255,26 +258,27 @@
                                         {
                                             <td class="ms-table-cell" title="@endpoint.Name">@WolverineDisplay.ShortAddress(endpoint.Name)</td>
                                         }
+                                        @* An agent of this node that matches no endpoint is an address and its state: the endpoint's own columns are empty. *@
                                         <td class="ms-table-cell ms-table-cell-mono">@endpoint.Transport</td>
                                         <td class="ms-table-cell">@endpoint.BrokerRole</td>
-                                        <td class="ms-table-cell">@(endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>
+                                        <td class="ms-table-cell">@(endpoint.AgentOnly ? null : endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>
                                         <td class="ms-table-cell">
                                             @if (endpoint.Sender is { } sender)
                                             {
                                                 @if (sender.Latched)
                                                 {
-                                                    <span class="ms-chip ms-chip-warning" title="@WolverineText.SenderLatchedWhy">@WolverineText.SenderLatched</span>
+                                                    <span class="ms-chip ms-chip-warning" title="@LatchedTitle(sender)">@WolverineText.SenderLatched</span>
                                                 }
                                                 else
                                                 {
-                                                    <span title="@SenderTitle(sender)">@WolverineText.SenderSending</span>
+                                                    <span>@WolverineText.SenderSending</span>
                                                 }
                                             }
                                         </td>
                                         <td class="ms-table-cell">
                                             @if (endpoint.Listener is { } listener)
                                             {
-                                                <span class="@(listener.IsAccepting ? null : "ms-chip ms-chip-warning")" title="@ListenerTitle(listener)">@WolverineDisplay.Listener(listener)</span>
+                                                <span class="@ListenerClass(listener)" title="@ListenerTitle(listener)">@WolverineDisplay.Listener(listener)</span>
                                             }
                                         </td>
                                         <td class="ms-table-cell">@endpoint.Mode</td>

@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Wolverine.Logging;
 using Wolverine.Persistence.Durability;
+using Wolverine.Transports;
 
 namespace DataStudio.Wolverine.Tests.Components;
 
@@ -344,40 +345,62 @@ public class WolverineStoresPageTests
         FakeMessageStore.FetchCalls(billing).Should().Be(1);
     }
 
+    private static WolverineShellContext ContextWith(FakeStoreParts parts, WolverineAgentsSnapshot agents) =>
+        new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(agents))));
+
+    private static IElement[] LatchedFacts(IRenderedComponent<WolverineHome> page) =>
+        [.. page.FindAll(".ms-fact-line li.ms-fact").Where(static x => x.TextContent.Contains("latched sender", StringComparison.Ordinal))];
+
     [Fact]
-    public async Task A_node_with_a_latched_sender_says_so_under_the_table_with_a_link_to_the_endpoints_and_one_without_says_nothing()
+    public async Task A_node_with_durable_latched_senders_says_so_as_a_linked_fact_of_the_status_line_whose_note_explains_the_outgoing_column()
     {
         (FakeStoreParts parts, _, _) = TwoStores();
         WolverineAgentsSnapshot agents = new(
-            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null), new WolverineSendingAgentInfo("kafka://topic/audit", true, true, null), new WolverineSendingAgentInfo("local://ok", false, false, null)],
+            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true), new WolverineSendingAgentInfo("kafka://topic/audit", true, true), new WolverineSendingAgentInfo("http://example.com/hook", true, false), new WolverineSendingAgentInfo("local://ok", false, true)],
             []);
-        using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(agents))));
+        using WolverineShellContext context = ContextWith(parts, agents);
 
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
-        IElement line = page.Find("p[role=status]");
-        Regex(line.TextContent).Should().Be("On this node, 2 senders are latched: what they would send stays in the outbox until they recover. Message handlers › Endpoints");
-        line.QuerySelector("a")!.GetAttribute("href").Should().Contain("wolverine/handlers");
-        line.Closest("[data-ms-main]").Should().BeNull("the table is the page's one main");
+        IElement fact = LatchedFacts(page).Should().ContainSingle("it is a fact of the monitor's status line (D55), above the table").Which;
+        Regex(fact.QuerySelector("a.ms-fact-link")!.TextContent).Should().Be("2 latched senders", "the latched sender that is not durable waits in memory, not in the outbox, and is not counted");
+        fact.QuerySelector("a.ms-fact-link")!.GetAttribute("href").Should().Contain("wolverine/handlers").And.EndWith("#ms-wm-endpoints");
+        fact.TextContent.Should().Contain("these durable senders stopped sending, so what they would send waits in the outbox until they recover, and the Outgoing counts include it").And.Contain("this node's own view");
+        fact.QuerySelector(".ms-hint, button")!.Should().NotBeNull();
+        page.FindAll("p").Where(static x => x.TextContent.Contains("latched", StringComparison.Ordinal) && x.Closest(".ms-hint") is null).Should().BeEmpty("no standing paragraph says it");
         page.FindAll("[data-ms-main]").Should().ContainSingle();
-
-        (FakeStoreParts quietParts, _, _) = TwoStores();
-        using WolverineShellContext quiet = new(quietParts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", false, true, null)], [])))));
-
-        (await OpenAsync(quiet)).FindAll("p[role=status]").Should().BeEmpty("a node whose senders all send has nothing to say");
     }
 
     [Fact]
     public async Task One_latched_sender_is_singular()
     {
         (FakeStoreParts parts, _, _) = TwoStores();
-        using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null)], [])))));
+        using WolverineShellContext context = ContextWith(parts, new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true)], []));
 
-        Regex((await OpenAsync(context)).Find("p[role=status]").TextContent).Should().StartWith("On this node, 1 sender is latched: what it would send stays in the outbox until it recovers.");
+        Regex(LatchedFacts(await OpenAsync(context)).Should().ContainSingle().Which.QuerySelector("a.ms-fact-link")!.TextContent).Should().Be("1 latched sender");
     }
 
     [Fact]
-    public async Task A_read_of_the_agents_that_throws_costs_the_line_and_not_the_table()
+    public async Task A_latched_sender_that_is_not_durable_a_paused_local_queue_and_working_senders_draw_no_fact()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        WolverineAgentsSnapshot[] quiet =
+        [
+            new([new WolverineSendingAgentInfo("http://example.com/hook", true, false)], []),
+            new([new WolverineSendingAgentInfo("kafka://topic/orders", false, true)], []),
+            WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://syncinventory/", ListeningStatus.Paused, queue: 7)], []),
+        ];
+
+        foreach (WolverineAgentsSnapshot agents in quiet)
+        {
+            using WolverineShellContext context = ContextWith(parts, agents);
+
+            LatchedFacts(await OpenAsync(context)).Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task A_read_of_the_agents_that_throws_costs_the_fact_and_not_the_table()
     {
         (FakeStoreParts parts, _, _) = TwoStores();
         using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new ThrowingAgentParts())));
@@ -385,19 +408,19 @@ public class WolverineStoresPageTests
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
-        page.FindAll("p[role=status]").Should().BeEmpty();
+        LatchedFacts(page).Should().BeEmpty();
     }
 
     [Fact]
     public async Task A_visitor_who_may_see_no_store_is_told_nothing_of_the_node_either()
     {
-        using WolverineShellContext context = new(new FakeStoreParts(), null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null)], [])))));
+        using WolverineShellContext context = ContextWith(new FakeStoreParts(), new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true)], []));
         context.Navigate("studio/wolverine");
         IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
 
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
-        page.FindAll("p[role=status]").Should().BeEmpty();
+        LatchedFacts(page).Should().BeEmpty();
     }
 
     private sealed class ThrowingAgentParts : IWolverineAgentParts

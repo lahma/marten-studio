@@ -502,6 +502,10 @@ public class SharedPartsTests
         calm.HasAttribute("data-ms-current").Should().BeFalse();
         urgent.HasAttribute("open").Should().BeTrue();
         urgent.HasAttribute("data-ms-current").Should().BeTrue("the script opens a fold that holds what needs attention whatever was stored, and stores nothing of it");
+        calm.HasAttribute("id").Should().BeFalse("no id was asked for");
+
+        IElement named = context.Render<Collapsible>(parameters => parameters.Add(x => x.RememberKey, "k.named").Add(x => x.Title, "Endpoints").Add(x => x.Id, "ms-wm-endpoints")).Find("details.ms-collapsible");
+        named.Id.Should().Be("ms-wm-endpoints", "a link to #ms-wm-endpoints lands on the panel");
     }
 
     [Fact]

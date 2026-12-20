@@ -37,6 +37,9 @@ internal static class WolverineAddress
     /// <summary>The message handlers.</summary>
     public const string HandlersRoute = "wolverine/handlers";
 
+    /// <summary>The element id of the Endpoints panel of the message handlers, which a link from another page lands on.</summary>
+    public const string EndpointsPanelId = "ms-wm-endpoints";
+
     /// <summary>One dead letter, below its list's address (as the store kit's detail pages are below their lists'), so the rail lights the list.</summary>
     public const string DeadLetterRoute = "wolverine/dead-letters/message";
 

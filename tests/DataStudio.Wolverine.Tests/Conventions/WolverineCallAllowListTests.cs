@@ -269,7 +269,7 @@ public partial class WolverineCallAllowListTests
         (HandlerParts, typeof(Endpoint), "System.String get_BrokerRole()", "read: what an endpoint is at its broker (virtual: a transport sets or overrides it with a constant)"),
         (HandlerParts, typeof(Endpoint), "System.String get_ExternalSystemName()", "read: a plain getter of an endpoint"),
 
-        // 3.1.2 (issue #267): this node's sending agents and listeners, from memory. Four plain getters of a sending agent and five of a listener; no method of either is ever called (the ban list holds every one).
+        // 3.1.2 (issue #267): this node's sending agents and listeners, from memory. Three plain getters of a sending agent (never LastMessageSentAt: Wolverine starts it at the agent's build time and a local queue answers now), five of a listener and the two of a local queue's circuit (a sending agent that is an IListenerCircuit is a local queue, told by a type test, never a call); no method of either is ever called (the ban list holds every one).
         (AgentParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened the page, which the host's start precedes"),
         (AgentParts, typeof(IWolverineRuntime), "Wolverine.Configuration.IEndpointCollection get_Endpoints()", "read: the runtime's endpoint collection, in memory"),
         (AgentParts, typeof(IEndpointCollection), "System.Collections.Generic.IEnumerable`1[Wolverine.Transports.Sending.ISendingAgent] ActiveSendingAgents()", "read: the sending agents this node has started, an enumeration of a map in memory (read in 7.0.0 and 7.2.0: _senders.Enumerate().Select(...))"),
@@ -277,7 +277,6 @@ public partial class WolverineCallAllowListTests
         (AgentParts, typeof(ISendingAgent), "System.Uri get_Destination()", "read: where a sending agent sends"),
         (AgentParts, typeof(ISendingAgent), "Boolean get_Latched()", "read: whether a sending agent stopped sending (a plain getter)"),
         (AgentParts, typeof(ISendingAgent), "Boolean get_IsDurable()", "read: whether a sending agent sends through the outbox (a plain getter)"),
-        (AgentParts, typeof(ISendingAgent), "System.DateTimeOffset get_LastMessageSentAt()", "read: when a sending agent last sent"),
         (AgentParts, typeof(IListeningAgent), "System.Uri get_Uri()", "read: the address a listener listens on"),
         (AgentParts, typeof(IListenerCircuit), "Wolverine.Transports.ListeningStatus get_Status()", "read: what a listener is doing (a property with a private setter)"),
         (AgentParts, typeof(IListenerCircuit), "Int32 get_QueueCount()", "read: the messages a listener's receiver holds (a count of its in-memory queue)"),
@@ -347,7 +346,6 @@ public partial class WolverineCallAllowListTests
         (typeof(ISendingAgent), "get_Destination"),
         (typeof(ISendingAgent), "get_Latched"),
         (typeof(ISendingAgent), "get_IsDurable"),
-        (typeof(ISendingAgent), "get_LastMessageSentAt"),
         (typeof(IListenerCircuit), "get_Status"),
         (typeof(IListenerCircuit), "get_QueueCount"),
         (typeof(IListeningAgent), "get_Uri"),
@@ -578,7 +576,8 @@ public partial class WolverineCallAllowListTests
     [InlineData(typeof(ISendingAgent), "get_Destination", false)]
     [InlineData(typeof(ISendingAgent), "get_Latched", false)]
     [InlineData(typeof(ISendingAgent), "get_IsDurable", false)]
-    [InlineData(typeof(ISendingAgent), "get_LastMessageSentAt", false)]
+    [InlineData(typeof(ISendingAgent), "get_LastMessageSentAt", true)]
+    [InlineData(typeof(SendingAgent), "get_LastMessageSentAt", true)]
     [InlineData(typeof(SendingAgent), "get_Latched", false)]
     [InlineData(typeof(IListeningAgent), "get_Uri", false)]
     [InlineData(typeof(IListeningAgent), "get_Status", false)]

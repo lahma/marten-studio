@@ -123,14 +123,19 @@ internal static class WolverineText
     /// <summary>The accessible name of the table of stores.</summary>
     public const string MessageStoresTableLabel = "Message stores";
 
-    /// <summary>The line under the stores' table when this node holds latched senders (3.1.2, issue #267): what it means for the outbox.</summary>
-    /// <param name="count">How many senders, as the page writes a count.</param>
-    public static string LatchedSendersLine(string count) => count == "1"
-        ? "On this node, 1 sender is latched: what it would send stays in the outbox until it recovers."
-        : $"On this node, {count} senders are latched: what they would send stays in the outbox until they recover.";
+    /// <summary>The noun of a latched sender in the status line of Message stores (3.1.2, issue #267).</summary>
+    public const string LatchedSenderNoun = "latched sender";
 
-    /// <summary>The link of <see cref="LatchedSendersLine" />, to the endpoints it names.</summary>
-    public const string LatchedSendersLink = "Message handlers › Endpoints";
+    /// <summary>The plural of <see cref="LatchedSenderNoun" />.</summary>
+    public const string LatchedSendersNoun = "latched senders";
+
+    /// <summary>The note of the latched-senders fact: what it explains of the Outgoing column, whose view it is, and where the senders are named.</summary>
+    public const string LatchedSendersNote =
+        "On this node, these durable senders stopped sending, so what they would send waits in the outbox until they recover, and the Outgoing counts include it. This is this node's own view: another node of the application has its own senders. "
+        + "The Endpoints panel of Message handlers names them.";
+
+    /// <summary>The accessible name of the note of the latched-senders fact.</summary>
+    public const string LatchedSendersNoteLabel = "About latched senders";
 
     /// <summary>What the first page's About says: what the numbers are and how often they are read.</summary>
     public const string MessageStoresAbout =
@@ -1547,15 +1552,11 @@ internal static class WolverineText
     /// <summary>The word for a sending agent that stopped sending: what it would send waits until it recovers.</summary>
     public const string SenderLatched = "latched";
 
-    /// <summary>The title of a sending agent: when it last sent.</summary>
-    /// <param name="ago">How long ago, as the page tells a time.</param>
-    public static string SenderLastSent(string ago) => $"Last sent {ago}";
+    /// <summary>The title of a latched sending agent that is durable: what a latch means for what it would send.</summary>
+    public const string SenderLatchedDurable = "Latched: what it would send waits in the outbox until it recovers.";
 
-    /// <summary>The title of a sending agent that has sent nothing since it started.</summary>
-    public const string SenderNeverSent = "Has not sent since it started";
-
-    /// <summary>The title of a latched sending agent: what a latch means.</summary>
-    public const string SenderLatchedWhy = "This node's sending agent stopped sending. What it would send stays in the outbox until it recovers.";
+    /// <summary>The title of a latched sending agent that is not durable: what it would send is in this node's memory.</summary>
+    public const string SenderLatchedInMemory = "Latched: what it would send waits in this node's memory.";
 
     /// <summary>The word for a listener that takes messages.</summary>
     public const string ListenerAccepting = "accepting";
@@ -1590,9 +1591,9 @@ internal static class WolverineText
     /// <param name="count">How many, as the page writes a count.</param>
     public static string SendersLatched(string count) => count == "1" ? "1 sender latched" : $"{count} senders latched";
 
-    /// <summary>What the endpoints' summary says when listeners do not take messages.</summary>
+    /// <summary>What the endpoints' summary says when listeners need attention: too busy, latched on every node, or a faulted receiver. A paused or stopped listener is shown in its words and is not counted.</summary>
     /// <param name="count">How many, as the page writes a count.</param>
-    public static string ListenersNotAccepting(string count) => count == "1" ? "1 listener not accepting" : $"{count} listeners not accepting";
+    public static string ListenersNeedingAttention(string count) => count == "1" ? "1 listener needs attention" : $"{count} listeners need attention";
 
     /// <summary>What separates the parts of the endpoints' summary.</summary>
     public const string AgentsSummarySeparator = " · ";

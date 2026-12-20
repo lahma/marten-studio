@@ -138,10 +138,10 @@ The home of the section: one row per store you may read whole, with its incoming
 dead-lettered and handled messages, as Wolverine counts them (`IMessageStoreAdmin.FetchCountsAsync`, exact counts, one query per store per refresh). A
 number that has a page links to it.
 
-When this node holds a latched sending agent, one line under the table says so (*On this node, 2 senders are latched: what they would send stays in the
-outbox until they recover.*) and links to the Endpoints panel of Message handlers, where each sender is named. A latched sender is a transport that stopped
-sending, such as a broker that is down: the outbox rows are owned by a live node, so Stuck messages lists none, and Outgoing only grows. The line is this node's
-own view, read from its memory (no store is read for it), and a node that holds no latched sender draws nothing.
+When this node holds a latched durable sender, the status line has a linked fact (*2 latched senders*) to the Endpoints panel of Message handlers, where each is
+named. Its note says what it explains of the table: a durable sender that stopped sending (a broker that is down, say) leaves what it would send in the outbox until
+it recovers, so Outgoing counts it and grows. Only durable senders are counted, since only they wait in the outbox, and only senders: a local queue is a listener (see
+Message handlers) and is never one. The fact is this node's own view, read from its memory (no store is read for it); a node with no latched durable sender draws nothing.
 
 ### Dead letter queue
 
@@ -272,15 +272,26 @@ messages, instead: the studio counts the endpoints of the application's own rout
 WolverineFx.Http, and reads nothing else of them.
 
 The Endpoints panel adds two columns, **Sending** and **Listening**: what this node's sending agent and listener for each endpoint are doing, read from
-Wolverine's runtime in memory (`IWolverineRuntime.Endpoints`). Sending says *sending* (with the time of its last send on hover) or *latched*, in the warning
-tone, when the agent stopped sending and what it would send waits until it recovers; Listening says *accepting*, *too busy*, *paused*, *stopped*, *globally
-latched* or *unknown*, adds *faulted* when the receiver faulted for good (it looks alive and handles nothing), and the number of messages it holds. An
-endpoint this node has no agent for shows nothing. **This is the serving node's own view**: another node of the application has its own senders and listeners,
-which this page cannot see, so a broker outage that latches a sender on one node says nothing of the others. The panel's summary names what needs attention
-(*2 senders latched · 1 listener not accepting*) and the panel opens by itself when something does (a latched sender, or a listener that is not accepting,
-which includes one paused for a while by a circuit breaker); a visitor who closes it is not asked again until the next visit. Like the rest of the page, it
-asks only the shell's policy, and reads no message store. The studio only reads: it never pauses, restarts, unlatches or drains an agent.
-Addresses in the table are cut to their ending (the whole address is the cell's hover), and the Name column is drawn only when a name says more than its address does, so that the two new columns fit beside the others at 1440 px.
+Wolverine's runtime in memory (`IWolverineRuntime.Endpoints`). **Sending** says *sending*, or *latched*, in the warning tone, when the agent stopped sending: on
+hover, for a durable agent, *what it would send waits in the outbox until it recovers*, and for one that is not durable, *what it would send waits in this node's
+memory*. No time of a last send is shown, because Wolverine has none that is true. **Listening** says *accepting*, *too busy*, *paused*, *stopped*, *globally latched*
+or *unknown*, adds *faulted* when the receiver faulted for good (it looks alive and handles nothing), and the number of messages it holds.
+
+A **local queue is a listener, not a sender**: Wolverine lists a durable or buffered local queue among its sending agents, no listener owns it, and its latch is its
+receiving side's (a pause, a latched receiver, a faulted one). While it is latched, what is sent to it goes to the inbox, which Stuck messages lists. The panel
+therefore draws a local queue under Listening, from the status of its circuit, and never counts its latch as a latched sender, here or on Message stores.
+
+What needs attention is a latched sender, a listener that is *too busy* or *globally latched*, and a receiver that *faulted*. The panel's summary names them
+(*1 sender latched · 2 listeners need attention*) and the panel opens by itself when there is one; a visitor who closes it is not asked again until the next visit.
+A *paused* listener resumes by itself and a *stopped* one is often deliberate (an exclusive listener another node holds): both are shown in their words, muted, and
+are not attention, and neither is *unknown*. An agent whose address matches no endpoint Wolverine lists has a row of its own (its address and its state, no name),
+so that this page and Message stores count the same agents.
+
+**This is the serving node's own view**: another node of the application has its own senders and listeners, which this page cannot see, so a broker outage that
+latches a sender on one node says nothing of the others, and an endpoint this node has not started shows nothing. Like the rest of the page, it asks only the shell's
+policy, and reads no message store. The studio only reads: it never pauses, restarts, unlatches or drains an agent. Addresses in the table are cut to their ending
+(the whole address is the cell's hover), and the Name column is drawn only when a name is not its address or the last segment of it, so that the two new columns fit
+beside the others at 1440 px.
 
 ## Addresses carry secrets
 
