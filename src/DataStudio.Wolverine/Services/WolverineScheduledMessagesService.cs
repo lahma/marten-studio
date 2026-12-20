@@ -13,7 +13,10 @@ namespace DataStudio.Wolverine.Services;
 /// <param name="Source">Where Wolverine holds it, in words.</param>
 /// <param name="PastDue">Whether its time had passed when the page was read.</param>
 /// <param name="SentAt">When it was scheduled, or <see langword="null" /> when Wolverine recorded none (the first year).</param>
-internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue, DateTimeOffset? SentAt);
+/// <param name="SagaId">The saga that scheduled it, or <see langword="null" />.</param>
+/// <param name="GroupId">The group id it was scheduled with, or <see langword="null" />.</param>
+/// <param name="IsCancellable">Whether Wolverine says it can still be cancelled or rescheduled (the studio does neither).</param>
+internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue, DateTimeOffset? SentAt, string? SagaId, string? GroupId, bool IsCancellable);
 
 /// <summary>A page of a store's scheduled messages.</summary>
 /// <param name="Rows">The page's rows.</param>
@@ -178,7 +181,10 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
                 WolverineTenant.Normalize(message.TenantId),
                 SourceWords(message.Source),
                 due is { } time && time <= now,
-                WolverineDisplay.Recorded(message.SentAt)));
+                WolverineDisplay.Recorded(message.SentAt),
+                Empty(message.SagaId),
+                Empty(message.GroupId),
+                message.IsCancellable));
         }
 
         return new WolverineScheduledRead(rows, results.TotalCount);
@@ -201,6 +207,8 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
 
         return groups;
     }
+
+    private static string? Empty(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     private static string SourceWords(ScheduledMessageSource source) => source switch
     {

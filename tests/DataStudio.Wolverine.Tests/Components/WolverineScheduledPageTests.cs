@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Wolverine.Persistence.Durability;
+using Wolverine.Persistence.Durability.ScheduledMessageManagement;
 
 namespace DataStudio.Wolverine.Tests.Components;
 
@@ -61,9 +62,9 @@ public class WolverineScheduledPageTests
         IRenderedComponent<WolverineScheduled> page = Open(context);
 
         page.Find("h1").TextContent.Should().Be("Scheduled messages");
-        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Address", "Attempts");
-        Row(page, 0).Should().Equal("3 minutes ago past due", "18 days ago", "Remind", "local://orders/", "2");
-        Row(page, 1).Should().Equal("in 5 minutes", "18 days ago", "Expire", "local://orders/", "0");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Address", "Attempts", "Details");
+        Row(page, 0).Should().Equal("3 minutes ago past due", "18 days ago", "Remind", "local://orders/", "2", "Show");
+        Row(page, 1).Should().Equal("in 5 minutes", "18 days ago", "Expire", "local://orders/", "0", "Show");
         page.FindAll("table.ms-table tbody tr")[0].QuerySelector("td span[title]")!.GetAttribute("title").Should().Be("2026-12-19 11:57:00", "the exact time, in the circuit's zone");
         page.FindAll(".ms-chip-warning").Should().ContainSingle().Which.TextContent.Should().Be("past due");
         page.FindAll("[class*='stripe']").Should().BeEmpty("a state chip, not a stripe");
@@ -88,6 +89,71 @@ public class WolverineScheduledPageTests
         Text(none).Should().Be("Not recorded");
         none.QuerySelector("span")!.ClassList.Should().Contain("ms-muted");
         page.Markup.Should().NotContain("0001", "the first year is never drawn as a time");
+    }
+
+    [Fact]
+    public void A_row_opens_in_place_to_every_fact_of_the_summary_and_one_sentence_that_says_why_there_is_no_body_or_headers()
+    {
+        (WolverineShellContext context, FakeScheduledMessages items) = Rig(Shared, MessageStoreRole.Tenant, ["t1", "t2"]);
+        using WolverineShellContext owner = context;
+        ScheduledMessageSummary message = FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(5), tenant: "t1", sentAt: Now.AddMinutes(-3), sagaId: "saga-7", groupId: "booking/42", cancellable: false);
+        items.Items.Add(message);
+        IRenderedComponent<WolverineScheduled> page = Open(context, "?mstore=" + Uri.EscapeDataString(Shared) + "&mtenant=t1");
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle("a closed row has no detail row");
+        page.Find("table.ms-table tbody button").GetAttribute("aria-expanded").Should().Be("false");
+
+        page.Find("table.ms-table tbody button").Click();
+
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+        page.Find("table.ms-table tbody button").GetAttribute("aria-expanded").Should().Be("true");
+        IElement details = page.Find("table.ms-table tbody tr:nth-child(2) td");
+        details.GetAttribute("colspan").Should().Be("7", "the detail row spans every column of the table, the tenant's included");
+        details.GetAttribute("role").Should().Be("group");
+        string[] facts = [.. details.QuerySelectorAll(".ms-kv-row").Select(static x => Text(x.QuerySelector(".ms-kv-key")!) + ": " + Text(x.QuerySelector(".ms-kv-value")!))];
+        facts[0].Should().StartWith("Envelope id: " + message.Id.ToString("D"));
+        facts[1..].Should().Equal("Sent at: 2026-12-19 11:57:00", "Saga id: saga-7", "Group id: booking/42", "Tenant: t1", "Source: store", "Can be cancelled: no");
+        details.QuerySelector("code")!.TextContent.Should().Be(message.Id.ToString("D"));
+        details.QuerySelector(".ms-copy-button")!.GetAttribute("aria-label").Should().Be("Copy envelope id");
+        Text(details.QuerySelector("p")!).Should().Be("Wolverine's scheduled-message API returns no body and no headers, and the studio reads a store only through Wolverine's API, so they are not shown.");
+
+        page.Find("table.ms-table tbody button").Click();
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_row_with_none_of_the_optional_facts_opens_to_the_ones_it_has_and_a_year_one_sent_time_says_not_recorded()
+    {
+        (WolverineShellContext context, FakeScheduledMessages items) = Rig();
+        using WolverineShellContext owner = context;
+        items.Items.Add(FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(5), sentAt: DateTimeOffset.MinValue));
+        IRenderedComponent<WolverineScheduled> page = Open(context);
+
+        page.Find("table.ms-table tbody button").Click();
+
+        IElement details = page.Find("table.ms-table tbody tr:nth-child(2) td");
+        details.GetAttribute("colspan").Should().Be("6");
+        string[] keys = [.. details.QuerySelectorAll(".ms-kv-key").Select(static x => Text(x))];
+        keys.Should().Equal("Envelope id", "Sent at", "Source", "Can be cancelled");
+        Text(details.QuerySelectorAll(".ms-kv-value")[1]).Should().Be("Not recorded");
+        details.QuerySelectorAll(".ms-kv-value")[1].ClassList.Should().Contain("ms-muted");
+        Text(details.QuerySelectorAll(".ms-kv-value")[3]).Should().Be("yes");
+    }
+
+    [Fact]
+    public void An_opened_row_stays_open_when_the_page_is_refreshed()
+    {
+        (WolverineShellContext context, FakeScheduledMessages items) = Rig();
+        using WolverineShellContext owner = context;
+        items.Items.AddRange([FakeScheduledMessages.Message("A.One", Now.AddMinutes(1)), FakeScheduledMessages.Message("B.Two", Now.AddMinutes(2))]);
+        IRenderedComponent<WolverineScheduled> page = Open(context);
+        page.FindAll("table.ms-table tbody button[aria-expanded]")[1].Click();
+
+        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().HaveCount(3));
+        page.FindAll("table.ms-table tbody button[aria-expanded]").Select(static x => x.GetAttribute("aria-expanded")).Should().Equal("false", "true");
     }
 
     [Fact]
@@ -213,7 +279,7 @@ public class WolverineScheduledPageTests
 
         Text(page.Find(".ms-line-disclosure-text")).Should().Contain("every tenant's");
         page.FindAll("table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
-        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Tenant", "Address", "Attempts");
+        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Tenant", "Address", "Attempts", "Details");
     }
 
     [Fact]
