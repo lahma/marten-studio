@@ -402,6 +402,55 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
+    public void A_too_busy_local_queue_is_drawn_in_the_warning_tone_and_opens_nothing_while_a_too_busy_listener_opens_the_panel()
+    {
+        // A global-partition slot this node gave up latches the slot's companion durable local queue, which Wolverine reports as TooBusy until the node takes the slot back: shown, not counted.
+        WolverineAgentsSnapshot queue = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://idle/", ListeningStatus.TooBusy, queue: 4)], []);
+        WolverineHandlersSnapshot endpoints = new([], [.. AgentEndpoints().Endpoints.Select(static x => x.Uri == "local://idle" ? x with { Uri = "local://idle/", Name = "local://idle/" } : x)], ["Orders.Api"]);
+        (WolverineShellContext quietContext, FakeHandlerParts _) = Rig(endpoints, agents: queue);
+        using WolverineShellContext quietOwner = quietContext;
+
+        IElement quiet = Open(quietContext).Find("details.ms-collapsible");
+
+        quiet.HasAttribute("open").Should().BeFalse("a too busy local queue is not attention");
+        quiet.HasAttribute("data-ms-current").Should().BeFalse();
+        Text(quiet.QuerySelector("summary")!).Should().Contain("5 endpoints").And.NotContain("attention");
+        IElement cell = quiet.QuerySelectorAll("tbody tr").Single(static x => Text(x.QuerySelectorAll("td")[0]) == "local://idle/").QuerySelectorAll("td")[5];
+        Text(cell).Should().Be("too busy, 4 queued");
+        cell.QuerySelector(".ms-chip-warning").Should().NotBeNull("it is drawn in the warning tone");
+        Text(quiet).Should().Contain("A local queue that is too busy is shown but not counted: a node that gives up a global-partition slot latches that slot's queue until it takes the slot back.");
+
+        WolverineAgentsSnapshot listener = WolverineRuntimeAgentParts.Map([], [new FakeListeningAgent("kafka://topic/in", ListeningStatus.TooBusy)]);
+        (WolverineShellContext busyContext, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: listener);
+        using WolverineShellContext busyOwner = busyContext;
+
+        IElement busy = Open(busyContext).Find("details.ms-collapsible");
+
+        busy.HasAttribute("open").Should().BeTrue("a too busy listener is attention");
+        Text(busy.QuerySelector("summary")!).Should().Contain("1 listener needs attention");
+    }
+
+    private const string RevealFunction = "martenStudio.health.revealFinding";
+
+    [Fact]
+    public void An_address_that_names_the_panel_brings_it_into_view_once_it_is_drawn_with_the_shells_own_function_and_any_other_address_does_not()
+    {
+        (WolverineShellContext named, FakeHandlerParts _) = Rig();
+        using WolverineShellContext namedOwner = named;
+
+        Open(named, "#ms-wm-endpoints");
+
+        named.JSInterop.Invocations[RevealFunction].Should().ContainSingle().Which.Arguments.Should().Equal("ms-wm-endpoints");
+
+        (WolverineShellContext plain, FakeHandlerParts _) = Rig();
+        using WolverineShellContext plainOwner = plain;
+
+        Open(plain);
+
+        plain.JSInterop.Invocations[RevealFunction].Should().BeEmpty("nothing named the panel");
+    }
+
+    [Fact]
     public void An_agent_that_matches_no_endpoint_has_a_row_of_its_own_with_its_cleaned_address_its_state_and_no_name_and_the_summary_counts_it()
     {
         WolverineAgentsSnapshot agents = new(

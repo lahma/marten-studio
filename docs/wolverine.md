@@ -281,11 +281,17 @@ A **local queue is a listener, not a sender**: Wolverine lists a durable or buff
 receiving side's (a pause, a latched receiver, a faulted one). While it is latched, what is sent to it goes to the inbox, which Stuck messages lists. The panel
 therefore draws a local queue under Listening, from the status of its circuit, and never counts its latch as a latched sender, here or on Message stores.
 
-What needs attention is a latched sender, a listener that is *too busy* or *globally latched*, and a receiver that *faulted*. The panel's summary names them
+What needs attention is a latched sender, a listener Wolverine started for a transport that is *too busy* or *globally latched*, and a receiver that *faulted*
+(a local queue that is *globally latched* counts too). The panel's summary names them
 (*1 sender latched · 2 listeners need attention*) and the panel opens by itself when there is one; a visitor who closes it is not asked again until the next visit.
 A *paused* listener resumes by itself and a *stopped* one is often deliberate (an exclusive listener another node holds): both are shown in their words, muted, and
-are not attention, and neither is *unknown*. An agent whose address matches no endpoint Wolverine lists has a row of its own (its address and its state, no name),
-so that this page and Message stores count the same agents.
+are not attention, and neither is *unknown*. A local queue that is *too busy* is drawn in the warning tone and is **not** counted, and does not open the panel: when a
+node gives up a global-partition slot, Wolverine latches that slot's companion durable local queue, reports the latch as *too busy*, and the queue stays so until the
+node takes the slot back. An agent whose address matches no endpoint Wolverine lists has a row of its own (its address and its state, no name), so that this page and
+Message stores count the same agents; Message stores counts only the durable latched senders among them.
+
+The link of Message stores ends in `#ms-wm-endpoints`. The panel is drawn only after the page has read, so the page opens it and brings it into view once it is
+drawn (the shell's function for a Health finding's card), and does so once: a later refresh does not scroll you back.
 
 **This is the serving node's own view**: another node of the application has its own senders and listeners, which this page cannot see, so a broker outage that
 latches a sender on one node says nothing of the others, and an endpoint this node has not started shows nothing. Like the rest of the page, it asks only the shell's

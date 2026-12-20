@@ -705,6 +705,40 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
+    public async Task The_link_to_the_endpoints_panel_lands_on_it_open_and_in_view_once_the_panel_is_drawn()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-endpoints-link", fixture.Host, "staff", async studio =>
+        {
+            // A short window, so that landing on the panel needs a scroll: the panel is the last thing of a page taller than this.
+            await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, 600);
+            await studio.GoAsync(fixture.Host.WolverineUrl());
+            await SettledAsync(studio, "stores");
+
+            // The stores page links to the panel from its latched-senders fact, which the sample draws only while one of its durable senders is latched (it has a paused local queue, which is a listener and counts for none).
+            // Without that fact, the address the link would have is opened directly.
+            ILocator link = studio.Page.Locator(".ms-fact-line li.ms-fact").Filter(new LocatorFilterOptions { HasText = "latched sender" }).Locator("a.ms-fact-link");
+
+            if (await link.CountAsync() > 0)
+            {
+                await link.First.ClickAsync();
+            }
+            else
+            {
+                await studio.GoAsync(fixture.Host.WolverineUrl("handlers") + "#" + WolverineAddress.EndpointsPanelId);
+            }
+
+            // The panel is drawn only after the page reads, so the address's fragment finds nothing when the document arrives: the page opens the panel and scrolls it to the top once it is drawn.
+            await studio.Page.WaitForFunctionAsync(
+                "id => { const e = document.getElementById(id); return e !== null && e.open === true && e.getBoundingClientRect().top >= -1 && e.getBoundingClientRect().top < 150; }",
+                WolverineAddress.EndpointsPanelId,
+                new PageWaitForFunctionOptions { Timeout = StudioPage.ContentTimeout });
+
+            (await studio.Page.EvaluateAsync<double>("() => window.scrollY")).Should().BeGreaterThan(0, "the page was scrolled to the panel");
+            studio.AssertClean("following the link to the endpoints panel");
+        });
+    }
+
+    [BrowserFact]
     public async Task A_dead_letters_credential_header_is_masked_and_its_value_is_never_in_the_page()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "wolverine-masked-header", fixture.Host, "staff", async studio =>

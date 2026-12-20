@@ -40,16 +40,21 @@ internal sealed record WolverineSendingAgentInfo(string Destination, bool Latche
 /// <param name="QueueCount">The messages it holds that are not yet handled.</param>
 /// <param name="LastQueueActivityAt">When its queue last moved, or <see langword="null" /> when Wolverine reports no time (a local queue reports none).</param>
 /// <param name="ReceiverHasFaulted">Whether its receiver faulted for good: it looks alive and drops what it receives.</param>
-internal sealed record WolverineListenerInfo(string Uri, WolverineListenerStatus Status, int QueueCount, DateTimeOffset? LastQueueActivityAt, bool ReceiverHasFaulted)
+/// <param name="IsLocalQueue">Whether it is a local queue (a sending agent that is also an <c>IListenerCircuit</c>) and not a listener Wolverine started for a transport.</param>
+internal sealed record WolverineListenerInfo(string Uri, WolverineListenerStatus Status, int QueueCount, DateTimeOffset? LastQueueActivityAt, bool ReceiverHasFaulted, bool IsLocalQueue = false)
 {
     /// <summary>Whether it takes messages: accepting, and its receiver not faulted.</summary>
     public bool IsAccepting => Status == WolverineListenerStatus.Accepting && !ReceiverHasFaulted;
 
     /// <summary>
     /// Whether it needs a person's attention: too busy, latched on every node, or its receiver faulted. A paused listener resumes by itself (Wolverine's own documentation of the status) and a stopped one is often deliberate (an exclusive
-    /// listener another node holds): both are shown in their words and are not attention, and neither is a status Wolverine did not report.
+    /// listener another node holds): both are shown in their words and are not attention, and neither is a status Wolverine did not report. A <b>local queue</b> that is too busy is not attention either: a node that gives up a
+    /// global-partition slot latches that slot's companion durable local queue, which Wolverine reports as too busy, and it stays so until this node takes the slot back, so it is shown (<see cref="ShowsWarning" />) and not counted.
     /// </summary>
-    public bool NeedsAttention => ReceiverHasFaulted || Status is WolverineListenerStatus.TooBusy or WolverineListenerStatus.GloballyLatched;
+    public bool NeedsAttention => ReceiverHasFaulted || Status == WolverineListenerStatus.GloballyLatched || (Status == WolverineListenerStatus.TooBusy && !IsLocalQueue);
+
+    /// <summary>Whether its words are drawn in the warning tone: it needs attention, or it is a local queue that is too busy.</summary>
+    public bool ShowsWarning => NeedsAttention || Status == WolverineListenerStatus.TooBusy;
 }
 
 /// <summary>What this node's sending agents and listeners are doing, as the serving node sees it: another node sees its own.</summary>
@@ -117,7 +122,7 @@ internal sealed class WolverineRuntimeAgentParts(IServiceProvider services) : IW
             if (agent is IListenerCircuit queue)
             {
                 // A local queue: its Latched is its receiving side's, so it is read as a listener and never as a sender.
-                listening.Add(new WolverineListenerInfo(agent.Destination.ToString(), StatusOf(queue.Status), queue.QueueCount, null, false));
+                listening.Add(new WolverineListenerInfo(agent.Destination.ToString(), StatusOf(queue.Status), queue.QueueCount, null, false, IsLocalQueue: true));
             }
             else
             {

@@ -172,6 +172,20 @@ public class WolverineHandlersServiceTests
     [InlineData("kafka://topic/payments", "pay", false)]
     [InlineData("kafka://topic/payments", "topic", false)]
     [InlineData("local://orders/", "ord", false)]
+    [InlineData("https://h/hook/?code=•••", "https://h/hook?code=•••", true)]
+    [InlineData("https://h/hook?code=•••", "https://h/hook/?code=•••", true)]
+    [InlineData("https://h/hook/?code=•••", "hook?code=•••", true)]
+    [InlineData("https://h/hook/?code=•••", "hook?code=other", false)]
     public void A_name_repeats_its_address_only_when_it_is_the_whole_address_or_its_last_segment(string uri, string name, bool repeats) =>
         (FakeHandlerParts.Endpoint(uri) with { Name = name }).NameRepeatsAddress.Should().Be(repeats);
+
+    [Theory]
+    [InlineData("https://host/studio/wolverine/handlers#ms-wm-endpoints", true)]
+    [InlineData("https://host/studio/wolverine/handlers?mstore=x#ms-wm-endpoints", true)]
+    [InlineData("https://host/studio/wolverine/handlers#ms%2Dwm%2Dendpoints", true)]
+    [InlineData("https://host/studio/wolverine/handlers#other", false)]
+    [InlineData("https://host/studio/wolverine/handlers#", false)]
+    [InlineData("https://host/studio/wolverine/handlers", false)]
+    [InlineData("https://host/studio/wolverine/handlers#ms-wm-endpoints-and-more", false)]
+    public void An_address_names_the_endpoints_panel_only_by_its_fragment(string uri, bool names) => WolverineAddress.NamesEndpointsPanel(uri).Should().Be(names);
 }
