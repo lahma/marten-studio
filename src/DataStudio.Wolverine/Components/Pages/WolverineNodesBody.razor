@@ -236,7 +236,7 @@
                                             <td class="ms-table-cell"><span title="@Text(record.Time)">@WolverineDisplay.Relative(record.Time, report.Now)</span></td>
                                             <td class="ms-table-cell ms-table-cell-mono">@WolverineDisplay.Number(record.NodeNumber)</td>
                                             <td class="ms-table-cell">@record.Type</td>
-                                            <td class="ms-table-cell" title="@record.Description">@record.Description</td>
+                                            <td class="ms-table-cell" title="@record.Description">@RecordWords(record)</td>
                                             @if (showAgent)
                                             {
                                                 <td class="ms-table-cell ms-table-cell-mono">@record.Agent</td>
@@ -254,6 +254,17 @@
 </div>
 
 @code {
+    /// <summary>A record's description: an agent command in words, naming the nodes as the table does, or the text Wolverine wrote.</summary>
+    private string RecordWords(WolverineNodeRecordRow record) =>
+        record.Change is not { } change || report is null
+            ? record.Description
+            : change.Kind switch
+            {
+                WolverineAssignmentKind.Assigned => WolverineText.AgentAssignedTo(change.Agent, report.NodeName(change.Node)),
+                WolverineAssignmentKind.Stopped => WolverineText.AgentStoppedOn(change.Agent, report.NodeName(change.Node)),
+                _ => WolverineText.AgentMovedBetween(change.Agent, report.NodeName(change.FromNode ?? change.Node), report.NodeName(change.Node)),
+            };
+
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly HashSet<Guid> open = [];

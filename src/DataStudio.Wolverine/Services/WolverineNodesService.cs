@@ -25,7 +25,8 @@ internal sealed record WolverineRestrictionRow(string Agent, bool Pinned, int No
 /// <param name="Type">What happened, as Wolverine names it.</param>
 /// <param name="Description">What Wolverine wrote.</param>
 /// <param name="Agent">The agent it is about, or <see langword="null" /> when the store keeps none (PostgreSQL's reads none of it).</param>
-internal sealed record WolverineNodeRecordRow(DateTimeOffset Time, int NodeNumber, string Type, string Description, string? Agent);
+/// <param name="Change">The agent command an <c>AssignmentChanged</c> record describes, when its text is one of the three shapes the studio reads; <see langword="null" /> for any other record.</param>
+internal sealed record WolverineNodeRecordRow(DateTimeOffset Time, int NodeNumber, string Type, string Description, string? Agent, WolverineAssignmentChange? Change = null);
 
 /// <summary>What <c>LoadNodeAgentStateAsync</c> gave.</summary>
 /// <param name="Nodes">The nodes, with their agents.</param>
@@ -79,6 +80,13 @@ internal sealed record WolverineNodesReport(
 
     /// <summary>The nodes whose health check is stale.</summary>
     public IReadOnlyList<WolverineNodeRow> StaleNodes => State is null ? [] : [.. State.Nodes.Where(IsStale)];
+
+    /// <summary>A node as the table names it: its number, or its id's first eight hex digits when the current nodes hold no such node (or could not be read).</summary>
+    /// <param name="id">The node's id.</param>
+    public string NodeName(Guid id) =>
+        State?.Nodes.FirstOrDefault(x => x.NodeId == id) is { } node
+            ? WolverineDisplay.Number(node.Number)
+            : WolverineAssignmentRecords.ShortId(id);
 
     /// <summary>The leader's number, or <see langword="null" /> when no node holds the leader agent.</summary>
     public int? LeaderNumber => State?.Nodes.FirstOrDefault(static x => x.IsLeader)?.Number;
@@ -216,7 +224,10 @@ internal sealed class WolverineNodesService(
             string agent = WolverineDisplay.Address(record.AgentUri.ToString());
             string? named = agent.StartsWith("none:", StringComparison.Ordinal) ? null : agent;
 
-            rows.Add(new WolverineNodeRecordRow(record.Timestamp, record.NodeNumber, record.RecordType.ToString(), WolverineDisplay.AddressesIn(record.Description), named));
+            // Read on the raw text, before it is masked: the agent inside goes through the address rule itself.
+            WolverineAssignmentChange? change = record.RecordType == NodeRecordType.AssignmentChanged ? WolverineAssignmentRecords.Read(record.Description) : null;
+
+            rows.Add(new WolverineNodeRecordRow(record.Timestamp, record.NodeNumber, record.RecordType.ToString(), WolverineDisplay.AddressesIn(record.Description), named, change));
         }
 
         return rows;

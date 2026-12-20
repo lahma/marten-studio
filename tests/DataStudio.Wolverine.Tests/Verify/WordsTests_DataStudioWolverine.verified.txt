@@ -967,8 +967,17 @@ yes
 [ActionHintLabel("<action>")]
 About <action>
 
+[AgentAssignedTo("<agent>", "<node>")]
+<agent> assigned to node <node>
+
 [AgentGroupOther("<scheme>")]
 Other agents (<scheme>)
+
+[AgentMovedBetween("<agent>", "<from>", "<to>")]
+<agent> moved from node <from> to node <to>
+
+[AgentStoppedOn("<agent>", "<node>")]
+<agent> stopped on node <node>
 
 [AgentsOf("<node>")]
 Agents of <node>
