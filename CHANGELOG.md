@@ -1,6 +1,45 @@
 # 3.1.2
 
-3.1.2 is the second patch release of the 3.1 line.
+3.1.2 is the second patch release of the 3.1 line: what the first hosts of the Wolverine module asked for after 3.1.1, and a fix in the Marten
+sample. It adds two extension points to the Wolverine module's public API, which [docs/stability.md](docs/stability.md) allows in any release. Nothing a host
+writes today changes, and the fifteen packages are at 3.1.2.
+
+- **New, Wolverine module, the host's own audit record and replay policy (#254):** a host registers an `IWolverineAuditSink`, an
+  `IWolverineReplayGate`, or both, in its own container. There is no new registration call, and with neither registered nothing changes.
+  - **The sink.** It receives a `WolverineAuditRecord` (`WolverineAuditAction`, `WolverineAuditTarget`, `WolverineAuditOutcome`) for every replay
+    and discard (succeeded, failed, not run, may have run, refused) and every dead letter opened. The record holds who, the store, the scope, the ids,
+    the filter in words, the counts, the outcome and its reason, and never a body, a header or an exception message.
+  - **A failing sink.** It never undoes or hides the write: the page says the audit record could not be written, and event 9705 is logged.
+  - **The gate.** It is asked `CanReplayAsync(WolverineReplayQuestion)` for every message type a replay would touch, after the capability and both
+    policies and before the recount. It answers with a `WolverineReplayVerdict`, and one refusal refuses the whole replay with its reasons.
+  - **A failing gate.** One that throws, answers nothing or runs out of time refuses, and event 9706 is logged.
+  - **On the pages.** Replay is disabled for a type a gate refuses. Discard is not gated, and a gate never widens what a visitor may do.
+  - [docs/wolverine.md](docs/wolverine.md) has a sample of each.
+- **Wolverine module, Message handlers and Message stores, this node's senders and listeners (#267):** the Endpoints panel shows, as the serving node sees
+  them, whether each endpoint's sender is sending or latched (its messages waiting in the outbox, or in this node's memory when it is not durable) and its
+  listener's status with its queue count.
+  - **Attention.** The panel opens by itself for a latched sender, a too busy or globally latched listener, or a faulted receiver, and its summary names
+    them.
+  - **Message stores.** Its status line counts this node's durable latched senders, and links to the panel.
+  - **What is read.** Plain getters of Wolverine's runtime only. A local queue is shown as the listener it is.
+- **Wolverine module, Scheduled messages, a row opens (#268):** a scheduled message's row opens to its envelope id, its saga id and its group id, which tell
+  several messages of one type apart.
+  - **What is not shown.** The body, the headers and the time it was sent. Wolverine's scheduled-message query returns none of them, and the reads that
+    would are ones the module never makes. The page's About says so.
+- **Fix, Wolverine module, Dead letters:**
+  - **Suggestions.** The message type, exception type and endpoint boxes suggest their values from the first load, where they did only after a
+    grouping by the same key (#273). The keys are read once per store, through the shared snapshot, and never hold the page back.
+  - **Failure times.** A dead letter recorded before Wolverine kept failure times shows its sent time marked "(sent)" in the list, and "Failed at
+    Not recorded (sent …)" on its page, where its sent time read as its failure time (#274).
+  - **Versioned type names.** A type name whose last segment is a version keeps the segment before it, so `com.example.session.reserved.v1` reads
+    `reserved.v1` on every page, where two such types both read `v1` (#275).
+- **Fix, Wolverine module, Message stores:**
+  - **"not reported".** Oldest outgoing's "not reported" carries its reason in a note a keyboard reaches, where it was only a tooltip. The reason now
+    covers a time Wolverine could not read back: an application that maps `timestamptz` to NodaTime (JasperFx/wolverine#6806).
+  - **About.** It no longer calls the counts exact. Wolverine's PostgreSQL store counts the outbox and the dead letters, and with inbox
+    partitioning the inbox's partitions, from the planner's statistics once a table holds about 10,000 rows (#276).
+- **Fix, the Marten sample's demo data:** two runs started in one second no longer get the same run id, which collided once in 4,096 and made the second
+  run's customers clash on `customer.email`'s unique index.
 
 # 3.1.1
 
