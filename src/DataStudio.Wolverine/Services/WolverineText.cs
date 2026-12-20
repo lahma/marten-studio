@@ -421,6 +421,13 @@ internal static class WolverineText
     /// <summary>The heading of the exception's facts.</summary>
     public const string SectionException = "Exception";
 
+    /// <summary>The heading and the scroll region's label of the exception's stack trace, drawn from the <c>exception-stack</c> header.</summary>
+    public const string SectionStackTrace = "Stack trace";
+
+    /// <summary>The line that opens the rest of a stack trace whose first lines are drawn.</summary>
+    /// <param name="count">How many lines are folded.</param>
+    public static string StackMoreLines(string count) => $"{count} more lines";
+
     /// <summary>The heading of the envelope's facts.</summary>
     public const string SectionEnvelope = "Envelope";
 

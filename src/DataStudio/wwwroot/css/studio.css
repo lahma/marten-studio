@@ -19643,6 +19643,30 @@ dialog.ms-modal::backdrop {
     overflow-wrap: anywhere;
 }
 
+/* The stack trace of one dead letter (WolverineDeadLetterBody), in the Exception panel at the panel's width: monospace, a line a frame exactly as it was written (`white-space: pre`), and a line longer than the panel scrolls
+   sideways inside its own labelled region (TableScroll), so the page itself never does (D25). The lines after the first few are a LineDisclosure's body, in the same region. */
+.ms-wm-stack {
+    margin-top: var(--ms-space-sm);
+}
+
+.ms-wm-stack-title {
+    margin: 0 0 var(--ms-space-xs);
+    font-size: var(--ms-font-size-sm);
+    font-weight: var(--ms-font-weight-semibold);
+    color: var(--ms-color-text-secondary);
+}
+
+.ms-wm-stack-lines {
+    margin: 0;
+    font-family: var(--ms-font-mono);
+    font-size: var(--ms-font-size-sm);
+    white-space: pre;
+}
+
+.ms-wm-stack-more {
+    margin-top: var(--ms-space-xs);
+}
+
 /* ===== WM-15: the header stays one row with "Other…" open (D26, every module's header) ===== */
 
 /* A scope selector with "Other…" chosen draws a typed tenant box beside the tenant list (the store kit's selector and the Wolverine module's), and the header wrapped to two rows (105 px for 56). Two causes, both here. The box is
