@@ -19570,7 +19570,7 @@ dialog.ms-modal::backdrop {
 
 /* The keys a typed filter may have meant (the Dead letter queue's empty state, which centres its text): a short left-aligned list the width of its longest key and no wider than the state, each key breaking inside a word
    when it must, and the text the visitor typed (up to 512 characters, with no space or dot in it perhaps) breaking too, so that neither pushes the page sideways (D25). */
-.ms-wdl-suggestions {
+.ms-wm-suggestions {
     max-width: 100%;
     margin: var(--ms-space-xs) 0 var(--ms-space-sm);
     padding: 0 0 0 var(--ms-space-lg);
@@ -19579,11 +19579,11 @@ dialog.ms-modal::backdrop {
     overflow-wrap: anywhere;
 }
 
-.ms-wdl-suggestions li + li {
+.ms-wm-suggestions li + li {
     margin-top: var(--ms-space-xs);
 }
 
-.ms-wdl-typed {
+.ms-wm-typed {
     overflow-wrap: anywhere;
 }
 
