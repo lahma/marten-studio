@@ -24,11 +24,9 @@
         }
     </div>
 
-    @if (ShowJsonbNote)
+    @if (StorageNote is { Length: > 0 })
     {
-        <p class="ms-json-footnote">
-            @(StorageNote ?? "jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented - not the bytes the application wrote.")
-        </p>
+        <p class="ms-json-footnote">@StorageNote</p>
     }
 </div>
 
@@ -59,11 +57,7 @@
     [Parameter]
     public int MaxLines { get; set; } = JsonPrettyPrinter.DefaultMaxLines;
 
-    /// <summary>Whether to print the note about jsonb not preserving order or whitespace.</summary>
-    [Parameter]
-    public bool ShowJsonbNote { get; set; } = true;
-
-    /// <summary>The footnote, when the store the text came from is not the one the default describes (Postgres's jsonb); <see langword="null" /> keeps the default.</summary>
+    /// <summary>The footnote about how the text was kept, for a caller whose text is a store's copy of what the application wrote; <see langword="null" />, the default, draws none.</summary>
     [Parameter]
     public string? StorageNote { get; set; }
 

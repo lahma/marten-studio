@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Both entries are the one parameter of a Razor component, public only because Razor makes it so (D20, docs/stability.md): JsonRawView.ShowJsonbNote, which no caller set, left in 3.1.1 when the raw view stopped saying Postgres's jsonb sentence to every caller that gave no StorageNote (#259). The entries go when PackageValidationBaselineVersion moves to 3.1.1. -->
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Components.Json.JsonRawView.get_ShowJsonbNote</Target>
+    <Left>lib/net10.0/DataStudio.dll</Left>
+    <Right>lib/net10.0/DataStudio.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Components.Json.JsonRawView.set_ShowJsonbNote(System.Boolean)</Target>
+    <Left>lib/net10.0/DataStudio.dll</Left>
+    <Right>lib/net10.0/DataStudio.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

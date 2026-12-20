@@ -202,7 +202,7 @@ internal abstract class StoreText
     /// <summary>What the JSON editor's hint says about how the store keeps what is saved (after <c>Ctrl+Enter saves, Esc cancels.</c>), or <see langword="null" /> when it has nothing to add.</summary>
     public abstract string? EditorStorageNote { get; }
 
-    /// <summary>The footnote of the raw JSON view of a document: what the stored copy is and is not.</summary>
+    /// <summary>The footnote of the raw JSON view of a document or an event: what the stored copy is and is not.</summary>
     public abstract string RawJsonNote { get; }
 
     /// <summary>The search syntax help's line for the store's JSON containment filter (<c>@&gt;</c>), or <see langword="null" /> where the store has no such filter and the line is not drawn.</summary>
