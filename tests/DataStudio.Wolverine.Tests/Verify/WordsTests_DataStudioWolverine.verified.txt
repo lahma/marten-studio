@@ -970,20 +970,14 @@ yes
 [ActionHintLabel("<action>")]
 About <action>
 
-[AgentAssignedTo("<agent>", "<node>")]
-<agent> assigned to node <node>
-
 [AgentGroupOther("<scheme>")]
 Other agents (<scheme>)
 
-[AgentMovedBetween("<agent>", "<from>", "<to>")]
-<agent> moved from node <from> to node <to>
-
-[AgentStoppedOn("<agent>", "<node>")]
-<agent> stopped on node <node>
-
 [AgentsOf("<node>")]
 Agents of <node>
+
+[AssignedTo("<node>")]
+ assigned to node <node>
 
 [AuditDone("<action>", "<affected>")]
 <action>: <affected> affected.
@@ -1102,6 +1096,9 @@ Marked <count> <noun> for replay.
 [Minutes("<count>")]
 <count> minutes
 
+[MovedBetween("<from>", "<to>")]
+ moved from node <from> to node <to>
+
 [NoHandlersHttpDescription("<count>")]
 Wolverine runs <count> HTTP endpoints here and found no message handler. If the application should also handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: a handler is found by its type name (it ends in Handler or Consumer) or by its attribute.
 
@@ -1164,6 +1161,9 @@ Show agents (<count>)
 
 [ShowSystemEndpoints("<count>")]
 Show Wolverine's own endpoints (<count>)
+
+[StoppedOn("<node>")]
+ stopped on node <node>
 
 [StoreOption("<name>", "<kind>")]
 <name> · <kind>

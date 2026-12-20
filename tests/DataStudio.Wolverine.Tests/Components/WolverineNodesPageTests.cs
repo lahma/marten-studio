@@ -233,6 +233,9 @@ public class WolverineNodesPageTests
             "wolverine://leader/ moved from node 1 to node 2",
             "AssignAgents { AgentUris = System.Uri[] }");
         cells[0].GetAttribute("title").Should().StartWith("AssignAgent { AgentUri = wolverinedb://postgresql/localhost/app/public");
+        cells.Take(3).Select(static x => x.QuerySelector("code")!.TextContent).Should().Equal("wolverinedb://postgresql/localhost/app/public", "wolverine://leader/", "wolverine://leader/");
+        cells[0].InnerHtml.Should().EndWith("</code> assigned to node 2");
+        cells[3].QuerySelector("code").Should().BeNull("a record in Wolverine's own text is plain text");
     }
 
     private static string Command(string name, string agent, Guid node) =>
