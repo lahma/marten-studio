@@ -476,7 +476,7 @@ public class WolverineDeadLettersPageTests
         page.FindAll("table").Should().BeEmpty();
         Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter has the message type LabelQueueItemsAdded exactly. Did you mean:");
         page.Find("[data-ms-main] p code").TextContent.Should().Be("LabelQueueItemsAdded");
-        IElement[] links = [.. page.FindAll("[data-ms-main] ul.ms-wdl-suggestions a")];
+        IElement[] links = [.. page.FindAll("[data-ms-main] ul.ms-wm-suggestions a")];
         links.Select(static x => x.GetAttribute("title")).Should().BeEquivalentTo("Some.Namespace.LabelQueueItemsAdded", "Other.Namespace.LabelQueueItemsAdded");
         links.Select(static x => x.GetAttribute("href")).Should().OnlyContain(static x => x!.Contains("type=", StringComparison.Ordinal) && !x.Contains("group=", StringComparison.Ordinal));
         links.First(static x => x.GetAttribute("title")!.StartsWith("Other", StringComparison.Ordinal)).GetAttribute("href").Should().Contain("type=Other.Namespace.LabelQueueItemsAdded");
@@ -497,7 +497,7 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=Shared");
 
-        page.FindAll("[data-ms-main] ul.ms-wdl-suggestions a").Should().HaveCount(20);
+        page.FindAll("[data-ms-main] ul.ms-wm-suggestions a").Should().HaveCount(20);
     }
 
     [Theory]
@@ -513,7 +513,7 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
 
         Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter matches these filters.").And.NotContain("Did you mean");
-        page.FindAll("ul.ms-wdl-suggestions").Should().BeEmpty();
+        page.FindAll("ul.ms-wm-suggestions").Should().BeEmpty();
         context.CurrentUri.Should().EndWith(query);
     }
 

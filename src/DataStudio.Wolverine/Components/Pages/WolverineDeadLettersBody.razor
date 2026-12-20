@@ -257,8 +257,8 @@
                 @* A typed name or part of an address that is not a key, but is the end of several: the keys it may have meant, each a link to the view with that key (an exact filter, so a link never leads to this again). *@
                 @foreach (Suggestion suggestion in suggestions)
                 {
-                    <p class="ms-empty-description">@suggestion.Intro <code class="ms-wdl-typed"><BreakableName Value="@suggestion.Typed" /></code> @WolverineText.ExactlyDidYouMean</p>
-                    <ul class="ms-wdl-suggestions">
+                    <p class="ms-empty-description">@suggestion.Intro <code class="ms-wm-typed"><BreakableName Value="@suggestion.Typed" /></code> @WolverineText.ExactlyDidYouMean</p>
+                    <ul class="ms-wm-suggestions">
                         @foreach (string key in suggestion.Keys)
                         {
                             <li><a href="@Href(filter.ForGroup(suggestion.Dimension, key))" title="@key"><BreakableName Value="@key" /></a></li>

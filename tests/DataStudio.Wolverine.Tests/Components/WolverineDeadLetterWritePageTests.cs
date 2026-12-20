@@ -566,7 +566,7 @@ public class WolverineDeadLetterWritePageTests
 
         // Several keys end it: they are listed, and a write of the view is of the text in the address, not of a key the page suggested.
         IRenderedComponent<WolverineDeadLetters> several = OpenList(context, "?type=Both");
-        several.FindAll("ul.ms-wdl-suggestions a").Should().HaveCount(2);
+        several.FindAll("ul.ms-wm-suggestions a").Should().HaveCount(2);
         several.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
         several.Find("#ms-confirm-input").Input("discard 0");
         several.Find(".ms-button-danger").Click();
