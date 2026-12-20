@@ -454,6 +454,9 @@ internal static class WolverineText
     /// <summary>The label of the reply address.</summary>
     public const string FactReplyUri = "Reply to";
 
+    /// <summary>What a time says when Wolverine recorded none (a message that failed before its time was read).</summary>
+    public const string TimeNotRecorded = "Not recorded";
+
     /// <summary>The label of the time the message was sent.</summary>
     public const string FactSentAt = "Sent at";
 

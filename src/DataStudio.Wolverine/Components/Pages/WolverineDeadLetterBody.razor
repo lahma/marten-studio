@@ -129,7 +129,15 @@
                         {
                             @KeyBreakable(WolverineText.FactReplyUri, reply)
                         }
-                        @KeyText(WolverineText.FactSentAt, Text(deadLetter.SentAt))
+                        @if (deadLetter.SentAt is { } sent)
+                        {
+                            @KeyText(WolverineText.FactSentAt, Text(sent))
+                        }
+                        else
+                        {
+                            @* Wolverine stored none (a message that failed before its time was read): said, never drawn as the first year. *@
+                            <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactSentAt</span><span class="ms-kv-value ms-muted">@WolverineText.TimeNotRecorded</span></div>
+                        }
                         @if (deadLetter.ExecutionTime is { } execution)
                         {
                             @KeyText(WolverineText.FactExecutionTime, Text(execution))
@@ -263,7 +271,7 @@
         ? null
         : @<text>
             <span class="ms-mono ms-detail-type">@letter.MessageType</span>
-            <span>@WolverineText.ColumnFailedAt @Text(letter.FailedAt)</span>
+            <span>@WolverineText.ColumnFailedAt @(letter.FailedAt is { } failed ? Text(failed) : WolverineText.TimeNotRecorded)</span>
             @if (letter.TenantId is { } tenant)
             {
                 <span>@WolverineText.FactTenant @tenant</span>
