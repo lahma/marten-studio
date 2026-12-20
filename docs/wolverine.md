@@ -176,6 +176,52 @@ Replay only marks the rows. **Wolverine's own durability agent moves them back t
 (`MediatorOnly`, the serverless modes) they stay marked, and the confirmation says so. Every write is audited (9700, 9701) whatever its outcome: done,
 refused, not run, failed, or — for a timeout during the statement — "may have run", because the database may have committed it.
 
+### Your own audit record and replay policy
+
+Two hooks let a host switch `ReplayDeadLetters` and `DiscardDeadLetters` on and still keep its own audit store and its own replay policy. Register either, or both, in your own
+container; `AddWolverine` and `WolverineModuleOptions` do not change, and a host that registers neither sees nothing different.
+
+**An audit sink** is called once per replay, discard and opening of a dead letter, in every outcome: it ran, it failed, it was not run, it may have run, or your replay gate refused it.
+It is not called for a refusal by a capability or a policy. The record names the visitor (`User`, the principal of the circuit), the store, the tenant and the capability, the scope (one, selected,
+filter), the ids you selected, the filter in words and the count the visitor confirmed for a filter, how many Wolverine affected, the outcome and, for a refusal, your gate's reasons. It never carries a body,
+a header or an exception message. Every registered sink is called, each on its own, and each is given `QueryTimeout` to answer. A sink that throws or runs out of time cannot undo the write: the page says
+"The application's audit record could not be written." after what was done, and the log gets event 9705 (Error) with the sink's type and the exception.
+
+```csharp
+public sealed class AuditTrailSink(AuditDb db) : IWolverineAuditSink
+{
+    public async Task RecordAsync(WolverineAuditRecord record, CancellationToken cancellationToken)
+    {
+        db.Entries.Add(new AuditEntry(
+            record.User.Identity?.Name, $"wolverine.{record.Action}", record.Store.Store, record.Store.TenantId,
+            record.Target.ToString(), record.Ids, record.Filter, record.Confirmed, record.Affected,
+            record.Outcome.ToString(), record.RefusedBecause, record.At));
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
+services.AddScoped<IWolverineAuditSink, AuditTrailSink>();
+```
+
+**A replay gate** is asked before a replay runs, once for each distinct message type the replay would touch, and can refuse with a reason the visitor reads. Every registered gate must allow every type; one
+refusal refuses the whole replay, nothing is marked, and the page names the refused types and your reasons. A gate that throws or runs out of time refuses (event 9706, Error). A discard is never asked of a gate, and a
+gate can only narrow what is on: with `ReplayDeadLetters` off, or `ReadOnly`, nothing changes. For selected rows the module reads each selected dead letter by its id first, to learn its type; that read happens only when a gate is registered.
+The page asks your gates up front for the message types it shows and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
+check before the replay is the real one.
+
+```csharp
+public sealed class ReplayPolicy(IHandlerCatalog handlers) : IWolverineReplayGate
+{
+    public ValueTask<WolverineReplayVerdict> CanReplayAsync(string messageType, WolverineStoreResource store, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(handlers.Handles(messageType)
+            ? WolverineReplayVerdict.Allow()
+            : WolverineReplayVerdict.Refuse("No handler in this build takes it any more."));
+}
+
+services.AddSingleton<IWolverineReplayGate, ReplayPolicy>();
+```
+
 ### Stuck messages
 
 One row per kind of message no node is moving, each opening to its first 50: incoming messages released by their node, or held by one longer than your
@@ -236,6 +282,8 @@ more (or holding `:`, `=` or `%`) masked. Queue, topic and projection names in o
 | 9702 | a write asked for a capability that is off (audited) | Warning |
 | 9703 | a store, tenant or write policy refused a write or an opening (audited) | Warning |
 | 9704 | a dead letter was opened (audited) | Information |
+| 9705 | your audit sink threw or ran out of time; the action it was told about stands | Error |
+| 9706 | your replay gate threw or ran out of time; the replay was refused | Error |
 | 9720 | a policy threw (once per ten minutes per policy and kind) | Warning |
 | 9721 | a read timed out or failed (once per ten minutes per store and kind) | Warning |
 | 9722 | a page could not draw what it read (once per ten minutes per page and kind) | Warning |
