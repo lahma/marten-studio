@@ -3,11 +3,14 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 
+using DataStudio.Services.Settings;
 using DataStudio.Wolverine.Components.Pages;
+using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.DeadLetterManagement;
@@ -495,6 +498,7 @@ public class WolverineDeadLettersPageTests
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
@@ -616,6 +620,7 @@ public class WolverineDeadLettersPageTests
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
@@ -626,7 +631,6 @@ public class WolverineDeadLettersPageTests
             page.FindAll("#ms-wdl-exception-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("Npgsql.PostgresException", "System.InvalidOperationException");
             page.FindAll("#ms-wdl-endpoint-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("local://label.queue/", "rabbitmq://queue/orders");
         });
-        page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the list was not held back for the suggestions");
 
         // Grouped by one dimension, the other two still suggest, and a filter in force does not narrow what a box suggests.
         IRenderedComponent<WolverineDeadLetters> grouped = Open(context, "?group=endpoint&type=Some.Namespace.OrderPlaced");
@@ -644,6 +648,7 @@ public class WolverineDeadLettersPageTests
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
@@ -652,7 +657,7 @@ public class WolverineDeadLettersPageTests
         page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
 
-        letters.Summaries.Should().HaveCount(3, "the shared snapshot served the second view");
+        letters.Summaries.Should().HaveCount(3, "the circuit holds the keys of this store: a filter reads none again");
         letters.Summaries.Select(static x => x.Query.MessageType ?? x.Query.ExceptionType ?? x.Query.ReceivedAt).Should().OnlyContain(static x => x == null, "no filter is in force on a keys read");
     }
 
@@ -671,16 +676,151 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void The_three_fields_say_what_they_match_and_the_endpoint_offers_the_keys_of_a_grouping_the_visitor_read()
+    public void The_list_is_drawn_and_a_filter_completes_while_the_keys_read_is_still_pending_and_the_keys_are_not_read_again()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
+        FillTypes(letters);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Only the groupings are held: the list's own query goes through.
+        letters.BeforeSummary = () => release.Task;
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the list is drawn before the suggestions are read");
+        page.WaitForAssertion(() => letters.Summaries.Should().ContainSingle("the keys read has started and is held"));
+        page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
+
+        // The page's lock is free: a filter and a page change complete while the keys are pending, and neither starts another keys read.
+        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+        letters.Summaries.Should().ContainSingle();
+
+        release.SetResult();
+
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Should().HaveCount(2));
+        letters.Summaries.Select(static x => x.Grouping).Should().BeEquivalentTo([DeadLetterGrouping.MessageType, DeadLetterGrouping.ExceptionType, DeadLetterGrouping.Endpoint]);
+    }
+
+    private sealed class MovableClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset now = start;
+
+        public override DateTimeOffset GetUtcNow() => now;
+
+        public void Advance(TimeSpan by) => now += by;
+    }
+
+    [Fact]
+    public void Refresh_reads_the_keys_again_once_the_snapshot_is_stale_and_a_filter_or_a_page_never_does()
+    {
+        IMessageStore store = FakeMessageStore.Make(Main);
+        FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
+        MovableClock clock = new(Noon);
+        using WolverineShellContext context = new(
+            new FakeStoreParts { Main = store },
+            replaceServices: services =>
+            {
+                services.RemoveAll<WolverineSnapshotCache>();
+                services.AddSingleton(provider => new WolverineSnapshotCache(provider.GetRequiredService<IShellSettings>(), clock));
+            });
+        context.ShellOptions.RefreshInterval = TimeSpan.FromSeconds(5);
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(3));
+
+        // The snapshot is stale, and a filter still reads no keys: the circuit holds them.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+        letters.Summaries.Should().HaveCount(3);
+
+        // Refresh is the one reload that does, and it is served by the snapshot only while it is fresh.
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.Added"));
+        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+
+        page.WaitForAssertion(() => letters.Summaries.Should().HaveCount(6));
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Contain("Some.Namespace.Added"));
+    }
+
+    [Fact]
+    public void A_list_that_failed_reads_no_keys_and_a_keys_read_that_failed_leaves_the_list_as_it_was()
+    {
+        (WolverineShellContext failing, FakeDeadLetters failedLetters) = Rig();
+        using WolverineShellContext owner = failing;
+        failedLetters.Before = () => Task.FromException(new FakeDbException("42P01"));
+
+        IRenderedComponent<WolverineDeadLetters> failed = Open(failing);
+
+        Text(failed.Find("[data-ms-main]")).Should().Contain("Could not read the dead letters of this store.");
+        failedLetters.Summaries.Should().BeEmpty("a list that could not be read is not followed by three more reads of a store that is failing");
+
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext second = context;
+        FillTypes(letters);
+        letters.BeforeSummary = () => Task.FromException(new FakeDbException("42P01"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        page.WaitForAssertion(() => letters.Summaries.Should().NotBeEmpty());
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the suggestions are a convenience: their failure takes nothing off the page");
+        page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_store_change_clears_the_suggestions_and_reads_the_other_stores_keys()
+    {
+        const string Billing = "wolverinedb://postgresql/localhost/billing/wolverine";
+        IMessageStore main = FakeMessageStore.Make(Main);
+        IMessageStore billing = FakeMessageStore.Make(Billing, MessageStoreRole.Ancillary);
+        FakeDeadLetters mainLetters = FakeMessageStore.DeadLettersOf(main);
+        FakeDeadLetters billingLetters = FakeMessageStore.DeadLettersOf(billing);
+        mainLetters.Items.Add(FakeDeadLetters.Letter(messageType: "Main.OrderPlaced"));
+        billingLetters.Items.Add(FakeDeadLetters.Letter(messageType: "Billing.InvoicePaid"));
+        using WolverineShellContext context = new(new FakeStoreParts { Main = main, Ancillary = [billing] });
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Main.OrderPlaced"));
+
+        await page.InvokeAsync(() => context.Services.GetRequiredService<WolverineState>().SetStoreAsync(Billing));
+
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Billing.InvoicePaid"));
+        billingLetters.Summaries.Should().HaveCount(3, "the other store's keys were read for it");
+        mainLetters.Summaries.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void A_visitor_with_tenant_access_to_a_store_that_is_exclusively_that_tenants_gets_the_keys()
+    {
+        const string Red = "wolverinedb://postgresql/localhost/red/wolverine";
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(Red, MessageStoreRole.Tenant, ["red"], policy: true);
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Red.OrderPlaced"));
+        context.Authorization.Allow(static resource => resource.TenantId == "red");
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?mstore=" + Uri.EscapeDataString(Red) + "&mtenant=red");
+
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Equal("Red.OrderPlaced"));
+    }
+
+    [Fact]
+    public void The_three_fields_say_what_they_match_and_the_endpoint_box_suggests_the_endpoints_once_the_keys_have_arrived()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        context.ShellOptions.RefreshInterval = TimeSpan.FromMinutes(5);
         FillTypes(letters);
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=endpoint");
 
         page.Find("#ms-wdl-endpoint").GetAttribute("list").Should().Be("ms-wdl-endpoint-keys");
-        page.FindAll("#ms-wdl-endpoint-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("local://label.queue/", "rabbitmq://queue/orders");
+
+        // The keys arrive after the first paint.
+        page.WaitForAssertion(() => page.FindAll("#ms-wdl-endpoint-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("local://label.queue/", "rabbitmq://queue/orders"));
 
         string[] notes = [.. page.FindAll("form .ms-event-filter .ms-hint-popover").Select(static x => Text(x))];
         notes.Should().Equal(
