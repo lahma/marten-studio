@@ -51,7 +51,10 @@ floor, not the answer. Full text: [ui.md](../../docs/maintainers/ui.md#d25).
 
 **D26 — The stylesheet's UX sections are appended in cascade order, and later wins on purpose.** Each packet's new rules
 go in a titled section appended to `src/DataStudio/wwwroot/css/studio.css`, and a section that re-declares an earlier selector wins by source order
-on purpose. Edit an existing rule in place only where the packet's report says so. Full text:
+on purpose. Edit an existing rule in place only where the packet's report says so. A shared base is the exception: the chip's
+base rule and its modifiers live in one early section (27), edited in place, and no later section re-declares a base selector or a
+modifier; a page's own layout and what only it draws stay in its own appended section, on its own class, and a page class whose
+declarations all moved to the base stays in the markup as a hook with no rule. Full text:
 [ui.md](../../docs/maintainers/ui.md#d26).
 
 **D34 — A module joins the shell: the Kafka module is one, and so are the database modules.** `AddKafka()`, `AddPostgres()` and

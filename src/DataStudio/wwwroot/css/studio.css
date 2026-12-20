@@ -1740,21 +1740,101 @@ body {
     white-space: nowrap;
 }
 
+/* The chip family (#207, D26). A page's chip is this base and the modifiers below, and its own class keeps only what these cannot say (a margin, a
+   position, a width). The modifiers are in cascade order and each sets one thing: quiet before the tones, so that a tone's border wins over the hairline; ink and
+   muted after them, so that the text colour wins over a tone's; interactive before mono, so that the code font wins over the font a button inherits. */
+
+.ms-chip-quiet {
+    border-color: var(--ms-color-border);
+}
+
+/* The tones: a border, a fill and a text from one token pair. */
+.ms-chip-success {
+    border-color: var(--ms-color-success);
+    background: var(--ms-color-success-bg);
+    color: var(--ms-color-success);
+}
+
 .ms-chip-warning {
     border-color: var(--ms-color-warning);
     background: var(--ms-color-warning-bg);
     color: var(--ms-color-warning);
 }
 
-.ms-chip-button {
-    cursor: pointer;
-    font-family: inherit;
-    anchor-name: --ms-capability-anchor;
+.ms-chip-danger {
+    border-color: var(--ms-color-danger);
+    background: var(--ms-color-danger-bg);
+    color: var(--ms-color-danger);
 }
 
-.ms-chip-button:hover {
+.ms-chip-info {
+    border-color: var(--ms-color-info);
+    background: var(--ms-color-info-bg);
+    color: var(--ms-color-info);
+}
+
+.ms-chip-executing {
+    border-color: var(--ms-color-executing);
+    background: var(--ms-color-executing-bg);
+    color: var(--ms-color-executing);
+}
+
+.ms-chip-accent {
+    border-color: var(--ms-color-primary);
+    background: var(--ms-color-primary-light);
+    color: var(--ms-color-primary);
+}
+
+.ms-chip-ink {
+    color: var(--ms-color-text);
+}
+
+.ms-chip-muted {
+    color: var(--ms-color-text-muted);
+}
+
+.ms-chip-flat {
+    border-width: 0;
+}
+
+.ms-chip-sm {
+    padding: 1px var(--ms-space-sm);
+}
+
+.ms-chip-xs {
+    padding: 1px 6px;
+}
+
+.ms-chip-square {
+    border-radius: var(--ms-radius-sm);
+}
+
+.ms-chip-dashed {
+    border-style: dashed;
+}
+
+/* A chip that is pressed: a pointer, the hover fill and the page's font, which a button does not inherit; a link in it is not underlined. */
+.ms-chip-interactive {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.ms-chip-interactive:hover {
     background: var(--ms-color-surface-hover);
     color: var(--ms-color-text);
+}
+
+a.ms-chip-interactive {
+    text-decoration: none;
+}
+
+.ms-chip-mono {
+    font-family: var(--ms-font-mono);
+}
+
+/* The capability chip's own hook: what it keeps is the anchor its popover is placed by. */
+.ms-chip-button {
+    anchor-name: --ms-capability-anchor;
 }
 
 /* Native popover - no positioning library, no third-party menu component. */
