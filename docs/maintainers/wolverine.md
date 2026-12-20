@@ -18,7 +18,7 @@ references no driver, and works on any message store Wolverine has; only Postgre
 | Page | What it calls | Bound |
 |---|---|---|
 | Message stores | `IMessageStoreAdmin.FetchCountsAsync()` | one read per store per `RefreshInterval`, shared by every circuit (D10) |
-| Dead letter queue | `IDeadLetters.QueryAsync`, `IDeadLetters.SummarizeAllAsync(string, DeadLetterSummaryOptions, CancellationToken)` (its service name only labels the result) | 50 a page; never a header, tenant or id filter |
+| Dead letter queue | `IDeadLetters.QueryAsync`, `IDeadLetters.SummarizeAllAsync(string, DeadLetterSummaryOptions, CancellationToken)` (its service name only labels the result) | 50 a page; never a header, tenant or id filter. The three filter boxes' keys (3.1.2, #273) are the same summary three times, one a dimension with no filter in force, in one snapshot (`dead-letter-keys`) per store per `RefreshInterval` shared by every circuit, asked only of a visitor who may read the whole store; a circuit asks once per store, after its list is drawn and outside the page's lock, and again only on an explicit Refresh or a store change, never on a filter, page or back navigation |
 | One dead letter | `IDeadLetters.DeadLetterEnvelopeByIdAsync` | one row |
 | Stuck messages | `IDurabilityPassInboxSource.CountRecoverableIncomingAsync`, `LoadRecoverableIncomingAsync`, `CountDueScheduledAsync`, `LoadDueScheduledAsync`; `IStaleOutgoingSource.CountStaleOutgoingAsync`, `LoadStaleOutgoingAsync` | the count, and the first 50 of each |
 | Scheduled messages | `IScheduledMessages.QueryAsync` | 50 a page |
@@ -78,7 +78,7 @@ started was neither listed nor migrated.
 
 *How a read runs.* Every read of a store goes through one runner (`WolverineReads`), which applies `QueryTimeout` and turns a timeout, an unreachable
 store, missing tables (a `DbException` whose `SqlState` is `42P01`, read without a driver) and any other failure into a value the page shows, never an
-exception; the caller's own cancellation propagates. A store's counts are kept per `RefreshInterval` in the module's own snapshot cache, one read in
+exception; the caller's own cancellation propagates. A store's counts, the nodes and the dead letter queue's three keys (`dead-letter-keys`: one summary a dimension, no filter, read in turn as one read) are kept per `RefreshInterval` in the module's own snapshot cache, one read in
 flight per store whatever the number of circuits, and the store policy is asked before a cached value is served, every time. The log-value rules of
 hard rule 5 and the once-per-window helper are the database core's own files (`StudioLogValue`, `StudioLogThrottle`), compiled into the module as
 linked sources, because the module may not reference the core.
