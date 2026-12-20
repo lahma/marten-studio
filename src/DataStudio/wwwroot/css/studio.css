@@ -3567,17 +3567,10 @@ a.ms-event-chip:focus-visible {
     margin-bottom: var(--ms-space-sm);
 }
 
+/* ms-chip ms-chip-accent, and what the chip cannot say: a wider inline padding, a label that wraps (the chip's does not) and a pointer without a hover fill. */
 .ms-follow-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    padding: 2px var(--ms-space-md);
-    border-radius: var(--ms-radius-full);
-    border: 1px solid var(--ms-color-primary);
-    background-color: var(--ms-color-primary-light);
-    color: var(--ms-color-primary);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-medium);
+    padding-inline: var(--ms-space-md);
+    white-space: normal;
     cursor: pointer;
 }
 

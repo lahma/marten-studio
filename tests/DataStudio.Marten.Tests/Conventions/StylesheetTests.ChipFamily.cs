@@ -47,6 +47,7 @@ public partial class StylesheetTests
     private static readonly string[] ChipRiders =
     [
         ".ms-k-chip", ".ms-k-profile-chip", ".ms-k-tail-chip", ".ms-k-tail-chip-live", ".ms-find-chip", ".ms-query-json-chip", ".ms-plan-critical-flag",
+        ".ms-follow-pill",
     ];
 
     /// <summary>Each tone sets the border, the fill and the text from one token pair, and nothing else.</summary>
@@ -91,6 +92,9 @@ public partial class StylesheetTests
 
     /// <summary>The riders that moved onto the base keep only what the base cannot say.</summary>
     [Theory]
+    [InlineData(".ms-follow-pill", "padding-inline", "var(--ms-space-md)")]
+    [InlineData(".ms-follow-pill", "white-space", "normal")]
+    [InlineData(".ms-follow-pill", "cursor", "pointer")]
     [InlineData(".ms-k-chip", "cursor", "pointer")]
     [InlineData(".ms-k-profile-chip", "flex-shrink", "0")]
     public void A_chip_that_rides_on_the_base_keeps_only_what_the_base_cannot_say(string selector, string property, string value)
