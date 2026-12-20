@@ -22,6 +22,8 @@ using Wolverine.Runtime;
 using Wolverine.Runtime.Agents;
 using Wolverine.Runtime.Handlers;
 using Wolverine.Runtime.Serialization;
+using Wolverine.Transports;
+using Wolverine.Transports.Sending;
 
 namespace DataStudio.Wolverine.Tests.Conventions;
 
@@ -74,6 +76,8 @@ public partial class WolverineCallAllowListTests
     private const string Nodes = "DataStudio.Wolverine.Services.WolverineNodesService";
 
     private const string HandlerParts = "DataStudio.Wolverine.Services.WolverineRuntimeHandlerParts";
+
+    private const string AgentParts = "DataStudio.Wolverine.Services.WolverineRuntimeAgentParts";
 
     /// <summary>
     /// The calls the module makes today: the outermost studio type that makes it (full name), the type that declares the member, the member's full signature and what gates it.
@@ -264,6 +268,21 @@ public partial class WolverineCallAllowListTests
         (HandlerParts, typeof(Endpoint), "Wolverine.Configuration.DeadLetterStorageMode get_DeadLetterStorage()", "read: where an endpoint's dead letters go (virtual: a transport overrides it with a constant)"),
         (HandlerParts, typeof(Endpoint), "System.String get_BrokerRole()", "read: what an endpoint is at its broker (virtual: a transport sets or overrides it with a constant)"),
         (HandlerParts, typeof(Endpoint), "System.String get_ExternalSystemName()", "read: a plain getter of an endpoint"),
+
+        // 3.1.2 (issue #267): this node's sending agents and listeners, from memory. Four plain getters of a sending agent and five of a listener; no method of either is ever called (the ban list holds every one).
+        (AgentParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened the page, which the host's start precedes"),
+        (AgentParts, typeof(IWolverineRuntime), "Wolverine.Configuration.IEndpointCollection get_Endpoints()", "read: the runtime's endpoint collection, in memory"),
+        (AgentParts, typeof(IEndpointCollection), "System.Collections.Generic.IEnumerable`1[Wolverine.Transports.Sending.ISendingAgent] ActiveSendingAgents()", "read: the sending agents this node has started, an enumeration of a map in memory (read in 7.0.0 and 7.2.0: _senders.Enumerate().Select(...))"),
+        (AgentParts, typeof(IEndpointCollection), "System.Collections.Generic.IEnumerable`1[Wolverine.Transports.IListeningAgent] ActiveListeners()", "read: the listeners this node has started, an enumeration of a map in memory (read in 7.0.0 and 7.2.0: _listeners.Enumerate().Select(...))"),
+        (AgentParts, typeof(ISendingAgent), "System.Uri get_Destination()", "read: where a sending agent sends"),
+        (AgentParts, typeof(ISendingAgent), "Boolean get_Latched()", "read: whether a sending agent stopped sending (a plain getter)"),
+        (AgentParts, typeof(ISendingAgent), "Boolean get_IsDurable()", "read: whether a sending agent sends through the outbox (a plain getter)"),
+        (AgentParts, typeof(ISendingAgent), "System.DateTimeOffset get_LastMessageSentAt()", "read: when a sending agent last sent"),
+        (AgentParts, typeof(IListeningAgent), "System.Uri get_Uri()", "read: the address a listener listens on"),
+        (AgentParts, typeof(IListenerCircuit), "Wolverine.Transports.ListeningStatus get_Status()", "read: what a listener is doing (a property with a private setter)"),
+        (AgentParts, typeof(IListenerCircuit), "Int32 get_QueueCount()", "read: the messages a listener's receiver holds (a count of its in-memory queue)"),
+        (AgentParts, typeof(IListeningAgent), "System.DateTimeOffset get_LastQueueActivityAt()", "read: when a listener's queue last moved"),
+        (AgentParts, typeof(IListeningAgent), "Boolean get_ReceiverHasFaulted()", "read: whether a listener's receiver faulted for good (a default interface member, false for an agent that does not track it)"),
     ];
 
     /// <summary>
@@ -299,6 +318,13 @@ public partial class WolverineCallAllowListTests
         (typeof(MessageHandlerDescriptor), [".ctor"]),
         (typeof(EndpointDescriptor), [".ctor"]),
         (typeof(IWolverineRuntime), ["RoutingFor", "ExplainRoutingFor", "FindInvoker"]),
+
+        // 3.1.2 (issue #267): the agents are read through plain getters only, and no method of either is ever called: not pause, start, restart, stop, drain, latch, mark too busy, enqueue, store and forward. The endpoint
+        // collection is read for its two enumerations and builds, starts and finds nothing. A member is banned on every class that implements these interfaces too.
+        (typeof(ISendingAgent), null),
+        (typeof(IListenerCircuit), null),
+        (typeof(IListeningAgent), null),
+        (typeof(IEndpointCollection), null),
         (typeof(HandlerGraph), ["HandlerFor"]),
 
         // WM-5: a body is never deserialized into a CLR type, and a dead letter's query never carries a header, a tenant or message ids (Wolverine evaluates a header filter in memory over every match, filters nothing of a
@@ -318,6 +344,19 @@ public partial class WolverineCallAllowListTests
         (typeof(IMessageStoreAdmin), "FetchCountsAsync"),
         (typeof(INodeAgentPersistence), "LoadNodeAgentStateAsync"),
         (typeof(INodeAgentPersistence), "FetchRecentRecordsAsync"),
+        (typeof(ISendingAgent), "get_Destination"),
+        (typeof(ISendingAgent), "get_Latched"),
+        (typeof(ISendingAgent), "get_IsDurable"),
+        (typeof(ISendingAgent), "get_LastMessageSentAt"),
+        (typeof(IListenerCircuit), "get_Status"),
+        (typeof(IListenerCircuit), "get_QueueCount"),
+        (typeof(IListeningAgent), "get_Uri"),
+        (typeof(IListeningAgent), "get_Status"),
+        (typeof(IListeningAgent), "get_QueueCount"),
+        (typeof(IListeningAgent), "get_LastQueueActivityAt"),
+        (typeof(IListeningAgent), "get_ReceiverHasFaulted"),
+        (typeof(IEndpointCollection), "ActiveSendingAgents"),
+        (typeof(IEndpointCollection), "ActiveListeners"),
     ];
 
     private static readonly Type[] DisposalAndHostedTypes = [typeof(IDisposable), typeof(IAsyncDisposable), typeof(IHostedService), typeof(IHostedLifecycleService)];
@@ -503,6 +542,53 @@ public partial class WolverineCallAllowListTests
     [InlineData(typeof(AncillaryMessageStore), "get_Inner", false)]
     [InlineData(typeof(IWolverineRuntime), "StartAsync", true)]
     [InlineData(typeof(IWolverineRuntime), "get_Stores", false)]
+    [InlineData(typeof(ISendingAgent), "EnqueueOutgoingAsync", true)]
+    [InlineData(typeof(ISendingAgent), "StoreAndForwardAsync", true)]
+    [InlineData(typeof(ISendingAgent), "TryStoreOutgoingAsync", true)]
+    [InlineData(typeof(ISendingAgent), "get_Endpoint", true)]
+    [InlineData(typeof(SendingAgent), "EnqueueOutgoingAsync", true)]
+    [InlineData(typeof(SendingAgent), "StoreAndForwardAsync", true)]
+    [InlineData(typeof(ListeningAgent), "PauseAsync", true)]
+    [InlineData(typeof(ListeningAgent), "PauseWithDrainAsync", true)]
+    [InlineData(typeof(ListeningAgent), "StartAsync", true)]
+    [InlineData(typeof(ListeningAgent), "RestartAsync", true)]
+    [InlineData(typeof(ListeningAgent), "StopAndDrainAsync", true)]
+    [InlineData(typeof(ListeningAgent), "MarkAsTooBusyAndStopReceivingAsync", true)]
+    [InlineData(typeof(ListeningAgent), "LatchPermanently", true)]
+    [InlineData(typeof(ListeningAgent), "EnqueueDirectlyAsync", true)]
+    [InlineData(typeof(ListeningAgent), "DisposeAsync", true)]
+    [InlineData(typeof(IListeningAgent), "PauseAsync", true)]
+    [InlineData(typeof(IListeningAgent), "StartAsync", true)]
+    [InlineData(typeof(IListeningAgent), "RestartAsync", true)]
+    [InlineData(typeof(IListeningAgent), "StopAndDrainAsync", true)]
+    [InlineData(typeof(IListeningAgent), "MarkAsTooBusyAndStopReceivingAsync", true)]
+    [InlineData(typeof(IListeningAgent), "LatchPermanently", true)]
+    [InlineData(typeof(IListeningAgent), "EnqueueDirectlyAsync", true)]
+    [InlineData(typeof(IListenerCircuit), "PauseAsync", true)]
+    [InlineData(typeof(IListenerCircuit), "PauseWithDrainAsync", true)]
+    [InlineData(typeof(IListenerCircuit), "StartAsync", true)]
+    [InlineData(typeof(IListenerCircuit), "RestartAsync", true)]
+    [InlineData(typeof(IListenerCircuit), "EnqueueDirectlyAsync", true)]
+    [InlineData(typeof(IEndpointCollection), "StartListenersAsync", true)]
+    [InlineData(typeof(IEndpointCollection), "CreateSendingAgent", true)]
+    [InlineData(typeof(IEndpointCollection), "GetOrBuildSendingAgent", true)]
+    [InlineData(typeof(IEndpointCollection), "EndpointFor", true)]
+    [InlineData(typeof(IEndpointCollection), "FindListeningAgent", true)]
+    [InlineData(typeof(IEndpointCollection), "CollectEndpointHealth", true)]
+    [InlineData(typeof(ISendingAgent), "get_Destination", false)]
+    [InlineData(typeof(ISendingAgent), "get_Latched", false)]
+    [InlineData(typeof(ISendingAgent), "get_IsDurable", false)]
+    [InlineData(typeof(ISendingAgent), "get_LastMessageSentAt", false)]
+    [InlineData(typeof(SendingAgent), "get_Latched", false)]
+    [InlineData(typeof(IListeningAgent), "get_Uri", false)]
+    [InlineData(typeof(IListeningAgent), "get_Status", false)]
+    [InlineData(typeof(IListeningAgent), "get_QueueCount", false)]
+    [InlineData(typeof(IListeningAgent), "get_LastQueueActivityAt", false)]
+    [InlineData(typeof(IListeningAgent), "get_ReceiverHasFaulted", false)]
+    [InlineData(typeof(ListeningAgent), "get_Status", false)]
+    [InlineData(typeof(IEndpointCollection), "ActiveSendingAgents", false)]
+    [InlineData(typeof(IEndpointCollection), "ActiveListeners", false)]
+    [InlineData(typeof(IWolverineRuntime), "get_Endpoints", false)]
     public void A_banned_member_is_banned_on_every_type_that_implements_the_banned_interface_and_the_ones_read_are_not(Type target, string member, bool banned) =>
         IsBanned(target, member).Should().Be(banned);
 

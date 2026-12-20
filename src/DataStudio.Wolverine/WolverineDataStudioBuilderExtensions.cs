@@ -76,6 +76,7 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddSingleton<WolverineStoreCatalog>();
         services.TryAddSingleton<IWolverineDurabilityParts, WolverineRuntimeDurabilityParts>();
         services.TryAddSingleton<IWolverineHandlerParts, WolverineRuntimeHandlerParts>();
+        services.TryAddSingleton<IWolverineAgentParts, WolverineRuntimeAgentParts>();
 
         // Process-wide: the once-per-window helper of events 9720 and 9721, the capability guard (read live from the options), the shared snapshots of the stores' counts and the read runner.
         services.TryAddSingleton(static _ => new StudioLogThrottle());
