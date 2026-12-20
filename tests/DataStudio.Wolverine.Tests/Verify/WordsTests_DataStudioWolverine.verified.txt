@@ -856,6 +856,9 @@ Exception
 [SectionHeaders]
 Headers
 
+[SectionStackTrace]
+Stack trace
+
 [SelectAllRows]
 Select every dead letter on this page
 
@@ -1188,6 +1191,9 @@ Show agents (<count>)
 
 [ShowSystemEndpoints("<count>")]
 Show Wolverine's own endpoints (<count>)
+
+[StackMoreLines("<count>")]
+<count> more lines
 
 [StoppedOn("<node>")]
  stopped on node <node>

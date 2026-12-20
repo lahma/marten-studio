@@ -103,6 +103,60 @@ public class WolverineDeadLetterPageTests
     }
 
     [Fact]
+    public void The_stack_trace_is_a_block_of_the_exception_panel_in_its_own_scroll_region_folded_after_its_first_lines_and_the_raw_header_row_stays()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        string[] frames = [.. Enumerable.Range(1, 10).Select(static i => $"   at Orders.Handler.Step{i}(String a) in /src/Orders/Handler.cs:line {i}")];
+        letter.Envelope.Headers["exception-stack"] = "System.InvalidOperationException: boom\r\n" + string.Join("\r\n", frames);
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        IElement exception = page.Find("aside section.ms-doc-meta-section");
+        IElement block = exception.QuerySelector(".ms-wm-stack")!;
+        Text(block.QuerySelector("h4")!).Should().Be("Stack trace");
+        IElement region = block.QuerySelector(".ms-table-scroll")!;
+        region.GetAttribute("role").Should().Be("region");
+        region.GetAttribute("aria-label").Should().Be("Stack trace");
+        region.GetAttribute("tabindex").Should().Be("0", "a region only a mouse can scroll is not reachable by keyboard");
+
+        // The first six lines are drawn, one a line as written; the other five are the fold's body.
+        IElement[] pre = [.. region.QuerySelectorAll("pre.ms-wm-stack-lines")];
+        pre.Should().HaveCount(2);
+        pre[0].TextContent.Split('\n').Should().Equal(["System.InvalidOperationException: boom", .. frames.Take(5)]);
+        region.QuerySelector("details.ms-line-disclosure summary")!.TextContent.Trim().Should().Be("5 more lines");
+        pre[1].TextContent.Split('\n').Should().Equal(frames.Skip(5));
+        pre[1].ParentElement!.TagName.Should().Be("DETAILS");
+        pre[1].ParentElement!.HasAttribute("open").Should().BeFalse("the rest is folded");
+
+        // The raw header row is as it was.
+        page.FindAll("aside table tbody tr").Select(static x => x.QuerySelector("td")!.TextContent).Should().Contain("exception-stack");
+    }
+
+    [Fact]
+    public void A_short_stack_trace_has_no_fold_and_a_dead_letter_with_no_stack_header_draws_no_block_and_the_stack_is_cleaned_of_an_addresss_secret()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope shortStack = FakeDeadLetters.Letter();
+        shortStack.Envelope.Headers["Exception-Stack"] = "System.Exception: x\n   at A.B() reading amqp://user:hunter2@broker/q?code=abc";
+        DeadLetterEnvelope none = FakeDeadLetters.Letter();
+        letters.Items.AddRange([shortStack, none]);
+
+        IRenderedComponent<WolverineDeadLetter> withStack = Open(context, shortStack.Id.ToString("D"));
+
+        withStack.FindAll(".ms-wm-stack pre").Should().ContainSingle();
+        withStack.FindAll(".ms-wm-stack details").Should().BeEmpty("a stack of a few lines has nothing to fold");
+        withStack.Find(".ms-wm-stack").TextContent.Should().NotContain("hunter2").And.NotContain("code=abc");
+
+        IRenderedComponent<WolverineDeadLetter> without = Open(context, none.Id.ToString("D"));
+
+        without.FindAll(".ms-wm-stack").Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_dead_letter_with_no_sent_time_says_not_recorded_muted_in_the_envelope_and_the_identity_line_and_never_the_first_year()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

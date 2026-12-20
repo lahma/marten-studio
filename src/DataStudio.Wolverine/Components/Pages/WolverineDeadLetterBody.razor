@@ -114,6 +114,23 @@
                             @KeyMono(WolverineText.FactFailureGroup, group)
                         }
                     </div>
+
+                    @if (StackLines is { } stack)
+                    {
+                        @* The stack trace, read from the same header the table below shows, at the panel's width: monospace, one line a frame as it was written, a long line scrolling inside its own labelled region (D25). *@
+                        <div class="ms-wm-stack">
+                            <h4 class="ms-wm-stack-title">@WolverineText.SectionStackTrace</h4>
+                            <TableScroll Label="@WolverineText.SectionStackTrace" Class="ms-wm-stack-scroll">
+                                <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Take(StackLinesShown))</pre>
+                                @if (stack.Count > StackLinesShown)
+                                {
+                                    <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.StackMoreLines(WolverineDisplay.Number(stack.Count - StackLinesShown))" Class="ms-wm-stack-more">
+                                        <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Skip(StackLinesShown))</pre>
+                                    </LineDisclosure>
+                                }
+                            </TableScroll>
+                        </div>
+                    }
                 </section>
 
                 <section class="ms-doc-meta-section">
@@ -379,6 +396,28 @@
         if (!disposed)
         {
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>The header Wolverine writes an exception's stack trace in.</summary>
+    private const string StackHeader = "exception-stack";
+
+    /// <summary>How many lines of the stack trace are drawn before the rest folds.</summary>
+    private const int StackLinesShown = 6;
+
+    /// <summary>The lines of the <c>exception-stack</c> header's value as the table shows it (an address cleaned of its secret), or none when there is no such header, it is masked or it is empty.</summary>
+    private IReadOnlyList<string>? StackLines
+    {
+        get
+        {
+            WolverineHeader? header = deadLetter?.Headers.FirstOrDefault(static x => string.Equals(x.Name, StackHeader, StringComparison.OrdinalIgnoreCase));
+
+            if (header is null || header.Masked || string.IsNullOrWhiteSpace(header.Value))
+            {
+                return null;
+            }
+
+            return header.Value.TrimEnd().Split('\n').Select(static x => x.TrimEnd('\r')).ToList();
         }
     }
 
