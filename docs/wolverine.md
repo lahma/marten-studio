@@ -141,7 +141,7 @@ number that has a page links to it.
 ### Dead letter queue
 
 A store's dead letters, 50 to a page, in the order Wolverine's own query returns them: when it failed, the message type, the exception type and the first line of its message, the
-endpoint it was received at (shortened to its ending in the table, the whole address on hover), its tenant when it has one, and how many times it was replayed when the store keeps that,
+endpoint it was received on (shortened to its ending in the table, the whole address on hover), its tenant when it has one, and how many times it was replayed when the store keeps that,
 with a *marked for replay* chip on a dead letter that Wolverine's replay has marked (Wolverine's own flag is called replayable; a dead letter that is not marked wears no chip).
 Filters: message type, exception type, the exception message (where the store can match it), the endpoint, a failure time window in your time zone,
 whether it is marked for replay, and archived (where the store archives); the less used ones fold under *More filters*, which opens by itself while one of them is in force.
@@ -154,8 +154,8 @@ On a store shared by several tenants, one line says that the list shows every te
 
 It is at `/studio/wolverine/dead-letters/message`, under its list, so the rail lights the Dead letter queue. Its head is a document's: the way back to the queue and the message type (a link to the queue filtered
 to that type) beside the title, the id in the title, and one line of what it is (the message type in full, when it failed, its tenant, and whether it is marked for replay); then the body, drawn by the studio's JSON viewer when it is
-JSON (never deserialized into your message type) and otherwise as its size and content type, and not drawn at all above 1 MiB; and beside it, as a document's metadata panel, the exception (type, the whole message, failure, failure group),
-the envelope's facts (source, destination, sent and execution times, correlation and conversation ids, saga id, attempts, replays) and its headers. The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `x-api-key` are masked. Opening one is audited (9704).
+JSON (never deserialized into your message type; its raw view says the body is as Wolverine serialized it, re-indented for reading) and otherwise as its size and content type, and not drawn at all above 1 MiB; and beside it, as a document's metadata panel, the exception (type, the whole message, failure, failure group),
+the envelope's facts (source, destination, the endpoint it was received on, sent and execution times, correlation and conversation ids, saga id, attempts, replays) and its headers. The values of `authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `x-api-key` are masked. Opening one is audited (9704).
 
 ### Replay and discard
 

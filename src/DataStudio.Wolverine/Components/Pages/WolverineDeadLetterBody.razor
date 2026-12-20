@@ -73,7 +73,7 @@
                 @switch (deadLetter.Body.Kind)
                 {
                     case WolverineBodyKind.Json:
-                        <JsonView Json="@deadLetter.Body.Json" Label="@WolverineText.BodyLabel" AllowDownload="false" />
+                        <JsonView Json="@deadLetter.Body.Json" Label="@WolverineText.BodyLabel" AllowDownload="false" StorageNote="@WolverineText.BodyStorageNote" />
                         break;
                     case WolverineBodyKind.Opaque:
                         <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.OpaqueBody(WolverineDisplay.Number(deadLetter.Body.Size), deadLetter.Body.ContentType ?? WolverineText.NoContentType)" />
@@ -124,7 +124,7 @@
                         {
                             @KeyBreakable(WolverineText.FactDestination, destination)
                         }
-                        @KeyBreakable(WolverineText.FactReceivedAt, deadLetter.Endpoint)
+                        @KeyBreakable(WolverineText.FactReceivedOn, deadLetter.Endpoint)
                         @if (deadLetter.ReplyUri is { } reply)
                         {
                             @KeyBreakable(WolverineText.FactReplyUri, reply)
