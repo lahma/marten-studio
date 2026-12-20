@@ -401,6 +401,7 @@
                                                                IsArchived="row.IsArchived"
                                                                HasBinary="row.HasBinary"
                                                                Json="@row.Json"
+                                                               StorageNote="@MartenStoreText.Instance.RawJsonNote"
                                                                Metadata="EventMetadata(row)" />
 
                                                     @if (row.NotInlined is { Length: > 0 } notInlined)

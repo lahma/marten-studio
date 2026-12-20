@@ -183,7 +183,7 @@
                       ShowToolbar="_expanded"
                       ShowSearch="_expanded"
                       DownloadFileName="@($"{EventType}-{Sequence.ToString(CultureInfo.InvariantCulture)}.json")"
-                      StorageNote="@Settings.StoreText.RawJsonNote"
+                      StorageNote="@StorageNote"
                       @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
         }
     </div>
@@ -270,6 +270,13 @@
     /// <summary>The event body as JSON text.</summary>
     [Parameter]
     public string? Json { get; set; }
+
+    /// <summary>
+    /// The footnote of the body's raw view, for a caller whose <see cref="Json" /> is the store's stored text of the event; <see langword="null" />, the default, draws none
+    /// (the stepper's body is serialized from the event as the aggregate folds it, after any upcaster, not the stored copy).
+    /// </summary>
+    [Parameter]
+    public string? StorageNote { get; set; }
 
     /// <summary>
     /// Every optional <c>mt_events</c> column this store has, by column name - one chip each.
