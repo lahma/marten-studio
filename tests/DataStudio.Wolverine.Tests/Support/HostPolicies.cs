@@ -67,13 +67,16 @@ public sealed class SecondAuditSink : IWolverineAuditSink
 /// <summary>A host's replay gate: asked about message types, it answers what a test scripted.</summary>
 public sealed class ScriptedReplayGate : IWolverineReplayGate
 {
-    private readonly List<(string MessageType, WolverineStoreResource Store)> asked = [];
+    private readonly List<WolverineReplayQuestion> asked = [];
 
     /// <summary>The answer for a message type; every type is allowed by default.</summary>
     public Func<string, WolverineReplayVerdict> Answer { get; set; } = static _ => WolverineReplayVerdict.Allow();
 
+    /// <summary>When set, answers instead of <see cref="Answer" />: a gate that waits, or returns nothing.</summary>
+    public Func<WolverineReplayQuestion, CancellationToken, ValueTask<WolverineReplayVerdict>>? AnswerAsync { get; set; }
+
     /// <summary>Every question asked, in order.</summary>
-    public IReadOnlyList<(string MessageType, WolverineStoreResource Store)> Asked
+    public IReadOnlyList<WolverineReplayQuestion> Asked
     {
         get
         {
@@ -85,13 +88,13 @@ public sealed class ScriptedReplayGate : IWolverineReplayGate
     }
 
     /// <inheritdoc />
-    public ValueTask<WolverineReplayVerdict> CanReplayAsync(string messageType, WolverineStoreResource store, CancellationToken cancellationToken)
+    public ValueTask<WolverineReplayVerdict> CanReplayAsync(WolverineReplayQuestion question, CancellationToken cancellationToken)
     {
         lock (asked)
         {
-            asked.Add((messageType, store));
+            asked.Add(question);
         }
 
-        return ValueTask.FromResult(Answer(messageType));
+        return AnswerAsync is { } later ? later(question, cancellationToken) : ValueTask.FromResult(Answer(question.MessageType));
     }
 }

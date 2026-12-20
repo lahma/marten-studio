@@ -1,3 +1,6 @@
+using System.Security.Claims;
+
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -9,13 +12,16 @@ namespace DataStudio.Wolverine.Services;
 internal sealed record WolverineReplayRefusal(string MessageType, string Reason);
 
 /// <summary>
-/// The host's <see cref="IWolverineReplayGate" />s (D57): asked once per distinct message type a replay would touch, before Wolverine is called. Every gate must allow every type, so one refusal refuses the whole replay. A gate that
-/// throws or runs out of <see cref="WolverineModuleOptions.QueryTimeout" /> refuses, as a policy that throws does, and the write path says so as event 9706.
+/// The host's <see cref="IWolverineReplayGate" />s (D57): asked once per distinct message type a replay would touch, before Wolverine is called. Every gate must allow every type, so one refusal refuses the whole replay. A gate
+/// that throws, answers nothing or runs out of time refuses, as a policy that throws does, and the write path says so as event 9706. <b>One call has one time budget</b>, <see cref="WolverineModuleOptions.QueryTimeout" />, shared by every
+/// gate and every type it asks about: when it is spent, the type being asked and every one not yet asked are refused with <see cref="WolverineText.ReplayGateFailedReason" />, so a gate that never answers holds a page or a replay for one
+/// timeout and not for one per type. Each question carries the visitor the policies judged.
 /// </summary>
 /// <param name="gates">The host's gates, each read from the circuit's container.</param>
 /// <param name="options">The module's options.</param>
+/// <param name="authenticationStateProvider">Who is asking.</param>
 /// <param name="logger">Where event 9706 goes.</param>
-internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gates, IOptions<WolverineModuleOptions> options, ILogger<WolverineReplayGates> logger)
+internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gates, IOptions<WolverineModuleOptions> options, AuthenticationStateProvider authenticationStateProvider, ILogger<WolverineReplayGates> logger)
 {
     /// <summary>The longest reason of a gate that is kept, in characters: it is the host's text and the page and the audit record show it.</summary>
     internal const int MaxReasonLength = 300;
@@ -25,12 +31,12 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
     /// <summary>Whether the host registered a gate.</summary>
     public bool Any => registered.Length > 0;
 
-    /// <summary>Asks every gate about every message type.</summary>
+    /// <summary>Asks every gate about every message type, in one time budget.</summary>
     /// <param name="messageTypes">The types a replay would touch; each distinct one is asked once.</param>
     /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="tenantId">The tenant the replay names, or <see langword="null" /> for the whole store.</param>
     /// <param name="logFailures">Whether a gate that failed is written as event 9706: the write path does, the page's up-front question does not (it is asked on every read).</param>
-    /// <param name="cancellationToken">Abandons the question; a gate's own timeout is a refusal, never this.</param>
+    /// <param name="cancellationToken">Abandons the question; the budget running out is a refusal, never this.</param>
     /// <returns>The types a gate refused; empty when every gate allowed every type.</returns>
     public async Task<IReadOnlyList<WolverineReplayRefusal>> CheckAsync(IEnumerable<string> messageTypes, string store, string? tenantId, bool logFailures, CancellationToken cancellationToken)
     {
@@ -42,16 +48,37 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
             return [];
         }
 
-        WolverineStoreResource resource = new(store, tenantId, WolverineCapability.ReplayDeadLetters.ToString());
+        string[] types = [.. messageTypes.Distinct(StringComparer.Ordinal)];
+        ClaimsPrincipal? user = await PrincipalAsync().ConfigureAwait(false);
+
+        if (user is null)
+        {
+            // Nobody can say who asks, so no gate is asked: a policy that depends on the visitor has allowed nothing.
+            return [.. types.Select(static x => new WolverineReplayRefusal(x, WolverineText.ReplayGateFailedReason))];
+        }
+
+        using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(options.Value.QueryTimeout);
+
+        string capability = WolverineCapability.ReplayDeadLetters.ToString();
         List<WolverineReplayRefusal> refusals = [];
 
-        foreach (string type in messageTypes.Distinct(StringComparer.Ordinal))
+        foreach (string type in types)
         {
             List<string> reasons = [];
+            WolverineReplayQuestion question = new() { MessageType = type, Resource = new WolverineStoreResource(store, tenantId, capability), User = user };
 
             foreach (IWolverineReplayGate gate in registered)
             {
-                string? reason = await AskAsync(gate, type, resource, logFailures, cancellationToken).ConfigureAwait(false);
+                if (budget.IsCancellationRequested)
+                {
+                    // The budget of the whole question is spent: this gate and type, and every one after them, are refused unasked (the caller's own cancellation propagates, below).
+                    cancellationToken.ThrowIfCancellationRequested();
+                    reasons.Add(WolverineText.ReplayGateFailedReason);
+                    break;
+                }
+
+                string? reason = await AskAsync(gate, question, logFailures, budget.Token, cancellationToken).ConfigureAwait(false);
 
                 if (reason is not null)
                 {
@@ -82,34 +109,48 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
     /// <param name="refusals">The refusals.</param>
     public static string Lines(IReadOnlyList<WolverineReplayRefusal> refusals) => string.Join('\n', refusals.Select(static x => x.MessageType + ": " + x.Reason));
 
-    private async Task<string?> AskAsync(IWolverineReplayGate gate, string messageType, WolverineStoreResource store, bool logFailures, CancellationToken cancellationToken)
+    private async Task<string?> AskAsync(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, CancellationToken budget, CancellationToken caller)
     {
-        using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cancel.CancelAfter(options.Value.QueryTimeout);
-
         try
         {
-            Task<WolverineReplayVerdict> asking = gate.CanReplayAsync(messageType, store, cancel.Token).AsTask();
-            await WolverineDeadLettersService.Observed(asking).WaitAsync(cancel.Token).ConfigureAwait(false);
+            Task<WolverineReplayVerdict> asking = gate.CanReplayAsync(question, budget).AsTask();
+            await WolverineDeadLettersService.Observed(asking).WaitAsync(budget).ConfigureAwait(false);
 
             // A gate that answers nothing has not allowed anything.
             WolverineReplayVerdict? verdict = asking.Result;
 
             if (verdict is null)
             {
-                return WolverineText.ReplayGateFailedReason;
+                return Failed(gate, question, logFailures, new InvalidOperationException("The replay gate returned no verdict."));
             }
 
             return verdict.Allowed ? null : Clean(verdict.Reason);
         }
-        catch (Exception exception) when (!(cancellationToken.IsCancellationRequested && exception is OperationCanceledException))
+        catch (Exception exception) when (!(caller.IsCancellationRequested && exception is OperationCanceledException))
         {
-            if (logFailures)
-            {
-                logger.ReplayGateFailed(exception, gate.GetType().FullName ?? gate.GetType().Name, messageType, store.Store);
-            }
+            return Failed(gate, question, logFailures, exception);
+        }
+    }
 
-            return WolverineText.ReplayGateFailedReason;
+    private string Failed(IWolverineReplayGate gate, WolverineReplayQuestion question, bool logFailures, Exception exception)
+    {
+        if (logFailures)
+        {
+            logger.ReplayGateFailed(exception, gate.GetType().FullName ?? gate.GetType().Name, question.MessageType, question.Resource.Store);
+        }
+
+        return WolverineText.ReplayGateFailedReason;
+    }
+
+    private async Task<ClaimsPrincipal?> PrincipalAsync()
+    {
+        try
+        {
+            return (await authenticationStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false)).User;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

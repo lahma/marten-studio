@@ -141,7 +141,7 @@ internal static partial class WolverineLog
     /// <param name="logger">The logger.</param>
     /// <param name="exception">What the gate threw, or the timeout.</param>
     /// <param name="gate">The gate's type name: the host's text.</param>
-    /// <param name="messageType">The message type it was asked about, as Wolverine stored it.</param>
+    /// <param name="messageType">The message type it was asked about, as Wolverine stored it; for a replay of a set whose filter names a type, the filter's text as the address wrote it.</param>
     /// <param name="store">The store's address as Wolverine writes it.</param>
     public static void ReplayGateFailed(this ILogger logger, Exception exception, string gate, string messageType, string store)
     {
