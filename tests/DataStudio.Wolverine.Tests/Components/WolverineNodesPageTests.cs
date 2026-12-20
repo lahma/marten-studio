@@ -70,7 +70,8 @@ public class WolverineNodesPageTests
         cells[2].Should().Contain("ago");
         cells[3].Should().Contain("ago").And.NotContain("stale");
         cells[4].Should().Be("1.2.3.4");
-        cells[5].Should().Be("Show agents (2)");
+        cells[5].Should().Be("Agents (2)");
+        row.QuerySelector("button")!.GetAttribute("aria-label").Should().Be("Agents (2) of node 3");
         page.FindAll("code").Should().BeEmpty("the agents open on request");
     }
 
@@ -90,6 +91,10 @@ public class WolverineNodesPageTests
         Text(detail).Should().StartWith("Leader").And.Contain("Durability").And.Contain("Event subscriptions").And.Contain("Other agents (rabbitmq)");
         detail.QuerySelectorAll("code").Select(static x => x.TextContent).Should().Equal("wolverine://leader/", "wolverinedb://postgresql/localhost/app/wolverine", "event-subscriptions://marten/main/orders", "rabbitmq://queue/orders");
         page.FindAll("table.ms-table tbody tr button")[0].GetAttribute("aria-expanded").Should().Be("true");
+        page.FindAll("table.ms-table tbody tr button")[0].GetAttribute("aria-label").Should().Be("Agents (4) of node 1", "the name does not change with the state");
+        detail.ParentElement!.TagName.Should().Be("TD", "the group is a div inside the cell");
+        detail.TagName.Should().Be("DIV");
+        detail.ParentElement.HasAttribute("role").Should().BeFalse();
 
         page.FindAll("table.ms-table tbody tr button")[1].Click();
         page.WaitForAssertion(() => page.FindAll("[role=group]").Should().HaveCount(2));

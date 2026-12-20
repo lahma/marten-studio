@@ -128,34 +128,36 @@
                                     </td>
                                     <td class="ms-table-cell ms-table-cell-mono">@node.Version</td>
                                     <td class="ms-table-cell">
-                                        <button type="button" class="ms-btn ms-btn-sm" aria-expanded="@(opened ? "true" : "false")" @onclick="@(() => Toggle(node.NodeId))">
-                                            @(opened ? WolverineText.HideAgents(WolverineDisplay.Number(node.Agents.Count)) : WolverineText.ShowAgents(WolverineDisplay.Number(node.Agents.Count)))
+                                        <button type="button" class="ms-btn ms-btn-sm" aria-expanded="@(opened ? "true" : "false")" aria-label="@WolverineText.AgentsButtonName(WolverineDisplay.Number(node.Agents.Count), WolverineText.NodeNumber(WolverineDisplay.Number(node.Number)))" @onclick="@(() => Toggle(node.NodeId))">
+                                            @WolverineText.AgentsButton(WolverineDisplay.Number(node.Agents.Count))
                                         </button>
                                     </td>
                                 </tr>
                                 @if (opened)
                                 {
                                     <tr class="ms-table-row" @key="@(node.NodeId + ":agents")">
-                                        <td class="ms-table-cell" colspan="6" role="group" aria-label="@WolverineText.AgentsOf(WolverineText.NodeNumber(WolverineDisplay.Number(node.Number)))">
-                                            @if (node.Agents.Count == 0)
-                                            {
-                                                <span class="ms-muted">@WolverineText.NodeRunsNoAgent</span>
-                                            }
-                                            else
-                                            {
-                                                @foreach ((string title, IReadOnlyList<string> agents) in WolverineDisplay.AgentGroups(node.Agents))
+                                        <td class="ms-table-cell" colspan="6">
+                                            <div role="group" aria-label="@WolverineText.AgentsOf(WolverineText.NodeNumber(WolverineDisplay.Number(node.Number)))">
+                                                @if (node.Agents.Count == 0)
                                                 {
-                                                    <div>
-                                                        <strong>@title</strong>
-                                                        <ul>
-                                                            @foreach (string agent in agents)
-                                                            {
-                                                                <li><code>@agent</code></li>
-                                                            }
-                                                        </ul>
-                                                    </div>
+                                                    <span class="ms-muted">@WolverineText.NodeRunsNoAgent</span>
                                                 }
-                                            }
+                                                else
+                                                {
+                                                    @foreach ((string title, IReadOnlyList<string> agents) in WolverineDisplay.AgentGroups(node.Agents))
+                                                    {
+                                                        <div>
+                                                            <strong>@title</strong>
+                                                            <ul>
+                                                                @foreach (string agent in agents)
+                                                                {
+                                                                    <li><code>@agent</code></li>
+                                                                }
+                                                            </ul>
+                                                        </div>
+                                                    }
+                                                }
+                                            </div>
                                         </td>
                                     </tr>
                                 }

@@ -141,7 +141,6 @@
                         <thead>
                             <tr>
                                 <th>@WolverineText.ColumnDue</th>
-                                <th>@WolverineText.ColumnScheduledSentAt</th>
                                 <th>@WolverineText.ColumnMessageType</th>
                                 @if (ShowTenant)
                                 {
@@ -178,16 +177,6 @@
                                             <span class="ms-chip ms-chip-warning">@WolverineText.ChipPastDue</span>
                                         }
                                     </td>
-                                    <td class="ms-table-cell">
-                                        @if (row.SentAt is { } sent)
-                                        {
-                                            <span title="@Preferences.FormatInSelectedTimeZone(sent, "yyyy-MM-dd HH:mm:ss")">@WolverineDisplay.Relative(sent, listed.Now)</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="ms-muted">@WolverineText.TimeNotRecorded</span>
-                                        }
-                                    </td>
                                     <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@typeName" /></td>
                                     @if (ShowTenant)
                                     {
@@ -200,47 +189,35 @@
                                         <td class="ms-table-cell">@row.Source</td>
                                     }
                                     <td class="ms-table-cell">
-                                        <button type="button" class="ms-btn ms-btn-sm" aria-expanded="@(opened ? "true" : "false")" aria-label="@(opened ? WolverineText.HideScheduledDetails(typeName) : WolverineText.ShowScheduledDetails(typeName))" @onclick="@(() => Toggle(row.Id))">
-                                            @(opened ? WolverineText.ScheduledHide : WolverineText.ScheduledShow)
+                                        <button type="button" class="ms-btn ms-btn-sm" aria-expanded="@(opened ? "true" : "false")" aria-label="@WolverineText.ScheduledDetailsButtonName(typeName, row.ScheduledTime is { } dueTime ? Preferences.FormatInSelectedTimeZone(dueTime, "yyyy-MM-dd HH:mm:ss") : null)" @onclick="@(() => Toggle(row.Id))">
+                                            @WolverineText.ScheduledDetailsButton
                                         </button>
                                     </td>
                                 </tr>
                                 @if (opened)
                                 {
                                     <tr class="ms-table-row" @key="@(row.Id + ":details")">
-                                        <td class="ms-table-cell" colspan="@Columns(listed)" role="group" aria-label="@WolverineText.ScheduledDetailsOf(typeName)">
-                                            <div class="ms-kv">
-                                                <div class="ms-kv-row">
-                                                    <span class="ms-kv-key">@WolverineText.FactEnvelopeId</span>
-                                                    <span class="ms-kv-value ms-mono"><code>@IdText(row.Id)</code> <CopyButton Value="@IdText(row.Id)" Label="@WolverineText.CopyEnvelopeId" /></span>
-                                                </div>
-                                                <div class="ms-kv-row">
-                                                    <span class="ms-kv-key">@WolverineText.FactSentAt</span>
-                                                    @if (row.SentAt is { } sentAt)
+                                        <td class="ms-table-cell" colspan="@Columns(listed)">
+                                            <div role="group" aria-label="@WolverineText.ScheduledDetailsOf(typeName)">
+                                                <div class="ms-kv">
+                                                    <div class="ms-kv-row">
+                                                        <span class="ms-kv-key">@WolverineText.FactEnvelopeId</span>
+                                                        <span class="ms-kv-value ms-mono"><code>@IdText(row.Id)</code> <CopyButton Value="@IdText(row.Id)" Label="@WolverineText.CopyEnvelopeId" /></span>
+                                                    </div>
+                                                    @if (row.SagaId is { } saga)
                                                     {
-                                                        <span class="ms-kv-value">@Preferences.FormatInSelectedTimeZone(sentAt, "yyyy-MM-dd HH:mm:ss")</span>
+                                                        <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactSagaId</span><span class="ms-kv-value ms-mono"><BreakableName Value="@saga" /></span></div>
                                                     }
-                                                    else
+                                                    @if (row.GroupId is { } groupId)
                                                     {
-                                                        <span class="ms-kv-value ms-muted">@WolverineText.TimeNotRecorded</span>
+                                                        <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactGroupId</span><span class="ms-kv-value ms-mono"><BreakableName Value="@groupId" /></span></div>
+                                                    }
+                                                    @if (row.SagaId is null && row.GroupId is null)
+                                                    {
+                                                        <div class="ms-kv-row"><span class="ms-kv-value ms-muted">@WolverineText.NoSagaNoGroup</span></div>
                                                     }
                                                 </div>
-                                                @if (row.SagaId is { } saga)
-                                                {
-                                                    <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactSagaId</span><span class="ms-kv-value ms-mono"><BreakableName Value="@saga" /></span></div>
-                                                }
-                                                @if (row.GroupId is { } groupId)
-                                                {
-                                                    <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactGroupId</span><span class="ms-kv-value ms-mono"><BreakableName Value="@groupId" /></span></div>
-                                                }
-                                                @if (row.TenantId is { } tenant)
-                                                {
-                                                    <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactTenant</span><span class="ms-kv-value">@tenant</span></div>
-                                                }
-                                                <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactSource</span><span class="ms-kv-value">@row.Source</span></div>
-                                                <div class="ms-kv-row"><span class="ms-kv-key">@WolverineText.FactCancellable</span><span class="ms-kv-value">@(row.IsCancellable ? WolverineText.Yes : WolverineText.No)</span></div>
                                             </div>
-                                            <p class="ms-muted">@WolverineText.ScheduledNoBodyNoHeaders</p>
                                         </td>
                                     </tr>
                                 }
@@ -334,7 +311,7 @@
     private static string IdText(Guid id) => id.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>The columns of the table: the detail row spans them all.</summary>
-    private int Columns(WolverineScheduledPage page) => 6 + (ShowTenant ? 1 : 0) + (page.ShowsSource ? 1 : 0);
+    private int Columns(WolverineScheduledPage page) => 5 + (ShowTenant ? 1 : 0) + (page.ShowsSource ? 1 : 0);
 
     private void Toggle(Guid id)
     {

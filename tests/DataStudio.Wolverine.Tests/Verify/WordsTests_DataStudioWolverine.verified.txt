@@ -220,9 +220,6 @@ Scheduled messages
 [ColumnScheduledDetails]
 Details
 
-[ColumnScheduledSentAt]
-Sent at
-
 [ColumnSent]
 Sent
 
@@ -351,9 +348,6 @@ Archived
 
 [FactAttempts]
 Attempts
-
-[FactCancellable]
-Can be cancelled
 
 [FactConversationId]
 Conversation id
@@ -586,9 +580,6 @@ More dead letter actions
 [MoreFilters]
 More filters
 
-[No]
-no
-
 [NoBodyStored]
 No body is stored for this dead letter.
 
@@ -651,6 +642,9 @@ no
 
 [NoRestrictions]
 No agent is pinned or paused.
+
+[NoSagaNoGroup]
+Wolverine records no saga and no group for this message.
 
 [NoScheduledInStore]
 This message store has no scheduled messages.
@@ -833,7 +827,10 @@ Agent restrictions
 Agent restrictions
 
 [ScheduledAbout]
-These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing.
+These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing. Open a row for its envelope id and its saga and group ids; Wolverine's scheduled-message query returns no body, no headers and no sent time, and the studio makes none of Wolverine's reads that would, so they are not shown.
+
+[ScheduledDetailsButton]
+Details
 
 [ScheduledFiltersLabel]
 Scheduled message filters
@@ -841,14 +838,8 @@ Scheduled message filters
 [ScheduledGroupsTableLabel]
 Scheduled messages per message type
 
-[ScheduledHide]
-Hide
-
 [ScheduledLabel]
 Scheduled messages
-
-[ScheduledNoBodyNoHeaders]
-Wolverine's scheduled-message API returns no body and no headers, and the studio reads a store only through Wolverine's API, so they are not shown.
 
 [ScheduledNoun]
 scheduled message
@@ -858,9 +849,6 @@ scheduled messages
 
 [ScheduledReadFailed]
 Could not read the scheduled messages of this store.
-
-[ScheduledShow]
-Show
 
 [ScheduledStatusLabel]
 Scheduled messages at a glance
@@ -1030,9 +1018,6 @@ That dead letter or message store was not found, or changing it is not allowed h
 [WriteThrew]
 The action failed unexpectedly. The application's log has the reason.
 
-[Yes]
-yes
-
 [YesOption]
 yes
 
@@ -1041,6 +1026,12 @@ About <action>
 
 [AgentGroupOther("<scheme>")]
 Other agents (<scheme>)
+
+[AgentsButton("<count>")]
+Agents (<count>)
+
+[AgentsButtonName("<count>", "<node>")]
+Agents (<count>) of <node>
 
 [AgentsOf("<node>")]
 Agents of <node>
@@ -1153,12 +1144,6 @@ message type <value>
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
 
-[HideAgents("<count>")]
-Hide agents (<count>)
-
-[HideScheduledDetails("<type>")]
-Hide details of <type>
-
 [Hours("<count>")]
 <count> hours
 
@@ -1216,6 +1201,9 @@ pinned to <node>
 [RestrictionsSummary("<count>")]
 <count> restrictions
 
+[ScheduledDetailsButtonName("<type>", "<due>")]
+Details of <type>, due <due>
+
 [ScheduledDetailsOf("<type>")]
 Details of the scheduled <type>
 
@@ -1233,12 +1221,6 @@ DataStudio.Wolverine <version> needs DataStudio <required> exactly, and this app
 
 [ShellVersionMismatch("<version>", "<shown>", "<found>", "<required>")]
 DataStudio.Wolverine <version> needs DataStudio <shown> exactly, and found DataStudio <found>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for DataStudio must say <required>, or be removed and let DataStudio.Wolverine bring it.
-
-[ShowAgents("<count>")]
-Show agents (<count>)
-
-[ShowScheduledDetails("<type>")]
-Show details of <type>
 
 [ShowSystemEndpoints("<count>")]
 Show Wolverine's own endpoints (<count>)

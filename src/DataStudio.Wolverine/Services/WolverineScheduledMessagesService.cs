@@ -12,11 +12,9 @@ namespace DataStudio.Wolverine.Services;
 /// <param name="TenantId">The tenant it was scheduled for, or <see langword="null" /> (Wolverine's default tenant is none).</param>
 /// <param name="Source">Where Wolverine holds it, in words.</param>
 /// <param name="PastDue">Whether its time had passed when the page was read.</param>
-/// <param name="SentAt">When it was scheduled, or <see langword="null" /> when Wolverine recorded none (the first year).</param>
-/// <param name="SagaId">The saga that scheduled it, or <see langword="null" />.</param>
+/// <param name="SagaId">The saga that scheduled it, or <see langword="null" /> (Wolverine reads it from the stored envelope).</param>
 /// <param name="GroupId">The group id it was scheduled with, or <see langword="null" />.</param>
-/// <param name="IsCancellable">Whether Wolverine says it can still be cancelled or rescheduled (the studio does neither).</param>
-internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue, DateTimeOffset? SentAt, string? SagaId, string? GroupId, bool IsCancellable);
+internal sealed record WolverineScheduledRow(Guid Id, string MessageType, DateTimeOffset? ScheduledTime, string? Destination, int Attempts, string? TenantId, string Source, bool PastDue, string? SagaId, string? GroupId);
 
 /// <summary>A page of a store's scheduled messages.</summary>
 /// <param name="Rows">The page's rows.</param>
@@ -181,10 +179,8 @@ internal sealed class WolverineScheduledMessagesService(WolverineAuthorization a
                 WolverineTenant.Normalize(message.TenantId),
                 SourceWords(message.Source),
                 due is { } time && time <= now,
-                WolverineDisplay.Recorded(message.SentAt),
                 Empty(message.SagaId),
-                Empty(message.GroupId),
-                message.IsCancellable));
+                Empty(message.GroupId)));
         }
 
         return new WolverineScheduledRead(rows, results.TotalCount);
