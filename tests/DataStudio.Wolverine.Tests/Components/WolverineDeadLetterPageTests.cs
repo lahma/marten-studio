@@ -135,6 +135,42 @@ public class WolverineDeadLetterPageTests
         page.FindAll("aside table tbody tr").Select(static x => x.QuerySelector("td")!.TextContent).Should().Contain("exception-stack");
     }
 
+    [Theory]
+    [InlineData(6, false, null)]
+    [InlineData(7, true, "1 more line")]
+    [InlineData(8, true, "2 more lines")]
+    public void A_stack_of_six_lines_has_no_fold_and_a_longer_one_counts_what_it_folds_in_the_singular_or_the_plural(int lines, bool folds, string? summary)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letter.Envelope.Headers["exception-stack"] = string.Join('\n', Enumerable.Range(1, lines).Select(static i => "   at A.B" + i + "()"));
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        page.FindAll(".ms-wm-stack details").Any().Should().Be(folds);
+
+        if (summary is not null)
+        {
+            Text(page.Find(".ms-wm-stack details summary")).Should().Be(summary);
+        }
+    }
+
+    [Fact]
+    public void A_stack_header_of_only_whitespace_draws_no_block()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letter.Envelope.Headers["exception-stack"] = " \n  \t ";
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+
+        page.FindAll(".ms-wm-stack").Should().BeEmpty();
+    }
+
     [Fact]
     public void A_short_stack_trace_has_no_fold_and_a_dead_letter_with_no_stack_header_draws_no_block_and_the_stack_is_cleaned_of_an_addresss_secret()
     {

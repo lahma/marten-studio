@@ -719,7 +719,7 @@ none
 not reported
 
 [OldestOutgoingNotReportedWhy]
-Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it).
+Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), or the outbox emptied between Wolverine's count and its read of the oldest.
 
 [OtherTenant]
 Other…
@@ -1201,8 +1201,8 @@ Show agents (<count>)
 [ShowSystemEndpoints("<count>")]
 Show Wolverine's own endpoints (<count>)
 
-[StackMoreLines("<count>")]
-<count> more lines
+[StackMoreLines("<count>", "<noun>")]
+<count> more <noun>
 
 [StoppedOn("<node>")]
  stopped on node <node>

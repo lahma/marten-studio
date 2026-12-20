@@ -50,12 +50,12 @@ public class OldestOutgoingLiveTests(WolverineFixture fixture)
             empty.OldestOutgoing.Should().BeNull("an empty outbox has no oldest message");
 
             await LiveWolverine.SeedAsync(store.MessageStore, new SeededCounts(0, 0, Outgoing: 3, 0, 0));
-            await WolverineFixture.ExecuteAsync(connection, "update wolverine.wolverine_outgoing_envelopes set \"timestamp\" = now() - interval '2 minutes' where id = (select id from wolverine.wolverine_outgoing_envelopes limit 1)", TestContext.Current.CancellationToken);
+            await WolverineFixture.ExecuteAsync(connection, "update wolverine.wolverine_outgoing_envelopes set \"timestamp\" = now() - interval '150 seconds' where id = (select id from wolverine.wolverine_outgoing_envelopes limit 1)", TestContext.Current.CancellationToken);
 
             global::Wolverine.Logging.PersistedCounts counts = await store.MessageStore.Admin.FetchCountsAsync();
             counts.Outgoing.Should().Be(3);
             counts.OldestOutgoing.Should().NotBeNull("Wolverine fills it when the outbox stale time is set");
-            counts.OldestOutgoing!.Value.Should().BeCloseTo(DateTimeOffset.UtcNow.AddMinutes(-2), TimeSpan.FromSeconds(30));
+            counts.OldestOutgoing!.Value.Should().BeCloseTo(DateTimeOffset.UtcNow.AddSeconds(-150), TimeSpan.FromSeconds(30));
 
             using WolverineShellContext context = LiveWolverine.Context(host);
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(context);

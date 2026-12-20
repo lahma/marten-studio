@@ -91,7 +91,7 @@ public class WolverineStoresPageTests
         IElement notReported = page.Find("table.ms-table tbody tr:nth-child(1) td:nth-child(6) span");
         notReported.TextContent.Should().Be("not reported");
         notReported.ClassList.Should().Contain("ms-muted");
-        notReported.GetAttribute("title").Should().Be("Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it).");
+        notReported.GetAttribute("title").Should().Be("Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), or the outbox emptied between Wolverine's count and its read of the oldest.");
         IElement none = page.Find("table.ms-table tbody tr:nth-child(2) td:nth-child(6) span");
         none.TextContent.Should().Be("none");
         none.ClassList.Should().Contain("ms-muted");

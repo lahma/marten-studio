@@ -124,7 +124,7 @@
                                 <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Take(StackLinesShown))</pre>
                                 @if (stack.Count > StackLinesShown)
                                 {
-                                    <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.StackMoreLines(WolverineDisplay.Number(stack.Count - StackLinesShown))" Class="ms-wm-stack-more">
+                                    <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.StackMoreLines(WolverineDisplay.Number(stack.Count - StackLinesShown), WolverineDisplay.Noun(stack.Count - StackLinesShown, "line", "lines"))" Class="ms-wm-stack-more">
                                         <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Skip(StackLinesShown))</pre>
                                     </LineDisclosure>
                                 }

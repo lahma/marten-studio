@@ -407,6 +407,8 @@ public class WolverineDeadLettersServiceTests
         DeadLetterEnvelope unrecorded = FakeDeadLetters.Letter(unrecordedTime: true);
         DeadLetterEnvelope recorded = FakeDeadLetters.Letter(failedAt: Noon);
         rig.Letters.Items.AddRange([unrecorded, recorded]);
+        DeadLetterEnvelope unrecordedOther = FakeDeadLetters.Letter(messageType: "Orders.Other", unrecordedTime: true);
+        rig.Letters.Items.Add(unrecordedOther);
 
         WolverineDeadLetterDetail detail = (await rig.Service.ShowAsync(rig.Entry, unrecorded.Id.ToString("D"), TestContext.Current.CancellationToken)).DeadLetter!;
         WolverineDeadLetterListing<WolverineDeadLetterPage> listing = await rig.Service.ListAsync(rig.Entry, Filter(), TestContext.Current.CancellationToken);
@@ -415,6 +417,10 @@ public class WolverineDeadLettersServiceTests
         detail.FailedAt.Should().BeNull();
         listing.Value!.Rows.Single(x => x.Id == unrecorded.Id).FailedAt.Should().BeNull();
         listing.Value.Rows.Single(x => x.Id == recorded.Id).FailedAt.Should().Be(Noon);
+        WolverineDeadLetterListing<WolverineDeadLetterGroups> grouped = await rig.Service.GroupsAsync(rig.Entry, Filter("?group=type&type=Orders.Other"), TestContext.Current.CancellationToken);
+        WolverineDeadLetterGroup group = grouped.Value!.Groups.Should().ContainSingle().Which;
+        group.FirstFailedAt.Should().BeNull("the earliest time of the group is minus infinity, which is no time");
+        group.LastFailedAt.Should().BeNull();
         WolverineDisplay.Recorded(DateTimeOffset.MinValue).Should().BeNull();
         WolverineDisplay.Recorded(Noon).Should().Be(Noon);
         WolverineDisplay.Recorded(null).Should().BeNull();

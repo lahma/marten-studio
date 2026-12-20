@@ -304,7 +304,7 @@
                                             <input type="checkbox" aria-label="@WolverineText.SelectRow(WolverineDisplay.ShortName(row.MessageType))" checked="@selected.Contains(row.Id)" @onchange="@(() => Toggle(row.Id))" />
                                         </td>
                                     }
-                                    <td class="ms-table-cell">@if (row.FailedAt is { } failedAt){@Time(failedAt)}else{<span class="ms-muted">@WolverineText.TimeNotRecorded</span>}</td>
+                                    <td class="ms-table-cell">@Time(row.FailedAt)</td>
                                     <td class="ms-table-cell" title="@row.MessageType">
                                         <a href="@filter.DetailHref(State.ActiveStore?.Store, State.Tenant, row.Id)"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></a>
                                     </td>
@@ -746,8 +746,10 @@
         _ => group.Key,
     };
 
-    private RenderFragment Time(DateTimeOffset? time) =>
-        @<span title="@(time is { } exact ? Preferences.FormatInSelectedTimeZone(exact, "yyyy-MM-dd HH:mm:ss") : null)"><TimeAgo Timestamp="@time" /></span>;
+    /// <summary>A time as its age with the exact time on hover; a time Wolverine recorded none of says so, muted, and is never "never".</summary>
+    private RenderFragment Time(DateTimeOffset? time) => time is { } exact
+        ? @<span title="@Preferences.FormatInSelectedTimeZone(exact, "yyyy-MM-dd HH:mm:ss")"><TimeAgo Timestamp="@exact" /></span>
+        : @<span class="ms-muted">@WolverineText.TimeNotRecorded</span>;
 
     protected override async Task OnInitializedAsync()
     {

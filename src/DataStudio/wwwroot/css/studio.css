@@ -19647,6 +19647,7 @@ dialog.ms-modal::backdrop {
    sideways inside its own labelled region (TableScroll), so the page itself never does (D25). The lines after the first few are a LineDisclosure's body, in the same region. */
 .ms-wm-stack {
     margin-top: var(--ms-space-sm);
+    margin-bottom: var(--ms-space-md);
 }
 
 .ms-wm-stack-title {
