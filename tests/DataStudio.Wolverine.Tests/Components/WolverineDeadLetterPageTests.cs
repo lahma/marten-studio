@@ -89,7 +89,7 @@ public class WolverineDeadLetterPageTests
             "Failure group=System.InvalidOperationException#1",
             "Source=orders-service",
             "Destination=local://orders/",
-            "Received at=local://orders/",
+            "Received on=local://orders/",
             "Sent at=2026-12-01 10:00:00",
             "Correlation id=corr-1",
             "Conversation id=11111111-2222-3333-4444-555555555555",
@@ -120,7 +120,7 @@ public class WolverineDeadLetterPageTests
         envelope.Should().Equal(
             "Source=orders-service",
             "Destination=local://orders/",
-            "Received at=local://orders/",
+            "Received on=local://orders/",
             "Reply to=local://replies/",
             "Sent at=2026-12-01 10:00:00",
             "Execution time=2026-12-01 11:30:00",
@@ -245,5 +245,20 @@ public class WolverineDeadLetterPageTests
 
         never.SetResult();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+    }
+
+    [Fact]
+    public void The_raw_view_of_the_body_says_wolverine_serialized_it_and_never_the_jsonb_note()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = Open(context, letter.Id.ToString("D"));
+        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Raw").Click();
+
+        page.WaitForAssertion(() => page.Find(".ms-json-footnote").TextContent.Trim().Should().Be("The message body as Wolverine serialized it, re-indented for reading."));
+        page.Markup.Should().NotContain("jsonb");
     }
 }

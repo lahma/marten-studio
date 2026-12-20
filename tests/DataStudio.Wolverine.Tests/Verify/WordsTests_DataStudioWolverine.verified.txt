@@ -64,6 +64,9 @@ Dead letter queue
 [BodyLabel]
 Message body
 
+[BodyStorageNote]
+The message body as Wolverine serialized it, re-indented for reading.
+
 [CancelButton]
 Cancel
 
@@ -364,8 +367,8 @@ Failure
 [FactLastReplayedAt]
 Last replayed
 
-[FactReceivedAt]
-Received at
+[FactReceivedOn]
+Received on
 
 [FactReplayCount]
 Replays
@@ -1052,7 +1055,7 @@ archived or not
 archived only
 
 [FilterWordEndpoint("<value>")]
-received at <value>
+received on <value>
 
 [FilterWordException("<value>")]
 exception type <value>

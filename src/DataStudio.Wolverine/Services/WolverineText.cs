@@ -369,6 +369,9 @@ internal static class WolverineText
     /// <summary>The label of the body's viewer.</summary>
     public const string BodyLabel = "Message body";
 
+    /// <summary>The note under the body's raw view: a dead letter's body is the bytes Wolverine serialized, not a jsonb copy of them.</summary>
+    public const string BodyStorageNote = "The message body as Wolverine serialized it, re-indented for reading.";
+
     /// <summary>What the body says when the envelope stored none.</summary>
     public const string NoBodyStored = "No body is stored for this dead letter.";
 
@@ -424,7 +427,7 @@ internal static class WolverineText
     public const string FactDestination = "Destination";
 
     /// <summary>The label of the endpoint that received the message.</summary>
-    public const string FactReceivedAt = "Received at";
+    public const string FactReceivedOn = "Received on";
 
     /// <summary>The label of the reply address.</summary>
     public const string FactReplyUri = "Reply to";
@@ -685,7 +688,7 @@ internal static class WolverineText
 
     /// <summary>The filter's words: its endpoint.</summary>
     /// <param name="value">The value.</param>
-    public static string FilterWordEndpoint(string value) => $"received at {value}";
+    public static string FilterWordEndpoint(string value) => $"received on {value}";
 
     /// <summary>The filter's words: the earliest failure time.</summary>
     /// <param name="value">The time, as the address writes it.</param>
