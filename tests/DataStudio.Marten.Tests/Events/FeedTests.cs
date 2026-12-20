@@ -88,6 +88,23 @@ public class FeedTests
         page.FindAll(".ms-event-card-more[aria-expanded='true']").Should().ContainSingle();
     }
 
+    /// <summary>The feed shows the store's stored text of each event, and a raw view says so only when the page passes the store's footnote: a dropped <c>StorageNote</c> would fail silently otherwise.</summary>
+    [Fact]
+    public async Task A_feed_cards_raw_view_carries_the_stores_footnote()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Feed = new EventPage([FakeEventDataService.Event(7)], 7, false);
+
+        IRenderedComponent<Feed> page = context.Render<Feed>();
+        await page.Find(".ms-event-card-more").ClickAsync(new());
+        page.FindAll(".ms-json-toolbar button, .ms-json-toolbar a")
+            .First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+
+        string note = context.Services.GetRequiredService<IStoreSettings>().StoreText.RawJsonNote;
+        note.Should().NotBeNullOrWhiteSpace();
+        page.Find(".ms-json-footnote").TextContent.Trim().Should().Be(note);
+    }
+
     /// <summary>
     /// The stream used to own a row of its own under the identity line, which cost a line on every card.
     /// It is still a link to the stream, and it is still not a click on the card.
