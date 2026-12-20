@@ -45,8 +45,10 @@ public class StandingProseTests
     /// <remarks>
     /// Raised from 683 by one, a named change: the Wolverine module's Message stores page draws the notice that its last refresh failed as one <c>&lt;p&gt;</c>, as the Kafka pages draw theirs
     /// (<c>KafkaTopicsBody</c>), because D55 rule 4 keeps a notice that changes how to read the screen (here: what is shown is not the latest) visible, as one sentence. The counter is unchanged.
+    /// Raised from 684 by one, a named change (3.1.2, issue #267): the same page draws, under its table, the one sentence that this node holds latched senders, because it changes how to read the Outgoing column
+    /// (a count that only grows is a transport that stopped sending, not a busy outbox) and a visitor must not have to open anything to be told so (D55 rule 4). It is drawn only while a sender is latched.
     /// </remarks>
-    private const int Ceiling = 684;
+    private const int Ceiling = 685;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {
