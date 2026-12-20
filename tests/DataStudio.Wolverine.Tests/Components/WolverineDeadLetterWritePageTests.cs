@@ -64,6 +64,9 @@ public class WolverineDeadLetterWritePageTests
         IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
+        // The keys read lands after the list and draws the page again: an interaction starts after it, never across it.
+        DeadLetterListPage.WaitForKeys(context, page);
+
         return page;
     }
 

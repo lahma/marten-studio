@@ -901,12 +901,14 @@
 
     private async Task ReloadAsync()
     {
+        PendingKeys? pending = null;
+
         try
         {
             loading = true;
             error = null;
             await InvokeAsync(StateHasChanged);
-            await LoadAsync(lifetime.Token);
+            pending = await LoadAsync(lifetime.Token);
         }
         catch (Exception) when (disposed)
         {
@@ -921,13 +923,56 @@
         }
 
         await InvokeAsync(StateHasChanged);
+
+        if (pending is not null)
+        {
+            // Not awaited: whoever awaits this reload (an event handler, which Blazor draws the page again for when it completes) is done with the list, and the suggestions land on their own, drawing the page only if they are new.
+            // It catches its own failures (hard rule 6 is about async void, and this is a task that never faults).
+            _ = ReadPendingKeysAsync(pending);
+        }
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    /// <summary>What a load asks to have read for the boxes: the store and the view it was started for.</summary>
+    private sealed record PendingKeys(WolverineStoreEntry Entry, WolverineDeadLetterFilter View);
+
+    /// <summary>
+    /// Reads the suggestions after the list is on the page, under the same check the redirect uses: the visitor is still on the view and the store this load was for. It claims the read before it starts, so that a load that starts meanwhile
+    /// does not read it again; a read that failed is not repeated until a Refresh or another store. A Refresh's wish is cleared here and nowhere else: a load that never gets here (the visitor moved on to another view meanwhile) leaves it for the next one.
+    /// The page draws again only when the keys differ from the ones it holds: a render for nothing would change every event handler of the page under whoever is using it.
+    /// </summary>
+    private async Task ReadPendingKeysAsync(PendingKeys pending)
+    {
+        if (disposed || filter != pending.View || !ReferenceEquals(State.ActiveStore, pending.Entry))
+        {
+            return;
+        }
+
+        keysStore = pending.Entry.Store;
+        keysRefresh = false;
+
+        try
+        {
+            if (await ReadKeysAsync(pending.Entry, lifetime.Token) && !disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (Exception) when (disposed)
+        {
+            // The page was left, and what was in flight went with it.
+        }
+        catch (OperationCanceledException)
+        {
+            // The same.
+        }
+    }
+
+    /// <summary>Reads the view the page is on and draws nothing itself; returns what the suggestions should be read for, if anything, which <see cref="ReadPendingKeysAsync" /> reads once the list has been drawn.</summary>
+    private async Task<PendingKeys?> LoadAsync(CancellationToken cancellationToken)
     {
         if (disposed)
         {
-            return;
+            return null;
         }
 
         await gate.WaitAsync(cancellationToken);
@@ -943,7 +988,7 @@
         {
             if (disposed || entry is null)
             {
-                return;
+                return null;
             }
 
             if (view.Grouping != WolverineGrouping.None)
@@ -952,7 +997,7 @@
 
                 if (disposed)
                 {
-                    return;
+                    return null;
                 }
 
                 access = listing.Access;
@@ -969,7 +1014,7 @@
 
                 if (disposed)
                 {
-                    return;
+                    return null;
                 }
 
                 access = listing.Access;
@@ -985,7 +1030,7 @@
 
                     if (disposed)
                     {
-                        return;
+                        return null;
                     }
                 }
             }
@@ -1004,16 +1049,8 @@
             gate.Release();
         }
 
-        // Out of the gate: three whole-table summaries must never make a filter, a page or a Refresh wait. The list is on the page first, and the keys arrive after it.
-        if (readKeys && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
-        {
-            // Claimed before it is read, so that a load that starts meanwhile does not read it again; a read that failed is not repeated until a Refresh or another store.
-            // A Refresh's wish is cleared here and nowhere else: a load that never starts the read (the visitor moved on to another view meanwhile) leaves it for the next one.
-            keysStore = entry.Store;
-            keysRefresh = false;
-            await InvokeAsync(StateHasChanged);
-            await ReadKeysAsync(entry, cancellationToken);
-        }
+        // Out of the gate and after the list is drawn: three whole-table summaries must never make a filter, a page or a Refresh wait.
+        PendingKeys? pending = readKeys ? new PendingKeys(entry, view) : null;
 
         if (redirect is not null && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
         {
@@ -1021,13 +1058,15 @@
             // while the keys were read is not taken back to this one.
             Navigation.NavigateTo(Href(redirect), new NavigationOptions { ReplaceHistoryEntry = true });
         }
+
+        return pending;
     }
 
     /// <summary>
     /// Reads the keys the three boxes suggest (#273), independent of the grouping in force and of the filters: the shared snapshots serve one read per store per refresh interval across circuits, and a circuit asks once per store (and again on an explicit Refresh), after the list is on the page and outside the page's lock. A visitor who may not read
     /// the whole store, a failed read and a store that was left meanwhile leave the boxes with nothing new to suggest.
     /// </summary>
-    private async Task ReadKeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    private async Task<bool> ReadKeysAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
     {
         WolverineDeadLetterListing<WolverineDeadLetterKeys> listing;
 
@@ -1039,12 +1078,12 @@
         {
             // The suggestions are a convenience: a read that threw is logged and leaves the boxes as they were, never the page in error.
             PageLog.Failed(WolverineText.DeadLettersTitle, e);
-            return;
+            return false;
         }
 
         if (disposed || !ReferenceEquals(State.ActiveStore, entry))
         {
-            return;
+            return false;
         }
 
         // A failed read keeps what an earlier one gave; no access to the whole store has nothing to suggest.
@@ -1056,13 +1095,17 @@
             }
             else
             {
-                return;
+                return false;
             }
         }
+
+        bool changed = !typeKeys.SequenceEqual(keys.MessageTypes) || !exceptionKeys.SequenceEqual(keys.ExceptionTypes) || !endpointKeys.SequenceEqual(keys.Endpoints);
 
         typeKeys = keys.MessageTypes;
         exceptionKeys = keys.ExceptionTypes;
         endpointKeys = keys.Endpoints;
+
+        return changed;
     }
 
     /// <summary>
