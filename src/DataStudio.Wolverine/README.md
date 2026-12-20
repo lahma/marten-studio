@@ -23,6 +23,9 @@ The shell's `AuthorizationPolicy` decides who gets in, and a mapping that says n
 - It brings the shell (`DataStudio`), at exactly its own version, and `WolverineFx` 7.0.0 or later (below 8.0.0). It references no database
   module and no Kafka package, and registering it connects to nothing and changes nothing of your Wolverine.
 - Call `AddWolverine()` beside `.AddMarten()`, `.AddPostgres()` or `.AddKafka()`, or alone.
+- What a host configures: `StoreAuthorizationPolicy`, `WriteAuthorizationPolicy`, `Capabilities`, `ReadOnly` and `QueryTimeout` on `AddWolverine`, and, registered in your own container, an
+  `IWolverineAuditSink` (called once per replay, discard and opening of a dead letter, with who, what and the outcome, so your own audit store receives it) and an `IWolverineReplayGate` (asked, per
+  message type, before a replay runs, and able to refuse it with a reason).
 - Every mutating capability (`ReplayDeadLetters`, `DiscardDeadLetters`) is off by default and asked of your policies; see the documentation
   for authorization and limits: [docs/wolverine.md](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md).
 

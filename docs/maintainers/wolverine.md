@@ -83,6 +83,21 @@ flight per store whatever the number of circuits, and the store policy is asked 
 hard rule 5 and the once-per-window helper are the database core's own files (`StudioLogValue`, `StudioLogThrottle`), compiled into the module as
 linked sources, because the module may not reference the core.
 
+*The host's own audit sink and replay gate* (3.1.2, #254). A host that switches the writes on can register two services in its own container, as a host does the engine's `IPostgresPoolIdentitySource`
+(`services.AddSingleton<IWolverineAuditSink, MySink>()`; the module reads every registered one, and `AddWolverine` and `WolverineModuleOptions` do not change): `IWolverineAuditSink` and `IWolverineReplayGate`.
+**The sink** is called once per moment that writes event 9700, 9701 or 9704 (`WolverineActionLog.RecordWrittenAsync` and `RecordDeadLetterOpenedAsync`: a replay or a discard that ran, failed, was not run, may have run, or that a gate refused, and every
+opening), with the visitor's principal, the store, the tenant the action named and the capability (none for an opening), the scope (one, selected, filter), the ids (the rows the visitor named; none for a filter), the filter in words, the count confirmed, the count
+affected, the outcome and the gates' reasons for a refusal; never a body, a header or a dead letter's exception message. It is not called for a refusal by a capability or a policy (9702, 9703). Every sink is called, each on its own, awaited under
+`QueryTimeout` and never with the caller's token (a write that ran always reaches its audit record). A sink that throws or runs out of time never undoes or hides the write: the page's one sentence says the action ran and the application's audit record could not be
+written, and **event 9705** (Error) names the sink's type, the action, the store and the tenant, with the exception. **The gate** is asked before a replay runs, after the capability, the store from the catalog, both policies and, for a set, the recount, and before
+Wolverine is called, once per distinct message type the replay would touch: for one dead letter its type, which the service already loaded; for selected rows the types of the rows that would be sent, **each selected dead letter read by its id first**
+(`IDeadLetters.DeadLetterEnvelopeByIdAsync`, the one-dead-letter read, at most a page of them one after the other inside one runner under `QueryTimeout`; a read is never selected by message ids, so no query by ids is made), and only when at least one gate is registered; for
+a set the filter's own message type when it names one and otherwise the keys of the message-type groups of the filtered set (`SummarizeAllAsync`). A selected row that no longer exists adds no type, and a selection none of whose rows exists is refused as not found before any
+gate is asked. Every registered gate must allow every type: one refusal refuses the whole replay, nothing is marked, the outcome is `Refused` (written to the ring, to 9700 and to the sinks, with the reasons), and the page's sentence names the refused types and their reasons. A gate that throws or
+runs out of time refuses, as a policy that throws does, and **event 9706** (Error) names the gate's type, the message type and the store, with the exception. A gate never widens anything (with `ReplayDeadLetters` off, or `ReadOnly`, none is asked) and a discard is never asked of one.
+The page asks the gates up front, once per page read and for the page's own message types (its rows, the groups of a message-type grouping and the filter's own type), and draws Replay disabled, with the reason as its title, for a refused type (a gate that throws reads as refused, and writes no 9706
+there); the service's question before the replay is the real one. The host's text (a gate's reason, a sink's or gate's type name) is bounded: a reason to 300 characters on one line, the type names through `StudioLogValue`.
+
 *Writes.* Two capabilities, both `false` by default (D4): `ReplayDeadLetters` calls `IDeadLetters.ReplayMatchingAsync` and `DiscardDeadLetters`
 `IDeadLetters.DiscardMatchingAsync`, always on one store's own `IDeadLetters`, never on a composite. The studio sends nothing and runs no handler: replay
 marks rows replayable, and Wolverine's own durability agent moves them back to the inbox, so a host whose durability mode runs no agent sees them stay
@@ -151,6 +166,8 @@ the log only through `StudioLogValue`.
 | 9702 | `WolverineCapabilityDenied` | Warning | audit: a write asked for a capability that is off |
 | 9703 | `WolverineStoreDenied` | Warning | audit: a store, tenant or write policy refused a write or the opening of a message |
 | 9704 | `DeadLetterOpened` | Information | audit: one dead letter, its headers and body, was shown |
+| 9705 | `WolverineAuditSinkFailed` | Error | the host's audit sink threw or ran out of time; the action it was told about stands |
+| 9706 | `WolverineReplayGateFailed` | Error | the host's replay gate threw or ran out of time while a replay was decided; the replay is refused |
 | 9720 | `WolverinePolicyFailed` | Warning | a policy threw; once per ten minutes per policy and kind of failure, Debug in between |
 | 9721 | `WolverineStoreReadFailed` | Warning | a read timed out or failed; once per ten minutes per store and kind, Debug in between |
 | 9722 | `WolverinePageFailed` | Warning | a page could not draw what it read (the listing or a body threw); once per ten minutes per page and kind, Debug in between |
