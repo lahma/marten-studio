@@ -326,7 +326,11 @@ internal static class WolverineDisplay
         return result;
     }
 
-    /// <summary>A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; any other shape (generic, array, nested) is shown whole.</summary>
+    /// <summary>
+    /// A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; any other shape (generic, array, nested) is shown whole. A name whose last segment is a version
+    /// (<see cref="VersionSegment" />: <c>v1</c>, <c>V2</c>, <c>v1beta1</c>), as a CloudEvent type's is (<c>com.example.session.reserved.v1</c>), keeps the segment before it too (<c>reserved.v1</c>), so that two names that differ only before
+    /// their version do not both read <c>v1</c> (#275).
+    /// </summary>
     /// <param name="typeName">The type's full name as Wolverine stores it.</param>
     public static string ShortName(string typeName)
     {
@@ -337,8 +341,27 @@ internal static class WolverineDisplay
 
         int dot = typeName.LastIndexOf('.');
 
-        return dot < 0 || dot == typeName.Length - 1 ? typeName : typeName[(dot + 1)..];
+        if (dot < 0 || dot == typeName.Length - 1)
+        {
+            return typeName;
+        }
+
+        if (VersionSegment.IsMatch(typeName.AsSpan(dot + 1)))
+        {
+            int before = typeName.LastIndexOf('.', dot - 1 < 0 ? 0 : dot - 1);
+
+            // The segment before the version, when there is one that is not empty: a lone version stays whole.
+            if (dot > 0 && before != dot - 1)
+            {
+                return typeName[(before + 1)..];
+            }
+        }
+
+        return typeName[(dot + 1)..];
     }
+
+    /// <summary>A name's last segment that is a version: <c>v</c> or <c>V</c>, digits, then any letters and digits (<c>v1</c>, <c>V2</c>, <c>v1beta1</c>).</summary>
+    private static readonly Regex VersionSegment = new("^[vV][0-9]+([a-zA-Z0-9]*)$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>The most characters an address takes in a table's cell (<see cref="ShortAddress(string)" />).</summary>
     public const int ShortAddressLength = 32;

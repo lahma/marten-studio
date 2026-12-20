@@ -86,6 +86,22 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
+    public void Two_versioned_message_types_keep_their_names_apart_in_the_list_and_a_typed_short_name_finds_them()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "com.example.session.reserved.v1"));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "com.example.session.completed.v1"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+        page.FindAll("table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[1].TextContent.Trim()).Should().BeEquivalentTo("reserved.v1", "completed.v1");
+
+        IRenderedComponent<WolverineDeadLetters> typed = Open(context, "?type=reserved.v1");
+
+        typed.WaitForAssertion(() => context.CurrentUri.Should().Contain("type=com.example.session.reserved.v1"));
+    }
+
+    [Fact]
     public void A_dead_letter_that_predates_failure_times_shows_its_sent_time_with_a_muted_marker_and_a_title_that_says_why()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

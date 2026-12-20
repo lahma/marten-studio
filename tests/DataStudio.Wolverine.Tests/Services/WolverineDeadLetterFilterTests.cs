@@ -89,6 +89,17 @@ public class WolverineDeadLetterFilterTests
     [InlineData("Orders.Command`1[[X.Y]]", "Orders.Command`1[[X.Y]]")]
     [InlineData("Outer+Inner", "Outer+Inner")]
     [InlineData("Orders.", "Orders.")]
+    [InlineData("com.example.session.reserved.v1", "reserved.v1")]
+    [InlineData("com.example.session.completed.v1", "completed.v1")]
+    [InlineData("com.example.session.reserved.V2", "reserved.V2")]
+    [InlineData("com.example.session.reserved.v1beta1", "reserved.v1beta1")]
+    [InlineData("Orders.v1", "Orders.v1")]
+    [InlineData("v1", "v1")]
+    [InlineData("Orders.Version1", "Version1")]
+    [InlineData("Orders.v", "v")]
+    [InlineData("Orders.vNext", "vNext")]
+    [InlineData("Orders.v1-beta", "v1-beta")]
+    [InlineData("com.example.Outer+reserved.v1", "com.example.Outer+reserved.v1")]
     public void A_type_is_shown_by_its_short_name_only_when_the_shape_is_plain(string name, string shown) =>
         WolverineDisplay.ShortName(name).Should().Be(shown);
 
