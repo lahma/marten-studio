@@ -117,7 +117,9 @@ public class WolverineDeadLetterPageTests
         IElement exception = page.Find("aside section.ms-doc-meta-section");
         IElement block = exception.QuerySelector(".ms-wm-stack")!;
         Text(block.QuerySelector("h4")!).Should().Be("Stack trace");
-        IElement region = block.QuerySelector(".ms-table-scroll")!;
+        IElement region = block.QuerySelector(".ms-wm-stack-scroll")!;
+        region.TagName.Should().Be("DIV");
+        region.ClassList.Should().NotContain("ms-table-scroll", "a stack trace is a code block, not a data table (D25)");
         region.GetAttribute("role").Should().Be("region");
         region.GetAttribute("aria-label").Should().Be("Stack trace");
         region.GetAttribute("tabindex").Should().Be("0", "a region only a mouse can scroll is not reachable by keyboard");

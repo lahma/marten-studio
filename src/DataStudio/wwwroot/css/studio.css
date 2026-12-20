@@ -19644,7 +19644,7 @@ dialog.ms-modal::backdrop {
 }
 
 /* The stack trace of one dead letter (WolverineDeadLetterBody), in the Exception panel at the panel's width: monospace, a line a frame exactly as it was written (`white-space: pre`), and a line longer than the panel scrolls
-   sideways inside its own labelled region (TableScroll), so the page itself never does (D25). The lines after the first few are a LineDisclosure's body, in the same region. */
+   sideways inside its own labelled, focusable region (a `div`, not the shell's TableScroll, which is a data table's), so the page itself never does (D25). The lines after the first few are a LineDisclosure's body, in the same region. */
 .ms-wm-stack {
     margin-top: var(--ms-space-sm);
     margin-bottom: var(--ms-space-md);
@@ -19655,6 +19655,16 @@ dialog.ms-modal::backdrop {
     font-size: var(--ms-font-size-sm);
     font-weight: var(--ms-font-weight-semibold);
     color: var(--ms-color-text-secondary);
+}
+
+.ms-wm-stack-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.ms-wm-stack-scroll:focus-visible {
+    outline: 2px solid var(--ms-color-primary);
+    outline-offset: 2px;
 }
 
 .ms-wm-stack-lines {

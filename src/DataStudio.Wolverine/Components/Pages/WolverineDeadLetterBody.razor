@@ -117,10 +117,10 @@
 
                     @if (StackLines is { } stack)
                     {
-                        @* The stack trace, read from the same header the table below shows, at the panel's width: monospace, one line a frame as it was written, a long line scrolling inside its own labelled region (D25). *@
+                        @* The stack trace, read from the same header the table below shows, at the panel's width: monospace, one line a frame as it was written, a long line scrolling inside its own labelled, focusable region (D25; not TableScroll, which is the shell's region for a data table). *@
                         <div class="ms-wm-stack">
                             <h4 class="ms-wm-stack-title">@WolverineText.SectionStackTrace</h4>
-                            <TableScroll Label="@WolverineText.SectionStackTrace" Class="ms-wm-stack-scroll">
+                            <div class="ms-wm-stack-scroll" role="region" aria-label="@WolverineText.SectionStackTrace" tabindex="0">
                                 <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Take(StackLinesShown))</pre>
                                 @if (stack.Count > StackLinesShown)
                                 {
@@ -128,7 +128,7 @@
                                         <pre class="ms-wm-stack-lines">@string.Join('\n', stack.Skip(StackLinesShown))</pre>
                                     </LineDisclosure>
                                 }
-                            </TableScroll>
+                            </div>
                         </div>
                     }
                 </section>
