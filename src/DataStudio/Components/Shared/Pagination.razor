@@ -2,7 +2,7 @@
 {
     <nav class="ms-pagination">
         <button type="button"
-                class="ms-button"
+                class="ms-btn"
                 disabled="@(CurrentPage <= 1)"
                 @onclick="() => ChangePageAsync(CurrentPage - 1)">
             Prev
@@ -11,14 +11,14 @@
         @foreach (int pageNumber in VisiblePages)
         {
             <button type="button"
-                    class="ms-button @(pageNumber == CurrentPage ? "ms-button-primary" : string.Empty)"
+                    class="ms-btn @(pageNumber == CurrentPage ? "ms-btn-primary" : string.Empty)"
                     @onclick="() => ChangePageAsync(pageNumber)">
                 @pageNumber
             </button>
         }
 
         <button type="button"
-                class="ms-button"
+                class="ms-btn"
                 disabled="@(CurrentPage >= TotalPages)"
                 @onclick="() => ChangePageAsync(CurrentPage + 1)">
             Next

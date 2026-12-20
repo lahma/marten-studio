@@ -53,8 +53,8 @@
                       aria-describedby="conn-compare-promise conn-compare-help"></textarea>
 
             <div class="ms-conn-compare-actions">
-                <button type="button" class="ms-button ms-conn-compare-run" disabled="@busy" @onclick="CompareAsync">@(busy ? "Reading…" : "Compare")</button>
-                <button type="button" class="ms-button ms-conn-compare-clear" disabled="@busy" @onclick="ClearAsync">Clear</button>
+                <button type="button" class="ms-btn ms-conn-compare-run" disabled="@busy" @onclick="CompareAsync">@(busy ? "Reading…" : "Compare")</button>
+                <button type="button" class="ms-btn ms-conn-compare-clear" disabled="@busy" @onclick="ClearAsync">Clear</button>
             </div>
 
             <p class="ms-muted ms-conn-compare-help" id="conn-compare-help">
@@ -263,7 +263,7 @@
 
         <div class="ms-conn-toolbar">
             <button type="button"
-                    class="@("ms-button ms-conn-toggle ms-conn-compare-toggle" + (showAll ? " ms-conn-toggle-on" : string.Empty))"
+                    class="@("ms-btn ms-conn-toggle ms-conn-compare-toggle" + (showAll ? " ms-conn-toggle-on" : string.Empty))"
                     aria-pressed="@(showAll ? "true" : "false")"
                     @onclick="ToggleShowAllAsync">
                 Show every setting

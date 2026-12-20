@@ -218,7 +218,7 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
     {
         await BrowserScenario.RunAsync(fixture.Browser, "typed-compaction", fixture.Root, "admin", async studio =>
         {
-            const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
+            const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
 
             // An untyped order: no button, and the sentence where it would be.
             await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.OrderStreamId(1)));

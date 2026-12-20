@@ -38,7 +38,7 @@ public class TypedConfirmationTests
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, value => received = value)));
 
         dialog.Find(".ms-confirm-input").Input("  localhost.marten  ");
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         received.Should().Be("localhost.marten", "the trimmed text from the input box is what travels");
     }
@@ -56,7 +56,7 @@ public class TypedConfirmationTests
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, _ => confirmed = true)));
 
         dialog.Find(".ms-confirm-input").Input("some other database");
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         confirmed.Should().BeFalse();
     }
@@ -76,7 +76,7 @@ public class TypedConfirmationTests
             .Add(x => x.IsOpen, true)
             .Add(x => x.OnConfirm, EventCallback.Factory.Create<string>(this, value => received = value)));
 
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         received.Should().BeEmpty();
     }

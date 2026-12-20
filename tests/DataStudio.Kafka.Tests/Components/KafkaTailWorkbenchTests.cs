@@ -64,7 +64,7 @@ public class KafkaTailWorkbenchTests
     private static string[] Buttons(IRenderedComponent<KafkaTailPage> page) => [.. Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent.Trim())];
 
     private static string[] Primary(IRenderedComponent<KafkaTailPage> page) =>
-        [.. Zone(page, "actions").QuerySelectorAll("button.ms-button-primary").Select(static x => x.TextContent.Trim())];
+        [.. Zone(page, "actions").QuerySelectorAll("button.ms-btn-primary").Select(static x => x.TextContent.Trim())];
 
     private static int Folds(KafkaSearchRig rig) => rig.Studio.Context.JSInterop.Invocations.Count(x => x.Identifier == Close);
 

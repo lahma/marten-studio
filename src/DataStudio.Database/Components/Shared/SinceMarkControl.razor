@@ -22,15 +22,15 @@
 
         @if (ended)
         {
-            <button type="button" class="ms-button ms-mark-button ms-mark-again" disabled="@Disabled" @onclick="OnMark">Mark again</button>
+            <button type="button" class="ms-btn ms-mark-button ms-mark-again" disabled="@Disabled" @onclick="OnMark">Mark again</button>
         }
 
-        <button type="button" class="ms-button ms-mark-clear" disabled="@ClearDisabled" @onclick="OnClear">Clear</button>
+        <button type="button" class="ms-btn ms-mark-clear" disabled="@ClearDisabled" @onclick="OnClear">Clear</button>
     }
     else
     {
         <button type="button"
-                class="ms-button ms-mark-button"
+                class="ms-btn ms-mark-button"
                 disabled="@Disabled"
                 title="Remember these counters and show what changes from here. Kept in this tab only, until you clear it or reload."
                 @onclick="OnMark">

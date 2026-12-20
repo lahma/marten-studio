@@ -413,11 +413,11 @@ public class DeadLetterGroupsTests
         dialog.QuerySelector(".ms-confirm-label code")!.TextContent.Should().Be("37", "the count is the phrase");
         dialog.TextContent.Should().Contain(group.Key.Describe(MartenStoreText.Instance)).And.Contain("Already skipped");
 
-        IElement confirm = page.Find(".ms-confirm-actions button.ms-button-danger");
+        IElement confirm = page.Find(".ms-confirm-actions button.ms-btn-danger");
         confirm.IsBlocked().Should().BeTrue("nothing is typed yet");
 
         await page.Find("#ms-confirm-input").InputAsync(new() { Value = "36" });
-        page.Find(".ms-confirm-actions button.ms-button-danger").IsBlocked().Should().BeTrue("the wrong count");
+        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue("the wrong count");
 
         await TypeAndConfirmAsync(page, "37");
 
@@ -503,7 +503,7 @@ public class DeadLetterGroupsTests
     private static async Task TypeAndConfirmAsync(IRenderedComponent<DeadLetters> page, string typed)
     {
         await page.Find("#ms-confirm-input").InputAsync(new() { Value = typed });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
     }
 
     private static IRenderedComponent<DeadLetters> Render(StudioComponentContext context, string uri)

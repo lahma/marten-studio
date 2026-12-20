@@ -101,7 +101,7 @@ public class SchemaPageTests
         schema.Check = SchemaCheck.Matches(["studio", "studio_events"], "Marten reports that this database matches its configuration.");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-button-primary").Click();
+        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
 
         schema.Checks.Should().Be(1);
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("In sync");
@@ -123,7 +123,7 @@ public class SchemaPageTests
             "Configured database does not match...");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-button-primary").Click();
+        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("2 differences");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-warn");
@@ -139,7 +139,7 @@ public class SchemaPageTests
         schema.Check = SchemaCheck.Unavailable("28P01: password authentication failed");
 
         var page = context.Render<SchemaPage>();
-        page.Find(".ms-schema-toolbar .ms-button-primary").Click();
+        page.Find(".ms-schema-toolbar .ms-btn-primary").Click();
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("Cannot report");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-unknown");
@@ -176,7 +176,7 @@ public class SchemaPageTests
 
         page.FindAll(".ms-capability-disabled").Should().ContainSingle();
         page.Markup.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll(".ms-button-danger").Should().BeEmpty();
+        page.FindAll(".ms-btn-danger").Should().BeEmpty();
     }
 
     [Fact]
@@ -203,10 +203,10 @@ public class SchemaPageTests
 
         // The dialog is up, the confirm button is disabled, and the box says what to type.
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-button-danger").IsBlocked().Should().BeTrue();
+        page.Find(".ms-confirm-actions .ms-btn-danger").IsBlocked().Should().BeTrue();
 
         page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-button-danger").Click();
+        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         schema.Applies.Should().Be(1);
         schema.LastConfirmation.Should().Be("localhost.marten");
@@ -252,7 +252,7 @@ public class SchemaPageTests
         page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("some other database");
 
-        page.Find(".ms-confirm-actions .ms-button-danger").IsBlocked().Should().BeTrue();
+        page.Find(".ms-confirm-actions .ms-btn-danger").IsBlocked().Should().BeTrue();
         schema.Applies.Should().Be(0);
     }
 
@@ -273,7 +273,7 @@ public class SchemaPageTests
         ClickPreview(page);
         page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-button-danger").Click();
+        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         page.Find(".ms-error-alert").TextContent.Should()
             .Contain("MartenOptions.Capabilities.ApplySchemaChanges");
@@ -290,7 +290,7 @@ public class SchemaPageTests
         ClickPreview(page);
         page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-button-danger").Click();
+        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         page.Markup.Should().Contain("may not change the schema");
     }
@@ -426,7 +426,7 @@ public class SchemaPageTests
         ClickButton(page, "Generate script");
 
         schema.Ddls.Should().Be(1);
-        page.TextOfAll(".ms-schema-toolbar .ms-button").Should().Contain("Download .sql");
+        page.TextOfAll(".ms-schema-toolbar .ms-btn").Should().Contain("Download .sql");
         page.Markup.Should().Contain("mt_doc_customer");
     }
 
@@ -683,7 +683,7 @@ public class SchemaPageTests
     /// <summary>Clicks the toolbar button whose text contains <paramref name="text" />.</summary>
     private static void ClickButton(IRenderedComponent<SchemaPage> page, string text)
     {
-        foreach (var button in page.FindAll(".ms-schema-toolbar .ms-button"))
+        foreach (var button in page.FindAll(".ms-schema-toolbar .ms-btn"))
         {
             if (button.TextContent.Contains(text, StringComparison.Ordinal))
             {
@@ -756,8 +756,8 @@ public class SchemaPageTests
         var apply = page.Find(".ms-schema-apply");
         apply.TextContent.Trim().Should().Be("Apply 1 change(s)");
         apply.HasAttribute("disabled").Should().BeFalse();
-        apply.ClassList.Should().NotContain("ms-button-danger");
-        page.FindAll(".ms-button-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
+        apply.ClassList.Should().NotContain("ms-btn-danger");
+        page.FindAll(".ms-btn-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
 
         // After the preview's SQL: the words say "the SQL above", and the lock table is read before the button is reached.
         string markup = page.Markup;
@@ -766,7 +766,7 @@ public class SchemaPageTests
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty();
         page.Find(".ms-schema-apply").Click();
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle();
-        page.Find(".ms-confirm-actions .ms-button-danger").Should().NotBeNull();
+        page.Find(".ms-confirm-actions .ms-btn-danger").Should().NotBeNull();
     }
 
     /// <summary>A destructive list has to be acknowledged: until then Apply is disabled; the alert itself stays in view.</summary>

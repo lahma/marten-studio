@@ -17,8 +17,8 @@
 <div data-ms-main>
     <div class="ms-schema-toolbar">
         <span class="@("ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
-        <button type="button" class="ms-button ms-button-primary" data-action="check" disabled="@busy" @onclick="CheckAsync">Check schema</button>
-        <button type="button" class="ms-button" data-action="preview" disabled="@busy" @onclick="PreviewAsync">Preview migration</button>
+        <button type="button" class="ms-btn ms-btn-primary" data-action="check" disabled="@busy" @onclick="CheckAsync">Check schema</button>
+        <button type="button" class="ms-btn" data-action="preview" disabled="@busy" @onclick="PreviewAsync">Preview migration</button>
         <span class="ms-schema-toolbar-spacer"></span>
         @if (busy)
         {

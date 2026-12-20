@@ -96,7 +96,7 @@ public class SchemaWritePolicyTests
         ClickPreview(page);
 
         page.WaitForAssertion(() => schema.Previews.Should().Be(1));
-        page.FindAll(".ms-schema-toolbar .ms-button")
+        page.FindAll(".ms-schema-toolbar .ms-btn")
             .Should().AllSatisfy(static x => x.HasAttribute("disabled").Should().BeFalse());
     }
 
@@ -126,7 +126,7 @@ public class SchemaWritePolicyTests
     /// re-renders the toolbar, and an element captured before the render is no longer in the document.
     /// </summary>
     private static void ClickPreview(IRenderedComponent<SchemaPage> page) =>
-        page.FindAll(".ms-schema-toolbar .ms-button")
+        page.FindAll(".ms-schema-toolbar .ms-btn")
             .Single(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal))
             .Click();
 

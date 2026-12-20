@@ -213,7 +213,7 @@ public class KafkaRelatedWorkbenchTests
         Zone(page, "result").QuerySelector("table").Should().BeNull("nothing is read before the visitor confirms");
         Folds(rig).Should().Be(0, "a start that waits for its confirmation has not started");
 
-        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
         Folds(rig).Should().Be(0, "a cancelled confirmation does not fold the scope either");
     }
@@ -242,7 +242,7 @@ public class KafkaRelatedWorkbenchTests
                 .Should().Equal("Records read", "Bytes read", "Matches", "Undecidable", "Elapsed");
             page.FindAll(".ms-stat-card, .ms-stat-grid").Should().BeEmpty("no tile stands on this page");
             Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal("Stop");
-            Zone(page, "actions").QuerySelector("button")!.ClassList.Should().NotContain("ms-button-danger", "the control that stops is neutral (D55 rule 5)");
+            Zone(page, "actions").QuerySelector("button")!.ClassList.Should().NotContain("ms-btn-danger", "the control that stops is neutral (D55 rule 5)");
             Zone(page, "tools").Children.Should().BeEmpty();
 
             IElement first = Zone(page, "result").Children[0];
@@ -636,7 +636,7 @@ public class KafkaRelatedWorkbenchTests
         States().Should().Equal(["not searched yet", "not searched yet"], "nothing ran");
         page.Find(".ms-k-strip-summary").TextContent.Should().Be(KafkaRelatedView.NotSearchedYet);
 
-        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
         States().Should().Equal(["not searched yet", "not searched yet"], "a cancelled confirmation ran nothing either");
 
@@ -648,7 +648,7 @@ public class KafkaRelatedWorkbenchTests
         using (lease)
         {
             await SearchAsync(page);
-            await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+            await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
             page.WaitForAssertion(() => Zone(page, "result").Children[0].GetAttribute("role").Should().Be("alert"));
             States().Should().Equal(["not searched yet", "not searched yet"], "a refused start ran nothing");
             page.Find(".ms-k-strip-summary").TextContent.Should().Be(KafkaRelatedView.NotSearchedYet);

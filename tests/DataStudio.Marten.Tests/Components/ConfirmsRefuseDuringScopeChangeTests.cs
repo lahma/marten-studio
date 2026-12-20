@@ -24,7 +24,7 @@ namespace DataStudio.Marten.Tests.Components;
 /// </summary>
 public class ConfirmsRefuseDuringScopeChangeTests
 {
-    private const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
 
     private const string StreamId = "11111111-1111-1111-1111-111111111111";
 

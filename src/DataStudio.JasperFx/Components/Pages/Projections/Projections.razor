@@ -34,7 +34,7 @@
                 {
                     <span class="ms-badge ms-projections-freshness" title="@FreshnessTitle">@FreshnessLabel</span>
                 }
-                <button type="button" class="ms-button ms-projections-refresh" @onclick="RefreshAsync">Refresh</button>
+                <button type="button" class="ms-btn ms-projections-refresh" @onclick="RefreshAsync">Refresh</button>
             </div>
         </Actions>
     </PageHeader>
@@ -203,21 +203,21 @@
                         @if (!ExternallyManaged)
                         {
                             <button type="button"
-                                    class="ms-button ms-daemon-pause"
+                                    class="ms-btn ms-daemon-pause"
                                     disabled="@(!ControlEnabled)"
                                     title="@ControlTitle"
                                     @onclick="() => AskAsync(PendingAction.PauseDaemon)">
                                 Pause daemon
                             </button>
                             <button type="button"
-                                    class="ms-button ms-daemon-resume"
+                                    class="ms-btn ms-daemon-resume"
                                     disabled="@(!ControlEnabled)"
                                     title="@ControlTitle"
                                     @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
                                 Resume daemon
                             </button>
                             <button type="button"
-                                    class="ms-button ms-daemon-restart-high-water"
+                                    class="ms-btn ms-daemon-restart-high-water"
                                     disabled="@(!ControlEnabled)"
                                     title="@ControlTitle"
                                     @onclick="RestartHighWaterAsync">
@@ -225,14 +225,14 @@
                             </button>
                         }
                         <button type="button"
-                                class="ms-button ms-daemon-advance-high-water"
+                                class="ms-btn ms-daemon-advance-high-water"
                                 disabled="@(!CorrectEnabled)"
                                 title="@AdvanceTitle"
                                 @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
                             Advance high water mark
                         </button>
                         <button type="button"
-                                class="ms-button ms-daemon-correct-progression"
+                                class="ms-btn ms-daemon-correct-progression"
                                 disabled="@(!CorrectEnabled)"
                                 title="@CorrectTitle"
                                 @onclick="() => AskAsync(PendingAction.CorrectProgression)">
@@ -1452,7 +1452,7 @@
             {
                 <div class="ms-health-banner-actions">
                     <button type="button"
-                            class="ms-button ms-btn-sm ms-high-water-explain"
+                            class="ms-btn ms-btn-sm ms-high-water-explain"
                             disabled="@explaining"
                             title="@Text.ExplainHighWaterTitle"
                             @onclick="ExplainHighWaterAsync">

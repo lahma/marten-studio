@@ -302,7 +302,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await studio.Page.Locator("[role=group] button", new PageLocatorOptions { HasTextString = "Replay selected" }).First.ClickAsync();
             ILocator dialog = studio.Page.GetByRole(AriaRole.Dialog);
             await dialog.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
-            await dialog.Locator("button.ms-button-primary").ClickAsync();
+            await dialog.Locator("button.ms-btn-primary").ClickAsync();
             await studio.Page.Locator("[role=status][aria-label='" + WolverineText.OutcomeLabel + "']").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
             await SettledAsync(studio, "dead letters after a write");
             double outcome = await MeasureAsync("Dead letter queue (notice, outcome)", "ms-wdl-shared", WolverineText.OutcomeLabel);
@@ -796,7 +796,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             // The shell's confirmation: its confirming button is the one primary of the view, and it carries the same word.
             ILocator dialog = studio.Page.GetByRole(AriaRole.Dialog);
             await dialog.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
-            await dialog.Locator("button.ms-button-primary").ClickAsync();
+            await dialog.Locator("button.ms-btn-primary").ClickAsync();
 
             ILocator outcome = studio.Page.Locator("[role=status]").Filter(new LocatorFilterOptions { HasText = "for replay" });
             await outcome.First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });

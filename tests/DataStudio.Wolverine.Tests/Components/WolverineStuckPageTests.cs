@@ -106,7 +106,7 @@ public class WolverineStuckPageTests
         page.FindAll("[style]").Where(static x => x.Closest(".ms-menu-button, .ms-hint") is null).Should().BeEmpty();
         page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
-        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty("one plain Refresh and no primary");
+        page.FindAll("button.ms-btn-primary").Should().BeEmpty("one plain Refresh and no primary");
         page.FindAll("th").Select(static x => x.TextContent).Should().Contain("Due since");
     }
 

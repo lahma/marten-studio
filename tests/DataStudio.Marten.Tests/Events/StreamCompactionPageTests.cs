@@ -29,7 +29,7 @@ public class StreamCompactionPageTests
     /// <summary>The "More actions" menu's second item (UX3-DETAIL-STORE): Compact… is drawn whenever the plan has something to say, and says why on its second line when it cannot be used.</summary>
     private const string CompactButton = "#ms-stream-more-item-1";
     private const string CompactDetail = CompactButton + " .ms-menu-item-detail";
-    private const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
 
     /// <summary>A refused item is aria-disabled, and selecting it opens no dialog and runs no compaction.</summary>
     private static async Task AssertRefusedAsync(IRenderedComponent<StreamDetail> page, StudioComponentContext context)

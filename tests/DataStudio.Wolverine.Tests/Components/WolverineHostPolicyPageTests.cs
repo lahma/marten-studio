@@ -176,7 +176,7 @@ public class WolverineHostPolicyPageTests
         // The host's policy changes between the page's question and the click: the service's question is the real one.
         gate.Answer = static _ => WolverineReplayVerdict.Refuse(Why);
         Button(page, "Replay").Click();
-        page.Find("dialog[open] .ms-button-primary").Click();
+        page.Find("dialog[open] .ms-btn-primary").Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be($"Nothing was replayed: the application's replay policy refuses PlaceOrder ({Why})."));
         letters.Writes.Should().BeEmpty();
@@ -197,7 +197,7 @@ public class WolverineHostPolicyPageTests
         sink.Records.Should().ContainSingle().Which.Action.Should().Be(WolverineAuditAction.Open);
         Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.AuditRecordFailed);
         Button(page, "Replay").Click();
-        page.Find("dialog[open] .ms-button-primary").Click();
+        page.Find("dialog[open] .ms-btn-primary").Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter for replay. The application's audit record could not be written."));
         letters.Writes.Should().ContainSingle();

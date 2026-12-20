@@ -36,7 +36,7 @@
                so Tab pressed before the round trip that enables it landed on Cancel. It stays focusable, looks disabled, and ConfirmAsync
                refuses until CanConfirm. A blocked reason from the owner (an action that is a no-op) still disables it outright. *@
             <button type="button"
-                    class="@(ConfirmPrimary ? "ms-button ms-button-primary" : "ms-button ms-button-danger")"
+                    class="@(ConfirmPrimary ? "ms-btn ms-btn-primary" : "ms-btn ms-btn-danger")"
                     disabled="@HardBlocked"
                     aria-disabled="@(AwaitsPhrase ? "true" : null)"
                     title="@ConfirmBlockedReason"
@@ -44,7 +44,7 @@
                 @ConfirmText
             </button>
             <button type="button"
-                    class="ms-button"
+                    class="ms-btn"
                     data-ms-dialog-focus="@(RequiresTypedConfirmation ? null : "true")"
                     @onclick="CancelAsync">Cancel</button>
         </div>

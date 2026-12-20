@@ -170,7 +170,7 @@ public class KafkaSearchPageTests
         page.Find("dialog p").TextContent.Should().Contain("will be read from the cluster, which counts against your hourly allowance").And.Contain("may cost money on a managed cluster.");
         rig.Ring.Should().BeEmpty();
 
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => Rows(page).Should().HaveCount(3));
         rig.Ring.Should().ContainSingle().Which.Succeeded.Should().BeTrue();
@@ -185,7 +185,7 @@ public class KafkaSearchPageTests
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
 
-        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
         rig.Ring.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded && x.Message == "not confirmed");
@@ -435,7 +435,7 @@ public class KafkaSearchPageTests
                 // While the confirmation waits, nothing else may plan or continue and replace the plan it is about to start.
                 page.Find(".ms-k-search-actions button").HasAttribute("disabled").Should().BeTrue();
                 page.FindAll(".ms-k-result-actions button").Should().OnlyContain(static x => x.HasAttribute("disabled"));
-                await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+                await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
             }
         }
 
@@ -483,7 +483,7 @@ public class KafkaSearchPageTests
             if (confirmation)
             {
                 page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-                await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+                await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
             }
         }
 
@@ -547,7 +547,7 @@ public class KafkaSearchPageTests
         await TypeAsync(page, "key ^= 'k'");
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
         string[] first = Rows(page);
 
@@ -563,7 +563,7 @@ public class KafkaSearchPageTests
         page.Markup.Should().NotContain("Continued after", "nothing has continued while the confirmation waits");
         Rows(page).Should().Equal(first, "the rows are still the first scan's until the continued scan starts");
 
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => Rows(page).Should().NotIntersectWith(first));
         page.Markup.Should().Contain("Continued after offsets read by the previous search (2 records).");
@@ -581,12 +581,12 @@ public class KafkaSearchPageTests
         IRenderedComponent<KafkaSearchPage> page = await OpenAsync(rig, Window);
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Stopped at 2 matches"));
 
         await page.Find(".ms-k-result-actions button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
 
         page.Markup.Should().NotContain("Continued after");

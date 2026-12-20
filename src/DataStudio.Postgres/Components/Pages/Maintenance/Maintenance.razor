@@ -44,7 +44,7 @@
     <PageHeader Title="Maintenance" AboutKey="postgres/maintenance">
         <Actions>
             <div class="ms-maint-actions ms-pgmon-actions">
-                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
                 <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(since?.Ended is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
             </div>
         </Actions>
@@ -257,7 +257,7 @@
                                         @if (table.Measurable)
                                         {
                                             <button type="button"
-                                                    class="ms-button ms-btn-sm ms-maint-measure"
+                                                    class="ms-btn ms-btn-sm ms-maint-measure"
                                                     disabled="@(!interactive || measuring is not null)"
                                                     title="Reads the table with pgstattuple_approx and each index with pgstatindex - one table, on demand"
                                                     @onclick="() => MeasureAsync(table)">

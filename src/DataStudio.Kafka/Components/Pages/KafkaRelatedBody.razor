@@ -166,17 +166,17 @@
                     <span class="ms-k-search-actions">
                         @if (running)
                         {
-                            <button type="button" class="ms-button" @onclick="StopAsync">Stop</button>
+                            <button type="button" class="ms-btn" @onclick="StopAsync">Stop</button>
                         }
                         else
                         {
-                            <button type="button" class="ms-button ms-button-primary" disabled="@(!CanSearch)" @onclick="SearchAsync">@(planning ? "Estimating…" : "Search related records")</button>
+                            <button type="button" class="ms-btn ms-btn-primary" disabled="@(!CanSearch)" @onclick="SearchAsync">@(planning ? "Estimating…" : "Search related records")</button>
                         }
                     </span>
                     @if (result is not null && shownRun is not null && KafkaSearchText.CanContinue(result.StopReason) && !result.Cursor.IsEmpty)
                     {
                         <span class="ms-k-result-actions">
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="ContinueAsync">Continue</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="ContinueAsync">Continue</button>
                         </span>
                     }
                 </Actions>

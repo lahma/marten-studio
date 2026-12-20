@@ -226,7 +226,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context, "&agg=X.TimeTravelOrder&v=2");
 
-        await page.Find(".ms-time-travel button.ms-button-primary").ClickAsync(new());
+        await page.Find(".ms-time-travel button.ms-btn-primary").ClickAsync(new());
 
         page.Find(".ms-time-travel-json").TextContent.Should().Contain("total");
     }
@@ -243,7 +243,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context, "&agg=X.TimeTravelOrder&v=2");
 
-        await page.Find(".ms-time-travel button.ms-button-primary").ClickAsync(new());
+        await page.Find(".ms-time-travel button.ms-btn-primary").ClickAsync(new());
 
         page.Find(".ms-time-travel").TextContent.Should().Contain("produced nothing");
     }
@@ -272,7 +272,7 @@ public class StreamDetailTests
 
         IRenderedComponent<StreamDetail> page = Render(context, "&agg=X.TimeTravelOrder&v=2");
 
-        await page.Find(".ms-time-travel button.ms-button-primary").ClickAsync(new());
+        await page.Find(".ms-time-travel button.ms-btn-primary").ClickAsync(new());
 
         page.Find(".ms-time-travel-empty").TextContent.Should().Contain(expected);
     }
@@ -313,13 +313,13 @@ public class StreamDetailTests
         await page.Find("#ms-stream-more-item-0").ClickAsync(new());
 
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("Type");
-        page.Find(".ms-confirm-actions button.ms-button-danger").IsBlocked().Should().BeTrue();
+        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue();
 
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = "not-the-id" });
-        page.Find(".ms-confirm-actions button.ms-button-danger").IsBlocked().Should().BeTrue();
+        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue();
 
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         context.EventData.Archived.Should().Equal(StreamId);
     }
@@ -336,7 +336,7 @@ public class StreamDetailTests
 
         await page.Find("#ms-stream-more-item-0").ClickAsync(new());
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("the write policy said no");
     }
@@ -407,7 +407,7 @@ public class StreamDetailTests
         page.Find(".ms-stream-more .ms-btn").TextContent.Trim().Should().Be("More actions");
         page.FindAll(".ms-stream-more .ms-menu-item-label").Select(static x => x.TextContent.Trim()).Should().Equal("Archive…", "Compact…");
         page.FindAll(".ms-page > .ms-section").Should().BeEmpty();
-        page.FindAll("button.ms-button-danger").Should().BeEmpty("the danger style belongs to the button that confirms, in its dialog");
+        page.FindAll("button.ms-btn-danger").Should().BeEmpty("the danger style belongs to the button that confirms, in its dialog");
         page.Find(".ms-page-head-actions a.ms-btn").TextContent.Should().Be("Open in feed");
     }
 
@@ -459,7 +459,7 @@ public class StreamDetailTests
         await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
 
         // Not awaited: the confirm's handler is the archive, which waits on the gate.
-        Task archiving = page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        Task archiving = page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         page.WaitForAssertion(() => page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true", "an archive is running"));
         page.Find("#ms-stream-more-item-0 .ms-menu-item-label").TextContent.Trim().Should().Be("Archiving…");

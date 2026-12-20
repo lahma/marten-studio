@@ -80,7 +80,7 @@ public class DocumentWritePreviewDialogTests
 
         Marked(dialog).Should().ContainSingle().Which.Should().BeSameAs(back);
         back.TextContent.Trim().Should().Be("Back to the editor");
-        save.ClassList.Should().Contain("ms-button-danger");
+        save.ClassList.Should().Contain("ms-btn-danger");
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class DocumentWritePreviewDialogTests
         IElement save = dialog.FindAll(".ms-write-preview-actions button")[1];
 
         Marked(dialog).Should().ContainSingle().Which.Should().BeSameAs(back, "a save is never the first thing under the keyboard");
-        save.ClassList.Should().Contain("ms-button-primary");
+        save.ClassList.Should().Contain("ms-btn-primary");
         save.HasAttribute("data-ms-dialog-focus").Should().BeFalse();
     }
 

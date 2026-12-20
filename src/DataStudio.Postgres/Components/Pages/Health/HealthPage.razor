@@ -57,11 +57,11 @@
         </TitleContent>
         <Actions>
             <div class="ms-health-actions">
-                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
                 <span class="ms-health-control">
                     <button type="button"
                             id="ms-health-deeper"
-                            class="ms-button ms-health-deeper"
+                            class="ms-btn ms-health-deeper"
                             @onclick="RunDeeperAsync"
                             disabled="@(!interactive || busy || report?.DeeperChecksAllowed != true)"
                             aria-describedby="@(DeeperNote is not null ? "ms-health-deeper-note" : null)"
@@ -80,7 +80,7 @@
                     <span class="ms-health-control">
                         <button type="button"
                                 id="ms-health-statements"
-                                class="ms-button ms-health-statements"
+                                class="ms-btn ms-health-statements"
                                 @onclick="RunStatementsAsync"
                                 disabled="@(!interactive || busy || report?.StatementChecksAllowed != true)"
                                 aria-describedby="@(StatementsNote is not null ? "ms-health-statements-note" : null)"
@@ -800,7 +800,7 @@
                 <span class="ms-health-action-read">
                     Read @Preferences.FormatInSelectedTimeZone(result.RanAt)@(result.Took is { } took ? " in " + took.TotalMilliseconds.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " ms" : string.Empty)
                 </span>
-                <button type="button" class="ms-button ms-btn-sm ms-health-action-close" @onclick="() => CloseAction(finding, offer)">Close</button>
+                <button type="button" class="ms-btn ms-btn-sm ms-health-action-close" @onclick="() => CloseAction(finding, offer)">Close</button>
             </div>
 
             @if (result.Outcome == HealthActionOutcome.Refused)
@@ -817,7 +817,7 @@
                     <div class="ms-alert-content">
                         <p>@result.Reason</p>
                         <button type="button"
-                                class="ms-button ms-btn-sm ms-health-action-again"
+                                class="ms-btn ms-btn-sm ms-health-action-again"
                                 disabled="@(!interactive || runningAction is not null)"
                                 @onclick="() => RunActionAsync(finding, offer)">Run again</button>
                     </div>
@@ -1022,7 +1022,7 @@
                     <div class="ms-health-action" @key="@(finding.MuteKey + "|" + offer.Id)">
                         <div class="ms-health-action-bar">
                             <button type="button"
-                                    class="ms-button ms-btn-sm ms-health-action-run"
+                                    class="ms-btn ms-btn-sm ms-health-action-run"
                                     disabled="@(!interactive || runningAction is not null)"
                                     aria-busy="@(IsRunning(finding, offer) ? "true" : "false")"
                                     @onclick="() => RunActionAsync(finding, offer)">
@@ -1049,7 +1049,7 @@
 
                 <footer class="ms-health-finding-footer">
                     <a class="ms-health-docs" href="@finding.DocsUrl" target="_blank" rel="noopener noreferrer">About @finding.Code</a>
-                    <button type="button" class="ms-button ms-btn-sm ms-health-mute" @onclick="() => ToggleMuteAsync(finding)">
+                    <button type="button" class="ms-btn ms-btn-sm ms-health-mute" @onclick="() => ToggleMuteAsync(finding)">
                         @(muted ? "Unmute" : "Mute in this browser")
                     </button>
                 </footer>

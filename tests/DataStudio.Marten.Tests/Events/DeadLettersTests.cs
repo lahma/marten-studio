@@ -191,11 +191,11 @@ public class DeadLettersTests
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
 
-        await page.Find(".ms-dead-letter-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-dead-letter-actions button.ms-btn-danger").ClickAsync(new());
 
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("projection is not restarted");
 
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         context.EventData.Discarded.Should().Equal(LetterId);
     }
@@ -212,7 +212,7 @@ public class DeadLettersTests
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
 
         await SkipButton(page).ClickAsync(new());
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         context.EventData.Skipped.Should().Equal(77L);
     }
@@ -531,10 +531,10 @@ public class DeadLettersTests
         await RewindButton(page).ClickAsync(new());
 
         // The confirm button stays disabled until the projection's own name is typed out.
-        page.Find(".ms-confirm-actions button.ms-button-danger").IsBlocked().Should().BeTrue();
+        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue();
 
         await page.Find(".ms-confirm-input").InputAsync(new() { Value = "OrderSummary" });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         // The page hands over the sequence, not the floor: the off-by-one belongs in the service, where
         // it is written down once and audited.
@@ -550,7 +550,7 @@ public class DeadLettersTests
         IRenderedComponent<DeadLetters> page = await ExpandAsync(context);
         await RewindButton(page).ClickAsync(new());
         await page.Find(".ms-confirm-input").InputAsync(new() { Value = "OrderSummary" });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("no async daemon is hosted in this process");
     }
@@ -565,8 +565,8 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
-        await page.Find(".ms-dead-letter-actions button.ms-button-danger").ClickAsync(new());
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-dead-letter-actions button.ms-btn-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("the write policy said no");
     }
@@ -795,7 +795,7 @@ public class DeadLettersTests
 
         await skip.ClickAsync(new());
         page.Find(".ms-confirm-dialog").TextContent.Should().Contain("Tenant acme's event #77").And.Contain("no other tenant's event");
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         context.EventData.Skipped.Should().Equal(77L);
         context.EventData.SkipScopes.Should().ContainSingle().Which.TenantId.Should().Be("acme",
@@ -826,7 +826,7 @@ public class DeadLettersTests
         dialog.Should().Contain("every event of tenant acme from #42 onwards");
 
         await page.Find(".ms-confirm-input").InputAsync(new() { Value = "OrderSummary" });
-        await page.Find(".ms-confirm-actions button.ms-button-danger").ClickAsync(new());
+        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
 
         context.EventData.Rewinds.Should().Equal("OrderSummary/42");
         context.EventData.RewindScopes.Should().ContainSingle().Which.TenantId.Should().Be("acme");

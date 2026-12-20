@@ -153,7 +153,7 @@ public partial class StylesheetTests
         Specificity(".ms-table td > a.ms-chip-interactive:hover").Should().BeGreaterThan(Specificity(".ms-table td > a:hover"));
 
         // UX3-LOOK 6 underlines a link on hover in a table, the document table, a key-value list, the configuration grid and a finding.
-        string[] underlines = [.. selectors.Where(static x => x.EndsWith("a:not(.ms-btn):not(.ms-button):hover", StringComparison.Ordinal))];
+        string[] underlines = [.. selectors.Where(static x => x.EndsWith("a:not(.ms-btn):hover", StringComparison.Ordinal))];
         underlines.Should().NotBeEmpty("UX3-LOOK's underline on hover is what the repeated class outweighs");
         foreach (string underline in underlines)
         {

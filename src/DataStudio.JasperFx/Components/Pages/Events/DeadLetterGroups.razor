@@ -65,7 +65,7 @@
             {
                 <span class="ms-dl-groups-read">read <TimeAgo Timestamp="readAt" /></span>
             }
-            <button type="button" class="ms-button ms-btn-sm ms-dl-groups-refresh" disabled="@working" @onclick="RefreshAsync">Refresh</button>
+            <button type="button" class="ms-btn ms-btn-sm ms-dl-groups-refresh" disabled="@working" @onclick="RefreshAsync">Refresh</button>
         </div>
 
         @if (list.LettersTruncated)
@@ -142,13 +142,13 @@
                                 }
                             </td>
                             <td class="ms-table-cell ms-table-cell-actions ms-dl-group-actions">
-                                <a class="ms-button ms-btn-sm ms-dl-group-open" href="@OpenHref(group)">Open</a>
+                                <a class="ms-btn ms-btn-sm ms-dl-group-open" href="@OpenHref(group)">Open</a>
                                 @if (CanManage)
                                 {
                                     @* Disabled, never hidden, for a reason the visitor can read: the policy, the store's
                                        numbering, the column, a group with nothing left. *@
                                     <button type="button"
-                                            class="ms-button ms-btn-sm ms-dl-group-skip"
+                                            class="ms-btn ms-btn-sm ms-dl-group-skip"
                                             disabled="@(working || SkipRefusal(group) is not null)"
                                             title="@(SkipRefusal(group) ?? SkipTitle(group))"
                                             @onclick="() => OpenSkipAsync(group)">

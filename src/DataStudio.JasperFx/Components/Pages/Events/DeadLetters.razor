@@ -174,7 +174,7 @@
                             <td class="ms-table-cell"><TimeAgo Timestamp="row.Timestamp" /></td>
                             <td class="ms-table-cell ms-table-cell-mono">@row.TenantId</td>
                             <td class="ms-table-cell ms-table-cell-actions">
-                                <button type="button" class="ms-button ms-btn-sm" @onclick="() => ToggleAsync(row.Id, row.EventSequence, row.TenantId)">
+                                <button type="button" class="ms-btn ms-btn-sm" @onclick="() => ToggleAsync(row.Id, row.EventSequence, row.TenantId)">
                                     @(expanded == row.Id ? "Hide" : "Details")
                                 </button>
                             </td>
@@ -221,7 +221,7 @@
                                                 @* M1: the event in the stepper, folded into the aggregate this dead letter's
                                                    projection builds when it is a single-stream one - the page picks it by
                                                    the projection's name, and asks for a type when it is not. *@
-                                                <a class="ms-button ms-btn-sm ms-dead-letter-step"
+                                                <a class="ms-btn ms-btn-sm ms-dead-letter-step"
                                                    href="@StepHref(offending, row.ProjectionName)">Step to this event</a>
                                             }
                                         </div>
@@ -246,7 +246,7 @@
                                                    cannot manage dead letters". The service refuses regardless
                                                    (AGENTS.md hard rule 5). *@
                                                 <button type="button"
-                                                        class="ms-button ms-button-danger ms-dead-letter-discard"
+                                                        class="ms-btn ms-btn-danger ms-dead-letter-discard"
                                                         disabled="@(working || !mayManage)"
                                                         title="@DiscardTitle"
                                                         @onclick="() => OpenDiscardAsync(row.Id)">
@@ -254,7 +254,7 @@
                                                 </button>
 
                                                 <button type="button"
-                                                        class="ms-button ms-dead-letter-skip"
+                                                        class="ms-btn ms-dead-letter-skip"
                                                         disabled="@(working || !SupportsSkipping || !mayManage)"
                                                         title="@SkipTitle(row)"
                                                         @onclick="() => OpenSkipAsync(row)">
@@ -269,7 +269,7 @@
                                             @if (Capabilities.IsEnabled(StudioCapability.ManageDeadLetters))
                                             {
                                                 <button type="button"
-                                                        class="ms-button ms-dead-letter-rewind @(CanRewind(row) ? string.Empty : "ms-btn-disabled")"
+                                                        class="ms-btn ms-dead-letter-rewind @(CanRewind(row) ? string.Empty : "ms-btn-disabled")"
                                                         disabled="@(working || !CanRewind(row))"
                                                         title="@RewindTitle(row)"
                                                         @onclick="() => OpenRewindAsync(row)">
@@ -299,16 +299,16 @@
         <nav class="ms-pagination">
             @if (OffsetValue > 0)
             {
-                <a class="ms-button" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
+                <a class="ms-btn" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
             }
             else
             {
-                <span class="ms-button ms-btn-disabled" aria-disabled="true">Previous</span>
+                <span class="ms-btn ms-btn-disabled" aria-disabled="true">Previous</span>
             }
             <span class="ms-pagination-info">from @((OffsetValue + 1).ToString(CultureInfo.InvariantCulture))</span>
             @if (page.HasMore)
             {
-                <a class="ms-button" href="@PageHref(OffsetValue + PageSize)">Next</a>
+                <a class="ms-btn" href="@PageHref(OffsetValue + PageSize)">Next</a>
             }
         </nav>
     }

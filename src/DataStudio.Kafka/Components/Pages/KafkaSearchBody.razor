@@ -199,11 +199,11 @@
                 <span class="ms-k-search-actions">
                     @if (running)
                     {
-                        <button type="button" class="ms-button" @onclick="StopAsync">Stop</button>
+                        <button type="button" class="ms-btn" @onclick="StopAsync">Stop</button>
                     }
                     else
                     {
-                        <button type="button" class="ms-button ms-button-primary" disabled="@(!CanSearch)" @onclick="SearchAsync">@(planning ? "Estimating…" : "Search")</button>
+                        <button type="button" class="ms-btn ms-btn-primary" disabled="@(!CanSearch)" @onclick="SearchAsync">@(planning ? "Estimating…" : "Search")</button>
                     }
                 </span>
                 @if (result is not null && shownRun is { } continuing)
@@ -212,17 +212,17 @@
                     <span class="ms-k-result-actions">
                         @if (KafkaSearchText.CanContinue(result.StopReason) && !result.Cursor.IsEmpty)
                         {
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="ContinueAsync">Continue</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="ContinueAsync">Continue</button>
                         }
                         @if (result.Matches == 0 && result.Pruning.Any(static x => x.IsPruned))
                         {
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="SearchAllPartitionsAsync">@KafkaText.SearchAllPartitions</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="SearchAllPartitionsAsync">@KafkaText.SearchAllPartitions</button>
                         }
                         @* The host's record index narrowed this run (AGENTS.md D48): its negatives are about the ranges it named only, so the visitor can read the rest.
                            Bound to the run on screen, like Continue: the latest plan may be another search. *@
                         @if (result.Index is { IsNarrowed: true })
                         {
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="SearchWholeWindowAsync">@KafkaSearchText.SearchWholeWindow</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="SearchWholeWindowAsync">@KafkaSearchText.SearchWholeWindow</button>
                         }
                     </span>
                 }

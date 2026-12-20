@@ -74,7 +74,7 @@
             @if (page?.LastPageOffset is { } last)
             {
                 <nav class="ms-pagination">
-                    <a class="ms-button ms-parked-last-page" href="@PageHref(last)">Previous</a>
+                    <a class="ms-btn ms-parked-last-page" href="@PageHref(last)">Previous</a>
                 </nav>
             }
         </div>
@@ -109,7 +109,7 @@
                             <td class="ms-table-cell"><TimeAgo Timestamp="row.ParkedAt" /></td>
                             <td class="ms-table-cell ms-table-cell-mono">@row.ReplayAttempts.ToString(CultureInfo.InvariantCulture)</td>
                             <td class="ms-table-cell ms-table-cell-actions">
-                                <button type="button" class="ms-button ms-btn-sm" aria-expanded="@(expanded == key ? "true" : "false")" @onclick="() => Toggle(key)">
+                                <button type="button" class="ms-btn ms-btn-sm" aria-expanded="@(expanded == key ? "true" : "false")" @onclick="() => Toggle(key)">
                                     @(expanded == key ? "Hide" : "Details")
                                 </button>
                             </td>
@@ -154,16 +154,16 @@
         <nav class="ms-pagination">
             @if (OffsetValue > 0)
             {
-                <a class="ms-button" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
+                <a class="ms-btn" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
             }
             else
             {
-                <span class="ms-button ms-btn-disabled" aria-disabled="true">Previous</span>
+                <span class="ms-btn ms-btn-disabled" aria-disabled="true">Previous</span>
             }
             <span class="ms-pagination-info">@Settings.StoreText.ParkedRowsRange((OffsetValue + 1).ToString("N0", CultureInfo.InvariantCulture), (OffsetValue + page.Rows.Count).ToString("N0", CultureInfo.InvariantCulture))</span>
             @if (page.HasMore)
             {
-                <a class="ms-button" href="@PageHref(OffsetValue + PageSize)">Next</a>
+                <a class="ms-btn" href="@PageHref(OffsetValue + PageSize)">Next</a>
             }
         </nav>
     }

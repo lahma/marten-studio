@@ -226,8 +226,8 @@ button (`ms-btn-sm`, whose padding and type alone are lower than the floor) is t
 32 px in compact, so it is lower in compact and never below 24 px; the header bar is `--ms-header-height` (56 px, 48 px in compact), which keeps it within 1 px of
 the rail's brand block, whose height is its padding round the mark; the density is a preference of the gear menu (#206), `data-density` on `.ms-studio`, and the
 compact block in section 1 of the stylesheet moves tokens only; a row whose cells are top-aligned (a document's, a grid's, a key and its value) gets the same height from its padding, so its one
-line is centred, and a finding row has the same minimum height. `ms-button` is the alias of `ms-btn` in every rule that names either
-(`StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either`), and a link in a table underlines on hover.
+line is centred, and a finding row has the same minimum height. `ms-btn` is the one button class, with `ms-btn-primary` and `ms-btn-danger`; its old alias `ms-button` is gone
+(`StylesheetTests.No_ms_button_class_token_remains_in_src`), and a link in a table underlines on hover, except a button's.
 
 **What a visitor folds stays folded, and there is no setting that hides elements.** A setting would leave the default
 as it is, every hideable element doubles the layouts to test, and some boxes are warnings. The density preference is not such a setting: it changes spacing and

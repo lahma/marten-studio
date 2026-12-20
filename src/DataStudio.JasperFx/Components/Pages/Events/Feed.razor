@@ -18,7 +18,7 @@
             @if (Capabilities.IsEnabled(StudioCapability.RunLinqQueries) && State.ActiveScope is not null)
             {
                 @* 1.1: the feed's own filters, written as a LINQ predicate in the Query page's boxes. A link only - it never runs. *@
-                <a class="ms-button ms-feed-linq-link" href="@LinqHref()">Query these events with LINQ</a>
+                <a class="ms-btn ms-feed-linq-link" href="@LinqHref()">Query these events with LINQ</a>
             }
         </Actions>
     </PageHeader>
@@ -135,11 +135,11 @@
         <nav class="ms-pagination">
             @if (After is not null)
             {
-                <a class="ms-button" href="@PageHref(null)">Newest</a>
+                <a class="ms-btn" href="@PageHref(null)">Newest</a>
             }
             @if (hasMore && rows.Count > 0)
             {
-                <a class="ms-button" href="@PageHref(rows[^1].Sequence)">Older</a>
+                <a class="ms-btn" href="@PageHref(rows[^1].Sequence)">Older</a>
             }
             <span class="ms-pagination-info">
                 @rows.Count.ToString(CultureInfo.InvariantCulture) shown

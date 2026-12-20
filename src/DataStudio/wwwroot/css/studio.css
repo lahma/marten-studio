@@ -1027,8 +1027,7 @@ body {
     color: var(--ms-color-text-secondary);
 }
 
-.ms-pagination .ms-btn,
-.ms-pagination .ms-button {
+.ms-pagination .ms-btn {
     min-width: 36px;
     height: var(--ms-control-height);
     padding: 0 var(--ms-space-sm);
@@ -1151,8 +1150,7 @@ body {
    13. BUTTONS
    ========================================================================== */
 
-.ms-btn,
-.ms-button {
+.ms-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1174,50 +1172,43 @@ body {
     box-shadow: var(--ms-shadow-sm);
 }
 
-.ms-btn:hover,
-.ms-button:hover {
+.ms-btn:hover {
     background-color: var(--ms-color-surface-hover);
     border-color: var(--ms-color-border-strong);
     transform: translateY(-1px);
     box-shadow: var(--ms-shadow-md);
 }
 
-.ms-btn:focus-visible,
-.ms-button:focus-visible {
+.ms-btn:focus-visible {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 2px;
 }
 
-.ms-btn:disabled,
-.ms-button:disabled {
+.ms-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
 }
 
-.ms-btn-primary,
-.ms-button-primary {
+.ms-btn-primary {
     background-color: var(--ms-color-primary);
     border-color: var(--ms-color-primary);
     color: var(--ms-color-text-inverse);
 }
 
-.ms-btn-primary:hover,
-.ms-button-primary:hover {
+.ms-btn-primary:hover {
     background-color: var(--ms-color-primary-hover);
     border-color: var(--ms-color-primary-hover);
 }
 
-.ms-btn-danger,
-.ms-button-danger {
+.ms-btn-danger {
     background-color: var(--ms-color-danger);
     border-color: var(--ms-color-danger);
     color: var(--ms-color-text-inverse);
 }
 
-.ms-btn-danger:hover,
-.ms-button-danger:hover {
+.ms-btn-danger:hover {
     background-color: var(--ms-color-danger-hover);
     border-color: var(--ms-color-danger-hover);
 }
@@ -1828,8 +1819,8 @@ a.ms-chip-interactive {
     text-decoration: none;
 }
 
-/* A link chip in a table cell keeps the chip's look: ".ms-table td > a" (accent text) and the later ".ms-table a:not(.ms-btn):not(.ms-button):hover" (UX3-LOOK 6: an underline on hover, and
-   in the document table, the key-value list, the configuration grid and a finding as well) outweigh the rules above. The cell's own rule names the table; the hover rule repeats the class
+/* A link chip in a table cell keeps the chip's look: ".ms-table td > a" (accent text) and the later ".ms-table a:not(.ms-btn):hover" (UX3-LOOK 6: an underline on hover, and
+   in the document table, the key-value list, the configuration grid and a finding as well; (0,3,1)) outweigh the rules above. The cell's own rule names the table; the hover rule repeats the class
    instead, as UX3-FINAL 3 does, so that it outweighs all of them without naming one. A tone or the ink on a link chip in a cell needs a rule of its own when the first one is drawn. */
 .ms-table td > a.ms-chip-interactive {
     color: var(--ms-color-text-secondary);
@@ -3074,9 +3065,7 @@ a.ms-json-url {
 
 /* A disabled control on this page always says why: hover text names the exact option (D4). */
 .ms-daemon-actions .ms-btn[disabled],
-.ms-daemon-actions .ms-button[disabled],
-.ms-projections-table .ms-btn[disabled],
-.ms-projections-table .ms-button[disabled] {
+.ms-projections-table .ms-btn[disabled] {
     opacity: 0.55;
     cursor: not-allowed;
 }
@@ -6443,8 +6432,7 @@ a.ms-event-chip:focus-visible {
         margin-left: 0;
     }
 
-    .ms-doc-detail-actions-group .ms-btn,
-    .ms-doc-detail-actions-group .ms-button {
+    .ms-doc-detail-actions-group .ms-btn {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -13809,8 +13797,7 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 @media (max-width: 640px) {
-    .ms-conn-compare-actions .ms-btn,
-    .ms-conn-compare-actions .ms-button {
+    .ms-conn-compare-actions .ms-btn {
         flex: 1 1 8rem;
     }
 }
@@ -15786,16 +15773,14 @@ dialog.ms-modal::backdrop {
 }
 
 /* A typed confirmation's Confirm while the phrase does not match: aria-disabled, so Tab still lands on it, and drawn as a disabled button. */
-.ms-btn[aria-disabled="true"],
-.ms-button[aria-disabled="true"] {
+.ms-btn[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
 }
 
-.ms-btn-danger[aria-disabled="true"]:hover,
-.ms-button-danger[aria-disabled="true"]:hover {
+.ms-btn-danger[aria-disabled="true"]:hover {
     background-color: var(--ms-color-danger);
     border-color: var(--ms-color-danger);
 }
@@ -19863,8 +19848,7 @@ dialog.ms-modal::backdrop {
    3. Uppercase only for column headers.
    4. The code font only for identifiers, code and the numbers in tables; status words and labels take the UI font.
    5. A table row is 32 px (it was 42).
-   6. A link in a table or a list underlines on hover. (`ms-button` is the alias of `ms-btn` in the buttons'
-      own section, where both were already listed.)
+   6. A link in a table or a list underlines on hover, except a button (`ms-btn`).
 */
 
 /* The row's height and padding are two layout lengths of this section, written with a fallback where they are used. */
@@ -20137,11 +20121,11 @@ dialog.ms-modal::backdrop {
 
 /* --- 6. A link in a list or a table underlines on hover --- */
 
-.ms-table a:not(.ms-btn):not(.ms-button):hover,
-.ms-doc-table a:not(.ms-btn):not(.ms-button):hover,
-.ms-kv a:not(.ms-btn):not(.ms-button):hover,
-.ms-config-grid a:not(.ms-btn):not(.ms-button):hover,
-.ms-finding-row a:not(.ms-btn):not(.ms-button):hover {
+.ms-table a:not(.ms-btn):hover,
+.ms-doc-table a:not(.ms-btn):hover,
+.ms-kv a:not(.ms-btn):hover,
+.ms-config-grid a:not(.ms-btn):hover,
+.ms-finding-row a:not(.ms-btn):hover {
     text-decoration: underline;
 }
 

@@ -39,7 +39,7 @@
 
         <div class="ms-time-travel-stepper">
             <button type="button"
-                    class="ms-button"
+                    class="ms-btn"
                     aria-label="Previous version"
                     disabled="@(Version <= 1)"
                     @onclick="() => SetVersionAsync(Version - 1)">
@@ -58,7 +58,7 @@
             <span class="ms-time-travel-version">@Version.ToString(CultureInfo.InvariantCulture) / @MaxVersion.ToString(CultureInfo.InvariantCulture)</span>
 
             <button type="button"
-                    class="ms-button"
+                    class="ms-btn"
                     aria-label="Next version"
                     disabled="@(Version >= MaxVersion)"
                     @onclick="() => SetVersionAsync(Version + 1)">
@@ -68,7 +68,7 @@
 
         <div class="ms-time-travel-actions">
             <button type="button"
-                    class="ms-button ms-button-primary"
+                    class="ms-btn ms-btn-primary"
                     disabled="@(IsLoading || string.IsNullOrEmpty(SelectedType))"
                     @onclick="LoadAsync">
                 @(IsLoading ? "Replaying..." : "Replay to this version")
@@ -77,7 +77,7 @@
             @* M1: the same fold, one event at a time, with what each event changed. *@
             @if (!string.IsNullOrEmpty(StepHref))
             {
-                <a class="ms-button ms-time-travel-step" href="@StepHref">Step through it event by event</a>
+                <a class="ms-btn ms-time-travel-step" href="@StepHref">Step through it event by event</a>
             }
         </div>
 

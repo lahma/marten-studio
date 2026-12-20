@@ -14,7 +14,7 @@
             @if (CanLoad)
             {
                 <button type="button"
-                        class="ms-button ms-btn-sm ms-event-tags-load"
+                        class="ms-btn ms-btn-sm ms-event-tags-load"
                         disabled="@IsLoading"
                         @onclick="LoadAsync">
                     @(IsLoading ? "Loading tags..." : "Load tags")

@@ -281,7 +281,7 @@ public class KafkaSearchPagePayloadTests
         async Task ConfirmAsync()
         {
             page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-            await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+            await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         }
 
         await SearchForAsync(page, "key = 'k-99999'");
@@ -323,14 +323,14 @@ public class KafkaSearchPagePayloadTests
 
         await SearchForAsync(page, "key = 'k-99999'");
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-result-actions button").Should().Contain(static x => x.TextContent == "Continue"));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("This search read only partition ");
 
         // The page passes the in-memory cursor of the first scan, which carries its pruning: the continued scan reads the same one partition.
         await page.FindAll(".ms-k-result-actions button").Single(static x => x.TextContent == "Continue").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.Find(".ms-k-status").TextContent.Should().Contain("Continued after offsets read by the previous search"));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("This search read only partition ").And.Contain(" of 6 of pruned (murmur2, verified on ");

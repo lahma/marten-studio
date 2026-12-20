@@ -28,7 +28,7 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </remarks>
 public class ProjectionsHealthPageTests
 {
-    private const string ConfirmButton = ".ms-confirm-actions .ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
 
     private static readonly DateTimeOffset MeasuredAt = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
 
@@ -347,7 +347,7 @@ public class ProjectionsHealthPageTests
 
         string? warning = page.FindAll(".ms-rebuild-health-warning") is [{ } first, ..] ? first.TextContent : null;
 
-        await page.Find(".ms-confirm-actions .ms-button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-confirm-actions .ms-btn:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
         await page.WaitForAssertionAsync(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
 
         return warning;

@@ -28,7 +28,7 @@ else
     @* Disabled and not hidden for a visitor the write policy refuses: "this studio can apply schema changes and your account may not" is a different fact from "this studio cannot apply
        schema changes". IFisherSchemaService refuses regardless (hard rule 5). *@
     <button type="button"
-            class="ms-button ms-schema-apply"
+            class="ms-btn ms-schema-apply"
             data-action="apply"
             disabled="@(busy || !HasSql || FileName.Length == 0 || ConfirmationPhrase.Length == 0 || !mayApply)"
             title="@ApplyTitle"

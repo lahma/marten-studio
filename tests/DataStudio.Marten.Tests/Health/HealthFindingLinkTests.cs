@@ -135,7 +135,7 @@ public class HealthFindingLinkTests
         page.WaitForAssertion(() => Reveals(context).Should().ContainSingle(), TimeSpan.FromSeconds(5));
         int requests = context.Health.Requests.Count;
 
-        page.Find(".ms-health-actions .ms-button").Click();
+        page.Find(".ms-health-actions .ms-btn").Click();
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(requests), TimeSpan.FromSeconds(5));
         page.WaitForAssertion(() => page.FindAll("#finding-d01").Should().ContainSingle());
 
