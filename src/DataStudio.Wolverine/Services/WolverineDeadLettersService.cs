@@ -216,7 +216,8 @@ internal enum WolverineOpeningStatus
 /// <param name="Status">What happened.</param>
 /// <param name="DeadLetter">The dead letter, only when <paramref name="Status" /> is <see cref="WolverineOpeningStatus.Found" />.</param>
 /// <param name="Failure">Why the read failed.</param>
-internal sealed record WolverineOpening(WolverineOpeningStatus Status, WolverineDeadLetterDetail? DeadLetter, WolverineReadFailure? Failure);
+/// <param name="AuditFailed">Whether a sink of the host's did not take the record of the opening: the dead letter is shown all the same, and the page says so once.</param>
+internal sealed record WolverineOpening(WolverineOpeningStatus Status, WolverineDeadLetterDetail? DeadLetter, WolverineReadFailure? Failure, bool AuditFailed = false);
 
 /// <summary>
 /// The Dead letter queue's reads (D57): a store's own <c>IDeadLetters</c> (never a composite's), through the read runner, authorized as a whole-store read unless the store is exclusively one tenant's database,
@@ -437,9 +438,9 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         WolverineDeadLetterDetail deadLetter = described.Value!;
 
-        await actions.RecordDeadLetterOpenedAsync(entry.Store, deadLetter.TenantId, parsed);
+        bool recorded = await actions.RecordDeadLetterOpenedAsync(entry.Store, deadLetter.TenantId, parsed);
 
-        return new WolverineOpening(WolverineOpeningStatus.Found, deadLetter, null);
+        return new WolverineOpening(WolverineOpeningStatus.Found, deadLetter, null, !recorded);
     }
 
     private static async Task<WolverineDeadLetterPage> QueryPageAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)

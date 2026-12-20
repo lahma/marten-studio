@@ -556,6 +556,12 @@
             deadLetter = opening.DeadLetter;
             failure = opening.Failure;
             replayRefused = await AskGatesAsync(entry, opening.DeadLetter, cancellationToken);
+
+            // A sink of the host's that did not take the record of this opening is told once, as a write's is: the dead letter is shown all the same.
+            if (opening.AuditFailed)
+            {
+                outcome = WolverineText.AuditRecordFailed;
+            }
             gone = false;
             error = null;
             loading = false;

@@ -1017,7 +1017,8 @@
     /// </summary>
     private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter view, CancellationToken cancellationToken)
     {
-        if (!Gates.Any || ReplayOff is not null)
+        // Nothing is asked when no gate is registered, the capability is off, or there is nothing on the page (no rows and no groups: the filter's own type alone is not worth a question).
+        if (!Gates.Any || ReplayOff is not null || !(queue is { Rows.Count: > 0 } || groups is { Groups.Count: > 0 }))
         {
             return [];
         }

@@ -7,7 +7,7 @@ namespace DataStudio.Wolverine
     }
     public interface IWolverineReplayGate
     {
-        System.Threading.Tasks.ValueTask<DataStudio.Wolverine.WolverineReplayVerdict> CanReplayAsync(string messageType, DataStudio.Wolverine.WolverineStoreResource store, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.ValueTask<DataStudio.Wolverine.WolverineReplayVerdict> CanReplayAsync(DataStudio.Wolverine.WolverineReplayQuestion question, System.Threading.CancellationToken cancellationToken);
     }
     public enum WolverineAuditAction
     {
@@ -25,7 +25,7 @@ namespace DataStudio.Wolverine
     }
     public sealed record WolverineAuditRecord : System.IEquatable<DataStudio.Wolverine.WolverineAuditRecord>
     {
-        public WolverineAuditRecord(DataStudio.Wolverine.WolverineAuditAction Action, System.Security.Claims.ClaimsPrincipal User, DataStudio.Wolverine.WolverineStoreResource Store, DataStudio.Wolverine.WolverineAuditTarget Target, System.Collections.Generic.IReadOnlyList<System.Guid> Ids, string? Filter, int? Confirmed, int? Affected, DataStudio.Wolverine.WolverineAuditOutcome Outcome, string? RefusedBecause, System.DateTimeOffset At) { }
+        public WolverineAuditRecord() { }
         public DataStudio.Wolverine.WolverineAuditAction Action { get; init; }
         public int? Affected { get; init; }
         public System.DateTimeOffset At { get; init; }
@@ -33,8 +33,8 @@ namespace DataStudio.Wolverine
         public string? Filter { get; init; }
         public System.Collections.Generic.IReadOnlyList<System.Guid> Ids { get; init; }
         public DataStudio.Wolverine.WolverineAuditOutcome Outcome { get; init; }
-        public string? RefusedBecause { get; init; }
-        public DataStudio.Wolverine.WolverineStoreResource Store { get; init; }
+        public string? Reason { get; init; }
+        public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
         public DataStudio.Wolverine.WolverineAuditTarget Target { get; init; }
         public System.Security.Claims.ClaimsPrincipal User { get; init; }
     }
@@ -60,6 +60,13 @@ namespace DataStudio.Wolverine
         public bool ReadOnly { get; set; }
         public string? StoreAuthorizationPolicy { get; set; }
         public string? WriteAuthorizationPolicy { get; set; }
+    }
+    public sealed record WolverineReplayQuestion : System.IEquatable<DataStudio.Wolverine.WolverineReplayQuestion>
+    {
+        public WolverineReplayQuestion() { }
+        public string MessageType { get; init; }
+        public DataStudio.Wolverine.WolverineStoreResource Resource { get; init; }
+        public System.Security.Claims.ClaimsPrincipal User { get; init; }
     }
     public sealed record WolverineReplayVerdict : System.IEquatable<DataStudio.Wolverine.WolverineReplayVerdict>
     {

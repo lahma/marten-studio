@@ -7,9 +7,9 @@ using Microsoft.Extensions.Options;
 namespace DataStudio.Wolverine.Services;
 
 /// <summary>
-/// The host's <see cref="IWolverineAuditSink" />s (D57): every registered one is called, each on its own, once per moment that writes event 9700, 9701 or 9704. A sink that throws or runs out of
-/// <see cref="WolverineModuleOptions.QueryTimeout" /> has failed alone: the next one is still called, the write stands, and event 9705 says which sink failed. The caller's token is never passed on: a write that ran always reaches
-/// its audit record, whatever the visitor does.
+/// The host's <see cref="IWolverineAuditSink" />s (D57): every registered one is called, at the same time and each on its own, once per moment that writes event 9700, 9701 or 9704, all under one
+/// <see cref="WolverineModuleOptions.QueryTimeout" />, so an action waits at most one timeout however many sinks there are. A sink that throws or runs out of time has failed alone: the others are still told, the write
+/// stands, and event 9705 says which sink failed. The caller's token is never passed on: a write that ran always reaches its audit record, whatever the visitor does. Each sink is given a record and an <c>Ids</c> of its own.
 /// </summary>
 /// <param name="sinks">The host's sinks, each read from the circuit's container.</param>
 /// <param name="options">The module's options.</param>
@@ -39,7 +39,7 @@ internal sealed class WolverineAuditSinks(
     /// <param name="confirmed">The count the visitor confirmed, for a filtered set.</param>
     /// <param name="affected">How many Wolverine affected, or <see langword="null" />.</param>
     /// <param name="outcome">How it ended.</param>
-    /// <param name="refusedBecause">The gates' reasons, for a refusal.</param>
+    /// <param name="reason">Why the outcome is what it is, as a sentence for a person; <see langword="null" /> for a success and an opening.</param>
     /// <returns><see langword="true" /> when every sink took the record, or none is registered; <see langword="false" /> when one failed.</returns>
     public async Task<bool> RecordAsync(
         WolverineAuditAction action,
@@ -51,7 +51,7 @@ internal sealed class WolverineAuditSinks(
         int? confirmed,
         int? affected,
         WolverineAuditOutcome outcome,
-        string? refusedBecause)
+        string? reason)
     {
         if (registered.Length == 0)
         {
@@ -65,38 +65,42 @@ internal sealed class WolverineAuditSinks(
             _ => null,
         };
 
-        WolverineAuditRecord record = new(
-            action,
-            await PrincipalAsync().ConfigureAwait(false),
-            new WolverineStoreResource(store, tenantId, capability),
-            target,
-            ids,
-            filter,
-            confirmed,
-            affected,
-            outcome,
-            refusedBecause,
-            time.GetUtcNow());
-
-        bool allRecorded = true;
-        TimeSpan timeout = options.Value.QueryTimeout;
-
-        foreach (IWolverineAuditSink sink in registered)
+        WolverineAuditRecord record = new()
         {
-            using CancellationTokenSource cancel = new(timeout);
+            Action = action,
+            User = await PrincipalAsync().ConfigureAwait(false),
+            Resource = new WolverineStoreResource(store, tenantId, capability),
+            Target = target,
+            Ids = ids,
+            Filter = filter,
+            Confirmed = confirmed,
+            Affected = affected,
+            Outcome = outcome,
+            Reason = reason,
+            At = time.GetUtcNow(),
+        };
 
-            try
-            {
-                await WolverineDeadLettersService.Observed(sink.RecordAsync(record, cancel.Token)).WaitAsync(cancel.Token).ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
-                allRecorded = false;
-                logger.AuditSinkFailed(exception, sink.GetType().FullName ?? sink.GetType().Name, action.ToString(), store, tenantId);
-            }
+        // One budget for all of them, and every sink in flight at once: the slowest decides how long the action waits, never the sum.
+        using CancellationTokenSource budget = new(options.Value.QueryTimeout);
+        bool[] recorded = await Task.WhenAll(registered.Select(sink => TellAsync(sink, record with { Ids = [.. ids] }, store, tenantId, budget.Token))).ConfigureAwait(false);
+
+        return recorded.All(static x => x);
+    }
+
+    private async Task<bool> TellAsync(IWolverineAuditSink sink, WolverineAuditRecord record, string store, string? tenantId, CancellationToken budget)
+    {
+        try
+        {
+            await WolverineDeadLettersService.Observed(sink.RecordAsync(record, budget)).WaitAsync(budget).ConfigureAwait(false);
+
+            return true;
         }
+        catch (Exception exception)
+        {
+            logger.AuditSinkFailed(exception, sink.GetType().FullName ?? sink.GetType().Name, record.Action.ToString(), store, tenantId);
 
-        return allRecorded;
+            return false;
+        }
     }
 
     private async Task<ClaimsPrincipal> PrincipalAsync()

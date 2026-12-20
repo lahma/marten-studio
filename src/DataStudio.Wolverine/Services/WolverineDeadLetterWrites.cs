@@ -127,7 +127,7 @@ internal sealed record WolverineWriteAudit(WolverineCapability Capability, strin
 /// <summary>
 /// The module's only writes (D57, hard rules 5 and 18): replay and discard of dead letters, each over one dead letter, the rows selected on a page or everything the list's filter matches. The order is fixed, and each step refuses
 /// before the next one runs: the capability (<see cref="WolverineCapabilityGuard.Require" />), the store from the catalog (never the visitor's spelling), the authorization (the store policy and then the write policy, with the
-/// capability named), for a filtered set the recount of what it matches, the operation, and the audit entry, written when it ran, when it failed, when it was refused and when it was not run. The pages only hide or disable
+/// capability named), for a replay the host's replay gates (each message type the replay would touch, read first for selected rows and for a set), for a filtered set the recount of what it matches (after the gates, so a set that grew while they were asked is refused as changed), the operation, and the audit entry, written when it ran, when it failed, when it was refused and when it was not run. The pages only hide or disable
 /// the controls: the service is what refuses.
 /// </summary>
 /// <remarks>
@@ -309,31 +309,7 @@ internal sealed class WolverineDeadLetterWrites(
                 }
             }
 
-            // 4. A filtered set is counted again, under the same query, immediately before the operation.
-            if (request.Scope == WolverineWriteScope.Filter)
-            {
-                WolverineDeadLetterFilter filter = effective!;
-                WolverineReadResult<int> counted = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.CountMatchingAsync(entry, filter, token), cancellationToken);
-
-                if (counted.Failure is { } countFailure)
-                {
-                    return await FailedAsync(AuditOf(tenant), countFailure);
-                }
-
-                if (counted.Value != request.Confirmed)
-                {
-                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords, null, WolverineWriteOutcome.NotRun, "count changed", WolverineText.AuditCountChanged);
-
-                    return Finish(
-                        new WolverineWriteResult(
-                            WolverineWriteStatus.CountChanged,
-                            WolverineText.CountChanged(WolverineDisplay.Number(counted.Value), WolverineDisplay.Number(request.Confirmed)),
-                            CountNow: counted.Value),
-                        recorded);
-                }
-            }
-
-            // 4b. The host's replay gates (#254), asked about every message type the replay would touch, after the count is confirmed and before Wolverine is called. With none registered nothing more is read.
+            // 4. The host's replay gates (#254), asked about every message type the replay would touch, before the set is counted again and before Wolverine is called. With none registered nothing more is read.
             if (capability == WolverineCapability.ReplayDeadLetters && gates.Any)
             {
                 WolverineReadResult<string[]> typesRead;
@@ -388,6 +364,30 @@ internal sealed class WolverineDeadLetterWrites(
                         WolverineReplayGates.Lines(refusals));
 
                     return Finish(new WolverineWriteResult(WolverineWriteStatus.Refused, WolverineText.ReplayRefused(WolverineReplayGates.Describe(refusals, RefusalsNamed))), recorded);
+                }
+            }
+
+            // 4b. A filtered set is counted again, under the same query, immediately before the operation: after the gates were asked, so a set that grew while they were is refused as changed.
+            if (request.Scope == WolverineWriteScope.Filter)
+            {
+                WolverineDeadLetterFilter filter = effective!;
+                WolverineReadResult<int> counted = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.CountMatchingAsync(entry, filter, token), cancellationToken);
+
+                if (counted.Failure is { } countFailure)
+                {
+                    return await FailedAsync(AuditOf(tenant), countFailure);
+                }
+
+                if (counted.Value != request.Confirmed)
+                {
+                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords, null, WolverineWriteOutcome.NotRun, "count changed", WolverineText.AuditCountChanged);
+
+                    return Finish(
+                        new WolverineWriteResult(
+                            WolverineWriteStatus.CountChanged,
+                            WolverineText.CountChanged(WolverineDisplay.Number(counted.Value), WolverineDisplay.Number(request.Confirmed)),
+                            CountNow: counted.Value),
+                        recorded);
                 }
             }
 

@@ -77,8 +77,8 @@ public class WolverineHostPolicyPageTests
         Button(page, "Replay").GetAttribute("title").Should().Be($"The application's replay policy refuses ChargeCard ({Why}).");
         page.Find(".ms-page-head-actions").TextContent.Should().Contain(Why, "the reason is beside the button, as the other disabled reasons are");
         Button(page, "Discard").HasAttribute("disabled").Should().BeFalse("a discard is never gated");
-        (string type, WolverineStoreResource asked) = gate.Asked.Should().ContainSingle("asked once per page read").Which;
-        (type, asked.TenantId, asked.Capability).Should().Be(("Payments.ChargeCard", null, "ReplayDeadLetters"));
+        WolverineReplayQuestion asked = gate.Asked.Should().ContainSingle("asked once per page read").Which;
+        (asked.MessageType, asked.Resource.TenantId, asked.Resource.Capability).Should().Be(("Payments.ChargeCard", null, "ReplayDeadLetters"));
 
         Button(OpenOne(context, allowed.Id), "Replay").HasAttribute("disabled").Should().BeFalse();
     }
@@ -130,6 +130,17 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
+    public void A_page_with_no_rows_and_no_groups_asks_no_gate_even_for_a_type_the_filter_names()
+    {
+        (WolverineShellContext context, _, ScriptedReplayGate gate, _) = Rig();
+        using WolverineShellContext owner = context;
+
+        OpenList(context, "?type=Payments.ChargeCard");
+
+        gate.Asked.Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_replay_a_gate_refuses_after_the_page_drew_it_enabled_is_one_sentence_naming_the_type_and_the_reason_and_writes_nothing()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, RecordingAuditSink sink) = Rig();
@@ -159,8 +170,9 @@ public class WolverineHostPolicyPageTests
         sink.Behaviour = static () => throw new InvalidOperationException("audit store down");
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
 
-        // Opening the dead letter was told to the failing sink too, and did not hide the page.
+        // Opening the dead letter was told to the failing sink too: it did not hide the page, and the page says once that the record could not be written.
         sink.Records.Should().ContainSingle().Which.Action.Should().Be(WolverineAuditAction.Open);
+        Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.AuditRecordFailed);
         Button(page, "Replay").Click();
         page.Find("dialog[open] .ms-button-primary").Click();
 
