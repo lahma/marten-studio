@@ -331,6 +331,9 @@ Endpoints
 [EndpointsTitle]
 Endpoints
 
+[ExactlyDidYouMean]
+exactly. Did you mean:
+
 [ExposedSentence]
 The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
 
@@ -415,6 +418,9 @@ Due until
 [FilterEndpoint]
 Endpoint
 
+[FilterEndpointHint]
+The whole address; part of one is looked up.
+
 [FilterExceptionMessage]
 Exception message contains
 
@@ -444,6 +450,9 @@ Marked for replay
 
 [FilterTo]
 Failed until
+
+[FilterTypeHint]
+The full name; the short name the list shows is looked up.
 
 [FiltersLabel]
 Dead letter filters
@@ -582,6 +591,15 @@ This application's durability mode runs no durability agent, so the dead letter 
 
 [NoEndpoints]
 Wolverine has no endpoint of its own or of the application's.
+
+[NoExactEndpoint]
+No dead letter was received on
+
+[NoExactExceptionType]
+No dead letter has the exception type
+
+[NoExactMessageType]
+No dead letter has the message type
 
 [NoFilterWords]
 none, so every dead letter of the store
@@ -1047,6 +1065,9 @@ Discarded <count> <noun>.
 
 [EndpointsSummary("<count>")]
 <count> endpoints
+
+[FilterHintLabel("<filter>")]
+About the <filter> filter
 
 [FilterWordArchived(false)]
 archived or not

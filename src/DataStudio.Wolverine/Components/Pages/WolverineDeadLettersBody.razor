@@ -48,6 +48,7 @@
                         <option value="@key"></option>
                     }
                 </datalist>
+                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterMessageType)">@WolverineText.FilterTypeHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">
@@ -59,11 +60,19 @@
                         <option value="@key"></option>
                     }
                 </datalist>
+                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterExceptionType)">@WolverineText.FilterTypeHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">
                 <label class="ms-event-filter-label" for="ms-wdl-endpoint">@WolverineText.FilterEndpoint</label>
-                <input id="ms-wdl-endpoint" type="text" class="ms-input" value="@filter.Endpoint" @onchange="e => Apply(f => f with { Endpoint = Clean(e.Value) })" />
+                <input id="ms-wdl-endpoint" type="text" class="ms-input" list="ms-wdl-endpoint-keys" value="@filter.Endpoint" @onchange="e => Apply(f => f with { Endpoint = Clean(e.Value) })" />
+                <datalist id="ms-wdl-endpoint-keys">
+                    @foreach (string key in KeysOf(WolverineGrouping.Endpoint))
+                    {
+                        <option value="@key"></option>
+                    }
+                </datalist>
+                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterEndpoint)">@WolverineText.FilterEndpointHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">
@@ -245,6 +254,17 @@
             <div class="ms-empty" role="status" data-ms-main>
                 <p class="ms-empty-title">@WolverineText.NoDeadLettersMatch</p>
                 <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore)</p>
+                @* A typed name or part of an address that is not a key, but is the end of several: the keys it may have meant, each a link to the view with that key (an exact filter, so a link never leads to this again). *@
+                @foreach (Suggestion suggestion in suggestions)
+                {
+                    <p class="ms-empty-description">@suggestion.Intro <code>@suggestion.Typed</code> @WolverineText.ExactlyDidYouMean</p>
+                    <ul class="ms-wdl-suggestions">
+                        @foreach (string key in suggestion.Keys)
+                        {
+                            <li><a href="@Href(filter.ForGroup(suggestion.Dimension, key))" title="@key"><BreakableName Value="@key" /></a></li>
+                        }
+                    </ul>
+                }
             </div>
         }
         else if (queue is not null)
@@ -380,6 +400,8 @@
     private WolverineDeadLetterFeatures features = WolverineDeadLetterFeatures.None;
     private IReadOnlyList<WolverineDeadLetterGroup> typeKeys = [];
     private IReadOnlyList<WolverineDeadLetterGroup> exceptionKeys = [];
+    private IReadOnlyList<WolverineDeadLetterGroup> endpointKeys = [];
+    private IReadOnlyList<Suggestion> suggestions = [];
     private readonly HashSet<Guid> selected = [];
     private WolverineDeadLetterFilter dialogFilter = new();
     private bool? dialogReplay;
@@ -392,6 +414,9 @@
     private bool disposed;
     private bool ready;
     private bool started;
+
+    /// <summary>The keys a typed filter of one dimension may have meant, when it is the end of several (at most <see cref="WolverineDeadLettersService.DidYouMeanLimit" />).</summary>
+    private sealed record Suggestion(WolverineGrouping Dimension, string Intro, string Typed, IReadOnlyList<string> Keys);
 
     /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
@@ -708,7 +733,8 @@
 
     /// <summary>The keys of a grouping the visitor already counted (this view's groups, or the last grouped view's), offered as suggestions to a text filter: nothing is read for them.</summary>
     private IEnumerable<string> KeysOf(WolverineGrouping grouping) =>
-        (grouping == WolverineGrouping.MessageType ? typeKeys : exceptionKeys).Select(static x => x.Key).Take(100);
+        (grouping switch { WolverineGrouping.MessageType => typeKeys, WolverineGrouping.ExceptionType => exceptionKeys, _ => endpointKeys })
+            .Where(static x => x.Filterable).Select(static x => x.Key).Take(100);
 
     /// <summary>Whether one of the folded filters filters: the fold is then open, so a filter in force is never hidden.</summary>
     private bool MoreFiltersInForce => filter.ExceptionMessage is not null || filter.From is not null || filter.To is not null || filter.Replayable is not null || filter.Archived != WolverineArchived.Exclude;
@@ -807,6 +833,7 @@
         // Another store: its message types and exception types are not this one's, and nothing selected here is selected there.
         typeKeys = [];
         exceptionKeys = [];
+        endpointKeys = [];
         selected.Clear();
         outcome = null;
 
@@ -848,6 +875,8 @@
 
         await gate.WaitAsync(cancellationToken);
 
+        WolverineDeadLetterFilter? redirect = null;
+
         try
         {
             if (disposed || State.ActiveStore is not { } entry)
@@ -856,6 +885,7 @@
             }
 
             WolverineDeadLetterFilter view = filter;
+            redirect = null;
 
             if (view.Grouping != WolverineGrouping.None)
             {
@@ -880,6 +910,12 @@
                 {
                     exceptionKeys = counted2.Groups;
                 }
+                else if (listing.Value is { } counted3 && view.Grouping == WolverineGrouping.Endpoint)
+                {
+                    endpointKeys = counted3.Groups;
+                }
+
+                suggestions = [];
             }
             else
             {
@@ -895,16 +931,76 @@
                 groups = null;
                 failure = listing.Failure;
                 features = listing.Value?.Features ?? features;
+                suggestions = [];
+
+                if (listing.Value is { Total: 0 } && (view.MessageType is not null || view.ExceptionType is not null || view.Endpoint is not null))
+                {
+                    (redirect, suggestions) = await ResolveAsync(entry, view, cancellationToken);
+
+                    if (disposed)
+                    {
+                        return;
+                    }
+                }
             }
 
             // Only what is still on the page stays selected.
             selected.IntersectWith(queue?.Rows.Select(static x => x.Id) ?? []);
             error = null;
-            loading = false;
+            loading = redirect is not null;
         }
         finally
         {
             gate.Release();
+        }
+
+        if (redirect is not null && !disposed)
+        {
+            // Out of the gate: the location change reloads, and the reload takes it. It replaces this address, so the one the visitor typed is not a step of the back button.
+            Navigation.NavigateTo(Href(redirect), new NavigationOptions { ReplaceHistoryEntry = true });
+        }
+    }
+
+    /// <summary>
+    /// What an empty list of a filter that names a type or an endpoint may have meant (#258): the keys of the grouping that the typed text names. One key that is not the text makes the view with it (the box and the address then hold the full key);
+    /// several are listed, at most <see cref="WolverineDeadLettersService.DidYouMeanLimit" />; a typed text that is a key already, or names none, changes nothing. The next view's filter is a key, so this does not lead to itself again. Nothing is
+    /// written to a store: a write acts on the filter of the address, which holds a key only after this navigation.
+    /// </summary>
+    private async Task<(WolverineDeadLetterFilter? Redirect, IReadOnlyList<Suggestion> Suggestions)> ResolveAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter view, CancellationToken cancellationToken)
+    {
+        WolverineDeadLetterListing<WolverineDeadLetterMatches> found = await DeadLetters.MatchesAsync(entry, view, cancellationToken);
+
+        if (found.Value is not { } matches)
+        {
+            return (null, []);
+        }
+
+        WolverineDeadLetterFilter next = view;
+        List<Suggestion> several = [];
+        bool changed = false;
+
+        Consider(WolverineGrouping.MessageType, view.MessageType, matches.MessageTypes, WolverineText.NoExactMessageType);
+        Consider(WolverineGrouping.ExceptionType, view.ExceptionType, matches.ExceptionTypes, WolverineText.NoExactExceptionType);
+        Consider(WolverineGrouping.Endpoint, view.Endpoint, matches.Endpoints, WolverineText.NoExactEndpoint);
+
+        return (changed ? next with { Page = 1 } : null, several);
+
+        void Consider(WolverineGrouping dimension, string? typed, IReadOnlyList<string> keys, string intro)
+        {
+            if (typed is null || keys.Count == 0 || keys.Contains(typed, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            if (keys.Count == 1)
+            {
+                next = next.ForGroup(dimension, keys[0]);
+                changed = true;
+            }
+            else
+            {
+                several.Add(new Suggestion(dimension, intro, typed, [.. keys.Take(WolverineDeadLettersService.DidYouMeanLimit)]));
+            }
         }
     }
 

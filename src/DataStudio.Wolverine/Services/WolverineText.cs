@@ -276,6 +276,28 @@ internal static class WolverineText
     /// <summary>The group-by select's label.</summary>
     public const string FilterGroupBy = "Group by";
 
+    /// <summary>The accessible name of the note beside a filter's box.</summary>
+    /// <param name="filter">The filter's label.</param>
+    public static string FilterHintLabel(string filter) => $"About the {filter} filter";
+
+    /// <summary>The note beside the message type and exception type boxes: what they match.</summary>
+    public const string FilterTypeHint = "The full name; the short name the list shows is looked up.";
+
+    /// <summary>The note beside the endpoint box: what it matches.</summary>
+    public const string FilterEndpointHint = "The whole address; part of one is looked up.";
+
+    /// <summary>The start of the empty state's sentence when no dead letter has the message type typed exactly (the type follows, in code).</summary>
+    public const string NoExactMessageType = "No dead letter has the message type";
+
+    /// <summary>The start of the empty state's sentence when no dead letter has the exception type typed exactly (the type follows, in code).</summary>
+    public const string NoExactExceptionType = "No dead letter has the exception type";
+
+    /// <summary>The start of the empty state's sentence when no dead letter was received at the endpoint typed exactly (the address follows, in code).</summary>
+    public const string NoExactEndpoint = "No dead letter was received on";
+
+    /// <summary>The end of those sentences, which the links of the keys that may have been meant follow.</summary>
+    public const string ExactlyDidYouMean = "exactly. Did you mean:";
+
     /// <summary>The failure group filter's label, drawn only while a group's link set it.</summary>
     public const string FilterFailureGroup = "Failure group";
 

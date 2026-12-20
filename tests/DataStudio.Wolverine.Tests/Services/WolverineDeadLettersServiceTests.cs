@@ -463,4 +463,128 @@ public class WolverineDeadLettersServiceTests
         opening.Should().Be(new WolverineOpening(WolverineOpeningStatus.Failed, null, WolverineReadFailure.Failed));
         Audit(rig).Should().BeEmpty();
     }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- a short name finds its dead letters (#258)
+
+    [Theory]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "LabelQueueItemsAdded", true)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "labelqueueitemsadded", true)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "Namespace.LabelQueueItemsAdded", true)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "Some.Namespace.LabelQueueItemsAdded", true)]
+    [InlineData("Some.Namespace.Outer+Inner", "Inner", true)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "QueueItemsAdded", false)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "Label", false)]
+    [InlineData("LabelQueueItemsAdded", "ItemsAdded", false)]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded", "Other.LabelQueueItemsAdded", false)]
+    public void A_type_is_what_was_typed_when_it_is_the_same_name_or_ends_with_it_after_a_dot_or_a_plus_ignoring_case(string key, string typed, bool matches) =>
+        WolverineDeadLettersService.TypeMatches(key, typed).Should().Be(matches);
+
+    [Theory]
+    [InlineData("local://label.queue.items.added/", "local://", true)]
+    [InlineData("local://label.queue.items.added/", "QUEUE.items", true)]
+    [InlineData("rabbitmq://queue/orders", "orders", true)]
+    [InlineData("rabbitmq://queue/orders", "invoices", false)]
+    public void An_endpoint_is_what_was_typed_when_its_address_contains_it_ignoring_case(string key, string typed, bool matches) =>
+        WolverineDeadLettersService.EndpointMatches(key, typed).Should().Be(matches);
+
+    private static void FillThreeTypes(Rig rig)
+    {
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.LabelQueueItemsAdded", exceptionType: "Npgsql.PostgresException", endpoint: "local://label.queue/", failedAt: Noon));
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Other.Namespace.LabelQueueItemsAdded", exceptionType: "Npgsql.PostgresException", endpoint: "local://label.queue/", failedAt: Noon.AddHours(1)));
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.OrderPlaced", exceptionType: "System.InvalidOperationException", endpoint: "rabbitmq://queue/orders", failedAt: Noon.AddHours(2)));
+    }
+
+    [Fact]
+    public async Task Matching_reads_each_set_filters_grouping_with_that_filter_cleared_and_keeps_the_others_and_no_other_read_is_made()
+    {
+        using Rig rig = MakeRig();
+        FillThreeTypes(rig);
+
+        WolverineDeadLetterListing<WolverineDeadLetterMatches> listing = await rig.Service.MatchesAsync(
+            rig.Entry, Filter("?type=LabelQueueItemsAdded&exception=PostgresException&endpoint=label&replayable=no&page=3"), TestContext.Current.CancellationToken);
+
+        DeadLetterSummaryOptions[] summaries = [.. rig.Letters.Summaries];
+        summaries.Select(static x => x.Grouping).Should().Equal(DeadLetterGrouping.MessageType, DeadLetterGrouping.ExceptionType, DeadLetterGrouping.Endpoint);
+
+        // Each grouping is asked under the other filters and not under its own, from the first page.
+        summaries[0].Query.MessageType.Should().BeNull();
+        summaries[0].Query.ExceptionType.Should().Be("PostgresException");
+        summaries[0].Query.ReceivedAt.Should().Be("label");
+        summaries[1].Query.MessageType.Should().Be("LabelQueueItemsAdded");
+        summaries[1].Query.ExceptionType.Should().BeNull();
+        summaries[2].Query.ReceivedAt.Should().BeNull();
+        summaries.Should().OnlyContain(static x => x.Query.Replayable == false && x.Query.PageNumber == 1 && x.Query.Headers == null && x.Query.TenantId == null);
+        rig.Letters.Queries.Should().BeEmpty("the matching is the grouping's read, and nothing else");
+        rig.Letters.Lookups.Should().BeEmpty();
+        listing.Value.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Matching_gives_the_keys_each_set_filter_names_and_nothing_for_one_that_is_not_set()
+    {
+        using Rig rig = MakeRig();
+        FillThreeTypes(rig);
+
+        WolverineDeadLetterMatches both = (await rig.Service.MatchesAsync(rig.Entry, Filter("?type=LabelQueueItemsAdded"), TestContext.Current.CancellationToken)).Value!;
+
+        both.MessageTypes.Should().BeEquivalentTo("Some.Namespace.LabelQueueItemsAdded", "Other.Namespace.LabelQueueItemsAdded");
+        both.ExceptionTypes.Should().BeEmpty();
+        both.Endpoints.Should().BeEmpty();
+        rig.Letters.Summaries.Should().ContainSingle("only a set filter is read");
+
+        WolverineDeadLetterMatches exception = (await rig.Service.MatchesAsync(rig.Entry, Filter("?exception=PostgresException"), TestContext.Current.CancellationToken)).Value!;
+        WolverineDeadLetterMatches endpoint = (await rig.Service.MatchesAsync(rig.Entry, Filter("?endpoint=ORDERS"), TestContext.Current.CancellationToken)).Value!;
+
+        exception.ExceptionTypes.Should().Equal("Npgsql.PostgresException");
+        exception.MessageTypes.Should().BeEmpty();
+        endpoint.Endpoints.Should().Equal("rabbitmq://queue/orders");
+        endpoint.ExceptionTypes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Matching_a_text_that_is_a_key_says_so_and_a_filter_in_force_narrows_the_keys_to_what_it_leaves()
+    {
+        using Rig rig = MakeRig();
+        FillThreeTypes(rig);
+
+        (await rig.Service.MatchesAsync(rig.Entry, Filter("?type=Some.Namespace.OrderPlaced"), TestContext.Current.CancellationToken)).Value!.MessageTypes.Should().Equal("Some.Namespace.OrderPlaced");
+
+        // The exception type is in force: only the message types of Npgsql's dead letters are keys.
+        (await rig.Service.MatchesAsync(rig.Entry, Filter("?type=OrderPlaced&exception=Npgsql.PostgresException"), TestContext.Current.CancellationToken)).Value!.MessageTypes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Matching_never_offers_an_endpoint_that_was_shown_cleaned_because_it_is_not_the_address_wolverine_matches()
+    {
+        using Rig rig = MakeRig();
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(endpoint: "rabbitmq://user:secret@host/queue/orders"));
+        rig.Letters.Items.Add(FakeDeadLetters.Letter(endpoint: "local://orders/"));
+
+        WolverineDeadLetterMatches matches = (await rig.Service.MatchesAsync(rig.Entry, Filter("?endpoint=orders"), TestContext.Current.CancellationToken)).Value!;
+
+        matches.Endpoints.Should().Equal("local://orders/");
+        matches.Endpoints.Should().NotContain(static x => x.Contains("secret", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Matching_is_refused_for_a_tenant_only_visitor_of_a_shared_store_and_a_failed_read_is_a_failure()
+    {
+        using Rig shared = MakeRig(Shared, MessageStoreRole.Tenant, ["t1", "t2"], policy: true);
+        FillThreeTypes(shared);
+        shared.Context.Authorization.Allow(static resource => resource.TenantId == "t1");
+
+        WolverineDeadLetterListing<WolverineDeadLetterMatches> refused = await shared.Service.MatchesAsync(shared.Entry, Filter("?type=OrderPlaced"), TestContext.Current.CancellationToken);
+
+        refused.Access.Should().Be(WolverineRowAccess.NeedsWholeStore);
+        refused.Value.Should().BeNull();
+        shared.Letters.Summaries.Should().BeEmpty("nothing of the store is read for a visitor who may not read it whole");
+
+        using Rig failing = MakeRig();
+        failing.Letters.Before = () => Task.FromException(new FakeDbException("42501"));
+
+        WolverineDeadLetterListing<WolverineDeadLetterMatches> failed = await failing.Service.MatchesAsync(failing.Entry, Filter("?type=OrderPlaced"), TestContext.Current.CancellationToken);
+
+        failed.Value.Should().BeNull();
+        failed.Failure.Should().Be(WolverineReadFailure.Failed);
+    }
 }

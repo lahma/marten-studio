@@ -76,6 +76,16 @@ internal sealed record WolverineDeadLetterGroups(IReadOnlyList<WolverineDeadLett
 internal sealed record WolverineDeadLetterListing<T>(WolverineRowAccess Access, T? Value, WolverineReadFailure? Failure)
     where T : class;
 
+/// <summary>The keys a typed filter may have meant: each is a key of the grouping of its dimension (the message type, the exception type or the endpoint), under the view's other filters.</summary>
+/// <param name="MessageTypes">The message type keys the typed text names, or the end of; empty when no message type filter is set.</param>
+/// <param name="ExceptionTypes">The exception type keys the typed text names, or the end of.</param>
+/// <param name="Endpoints">The endpoint keys that contain the typed text.</param>
+internal sealed record WolverineDeadLetterMatches(IReadOnlyList<string> MessageTypes, IReadOnlyList<string> ExceptionTypes, IReadOnlyList<string> Endpoints)
+{
+    /// <summary>No candidate.</summary>
+    public static WolverineDeadLetterMatches None { get; } = new([], [], []);
+}
+
 /// <summary>How a body is shown.</summary>
 internal enum WolverineBodyKind
 {
@@ -221,6 +231,9 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// <summary>Dead letters on a page.</summary>
     public const int PageSize = 50;
 
+    /// <summary>The most keys the empty state lists for one filter that may have meant several.</summary>
+    public const int DidYouMeanLimit = 20;
+
     /// <summary>The count of replayable dead letters is read only up to this many matches: a second query over more is not worth it.</summary>
     internal const int ReplayableCountLimit = 100_000;
 
@@ -296,6 +309,84 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         return new WolverineDeadLetterListing<WolverineDeadLetterGroups>(access, result.Value, result.Failure);
     }
+
+    /// <summary>
+    /// The keys a typed message type, exception type and endpoint filter may have meant (#258): Wolverine matches the three exactly, and the list shows a type by its short name and an endpoint by its ending. For each of the three that is set it reads
+    /// <see cref="GroupsAsync" /> of its dimension with that filter cleared (the same authorization, runner, tenancy and address masking as the grouped view; no read of its own), and keeps the <see cref="WolverineDeadLetterGroup.Filterable" /> keys the text
+    /// names (<see cref="TypeMatches" />, <see cref="EndpointMatches" />). A key equal to the text is among them: it says the text is exact.
+    /// </summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the address names.</param>
+    /// <param name="cancellationToken">Abandons the call.</param>
+    public async Task<WolverineDeadLetterListing<WolverineDeadLetterMatches>> MatchesAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        WolverineRowAccess access = await AccessAsync(entry, cancellationToken);
+
+        if (access is WolverineRowAccess.NeedsWholeStore)
+        {
+            return new WolverineDeadLetterListing<WolverineDeadLetterMatches>(access, null, null);
+        }
+
+        IReadOnlyList<string> messageTypes = [];
+        IReadOnlyList<string> exceptionTypes = [];
+        IReadOnlyList<string> endpoints = [];
+
+        if (filter.MessageType is { } messageType)
+        {
+            WolverineDeadLetterListing<WolverineDeadLetterGroups> keys = await GroupsAsync(entry, filter with { Grouping = WolverineGrouping.MessageType, MessageType = null, Page = 1 }, cancellationToken);
+
+            if (keys.Failure is { } failed)
+            {
+                return new WolverineDeadLetterListing<WolverineDeadLetterMatches>(access, null, failed);
+            }
+
+            messageTypes = KeysMatching(keys.Value, messageType, TypeMatches);
+        }
+
+        if (filter.ExceptionType is { } exceptionType)
+        {
+            WolverineDeadLetterListing<WolverineDeadLetterGroups> keys = await GroupsAsync(entry, filter with { Grouping = WolverineGrouping.ExceptionType, ExceptionType = null, Page = 1 }, cancellationToken);
+
+            if (keys.Failure is { } failed)
+            {
+                return new WolverineDeadLetterListing<WolverineDeadLetterMatches>(access, null, failed);
+            }
+
+            exceptionTypes = KeysMatching(keys.Value, exceptionType, TypeMatches);
+        }
+
+        if (filter.Endpoint is { } endpoint)
+        {
+            WolverineDeadLetterListing<WolverineDeadLetterGroups> keys = await GroupsAsync(entry, filter with { Grouping = WolverineGrouping.Endpoint, Endpoint = null, Page = 1 }, cancellationToken);
+
+            if (keys.Failure is { } failed)
+            {
+                return new WolverineDeadLetterListing<WolverineDeadLetterMatches>(access, null, failed);
+            }
+
+            endpoints = KeysMatching(keys.Value, endpoint, EndpointMatches);
+        }
+
+        return new WolverineDeadLetterListing<WolverineDeadLetterMatches>(access, new WolverineDeadLetterMatches(messageTypes, exceptionTypes, endpoints), null);
+    }
+
+    /// <summary>Whether a message or exception type's full name is what the visitor typed: the same name, or a name that ends with it after a <c>.</c> or a <c>+</c> (the short name the list shows, a nested type's included). Case is ignored.</summary>
+    /// <param name="key">The full name.</param>
+    /// <param name="typed">What the visitor typed.</param>
+    internal static bool TypeMatches(string key, string typed) =>
+        key.Equals(typed, StringComparison.OrdinalIgnoreCase)
+        || (key.Length > typed.Length && key.EndsWith(typed, StringComparison.OrdinalIgnoreCase) && key[key.Length - typed.Length - 1] is '.' or '+');
+
+    /// <summary>Whether an endpoint's address holds what the visitor typed (the queue's name, or its scheme). Case is ignored.</summary>
+    /// <param name="key">The address.</param>
+    /// <param name="typed">What the visitor typed.</param>
+    internal static bool EndpointMatches(string key, string typed) => key.Contains(typed, StringComparison.OrdinalIgnoreCase);
+
+    private static string[] KeysMatching(WolverineDeadLetterGroups? groups, string typed, Func<string, string, bool> matches) =>
+        [.. (groups?.Groups ?? []).Where(static x => x.Filterable).Select(static x => x.Key).Where(key => matches(key, typed)).Distinct(StringComparer.Ordinal)];
 
     /// <summary>
     /// Opens one dead letter by its id: it is read, then asked of the store policy with <b>its own tenant</b> (the whole-store question when it has none, or when the store is exclusively one tenant's and the visitor may read that

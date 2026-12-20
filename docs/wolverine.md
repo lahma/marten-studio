@@ -148,6 +148,13 @@ whether it is marked for replay, and archived (where the store archives); the le
 *Group by* shows counts per message type, exception type, endpoint or failure group instead, each a link that filters the list. The filters are
 Wolverine's own query; a header filter is never offered, because Wolverine evaluates one in memory over every match.
 
+Wolverine matches the message type, the exception type and the endpoint exactly, while the list shows a type by its short name and an endpoint by its ending. So when a view with one of them set
+lists no dead letter, the page reads that dimension's grouping once (the same read as *Group by*, under your other filters) and looks the text up: a message or exception type matches a full name that ends with
+it after a `.` or a `+`, and an endpoint matches an address that contains it, ignoring case. One key that is not what you typed replaces it, in the box and the address (the back button does not return to the short name);
+several are listed under the empty state as links, at most 20 each; none leaves the empty state as it was. A text that already is a key is never replaced. The endpoint box offers the endpoints of the last
+endpoint grouping you read, as the two type boxes offer theirs, and each of the three has a note beside it that says what it matches. A replay or discard of everything a filter matches acts on the filter in the address, which holds a full
+key only after that replacement; a write never looks a short name up itself.
+
 On a store shared by several tenants, one line says that the list shows every tenant's dead letters, each with its tenant.
 
 ### One dead letter

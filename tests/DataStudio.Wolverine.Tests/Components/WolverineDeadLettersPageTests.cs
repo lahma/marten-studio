@@ -366,4 +366,150 @@ public class WolverineDeadLettersPageTests
         Open(context);
         letters.Queries.Should().NotBeEmpty();
     }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------- a short name finds its dead letters (#258)
+
+    private static void FillTypes(FakeDeadLetters letters)
+    {
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.LabelQueueItemsAdded", exceptionType: "Npgsql.PostgresException", endpoint: "local://label.queue/", failedAt: Noon));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.LabelQueueItemsAdded", exceptionType: "Npgsql.PostgresException", endpoint: "local://label.queue/", failedAt: Noon.AddHours(1)));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.OrderPlaced", exceptionType: "System.InvalidOperationException", endpoint: "rabbitmq://queue/orders", failedAt: Noon.AddHours(2)));
+    }
+
+    [Fact]
+    public void A_short_name_that_ends_one_key_is_replaced_by_the_key_in_the_address_and_the_box_and_the_list_is_read_with_it()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=LabelQueueItemsAdded");
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+        context.CurrentUri.Should().Contain("type=Some.Namespace.LabelQueueItemsAdded").And.NotContain("type=LabelQueueItemsAdded");
+        page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("Some.Namespace.LabelQueueItemsAdded");
+        letters.Queries.Select(static x => x.MessageType).Should().Contain("Some.Namespace.LabelQueueItemsAdded");
+    }
+
+    [Fact]
+    public void The_exception_type_and_the_endpoint_are_looked_up_the_same_way_the_second_under_the_first_once_it_is_a_key()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> exception = Open(context, "?exception=PostgresException");
+
+        exception.WaitForAssertion(() => exception.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+        context.CurrentUri.Should().Contain("exception=Npgsql.PostgresException");
+        exception.Find("#ms-wdl-exception").GetAttribute("value").Should().Be("Npgsql.PostgresException");
+
+        // An address typed by a part of it: the exception type is a key now, so the endpoint is read under it.
+        IRenderedComponent<WolverineDeadLetters> endpoint = Open(context, "?exception=Npgsql.PostgresException&endpoint=label.queue");
+
+        endpoint.WaitForAssertion(() => endpoint.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+        context.CurrentUri.Should().Contain("endpoint=local%3A%2F%2Flabel.queue%2F");
+        endpoint.Find("#ms-wdl-endpoint").GetAttribute("value").Should().Be("local://label.queue/");
+    }
+
+    [Fact]
+    public void A_short_name_that_ends_several_keys_lists_them_as_links_to_the_view_with_each_and_changes_nothing()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Other.Namespace.LabelQueueItemsAdded", failedAt: Noon.AddHours(3)));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=LabelQueueItemsAdded");
+
+        page.FindAll("table").Should().BeEmpty();
+        Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter has the message type LabelQueueItemsAdded exactly. Did you mean:");
+        page.Find("[data-ms-main] p code").TextContent.Should().Be("LabelQueueItemsAdded");
+        IElement[] links = [.. page.FindAll("[data-ms-main] ul.ms-wdl-suggestions a")];
+        links.Select(static x => x.GetAttribute("title")).Should().BeEquivalentTo("Some.Namespace.LabelQueueItemsAdded", "Other.Namespace.LabelQueueItemsAdded");
+        links.Select(static x => x.GetAttribute("href")).Should().OnlyContain(static x => x!.Contains("type=", StringComparison.Ordinal) && !x.Contains("group=", StringComparison.Ordinal));
+        links.First(static x => x.GetAttribute("title")!.StartsWith("Other", StringComparison.Ordinal)).GetAttribute("href").Should().Contain("type=Other.Namespace.LabelQueueItemsAdded");
+        context.CurrentUri.Should().Contain("type=LabelQueueItemsAdded", "several keys are the visitor's to choose from");
+        page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("LabelQueueItemsAdded");
+    }
+
+    [Fact]
+    public void At_most_twenty_keys_are_listed()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+
+        for (int i = 0; i < 25; i++)
+        {
+            letters.Items.Add(FakeDeadLetters.Letter(messageType: $"Ns{i:D2}.Shared", failedAt: Noon.AddMinutes(i)));
+        }
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=Shared");
+
+        page.FindAll("[data-ms-main] ul.ms-wdl-suggestions a").Should().HaveCount(20);
+    }
+
+    [Theory]
+    [InlineData("?type=Nope")]
+    [InlineData("?type=Namespace")]
+    [InlineData("?exception=Nothing&endpoint=nowhere")]
+    public void A_text_no_key_ends_with_leaves_the_empty_state_as_it_was(string query)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
+
+        Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter matches these filters.").And.NotContain("Did you mean");
+        page.FindAll("ul.ms-wdl-suggestions").Should().BeEmpty();
+        context.CurrentUri.Should().EndWith(query);
+    }
+
+    [Fact]
+    public void A_text_that_is_a_key_already_is_never_replaced_even_when_another_filter_leaves_no_dead_letter()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+        const string query = "?type=Some.Namespace.OrderPlaced&exception=Npgsql.PostgresException";
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
+
+        Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter matches these filters.").And.NotContain("Did you mean");
+        context.CurrentUri.Should().EndWith(query);
+    }
+
+    [Fact]
+    public void A_view_that_lists_a_dead_letter_reads_no_grouping_and_looks_nothing_up()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?type=Some.Namespace.OrderPlaced");
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+        letters.Summaries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_three_fields_say_what_they_match_and_the_endpoint_offers_the_keys_of_a_grouping_the_visitor_read()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=endpoint");
+
+        page.Find("#ms-wdl-endpoint").GetAttribute("list").Should().Be("ms-wdl-endpoint-keys");
+        page.FindAll("#ms-wdl-endpoint-keys option").Select(static x => x.GetAttribute("value")).Should().BeEquivalentTo("local://label.queue/", "rabbitmq://queue/orders");
+
+        string[] notes = [.. page.FindAll("form .ms-event-filter .ms-hint-popover").Select(static x => Text(x))];
+        notes.Should().Equal(
+            "The full name; the short name the list shows is looked up.",
+            "The full name; the short name the list shows is looked up.",
+            "The whole address; part of one is looked up.");
+        page.FindAll("form .ms-event-filter label .ms-hint").Should().BeEmpty("a note never stands inside a label");
+    }
 }

@@ -53,6 +53,19 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
 
             Types(LiveWolverine.RenderQueue(context, "?type=Seeded.Orders.PlaceOrder")).Should().Equal("Seeded.Orders.PlaceOrder", "Seeded.Orders.PlaceOrder");
             LiveWolverine.RenderQueue(context, "?exception=" + Uri.EscapeDataString("System.InvalidOperationException")).FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+
+            // The short names the list shows are looked up (#258): each is replaced by the one full name it ends, in the address and the box, and the list is read with it.
+            var shortType = LiveWolverine.RenderQueue(context, "?type=PlaceOrder");
+            shortType.WaitForAssertion(() => shortType.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+            context.CurrentUri.Should().Contain("type=Seeded.Orders.PlaceOrder");
+            shortType.Find("#ms-wdl-type").GetAttribute("value").Should().Be("Seeded.Orders.PlaceOrder");
+
+            var shortException = LiveWolverine.RenderQueue(context, "?exception=InvalidOperationException");
+            shortException.WaitForAssertion(() => shortException.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+            context.CurrentUri.Should().Contain("exception=System.InvalidOperationException");
+
+            // A name that ends no key leaves the plain empty state.
+            LiveWolverine.RenderQueue(context, "?type=Nothing").Find("[data-ms-main]").TextContent.Should().Contain("No dead letter matches these filters.").And.NotContain("Did you mean");
             LiveWolverine.RenderQueue(context, "?error=billing").FindAll("table.ms-table tbody tr").Should().HaveCount(2);
             LiveWolverine.RenderQueue(context, "?replayable=yes").Find("[data-ms-main]").TextContent.Should().Contain("No dead letters match");
             LiveWolverine.RenderQueue(context, "?replayable=no").FindAll("table.ms-table tbody tr").Should().HaveCount(4);
