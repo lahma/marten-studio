@@ -1,3 +1,7 @@
+# 3.1.2
+
+3.1.2 is the second patch release of the 3.1 line.
+
 # 3.1.1
 
 3.1.1 is the first patch release of the 3.1 line: the fixes for what the first hosts of 3.1.0 found, in the Postgres engine, the shell and the
