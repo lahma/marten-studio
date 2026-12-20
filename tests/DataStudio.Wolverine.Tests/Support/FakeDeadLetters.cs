@@ -20,6 +20,7 @@ public class FakeDeadLetters : DispatchProxy
     private readonly List<DeadLetterEnvelopeQuery> queries = [];
     private readonly List<DeadLetterSummaryOptions> summaries = [];
     private readonly List<Guid> lookups = [];
+    private int summariesCompleted;
     private readonly List<(string Operation, DeadLetterEnvelopeQuery Query)> writes = [];
 
     /// <summary>The dead letters the store holds.</summary>
@@ -54,6 +55,18 @@ public class FakeDeadLetters : DispatchProxy
             lock (gate)
             {
                 return [.. summaries];
+            }
+        }
+    }
+
+    /// <summary>How many <c>SummarizeAllAsync</c> calls have finished (<see cref="Summaries" /> is recorded when one starts, so it says a read has begun and never that it has ended).</summary>
+    public int SummariesCompleted
+    {
+        get
+        {
+            lock (gate)
+            {
+                return summariesCompleted;
             }
         }
     }
@@ -210,7 +223,14 @@ public class FakeDeadLetters : DispatchProxy
             await BeforeSummary();
         }
 
-        return DeadLetterSummaries.Group(Items.Where(item => Matches(options.Query, item)), string.Empty, null, options.Grouping);
+        IReadOnlyList<DeadLetterGroupSummary> result = DeadLetterSummaries.Group(Items.Where(item => Matches(options.Query, item)), string.Empty, null, options.Grouping);
+
+        lock (gate)
+        {
+            summariesCompleted++;
+        }
+
+        return result;
     }
 
     private async Task<DeadLetterOperationResult> WriteAsync(string operation, DeadLetterEnvelopeQuery query)
