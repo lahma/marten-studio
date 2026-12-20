@@ -1519,4 +1519,72 @@ internal static class WolverineText
 
     /// <summary>What the page says when the configuration could not be read.</summary>
     public const string HandlersReadFailed = "Could not read the handlers Wolverine holds.";
+
+    // ---- Message handlers: this node's sending agents and listeners (3.1.2, issue #267)
+
+    /// <summary>The header of what this node's sending agent for an endpoint is doing.</summary>
+    public const string ColumnSending = "Sending";
+
+    /// <summary>The header of what this node's listener on an endpoint is doing.</summary>
+    public const string ColumnListening = "Listening";
+
+    /// <summary>The sentence under the endpoints' title that says whose view the Sending and Listening columns are.</summary>
+    public const string AgentsNote =
+        "Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing.";
+
+    /// <summary>The word for a sending agent that sends.</summary>
+    public const string SenderSending = "sending";
+
+    /// <summary>The word for a sending agent that stopped sending: what it would send waits until it recovers.</summary>
+    public const string SenderLatched = "latched";
+
+    /// <summary>The title of a sending agent: when it last sent.</summary>
+    /// <param name="ago">How long ago, as the page tells a time.</param>
+    public static string SenderLastSent(string ago) => $"Last sent {ago}";
+
+    /// <summary>The title of a sending agent that has sent nothing since it started.</summary>
+    public const string SenderNeverSent = "Has not sent since it started";
+
+    /// <summary>The title of a latched sending agent: what a latch means.</summary>
+    public const string SenderLatchedWhy = "This node's sending agent stopped sending. What it would send stays in the outbox until it recovers.";
+
+    /// <summary>The word for a listener that takes messages.</summary>
+    public const string ListenerAccepting = "accepting";
+
+    /// <summary>The word for a listener that stopped taking messages until its queue has drained.</summary>
+    public const string ListenerTooBusy = "too busy";
+
+    /// <summary>The word for a listener paused for a fixed time.</summary>
+    public const string ListenerPaused = "paused";
+
+    /// <summary>The word for a listener that is stopped.</summary>
+    public const string ListenerStopped = "stopped";
+
+    /// <summary>The word for a listener latched for good, on every node.</summary>
+    public const string ListenerGloballyLatched = "globally latched";
+
+    /// <summary>The word for a listener whose status is not known.</summary>
+    public const string ListenerUnknown = "unknown";
+
+    /// <summary>The word for a listener whose receiver faulted: it looks alive and handles nothing.</summary>
+    public const string ListenerFaulted = "faulted";
+
+    /// <summary>The queue a listener holds.</summary>
+    /// <param name="count">How many messages, as the page writes a count.</param>
+    public static string ListenerQueued(string count) => $"{count} queued";
+
+    /// <summary>The title of a listener: when its queue last moved.</summary>
+    /// <param name="ago">How long ago, as the page tells a time.</param>
+    public static string ListenerLastActivity(string ago) => $"Its queue last moved {ago}";
+
+    /// <summary>What the endpoints' summary says when senders are latched.</summary>
+    /// <param name="count">How many, as the page writes a count.</param>
+    public static string SendersLatched(string count) => count == "1" ? "1 sender latched" : $"{count} senders latched";
+
+    /// <summary>What the endpoints' summary says when listeners do not take messages.</summary>
+    /// <param name="count">How many, as the page writes a count.</param>
+    public static string ListenersNotAccepting(string count) => count == "1" ? "1 listener not accepting" : $"{count} listeners not accepting";
+
+    /// <summary>What separates the parts of the endpoints' summary.</summary>
+    public const string AgentsSummarySeparator = " · ";
 }

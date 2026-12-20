@@ -3,9 +3,10 @@
     It is a native <details> with a `data-ms-remember` key, and the browser script (`martenStudio.remember`, studio-head.js) restores and
     stores it per browser: this component renders the server's default and never changes the attribute again, so a re-render leaves what
     the visitor did alone. The key is the element's `@key`, so a page that changes it in place gets the new key's stored state.
+    A panel that holds something that needs attention says so with `Attention`: it is opened on arrival whatever was stored, and that opening is not stored as the visitor's choice (`data-ms-current`, as a filter fold with a filter in force).
 *@
 
-<details class="ms-collapsible" @key="RememberKey" data-ms-remember="@RememberKey">
+<details class="ms-collapsible" @key="RememberKey" data-ms-remember="@RememberKey" open="@Attention" data-ms-current="@(Attention ? "true" : null)">
     <summary>
         <span class="ms-collapsible-title">@Title</span>
         @if (Summary is not null)
@@ -28,6 +29,10 @@
     /// <summary>The panel's stable key, such as <c>projections.daemon</c>: the browser remembers whether it is open under it. Required.</summary>
     [Parameter, EditorRequired]
     public string? RememberKey { get; set; }
+
+    /// <summary>Whether the panel holds something that needs attention (a latched sender): it is open on arrival, whatever the browser remembers, and the opening is not remembered.</summary>
+    [Parameter]
+    public bool Attention { get; set; }
 
     /// <summary>The panel's body.</summary>
     [Parameter]
