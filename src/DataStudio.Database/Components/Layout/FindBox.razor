@@ -153,7 +153,7 @@
         <span class="ms-find-other-label">Search in</span>
         @foreach (StoreListing store in OtherStores)
         {
-            <button type="button" class="ms-button ms-find-other-store" @key="store.Key" @onclick="() => SearchInAsync(store)">@store.DisplayName</button>
+            <button type="button" class="ms-btn ms-find-other-store" @key="store.Key" @onclick="() => SearchInAsync(store)">@store.DisplayName</button>
         }
     </div>;
 

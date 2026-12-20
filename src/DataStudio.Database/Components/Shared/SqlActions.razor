@@ -7,8 +7,8 @@
     page to stop working.
 *@
 
-<button type="button" class="ms-button" disabled="@Disabled" @onclick="CopyAsync">@copyLabel</button>
-<button type="button" class="ms-button" disabled="@Disabled" @onclick="DownloadAsync">Download .sql</button>
+<button type="button" class="ms-btn" disabled="@Disabled" @onclick="CopyAsync">@copyLabel</button>
+<button type="button" class="ms-btn" disabled="@Disabled" @onclick="DownloadAsync">Download .sql</button>
 
 @code {
     private string copyLabel = "Copy SQL";

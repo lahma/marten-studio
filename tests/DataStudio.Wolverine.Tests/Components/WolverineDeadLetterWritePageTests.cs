@@ -136,8 +136,8 @@ public class WolverineDeadLetterWritePageTests
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay this dead letter?");
         Text(dialog).Should().Contain("Replay marks this dead letter for replay.").And.Contain("moves it back to the inbox").And.Contain("run it again").And.Contain("The studio sends nothing and runs no handler.").And.NotContain("durability agent, so");
         Text(dialog).Should().NotContain("dead letters", "the dialog of one dead letter speaks of one");
-        dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle().Which.TextContent.Should().Be("Replay");
-        dialog.QuerySelectorAll(".ms-button-danger").Should().BeEmpty();
+        dialog.QuerySelectorAll(".ms-btn-primary").Should().ContainSingle().Which.TextContent.Should().Be("Replay");
+        dialog.QuerySelectorAll(".ms-btn-danger").Should().BeEmpty();
         dialog.QuerySelector("button[data-ms-dialog-focus]")!.TextContent.Should().Be("Cancel", "Cancel takes the focus");
 
         dialog.QuerySelectorAll("button").Single(static x => x.TextContent == "Cancel").Click();
@@ -196,8 +196,8 @@ public class WolverineDeadLetterWritePageTests
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard this dead letter?");
         Text(dialog).Should().Contain("Discarding deletes this dead letter from the message store. It cannot be undone.").And.NotContain("dead letters", "the dialog of one dead letter speaks of one");
         dialog.GetAttribute("role").Should().Be("alertdialog");
-        page.FindAll(".ms-button-danger, .ms-btn-danger").Should().ContainSingle().Which.TextContent.Should().Be("Discard");
-        page.FindAll(".ms-button-primary, .ms-btn-primary").Should().BeEmpty();
+        page.FindAll(".ms-btn-danger").Should().ContainSingle().Which.TextContent.Should().Be("Discard");
+        page.FindAll(".ms-btn-primary").Should().BeEmpty();
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class WolverineDeadLetterWritePageTests
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
         Button(page, "Replay").Click();
 
-        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+        Dialog(page).QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => page.Find("[aria-label='Outcome of the last action']").TextContent.Trim().Should().Be("Marked 1 dead letter for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(letter.Id);
@@ -228,7 +228,7 @@ public class WolverineDeadLetterWritePageTests
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
         Button(page, "Discard").Click();
 
-        Dialog(page).QuerySelector(".ms-button-danger")!.Click();
+        Dialog(page).QuerySelector(".ms-btn-danger")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[data-ms-main]")).Should().Contain("This dead letter was discarded."));
         Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 1 dead letter.");
@@ -248,7 +248,7 @@ public class WolverineDeadLetterWritePageTests
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
         Button(page, "Discard").Click();
 
-        Dialog(page).QuerySelector(".ms-button-danger")!.Click();
+        Dialog(page).QuerySelector(".ms-btn-danger")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.WriteNotFound));
         letters.Writes.Should().BeEmpty();
@@ -329,8 +329,8 @@ public class WolverineDeadLetterWritePageTests
 
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 2 selected dead letters?");
-        dialog.QuerySelectorAll(".ms-button-primary").Should().ContainSingle();
-        dialog.QuerySelector(".ms-button-primary")!.Click();
+        dialog.QuerySelectorAll(".ms-btn-primary").Should().ContainSingle();
+        dialog.QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
@@ -351,19 +351,19 @@ public class WolverineDeadLetterWritePageTests
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard all matching dead letters?");
         Text(dialog).Should().Contain("Message store: app/wolverine.").And.Contain("Filter: message type T.").And.Contain("Matching when you opened this: 2 dead letters.").And.Contain("It cannot be undone.");
-        page.FindAll(".ms-button-danger").Should().ContainSingle();
-        page.FindAll(".ms-btn-danger, .ms-button-primary, .ms-btn-primary").Should().BeEmpty();
+        page.FindAll(".ms-btn-danger").Should().ContainSingle("only the confirming button is danger");
+        page.FindAll(".ms-btn-primary").Should().BeEmpty();
         dialog.GetAttribute("role").Should().Be("alertdialog", "a discard cannot be undone");
 
         // It cannot be undone, so the count is typed: the confirming button does nothing until the phrase matches.
         Text(dialog).Should().Contain("Type discard 2 to confirm.");
-        dialog.QuerySelector(".ms-button-danger")!.Click();
+        dialog.QuerySelector(".ms-btn-danger")!.Click();
         letters.Writes.Should().BeEmpty();
         page.Find("#ms-confirm-input").Input("discard 3");
-        page.Find(".ms-button-danger").Click();
+        page.Find(".ms-btn-danger").Click();
         letters.Writes.Should().BeEmpty("a wrong count is no confirmation");
         page.Find("#ms-confirm-input").Input("discard 2");
-        page.Find(".ms-button-danger").Click();
+        page.Find(".ms-btn-danger").Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 2 dead letters."));
         letters.Items.Select(static x => x.MessageType).Should().Equal("U");
@@ -383,7 +383,7 @@ public class WolverineDeadLetterWritePageTests
         IElement dialog = Dialog(page);
         dialog.GetAttribute("role").Should().Be("alertdialog");
         dialog.QuerySelector("#ms-confirm-input").Should().BeNull();
-        dialog.QuerySelectorAll(".ms-button-danger").Should().ContainSingle();
+        dialog.QuerySelectorAll(".ms-btn-danger").Should().ContainSingle();
     }
 
     [Fact]
@@ -420,7 +420,7 @@ public class WolverineDeadLetterWritePageTests
         IElement dialog = Dialog(page);
         dialog.GetAttribute("role").Should().Be("dialog");
         Text(dialog).Should().Contain("Matching when you opened this: 2 dead letters.").And.Contain("Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.");
-        dialog.QuerySelector(".ms-button-primary")!.Click();
+        dialog.QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
     }
@@ -438,7 +438,7 @@ public class WolverineDeadLetterWritePageTests
         page.FindAll("tbody input[type=checkbox]")[0].Change(true);
 
         page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).Click();
-        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+        Dialog(page).QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Replaying may have run: the store did not answer, so it is not known whether it changed the dead letters."), TimeSpan.FromSeconds(10));
         page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(queries), TimeSpan.FromSeconds(10));
@@ -454,7 +454,7 @@ public class WolverineDeadLetterWritePageTests
         page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal)).Click();
         letters.Items.Add(FakeDeadLetters.Letter());
 
-        Dialog(page).QuerySelector(".ms-button-primary")!.Click();
+        Dialog(page).QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should()
             .Be("The matching dead letters changed since you confirmed: 3 now, 2 confirmed. Review them and confirm again."));
@@ -527,7 +527,7 @@ public class WolverineDeadLetterWritePageTests
         IElement dialog = Dialog(page);
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 1 selected dead letters?");
         Text(dialog).Should().Contain("2 selected dead letters are archived and are left out");
-        dialog.QuerySelector(".ms-button-primary")!.Click();
+        dialog.QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 1 dead letter for replay."));
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().Equal(open.Id);
@@ -562,7 +562,7 @@ public class WolverineDeadLetterWritePageTests
         single.WaitForAssertion(() => single.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
         single.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
         single.Find("#ms-confirm-input").Input("discard 2");
-        single.Find(".ms-button-danger").Click();
+        single.Find(".ms-btn-danger").Click();
 
         single.WaitForAssertion(() => letters.Writes.Should().ContainSingle());
         letters.Writes[0].Query.MessageType.Should().Be("One.Namespace.OnlyHere");
@@ -572,7 +572,7 @@ public class WolverineDeadLetterWritePageTests
         several.FindAll("ul.ms-wm-suggestions a").Should().HaveCount(2);
         several.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
         several.Find("#ms-confirm-input").Input("discard 0");
-        several.Find(".ms-button-danger").Click();
+        several.Find(".ms-btn-danger").Click();
 
         several.WaitForAssertion(() => letters.Writes.Should().HaveCount(2));
         letters.Writes[1].Query.MessageType.Should().Be("Both");

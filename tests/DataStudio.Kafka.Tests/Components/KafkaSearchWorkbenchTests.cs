@@ -108,7 +108,7 @@ public class KafkaSearchWorkbenchTests
         Zone(page, "result").QuerySelectorAll("table, .ms-table-scroll").Should().BeEmpty("nothing is read before the visitor confirms");
         Folds(rig).Should().Be(0, "a start that waits for its confirmation has not started");
 
-        await page.Find("dialog .ms-confirm-actions button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
         Folds(rig).Should().Be(0, "a cancelled confirmation does not fold the scope either");
     }
@@ -131,7 +131,7 @@ public class KafkaSearchWorkbenchTests
                 .Should().Equal("Records read", "Bytes read", "Matches", "Undecidable", "Elapsed", "MiB/s");
             page.FindAll(".ms-stat-card").Should().BeEmpty("no tile stands on this page");
             Zone(page, "actions").QuerySelectorAll("button").Select(static x => x.TextContent).Should().Equal("Stop");
-            Zone(page, "actions").QuerySelector("button")!.ClassList.Should().NotContain("ms-button-danger", "the control that stops is neutral (D55 rule 5)");
+            Zone(page, "actions").QuerySelector("button")!.ClassList.Should().NotContain("ms-btn-danger", "the control that stops is neutral (D55 rule 5)");
             Zone(page, "tools").Children.Should().BeEmpty("nothing to sort or export yet");
 
             IElement first = Zone(page, "result").Children[0];
@@ -341,7 +341,7 @@ public class KafkaSearchWorkbenchTests
         Zone(page, "input").QuerySelector("details.ms-k-verdicts")!.TextContent.Should().NotContain("Compacted topic", "How this search runs keeps the verdicts only");
 
         // After the run of that same plan: the result's caveats say what it did, and the strip is gone.
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
         page.FindAll(".ms-k-plan-notes").Should().BeEmpty();
     }
@@ -355,7 +355,7 @@ public class KafkaSearchWorkbenchTests
         await page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = "key = 'k1'" });
         await SearchAsync(page);
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
         page.FindAll(".ms-k-plan-notes").Should().BeEmpty();
 

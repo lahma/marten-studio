@@ -132,7 +132,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         // reads the database until somebody presses it (hard rule 14), so a capture that did not press it
         // would be a picture of the "Not checked yet" empty state.
         await studio.GoAsync(host.StudioUrl("marten/schema"));
-        await studio.Page.Locator(".ms-schema-toolbar .ms-button-primary").ClickAsync();
+        await studio.Page.Locator(".ms-schema-toolbar .ms-btn-primary").ClickAsync();
         await studio.Page.Locator(".ms-kv-row").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
         await CaptureAsync(studio, directory, "schema-drift");
 

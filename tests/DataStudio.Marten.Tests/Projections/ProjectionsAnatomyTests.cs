@@ -334,7 +334,7 @@ public class ProjectionsAnatomyTests
 
         IElement button = row.QuerySelector(".ms-menu-button > button")!;
         button.TextContent.Trim().Should().Be("More actions");
-        button.ClassList.Should().NotContain("ms-button-danger", "the control that opens the dialog is neutral");
+        button.ClassList.Should().NotContain("ms-btn-danger", "the control that opens the dialog is neutral");
 
         IReadOnlyList<IElement> items = [.. row.QuerySelectorAll("[role='menuitem']")];
         items.Select(static x => x.QuerySelector(".ms-menu-item-label")!.TextContent).Should().Equal("Rebuild");

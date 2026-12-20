@@ -18,7 +18,7 @@
         <span class="@css" title="@ChipTitle">@text</span>
         @if (Glance is null)
         {
-            <button type="button" class="ms-button ms-stores-check" disabled="@(row.Checking || checks.CheckingAll)"
+            <button type="button" class="ms-btn ms-stores-check" disabled="@(row.Checking || checks.CheckingAll)"
                     @onclick="CheckAsync">@(row.Checking ? "Checking…" : "Check")</button>
         }
     </td>

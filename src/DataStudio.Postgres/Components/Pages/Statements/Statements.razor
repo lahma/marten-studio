@@ -62,11 +62,11 @@
 <div class="ms-page ms-stmts">
     <PageHeader Title="Statements" AboutKey="postgres/statements">
         <Actions>
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+            <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
             @if (view is { Refusal: DatabaseRefusal.None })
             {
                 @* 1.2-INDEX-A: opens the panel (?advise=all, D9) and runs nothing; the panel's Run does. *@
-                <a class="ms-button ms-advisor-open" href="@StatementLinks.ToAdvisor(Descriptor, State.ActiveScope)" aria-current="@(Advising ? "true" : null)">Index advisor</a>
+                <a class="ms-btn ms-advisor-open" href="@StatementLinks.ToAdvisor(Descriptor, State.ActiveScope)" aria-current="@(Advising ? "true" : null)">Index advisor</a>
             }
             <SinceMarkControl MarkedAt="@mark?.At" Invalid="@(markEnded is null ? null : EndedConsequence)" Disabled="@(!interactive || loading || !CanMark)" ClearDisabled="@(!interactive)" OnMark="MarkAsync" OnClear="ClearMarkAsync" />
         </Actions>
@@ -180,7 +180,7 @@
                 @foreach (int choice in StatementsView.TopChoices)
                 {
                     int n = choice;
-                    <button type="button" class="ms-button ms-stmts-choice-button @(top == n ? "ms-stmts-on" : null)" aria-pressed="@(top == n ? "true" : "false")" @onclick="() => top = n">@n</button>
+                    <button type="button" class="ms-btn ms-stmts-choice-button @(top == n ? "ms-stmts-on" : null)" aria-pressed="@(top == n ? "true" : "false")" @onclick="() => top = n">@n</button>
                 }
             </div>
 
@@ -188,15 +188,15 @@
             {
                 <div class="ms-stmts-choice" role="group" aria-label="Rank by">
                     <span class="ms-stmts-choice-label">Rank by</span>
-                    <button type="button" class="ms-button ms-stmts-choice-button @(ranking == StatementRanking.TotalTime ? "ms-stmts-on" : null)" aria-pressed="@(ranking == StatementRanking.TotalTime ? "true" : "false")" @onclick="() => Rank(StatementRanking.TotalTime)">total time</button>
-                    <button type="button" class="ms-button ms-stmts-choice-button ms-stmts-rank-storage @(ranking == StatementRanking.StorageReads ? "ms-stmts-on" : null)" aria-pressed="@(ranking == StatementRanking.StorageReads ? "true" : "false")" @onclick="() => Rank(StatementRanking.StorageReads)">storage reads</button>
+                    <button type="button" class="ms-btn ms-stmts-choice-button @(ranking == StatementRanking.TotalTime ? "ms-stmts-on" : null)" aria-pressed="@(ranking == StatementRanking.TotalTime ? "true" : "false")" @onclick="() => Rank(StatementRanking.TotalTime)">total time</button>
+                    <button type="button" class="ms-btn ms-stmts-choice-button ms-stmts-rank-storage @(ranking == StatementRanking.StorageReads ? "ms-stmts-on" : null)" aria-pressed="@(ranking == StatementRanking.StorageReads ? "true" : "false")" @onclick="() => Rank(StatementRanking.StorageReads)">storage reads</button>
                 </div>
             }
 
             <div class="ms-stmts-choice" role="group" aria-label="View">
                 <span class="ms-stmts-choice-label">View</span>
-                <button type="button" class="ms-button ms-stmts-choice-button @(!groups ? "ms-stmts-on" : null)" aria-pressed="@(!groups ? "true" : "false")" @onclick="() => groups = false">statements</button>
-                <button type="button" class="ms-button ms-stmts-choice-button ms-stmts-view-groups @(groups ? "ms-stmts-on" : null)" aria-pressed="@(groups ? "true" : "false")" @onclick="() => groups = true">groups</button>
+                <button type="button" class="ms-btn ms-stmts-choice-button @(!groups ? "ms-stmts-on" : null)" aria-pressed="@(!groups ? "true" : "false")" @onclick="() => groups = false">statements</button>
+                <button type="button" class="ms-btn ms-stmts-choice-button ms-stmts-view-groups @(groups ? "ms-stmts-on" : null)" aria-pressed="@(groups ? "true" : "false")" @onclick="() => groups = true">groups</button>
             </div>
         </div>
 
@@ -589,8 +589,8 @@
             <div class="ms-plan-drill-header">
                 <h2 class="ms-plan-drill-title" id="ms-plan-drill-title">Statement <span class="ms-mono">@id</span></h2>
                 <div class="ms-plan-drill-actions">
-                    <button type="button" class="ms-button ms-plan-drill-again" @onclick="PlanAgainAsync" disabled="@planning">Plan again</button>
-                    <a class="ms-button ms-plan-drill-close" href="@StatementLinks.ToStatements(Descriptor, State.ActiveScope)">All statements</a>
+                    <button type="button" class="ms-btn ms-plan-drill-again" @onclick="PlanAgainAsync" disabled="@planning">Plan again</button>
+                    <a class="ms-btn ms-plan-drill-close" href="@StatementLinks.ToStatements(Descriptor, State.ActiveScope)">All statements</a>
                 </div>
             </div>
 

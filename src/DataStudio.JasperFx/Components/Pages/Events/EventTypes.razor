@@ -18,10 +18,10 @@
     @* The lead is the page's About (D55): closed until asked for, word for word. *@
     <PageHeader Title="Event types" AboutKey="store/event-types">
         <Actions>
-            <button type="button" class="ms-button" disabled="@(loading || counting)" @onclick="LoadCountsAsync">
+            <button type="button" class="ms-btn" disabled="@(loading || counting)" @onclick="LoadCountsAsync">
                 @(counting ? "Counting..." : "Load counts")
             </button>
-            <button type="button" class="ms-button" disabled="@loading" @onclick="OpenShapesAsync">Check shapes</button>
+            <button type="button" class="ms-btn" disabled="@loading" @onclick="OpenShapesAsync">Check shapes</button>
         </Actions>
         <About>
             <p>

@@ -18,7 +18,7 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </summary>
 public class OrphanRemovalPageTests
 {
-    private const string ConfirmButton = ".ms-confirm-actions .ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
 
     private const string ConfirmDialog = ".ms-confirm-dialog";
 
@@ -149,7 +149,7 @@ public class OrphanRemovalPageTests
         page.Find(Remove).Click();
         page.WaitForElement(ConfirmDialog);
 
-        page.Find(".ms-confirm-actions .ms-button:not(.ms-button-danger)").Click();
+        page.Find(".ms-confirm-actions .ms-btn:not(.ms-btn-danger)").Click();
 
         page.WaitForAssertion(() => page.FindAll(ConfirmDialog).Should().BeEmpty());
         context.ProjectionData.Calls.Should().NotContain(x => x.StartsWith("RemoveOrphan:", StringComparison.Ordinal));

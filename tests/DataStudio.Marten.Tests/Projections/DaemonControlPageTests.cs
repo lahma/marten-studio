@@ -24,7 +24,7 @@ namespace DataStudio.Marten.Tests.Projections;
 public class DaemonControlPageTests
 {
     /// <summary>The confirm button of whichever dialog is open. There is never more than one.</summary>
-    private const string ConfirmButton = ".ms-confirm-actions .ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
 
     /// <summary>#99: the freshness badge's title says the refresh interval with a decimal point, in every culture.</summary>
     [Fact]

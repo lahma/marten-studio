@@ -67,18 +67,18 @@ public partial class StylesheetTests
         Declaration(".ms-btn", "min-height").Should().Be("var(--ms-control-height)");
         Declaration(".ms-btn-icon", "width").Should().Be("var(--ms-control-height)");
         Declaration(".ms-btn-icon", "height").Should().Be("var(--ms-control-height)");
-        Declaration(".ms-pagination .ms-button", "height").Should().Be("var(--ms-control-height)");
+        Declaration(".ms-pagination .ms-btn", "height").Should().Be("var(--ms-control-height)");
         Declaration(".ms-input.ms-search-filter", "min-height").Should().Be("calc(var(--ms-control-height) + 4px)", "36 px at 32 px, as it was");
 
         // No later section re-declares one of these four sizes with a literal: what wins the cascade is the tokenized declaration.
-        foreach (string selector in new[] { ".ms-btn-icon", ".ms-pagination .ms-button", ".ms-input.ms-search-filter" })
+        foreach (string selector in new[] { ".ms-btn-icon", ".ms-pagination .ms-btn", ".ms-input.ms-search-filter" })
         {
             Matches(selector).Should().ContainSingle(selector + " is declared once, so the tokenized rule is the one that wins");
         }
 
         // A plain button is the floor of the token and its height is its padding's: exactly one rule declares a min-height for it, it is the token, and no rule
         // gives it a height or a width of its own.
-        foreach (string selector in new[] { ".ms-btn", ".ms-button" })
+        foreach (string selector in new[] { ".ms-btn" })
         {
             List<string> rules = Matches(selector);
             rules.Count(static x => Regex.IsMatch(x, @"(?m)^\s*min-height\s*:", RegexOptions.None, TimeSpan.FromSeconds(5))).Should().Be(1, selector + " has one min-height");

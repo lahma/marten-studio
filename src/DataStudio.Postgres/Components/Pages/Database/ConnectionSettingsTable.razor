@@ -30,7 +30,7 @@
 
         <div class="ms-conn-toolbar">
             <button type="button"
-                    class="@("ms-button ms-conn-toggle" + (onlyDiffers ? " ms-conn-toggle-on" : string.Empty))"
+                    class="@("ms-btn ms-conn-toggle" + (onlyDiffers ? " ms-conn-toggle-on" : string.Empty))"
                     aria-pressed="@(onlyDiffers ? "true" : "false")"
                     aria-describedby="conn-toggle-note"
                     @onclick="ToggleOnlyDiffersAsync">

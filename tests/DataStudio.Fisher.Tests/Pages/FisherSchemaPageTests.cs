@@ -178,7 +178,7 @@ public class FisherSchemaPageTests
         page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("rewrites the file").And.Contain("every tenant's tables included").And.Contain("store default, database store.db");
 
         await page.InvokeAsync(() => page.Find("#ms-confirm-input").Input("store.db in default/store.db"));
-        await page.InvokeAsync(() => page.Find(".ms-confirm-actions .ms-button-danger").Click());
+        await page.InvokeAsync(() => page.Find(".ms-confirm-actions .ms-btn-danger").Click());
 
         page.WaitForElement("[data-state='applied']", Wait);
         page.Find("[data-state='applied']").TextContent.Should().StartWith("Applied to 'store.db'");
@@ -258,8 +258,8 @@ public class FisherSchemaPageTests
         page.Find("[data-ms-main] .ms-schema-toolbar").Should().NotBeNull();
 
         page.FindAll(".ms-menu-button").Should().BeEmpty("a menu with one item is no menu");
-        page.Find(".ms-schema-apply").ClassList.Should().NotContain("ms-button-danger");
-        page.FindAll(".ms-button-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
+        page.Find(".ms-schema-apply").ClassList.Should().NotContain("ms-btn-danger");
+        page.FindAll(".ms-btn-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
 
         // The caution stays a visible line; what an apply is opens in the hint beside the button.
         page.Find("[data-note='caution']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();

@@ -205,7 +205,7 @@ public class WolverineNodesPageTests
         page.FindAll("[style]").Where(static x => x.Closest(".ms-menu-button, .ms-hint") is null).Should().BeEmpty();
         page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
-        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty();
+        page.FindAll("button.ms-btn-primary").Should().BeEmpty();
         page.Find(".ms-about").TextContent.Should().Contain("wolverine_nodes").And.Contain("assigns, claims, locks and ejects nothing");
     }
 

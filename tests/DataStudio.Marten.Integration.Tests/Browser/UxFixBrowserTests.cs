@@ -95,7 +95,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             // Before the match: Confirm is reachable by Tab, says it is disabled, and pressing it does nothing.
             await page.Keyboard.PressAsync("Tab");
             (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Rebuild", "Tab from an empty box lands on Confirm");
-            (await page.Locator(".ms-confirm-actions .ms-button-danger").GetAttributeAsync("aria-disabled")).Should().Be("true");
+            (await page.Locator(".ms-confirm-actions .ms-btn-danger").GetAttributeAsync("aria-disabled")).Should().Be("true");
 
             // (That a press on Confirm before the phrase matches confirms nothing is proved in bUnit, where the owner can be counted.)
             await page.Keyboard.PressAsync("Shift+Tab");
@@ -142,7 +142,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             // Every answer has arrived when Confirm stops saying it is disabled; the box then holds what was typed, and it held nothing else on
             // the way that the visitor's next key would have been added to.
-            await page.WaitForFunctionAsync("() => document.querySelector('.ms-confirm-actions .ms-button-danger').getAttribute('aria-disabled') !== 'true'", null, Wait);
+            await page.WaitForFunctionAsync("() => document.querySelector('.ms-confirm-actions .ms-btn-danger').getAttribute('aria-disabled') !== 'true'", null, Wait);
             (await page.Locator("#ms-confirm-input").InputValueAsync()).Should().Be(name);
             (await page.EvaluateAsync<int>("() => window.__msHeldBack || 0")).Should().BeGreaterThan(name.Length, "the circuit's answers were held back: a transport this wrapper does not reach would prove nothing");
 

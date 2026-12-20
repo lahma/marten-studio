@@ -150,22 +150,22 @@
                 <span class="ms-k-search-actions ms-k-tail-actions">
                     @if (running)
                     {
-                        <button type="button" class="ms-button" @onclick="PauseAsync">Pause</button>
-                        <button type="button" class="ms-button" @onclick="StopAsync">Stop</button>
+                        <button type="button" class="ms-btn" @onclick="PauseAsync">Pause</button>
+                        <button type="button" class="ms-btn" @onclick="StopAsync">Stop</button>
                     }
                     else
                     {
                         @if (CanResume)
                         {
-                            <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="ResumeAsync">Resume</button>
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="JumpToNowAsync">Jump to now</button>
+                            <button type="button" class="ms-btn ms-btn-primary" disabled="@busy" @onclick="ResumeAsync">Resume</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="JumpToNowAsync">Jump to now</button>
                         }
                         @if (session is not null && endedBy is null)
                         {
-                            <button type="button" class="ms-button" disabled="@busy" @onclick="StopAsync">Stop</button>
+                            <button type="button" class="ms-btn" disabled="@busy" @onclick="StopAsync">Stop</button>
                         }
                         @* Start last: it starts a new tail, it is not the way back to this one. *@
-                        <button type="button" class="@(CanResume ? "ms-button" : "ms-button ms-button-primary")" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
+                        <button type="button" class="@(CanResume ? "ms-btn" : "ms-btn ms-btn-primary")" disabled="@(!CanStart)" @onclick="StartAsync">@(starting ? "Starting…" : "Start")</button>
                     }
                 </span>
             </Actions>

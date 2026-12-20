@@ -63,7 +63,7 @@ public class MartenPreviewDialogTests
         section.QuerySelector(".ms-alert-warning")!.TextContent.Should().Contain("does not match the requested id");
 
         IElement confirm = page.FindAll(".ms-write-preview-actions button")[1];
-        confirm.ClassList.Should().Contain("ms-button-danger");
+        confirm.ClassList.Should().Contain("ms-btn-danger");
         confirm.Click();
 
         context.Writes.CallsTo("SaveAsync").Should().ContainSingle()
@@ -111,7 +111,7 @@ public class MartenPreviewDialogTests
         IElement section = page.Find(".ms-write-preview-store");
         section.QuerySelector(".ms-muted")!.TextContent.Trim().Should().Be(line);
         section.QuerySelectorAll(".ms-alert").Should().BeEmpty();
-        page.FindAll(".ms-write-preview-actions button")[1].ClassList.Should().Contain("ms-button-primary");
+        page.FindAll(".ms-write-preview-actions button")[1].ClassList.Should().Contain("ms-btn-primary");
     }
 
     private static DocumentsComponentContext Context(StorePreviewCheck check)

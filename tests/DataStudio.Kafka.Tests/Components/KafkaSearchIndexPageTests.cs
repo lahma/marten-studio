@@ -110,7 +110,7 @@ public class KafkaSearchIndexPageTests
         page.WaitForAssertion(() => page.FindAll("dialog").Should().HaveCount(1));
         page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain(Note, "before the run no caveat says it");
 
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => page.FindAll(".ms-k-caveats").Should().HaveCount(1));
         page.Find(".ms-k-caveats").TextContent.Should().Contain("Read only where the host's record index pointed (2 of 30 offsets)");
         page.FindAll(".ms-k-plan-notes").Should().BeEmpty("once the run's caveat says it, the note is left out, whatever its words");
@@ -197,7 +197,7 @@ public class KafkaSearchIndexPageTests
         page.Find(".ms-workbench-input .ms-k-plan-notes").TextContent.Should().Contain("The host's record index did not answer; the whole window is read.");
         page.FindAll(".ms-workbench-result .ms-k-plan-notes").Should().BeEmpty();
 
-        await page.Find("dialog .ms-confirm-actions button.ms-button-danger").ClickAsync(new MouseEventArgs());
+        await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 7"));
         Buttons(page).Select(static x => x.TextContent).Should().NotContain(WholeWindow);
         page.Markup.Should().NotContain("EXC");

@@ -367,10 +367,10 @@ public class ProjectionsPageTests
     // --------------------------------------------------------------------------------------------
 
     /// <summary>The confirm button of whichever dialog is open. There is never more than one.</summary>
-    private const string ConfirmButton = ".ms-confirm-actions .ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
 
     /// <summary>Its Cancel button.</summary>
-    private const string CancelButton = ".ms-confirm-actions .ms-button:not(.ms-button-danger)";
+    private const string CancelButton = ".ms-confirm-actions .ms-btn:not(.ms-btn-danger)";
 
     /// <summary>
     /// Why every click below is followed by a <c>WaitFor…</c> rather than a <c>Find</c>.

@@ -37,13 +37,13 @@
         <div class="ms-advisor-actions">
             @if (running)
             {
-                <button type="button" class="ms-button ms-advisor-cancel" @onclick="CancelAsync">Cancel</button>
+                <button type="button" class="ms-btn ms-advisor-cancel" @onclick="CancelAsync">Cancel</button>
             }
             else
             {
-                <button type="button" class="ms-button ms-button-primary ms-advisor-run" @onclick="() => RunAsync(null)" disabled="@(!interactive)">@(view is null ? "Run" : "Run again")</button>
+                <button type="button" class="ms-btn ms-btn-primary ms-advisor-run" @onclick="() => RunAsync(null)" disabled="@(!interactive)">@(view is null ? "Run" : "Run again")</button>
             }
-            <a class="ms-button ms-advisor-close" href="@StatementLinks.ToStatements(Descriptor, State.ActiveScope)">Close</a>
+            <a class="ms-btn ms-advisor-close" href="@StatementLinks.ToStatements(Descriptor, State.ActiveScope)">Close</a>
         </div>
     </div>
 
@@ -369,7 +369,7 @@
                             }
                         </select>
                     }
-                    <button type="button" class="ms-button ms-advisor-try" @onclick="TryOwnAsync" disabled="@(running || picked[0].Length == 0)">Try this index</button>
+                    <button type="button" class="ms-btn ms-advisor-try" @onclick="TryOwnAsync" disabled="@(running || picked[0].Length == 0)">Try this index</button>
                 </div>
             </div>
         }

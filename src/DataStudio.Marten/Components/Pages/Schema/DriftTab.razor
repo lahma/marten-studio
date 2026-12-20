@@ -32,10 +32,10 @@
    confirming button's, in its dialog), with its refusal lines; the first sentence of the caution stays a line beside it and the rest of the notes about applying open in the hint. *@
 <div class="ms-schema-toolbar">
     <span class="ms-drift-badge @BadgeClass">@check.BadgeText</span>
-    <button type="button" class="ms-button ms-button-primary" disabled="@busy" @onclick="CheckAsync">
+    <button type="button" class="ms-btn ms-btn-primary" disabled="@busy" @onclick="CheckAsync">
         Check schema
     </button>
-    <button type="button" class="ms-button" disabled="@busy" @onclick="PreviewAsync">
+    <button type="button" class="ms-btn" disabled="@busy" @onclick="PreviewAsync">
         Preview migration
     </button>
     <span class="ms-schema-toolbar-spacer"></span>
@@ -350,7 +350,7 @@ else
        beside the button; the rest of what applying does opens in the hint. *@
     <div class="ms-schema-apply-row">
         <button type="button"
-                class="ms-button ms-schema-apply"
+                class="ms-btn ms-schema-apply"
                 disabled="@(busy || !preview.HasSql || !Acknowledged || !mayApply)"
                 title="@ApplyTitle"
                 @onclick="OpenApplyAsync">

@@ -112,14 +112,14 @@
             else
             {
                 <nav class="ms-stepper-nav" aria-label="Move between steps">
-                    <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(1)">First</button>
-                    <button type="button" class="ms-button" disabled="@(!CanGoBack)" @onclick="() => GoAsync(PreviousVersion)">Previous</button>
+                    <button type="button" class="ms-btn" disabled="@(!CanGoBack)" @onclick="() => GoAsync(1)">First</button>
+                    <button type="button" class="ms-btn" disabled="@(!CanGoBack)" @onclick="() => GoAsync(PreviousVersion)">Previous</button>
                     <span class="ms-stepper-position" aria-live="polite">
                         @(Selected is { } at ? "version " + at.Version.ToString(CultureInfo.InvariantCulture) : "no step")
                         of @stream.Version.ToString(CultureInfo.InvariantCulture)
                     </span>
-                    <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(NextVersion)">Next</button>
-                    <button type="button" class="ms-button" disabled="@(!CanGoForward)" @onclick="() => GoAsync(stream.Version)">Last</button>
+                    <button type="button" class="ms-btn" disabled="@(!CanGoForward)" @onclick="() => GoAsync(NextVersion)">Next</button>
+                    <button type="button" class="ms-btn" disabled="@(!CanGoForward)" @onclick="() => GoAsync(stream.Version)">Last</button>
 
                     <span class="ms-stepper-jump">
                         <label class="ms-form-label" for="ms-stepper-version">Version</label>
@@ -130,7 +130,7 @@
                                max="@stream.Version.ToString(CultureInfo.InvariantCulture)"
                                value="@versionText"
                                @onchange="OnVersionTextChanged" />
-                        <button type="button" class="ms-button" @onclick="JumpAsync">Go</button>
+                        <button type="button" class="ms-btn" @onclick="JumpAsync">Go</button>
                     </span>
                 </nav>
 
@@ -144,7 +144,7 @@
                            @bind:event="oninput"
                            @bind:set="OnPathChanged" />
                     <button type="button"
-                            class="ms-button"
+                            class="ms-btn"
                             disabled="@(searching || string.IsNullOrWhiteSpace(pathText) || window is null)"
                             @onclick="FindNextChangeAsync">
                         @(searching ? "Searching..." : "Find next change")
@@ -263,7 +263,7 @@
                                                         <code>@letter.ProjectionName</code> (shard <code>@letter.ShardName</code>) recorded
                                                         <code>@letter.ExceptionType</code>: @letter.ExceptionMessage
                                                     </span>
-                                                    <a class="ms-button ms-btn-sm" href="@DeadLettersHref(step)">Open in dead letters</a>
+                                                    <a class="ms-btn ms-btn-sm" href="@DeadLettersHref(step)">Open in dead letters</a>
                                                 </li>
                                             }
                                         </ul>

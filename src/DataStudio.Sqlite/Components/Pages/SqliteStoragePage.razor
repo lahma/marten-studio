@@ -27,7 +27,7 @@
     <PageHeader Title="Storage" AboutKey="sqlite/storage" Identity="IdentityLine">
         <Actions>
             <div class="ms-storage-actions ms-pgmon-actions">
-                <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+                <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
             </div>
         </Actions>
         <About>
@@ -123,7 +123,7 @@
                     {
                         @* The note on measuring is about the button, so it is a hint beside it, which the button names as its description. *@
                         <div class="ms-pgmon-bar">
-                            <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure" aria-describedby="ms-sqlite-measure-note">@(measuring ? "Measuring..." : "Measure tables")</button>
+                            <button type="button" class="ms-btn" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure" aria-describedby="ms-sqlite-measure-note">@(measuring ? "Measuring..." : "Measure tables")</button>
                             <InfoHint Label="About measuring the tables" NoteId="ms-sqlite-measure-note">@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)</InfoHint>
                         </div>
 

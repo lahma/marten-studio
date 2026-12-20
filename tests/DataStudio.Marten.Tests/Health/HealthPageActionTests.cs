@@ -306,13 +306,13 @@ public class HealthPageActionTests
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().ContainSingle());
 
         int reads = context.Health.Requests.Count;
-        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").Click());
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(reads));
         page.FindAll(".ms-health-action-result").Should().ContainSingle("the same finding, read again: the result stays");
 
         context.Health.WithFindings(FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
         reads = context.Health.Requests.Count;
-        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-button").Click());
+        await page.InvokeAsync(() => page.Find(".ms-page-header .ms-btn").Click());
         page.WaitForAssertion(() => context.Health.Requests.Count.Should().BeGreaterThan(reads));
 
         page.WaitForAssertion(() => page.FindAll(".ms-health-action-result").Should().BeEmpty());

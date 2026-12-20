@@ -198,7 +198,7 @@ public class WolverineDeadLettersPageTests
         page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"));
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue();
         page.Find(".ms-about").TextContent.Should().Contain("IDeadLetters.QueryAsync").And.Contain("50 to a page");
-        page.FindAll("button.ms-btn-primary, button.ms-button-primary").Should().BeEmpty("there is no primary button here: Refresh and Clear are plain");
+        page.FindAll("button.ms-btn-primary").Should().BeEmpty("there is no primary button here: Refresh and Clear are plain");
     }
 
     [Fact]

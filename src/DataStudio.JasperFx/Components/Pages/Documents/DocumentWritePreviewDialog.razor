@@ -87,7 +87,7 @@
             }
 
             <div class="ms-write-preview-actions">
-                <button type="button" class="ms-button" data-ms-dialog-focus @onclick="OnCancel">Back to the editor</button>
+                <button type="button" class="ms-btn" data-ms-dialog-focus @onclick="OnCancel">Back to the editor</button>
                 <button type="button" class="@ConfirmClass" @onclick="OnConfirm">@ConfirmLabel</button>
             </div>
         </div>
@@ -139,5 +139,5 @@
     /// <summary>Whether saving drops nothing and Marten's own preview agrees: the Save button is the primary one, not the danger one.</summary>
     private bool Safe => Preview is not { HasDrops: true } and not { StoreCheck.IsDisagreement: true };
 
-    private string ConfirmClass => Safe ? "ms-button ms-button-primary" : "ms-button ms-button-danger";
+    private string ConfirmClass => Safe ? "ms-btn ms-btn-primary" : "ms-btn ms-btn-danger";
 }

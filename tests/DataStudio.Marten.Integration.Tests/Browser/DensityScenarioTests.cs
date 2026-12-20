@@ -46,7 +46,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
             const rows = [...document.querySelectorAll('[data-ms-main] tbody tr')].filter(r => r.checkVisibility());
             const copy = rows.map(r => r.querySelector('.ms-copy-button')).find(b => b !== null && b !== undefined);
             const copyBox = copy ? copy.getBoundingClientRect() : null;
-            const buttons = [...document.querySelectorAll('.ms-content .ms-button, .ms-content .ms-btn, .ms-header .ms-button')].filter(b => b.checkVisibility() && !b.classList.contains('ms-copy-button'));
+            const buttons = [...document.querySelectorAll('.ms-content .ms-btn, .ms-header .ms-btn')].filter(b => b.checkVisibility() && !b.classList.contains('ms-copy-button'));
             const height = list => list.map(b => Math.round(b.getBoundingClientRect().height * 10) / 10);
             const main = document.querySelector('[data-ms-main]').getBoundingClientRect();
             return {
@@ -57,7 +57,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                 copyHeight: copyBox ? copyBox.height : 0,
                 buttons: height(buttons),
                 plainButtons: height(buttons.filter(b => !b.classList.contains('ms-btn-sm') && !b.classList.contains('ms-btn-icon'))),
-                pagination: height([...document.querySelectorAll('.ms-pagination .ms-button, .ms-pagination .ms-btn')].filter(b => b.checkVisibility())),
+                pagination: height([...document.querySelectorAll('.ms-pagination .ms-btn')].filter(b => b.checkVisibility())),
                 gear: document.querySelector('.ms-preferences-button').getBoundingClientRect().height,
                 mainTop: main.top,
             };
@@ -95,7 +95,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
             const bar = document.createElement('div');
             bar.className = 'ms-pagination';
             const button = document.createElement('button');
-            button.className = 'ms-button';
+            button.className = 'ms-btn';
             button.type = 'button';
             button.textContent = '1';
             bar.appendChild(button);
@@ -239,7 +239,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     double[] comfortablePlain = Numbers(comfortable, "plainButtons");
                     double comfortableSmall = await page.EvaluateAsync<double>(SmallButton);
                     double comfortablePagination = await page.EvaluateAsync<double>(PaginationButton);
-                    Record($"{width}x{height} {theme} comfortable {Stores}: row {comfortableRow:0.#} px, plain .ms-button [{string.Join(", ", comfortablePlain)}], gear {comfortable.GetProperty("gear").GetDouble():0.#}, main top {comfortable.GetProperty("mainTop").GetDouble():0.#}");
+                    Record($"{width}x{height} {theme} comfortable {Stores}: row {comfortableRow:0.#} px, plain .ms-btn [{string.Join(", ", comfortablePlain)}], gear {comfortable.GetProperty("gear").GetDouble():0.#}, main top {comfortable.GetProperty("mainTop").GetDouble():0.#}");
                     comfortableRow.Should().BeApproximately(32, 1, $"{width} {theme}: a comfortable row is 32 px, as it always was");
                     comfortable.GetProperty("gear").GetDouble().Should().BeApproximately(32, 0.6, "the gear button is the comfortable control height");
 
@@ -254,7 +254,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     double pagination = await page.EvaluateAsync<double>(PaginationButton);
                     double gear = compact.GetProperty("gear").GetDouble();
                     double mainTop = compact.GetProperty("mainTop").GetDouble();
-                    Record($"{width}x{height} {theme} compact {Stores}: row {compactRow:0.#} px, buttons [{string.Join(", ", buttons)}], plain .ms-button [{string.Join(", ", plain)}], .ms-btn-sm {small:0.#} (comfortable {comfortableSmall:0.#}), pagination {pagination:0.#} (comfortable {comfortablePagination:0.#}), gear {gear:0.#}, main top {mainTop:0.#}");
+                    Record($"{width}x{height} {theme} compact {Stores}: row {compactRow:0.#} px, buttons [{string.Join(", ", buttons)}], plain .ms-btn [{string.Join(", ", plain)}], .ms-btn-sm {small:0.#} (comfortable {comfortableSmall:0.#}), pagination {pagination:0.#} (comfortable {comfortablePagination:0.#}), gear {gear:0.#}, main top {mainTop:0.#}");
 
                     compactRow.Should().BeApproximately(28, 0.6, $"{width} {theme}: a compact table row is 28 px");
                     compactRow.Should().BeLessThan(comfortableRow, "and it is lower than the comfortable one on the same page");
@@ -420,7 +420,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
     [BrowserFact]
     public async Task The_control_height_is_the_floor_of_a_button_in_both_densities()
     {
-        await BrowserScenario.RunAsync(fixture.Browser, "density-ms-button", fixture.Root, "admin", async studio =>
+        await BrowserScenario.RunAsync(fixture.Browser, "density-ms-btn", fixture.Root, "admin", async studio =>
         {
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(1440, 900);
@@ -432,11 +432,11 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
 
                 await SettledAsync(page);
 
-                // The size a button takes from the token alone: an empty one, so no padding or line of text holds it open. (A real .ms-button is taller: its
+                // The size a button takes from the token alone: an empty one, so no padding or line of text holds it open. (A real .ms-btn is taller: its
                 // own padding and line, 32 px in compact and 36 px in comfortable, are what hold it, and the packet leaves them to #207.)
                 double height = await page.EvaluateAsync<double>(
-                    "() => { const b = document.createElement('button'); b.className = 'ms-button'; b.style.padding = '0'; b.style.lineHeight = '0'; b.style.border = '0'; document.querySelector('.ms-content').appendChild(b); const h = b.getBoundingClientRect().height; b.remove(); return h; }");
-                Record($"{density}: a .ms-button held open by its min-height only is {height:0.#} px");
+                    "() => { const b = document.createElement('button'); b.className = 'ms-btn'; b.style.padding = '0'; b.style.lineHeight = '0'; b.style.border = '0'; document.querySelector('.ms-content').appendChild(b); const h = b.getBoundingClientRect().height; b.remove(); return h; }");
+                Record($"{density}: a .ms-btn held open by its min-height only is {height:0.#} px");
                 height.Should().BeApproximately(expected, 0.6, $"the {density} control height");
             }
         });

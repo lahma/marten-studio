@@ -26,9 +26,9 @@
             <div class="ms-stores-actions">
                 @if (Slots.StoresHealthCell is not null && overview is { Stores.Count: > 0 })
                 {
-                    <button type="button" class="ms-button ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
+                    <button type="button" class="ms-btn ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
                 }
-                <button type="button" class="ms-button ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
+                <button type="button" class="ms-btn ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
             </div>
         </Actions>
     </PageHeader>

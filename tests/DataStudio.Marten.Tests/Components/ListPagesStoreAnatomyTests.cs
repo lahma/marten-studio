@@ -50,7 +50,7 @@ public class ListPagesStoreAnatomyTests
 
         IElement header = Header(page);
         header.QuerySelector("h1.ms-page-title")!.TextContent.Should().Be("Event types");
-        header.QuerySelectorAll(".ms-page-head-actions > button.ms-button").Select(static x => x.TextContent.Trim())
+        header.QuerySelectorAll(".ms-page-head-actions > button.ms-btn:not(.ms-about-toggle)").Select(static x => x.TextContent.Trim())
             .Should().Equal("Load counts", "Check shapes");
 
         IElement toggle = header.QuerySelector("button.ms-about-toggle")!;
@@ -199,7 +199,7 @@ public class ListPagesStoreAnatomyTests
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
 
         Header(page).QuerySelector("h1.ms-page-title")!.TextContent.Should().Be("Stores");
-        Header(page).QuerySelectorAll(".ms-page-head-actions button.ms-button").Select(static x => x.TextContent.Trim())
+        Header(page).QuerySelectorAll(".ms-page-head-actions button.ms-btn").Select(static x => x.TextContent.Trim())
             .Should().Equal("Check all", "Refresh");
 
         MainContentHolds(page, "table.ms-stores-databases");
@@ -223,7 +223,7 @@ public class ListPagesStoreAnatomyTests
         IElement header = page.Find(".ms-doc-collection > .ms-page-header");
         header.QuerySelector("h1.ms-page-title")!.TextContent.Should().Be("Documents");
         header.QuerySelector(".ms-page-head-title .ms-collection-chip, .ms-page-head-title .ms-collection-alias")!.TextContent.Should().Contain("customer");
-        header.QuerySelector(".ms-page-head-actions > button.ms-button")!.TextContent.Trim().Should().Be("Check shapes");
+        header.QuerySelector(".ms-page-head-actions > button.ms-btn")!.TextContent.Trim().Should().Be("Check shapes");
 
         MainContentHolds(page, "table.ms-doc-table");
     }

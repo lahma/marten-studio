@@ -253,37 +253,36 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// Item 6: <c>ms-button</c> is the alias of <c>ms-btn</c>, with no markup renamed: wherever the sheet styles one of the three button classes
-    /// (the button, its primary and its danger look), the same rule styles the other.
+    /// Item 6: <c>ms-btn</c> is the one button class (#207). Its old alias, <c>ms-button</c>, with its primary and danger looks, is gone from every
+    /// stylesheet, component and script under <c>src/</c>: a rule that named it would style nothing, and a component that wore it would draw no button.
     /// </summary>
     [Fact]
-    public void Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either()
+    public void No_ms_button_class_token_remains_in_src()
     {
-        const string family = @"\.ms-(btn|button)(?<variant>-primary|-danger)?(?![A-Za-z0-9_-])";
+        string src = RepositoryRoot.Combine("src");
+        List<string> found = [];
 
-        List<string> missing = [];
-        foreach (Match match in RuleExpression().Matches(Css.Value))
+        foreach (string file in Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories))
         {
-            // A :not(.ms-btn) says what a rule leaves out, so it is not a use of the class.
-            List<string> selectors = [.. SplitSelectors(match.Groups["selectors"].Value).Select(static x => Regex.Replace(x.Trim(), @":not\([^)]*\)", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(5)))];
-            foreach (string selector in selectors)
+            if (!file.EndsWith(".css", StringComparison.Ordinal) && !file.EndsWith(".razor", StringComparison.Ordinal)
+                && !file.EndsWith(".cs", StringComparison.Ordinal) && !file.EndsWith(".js", StringComparison.Ordinal))
             {
-                Match named = Regex.Match(selector, family, RegexOptions.None, TimeSpan.FromSeconds(5));
-                if (!named.Success)
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                string other = named.Groups[1].Value == "btn" ? "button" : "btn";
-                string twin = selector.Remove(named.Index, named.Length).Insert(named.Index, ".ms-" + other + named.Groups["variant"].Value);
-                if (!selectors.Contains(twin))
-                {
-                    missing.Add(selector);
-                }
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (Regex.IsMatch(File.ReadAllText(file), @"(?<![\w-])ms-button(?!\w)", RegexOptions.None, TimeSpan.FromSeconds(10)))
+            {
+                found.Add(Path.GetRelativePath(src, file));
             }
         }
 
-        missing.Should().BeEmpty("every selector of a button class has its twin in the same rule");
+        found.Should().BeEmpty("the button class is ms-btn, with ms-btn-primary and ms-btn-danger; ms-button was its alias and is gone");
     }
 
     /// <summary>Item 6, second half: a link in a list or a table underlines on hover, and a button that is a link does not.</summary>
@@ -292,9 +291,9 @@ public partial class StylesheetTests
     {
         string section = Ux3LookSection();
 
-        string rule = Rule(".ms-table a:not(.ms-btn):not(.ms-button):hover", section);
+        string rule = Rule(".ms-table a:not(.ms-btn):hover", section);
         rule.Should().Contain("text-decoration: underline");
-        Matches(".ms-kv a:not(.ms-btn):not(.ms-button):hover", section).Should().HaveCount(1);
+        Matches(".ms-kv a:not(.ms-btn):hover", section).Should().HaveCount(1);
     }
 
     /// <summary>A focused row of the documents list draws an inset ring, as the row grid's rows do, and the ring keeps 3:1 against every row it can stand on.</summary>

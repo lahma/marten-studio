@@ -40,7 +40,7 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
             await ShowsAsync(Content(studio), "That is the whole stream.");
 
             await studio.Page.Locator("#ms-time-travel-type").SelectOptionAsync(new SelectOptionValue { Label = "OrderSummary (single-stream projection)" });
-            await studio.Page.Locator(".ms-time-travel-actions .ms-button-primary").ClickAsync();
+            await studio.Page.Locator(".ms-time-travel-actions .ms-btn-primary").ClickAsync();
             await ShowsAsync(studio.Page.Locator(".ms-time-travel-json"), "itemCount");
             await ShowsAsync(studio.Page.Locator(".ms-time-travel-json"), "Customer 2");
 
@@ -170,7 +170,7 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
             // enabled once a preview has SQL is asserted by the component test on an outdated file (the suite never presses it).
             ILocator apply = studio.Page.Locator("button.ms-schema-apply");
             await ShowsAsync(apply, "Apply");
-            (await apply.GetAttributeAsync("class")).Should().NotContain("ms-button-danger");
+            (await apply.GetAttributeAsync("class")).Should().NotContain("ms-btn-danger");
             (await apply.IsDisabledAsync()).Should().BeTrue("there is nothing to apply to a file that matches its options");
             await ShowsAsync(Content(studio), "there is nothing to apply until there is");
             await ShowsAsync(Content(studio), "Nothing to apply");

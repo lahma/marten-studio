@@ -19,7 +19,7 @@
 <div class="ms-page ms-tenants">
     <PageHeader Title="Tenants">
         <Actions>
-            <button type="button" class="ms-button ms-tenants-refresh" disabled="@loading" @onclick="RefreshAsync">Refresh</button>
+            <button type="button" class="ms-btn ms-tenants-refresh" disabled="@loading" @onclick="RefreshAsync">Refresh</button>
         </Actions>
     </PageHeader>
 
@@ -76,7 +76,7 @@
                    @bind="filterText"
                    @bind:event="oninput"
                    @onkeydown="OnFilterKeyAsync" />
-            <button type="button" class="ms-button ms-tenants-filter-apply" @onclick="ApplyFilterAsync">Filter</button>
+            <button type="button" class="ms-btn ms-tenants-filter-apply" @onclick="ApplyFilterAsync">Filter</button>
         </div>
 
         <div class="ms-tenants-notes">
@@ -189,7 +189,7 @@
                                             <a href="@Open(EventLinks.StreamsRoute, row)">Streams</a>
                                             <a href="@Open(EventLinks.FeedRoute, row)">Feed</a>
                                             <a href="@Open(EventLinks.ProjectionsRoute, row)">Projections</a>
-                                            <button type="button" class="ms-button ms-tenants-select" @onclick="() => SelectAsync(row)">Select</button>
+                                            <button type="button" class="ms-btn ms-tenants-select" @onclick="() => SelectAsync(row)">Select</button>
                                         }
                                     </td>
                                 </tr>

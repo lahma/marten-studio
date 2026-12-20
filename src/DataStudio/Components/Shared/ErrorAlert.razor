@@ -4,7 +4,7 @@
         <span>@Message</span>
         @if (OnRetry.HasDelegate)
         {
-            <button type="button" class="ms-button ms-button-danger" @onclick="RetryAsync">
+            <button type="button" class="ms-btn ms-btn-danger" @onclick="RetryAsync">
                 @(string.IsNullOrWhiteSpace(RetryText) ? "Retry" : RetryText)
             </button>
         }

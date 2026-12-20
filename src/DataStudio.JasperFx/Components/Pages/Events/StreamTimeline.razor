@@ -11,7 +11,7 @@
 @if (HasMore)
 {
     <div class="ms-timeline-more">
-        <button type="button" class="ms-button" disabled="@IsLoading" @onclick="LoadMoreAsync">
+        <button type="button" class="ms-btn" disabled="@IsLoading" @onclick="LoadMoreAsync">
             @(IsLoading ? "Loading..." : LoadMoreText)
         </button>
     </div>

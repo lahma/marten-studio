@@ -220,29 +220,29 @@
                    span rather than an <a> with a class on it. *@
                 @if (OffsetValue > 0)
                 {
-                    <a class="ms-button" href="@OffsetHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
+                    <a class="ms-btn" href="@OffsetHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
                 }
                 else
                 {
-                    <span class="ms-button ms-btn-disabled" aria-disabled="true">Previous</span>
+                    <span class="ms-btn ms-btn-disabled" aria-disabled="true">Previous</span>
                 }
                 <span class="ms-pagination-info">
                     from @((OffsetValue + 1).ToString(CultureInfo.InvariantCulture))
                 </span>
                 @if (page.HasMore)
                 {
-                    <a class="ms-button" href="@OffsetHref(OffsetValue + PageSize)">Next</a>
+                    <a class="ms-btn" href="@OffsetHref(OffsetValue + PageSize)">Next</a>
                 }
             }
             else
             {
                 @if (!string.IsNullOrEmpty(Cursor))
                 {
-                    <a class="ms-button" href="@CursorHref(null)">First page</a>
+                    <a class="ms-btn" href="@CursorHref(null)">First page</a>
                 }
                 @if (page.NextCursor is { } next)
                 {
-                    <a class="ms-button" href="@CursorHref(next.ToToken())">Next</a>
+                    <a class="ms-btn" href="@CursorHref(next.ToToken())">Next</a>
                 }
             }
         </nav>

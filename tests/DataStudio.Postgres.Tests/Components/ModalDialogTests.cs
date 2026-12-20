@@ -61,7 +61,7 @@ public class ModalDialogTests
 
         IRenderedComponent<ConfirmDialog> byDefault = Confirm(context);
         byDefault.Find("dialog").GetAttribute("role").Should().Be("alertdialog");
-        byDefault.Find(".ms-confirm-actions button").ClassList.Should().Contain("ms-button-danger").And.NotContain("ms-button-primary", "the 20 other uses of the dialog keep the danger style");
+        byDefault.Find(".ms-confirm-actions button").ClassList.Should().Contain("ms-btn-danger").And.NotContain("ms-btn-primary", "the 20 other uses of the dialog keep the danger style");
 
         IRenderedComponent<ConfirmDialog> primary = context.Render<ConfirmDialog>(parameters => parameters
             .Add(x => x.IsOpen, true)
@@ -69,7 +69,7 @@ public class ModalDialogTests
             .Add(x => x.ConfirmText, "Replay"));
         primary.Find("dialog").GetAttribute("role").Should().Be("dialog", "nothing is destroyed, so it is not an alert dialog");
         IElement confirm = primary.Find(".ms-confirm-actions button");
-        confirm.ClassList.Should().Contain("ms-button-primary").And.NotContain("ms-button-danger");
+        confirm.ClassList.Should().Contain("ms-btn-primary").And.NotContain("ms-btn-danger");
         confirm.TextContent.Trim().Should().Be("Replay");
         primary.FindAll(".ms-confirm-actions button")[^1].HasAttribute("data-ms-dialog-focus").Should().BeTrue("focus still goes to Cancel, never to the confirming button");
     }
@@ -139,14 +139,14 @@ public class ModalDialogTests
     {
         using BunitContext context = Context();
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, []);
-        IElement confirm = dialog.Find(".ms-confirm-actions .ms-button-danger");
+        IElement confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
         confirm.GetAttribute("aria-disabled").Should().Be("true");
         confirm.HasAttribute("disabled").Should().BeFalse("aria-disabled, not disabled: Tab still lands on it before the round trip that enables it (1.2-UX-FIX-FU)");
 
         // An input event and no change event: the keyboard visitor types and presses Tab, and Tab must land on Confirm.
         dialog.Find("#ms-confirm-input").Input("DailySales");
 
-        confirm = dialog.Find(".ms-confirm-actions .ms-button-danger");
+        confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
         confirm.HasAttribute("aria-disabled").Should().BeFalse();
         confirm.HasAttribute("disabled").Should().BeFalse();
     }
@@ -158,14 +158,14 @@ public class ModalDialogTests
         List<string> confirmed = [];
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
         dialog.Find("#ms-confirm-input").Input("Daily");
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         confirmed.Should().BeEmpty();
 
         dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         confirmed.Should().Equal("DailySales");
     }
@@ -197,7 +197,7 @@ public class ModalDialogTests
         IRenderedComponent<ConfirmDialog> dialog = Typed(context, confirmed);
 
         dialog.Find("#ms-confirm-input").Input("DailySales");
-        IElement confirm = dialog.Find(".ms-confirm-actions .ms-button-danger");
+        IElement confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
         confirm.Click();
         confirm.Click();
 
@@ -213,7 +213,7 @@ public class ModalDialogTests
 
         dialog.Find("#ms-confirm-input").Input("DailySales");
         dialog.Find("#ms-confirm-input").KeyDown(Key.Enter);
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         confirmed.Should().Equal("DailySales");
 
@@ -221,7 +221,7 @@ public class ModalDialogTests
         dialog.Render(parameters => parameters.Add(x => x.IsOpen, false));
         dialog.Render(parameters => parameters.Add(x => x.IsOpen, true));
         dialog.Find("#ms-confirm-input").Input("DailySales");
-        dialog.Find(".ms-confirm-actions .ms-button-danger").Click();
+        dialog.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         confirmed.Should().Equal("DailySales", "DailySales");
     }
@@ -242,8 +242,8 @@ public class ModalDialogTests
 
         dialog.Find("#ms-confirm-input").Input("DailySales");
 
-        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-button-danger").Click()).Should().Throw<InvalidOperationException>();
-        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-button-danger").Click()).Should().Throw<InvalidOperationException>();
+        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").Click()).Should().Throw<InvalidOperationException>();
+        FluentActions.Invoking(() => dialog.Find(".ms-confirm-actions .ms-btn-danger").Click()).Should().Throw<InvalidOperationException>();
 
         calls.Should().Be(2);
     }
@@ -256,7 +256,7 @@ public class ModalDialogTests
             .Add(x => x.IsOpen, true)
             .Add(x => x.ConfirmBlockedReason, "Nothing to do."));
 
-        IElement confirm = dialog.Find(".ms-confirm-actions .ms-button-danger");
+        IElement confirm = dialog.Find(".ms-confirm-actions .ms-btn-danger");
 
         confirm.HasAttribute("disabled").Should().BeTrue();
         confirm.HasAttribute("aria-disabled").Should().BeFalse();

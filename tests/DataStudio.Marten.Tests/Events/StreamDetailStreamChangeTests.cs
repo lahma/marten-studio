@@ -31,7 +31,7 @@ public class StreamDetailStreamChangeTests
     private const string First = "11111111-aaaa-4111-8111-111111111111";
     private const string Second = "22222222-bbbb-4222-8222-222222222222";
 
-    private const string ConfirmButton = ".ms-confirm-actions button.ms-button-danger";
+    private const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
 
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
@@ -139,7 +139,7 @@ public class StreamDetailStreamChangeTests
         IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
 
         // Not awaited: the replay waits on the gate, and the click's task with it.
-        Task replaying = page.Find(".ms-time-travel button.ms-button-primary").ClickAsync(new());
+        Task replaying = page.Find(".ms-time-travel button.ms-btn-primary").ClickAsync(new());
 
         context.Navigate(Url(Second) + "&agg=X.TimeTravelOrder&v=2");
         page.Render();
@@ -148,7 +148,7 @@ public class StreamDetailStreamChangeTests
         held.SetResult();
         await replaying;
 
-        page.WaitForAssertion(() => page.FindAll(".ms-time-travel button.ms-button-primary").Should().NotBeEmpty());
+        page.WaitForAssertion(() => page.FindAll(".ms-time-travel button.ms-btn-primary").Should().NotBeEmpty());
         page.FindAll(".ms-time-travel-json").Should().BeEmpty("the first stream's aggregate is not drawn under the second stream's header");
     }
 

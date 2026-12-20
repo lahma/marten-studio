@@ -89,7 +89,7 @@ public class SchemaScriptGatePageTests
         ClickButton(page, "Preview migration");
         page.Find(".ms-schema-apply").Click();
         page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-button-danger").Click();
+        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
 
         page.Find(".ms-alert-error[role=status]").TextContent.Should().Contain("The migration an apply runs spans every tenant");
     }
@@ -256,7 +256,7 @@ public class SchemaScriptGatePageTests
 
     private static void ClickButton(IRenderedComponent<SchemaPage> page, string text)
     {
-        foreach (var button in page.FindAll(".ms-schema-toolbar .ms-button"))
+        foreach (var button in page.FindAll(".ms-schema-toolbar .ms-btn"))
         {
             if (button.TextContent.Contains(text, StringComparison.Ordinal))
             {

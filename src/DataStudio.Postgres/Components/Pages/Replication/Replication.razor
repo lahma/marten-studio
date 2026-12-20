@@ -44,7 +44,7 @@
 <div class="ms-page ms-repl">
     <PageHeader Title="Replication" AboutKey="postgres/replication">
         <Actions>
-            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
+            <button type="button" class="ms-btn" @onclick="RefreshAsync" disabled="@(!interactive || busy)">Refresh</button>
         </Actions>
         <About>
             <p class="ms-repl-lead">
@@ -507,7 +507,7 @@
                                     <td class="@(string.IsNullOrEmpty(tablespace.Location) ? null : "ms-mono")">@(string.IsNullOrEmpty(tablespace.Location) ? "the data directory" : tablespace.Location)</td>
                                     <td>@(tablespace.ThisDatabase ? "yes" : "no")</td>
                                     <td>
-                                        <button type="button" class="ms-button ms-btn-sm" disabled="@(measuring is not null)" aria-describedby="ms-repl-measure-note"
+                                        <button type="button" class="ms-btn ms-btn-sm" disabled="@(measuring is not null)" aria-describedby="ms-repl-measure-note"
                                                 @onclick="() => MeasureAsync(tablespace.Name)">
                                             @(measuring == tablespace.Name ? "Measuring…" : "Measure")
                                         </button>

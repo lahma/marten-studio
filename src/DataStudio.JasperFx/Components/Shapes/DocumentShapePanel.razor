@@ -26,13 +26,13 @@
         <div class="ms-shape-actions">
             @if (running)
             {
-                <button type="button" class="ms-button" @onclick="CancelAsync">Cancel</button>
+                <button type="button" class="ms-btn" @onclick="CancelAsync">Cancel</button>
             }
             else
             {
-                <button type="button" class="ms-button" disabled="@RecheckDisabled" title="@RecheckTitle" @onclick="CheckAgainAsync">Check again</button>
+                <button type="button" class="ms-btn" disabled="@RecheckDisabled" title="@RecheckTitle" @onclick="CheckAgainAsync">Check again</button>
             }
-            <button type="button" class="ms-button" @onclick="CloseAsync">Close</button>
+            <button type="button" class="ms-btn" @onclick="CloseAsync">Close</button>
         </div>
     </div>
 
@@ -62,7 +62,7 @@
                 @if (AgeOf(shown) is not null)
                 {
                     @* The cache handed back a check made before this press: the time says so, and a new check is offered beside it. *@
-                    <button type="button" class="ms-button ms-btn-sm ms-shape-recheck" disabled="@RecheckDisabled" title="@RecheckTitle" @onclick="CheckAgainAsync">Check again</button>
+                    <button type="button" class="ms-btn ms-btn-sm ms-shape-recheck" disabled="@RecheckDisabled" title="@RecheckTitle" @onclick="CheckAgainAsync">Check again</button>
                 }
             </div>
 
