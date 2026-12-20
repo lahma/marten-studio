@@ -272,7 +272,7 @@ fi_event_progression
 the warning and critical thresholds a projection declares
 
 [RawJsonNote]
-Fisher keeps the document as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.
+Fisher keeps documents and events as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.
 
 [RebuildShardTimeoutOption]
 FisherOptions.RebuildShardTimeout

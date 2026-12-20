@@ -57,18 +57,23 @@ public class JsonRawViewTests
         view.Find(".ms-code").ClassList.Should().Contain("ms-code-wrap");
     }
 
+    /// <summary>#259: the footnote was Postgres's jsonb sentence for every caller that set none, so a Kafka record, a query plan or a Wolverine body said it too.</summary>
     [Fact]
-    public void The_note_about_jsonb_is_there_because_the_document_on_screen_is_not_the_bytes_that_were_written()
+    public void A_raw_view_with_no_storage_note_draws_no_footnote_and_never_the_jsonb_sentence()
     {
         using var context = new JsonTestContext();
 
         var view = context.Render<JsonRawView>(p => p.Add(c => c.Json, """{"a":1}"""));
 
-        view.Find(".ms-json-footnote").TextContent.Should().Contain("jsonb does not preserve member order");
+        view.FindAll(".ms-json-footnote").Should().BeEmpty();
+        view.Markup.Should().NotContainEquivalentOf("jsonb");
+
+        var empty = context.Render<JsonRawView>(p => p.Add(c => c.Json, """{"a":1}""").Add(c => c.StorageNote, string.Empty));
+        empty.FindAll(".ms-json-footnote").Should().BeEmpty("an empty note is no note");
     }
 
     [Fact]
-    public void A_store_that_is_not_Postgres_replaces_the_footnote_with_its_own()
+    public void A_caller_whose_text_is_a_stores_copy_says_so_in_its_own_footnote()
     {
         using var context = new JsonTestContext();
 

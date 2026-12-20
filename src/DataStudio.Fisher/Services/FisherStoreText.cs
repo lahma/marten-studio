@@ -195,7 +195,7 @@ internal sealed class FisherStoreText : StoreText
     public override string? EditorStorageNote => "Fisher saves the document as its type serializes it, so member order and whitespace follow the type.";
 
     /// <inheritdoc />
-    public override string RawJsonNote => "Fisher keeps the document as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.";
+    public override string RawJsonNote => "Fisher keeps documents and events as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.";
 
     /// <inheritdoc />
     /// <remarks>SQLite has no JSON containment operator and no index that serves one, so the search syntax help draws no line for it.</remarks>

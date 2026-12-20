@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Marten.Services;
 using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -38,6 +39,19 @@ public class EventCardTests
         // The body itself is still there, expanded one level, which is the whole point of the card.
         card.FindAll("[role=treeitem]").Should().NotBeEmpty();
         card.Find(".ms-json-tree").TextContent.Should().Contain("total");
+    }
+
+    /// <summary>The body of an event is the store's stored text, so its raw view carries the store's footnote (#259's cause: the shell no longer says jsonb to everyone).</summary>
+    [Fact]
+    public async Task The_raw_view_of_an_events_body_carries_the_stores_footnote()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        IRenderedComponent<EventCard> card = Render(context);
+
+        await card.Find(".ms-event-card-more").ClickAsync(new());
+        card.FindAll(".ms-json-toolbar button, .ms-json-toolbar a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+
+        card.Find(".ms-json-footnote").TextContent.Trim().Should().Be(MartenStoreText.Instance.RawJsonNote);
     }
 
     [Fact]

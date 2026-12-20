@@ -183,6 +183,7 @@
                       ShowToolbar="_expanded"
                       ShowSearch="_expanded"
                       DownloadFileName="@($"{EventType}-{Sequence.ToString(CultureInfo.InvariantCulture)}.json")"
+                      StorageNote="@Settings.StoreText.RawJsonNote"
                       @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
         }
     </div>

@@ -74,6 +74,22 @@ public class KafkaRecordValueTests
         value.Markup.Should().Contain("Copy value").And.Contain("Copy JSONPath");
     }
 
+    /// <summary>#259's cause: the raw view of a record's value, in a host with no Postgres, said that jsonb does not preserve member order.</summary>
+    [Fact]
+    public async Task The_raw_view_of_a_JSON_value_carries_no_jsonb_footnote()
+    {
+        await using KafkaSearchRig rig = new(payloads: true);
+        rig.Topic("orders");
+        rig.Produce("orders", 0, 1, "k0", "{\"customer\":{\"id\":\"customer-042\"},\"total\":12.5}");
+
+        IRenderedComponent<KafkaRecordValue> value = Render(rig, await ReadAsync(rig, "orders", 0));
+        value.FindAll("button, a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+
+        value.FindAll(".ms-code-line").Should().NotBeEmpty("the raw view is showing");
+        value.FindAll(".ms-json-footnote").Should().BeEmpty();
+        value.Markup.Should().NotContainEquivalentOf("jsonb");
+    }
+
     [Fact]
     public async Task A_masked_value_draws_the_mask_and_the_note_above_it()
     {
