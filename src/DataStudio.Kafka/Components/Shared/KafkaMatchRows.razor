@@ -82,11 +82,11 @@
                         {
                             @if (OnChip.HasDelegate)
                             {
-                                <button type="button" class="ms-chip ms-k-chip" title="@chip.Value" @onclick="() => OnChip.InvokeAsync(chip)">@chip.Display</button>
+                                <button type="button" class="ms-chip ms-chip-mono ms-k-chip" title="@chip.Value" @onclick="() => OnChip.InvokeAsync(chip)">@chip.Display</button>
                             }
                             else
                             {
-                                <span class="ms-chip ms-k-chip" title="@chip.Value">@chip.Display</span>
+                                <span class="ms-chip ms-chip-mono ms-k-chip" title="@chip.Value">@chip.Display</span>
                             }
                         }
                         @if (links)

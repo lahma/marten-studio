@@ -47,7 +47,6 @@ public partial class StylesheetTests
     private static readonly string[] ChipRiders =
     [
         ".ms-k-chip", ".ms-k-profile-chip", ".ms-k-tail-chip", ".ms-k-tail-chip-live", ".ms-find-chip", ".ms-query-json-chip", ".ms-plan-critical-flag",
-        ".ms-follow-pill",
     ];
 
     /// <summary>Each tone sets the border, the fill and the text from one token pair, and nothing else.</summary>
@@ -88,6 +87,37 @@ public partial class StylesheetTests
     {
         Declaration(".ms-chip-button", "anchor-name").Should().Be("--ms-capability-anchor");
         Regex.Matches(Rule(".ms-chip-button"), @"[a-z-]+\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Should().HaveCount(1, "the pointer, the hover and the font moved to ms-chip-interactive");
+    }
+
+    /// <summary>The riders that moved onto the base keep only what the base cannot say.</summary>
+    [Theory]
+    [InlineData(".ms-k-chip", "cursor", "pointer")]
+    [InlineData(".ms-k-profile-chip", "flex-shrink", "0")]
+    public void A_chip_that_rides_on_the_base_keeps_only_what_the_base_cannot_say(string selector, string property, string value)
+    {
+        Declaration(selector, property).Should().Be(value);
+    }
+
+    /// <summary>
+    /// The JSON chip of a result cell is a button that is not drawn as one and says so with a pointer; its code font and size, which the base and
+    /// UX3-LOOK's UI-font rule made redundant, are gone. It has two rules (this one and UX3-LOOK's list), so it is read by its blocks.
+    /// </summary>
+    [Fact]
+    public void The_json_chip_of_a_result_cell_keeps_its_appearance_and_pointer_only()
+    {
+        List<string> blocks = Matches(".ms-query-json-chip");
+
+        blocks.Should().Contain(static x => x.Contains("appearance: none", StringComparison.Ordinal) && x.Contains("cursor: pointer", StringComparison.Ordinal));
+        blocks.Should().NotContain(static x => x.Contains("--ms-font-mono", StringComparison.Ordinal), "the base is the size, and UX3-LOOK's rule is the font");
+    }
+
+    /// <summary>A rule that only repeated the base, or that the later UI-font rule overrode, is gone; the class stays in the markup as a hook.</summary>
+    [Theory]
+    [InlineData(".ms-plan-chip")]
+    [InlineData(".ms-vector-chip")]
+    public void A_class_whose_declarations_all_moved_to_the_base_has_no_rule(string selector)
+    {
+        Matches(selector).Should().BeEmpty(selector + " is a hook: the base says everything it said");
     }
 
     /// <summary>

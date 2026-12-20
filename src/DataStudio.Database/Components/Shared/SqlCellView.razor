@@ -54,7 +54,7 @@ else if (Rich && IsKind(BinaryKind))
 else if (Rich && Vector is PgVectorColumn vector && PgVector.Preview(Text, IsTruncated) is { } preview)
 {
     <button type="button"
-            class="ms-chip ms-vector-chip"
+            class="ms-chip ms-chip-mono ms-vector-chip"
             title="@(PgVector.Describe(vector, preview) + " Open the whole value under the grid, to read or copy it.")"
             @onclick="OpenAsync"
             @onkeydown:stopPropagation="true">@vector.Spelling</button>

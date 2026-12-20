@@ -5301,8 +5301,6 @@ a.ms-event-chip:focus-visible {
 .ms-query-json-chip {
     appearance: none;
     cursor: pointer;
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-xs);
 }
 
 .ms-query-json-panel {
@@ -9986,11 +9984,6 @@ a.ms-schema-health-mark:focus-visible {
    long type or preview never widens the grid's column past its cut text.
    ========================================================================== */
 
-.ms-vector-chip {
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-xs);
-}
-
 .ms-vector-preview,
 .ms-vector-type {
     font-family: var(--ms-font-mono);
@@ -11739,10 +11732,6 @@ a.ms-schema-health-mark:focus-visible {
     font-family: var(--ms-font-mono);
     font-size: var(--ms-font-size-sm);
     overflow-wrap: anywhere;
-}
-
-.ms-plan-chip {
-    font-size: var(--ms-font-size-xs);
 }
 
 .ms-plan-share {
@@ -16222,8 +16211,6 @@ dialog.ms-modal::backdrop {
 .ms-k-chip {
     margin: 0 var(--ms-space-xs) var(--ms-space-xs) 0;
     cursor: pointer;
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-xs);
 }
 
 .ms-k-tombstone {
@@ -16764,7 +16751,6 @@ dialog.ms-modal::backdrop {
 /* The cluster selector's profile chip: Production in the danger colour, as the shell draws an environment; Test in the warning colour. */
 .ms-k-profile-chip {
     flex-shrink: 0;
-    white-space: nowrap;
 }
 
 .ms-k-profile-production {
