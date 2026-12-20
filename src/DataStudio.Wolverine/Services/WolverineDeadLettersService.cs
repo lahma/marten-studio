@@ -437,7 +437,7 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         WolverineDeadLetterDetail deadLetter = described.Value!;
 
-        actions.RecordDeadLetterOpened(entry.Store, deadLetter.TenantId, target);
+        await actions.RecordDeadLetterOpenedAsync(entry.Store, deadLetter.TenantId, parsed);
 
         return new WolverineOpening(WolverineOpeningStatus.Found, deadLetter, null);
     }
@@ -502,6 +502,43 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         await Observed(count).WaitAsync(cancellationToken).ConfigureAwait(false);
 
         return count.Result.TotalCount;
+    }
+
+    /// <summary>
+    /// The distinct message types of the dead letters a replay of selected rows would mark, each row read by its id (<c>DeadLetterEnvelopeByIdAsync</c>, the read of one dead letter): a read is never selected by message ids (hard rule 18), so this
+    /// is at most one read of a page's worth of rows, one after the other, under the caller's one runner. A row that no longer exists contributes no type.
+    /// </summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="ids">The rows named; at most <see cref="WolverineDeadLetterWrites.MaxSelected" />.</param>
+    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
+    internal static async Task<string[]> MessageTypesOfAsync(WolverineStoreEntry entry, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+    {
+        List<string> types = [];
+
+        foreach (Guid id in ids)
+        {
+            if (await LoadOneAsync(entry, id, cancellationToken).ConfigureAwait(false) is { } loaded)
+            {
+                types.Add(MessageTypeOf(loaded));
+            }
+        }
+
+        return [.. types.Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>The message type of a dead letter read by its id: the read service's alone is the one that reads a row's members.</summary>
+    /// <param name="loaded">What <see cref="LoadOneAsync" /> read.</param>
+    internal static string MessageTypeOf(WolverineLoadedDeadLetter loaded) => loaded.Row.MessageType;
+
+    /// <summary>The message types of the dead letters <paramref name="filter" /> matches: the keys of the groups of that dimension under the same filters (one read of the counts, never of a row).</summary>
+    /// <param name="entry">The store in scope.</param>
+    /// <param name="filter">The view the visitor confirmed.</param>
+    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
+    internal static async Task<string[]> MessageTypesOfAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
+    {
+        WolverineDeadLetterGroups groups = await QueryGroupsAsync(entry, filter with { Grouping = WolverineGrouping.MessageType, Page = 1 }, cancellationToken).ConfigureAwait(false);
+
+        return [.. groups.Groups.Select(static x => x.Key).Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>The query a write on a filtered set sends: the list's own query for the view (the same function builds both), with no paging that matters to a statement.</summary>

@@ -869,6 +869,41 @@ internal static class WolverineText
     /// <summary>The line a replay's dialog adds under the archived-any filter: the count and the replay are of the dead letters that are not archived.</summary>
     public const string ReplaySkipsArchived = "Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.";
 
+    // Your own audit record and replay policy (#254)
+
+    /// <summary>One message type a replay gate refused, with its reason.</summary>
+    /// <param name="name">The type's short name.</param>
+    /// <param name="reason">Why, as the gate said.</param>
+    public static string ReplayRefusedType(string name, string reason) => $"{name} ({reason})";
+
+    /// <summary>The count of refused types a sentence does not name.</summary>
+    /// <param name="count">How many.</param>
+    public static string AndMore(string count) => $"and {count} more";
+
+    /// <summary>The sentence of a replay that a gate refused: nothing was marked.</summary>
+    /// <param name="described">The refused types and their reasons.</param>
+    public static string ReplayRefused(string described) => $"Nothing was replayed: the application's replay policy refuses {described}.";
+
+    /// <summary>What a disabled Replay says about a type a gate refuses.</summary>
+    /// <param name="described">The refused types and their reasons.</param>
+    public static string ReplayRefusedHint(string described) => $"The application's replay policy refuses {described}.";
+
+    /// <summary>The audit's message of a replay that a gate refused.</summary>
+    /// <param name="names">The refused types' short names.</param>
+    public static string AuditReplayRefused(string names) => $"Not run: the application's replay policy refused {names}.";
+
+    /// <summary>The reason given for a type when its gate threw or did not answer in time: it refuses.</summary>
+    public const string ReplayGateFailedReason = "The application's replay policy could not be asked.";
+
+    /// <summary>The reason given for a refusal that carried none.</summary>
+    public const string ReplayRefusedNoReason = "no reason was given";
+
+    /// <summary>What a page says after a write that ran when the application's audit sink did not take its record.</summary>
+    public const string AuditRecordFailed = "The application's audit record could not be written.";
+
+    /// <summary>The audit's message of a replay of selected rows when none of them exists any more.</summary>
+    public const string AuditNoneNamedExists = "Not run: none of the dead letters named exists.";
+
     /// <summary>The refusal of a write that names no dead letter.</summary>
     public const string NothingSelected = "Select at least one dead letter first.";
 

@@ -20,7 +20,8 @@ internal sealed record WolverineAuditScope(string Store, string? TenantId);
 /// <param name="activity">The studio's way into the ring, which this writes through.</param>
 /// <param name="authenticationStateProvider">Who is asking, for the log's own line (the ring's entry names its user itself).</param>
 /// <param name="logger">Where events 9703 and 9704 go.</param>
-internal sealed class WolverineActionLog(StudioActivity activity, AuthenticationStateProvider authenticationStateProvider, ILogger<WolverineActionLog> logger)
+/// <param name="sinks">The host's own audit sinks, told of every replay, discard and opening beside the ring and the log (#254).</param>
+internal sealed class WolverineActionLog(StudioActivity activity, AuthenticationStateProvider authenticationStateProvider, ILogger<WolverineActionLog> logger, WolverineAuditSinks sinks)
 {
     /// <summary>The most characters of a target the ring keeps before an ellipsis, like the SQL console's.</summary>
     internal const int MaxTargetLength = 200;
@@ -62,37 +63,56 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     }
 
     /// <summary>
-    /// Records a replay or a discard (9700, 9701): written when it ran, when it failed and when it was not run (the count had changed, or nothing was named). The ring's entry says the outcome in one sentence; the log's line has the
-    /// store, the tenant, the scope, the filter in words, the count confirmed, the count affected and the outcome. Nothing of a body, a header or an exception message of a dead letter reaches either.
+    /// Records a replay or a discard (9700, 9701): written when it ran, when it failed, when it was not run and when a replay gate refused it. The ring's entry says the outcome in one sentence; the log's line has the
+    /// store, the tenant, the scope, the filter in words, the count confirmed, the count affected and the outcome. Nothing of a body, a header or an exception message of a dead letter reaches either. The host's audit sinks are
+    /// told last, each on its own, and the answer says whether every one took the record.
     /// </summary>
-    /// <param name="capability">The write.</param>
-    /// <param name="store">The store's address as the catalog lists it.</param>
-    /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
-    /// <param name="scope">What the write was aimed at: one, selected, or a filter.</param>
-    /// <param name="target">The ring's target: an id, a count of selected rows or the filter in words.</param>
+    /// <param name="write">What the write was: the capability, the store, the tenant and what it was aimed at.</param>
     /// <param name="filter">The filter in words, or the target for a smaller scope.</param>
-    /// <param name="confirmed">The count the visitor confirmed, for a set.</param>
     /// <param name="affected">How many Wolverine affected, or <see langword="null" /> when it did not report.</param>
     /// <param name="outcome">What happened.</param>
     /// <param name="kind">The kind of failure or of refusal.</param>
     /// <param name="message">The ring's one sentence.</param>
-    public void RecordWritten(WolverineCapability capability, string store, string? tenantId, string scope, string target, string filter, int? confirmed, int? affected, WolverineWriteOutcome outcome, string kind, string message)
+    /// <param name="refusedBecause">The gates' reasons, for a refusal; the host's sinks receive them and nothing else does.</param>
+    /// <returns><see langword="true" /> when every audit sink of the host took the record, or none is registered.</returns>
+    public async Task<bool> RecordWrittenAsync(WolverineWriteAudit write, string filter, int? affected, WolverineWriteOutcome outcome, string kind, string message, string? refusedBecause = null)
     {
-        string action = capability.ToString();
+        ArgumentNullException.ThrowIfNull(write);
 
-        Record(store, tenantId, action, target, outcome == WolverineWriteOutcome.Succeeded, message, capability);
+        string action = write.Capability.ToString();
+
+        Record(write.Store, write.TenantId, action, write.Target, outcome == WolverineWriteOutcome.Succeeded, message, write.Capability);
 
         string user = StudioVisitor.NameOf(authenticationStateProvider);
         string count = outcome == WolverineWriteOutcome.NotRun ? WolverineText.NotReported : affected?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? WolverineText.NotReported;
 
-        if (capability == WolverineCapability.ReplayDeadLetters)
+        if (write.Capability == WolverineCapability.ReplayDeadLetters)
         {
-            logger.DeadLettersReplayed(user, store, tenantId, scope, filter, confirmed, count, outcome, kind);
+            logger.DeadLettersReplayed(user, write.Store, write.TenantId, write.ScopeName, filter, write.Confirmed, count, outcome, kind);
         }
         else
         {
-            logger.DeadLettersDiscarded(user, store, tenantId, scope, filter, confirmed, count, outcome, kind);
+            logger.DeadLettersDiscarded(user, write.Store, write.TenantId, write.ScopeName, filter, write.Confirmed, count, outcome, kind);
         }
+
+        return await sinks.RecordAsync(
+            write.Capability == WolverineCapability.ReplayDeadLetters ? WolverineAuditAction.Replay : WolverineAuditAction.Discard,
+            write.Store,
+            write.TenantId,
+            write.Scope switch { WolverineWriteScope.One => WolverineAuditTarget.One, WolverineWriteScope.Selected => WolverineAuditTarget.Selected, _ => WolverineAuditTarget.Filter },
+            write.Ids,
+            write.Scope == WolverineWriteScope.Filter ? write.FilterWords : null,
+            write.Confirmed,
+            affected,
+            outcome switch
+            {
+                WolverineWriteOutcome.Succeeded => WolverineAuditOutcome.Succeeded,
+                WolverineWriteOutcome.Failed => WolverineAuditOutcome.Failed,
+                WolverineWriteOutcome.NotRun => WolverineAuditOutcome.NotRun,
+                WolverineWriteOutcome.Unknown => WolverineAuditOutcome.Unknown,
+                _ => WolverineAuditOutcome.Refused,
+            },
+            refusedBecause).ConfigureAwait(false);
     }
 
     /// <summary>Records a refusal by the store or write policy: a ring entry that says nothing about why. It is shown on the Activity screen only to a visitor who may read the store (<see cref="WolverineAuditGate" />).</summary>
@@ -107,14 +127,18 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
         logger.StoreDenied(StudioVisitor.NameOf(authenticationStateProvider), action, target, store, tenantId);
     }
 
-    /// <summary>Records that one dead letter, its headers and its body, was shown (9704): the store, the tenant and the id, and nothing of the body or the headers.</summary>
+    /// <summary>Records that one dead letter, its headers and its body, was shown (9704): the store, the tenant and the id, and nothing of the body or the headers. The host's audit sinks are told as well; a sink that fails does not hide what was shown.</summary>
     /// <param name="store">The store's address.</param>
     /// <param name="tenantId">The dead letter's own tenant, or <see langword="null" />.</param>
     /// <param name="id">The dead letter's id.</param>
-    public void RecordDeadLetterOpened(string store, string? tenantId, string id)
+    public async Task RecordDeadLetterOpenedAsync(string store, string? tenantId, Guid id)
     {
-        Record(store, tenantId, WolverineDeadLettersService.OpenAction, id, succeeded: true);
-        logger.DeadLetterOpened(StudioVisitor.NameOf(authenticationStateProvider), id, store, tenantId);
+        string target = id.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
+
+        Record(store, tenantId, WolverineDeadLettersService.OpenAction, target, succeeded: true);
+        logger.DeadLetterOpened(StudioVisitor.NameOf(authenticationStateProvider), target, store, tenantId);
+
+        await sinks.RecordAsync(WolverineAuditAction.Open, store, tenantId, WolverineAuditTarget.One, [id], null, null, null, WolverineAuditOutcome.Succeeded, null).ConfigureAwait(false);
     }
 
     /// <summary>The ring's bound for a target or a label: two hundred characters, then an ellipsis.</summary>

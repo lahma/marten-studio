@@ -7,6 +7,7 @@
 @inject StudioPreferences Preferences
 @inject WolverinePageLog PageLog
 @inject WolverineDeadLetterWrites Writes
+@inject WolverineReplayGates Gates
 @inject IWolverineDurabilityParts Durability
 @inject WolverineCapabilityGuard Capabilities
 
@@ -268,6 +269,7 @@
     private bool busy;
     private bool gone;
     private string? outcome;
+    private string? replayRefused;
 
     /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
@@ -311,7 +313,8 @@
     /// <summary>Why Replay is not offered: the capability, or an archived dead letter, which Wolverine's replay skips by id and marks nothing.</summary>
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
         ?? (deadLetter?.ArchivedAt is not null ? WolverineText.ReplayArchivedOneFirst : null)
-        ?? (deadLetter?.Replayable == true ? WolverineText.ReplayAlreadyMarked : null);
+        ?? (deadLetter?.Replayable == true ? WolverineText.ReplayAlreadyMarked : null)
+        ?? replayRefused;
 
     private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
 
@@ -552,6 +555,7 @@
 
             deadLetter = opening.DeadLetter;
             failure = opening.Failure;
+            replayRefused = await AskGatesAsync(entry, opening.DeadLetter, cancellationToken);
             gone = false;
             error = null;
             loading = false;
@@ -560,6 +564,22 @@
         {
             gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Asks the host's replay gates about this dead letter's message type up front (#254), so that Replay is drawn disabled, with the reason, for a type one refuses. A gate that throws reads as refused. The service's own question, before
+    /// a replay runs, is the real one; nothing is asked when the capability is off or the host registered no gate.
+    /// </summary>
+    private async Task<string?> AskGatesAsync(WolverineStoreEntry entry, WolverineDeadLetterDetail? letter, CancellationToken cancellationToken)
+    {
+        if (letter is null || !Gates.Any || Capabilities.OffReason(WolverineCapability.ReplayDeadLetters) is not null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<WolverineReplayRefusal> refusals = await Gates.CheckAsync([letter.MessageType], entry.Store, letter.TenantId, logFailures: false, cancellationToken);
+
+        return refusals.Count == 0 ? null : WolverineText.ReplayRefusedHint(WolverineReplayGates.Describe(refusals, WolverineDeadLetterWrites.RefusalsNamed));
     }
 
     public async ValueTask DisposeAsync()

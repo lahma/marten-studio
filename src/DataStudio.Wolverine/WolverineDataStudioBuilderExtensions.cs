@@ -90,6 +90,8 @@ public static class WolverineDataStudioBuilderExtensions
         // Scoped, because each is about one circuit: the visitor, the store it is pointed at and what it has been told.
         services.TryAddScoped<WolverineAuthorization>();
         services.TryAddScoped<WolverineState>();
+        services.TryAddScoped<WolverineAuditSinks>();
+        services.TryAddScoped<WolverineReplayGates>();
         services.TryAddScoped<WolverineActionLog>();
         services.TryAddScoped<WolverineStoresService>();
         services.TryAddScoped<WolverineDeadLettersService>();
