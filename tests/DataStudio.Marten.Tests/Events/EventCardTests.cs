@@ -41,18 +41,26 @@ public class EventCardTests
         card.Find(".ms-json-tree").TextContent.Should().Contain("total");
     }
 
-    /// <summary>The body of an event is the store's stored text, so its raw view carries the store's footnote (#259's cause: the shell no longer says jsonb to everyone).</summary>
+    /// <summary>A caller whose body is the store's stored text passes the store's footnote and the raw view shows it; a caller that passes none (the stepper's folded copy) shows none.</summary>
     [Fact]
-    public async Task The_raw_view_of_an_events_body_carries_the_stores_footnote()
+    public async Task The_raw_view_of_an_events_body_carries_the_footnote_its_caller_gives_and_none_otherwise()
     {
         using StudioComponentContext context = await NewContextAsync();
-        IRenderedComponent<EventCard> card = Render(context);
 
-        await card.Find(".ms-event-card-more").ClickAsync(new());
-        card.FindAll(".ms-json-toolbar button, .ms-json-toolbar a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal)).Click();
+        IRenderedComponent<EventCard> told = Render(context, p => p.Add(c => c.StorageNote, MartenStoreText.Instance.RawJsonNote));
+        await told.Find(".ms-event-card-more").ClickAsync(new());
+        RawButton(told).Click();
+        told.Find(".ms-json-footnote").TextContent.Trim().Should().Be(MartenStoreText.Instance.RawJsonNote);
 
-        card.Find(".ms-json-footnote").TextContent.Trim().Should().Be(MartenStoreText.Instance.RawJsonNote);
+        IRenderedComponent<EventCard> silent = Render(context);
+        await silent.Find(".ms-event-card-more").ClickAsync(new());
+        RawButton(silent).Click();
+        silent.FindAll(".ms-code-line").Should().NotBeEmpty();
+        silent.FindAll(".ms-json-footnote").Should().BeEmpty();
     }
+
+    private static IElement RawButton(IRenderedComponent<EventCard> card) =>
+        card.FindAll(".ms-json-toolbar button, .ms-json-toolbar a").First(static e => e.TextContent.Trim().StartsWith("Raw", StringComparison.Ordinal));
 
     [Fact]
     public async Task More_reveals_the_viewers_own_toolbar_and_says_so_on_the_button()

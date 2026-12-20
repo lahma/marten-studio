@@ -57,6 +57,12 @@ public partial class StylesheetTests
         Declaration(".ms-sidebar-brand-title", "text-overflow").Should().Be("ellipsis");
         Declaration(".ms-sidebar-brand-title", "white-space").Should().Be("nowrap");
 
+        string rule = Rule(".ms-sidebar-brand-title");
+        foreach (string clip in new[] { "position", "width", "height", "clip", "margin", "padding" })
+        {
+            rule.Should().NotMatchRegex(@"(?m)^\s*" + clip + @"\s*:", $"the narrow rail's sr-only clip owns '{clip}', and a rule here would compete with it");
+        }
+
         string block = MediaBlock("max-width: 1024px", ".ms-nav-link-text");
         Matches(".ms-sidebar-brand-title", block).Should().BeEmpty("the collapsed rail's clip is the .ms-sidebar-brand-text rule, which a host's title also wears");
     }
