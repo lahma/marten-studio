@@ -205,10 +205,8 @@ public partial class WolverineCallAllowListTests
         (Scheduled, typeof(ScheduledMessageSummary), "Int32 get_Attempts()", "read: a fact of one scheduled message of the table"),
         (Scheduled, typeof(ScheduledMessageSummary), "System.String get_TenantId()", "read: a fact of one scheduled message of the table"),
         (Scheduled, typeof(ScheduledMessageSummary), "Wolverine.Persistence.Durability.ScheduledMessageManagement.ScheduledMessageSource get_Source()", "read: a fact of one scheduled message of the table"),
-        (Scheduled, typeof(ScheduledMessageSummary), "System.DateTimeOffset get_SentAt()", "read: a fact of one scheduled message of the table, when it was scheduled"),
         (Scheduled, typeof(ScheduledMessageSummary), "System.String get_SagaId()", "read: a fact of one scheduled message, shown when its row is opened"),
         (Scheduled, typeof(ScheduledMessageSummary), "System.String get_GroupId()", "read: a fact of one scheduled message, shown when its row is opened"),
-        (Scheduled, typeof(ScheduledMessageSummary), "Boolean get_IsCancellable()", "read: a fact of one scheduled message, shown when its row is opened (the studio cancels nothing)"),
         (Scheduled, typeof(ScheduledMessageCount), "System.String get_MessageType()", "read: a group of the grouped table"),
         (Scheduled, typeof(ScheduledMessageCount), "Int32 get_Count()", "read: a group of the grouped table"),
 

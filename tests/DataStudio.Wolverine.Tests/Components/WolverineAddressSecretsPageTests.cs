@@ -76,7 +76,7 @@ public class WolverineAddressSecretsPageTests
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
 
         // Open each node's agents (a button of the page); the restrictions and the records are in the markup, folded.
-        foreach (AngleSharp.Dom.IElement toggle in page.FindAll("button").Where(static x => x.TextContent.Contains("Show agents", StringComparison.Ordinal)))
+        foreach (AngleSharp.Dom.IElement toggle in page.FindAll("button").Where(static x => x.TextContent.Contains("Agents (", StringComparison.Ordinal)))
         {
             toggle.Click();
         }

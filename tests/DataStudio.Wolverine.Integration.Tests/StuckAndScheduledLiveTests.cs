@@ -139,6 +139,58 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
         }
     }
 
+    /// <summary>
+    /// What a PostgreSQL store's own scheduled query returns of a message is what the opened row shows (D57): the id, and the saga id (read from the stored body) and the group id (its own column), which a message that has them is drawn with.
+    /// The query selects no sent time and leaves "can be cancelled" at Wolverine's default, so the row shows neither: a sent time would read "Not recorded" for every row, and a default is not an answer.
+    /// </summary>
+    [Fact]
+    public async Task A_scheduled_message_opens_to_its_id_and_the_saga_and_group_ids_the_store_returns_and_to_no_sent_time_or_cancellability()
+    {
+        string connection = await fixture.CreateDatabaseAsync("wm7_scheduled_open", TestContext.Current.CancellationToken);
+        using IHost host = await LiveWolverine.StartAsync(options => options.PersistMessagesWithPostgresql(connection, "wolverine"));
+
+        try
+        {
+            WolverineStoreEntry store = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+            SeedProbe probe = new(store);
+
+            Guid linked = await probe.ScheduledAsync("Seeded.Reminder", TimeSpan.FromHours(1), "saga-live-7", "booking/live-42");
+            Guid plain = await probe.ScheduledAsync("Seeded.Expiry", TimeSpan.FromHours(2));
+
+            using WolverineShellContext context = LiveWolverine.Context(host);
+            var page = LiveWolverine.RenderScheduled(context);
+
+            page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Message type", "Address", "Attempts", "Details");
+            page.FindAll("table.ms-table tbody button[aria-expanded]").Should().HaveCount(2);
+
+            page.FindAll("table.ms-table tbody button[aria-expanded]")[0].Click();
+            page.FindAll("table.ms-table tbody button[aria-expanded]")[1].Click();
+
+            page.WaitForAssertion(() => page.FindAll("div[role=group]").Should().HaveCount(2));
+            AngleSharp.Dom.IElement first = page.FindAll("div[role=group]")[0];
+            AngleSharp.Dom.IElement second = page.FindAll("div[role=group]")[1];
+            string[] firstFacts = [.. first.QuerySelectorAll(".ms-kv-row").Select(static x => x.QuerySelector(".ms-kv-key")!.TextContent.Trim() + ": " + x.QuerySelector(".ms-kv-value")!.TextContent.Trim())];
+
+            firstFacts.Should().HaveCount(3);
+            firstFacts[0].Should().StartWith("Envelope id: " + linked.ToString("D"));
+            firstFacts[1].Should().Be("Saga id: saga-live-7");
+            firstFacts[2].Should().Be("Group id: booking/live-42");
+            second.QuerySelector("code")!.TextContent.Should().Be(plain.ToString("D"));
+            second.TextContent.Should().Contain("Wolverine records no saga and no group for this message.");
+
+            foreach (AngleSharp.Dom.IElement opened in new[] { first, second })
+            {
+                opened.TextContent.Should().NotContain("Sent at").And.NotContain("Not recorded").And.NotContain("cancel", "Wolverine's own query leaves it at its default for a store's rows, so the page shows none");
+            }
+
+            page.Markup.Should().NotContain("Sent at");
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <summary>Seeds one envelope at a time through Wolverine's own inbox and outbox.</summary>
     /// <param name="store">The store.</param>
     private sealed class SeedProbe(WolverineStoreEntry store)
@@ -147,6 +199,6 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
 
         public Task<Guid> OutgoingAsync(int owner) => LiveWolverine.SeedEnvelopeAsync(store.MessageStore, EnvelopeStatus.Outgoing, owner, "Seeded.Outgoing");
 
-        public Task<Guid> ScheduledAsync(string type, TimeSpan from) => LiveWolverine.SeedEnvelopeAsync(store.MessageStore, EnvelopeStatus.Scheduled, 0, type, DateTimeOffset.UtcNow + from);
+        public Task<Guid> ScheduledAsync(string type, TimeSpan from, string? sagaId = null, string? groupId = null) => LiveWolverine.SeedEnvelopeAsync(store.MessageStore, EnvelopeStatus.Scheduled, 0, type, DateTimeOffset.UtcNow + from, sagaId, groupId);
     }
 }

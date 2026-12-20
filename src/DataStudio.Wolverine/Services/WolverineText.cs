@@ -1052,7 +1052,8 @@ internal static class WolverineText
     public const string ScheduledAbout =
         "These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. "
         + "There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. "
-        + "Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing.";
+        + "Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing. "
+        + "Open a row for its envelope id and its saga and group ids; Wolverine's scheduled-message query returns no body, no headers and no sent time, and the studio makes none of Wolverine's reads that would, so they are not shown.";
 
     /// <summary>The accessible name of the filter row of the Scheduled messages page.</summary>
     public const string ScheduledFiltersLabel = "Scheduled message filters";
@@ -1090,9 +1091,6 @@ internal static class WolverineText
     /// <summary>The header of the due time.</summary>
     public const string ColumnDue = "Due";
 
-    /// <summary>The header of when a scheduled message was scheduled (sent).</summary>
-    public const string ColumnScheduledSentAt = "Sent at";
-
     /// <summary>The header of the column that opens a scheduled message.</summary>
     public const string ColumnScheduledDetails = "Details";
 
@@ -1102,39 +1100,23 @@ internal static class WolverineText
     /// <summary>The label of a scheduled message's group id.</summary>
     public const string FactGroupId = "Group id";
 
-    /// <summary>The label of whether Wolverine says a scheduled message can still be cancelled.</summary>
-    public const string FactCancellable = "Can be cancelled";
-
-    /// <summary>The word for a yes.</summary>
-    public const string Yes = "yes";
-
-    /// <summary>The word for a no.</summary>
-    public const string No = "no";
-
-    /// <summary>The text of the button that opens a scheduled message's details.</summary>
-    public const string ScheduledShow = "Show";
-
-    /// <summary>The text of the button that closes a scheduled message's details.</summary>
-    public const string ScheduledHide = "Hide";
-
-    /// <summary>The label of the button that opens a scheduled message's details.</summary>
-    /// <param name="type">The message type's short name.</param>
-    public static string ShowScheduledDetails(string type) => $"Show details of {type}";
-
-    /// <summary>The label of the button that closes a scheduled message's details.</summary>
-    /// <param name="type">The message type's short name.</param>
-    public static string HideScheduledDetails(string type) => $"Hide details of {type}";
-
     /// <summary>The accessible name of the opened details of a scheduled message.</summary>
     /// <param name="type">The message type's short name.</param>
     public static string ScheduledDetailsOf(string type) => $"Details of the scheduled {type}";
 
+    /// <summary>The text of the button that opens and closes a scheduled message's details: it never changes, the button's expanded state says which it is.</summary>
+    public const string ScheduledDetailsButton = "Details";
+
+    /// <summary>The accessible name of that button: the message it belongs to, so that the rows tell apart.</summary>
+    /// <param name="type">The message type's short name.</param>
+    /// <param name="due">The due time as the page shows it, or <see langword="null" /> when Wolverine returned none.</param>
+    public static string ScheduledDetailsButtonName(string type, string? due) => due is null ? $"Details of {type}" : $"Details of {type}, due {due}";
+
+    /// <summary>What an opened scheduled message says when Wolverine's query returned neither a saga id nor a group id for it.</summary>
+    public const string NoSagaNoGroup = "Wolverine records no saga and no group for this message.";
+
     /// <summary>The label of the button that copies a scheduled message's envelope id.</summary>
     public const string CopyEnvelopeId = "Copy envelope id";
-
-    /// <summary>Why a scheduled message shows no body and no headers: D57, said on the page.</summary>
-    public const string ScheduledNoBodyNoHeaders =
-        "Wolverine's scheduled-message API returns no body and no headers, and the studio reads a store only through Wolverine's API, so they are not shown.";
 
     /// <summary>The header of the count of scheduled messages in a group.</summary>
     public const string ColumnScheduledCount = "Scheduled messages";
@@ -1260,13 +1242,14 @@ internal static class WolverineText
     /// <summary>The chip of a node whose health check is older than the stale node timeout.</summary>
     public const string ChipStale = "stale";
 
-    /// <summary>The button that opens a node's agents.</summary>
+    /// <summary>The button that opens and closes a node's agents: its text never changes, the button's expanded state says which it is.</summary>
     /// <param name="count">How many agents the node runs.</param>
-    public static string ShowAgents(string count) => $"Show agents ({count})";
+    public static string AgentsButton(string count) => $"Agents ({count})";
 
-    /// <summary>The button that closes a node's agents.</summary>
+    /// <summary>The accessible name of that button: its text, and the node it belongs to so that the rows tell apart.</summary>
     /// <param name="count">How many agents the node runs.</param>
-    public static string HideAgents(string count) => $"Hide agents ({count})";
+    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
+    public static string AgentsButtonName(string count, string node) => $"Agents ({count}) of {node}";
 
     /// <summary>The accessible name of a node's list of agents.</summary>
     /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>

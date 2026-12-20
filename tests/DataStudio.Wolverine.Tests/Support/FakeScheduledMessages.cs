@@ -42,17 +42,15 @@ public class FakeScheduledMessages : DispatchProxy
         return proxy;
     }
 
-    /// <summary>One scheduled message, as a database store reads it back.</summary>
+    /// <summary>One scheduled message, as a database store's own query reads it back: with no sent time (that query selects none) and with Wolverine's default of cancellable.</summary>
     /// <param name="messageType">The message type's name.</param>
     /// <param name="due">When it is due.</param>
     /// <param name="tenant">The tenant it was scheduled for.</param>
     /// <param name="destination">Where it goes.</param>
     /// <param name="attempts">How many attempts it has had.</param>
-    /// <param name="sentAt">When it was scheduled; the first of December 2026 at noon when none is given.</param>
     /// <param name="sagaId">The saga that scheduled it.</param>
     /// <param name="groupId">The group id it was scheduled with.</param>
-    /// <param name="cancellable">What Wolverine says of whether it can still be cancelled.</param>
-    public static ScheduledMessageSummary Message(string messageType = "Orders.RemindCustomer", DateTimeOffset? due = null, string? tenant = null, string destination = "local://orders/", int attempts = 0, DateTimeOffset? sentAt = null, string? sagaId = null, string? groupId = null, bool cancellable = true) => new()
+    public static ScheduledMessageSummary Message(string messageType = "Orders.RemindCustomer", DateTimeOffset? due = null, string? tenant = null, string destination = "local://orders/", int attempts = 0, string? sagaId = null, string? groupId = null) => new()
     {
         Id = Guid.NewGuid(),
         MessageType = messageType,
@@ -60,10 +58,8 @@ public class FakeScheduledMessages : DispatchProxy
         Destination = destination,
         Attempts = attempts,
         TenantId = tenant,
-        SentAt = sentAt ?? new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
         SagaId = sagaId,
         GroupId = groupId,
-        IsCancellable = cancellable,
     };
 
     private async Task<ScheduledMessageResults> QueryAsync(ScheduledMessageQuery query)

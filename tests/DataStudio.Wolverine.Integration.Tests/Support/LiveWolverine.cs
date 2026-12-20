@@ -254,11 +254,15 @@ internal static class LiveWolverine
     /// <param name="ownerId">The node that owns it, or 0.</param>
     /// <param name="messageType">The envelope's message type.</param>
     /// <param name="scheduledTime">When a scheduled envelope is due.</param>
-    public static async Task<Guid> SeedEnvelopeAsync(IMessageStore store, EnvelopeStatus status, int ownerId, string messageType = "Seeded", DateTimeOffset? scheduledTime = null)
+    /// <param name="sagaId">The saga id the envelope carries (Wolverine reads it back from the stored body).</param>
+    /// <param name="groupId">The group id the envelope carries (its own column).</param>
+    public static async Task<Guid> SeedEnvelopeAsync(IMessageStore store, EnvelopeStatus status, int ownerId, string messageType = "Seeded", DateTimeOffset? scheduledTime = null, string? sagaId = null, string? groupId = null)
     {
         Envelope envelope = Envelope(status, ownerId);
         envelope.MessageType = messageType;
         envelope.ScheduledTime = scheduledTime;
+        envelope.SagaId = sagaId;
+        envelope.GroupId = groupId;
 
         if (status == EnvelopeStatus.Outgoing)
         {

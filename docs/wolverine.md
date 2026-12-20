@@ -185,13 +185,14 @@ the stale times in force. A store that cannot answer one of these says so rather
 ### Scheduled messages
 
 A store's scheduled messages, 50 to a page: when each is due (in your time zone), its type, destination, attempts and tenant, with the ones past due
-marked, and when it was scheduled (sent at, "Not recorded" when Wolverine stored none); a due-time window; and counts per message type. There is no message-type
-filter: Wolverine applies it in memory over every scheduled row of that type, bodies included, so the counts per type stand in for it.
+marked; a due-time window; and counts per message type. There is no message-type filter: Wolverine applies it in memory over every scheduled row of that
+type, bodies included, so the counts per type stand in for it.
 
-A row opens in place (Show) to what Wolverine's summary of it holds: the envelope id (copyable), when it was sent, its saga id and group id when it has them, its
-tenant, where Wolverine holds it and whether Wolverine says it can still be cancelled. **A scheduled message's body and headers are not shown**: Wolverine's
-scheduled-message API (`IScheduledMessages.QueryAsync`) returns neither, and the reads that would give them (the inbox, a whole-table read with bodies) are
-ones the module never makes, so the page says so instead. Nothing here cancels or reschedules a message.
+A row opens in place (the Details button) to its envelope id (copyable) and, when Wolverine returned them, its saga id and group id; a message that has neither
+says so. **A scheduled message's body, its headers and the time it was scheduled are not shown**: Wolverine's scheduled-message query (`IScheduledMessages.QueryAsync`)
+returns none of them (a store's own query selects no sent time, so it would read "not recorded" for every row), and the studio makes none of Wolverine's reads
+that would, because it reads a store only through Wolverine's own store API and those reads load whole rows with their bodies. Nothing here cancels or
+reschedules a message.
 
 ### Nodes and agents
 
