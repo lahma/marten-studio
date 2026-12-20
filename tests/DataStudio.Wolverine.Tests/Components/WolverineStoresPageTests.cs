@@ -6,6 +6,9 @@ using DataStudio.Wolverine.Components.Pages;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 using Wolverine.Logging;
 using Wolverine.Persistence.Durability;
 
@@ -339,5 +342,66 @@ public class WolverineStoresPageTests
 
         FakeMessageStore.FetchCalls(main).Should().Be(1);
         FakeMessageStore.FetchCalls(billing).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_node_with_a_latched_sender_says_so_under_the_table_with_a_link_to_the_endpoints_and_one_without_says_nothing()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        WolverineAgentsSnapshot agents = new(
+            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null), new WolverineSendingAgentInfo("kafka://topic/audit", true, true, null), new WolverineSendingAgentInfo("local://ok", false, false, null)],
+            []);
+        using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(agents))));
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        IElement line = page.Find("p[role=status]");
+        Regex(line.TextContent).Should().Be("On this node, 2 senders are latched: what they would send stays in the outbox until they recover. Message handlers › Endpoints");
+        line.QuerySelector("a")!.GetAttribute("href").Should().Contain("wolverine/handlers");
+        line.Closest("[data-ms-main]").Should().BeNull("the table is the page's one main");
+        page.FindAll("[data-ms-main]").Should().ContainSingle();
+
+        (FakeStoreParts quietParts, _, _) = TwoStores();
+        using WolverineShellContext quiet = new(quietParts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", false, true, null)], [])))));
+
+        (await OpenAsync(quiet)).FindAll("p[role=status]").Should().BeEmpty("a node whose senders all send has nothing to say");
+    }
+
+    [Fact]
+    public async Task One_latched_sender_is_singular()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null)], [])))));
+
+        Regex((await OpenAsync(context)).Find("p[role=status]").TextContent).Should().StartWith("On this node, 1 sender is latched: what it would send stays in the outbox until it recovers.");
+    }
+
+    [Fact]
+    public async Task A_read_of_the_agents_that_throws_costs_the_line_and_not_the_table()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts, null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new ThrowingAgentParts())));
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
+        page.FindAll("p[role=status]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_visitor_who_may_see_no_store_is_told_nothing_of_the_node_either()
+    {
+        using WolverineShellContext context = new(new FakeStoreParts(), null, services => services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, null)], [])))));
+        context.Navigate("studio/wolverine");
+        IRenderedComponent<WolverineHome> page = context.Render<WolverineHome>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
+
+        page.FindAll("p[role=status]").Should().BeEmpty();
+    }
+
+    private sealed class ThrowingAgentParts : IWolverineAgentParts
+    {
+        public WolverineAgentsSnapshot Read() => throw new InvalidOperationException("secret");
     }
 }

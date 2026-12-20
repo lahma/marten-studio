@@ -4,6 +4,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IShellSettings Settings
 @inject WolverinePageLog PageLog
+@inject IWolverineAgentParts Agents
 
 @* The body of Message stores (D55, the monitor shape): the title with its About, one status line that links to what needs attention, then the table, which is the page's one main content. It lives under
    WolverinePageFrame and reads only once the frame has released reads, so prerendering reads no message store. The counts come from the module's shared snapshots (one read per store per refresh interval, whatever the
@@ -137,6 +138,12 @@
                     </table>
                 </TableScroll>
             </div>
+
+            @if (latchedSenders > 0)
+            {
+                @* This node's own view, read from memory (no store is read for it): a sender that stopped sending leaves what it would send in the outbox, which the counts above show growing. *@
+                <p class="ms-muted" role="status">@WolverineText.LatchedSendersLine(WolverineDisplay.Number(latchedSenders)) <a href="@HandlersHref">@WolverineText.LatchedSendersLink</a></p>
+            }
         }
     }
 </div>
@@ -149,6 +156,7 @@
     private IReadOnlyList<WolverineStoreRow> rows = [];
     private string? error;
     private string? refreshError;
+    private int latchedSenders;
     private bool loading = true;
     private bool disposed;
     private bool ready;
@@ -164,6 +172,8 @@
     private string ScheduledHref(string? store) => WolverineAddress.Href(WolverineAddress.ScheduledRoute, store, State.Tenant);
 
     private string StuckHref(string? store) => WolverineAddress.Href(WolverineAddress.StuckRoute, store, State.Tenant);
+
+    private string HandlersHref => WolverineAddress.Href(WolverineAddress.HandlersRoute, State.ActiveStore?.Store, State.Tenant);
 
     private string DeadLettersHref(string? store) => WolverineAddress.Href(WolverineAddress.DeadLettersRoute, store, State.Tenant);
 
@@ -293,12 +303,28 @@
             }
 
             rows = read;
+            latchedSenders = LatchedSenders();
             error = null;
             loading = false;
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    /// <summary>How many sending agents of this node are latched: in memory, and a failure of it costs this line only, never the table.</summary>
+    private int LatchedSenders()
+    {
+        try
+        {
+            return Agents.Read().LatchedSenders;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PageLog.Failed(WolverineText.MessageStoresTitle, e);
+
+            return 0;
         }
     }
 
