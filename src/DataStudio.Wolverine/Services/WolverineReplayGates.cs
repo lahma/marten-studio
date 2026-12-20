@@ -121,7 +121,7 @@ internal sealed class WolverineReplayGates(IEnumerable<IWolverineReplayGate> gat
 
             if (verdict is null)
             {
-                return Failed(gate, question, logFailures, new InvalidOperationException("The replay gate returned no verdict."));
+                return Failed(gate, question, logFailures, new InvalidOperationException(WolverineText.ReplayGateNoVerdict));
             }
 
             return verdict.Allowed ? null : Clean(verdict.Reason);
