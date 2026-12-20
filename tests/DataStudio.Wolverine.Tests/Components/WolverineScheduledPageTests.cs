@@ -61,13 +61,33 @@ public class WolverineScheduledPageTests
         IRenderedComponent<WolverineScheduled> page = Open(context);
 
         page.Find("h1").TextContent.Should().Be("Scheduled messages");
-        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Message type", "Address", "Attempts");
-        Row(page, 0).Should().Equal("3 minutes ago past due", "Remind", "local://orders/", "2");
-        Row(page, 1).Should().Equal("in 5 minutes", "Expire", "local://orders/", "0");
+        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Address", "Attempts");
+        Row(page, 0).Should().Equal("3 minutes ago past due", "18 days ago", "Remind", "local://orders/", "2");
+        Row(page, 1).Should().Equal("in 5 minutes", "18 days ago", "Expire", "local://orders/", "0");
         page.FindAll("table.ms-table tbody tr")[0].QuerySelector("td span[title]")!.GetAttribute("title").Should().Be("2026-12-19 11:57:00", "the exact time, in the circuit's zone");
         page.FindAll(".ms-chip-warning").Should().ContainSingle().Which.TextContent.Should().Be("past due");
         page.FindAll("[class*='stripe']").Should().BeEmpty("a state chip, not a stripe");
         Text(page.Find(".ms-fact-line")).Should().Contain("2 scheduled messages");
+    }
+
+    [Fact]
+    public void A_row_has_its_sent_time_relative_with_the_exact_time_on_hover_and_a_year_one_time_is_not_recorded_in_muted_words()
+    {
+        (WolverineShellContext context, FakeScheduledMessages items) = Rig();
+        using WolverineShellContext owner = context;
+        items.Items.AddRange([
+            FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(1), sentAt: Now.AddMinutes(-3)),
+            FakeScheduledMessages.Message("Orders.Expire", Now.AddMinutes(2), sentAt: DateTimeOffset.MinValue)]);
+
+        IRenderedComponent<WolverineScheduled> page = Open(context);
+
+        AngleSharp.Dom.IElement recorded = page.FindAll("table.ms-table tbody tr")[0].QuerySelectorAll("td")[1];
+        Text(recorded).Should().Be("3 minutes ago");
+        recorded.QuerySelector("span[title]")!.GetAttribute("title").Should().Be("2026-12-19 11:57:00");
+        AngleSharp.Dom.IElement none = page.FindAll("table.ms-table tbody tr")[1].QuerySelectorAll("td")[1];
+        Text(none).Should().Be("Not recorded");
+        none.QuerySelector("span")!.ClassList.Should().Contain("ms-muted");
+        page.Markup.Should().NotContain("0001", "the first year is never drawn as a time");
     }
 
     [Fact]
@@ -193,7 +213,7 @@ public class WolverineScheduledPageTests
 
         Text(page.Find(".ms-line-disclosure-text")).Should().Contain("every tenant's");
         page.FindAll("table thead th").Select(static x => x.TextContent).Should().Contain("Tenant");
-        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Message type", "Tenant", "Address", "Attempts");
+        page.FindAll("table thead th").Select(static x => x.TextContent).Should().Equal("Due", "Sent at", "Message type", "Tenant", "Address", "Attempts");
     }
 
     [Fact]

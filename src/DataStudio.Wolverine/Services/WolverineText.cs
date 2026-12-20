@@ -1090,6 +1090,9 @@ internal static class WolverineText
     /// <summary>The header of the due time.</summary>
     public const string ColumnDue = "Due";
 
+    /// <summary>The header of when a scheduled message was scheduled (sent).</summary>
+    public const string ColumnScheduledSentAt = "Sent at";
+
     /// <summary>The header of the count of scheduled messages in a group.</summary>
     public const string ColumnScheduledCount = "Scheduled messages";
 

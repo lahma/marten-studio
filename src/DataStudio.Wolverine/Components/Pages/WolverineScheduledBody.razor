@@ -141,6 +141,7 @@
                         <thead>
                             <tr>
                                 <th>@WolverineText.ColumnDue</th>
+                                <th>@WolverineText.ColumnScheduledSentAt</th>
                                 <th>@WolverineText.ColumnMessageType</th>
                                 @if (ShowTenant)
                                 {
@@ -171,6 +172,16 @@
                                         {
                                             @(" ")
                                             <span class="ms-chip ms-chip-warning">@WolverineText.ChipPastDue</span>
+                                        }
+                                    </td>
+                                    <td class="ms-table-cell">
+                                        @if (row.SentAt is { } sent)
+                                        {
+                                            <span title="@Preferences.FormatInSelectedTimeZone(sent, "yyyy-MM-dd HH:mm:ss")">@WolverineDisplay.Relative(sent, listed.Now)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="ms-muted">@WolverineText.TimeNotRecorded</span>
                                         }
                                     </td>
                                     <td class="ms-table-cell" title="@row.MessageType"><BreakableName Value="@WolverineDisplay.ShortName(row.MessageType)" /></td>

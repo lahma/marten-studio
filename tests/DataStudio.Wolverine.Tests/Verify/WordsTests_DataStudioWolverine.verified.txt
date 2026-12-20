@@ -217,6 +217,9 @@ Scheduled
 [ColumnScheduledCount]
 Scheduled messages
 
+[ColumnScheduledSentAt]
+Sent at
+
 [ColumnSent]
 Sent
 
