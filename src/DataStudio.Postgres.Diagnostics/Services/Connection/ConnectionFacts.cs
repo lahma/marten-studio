@@ -51,9 +51,10 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// <param name="CutOff">Of those, how many the studio might have identified had its walk not been cut off by its time bound or its cap.</param>
 /// <param name="PoolsWithoutCeiling">
 /// Of <paramref name="Pools" />, how many reported no <c>Maximum Pool Size</c> to the meter in the pass that read them, so that
-/// <paramref name="SumMaxPoolSize" /> does not include them. Npgsql's meter reports every pooling data source's ceiling, so in a pass
-/// where some reading has one, a reading without one is an unpooled data source (<paramref name="Unpooled" />), never a pool without a
-/// ceiling. A pool lacks one, then, only when the loaded Npgsql does not publish the ceiling at all (no reading of the pass has one).
+/// <paramref name="SumMaxPoolSize" /> does not include them. Npgsql's meter reports every pooling data source's ceiling, and from Npgsql 10 the usage
+/// of every data source, so a reading under Npgsql 10's instruments without a ceiling is an unpooled data source
+/// (<paramref name="Unpooled" />), never a pool without a ceiling. A pool lacks one, then, only under the older instruments (Npgsql 8 and
+/// 9, whose meter has no reading of an unpooled data source at all), where it is a data source created between the meter's two callbacks.
 /// </param>
 /// <param name="SharedOwnName">
 /// How many <b>other</b> pools of this process report under the same name as the data source's own pool, when that name is no
@@ -68,17 +69,20 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// </param>
 /// <param name="Unpooled">
 /// How many data sources of this process, counted by reporters, are not pools: they reported their connections to Npgsql's meter and no
-/// ceiling, in a pass where the loaded Npgsql did report ceilings (issue #251). A data source with <c>Pooling=false</c> is one - Npgsql
-/// reports an <c>UnpooledDataSource</c>'s usage and never a ceiling, which only a <c>PoolingDataSource</c> has. They are counted wherever
-/// they connect (a named one cannot be compared) and are in none of the other counts or in the sum. A name that also has a ceiling is a
-/// pool: a pooled and an unpooled data source sharing a name cannot be told apart. A pooled data source created between the meter's two
-/// callbacks reports no ceiling in that one pass, so it is counted here until the next.
+/// ceiling, under Npgsql 10's instruments, which publish the usage of every data source and a ceiling only for a pooling one (issue
+/// #251). A data source with <c>Pooling=false</c> is one - Npgsql reports an <c>UnpooledDataSource</c>'s usage and never a ceiling, which
+/// only a <c>PoolingDataSource</c> has. They are decided one reading at a time, so a host whose every data source is unpooled has only
+/// these. They are counted wherever they connect (a named one cannot be compared) and are in none of the other counts or in the sum. A name
+/// that also has a ceiling is a pool: a pooled and an unpooled data source sharing a name cannot be told apart. A pooled data source created
+/// between the meter's two callbacks reports no ceiling in that one pass, so it is counted here until the next. Under the older
+/// instruments a reading without a ceiling stays a pool without one (<paramref name="PoolsWithoutCeiling" />).
 /// </param>
 /// <param name="UnpooledConnections">
 /// The <c>Idle + Used</c> connections those <paramref name="Unpooled" /> data sources reported (for several reporters under one name, the
-/// reading's numbers once for each reporter, as the ceilings are added up).
+/// reading's numbers once for each reporter, as the ceilings are added up), or <see langword="null" /> when the reporters under a name
+/// disagreed: the observer keeps the last value under a name, so no number was reported.
 /// </param>
-internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0, int OwnHosts = 1, int Unpooled = 0, int UnpooledConnections = 0)
+internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0, int OwnHosts = 1, int Unpooled = 0, int? UnpooledConnections = 0)
 {
     /// <summary>
     /// The identity two pools must share to be one database's pools: the sorted, lower-cased <c>host:port</c> list, the database
@@ -125,17 +129,16 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
     {
         ArgumentNullException.ThrowIfNull(readings);
 
-        NpgsqlPoolReading[] all = [.. readings];
-        bool ceilings = PublishesCeilings(all);
-
-        return [.. all.Where(x => !IsUnpooled(x, ceilings) && Classify(x.PoolName) is (null, false)).Select(static x => x.PoolName)];
+        return [.. readings.Where(static x => !IsUnpooled(x) && Classify(x.PoolName) is (null, false)).Select(static x => x.PoolName)];
     }
 
-    /// <summary>Whether the loaded Npgsql published a ceiling for any reading of the pass: only a pooling data source has one.</summary>
-    private static bool PublishesCeilings(IEnumerable<NpgsqlPoolReading> readings) => readings.Any(static x => x.Max is not null);
-
-    /// <summary>Whether <paramref name="reading" /> is an unpooled data source (<see cref="Unpooled" />): no ceiling, in a pass where others have one.</summary>
-    private static bool IsUnpooled(NpgsqlPoolReading reading, bool ceilings) => ceilings && reading.Max is null;
+    /// <summary>
+    /// Whether <paramref name="reading" /> is an unpooled data source (<see cref="Unpooled" />): no ceiling under Npgsql 10's instruments,
+    /// which publish the usage of every data source and a ceiling only for a pooling one. Under the older ones an unpooled data source
+    /// is not read at all, so a reading without a ceiling is a pooling data source whose ceiling was not read in the same pass.
+    /// </summary>
+    private static bool IsUnpooled(NpgsqlPoolReading reading) =>
+        reading.Max is null && reading.Instruments == NpgsqlPoolInstruments.FromNpgsql10;
 
     /// <summary>The number of hosts in an <see cref="IdentityOf" /> (its sorted <c>host:port</c> list is the part before the first bar).</summary>
     private static int OwnHostsOf(string identity)
@@ -168,10 +171,8 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         ArgumentException.ThrowIfNullOrEmpty(identity);
         ArgumentNullException.ThrowIfNull(readings);
 
-        NpgsqlPoolReading[] all = [.. readings];
-        bool ceilings = PublishesCeilings(all);
         int unpooled = 0;
-        int unpooledConnections = 0;
+        int? unpooledConnections = 0;
         int pools = 0;
         int unparsed = 0;
         int noHost = 0;
@@ -180,14 +181,15 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         int withoutCeiling = 0;
         int sharedOwn = 0;
 
-        foreach (NpgsqlPoolReading reading in all)
+        foreach (NpgsqlPoolReading reading in readings)
         {
-            if (IsUnpooled(reading, ceilings))
+            if (IsUnpooled(reading))
             {
-                // Issue #251: usage with no ceiling, where Npgsql reports ceilings, is a data source with Pooling=false: not a pool, so
-                // it is in no name's count and no sum, however it is named.
+                // Issue #251: usage with no ceiling, under the instruments that publish a ceiling for every pool, is a data source with
+                // Pooling=false: not a pool, so it is in no name's count and no sum, however it is named. Reporters that disagree left
+                // no number: the observer keeps the last value under a name.
                 unpooled += reading.Reporters;
-                unpooledConnections += (reading.Idle + reading.Used) * reading.Reporters;
+                unpooledConnections = reading.Disagree ? null : unpooledConnections + (reading.Idle + reading.Used) * reading.Reporters;
                 continue;
             }
 

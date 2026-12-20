@@ -27,9 +27,11 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// and the verdict and the evidence count the pools it could not tell.
 /// </para>
 /// <para>
-/// <b>An unpooled data source is not a pool (issue #251).</b> Npgsql's meter reports the usage of every data source but a ceiling only
-/// for a pooling one, so in a pass where some reading has a ceiling, one without is a data source with <c>Pooling=false</c>: it is
+/// <b>An unpooled data source is not a pool (issue #251).</b> From Npgsql 10 the meter reports the usage of every data source but a
+/// ceiling only for a pooling one, so a reading under those instruments without a ceiling is a data source with <c>Pooling=false</c>,
+/// decided reading by reading (a host whose data sources are all unpooled, behind a pooler as C17 advises, has no pool at all): it is
 /// counted apart (<see cref="ConnectionPoolSiblings.Unpooled" />), never as a pool, a name to identify or a pool without a ceiling.
+/// Npgsql 8 and 9 do not read an unpooled data source, so under their instruments a reading without a ceiling stays a pool without one.
 /// </para>
 /// <para>
 /// <b>Why Info.</b> Several pools are often deliberate (a pool per tenant database is a different database and is not counted;
@@ -104,7 +106,8 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
         {
             evidence.Add(new(
                 "Unpooled data sources in this process, not counted",
-                siblings.Unpooled.ToString(CultureInfo.InvariantCulture) + ", " + Counted(siblings.UnpooledConnections, "connection", "connections") + " open now"));
+                siblings.Unpooled.ToString(CultureInfo.InvariantCulture)
+                    + (siblings.UnpooledConnections is { } open ? ", " + Counted(open, "connection", "connections") + " open now" : string.Empty)));
         }
 
         return HealthVerdict.Of(new HealthFinding
@@ -189,10 +192,12 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
         // Issue #251: a data source with Pooling=false is no pool, so it is said apart, whatever else the note says, and never counted.
         return siblings.Unpooled == 0
             ? note
-            : note + " This process also has " + Counted(siblings.Unpooled, "data source", "data sources") + " with Pooling=false and "
-                + Counted(siblings.UnpooledConnections, "connection", "connections") + " open on "
-                + (siblings.Unpooled == 1 ? "it" : "them") + ", which "
-                + (siblings.Unpooled == 1 ? "is not a pool and is" : "are not pools and are") + " not counted.";
+            : note + " This process also has " + Counted(siblings.Unpooled, "data source", "data sources") + " with Pooling=false, which "
+                + (siblings.Unpooled == 1 ? "is not a pool and is" : "are not pools and are") + " not counted"
+                + (siblings.UnpooledConnections is { } open
+                    ? "; " + Counted(open, "connection", "connections") + (open == 1 ? " is" : " are") + " open on " + (siblings.Unpooled == 1 ? "it" : "them")
+                    : string.Empty)
+                + ".";
     }
 
     private static string QuietNoteOfPools(ConnectionPoolSiblings siblings)

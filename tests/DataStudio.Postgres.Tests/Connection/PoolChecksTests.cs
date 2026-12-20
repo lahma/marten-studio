@@ -397,17 +397,17 @@ public sealed class PoolChecksTests
     }
 
     /// <summary>
-    /// A reading with no ceiling, in a pass where others report one, is an unpooled data source (#251) and no pool; where no reading
-    /// reports one (an Npgsql that publishes none) every pool is counted and says it did not report its ceiling.
+    /// A reading with no ceiling under Npgsql 10's instruments is an unpooled data source (#251) and no pool; under the older ones (which
+    /// read no unpooled data source) it is a pool that did not report its ceiling, and says so.
     /// </summary>
     [Fact]
-    public void A_reading_without_a_ceiling_is_unpooled_where_others_have_one_and_a_pool_without_one_where_none_does()
+    public void A_reading_without_a_ceiling_is_unpooled_under_npgsql_10_and_a_pool_without_one_under_the_older_instruments()
     {
         string identity = ConnectionPoolSiblings.IdentityOf("Host=db.example;Database=app;Username=app")!;
         NpgsqlPoolReading[] readings =
         [
             new("Host=db.example;Database=app;Username=app", 0, 0, 100),
-            new("Host=db.example;Database=app;Username=app", 1, 2, null),
+            new("Host=db.example;Database=app;Username=app", 1, 2, null) { Instruments = NpgsqlPoolInstruments.FromNpgsql10 },
             new("Host=db.example;Database=app;Username=app", 0, 0, 50, Reporters: 2),
         ];
 
@@ -415,9 +415,11 @@ public sealed class PoolChecksTests
             new ConnectionPoolSiblings(3, 200, 0, Unpooled: 1, UnpooledConnections: 3),
             "three pools reported 100 + 50 + 50, and the one without a ceiling is an unpooled data source, counted apart with its connections");
 
-        ConnectionPoolSiblings.Count(identity, [readings[1], readings[1]]).Should().Be(
+        NpgsqlPoolReading older = new("Host=db.example;Database=app;Username=app", 0, 0, null);
+
+        ConnectionPoolSiblings.Count(identity, [older, older]).Should().Be(
             new ConnectionPoolSiblings(2, null, 0, PoolsWithoutCeiling: 2),
-            "no reading of the pass has a ceiling: the loaded Npgsql publishes none, and nothing is called unpooled");
+            "Npgsql 8 and 9 read no unpooled data source, so a reading without a ceiling is a pool whose ceiling was not read in its pass");
     }
 
     [Theory]
