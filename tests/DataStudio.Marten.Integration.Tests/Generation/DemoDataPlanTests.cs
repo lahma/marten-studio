@@ -103,6 +103,37 @@ public class DemoDataPlanTests
     }
 
     /// <summary>
+    /// One process never makes the same run id twice, however many it makes in one second: the last part is a counter. Twelve random
+    /// bits made two ids of one second equal once in 4,096, which failed the 3.1.1 tag's first publish run.
+    /// </summary>
+    [Fact]
+    public void Run_ids_made_in_one_process_are_all_different()
+    {
+        string[] ids = [.. Enumerable.Range(0, 10_000).Select(static _ => DemoDataGenerator.NewRunId())];
+
+        ids.Should().OnlyHaveUniqueItems();
+    }
+
+    /// <summary>
+    /// The run id is the time to the second and eight hex digits: it sorts by when the run started, and the mailbox built on it
+    /// (<see cref="DemoDataWords.Email" />, under <c>customer.email</c>'s unique index) stays a short, valid local part for the
+    /// largest index any plan writes.
+    /// </summary>
+    [Fact]
+    public void A_run_id_is_short_sortable_and_safe_inside_an_email_address()
+    {
+        string id = DemoDataGenerator.NewRunId();
+
+        id.Should().MatchRegex("^g[0-9]{12}[0-9a-f]{8}$");
+
+        string email = DemoDataWords.Email(id, 9_999_999);
+        string local = email[..email.IndexOf('@', StringComparison.Ordinal)];
+
+        local.Should().MatchRegex("^[a-z0-9.]+$");
+        local.Length.Should().BeLessThanOrEqualTo(64, "RFC 5321 bounds a local part at 64 octets");
+    }
+
+    /// <summary>
     /// Content is a pure function of the seed, so a screenshot of the demo stays true across runs.
     /// </summary>
     [Fact]
