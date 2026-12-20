@@ -1,3 +1,7 @@
+# 3.1.1
+
+3.1.1 is the first patch release of the 3.1 line.
+
 # 3.1.0
 
 3.1.0 adds a fifteenth package, the Wolverine module, beside the fourteen of 3.0.1, with one fix in the Kafka engine and a header that keeps its row.
