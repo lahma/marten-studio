@@ -138,6 +138,11 @@ The home of the section: one row per store you may read whole, with its incoming
 dead-lettered and handled messages, as Wolverine counts them (`IMessageStoreAdmin.FetchCountsAsync`, exact counts, one query per store per refresh). A
 number that has a page links to it.
 
+When this node holds a latched sending agent, one line under the table says so (*On this node, 2 senders are latched: what they would send stays in the
+outbox until they recover.*) and links to the Endpoints panel of Message handlers, where each sender is named. A latched sender is a transport that stopped
+sending, such as a broker that is down: the outbox rows are owned by a live node, so Stuck messages lists none, and Outgoing only grows. The line is this node's
+own view, read from its memory (no store is read for it), and a node that holds no latched sender draws nothing.
+
 ### Dead letter queue
 
 A store's dead letters, 50 to a page, in the order Wolverine's own query returns them: when it failed, the message type, the exception type and the first line of its message, the
@@ -265,6 +270,16 @@ Wolverine's configuration with no database call. When Wolverine found no handler
 "Wolverine found no handlers" warning. A host that uses Wolverine for its HTTP endpoints only (Wolverine.HTTP) is told how many it maps and that it handles no
 messages, instead: the studio counts the endpoints of the application's own route table whose metadata holds a Wolverine chain, with no reference to
 WolverineFx.Http, and reads nothing else of them.
+
+The Endpoints panel adds two columns, **Sending** and **Listening**: what this node's sending agent and listener for each endpoint are doing, read from
+Wolverine's runtime in memory (`IWolverineRuntime.Endpoints`). Sending says *sending* (with the time of its last send on hover) or *latched*, in the warning
+tone, when the agent stopped sending and what it would send waits until it recovers; Listening says *accepting*, *too busy*, *paused*, *stopped*, *globally
+latched* or *unknown*, adds *faulted* when the receiver faulted for good (it looks alive and handles nothing), and the number of messages it holds. An
+endpoint this node has no agent for shows nothing. **This is the serving node's own view**: another node of the application has its own senders and listeners,
+which this page cannot see, so a broker outage that latches a sender on one node says nothing of the others. The panel's summary names what needs attention
+(*2 senders latched · 1 listener not accepting*) and the panel opens by itself when something does (a latched sender, or a listener that is not accepting,
+which includes one paused for a while by a circuit breaker); a visitor who closes it is not asked again until the next visit. Like the rest of the page, it
+asks only the shell's policy, and reads no message store. The studio only reads: it never pauses, restarts, unlatches or drains an agent.
 
 ## Addresses carry secrets
 
