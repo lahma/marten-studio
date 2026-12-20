@@ -127,7 +127,20 @@ internal static class LiveWolverine
     /// <param name="page">The page.</param>
     /// <param name="index">The row.</param>
     public static string[] Row(IRenderedComponent<WolverineHome> page, int index) =>
-        [.. page.FindAll("table.ms-table")[0].QuerySelectorAll("tbody tr")[index].QuerySelectorAll("td").Select(static x => System.Text.RegularExpressions.Regex.Replace(x.TextContent.Trim(), @"\s+", " "))];
+        [.. page.FindAll("table.ms-table")[0].QuerySelectorAll("tbody tr")[index].QuerySelectorAll("td").Select(static x => System.Text.RegularExpressions.Regex.Replace(CellText(x).Trim(), @"\s+", " "))];
+
+    /// <summary>A cell's text without the notes beside it (a hint's popover holds a sentence the cell's value is not).</summary>
+    private static string CellText(AngleSharp.Dom.IElement cell)
+    {
+        AngleSharp.Dom.IElement copy = (AngleSharp.Dom.IElement) cell.Clone(true);
+
+        foreach (AngleSharp.Dom.IElement note in copy.QuerySelectorAll(".ms-hint-popover"))
+        {
+            note.Remove();
+        }
+
+        return copy.TextContent;
+    }
 
     /// <summary>
     /// Puts <paramref name="counts" /> in a store through Wolverine's own inbox and outbox: incoming and scheduled envelopes, outgoing ones, handled ones (stored, then marked), and dead letters (stored, then moved).

@@ -596,7 +596,7 @@ masked
 message
 
 [MessageStoresAbout]
-Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own exact counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
+Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; above 10,000 rows its PostgreSQL store estimates a table's count from the planner's statistics, and the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
 
 [MessageStoresLabel]
 Message stores
@@ -785,7 +785,10 @@ none
 not reported
 
 [OldestOutgoingNotReportedWhy]
-Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), or the outbox emptied between Wolverine's count and its read of the oldest.
+Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), the outbox emptied between Wolverine's count and its read of the oldest, or Wolverine could not read the time it stored.
+
+[OldestOutgoingNotReportedWhyLabel]
+Why the oldest outgoing message is not reported
 
 [OtherTenant]
 Other…

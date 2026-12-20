@@ -49,7 +49,20 @@ public class WolverineStoresPageTests
     }
 
     private static string[] Row(IRenderedComponent<WolverineHome> page, int index) =>
-        [.. page.FindAll("table.ms-table tbody tr")[index].QuerySelectorAll("td").Select(static x => Regex(x.TextContent))];
+        [.. page.FindAll("table.ms-table tbody tr")[index].QuerySelectorAll("td").Select(static x => Regex(CellText(x)))];
+
+    /// <summary>A cell's text without the notes beside it (a hint's popover holds a sentence the cell's value is not).</summary>
+    private static string CellText(AngleSharp.Dom.IElement cell)
+    {
+        AngleSharp.Dom.IElement copy = (AngleSharp.Dom.IElement) cell.Clone(true);
+
+        foreach (AngleSharp.Dom.IElement note in copy.QuerySelectorAll(".ms-hint-popover"))
+        {
+            note.Remove();
+        }
+
+        return copy.TextContent;
+    }
 
     private static string Regex(string text) => System.Text.RegularExpressions.Regex.Replace(text.Trim(), @"\s+", " ");
 
@@ -95,7 +108,10 @@ public class WolverineStoresPageTests
         IElement notReported = page.Find("table.ms-table tbody tr:nth-child(1) td:nth-child(6) span");
         notReported.TextContent.Should().Be("not reported");
         notReported.ClassList.Should().Contain("ms-muted");
-        notReported.GetAttribute("title").Should().Be("Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), or the outbox emptied between Wolverine's count and its read of the oldest.");
+        notReported.HasAttribute("title").Should().BeFalse("the reason is a note a keyboard reaches, not a title alone");
+        IElement hint = page.Find("table.ms-table tbody tr:nth-child(1) td:nth-child(6) .ms-hint");
+        hint.QuerySelector("button")!.GetAttribute("aria-label").Should().Be("Why the oldest outgoing message is not reported");
+        hint.QuerySelector("[role=note]")!.TextContent.Should().Be("Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it), the outbox emptied between Wolverine's count and its read of the oldest, or Wolverine could not read the time it stored.");
         IElement none = page.Find("table.ms-table tbody tr:nth-child(2) td:nth-child(6) span");
         none.TextContent.Should().Be("none");
         none.ClassList.Should().Contain("ms-muted");
@@ -130,7 +146,7 @@ public class WolverineStoresPageTests
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("table.ms-table").Should().NotBeNull("the table is the page's main content");
-        page.FindAll("[style]").Should().BeEmpty("no inline style: the tokens of the stylesheet only");
+        page.FindAll("[style]").Where(static x => x.Closest(".ms-hint") is null).Should().BeEmpty("no inline style of the page's own: the shell's hint places its popover by an anchor of its own");
         page.FindAll("table.ms-table").Select(static x => x.ParentElement!.ClassList).Should().OnlyContain(static x => x.Contains("ms-table-scroll"), "D25: a table sits in its own scroll region");
         page.Find(".ms-about").HasAttribute("hidden").Should().BeTrue("the About is closed until asked for");
         page.Find(".ms-about").TextContent.Should().Contain("IMessageStoreAdmin.FetchCountsAsync");

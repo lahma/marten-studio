@@ -135,8 +135,15 @@ them. A live test on PostgreSQL renders every page and checks that no row and no
 ### Message stores
 
 The home of the section: one row per store you may read whole, with its incoming, scheduled (and how many are due), outgoing (and the age of the oldest),
-dead-lettered and handled messages, as Wolverine counts them (`IMessageStoreAdmin.FetchCountsAsync`, exact counts, one query per store per refresh). A
-number that has a page links to it.
+dead-lettered and handled messages, as Wolverine counts them (`IMessageStoreAdmin.FetchCountsAsync`, one query per store per refresh). A
+number that has a page links to it. The counts are Wolverine's own and are not always exact: in Wolverine 7.0.0 and 7.2.0 its PostgreSQL store counts the outbox and the dead letters (and, with
+inbox partitioning, each inbox partition) from `pg_class` estimates once the estimate reaches `ExactCountThreshold`, 10,000 rows, and exactly below it. The page cannot tell which numbers are
+estimates, so it marks none, and its About says so.
+
+*Oldest outgoing* is `PersistedCounts.OldestOutgoing`: *none* for an empty outbox, *not reported* (with its reason in a note a keyboard reaches) when the outbox holds messages and Wolverine gave no
+time. Wolverine measures it only where the store supports it and `Durability.OutboxStaleTime` is set, and it reads the time as the data source's default type for `timestamptz`, which an
+application whose Npgsql maps it to NodaTime's `Instant` (Marten.NodaTime) never gets a time from: Wolverine drops the value, and the column reads *not reported* whatever the outbox holds
+([JasperFx/wolverine#6806](https://github.com/JasperFx/wolverine/issues/6806), open). The note says "or Wolverine could not read the time it stored" for it.
 
 When this node holds a latched durable sender, the status line has a linked fact (*2 latched senders*) to the Endpoints panel of Message handlers, where each is
 named. Its note says what it explains of the table: a durable sender that stopped sending (a broker that is down, say) leaves what it would send in the outbox until
