@@ -92,7 +92,8 @@ internal static class LiveWolverine
     /// <param name="host">The running host.</param>
     /// <param name="configure">The module's options.</param>
     /// <param name="clock">The studio container's own clock, or <see langword="null" /> for the system's.</param>
-    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null, TimeProvider? clock = null) =>
+    /// <param name="more">Registers more in the studio's container: a host's own audit sink or replay gate.</param>
+    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null, TimeProvider? clock = null, Action<IServiceCollection>? more = null) =>
         new(
             PartsOf(host),
             configure,
@@ -105,6 +106,8 @@ internal static class LiveWolverine
                 {
                     services.Replace(ServiceDescriptor.Singleton(clock));
                 }
+
+                more?.Invoke(services);
             });
 
     /// <summary>Renders the Message stores page of a container and waits for it to settle on its one main content.</summary>

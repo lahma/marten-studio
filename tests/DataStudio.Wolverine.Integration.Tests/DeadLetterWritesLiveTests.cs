@@ -258,6 +258,52 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
     }
 
     [WolverineFact]
+    public async Task A_replay_gate_is_asked_about_the_types_of_the_selected_rows_read_by_their_ids_and_a_refusal_marks_nothing_in_the_database_and_the_sink_is_told()
+    {
+        string connection = await fixture.CreateDatabaseAsync("wm6_gate", TestContext.Current.CancellationToken);
+        using IHost host = await LiveWolverine.StartAsync(options => options.PersistMessagesWithPostgresql(connection, "wolverine"));
+
+        try
+        {
+            WolverineStoreEntry store = LiveWolverine.Stores(host).Stores.Should().ContainSingle().Which;
+            Guid fine = await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.PlaceOrder", new InvalidOperationException("seeded"));
+            Guid paid = await LiveWolverine.SeedDeadLetterAsync(store.MessageStore, "Seeded.ChargeCard", new InvalidOperationException("seeded"));
+
+            ScriptedReplayGate gate = new() { Answer = static type => type == "Seeded.ChargeCard" ? WolverineReplayVerdict.Refuse("it calls the payment provider") : WolverineReplayVerdict.Allow() };
+            RecordingAuditSink sink = new();
+            using WolverineShellContext context = LiveWolverine.Context(
+                host,
+                options => options.Capabilities = WolverineCapabilities.All(),
+                more: services =>
+                {
+                    services.AddSingleton<IWolverineReplayGate>(gate);
+                    services.AddSingleton<IWolverineAuditSink>(sink);
+                });
+
+            WolverineWriteResult refused = await WriteAsync(context, WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, store.Store, [fine, paid]));
+
+            refused.Status.Should().Be(WolverineWriteStatus.Refused);
+            refused.Sentence.Should().Contain("ChargeCard").And.Contain("it calls the payment provider");
+            gate.Asked.Select(static x => x.MessageType).Should().BeEquivalentTo(["Seeded.PlaceOrder", "Seeded.ChargeCard"]);
+            (await CountAsync(connection, "replayable")).Should().Be(0, "one refusal refuses the whole replay: nothing was marked");
+            sink.Records.Should().ContainSingle().Which.Outcome.Should().Be(WolverineAuditOutcome.Refused);
+
+            // Without the refused row the same gate allows, Wolverine marks the one row, and the sink is told it ran.
+            WolverineWriteResult allowed = await WriteAsync(context, WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, store.Store, [fine]));
+
+            allowed.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
+            (await CountAsync(connection, $"replayable and id = '{fine}'")).Should().Be(1);
+            (await CountAsync(connection, "replayable")).Should().Be(1);
+            sink.Records.Select(static x => x.Outcome).Should().Equal(WolverineAuditOutcome.Refused, WolverineAuditOutcome.Succeeded);
+            sink.Records[1].Affected.Should().Be(1);
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [WolverineFact]
     public async Task A_capability_that_is_off_and_a_write_policy_that_refuses_change_nothing_in_the_database()
     {
         string connection = await fixture.CreateDatabaseAsync("wm6_refused", TestContext.Current.CancellationToken);

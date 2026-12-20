@@ -49,8 +49,14 @@ Discarding
 [AuditEventIds]
 9700-9704
 
+[AuditNoneNamedExists]
+Not run: none of the dead letters named exists.
+
 [AuditNothingRun]
 Not run: no dead letter, or too many, were named.
+
+[AuditRecordFailed]
+The application's audit record could not be written.
 
 [AuditReplayed]
 Replayed
@@ -805,11 +811,17 @@ Replay marks the dead letters for replay. Wolverine's durability agent then move
 [ReplayExplanationOne]
 Replay marks this dead letter for replay. Wolverine's durability agent then moves it back to the inbox, where the application's handlers run it again. The studio sends nothing and runs no handler.
 
+[ReplayGateFailedReason]
+The application's replay policy could not be asked.
+
 [ReplayMatchingTitle]
 Replay all matching dead letters?
 
 [ReplayOneTitle]
 Replay this dead letter?
+
+[ReplayRefusedNoReason]
+no reason was given
 
 [ReplaySkipsArchived]
 Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.
@@ -1036,6 +1048,9 @@ Agents (<count>) of <node>
 [AgentsOf("<node>")]
 Agents of <node>
 
+[AndMore("<count>")]
+and <count> more
+
 [AssignedTo("<node>")]
  assigned to node <node>
 
@@ -1050,6 +1065,9 @@ all matching (<count> confirmed): <filter>
 
 [AuditMayHaveRun("<action>", "<kind>")]
 <action> may have run: the operation did not answer (<kind>).
+
+[AuditReplayRefused("<names>")]
+Not run: the application's replay policy refused <names>.
 
 [AuditSelected("<count>")]
 <count> selected
@@ -1185,6 +1203,15 @@ node <owner>
 
 [ReadOnlyHint("<option>")]
 Read-only: <option> is true, which turns every action that changes dead letters off.
+
+[ReplayRefused("<described>")]
+Nothing was replayed: the application's replay policy refuses <described>.
+
+[ReplayRefusedHint("<described>")]
+The application's replay policy refuses <described>.
+
+[ReplayRefusedType("<name>", "<reason>")]
+<name> (<reason>)
 
 [ReplaySelected("<count>")]
 Replay selected (<count>)

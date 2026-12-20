@@ -5,7 +5,7 @@ using PublicApiGenerator;
 namespace DataStudio.Wolverine.Tests;
 
 /// <summary>
-/// Snapshots the public surface of DataStudio.Wolverine (AGENTS.md D57, hard rule 7): one static class, two classes and one record, and nothing else. The module's components, once it has
+/// Snapshots the public surface of DataStudio.Wolverine (AGENTS.md D57, hard rule 7): one static class, two classes and one record, and the host's two seams (#254): the audit sink with its record and three enums, and the replay gate with its verdict. Nothing else. The module's components, once it has
 /// pages, are left out as the other baselines' are (D20).
 /// </summary>
 /// <remarks>
@@ -28,7 +28,7 @@ public class PublicApiTest
 
     /// <summary>The public types by name, so an extra one fails with its name rather than a diff.</summary>
     [Fact]
-    public void The_public_types_are_exactly_these_four_and_the_extension_class()
+    public void The_public_types_are_exactly_these_and_the_extension_class()
     {
         // Components are not counted (D20).
         Module.GetExportedTypes()
@@ -36,8 +36,15 @@ public class PublicApiTest
             .Select(static type => type.FullName!)
             .Order(StringComparer.Ordinal)
             .Should().Equal(
+            "DataStudio.Wolverine.IWolverineAuditSink",
+            "DataStudio.Wolverine.IWolverineReplayGate",
+            "DataStudio.Wolverine.WolverineAuditAction",
+            "DataStudio.Wolverine.WolverineAuditOutcome",
+            "DataStudio.Wolverine.WolverineAuditRecord",
+            "DataStudio.Wolverine.WolverineAuditTarget",
             "DataStudio.Wolverine.WolverineCapabilities",
             "DataStudio.Wolverine.WolverineModuleOptions",
+            "DataStudio.Wolverine.WolverineReplayVerdict",
             "DataStudio.Wolverine.WolverineStoreResource",
             "DataStudio.WolverineDataStudioBuilderExtensions");
     }
