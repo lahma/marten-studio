@@ -502,6 +502,9 @@ public class WolverineDeadLettersServiceTests
     [InlineData("Some.Namespace.LabelQueueItemsAdded", "Label", false)]
     [InlineData("LabelQueueItemsAdded", "ItemsAdded", false)]
     [InlineData("Some.Namespace.LabelQueueItemsAdded", "Other.LabelQueueItemsAdded", false)]
+    [InlineData("com.example.session.reserved.v1", "reserved.v1", true)]
+    [InlineData("com.example.session.completed.v1", "reserved.v1", false)]
+    [InlineData("com.example.session.reserved.v1", "v1", true)]
     public void A_type_is_what_was_typed_when_it_is_the_same_name_or_ends_with_it_after_a_dot_or_a_plus_ignoring_case(string key, string typed, bool matches) =>
         WolverineDeadLettersService.TypeMatches(key, typed).Should().Be(matches);
 
