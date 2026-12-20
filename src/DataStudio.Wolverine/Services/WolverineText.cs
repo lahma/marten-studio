@@ -233,7 +233,7 @@ internal static class WolverineText
     public const string DeadLettersAbout =
         "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
         + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
-        + "share lists every tenant's dead letters, each with its tenant. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
+        + "share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
 
     /// <summary>The accessible name of the queue's table of dead letters.</summary>
     public const string DeadLettersTableLabel = "Dead letters";
@@ -487,6 +487,17 @@ internal static class WolverineText
 
     /// <summary>What a time says when Wolverine recorded none (a message that failed before its time was read).</summary>
     public const string TimeNotRecorded = "Not recorded";
+
+    /// <summary>The muted marker after a failure time that is really the time the dead letter was sent (#274).</summary>
+    public const string SentMarker = "(sent)";
+
+    /// <summary>The title of a failure time that is the sent time: the exact time first, then why it stands there.</summary>
+    /// <param name="time">The exact time, in the circuit's zone.</param>
+    public static string SentTimeTitle(string time) => $"{time}. The time it was sent: this dead letter was recorded before Wolverine kept failure times.";
+
+    /// <summary>What the detail page says in place of a failure time Wolverine did not keep, beside the time it was sent.</summary>
+    /// <param name="sent">The sent time, in the circuit's zone.</param>
+    public static string FailedAtNotRecordedSent(string sent) => $"Not recorded (sent {sent})";
 
     /// <summary>The label of the time the message was sent.</summary>
     public const string FactSentAt = "Sent at";

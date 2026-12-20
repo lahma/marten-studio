@@ -86,6 +86,26 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
+    public void A_dead_letter_that_predates_failure_times_shows_its_sent_time_with_a_muted_marker_and_a_title_that_says_why()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Old", predatesFailureTimes: true));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.New"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        IElement old = page.FindAll("table.ms-table tbody tr").Single(static x => x.TextContent.Contains("Old", StringComparison.Ordinal)).QuerySelector("td")!;
+        Text(old).Should().EndWith("(sent)");
+        old.QuerySelector(".ms-muted")!.TextContent.Should().Be("(sent)");
+        old.QuerySelector("span[title]")!.GetAttribute("title").Should().Be("2026-12-01 10:00:00. The time it was sent: this dead letter was recorded before Wolverine kept failure times.");
+
+        IElement recorded = page.FindAll("table.ms-table tbody tr").Single(static x => x.TextContent.Contains("New", StringComparison.Ordinal)).QuerySelector("td")!;
+        Text(recorded).Should().NotContain("(sent)", "a recorded failure time is not marked");
+        recorded.QuerySelector("span[title]")!.GetAttribute("title").Should().Be("2026-12-01 10:00:00");
+    }
+
+    [Fact]
     public void A_group_with_no_recorded_time_says_not_recorded_in_both_time_cells_and_never_says_never()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
