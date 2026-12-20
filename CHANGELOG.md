@@ -20,6 +20,13 @@ Wolverine module. Nothing a host writes changes, and no public type or member mo
   filter in the address, as before (#258).
 - **Fix, Wolverine module, Dead letter detail:** the body's raw view says it is the body as Wolverine serialized it, and the endpoint a dead
   letter was received on is labelled "Received on", where "Received at" read as a time (#259).
+- **Fix, Wolverine module, Dead letter detail and Stuck messages:** a dead letter's stack trace is a block of the Exception panel, at the
+  panel's width, scrolling sideways in its own region and folded after its first lines, where it was only a narrow header row. A time
+  Wolverine did not record (a message that failed before its time was read) reads "Not recorded" on the detail page, in the list, in the
+  groups and on Stuck messages, where it read 0001-01-01 (#266).
+- **Fix, Wolverine module, Message stores:** Oldest outgoing says "none" for an empty outbox, and "not reported", with the reason, when
+  Wolverine gave no time for an outbox that holds messages; "n/a" now means only that the counts could not be read. The studio shows the time
+  Wolverine measures, which it does wherever `Durability.OutboxStaleTime` is set, as Wolverine 7 does by default (#267).
 - **Fix, Wolverine module, Nodes and agents:** an agent assignment record reads "`agent` assigned to node 2", "stopped on node 2" or "moved
   from node 1 to node 2", naming the nodes as the node table does, where it showed Wolverine's text with the node's id three times. Any other
   record keeps its text (#256).
