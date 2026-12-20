@@ -998,7 +998,6 @@
 
             // The suggestions are read when the circuit holds none for this store, or on an explicit Refresh; never when the list failed, the visitor may not read the whole store or this load is about to redirect.
             readKeys = redirect is null && failure is null && access is not WolverineRowAccess.NeedsWholeStore && (keysRefresh || !string.Equals(keysStore, entry.Store, StringComparison.Ordinal));
-            keysRefresh = false;
         }
         finally
         {
@@ -1009,7 +1008,9 @@
         if (readKeys && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
         {
             // Claimed before it is read, so that a load that starts meanwhile does not read it again; a read that failed is not repeated until a Refresh or another store.
+            // A Refresh's wish is cleared here and nowhere else: a load that never starts the read (the visitor moved on to another view meanwhile) leaves it for the next one.
             keysStore = entry.Store;
+            keysRefresh = false;
             await InvokeAsync(StateHasChanged);
             await ReadKeysAsync(entry, cancellationToken);
         }
