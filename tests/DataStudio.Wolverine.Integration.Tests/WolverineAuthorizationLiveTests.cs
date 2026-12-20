@@ -97,7 +97,7 @@ public class WolverineAuthorizationLiveTests(WolverineFixture fixture)
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(whole);
 
             page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
-            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_auth_a/wolverine", "0", "0", "0", "n/a", "0", "0");
+            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_auth_a/wolverine", "0", "0", "0", "none", "0", "0");
             page.Markup.Should().NotContain("t2").And.NotContain("wm4_auth_b").And.NotContain("wm4_auth_main");
         }
         finally

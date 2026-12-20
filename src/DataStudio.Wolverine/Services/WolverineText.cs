@@ -157,6 +157,15 @@ internal static class WolverineText
     /// <summary>What a count that was not read says.</summary>
     public const string NotRead = "n/a";
 
+    /// <summary>What the oldest outgoing message says when the outbox holds none: an empty outbox has no oldest message.</summary>
+    public const string OldestOutgoingNone = "none";
+
+    /// <summary>What the oldest outgoing message says when the outbox holds messages and Wolverine did not report when the oldest was stored.</summary>
+    public const string OldestOutgoingNotReported = "not reported";
+
+    /// <summary>The title of <see cref="OldestOutgoingNotReported" />: Wolverine fills the time only for a store that measures it (the relational stores, from 7.0.0 to 7.2.0), while the outbox stale time is set (by default since 7.0, unless the application removed it).</summary>
+    public const string OldestOutgoingNotReportedWhy = "Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it).";
+
     /// <summary>
     /// The line a store shows in place of its counts when they are the whole store's and the visitor's access, or the tenant filter, is of one tenant: Wolverine keeps no tenant filter inside one database, so the counts of a
     /// store its tenants share are every tenant's. It names no policy and no tenant.

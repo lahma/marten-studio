@@ -60,8 +60,8 @@ public class WolverineStoresPageTests
         page.Find("h1").TextContent.Should().Be("Message stores");
         page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal(
             "Kind", "Database / schema", "Incoming", "Scheduled", "Outgoing", "Oldest outgoing", "Dead letters", "Handled");
-        Row(page, 0).Should().Equal("main", "app/wolverine", "1,234", "5 (2 due)", "6", "n/a", "14", "7,000");
-        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "n/a", "0", "3");
+        Row(page, 0).Should().Equal("main", "app/wolverine", "1,234", "5 (2 due)", "6", "not reported", "14", "7,000");
+        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "none", "0", "3");
         page.FindAll(".ms-table-cell-mono .ms-muted").Should().BeEmpty("the words '(2 due)' are the UI font's: only the numbers and the identifiers are in the code font");
         page.Find("table.ms-table tbody tr td:nth-child(4) .ms-table-cell-mono").TextContent.Should().Be("5");
     }
@@ -76,6 +76,27 @@ public class WolverineStoresPageTests
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
         page.Find("table.ms-table tbody tr td .ms-time-ago").TextContent.Should().Be("7m ago");
+    }
+
+    [Fact]
+    public async Task An_outbox_with_messages_and_no_reported_time_says_not_reported_and_why_an_empty_one_says_none()
+    {
+        (FakeStoreParts parts, IMessageStore main, IMessageStore billing) = TwoStores();
+        FakeMessageStore.Counts(main, Counts(0, 0, 3, 0, 0));
+        FakeMessageStore.Counts(billing, Counts(0, 0, 0, 0, 0));
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        IElement notReported = page.Find("table.ms-table tbody tr:nth-child(1) td:nth-child(6) span");
+        notReported.TextContent.Should().Be("not reported");
+        notReported.ClassList.Should().Contain("ms-muted");
+        notReported.GetAttribute("title").Should().Be("Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it).");
+        IElement none = page.Find("table.ms-table tbody tr:nth-child(2) td:nth-child(6) span");
+        none.TextContent.Should().Be("none");
+        none.ClassList.Should().Contain("ms-muted");
+        none.HasAttribute("title").Should().BeFalse();
+        page.Markup.Should().NotContain(">n/a<", "a store whose counts were read says what it knows, never n/a");
     }
 
     [Fact]
@@ -182,7 +203,7 @@ public class WolverineStoresPageTests
         IRenderedComponent<WolverineHome> page = await OpenAsync(context);
 
         page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
-        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "n/a", "0", "3");
+        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "0", "0", "0", "none", "0", "3");
         page.Markup.Should().NotContain("app/wolverine", "a store the visitor may not see is not named");
         FakeMessageStore.FetchCalls(billing).Should().Be(1);
         FakeMessageStore.FetchCalls(main).Should().Be(0);
@@ -226,7 +247,7 @@ public class WolverineStoresPageTests
         string whole = "These counts are the whole store's, which its tenants share. Reading them needs access to the whole store and no tenant filter.";
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(3, "the database that is exclusively blue's cannot hold red");
         Row(page, 0).Should().Equal("main", "app/wolverine", whole);
-        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "7", "0", "0", "n/a", "0", "0");
+        Row(page, 1).Should().Equal("ancillary", "billing/wolverine", "7", "0", "0", "none", "0", "0");
         Row(page, 2).Should().Equal("ancillary", "two/wolverine", whole);
         FakeMessageStore.FetchCalls(red).Should().Be(1);
         new[] { main, blue, both }.Select(FakeMessageStore.FetchCalls).Should().OnlyContain(static x => x == 0, "a row that shows no counts is not read");
@@ -244,7 +265,7 @@ public class WolverineStoresPageTests
 
         IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(Billing) + "&mtenant=red");
 
-        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "1", "0", "0", "n/a", "0", "0");
+        Row(page, 0).Should().Equal("ancillary", "billing/wolverine", "1", "0", "0", "none", "0", "0");
         context.Authorization.Calls.Should().Contain(x => x.Resource == new WolverineStoreResource(Billing, "red", null));
 
         // The same page for a policy that refuses the tenant: not shown, and not named.

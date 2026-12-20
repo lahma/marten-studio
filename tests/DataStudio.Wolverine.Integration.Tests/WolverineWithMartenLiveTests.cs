@@ -73,7 +73,7 @@ public class WolverineWithMartenLiveTests(WolverineFixture fixture)
             using WolverineShellContext context = LiveWolverine.Context(host);
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(context);
 
-            LiveWolverine.Row(page, 1).Should().Equal("ancillary", "wm4_marten_ancillary/wolverine", "1", "0", "0", "n/a", "2", "0");
+            LiveWolverine.Row(page, 1).Should().Equal("ancillary", "wm4_marten_ancillary/wolverine", "1", "0", "0", "none", "2", "0");
         }
         finally
         {

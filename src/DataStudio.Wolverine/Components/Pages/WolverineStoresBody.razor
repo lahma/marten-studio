@@ -103,9 +103,15 @@
                                             {
                                                 <TimeAgo Timestamp="@oldest" />
                                             }
+                                            else if (counts.Outgoing == 0)
+                                            {
+                                                @* An empty outbox has no oldest message. *@
+                                                <span class="ms-muted">@WolverineText.OldestOutgoingNone</span>
+                                            }
                                             else
                                             {
-                                                <span class="ms-muted">@WolverineText.NotRead</span>
+                                                @* The counts were read: Wolverine reported messages and no time for the oldest, which it fills only for a store that measures it. *@
+                                                <span class="ms-muted" title="@WolverineText.OldestOutgoingNotReportedWhy">@WolverineText.OldestOutgoingNotReported</span>
                                             }
                                         </td>
                                         <td class="ms-table-cell ms-table-cell-mono">
