@@ -280,6 +280,7 @@ which this page cannot see, so a broker outage that latches a sender on one node
 (*2 senders latched · 1 listener not accepting*) and the panel opens by itself when something does (a latched sender, or a listener that is not accepting,
 which includes one paused for a while by a circuit breaker); a visitor who closes it is not asked again until the next visit. Like the rest of the page, it
 asks only the shell's policy, and reads no message store. The studio only reads: it never pauses, restarts, unlatches or drains an agent.
+Addresses in the table are cut to their ending (the whole address is the cell's hover), and the Name column is drawn only when a name says more than its address does, so that the two new columns fit beside the others at 1440 px.
 
 ## Addresses carry secrets
 

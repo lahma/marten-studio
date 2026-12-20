@@ -90,6 +90,10 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
 
             balanced.Services.GetRequiredService<WolverineHandlersService>().Read(new WolverineHandlersFilter()).Should().NotBeNull();
 
+            // This node's sending agents and listeners (3.1.2, issue #267), read from the started runtime: plain getters of agents the node already holds, which start, pause and latch nothing and touch no store.
+            WolverineAgentsSnapshot agents = new WolverineRuntimeAgentParts(host.Services).Read();
+            agents.ListenersNotAccepting.Should().Be(0);
+
             (await LiveWolverine.SnapshotAsync(connection, "wolverine")).Should().Be(seeded, "reading the nodes, their agents, the restrictions and the records changes no row");
 
             WolverineState state = context.Services.GetRequiredService<WolverineState>();

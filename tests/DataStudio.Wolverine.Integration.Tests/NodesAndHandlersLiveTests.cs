@@ -143,6 +143,9 @@ public class NodesAndHandlersLiveTests(WolverineFixture fixture)
         using IHost withHandlers = await LiveWolverine.StartAsync(options =>
         {
             options.PersistMessagesWithPostgresql(connection, "wolverine");
+
+            // Solo, so that the node starts its local queues' listeners: the Serverless default of these hosts starts none, and the page's Listening column has this node's own listeners to show.
+            options.Durability.Mode = DurabilityMode.Solo;
             options.UseRuntimeCompilation();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
             options.Discovery.IncludeType(typeof(FlakyHandler));
@@ -157,6 +160,12 @@ public class NodesAndHandlersLiveTests(WolverineFixture fixture)
 
             page.FindAll("[data-ms-main] table.ms-table tbody tr").Select(static x => x.QuerySelectorAll("td")[1].TextContent.Trim()).Should().BeEquivalentTo(["FlakyHandler.Handle", "StubbornHandler.Handle"]);
             page.FindAll("details.ms-collapsible tbody tr").Should().NotBeEmpty("Wolverine's local queues of the handlers are endpoints");
+
+            // This node's own agents, read from the started runtime: Wolverine's own local queues (folded away until asked for) are started here, so a row carries its listener, and nothing on a healthy node needs attention.
+            page.Find("details.ms-collapsible input[type=checkbox]").Change(true);
+            page.FindAll("details.ms-collapsible thead th").Select(static x => x.TextContent).Should().Contain(["Sending", "Listening"]);
+            page.FindAll("details.ms-collapsible tbody tr").SelectMany(static x => x.QuerySelectorAll("td")).Select(static x => x.TextContent.Trim()).Should().Contain(static x => x.StartsWith("accepting, ", StringComparison.Ordinal));
+            page.Find("details.ms-collapsible").HasAttribute("data-ms-current").Should().BeFalse("a healthy node opens nothing by itself");
         }
         finally
         {
@@ -185,7 +194,11 @@ public class NodesAndHandlersLiveTests(WolverineFixture fixture)
         new(
             LiveWolverine.PartsOf(host),
             null,
-            services => services.AddSingleton<IWolverineHandlerParts>(new WolverineRuntimeHandlerParts(host.Services)));
+            services =>
+            {
+                services.AddSingleton<IWolverineHandlerParts>(new WolverineRuntimeHandlerParts(host.Services));
+                services.AddSingleton<IWolverineAgentParts>(new WolverineRuntimeAgentParts(host.Services));
+            });
 
     private static IRenderedComponent<WolverineNodes> RenderNodes(WolverineShellContext context)
     {

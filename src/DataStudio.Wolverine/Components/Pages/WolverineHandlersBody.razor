@@ -221,13 +221,17 @@
                 else
                 {
                     bool showSystemName = ShownEndpoints.Any(static x => x.ExternalSystem is not null);
+                    bool showName = ShownEndpoints.Any(static x => !x.NameRepeatsAddress);
 
                     <TableScroll Label="@WolverineText.EndpointsTableLabel" Class="ms-wm-flat">
                         <table class="ms-table">
                             <thead>
                                 <tr>
                                     <th>@WolverineText.ColumnEndpointUri</th>
-                                    <th>@WolverineText.ColumnEndpointName</th>
+                                    @if (showName)
+                                    {
+                                        <th>@WolverineText.ColumnEndpointName</th>
+                                    }
                                     <th>@WolverineText.ColumnTransport</th>
                                     <th>@WolverineText.ColumnBrokerRole</th>
                                     <th>@WolverineText.ColumnListener</th>
@@ -245,8 +249,12 @@
                                 @foreach (WolverineEndpointInfo endpoint in ShownEndpoints)
                                 {
                                     <tr class="ms-table-row" @key="endpoint.Uri">
-                                        <td class="ms-table-cell ms-table-cell-mono" title="@endpoint.Uri">@endpoint.Uri</td>
-                                        <td class="ms-table-cell" title="@endpoint.Name">@endpoint.Name</td>
+                                        @* Cleaned already; the cell shortens to the ending (what tells local queues apart) and the whole address is its title. The name has a column only where it says more than the address does, so that this node's two columns fit at 1440 px (D25). *@
+                                        <td class="ms-table-cell ms-table-cell-mono" title="@endpoint.Uri">@WolverineDisplay.ShortAddress(endpoint.Uri)</td>
+                                        @if (showName)
+                                        {
+                                            <td class="ms-table-cell" title="@endpoint.Name">@WolverineDisplay.ShortAddress(endpoint.Name)</td>
+                                        }
                                         <td class="ms-table-cell ms-table-cell-mono">@endpoint.Transport</td>
                                         <td class="ms-table-cell">@endpoint.BrokerRole</td>
                                         <td class="ms-table-cell">@(endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>

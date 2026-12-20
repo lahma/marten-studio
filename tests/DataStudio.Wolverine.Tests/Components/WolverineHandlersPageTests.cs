@@ -92,9 +92,9 @@ public class WolverineHandlersPageTests
         panel.GetAttribute("data-ms-remember").Should().Be("wolverine.handlers.endpoints");
         panel.HasAttribute("open").Should().BeFalse();
         panel.Closest("[data-ms-main]").Should().BeNull();
-        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().Equal("Address", "Name", "Transport", "Kind", "Listener", "Sending", "Listening", "Mode", "Dead letters");
+        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().Equal("Address", "Transport", "Kind", "Listener", "Sending", "Listening", "Mode", "Dead letters");
         panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[0])).Should().Equal("local://orders", "rabbitmq://queue/cancel");
-        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[4])).Should().Equal("yes", "no");
+        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[3])).Should().Equal("yes", "no");
         panel.HasAttribute("data-ms-current").Should().BeFalse("nothing needs attention on a node that holds no agent");
         Text(panel.QuerySelector("summary")!).Should().Contain("3 endpoints");
 
@@ -251,6 +251,22 @@ public class WolverineHandlersPageTests
         Text(page.Find("[data-ms-main]")).Should().Contain("Could not read the handlers Wolverine holds.").And.NotContain("secret");
     }
 
+    [Fact]
+    public void The_name_has_a_column_only_where_it_says_more_than_the_address_does()
+    {
+        WolverineHandlersSnapshot snapshot = new(
+            [],
+            [FakeHandlerParts.Endpoint("local://orders") with { Name = "orders" }, FakeHandlerParts.Endpoint("kafka://topic/payments") with { Name = "payments-in" }],
+            ["Orders.Api"]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot);
+        using WolverineShellContext owner = context;
+
+        IElement panel = Open(context).Find("details.ms-collapsible");
+
+        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().StartWith(["Address", "Name"], "one name is not in its address");
+        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[1])).Should().Equal("payments-in", "orders");
+    }
+
     private static readonly DateTimeOffset Sent = DateTimeOffset.UtcNow.AddMinutes(-3);
 
     private static WolverineHandlersSnapshot AgentEndpoints() => new(
@@ -275,8 +291,8 @@ public class WolverineHandlersPageTests
 
         IRenderedComponent<WolverineHandlers> page = Open(context);
 
-        // Columns: address, name, transport, kind, listener, sending, listening.
-        EndpointRows(page).Select(static x => (x[0], x[5], x[6])).Should().Equal(
+        // Columns: address, transport, kind, listener, sending, listening (the name repeats the address here, so it has no column).
+        EndpointRows(page).Select(static x => (x[0], x[4], x[5])).Should().Equal(
             ("kafka://topic/in", "sending", "paused, 4 queued"),
             ("kafka://topic/orders", "latched", ""),
             ("local://idle", "", ""),
@@ -284,14 +300,14 @@ public class WolverineHandlersPageTests
 
         IElement panel = page.Find("details.ms-collapsible");
         IElement[] rows = [.. panel.QuerySelectorAll("tbody tr")];
-        rows[1].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a latched sender is in the warning tone");
-        rows[1].QuerySelectorAll("td")[5].QuerySelector("span")!.GetAttribute("title").Should().Contain("stays in the outbox until it recovers");
-        rows[0].QuerySelectorAll("td")[5].QuerySelector("span")!.GetAttribute("title").Should().Be("Last sent 3 minutes ago");
-        rows[0].QuerySelectorAll("td")[5].QuerySelector(".ms-chip").Should().BeNull();
-        rows[0].QuerySelectorAll("td")[6].QuerySelector(".ms-chip-warning").Should().NotBeNull("a paused listener does not take messages");
-        rows[0].QuerySelectorAll("td")[6].QuerySelector("span")!.GetAttribute("title").Should().Be("Its queue last moved 3 minutes ago");
-        rows[3].QuerySelectorAll("td")[6].QuerySelector(".ms-chip-warning").Should().NotBeNull("a faulted receiver is not accepting whatever its status says");
-        rows[2].QuerySelectorAll("td")[5].QuerySelector("*").Should().BeNull();
+        rows[1].QuerySelectorAll("td")[4].QuerySelector(".ms-chip-warning").Should().NotBeNull("a latched sender is in the warning tone");
+        rows[1].QuerySelectorAll("td")[4].QuerySelector("span")!.GetAttribute("title").Should().Contain("stays in the outbox until it recovers");
+        rows[0].QuerySelectorAll("td")[4].QuerySelector("span")!.GetAttribute("title").Should().Be("Last sent 3 minutes ago");
+        rows[0].QuerySelectorAll("td")[4].QuerySelector(".ms-chip").Should().BeNull();
+        rows[0].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a paused listener does not take messages");
+        rows[0].QuerySelectorAll("td")[5].QuerySelector("span")!.GetAttribute("title").Should().Be("Its queue last moved 3 minutes ago");
+        rows[3].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a faulted receiver is not accepting whatever its status says");
+        rows[2].QuerySelectorAll("td")[4].QuerySelector("*").Should().BeNull();
         Text(panel).Should().Contain("Sending and Listening are the view of the node that serves this page").And.Contain("Another node of the application sees its own");
     }
 
@@ -383,7 +399,7 @@ public class WolverineHandlersPageTests
 
         IRenderedComponent<WolverineHandlers> page = Open(context);
 
-        EndpointRows(page).Select(static x => x[5]).Should().Contain("latched", "the agents are this node's memory and configuration, which the shell's policy admits");
+        EndpointRows(page).Select(static x => x[4]).Should().Contain("latched", "the agents are this node's memory and configuration, which the shell's policy admits");
         context.Authorization.Calls.Should().BeEmpty("no store policy is asked: nothing is read from a store");
     }
 
