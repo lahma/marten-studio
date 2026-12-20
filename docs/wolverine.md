@@ -185,8 +185,13 @@ the stale times in force. A store that cannot answer one of these says so rather
 ### Scheduled messages
 
 A store's scheduled messages, 50 to a page: when each is due (in your time zone), its type, destination, attempts and tenant, with the ones past due
-marked; a due-time window; and counts per message type. There is no message-type filter: Wolverine applies it in memory over every scheduled row of that
-type, bodies included, so the counts per type stand in for it.
+marked, and when it was scheduled (sent at, "Not recorded" when Wolverine stored none); a due-time window; and counts per message type. There is no message-type
+filter: Wolverine applies it in memory over every scheduled row of that type, bodies included, so the counts per type stand in for it.
+
+A row opens in place (Show) to what Wolverine's summary of it holds: the envelope id (copyable), when it was sent, its saga id and group id when it has them, its
+tenant, where Wolverine holds it and whether Wolverine says it can still be cancelled. **A scheduled message's body and headers are not shown**: Wolverine's
+scheduled-message API (`IScheduledMessages.QueryAsync`) returns neither, and the reads that would give them (the inbox, a whole-table read with bodies) are
+ones the module never makes, so the page says so instead. Nothing here cancels or reschedules a message.
 
 ### Nodes and agents
 
