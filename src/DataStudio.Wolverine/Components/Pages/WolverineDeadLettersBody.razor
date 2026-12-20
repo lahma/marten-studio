@@ -257,7 +257,7 @@
                 @* A typed name or part of an address that is not a key, but is the end of several: the keys it may have meant, each a link to the view with that key (an exact filter, so a link never leads to this again). *@
                 @foreach (Suggestion suggestion in suggestions)
                 {
-                    <p class="ms-empty-description">@suggestion.Intro <code>@suggestion.Typed</code> @WolverineText.ExactlyDidYouMean</p>
+                    <p class="ms-empty-description">@suggestion.Intro <code class="ms-wdl-typed"><BreakableName Value="@suggestion.Typed" /></code> @WolverineText.ExactlyDidYouMean</p>
                     <ul class="ms-wdl-suggestions">
                         @foreach (string key in suggestion.Keys)
                         {
@@ -877,15 +877,16 @@
 
         WolverineDeadLetterFilter? redirect = null;
 
+        // What this load was started for: a redirect is built from them, and is sent only while they are still the page's.
+        WolverineStoreEntry? entry = State.ActiveStore;
+        WolverineDeadLetterFilter view = filter;
+
         try
         {
-            if (disposed || State.ActiveStore is not { } entry)
+            if (disposed || entry is null)
             {
                 return;
             }
-
-            WolverineDeadLetterFilter view = filter;
-            redirect = null;
 
             if (view.Grouping != WolverineGrouping.None)
             {
@@ -933,7 +934,7 @@
                 features = listing.Value?.Features ?? features;
                 suggestions = [];
 
-                if (listing.Value is { Total: 0 } && (view.MessageType is not null || view.ExceptionType is not null || view.Endpoint is not null))
+                if (listing.Value is { Total: 0 } && HasTextToLookUp(view))
                 {
                     (redirect, suggestions) = await ResolveAsync(entry, view, cancellationToken);
 
@@ -954,12 +955,19 @@
             gate.Release();
         }
 
-        if (redirect is not null && !disposed)
+        if (redirect is not null && !disposed && filter == view && ReferenceEquals(State.ActiveStore, entry))
         {
-            // Out of the gate: the location change reloads, and the reload takes it. It replaces this address, so the one the visitor typed is not a step of the back button.
+            // Out of the gate: the location change reloads, and the reload takes it. It replaces this address, so the one the visitor typed is not a step of the back button. A visitor who has gone on to another view or store
+            // while the keys were read is not taken back to this one.
             Navigation.NavigateTo(Href(redirect), new NavigationOptions { ReplaceHistoryEntry = true });
         }
     }
+
+    /// <summary>Whether one of the three exact filters is set to text that is not a key the page already holds (a group's link sets a key it counted, so an empty list of it is another filter's doing and nothing is looked up).</summary>
+    private bool HasTextToLookUp(WolverineDeadLetterFilter view) =>
+        IsUnknown(view.MessageType, typeKeys) || IsUnknown(view.ExceptionType, exceptionKeys) || IsUnknown(view.Endpoint, endpointKeys);
+
+    private static bool IsUnknown(string? typed, IReadOnlyList<WolverineDeadLetterGroup> held) => typed is not null && !held.Any(x => string.Equals(x.Key, typed, StringComparison.Ordinal));
 
     /// <summary>
     /// What an empty list of a filter that names a type or an endpoint may have meant (#258): the keys of the grouping that the typed text names. One key that is not the text makes the view with it (the box and the address then hold the full key);

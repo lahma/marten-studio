@@ -292,7 +292,7 @@ internal static class WolverineText
     /// <summary>The start of the empty state's sentence when no dead letter has the exception type typed exactly (the type follows, in code).</summary>
     public const string NoExactExceptionType = "No dead letter has the exception type";
 
-    /// <summary>The start of the empty state's sentence when no dead letter was received at the endpoint typed exactly (the address follows, in code).</summary>
+    /// <summary>The start of the empty state's sentence when no dead letter was received on the endpoint typed exactly (the address follows, in code).</summary>
     public const string NoExactEndpoint = "No dead letter was received on";
 
     /// <summary>The end of those sentences, which the links of the keys that may have been meant follow.</summary>

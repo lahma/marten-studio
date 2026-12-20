@@ -1,9 +1,13 @@
 using AngleSharp.Dom;
 
 using Bunit;
+using Bunit.TestDoubles;
 
 using DataStudio.Wolverine.Components.Pages;
 using DataStudio.Wolverine.Tests.Support;
+
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.DeadLetterManagement;
@@ -389,6 +393,53 @@ public class WolverineDeadLettersPageTests
         context.CurrentUri.Should().Contain("type=Some.Namespace.LabelQueueItemsAdded").And.NotContain("type=LabelQueueItemsAdded");
         page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("Some.Namespace.LabelQueueItemsAdded");
         letters.Queries.Select(static x => x.MessageType).Should().Contain("Some.Namespace.LabelQueueItemsAdded");
+
+        // The replacement takes the typed address's place in the history: the back button does not return to the short name.
+        BunitNavigationManager navigation = (BunitNavigationManager) context.Services.GetRequiredService<NavigationManager>();
+        navigation.History.First().Uri.Should().Contain("type=Some.Namespace.LabelQueueItemsAdded");
+        navigation.History.First().Options.ReplaceHistoryEntry.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_view_the_visitor_left_while_the_keys_were_read_is_not_replaced_by_the_old_one()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // The list's read goes through; the keys' read (a summary) is held.
+        letters.Before = () => letters.Summaries.Count > 0 ? release.Task : Task.CompletedTask;
+
+        context.Navigate("studio/wolverine/dead-letters?type=LabelQueueItemsAdded");
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+        page.WaitForAssertion(() => letters.Summaries.Should().ContainSingle());
+
+        // The visitor goes on to another view while the lookup is pending (the back button, a link).
+        context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced");
+        release.SetResult();
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
+        context.CurrentUri.Should().Contain("type=Some.Namespace.OrderPlaced").And.NotContain("LabelQueueItemsAdded");
+        page.Find("#ms-wdl-type").GetAttribute("value").Should().Be("Some.Namespace.OrderPlaced");
+        ((BunitNavigationManager) context.Services.GetRequiredService<NavigationManager>()).History.Should().NotContain(static x => x.Options.ReplaceHistoryEntry, "the stale lookup navigated nowhere");
+    }
+
+    [Fact]
+    public void A_group_links_view_left_empty_by_another_filter_looks_nothing_up_because_its_text_is_a_key_the_page_holds()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        FillTypes(letters);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
+        letters.Summaries.Should().ContainSingle("the grouped view counted the keys");
+
+        // The link of a group sets its key; a time window nothing falls in leaves the view empty, which is no short name's doing.
+        context.Navigate("studio/wolverine/dead-letters?type=Some.Namespace.OrderPlaced&from=2099-01-01T00%3A00Z");
+
+        page.WaitForAssertion(() => Text(page.Find("[data-ms-main]")).Should().Contain("No dead letter matches these filters."));
+        letters.Summaries.Should().ContainSingle("the keys were held, so no grouping was read to look the text up");
     }
 
     [Fact]
