@@ -43,15 +43,13 @@ public class WolverinePackReadinessTests
     }
 
     /// <summary>
-    /// The id has had no release (3.1.0 is its first), so there is nothing on nuget.org to compare it with: the project sets an empty baseline, and the pull request that lands the release's
-    /// CHANGELOG section removes it, so that the package is compared with that release from then on, like every other.
+    /// The id has had a release (3.1.0, its first), so the project inherits Directory.Build.props' baseline, the last release's, like every package.
     /// </summary>
     [Fact]
-    public void A_new_id_has_no_baseline_release_to_validate_against_until_it_has_one()
+    public void The_package_is_validated_against_the_last_release_like_every_other()
     {
         Project.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")
-            .Should().ContainSingle("a package with no release must not inherit the baseline of Directory.Build.props, which does not exist for this id")
-            .Which.Value.Should().BeEmpty();
+            .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
     }
 
     [Fact]

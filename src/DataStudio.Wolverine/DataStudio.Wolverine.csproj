@@ -13,9 +13,6 @@
     <Product>Data Studio</Product>
     <Description>The Wolverine pages of Data Studio: the message stores, dead letters, stuck and scheduled messages, nodes and handlers of a Wolverine application, read through Wolverine's own API.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new package id has no release to compare with (3.1.0 is its first), so no baseline: the 3.0.0 of Directory.Build.props has no DataStudio.Wolverine on nuget.org and would fail the pack. The pull request that
-         lands the release's CHANGELOG section sets the baseline to this release for the next one. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the WolverineFx row of Directory.Packages.props (DataStudioWolverineFloor, [7.0.0, 8.0.0)): the row is conditional, so that the WolverineFx the Kafka adapter takes through WolverineFx.Kafka is not pinned. -->
     <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
   </PropertyGroup>
