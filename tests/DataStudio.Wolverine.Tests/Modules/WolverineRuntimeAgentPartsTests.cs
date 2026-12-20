@@ -16,15 +16,15 @@ namespace DataStudio.Wolverine.Tests.Modules;
 /// </summary>
 public class WolverineRuntimeAgentPartsTests
 {
-    private static readonly DateTimeOffset Sent = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Moved = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public void A_latched_sender_a_paused_listener_a_faulted_one_and_an_accepting_one_are_copied_from_their_plain_members_and_no_method_is_called()
     {
         WolverineAgentsSnapshot snapshot = WolverineRuntimeAgentParts.Map(
-            [new FakeSendingAgent("kafka://topic/orders", latched: true, durable: true, lastSent: Sent), new FakeSendingAgent("local://replies/", latched: false, durable: false)],
+            [new FakeSendingAgent("kafka://topic/orders", latched: true, durable: true), new FakeSendingAgent("http://example.com/hook", latched: false, durable: false)],
             [
-                new FakeListeningAgent("kafka://topic/in", ListeningStatus.Paused, queue: 4, lastActivity: Sent),
+                new FakeListeningAgent("kafka://topic/in", ListeningStatus.Paused, queue: 4, lastActivity: Moved),
                 new FakeListeningAgent("rabbitmq://queue/work", ListeningStatus.Accepting, queue: 2, faulted: true),
                 new FakeListeningAgent("local://orders/", ListeningStatus.Accepting),
                 new FakeListeningAgent("kafka://topic/busy", ListeningStatus.TooBusy),
@@ -35,8 +35,8 @@ public class WolverineRuntimeAgentPartsTests
             ]);
 
         snapshot.Senders.Should().Equal(
-            new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent),
-            new WolverineSendingAgentInfo("local://replies/", false, false, null));
+            new WolverineSendingAgentInfo("kafka://topic/orders", true, true),
+            new WolverineSendingAgentInfo("http://example.com/hook", false, false));
 
         snapshot.Listeners.Select(static x => (x.Uri, x.Status, x.QueueCount, x.ReceiverHasFaulted)).Should().Equal(
             ("kafka://topic/in", WolverineListenerStatus.Paused, 4, false),
@@ -48,11 +48,63 @@ public class WolverineRuntimeAgentPartsTests
             ("kafka://topic/new", WolverineListenerStatus.Unknown, 0, false),
             ("kafka://topic/future", WolverineListenerStatus.Unknown, 0, false));
 
-        snapshot.Listeners[0].LastQueueActivityAt.Should().Be(Sent);
+        snapshot.Listeners[0].LastQueueActivityAt.Should().Be(Moved);
         snapshot.Listeners[1].LastQueueActivityAt.Should().BeNull("Wolverine's default is the minimum time, which is not a time");
         snapshot.LatchedSenders.Should().Be(1);
-        snapshot.ListenersNotAccepting.Should().Be(7, "paused, faulted, too busy, stopped, latched and two unknown do not take messages; the one accepting listener does");
+        snapshot.LatchedDurableSenders.Should().Be(1);
+        snapshot.ListenersNeedingAttention.Should().Be(3, "a faulted receiver, a too busy listener and one latched on every node; a paused, a stopped and an unknown one are not attention");
     }
+
+    [Fact]
+    public void A_local_queue_is_a_listener_read_from_its_circuit_and_never_a_latched_sender()
+    {
+        // The sample's SyncInventory queue: a DurableLocalQueue paused for thirty minutes by an error policy. It is in ActiveSendingAgents(), no ListeningAgent owns it, and its Latched (which its fake throws on) describes its receiver.
+        WolverineAgentsSnapshot snapshot = WolverineRuntimeAgentParts.Map(
+            [new FakeLocalQueue("local://datastudio.sample.wolverine.messaging.syncinventory/", ListeningStatus.Paused, queue: 7), new FakeLocalQueue("local://default/"), new FakeSendingAgent("kafka://topic/orders")],
+            []);
+
+        snapshot.Senders.Should().Equal(new WolverineSendingAgentInfo("kafka://topic/orders", false, true));
+        snapshot.Listeners.Select(static x => (x.Uri, x.Status, x.QueueCount, x.LastQueueActivityAt, x.ReceiverHasFaulted)).Should().Equal(
+            ("local://datastudio.sample.wolverine.messaging.syncinventory/", WolverineListenerStatus.Paused, 7, null, false),
+            ("local://default/", WolverineListenerStatus.Accepting, 0, null, false));
+        (snapshot.LatchedSenders, snapshot.LatchedDurableSenders, snapshot.ListenersNeedingAttention).Should().Be((0, 0, 0), "a paused queue resumes by itself and is no latched sender");
+    }
+
+    [Fact]
+    public void A_local_queue_that_is_latched_without_a_pause_reads_too_busy_which_is_attention()
+    {
+        // Wolverine reports a latch of the receiver that is no timed pause as TooBusy (DurableLocalQueue: Latched ? TooBusy : Accepting).
+        WolverineAgentsSnapshot snapshot = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://orders/", ListeningStatus.TooBusy, queue: 3)], []);
+
+        snapshot.Senders.Should().BeEmpty();
+        snapshot.ListenersNeedingAttention.Should().Be(1);
+    }
+
+    [Fact]
+    public void Only_a_durable_latched_sender_waits_in_the_outbox_and_one_address_counts_once()
+    {
+        WolverineAgentsSnapshot snapshot = new(
+            [
+                new WolverineSendingAgentInfo("kafka://topic/orders", true, true),
+                new WolverineSendingAgentInfo("KAFKA://topic/orders", true, true),
+                new WolverineSendingAgentInfo("http://example.com/hook", true, false),
+                new WolverineSendingAgentInfo("kafka://topic/audit", false, true),
+            ],
+            []);
+
+        (snapshot.LatchedSenders, snapshot.LatchedDurableSenders).Should().Be((2, 1));
+    }
+
+    [Theory]
+    [InlineData("Accepting", false, false)]
+    [InlineData("Accepting", true, true)]
+    [InlineData("TooBusy", false, true)]
+    [InlineData("GloballyLatched", false, true)]
+    [InlineData("Paused", false, false)]
+    [InlineData("Stopped", false, false)]
+    [InlineData("Unknown", false, false)]
+    public void A_listener_needs_attention_when_it_is_too_busy_or_latched_everywhere_or_its_receiver_faulted_and_a_paused_stopped_or_unknown_one_does_not(string status, bool faulted, bool attention) =>
+        new WolverineListenerInfo("a://b/", Enum.Parse<WolverineListenerStatus>(status), 0, null, faulted).NeedsAttention.Should().Be(attention);
 
     [Fact]
     public void A_faulted_receiver_is_not_accepting_whatever_the_status_says()

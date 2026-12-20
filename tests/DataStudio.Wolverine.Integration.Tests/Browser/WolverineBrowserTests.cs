@@ -656,7 +656,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await SettledAsync(studio, "handlers");
 
             // The endpoints are folded below the table of message types: opened, the address is what the visitor reads.
-            // The sample node holds a latched sender (its SyncInventory queue), so the panel opens by itself on arrival: it is clicked only when it is closed.
+            // The panel opens by itself on arrival when something on this node needs attention, and is closed when nothing does: it is clicked only when it is closed.
             ILocator endpoints = studio.Page.Locator("details.ms-collapsible").Filter(new LocatorFilterOptions { HasText = "Endpoints" }).First;
 
             if (!await endpoints.EvaluateAsync<bool>("e => e.open"))
@@ -680,7 +680,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(fixture.Host.WolverineUrl("handlers"));
             await SettledAsync(studio, "handlers");
 
-            // A node whose senders and listeners all work leaves the panel folded, and one that has a latched sender or a listener that is not accepting opens it by itself: the visitor opens it here either way.
+            // A node with nothing that needs attention leaves the panel folded, and one that has a latched sender, a too busy or latched listener or a faulted receiver opens it by itself: the visitor opens it here either way.
             ILocator panel = studio.Page.Locator("details.ms-collapsible").Filter(new LocatorFilterOptions { HasText = "Endpoints" }).First;
             ILocator summary = panel.Locator("summary");
 
@@ -693,6 +693,13 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             (await panel.Locator("th").AllTextContentsAsync()).Should().Contain(["Sending", "Listening"]);
             (await panel.InnerTextAsync()).Should().Contain(WolverineText.AgentsNote);
+
+            // The sample's SyncInventory queue is a durable local queue that an error policy pauses: Wolverine lists it among its sending agents, and it is a listener. It reads as a paused listener (its words, muted) and never as a latched sender.
+            ILocator queue = panel.Locator("tbody tr").Filter(new LocatorFilterOptions { HasText = "syncinventory" });
+            await queue.First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = StudioPage.ContentTimeout });
+            (await queue.First.Locator("td").AllTextContentsAsync()).Should().NotContain("latched", "a local queue's latch is its receiving side's: no sender of the sample is latched");
+            (await panel.Locator("td .ms-chip-warning").CountAsync()).Should().Be(0, "a paused queue is shown in its words, muted, and nothing of the sample needs attention");
+            (await panel.Locator("summary .ms-collapsible-summary").InnerTextAsync()).Should().NotContain("latched");
             studio.AssertClean("reading this node's agents");
         });
     }

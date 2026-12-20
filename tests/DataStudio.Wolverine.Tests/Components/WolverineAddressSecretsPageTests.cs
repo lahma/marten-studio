@@ -35,7 +35,7 @@ public class WolverineAddressSecretsPageTests
     private static void NoSecret(string markup) => markup.Should().NotContain(Secret).And.NotContain("hook-user").And.NotContain("xoxbSecret");
 
     [Fact]
-    public void The_handlers_page_draws_an_endpoints_address_its_name_and_a_sticky_endpoint_without_the_secret()
+    public void The_handlers_page_draws_an_endpoints_address_and_a_sticky_endpoint_without_the_secret()
     {
         WolverineHandlersSnapshot snapshot = new(
             [FakeHandlerParts.Chain("Orders.Cancel", "Orders.CancelHandler", sticky: Hook), FakeHandlerParts.Chain("Orders.Notify", "Orders.NotifyHandler", sticky: PathHook)],
@@ -51,9 +51,9 @@ public class WolverineAddressSecretsPageTests
         page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
         page.FindAll("[data-ms-main] table.ms-table tbody td div").Select(static x => x.TextContent).Should().Contain(Cleaned, "the sticky endpoint");
 
-        // The endpoints are folded below, in the markup though closed: the address and the name (an HTTP endpoint's name is its address too).
+        // The endpoints are folded below, in the markup though closed: the address. An HTTP endpoint's name is its address too, so the table has no column for it and the name is drawn nowhere.
         page.Markup.Should().Contain("title=\"" + CleanedHtml + "\"");
-        // The cell shows the address's ending, cleaned, and the whole cleaned address is its title (the table must fit at 1440 px with the Sending and Listening columns). The name repeats the address, so it has no column.
+        // The cell shows the address's ending, cleaned, and the whole cleaned address is its title (the table must fit at 1440 px with the Sending and Listening columns).
         page.FindAll("td").Count(static x => x.GetAttribute("title") == Cleaned).Should().BeGreaterThanOrEqualTo(1, "the endpoint's address");
         page.FindAll("td").Where(static x => x.GetAttribute("title") == Cleaned).Select(static x => x.TextContent).Should().OnlyContain(static x => x == WolverineDisplay.ShortAddress(Cleaned), "what the cell shows is the cleaned address cut to its ending");
         page.FindAll("[data-ms-main] table.ms-table tbody td div").Select(static x => x.TextContent).Should().Contain(PathHookCleaned, "a token in the path is masked");

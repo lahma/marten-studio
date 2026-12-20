@@ -35,12 +35,35 @@ internal sealed record WolverineHandlerChain(string MessageType, IReadOnlyList<W
 /// <param name="IsListener">Whether it listens.</param>
 /// <param name="DeadLetterStorage">Where its dead letters go.</param>
 /// <param name="ExternalSystem">The external system it names, or <see langword="null" />.</param>
-/// <param name="Sender">This node's sending agent for it, or <see langword="null" /> when this node has none (the page sets it; the reading of the configuration never does).</param>
-/// <param name="Listener">This node's listener on it, or <see langword="null" /> when this node has none (set by the page too).</param>
-internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null)
+/// <param name="Sender">This node's sending agent for it, or <see langword="null" /> when this node has none (the page sets it; the reading of the configuration never does). Its address is the cleaned one.</param>
+/// <param name="Listener">This node's listener on it, or <see langword="null" /> when this node has none (set by the page too, cleaned too).</param>
+/// <param name="AgentOnly">Whether the row is an agent of this node that matches no endpoint Wolverine lists: it has an address and its state and nothing else.</param>
+internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null, bool AgentOnly = false)
 {
-    /// <summary>Whether the name only repeats the address (a local queue's name is its path, a stub's too): the endpoints' table then has no column for it, so that the two columns of this node's agents fit beside the rest at 1440 px.</summary>
-    public bool NameRepeatsAddress => Uri.Replace("/", string.Empty, StringComparison.Ordinal).Contains(Name.Replace("/", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether the name says nothing the address does not: it is the whole address or the address's last segment (a local queue's name is its path, a stub's too; the path's trailing slash and a slash before a query are not part of a segment).
+    /// The endpoints' table then has no column for names, so that the two columns of this node's agents fit beside the rest at 1440 px. A row of an agent has no name.
+    /// </summary>
+    public bool NameRepeatsAddress
+    {
+        get
+        {
+            if (AgentOnly)
+            {
+                return true;
+            }
+
+            int query = Uri.IndexOf('?', StringComparison.Ordinal);
+            string path = (query < 0 ? Uri : Uri[..query]).TrimEnd('/');
+            string tail = query < 0 ? string.Empty : Uri[query..];
+            string whole = path + tail;
+            string last = path[(path.LastIndexOf('/') + 1)..] + tail;
+
+            string name = Name.TrimEnd('/');
+
+            return string.Equals(name, whole, StringComparison.OrdinalIgnoreCase) || string.Equals(name, last, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }
 
 /// <summary>What Wolverine's configuration holds of handlers and endpoints.</summary>

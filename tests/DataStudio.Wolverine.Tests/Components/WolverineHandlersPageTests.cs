@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Wolverine.Persistence.Durability;
+using Wolverine.Transports;
 
 namespace DataStudio.Wolverine.Tests.Components;
 
@@ -30,6 +31,8 @@ public class WolverineHandlersPageTests
         [FakeHandlerParts.Endpoint("local://orders"), FakeHandlerParts.Endpoint("rabbitmq://queue/cancel", listener: false), FakeHandlerParts.Endpoint("local://replies", system: true)],
         ["Orders.Api", "Billing"]);
 
+    private static readonly DateTimeOffset Now = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
     private static (WolverineShellContext Context, FakeHandlerParts Parts) Rig(WolverineHandlersSnapshot? snapshot = null, bool withStore = true, IWolverineHandlerParts? replacement = null, WolverineAgentsSnapshot? agents = null)
     {
         FakeHandlerParts parts = new(snapshot ?? Snapshot());
@@ -43,6 +46,9 @@ public class WolverineHandlersPageTests
                 {
                     services.Replace(ServiceDescriptor.Singleton<IWolverineHandlerParts>(replacement ?? parts));
                     services.Replace(ServiceDescriptor.Singleton<IWolverineAgentParts>(new FakeAgentParts(agents)));
+
+                    // The clock the page tells an agent's time against, held still: a time in a test is relative to Now and never to the wall clock.
+                    services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTimeProvider(Now)));
                 }),
             parts);
     }
@@ -251,23 +257,7 @@ public class WolverineHandlersPageTests
         Text(page.Find("[data-ms-main]")).Should().Contain("Could not read the handlers Wolverine holds.").And.NotContain("secret");
     }
 
-    [Fact]
-    public void The_name_has_a_column_only_where_it_says_more_than_the_address_does()
-    {
-        WolverineHandlersSnapshot snapshot = new(
-            [],
-            [FakeHandlerParts.Endpoint("local://orders") with { Name = "orders" }, FakeHandlerParts.Endpoint("kafka://topic/payments") with { Name = "payments-in" }],
-            ["Orders.Api"]);
-        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot);
-        using WolverineShellContext owner = context;
-
-        IElement panel = Open(context).Find("details.ms-collapsible");
-
-        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().StartWith(["Address", "Name"], "one name is not in its address");
-        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[1])).Should().Equal("payments-in", "orders");
-    }
-
-    private static readonly DateTimeOffset Sent = DateTimeOffset.UtcNow.AddMinutes(-3);
+    private static readonly DateTimeOffset Moved = Now.AddMinutes(-3);
 
     private static WolverineHandlersSnapshot AgentEndpoints() => new(
         [FakeHandlerParts.Chain("Orders.PlaceOrder", "Orders.PlaceOrderHandler")],
@@ -281,9 +271,9 @@ public class WolverineHandlersPageTests
     public void The_endpoints_table_says_what_this_nodes_sender_and_listener_are_doing_and_nothing_for_an_endpoint_this_node_has_no_agent_for()
     {
         WolverineAgentsSnapshot agents = new(
-            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent), new WolverineSendingAgentInfo("kafka://topic/in", false, true, Sent)],
+            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true), new WolverineSendingAgentInfo("kafka://topic/in", false, true)],
             [
-                new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.Paused, 4, Sent, false),
+                new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.Paused, 4, Moved, false),
                 new WolverineListenerInfo("rabbitmq://queue/work", WolverineListenerStatus.Accepting, 2, null, true),
             ]);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
@@ -301,57 +291,74 @@ public class WolverineHandlersPageTests
         IElement panel = page.Find("details.ms-collapsible");
         IElement[] rows = [.. panel.QuerySelectorAll("tbody tr")];
         rows[1].QuerySelectorAll("td")[4].QuerySelector(".ms-chip-warning").Should().NotBeNull("a latched sender is in the warning tone");
-        rows[1].QuerySelectorAll("td")[4].QuerySelector("span")!.GetAttribute("title").Should().Contain("stays in the outbox until it recovers");
-        rows[0].QuerySelectorAll("td")[4].QuerySelector("span")!.GetAttribute("title").Should().Be("Last sent 3 minutes ago");
+        rows[1].QuerySelectorAll("td")[4].QuerySelector("span")!.GetAttribute("title").Should().Be("Latched: what it would send waits in the outbox until it recovers.");
+        rows[0].QuerySelectorAll("td")[4].QuerySelector("span")!.HasAttribute("title").Should().BeFalse("no time is told of a sender: Wolverine has none that is true");
         rows[0].QuerySelectorAll("td")[4].QuerySelector(".ms-chip").Should().BeNull();
-        rows[0].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a paused listener does not take messages");
-        rows[0].QuerySelectorAll("td")[5].QuerySelector("span")!.GetAttribute("title").Should().Be("Its queue last moved 3 minutes ago");
-        rows[3].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a faulted receiver is not accepting whatever its status says");
+
+        IElement paused = rows[0].QuerySelectorAll("td")[5].QuerySelector("span")!;
+        paused.ClassList.Should().Contain("ms-muted").And.NotContain("ms-chip", "a paused listener resumes by itself: shown in its words, muted, and not attention");
+        paused.GetAttribute("title").Should().Be("Its queue last moved 3 minutes ago");
+        rows[3].QuerySelectorAll("td")[5].QuerySelector(".ms-chip-warning").Should().NotBeNull("a faulted receiver is attention whatever its status says");
         rows[2].QuerySelectorAll("td")[4].QuerySelector("*").Should().BeNull();
         Text(panel).Should().Contain("Sending and Listening are the view of the node that serves this page").And.Contain("Another node of the application sees its own");
+    }
+
+    [Fact]
+    public void A_latched_sender_that_is_not_durable_says_what_it_would_send_waits_in_this_nodes_memory()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, false)], []));
+        using WolverineShellContext owner = context;
+
+        IElement latched = Open(context).Find("details.ms-collapsible").QuerySelectorAll("tbody tr")[1].QuerySelector(".ms-chip-warning")!;
+
+        latched.GetAttribute("title").Should().Be("Latched: what it would send waits in this node's memory.");
     }
 
     [Fact]
     public void The_panel_names_what_needs_attention_in_its_summary_and_opens_by_itself_and_not_as_the_visitors_choice()
     {
         WolverineAgentsSnapshot agents = new(
-            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent)],
-            [new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.TooBusy, 0, null, false), new WolverineListenerInfo("rabbitmq://queue/work", WolverineListenerStatus.Stopped, 0, null, false)]);
+            [new WolverineSendingAgentInfo("kafka://topic/orders", true, true)],
+            [new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.TooBusy, 0, null, false), new WolverineListenerInfo("rabbitmq://queue/work", WolverineListenerStatus.GloballyLatched, 0, null, false)]);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
 
         IElement panel = Open(context).Find("details.ms-collapsible");
 
-        Text(panel.QuerySelector("summary")!).Should().Contain("1 sender latched · 2 listeners not accepting").And.NotContain("endpoints");
+        Text(panel.QuerySelector("summary")!).Should().Contain("1 sender latched · 2 listeners need attention").And.NotContain("endpoints");
         panel.HasAttribute("open").Should().BeTrue();
         panel.HasAttribute("data-ms-current").Should().BeTrue("the script opens it on arrival whatever was stored, and stores nothing");
+        panel.Id.Should().Be("ms-wm-endpoints", "the Message stores page links to the panel");
     }
 
     private static readonly string[] SenderAddresses = ["kafka://topic/orders", "kafka://topic/in"];
 
-    private static readonly string[] ListenerAddresses = ["kafka://topic/in"];
-
     [Theory]
-    [InlineData(1, 0, "1 sender latched")]
-    [InlineData(2, 0, "2 senders latched")]
-    [InlineData(0, 1, "1 listener not accepting")]
-    public void The_summary_says_only_what_needs_attention(int latched, int notAccepting, string expected)
+    [InlineData(1, "Accepting", false, "1 sender latched")]
+    [InlineData(2, "Accepting", false, "2 senders latched")]
+    [InlineData(0, "TooBusy", false, "1 listener needs attention")]
+    [InlineData(0, "Accepting", true, "1 listener needs attention")]
+    public void The_summary_says_only_what_needs_attention(int latched, string status, bool faulted, string expected)
     {
         WolverineAgentsSnapshot agents = new(
-            [.. SenderAddresses.Take(latched).Select(static x => new WolverineSendingAgentInfo(x, true, true, null))],
-            [.. ListenerAddresses.Take(notAccepting).Select(static x => new WolverineListenerInfo(x, WolverineListenerStatus.Stopped, 0, null, false))]);
+            [.. SenderAddresses.Take(latched).Select(static x => new WolverineSendingAgentInfo(x, true, true))],
+            latched > 0 ? [] : [new WolverineListenerInfo("kafka://topic/in", Enum.Parse<WolverineListenerStatus>(status), 0, null, faulted)]);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
 
         Text(Open(context).Find("details.ms-collapsible summary .ms-collapsible-summary")).Should().Be(expected);
     }
 
-    [Fact]
-    public void A_node_whose_agents_all_work_leaves_the_panel_closed_with_its_count()
+    [Theory]
+    [InlineData("Accepting")]
+    [InlineData("Paused")]
+    [InlineData("Stopped")]
+    [InlineData("Unknown")]
+    public void A_node_whose_senders_work_and_whose_listeners_accept_or_are_paused_or_stopped_leaves_the_panel_closed_with_its_count(string status)
     {
         WolverineAgentsSnapshot agents = new(
-            [new WolverineSendingAgentInfo("kafka://topic/orders", false, true, Sent)],
-            [new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.Accepting, 0, null, false)]);
+            [new WolverineSendingAgentInfo("kafka://topic/orders", false, true)],
+            [new WolverineListenerInfo("kafka://topic/in", Enum.Parse<WolverineListenerStatus>(status), 0, null, false)]);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
 
@@ -363,22 +370,78 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
+    public void A_stopped_or_paused_listener_is_shown_in_its_words_muted()
+    {
+        WolverineAgentsSnapshot agents = new([], [new WolverineListenerInfo("kafka://topic/in", WolverineListenerStatus.Stopped, 0, null, false), new WolverineListenerInfo("rabbitmq://queue/work", WolverineListenerStatus.Unknown, 1, null, false)]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        EndpointRows(page).Select(static x => x[5]).Should().Equal("stopped, 0 queued", "", "", "unknown, 1 queued");
+        page.Find("details.ms-collapsible").QuerySelectorAll(".ms-muted").Select(static x => x.TextContent).Should().Contain(["stopped, 0 queued", "unknown, 1 queued"]);
+        page.FindAll("details.ms-collapsible td .ms-chip").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_sample_queue_that_is_paused_is_a_paused_listener_and_no_latched_sender_so_nothing_opens_by_itself()
+    {
+        // The sample's SyncInventory queue, as Wolverine builds it: a durable local queue in ActiveSendingAgents(), paused by an error policy. Read through the real mapping, with a fake that throws on its Latched.
+        WolverineAgentsSnapshot agents = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://syncinventory/", ListeningStatus.Paused, queue: 7)], []);
+        WolverineHandlersSnapshot snapshot = new([], [FakeHandlerParts.Endpoint("local://syncinventory/")], ["Orders.Api"]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot, agents: agents);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+        IElement panel = page.Find("details.ms-collapsible");
+
+        EndpointRows(page).Should().ContainSingle().Which.Skip(4).Take(2).Should().Equal("", "paused, 7 queued");
+        panel.QuerySelector("tbody td .ms-chip").Should().BeNull();
+        panel.HasAttribute("open").Should().BeFalse();
+        Text(panel.QuerySelector("summary")!).Should().NotContain("latched").And.Contain("1 endpoint");
+    }
+
+    [Fact]
+    public void An_agent_that_matches_no_endpoint_has_a_row_of_its_own_with_its_cleaned_address_its_state_and_no_name_and_the_summary_counts_it()
+    {
+        WolverineAgentsSnapshot agents = new(
+            [new WolverineSendingAgentInfo("https://hooks.example.com/services/T0000000000000000000/B000000000000000000/secretsecretsecret1234", true, true)],
+            [new WolverineListenerInfo("kafka://topic/lonely", WolverineListenerStatus.TooBusy, 3, null, false)]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+        IElement panel = page.Find("details.ms-collapsible");
+
+        Text(panel.QuerySelector("summary")!).Should().Contain("1 sender latched · 1 listener needs attention");
+        panel.HasAttribute("open").Should().BeTrue();
+        string[][] rows = EndpointRows(page);
+        rows.Should().HaveCount(6, "the four endpoints of the application and the two agents that match none");
+        string[] lonely = rows.Single(static x => x[0].StartsWith("kafka://topic/lonely", StringComparison.Ordinal));
+        lonely.Skip(1).Should().Equal("", "", "", "", "too busy, 3 queued", "", "");
+        string[] hook = rows.Single(static x => x[0].StartsWith("https://", StringComparison.Ordinal));
+        hook[4].Should().Be("latched");
+        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().NotContain("Name", "the agents' rows have no name and the endpoints' names repeat their addresses");
+        page.Markup.Should().NotContain("secretsecret").And.NotContain("T0000000000000000000");
+    }
+
+    [Fact]
     public void When_one_of_wolverines_own_endpoints_is_what_needs_attention_the_table_shows_it()
     {
-        WolverineAgentsSnapshot agents = new([], [new WolverineListenerInfo("local://replies", WolverineListenerStatus.Stopped, 0, null, false)]);
+        WolverineAgentsSnapshot agents = new([], [new WolverineListenerInfo("local://replies", WolverineListenerStatus.GloballyLatched, 0, null, false)]);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
 
         IRenderedComponent<WolverineHandlers> page = Open(context);
 
         EndpointRows(page).Select(static x => x[0]).Should().Contain("local://replies");
-        Text(page.Find("details.ms-collapsible summary")).Should().Contain("1 listener not accepting");
+        Text(page.Find("details.ms-collapsible summary")).Should().Contain("1 listener needs attention");
     }
 
     [Fact]
-    public void The_agents_view_adds_no_main_and_the_page_reads_them_once_when_the_handlers_do()
+    public void The_agents_view_adds_no_main()
     {
-        WolverineAgentsSnapshot agents = new([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent)], []);
+        WolverineAgentsSnapshot agents = new([new WolverineSendingAgentInfo("kafka://topic/orders", true, true)], []);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
 
@@ -391,7 +454,7 @@ public class WolverineHandlersPageTests
     [Fact]
     public void The_agents_columns_ask_the_shells_policy_alone_and_no_store_question_whatever_the_visitor_may_see_of_the_stores()
     {
-        WolverineAgentsSnapshot agents = new([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent)], []);
+        WolverineAgentsSnapshot agents = new([new WolverineSendingAgentInfo("kafka://topic/orders", true, true)], []);
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
         using WolverineShellContext owner = context;
         context.Authorization.Allow(static _ => false);
@@ -401,6 +464,22 @@ public class WolverineHandlersPageTests
 
         EndpointRows(page).Select(static x => x[4]).Should().Contain("latched", "the agents are this node's memory and configuration, which the shell's policy admits");
         context.Authorization.Calls.Should().BeEmpty("no store policy is asked: nothing is read from a store");
+    }
+
+    [Fact]
+    public void The_name_has_a_column_only_where_it_says_more_than_the_address_does()
+    {
+        WolverineHandlersSnapshot snapshot = new(
+            [],
+            [FakeHandlerParts.Endpoint("local://orders") with { Name = "orders" }, FakeHandlerParts.Endpoint("kafka://topic/payments") with { Name = "payments-in" }],
+            ["Orders.Api"]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot);
+        using WolverineShellContext owner = context;
+
+        IElement panel = Open(context).Find("details.ms-collapsible");
+
+        panel.QuerySelectorAll("th").Select(static x => x.TextContent).Should().StartWith(["Address", "Name"], "one name is not the last segment of its address");
+        panel.QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[1])).Should().Equal("payments-in", "orders");
     }
 
     private sealed class ThrowingParts : IWolverineHandlerParts
