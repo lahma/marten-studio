@@ -2,6 +2,7 @@ using System.Reflection;
 
 using JasperFx.CodeGeneration.Frames;
 
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 using Wolverine;
@@ -40,7 +41,8 @@ internal sealed record WolverineEndpointInfo(string Uri, string Name, string Tra
 /// <param name="Chains">The chains, one for each message type and handler type.</param>
 /// <param name="Endpoints">The endpoints.</param>
 /// <param name="SearchedAssemblies">The assemblies Wolverine searched for handlers, by name.</param>
-internal sealed record WolverineHandlersSnapshot(IReadOnlyList<WolverineHandlerChain> Chains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies)
+/// <param name="HttpEndpoints">How many of the host's ASP.NET Core endpoints Wolverine.HTTP mapped: those whose metadata holds a Wolverine chain.</param>
+internal sealed record WolverineHandlersSnapshot(IReadOnlyList<WolverineHandlerChain> Chains, IReadOnlyList<WolverineEndpointInfo> Endpoints, IReadOnlyList<string> SearchedAssemblies, int HttpEndpoints = 0)
 {
     /// <summary>The snapshot of a host with no Wolverine.</summary>
     public static WolverineHandlersSnapshot Empty { get; } = new([], [], []);
@@ -104,7 +106,33 @@ internal sealed class WolverineRuntimeHandlerParts(IServiceProvider services) : 
             AddAssembly(searched, application);
         }
 
-        return new WolverineHandlersSnapshot(chains, endpoints, searched);
+        return new WolverineHandlersSnapshot(chains, endpoints, searched, CountHttpEndpoints());
+    }
+
+    /// <summary>
+    /// How many endpoints of the host's route table carry a Wolverine chain in their metadata: Wolverine.HTTP adds its <c>HttpChain</c>, an <see cref="IChain" />, to every endpoint it maps, so no WolverineFx.Http reference is needed.
+    /// A host with no routing (no <see cref="EndpointDataSource" />) has none. Counts in memory and reads nothing of a chain.
+    /// </summary>
+    private int CountHttpEndpoints()
+    {
+        EndpointDataSource? routes = services.GetService<EndpointDataSource>();
+
+        if (routes is null)
+        {
+            return 0;
+        }
+
+        int count = 0;
+
+        foreach (Microsoft.AspNetCore.Http.Endpoint endpoint in routes.Endpoints)
+        {
+            if (endpoint.Metadata.GetMetadata<IChain>() is not null)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static void AddAssembly(List<string> searched, Assembly assembly)

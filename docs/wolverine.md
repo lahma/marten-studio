@@ -193,7 +193,9 @@ digits of its id); the text Wolverine wrote stays as the cell's hover. A batched
 
 The message types Wolverine handles and the handler methods for each (with the saga type, and sticky endpoints), and the endpoints it knows, read from
 Wolverine's configuration with no database call. When Wolverine found no handler, the page says which assemblies it searched — the answer to a
-"Wolverine found no handlers" warning.
+"Wolverine found no handlers" warning. A host that uses Wolverine for its HTTP endpoints only (Wolverine.HTTP) is told how many it maps and that it handles no
+messages, instead: the studio counts the endpoints of the application's own route table whose metadata holds a Wolverine chain, with no reference to
+WolverineFx.Http, and reads nothing else of them.
 
 ## Addresses carry secrets
 

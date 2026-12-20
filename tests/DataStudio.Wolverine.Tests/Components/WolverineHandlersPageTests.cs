@@ -149,6 +149,55 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
+    public void A_host_with_no_handler_that_maps_http_endpoints_is_told_it_handles_no_messages_and_not_that_something_is_misconfigured()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(new WolverineHandlersSnapshot([], [], ["MyApp"], 5));
+        using WolverineShellContext owner = context;
+
+        IElement main = Open(context).Find("[data-ms-main]");
+
+        Text(main.QuerySelector(".ms-empty-title")!).Should().Be("This application handles no messages");
+        Text(main.QuerySelectorAll(".ms-empty-description")[0]).Should().Be(
+            "Wolverine runs 5 HTTP endpoints here and found no message handler. If the application should also handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: "
+            + "a handler is found by its type name (it ends in Handler or Consumer) or by its attribute.");
+        Text(main).Should().Contain("Assemblies searched").And.NotContain("Wolverine found no message handlers");
+        main.QuerySelectorAll("li code").Select(static x => x.TextContent).Should().Equal("MyApp");
+    }
+
+    [Fact]
+    public void One_http_endpoint_is_singular()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(new WolverineHandlersSnapshot([], [], ["MyApp"], 1));
+        using WolverineShellContext owner = context;
+
+        Text(Open(context).Find("[data-ms-main]")).Should().Contain("Wolverine runs 1 HTTP endpoint here");
+    }
+
+    [Fact]
+    public void A_host_with_no_handler_and_no_http_endpoint_is_given_conditional_advice()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(new WolverineHandlersSnapshot([], [], ["MyApp"]));
+        using WolverineShellContext owner = context;
+
+        IElement main = Open(context).Find("[data-ms-main]");
+
+        Text(main.QuerySelector(".ms-empty-title")!).Should().Be("Wolverine found no message handlers");
+        Text(main.QuerySelectorAll(".ms-empty-description")[0]).Should().Be(
+            "If this application should handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: a handler is found by its type name (it ends in Handler or Consumer) "
+            + "or by its attribute, in the assemblies below.");
+        main.QuerySelectorAll("li code").Select(static x => x.TextContent).Should().Equal("MyApp");
+    }
+
+    [Fact]
+    public void A_host_with_http_endpoints_and_handlers_has_the_ordinary_page()
+    {
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(new WolverineHandlersSnapshot([FakeHandlerParts.Chain("Orders.Placed", "Orders.PlacedHandler")], [], ["MyApp"], 5));
+        using WolverineShellContext owner = context;
+
+        Text(Open(context).Find("[data-ms-main]")).Should().NotContain("handles no messages");
+    }
+
+    [Fact]
     public void A_host_that_searched_no_assembly_says_that_as_well()
     {
         (WolverineShellContext context, FakeHandlerParts _) = Rig(WolverineHandlersSnapshot.Empty);

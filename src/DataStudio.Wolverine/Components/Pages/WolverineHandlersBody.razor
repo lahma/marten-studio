@@ -29,8 +29,16 @@
     else if (page.NoHandlers)
     {
         <div class="ms-empty" role="status" data-ms-main>
-            <p class="ms-empty-title">@WolverineText.NoHandlersTitle</p>
-            <p class="ms-empty-description">@WolverineText.NoHandlersDescription</p>
+            @if (page.HttpEndpoints > 0)
+            {
+                <p class="ms-empty-title">@WolverineText.NoHandlersHttpTitle</p>
+                <p class="ms-empty-description">@WolverineText.NoHandlersHttpDescription(WolverineDisplay.Number(page.HttpEndpoints))</p>
+            }
+            else
+            {
+                <p class="ms-empty-title">@WolverineText.NoHandlersTitle</p>
+                <p class="ms-empty-description">@WolverineText.NoHandlersDescription</p>
+            }
             @if (page.SearchedAssemblies.Count == 0)
             {
                 <p class="ms-empty-description">@WolverineText.SearchedNoAssembly</p>

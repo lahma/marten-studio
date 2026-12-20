@@ -58,6 +58,13 @@ public class WolverineHandlersServiceTests
         page.SearchedAssemblies.Should().Equal("Orders.Api");
     }
 
+    [Fact]
+    public void The_count_of_http_endpoints_travels_with_the_page()
+    {
+        Service(new WolverineHandlersSnapshot([], [], ["Orders.Api"], 5)).Read(new WolverineHandlersFilter()).HttpEndpoints.Should().Be(5);
+        Service(new WolverineHandlersSnapshot([], [], [])).Read(new WolverineHandlersFilter()).HttpEndpoints.Should().Be(0);
+    }
+
     [Theory]
     [InlineData("?type=Orders&handler=Cancel", "Orders", "Cancel")]
     [InlineData("?type=&handler=%20%20", null, null)]
