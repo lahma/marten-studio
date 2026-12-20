@@ -372,6 +372,21 @@ public class WolverineHandlersPageTests
         page.FindAll("[style]").Where(static x => x.Closest(".ms-menu-button, .ms-hint") is null).Should().BeEmpty();
     }
 
+    [Fact]
+    public void The_agents_columns_ask_the_shells_policy_alone_and_no_store_question_whatever_the_visitor_may_see_of_the_stores()
+    {
+        WolverineAgentsSnapshot agents = new([new WolverineSendingAgentInfo("kafka://topic/orders", true, true, Sent)], []);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: agents);
+        using WolverineShellContext owner = context;
+        context.Authorization.Allow(static _ => false);
+        context.Authorization.ClearCalls();
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+
+        EndpointRows(page).Select(static x => x[5]).Should().Contain("latched", "the agents are this node's memory and configuration, which the shell's policy admits");
+        context.Authorization.Calls.Should().BeEmpty("no store policy is asked: nothing is read from a store");
+    }
+
     private sealed class ThrowingParts : IWolverineHandlerParts
     {
         public WolverineHandlersSnapshot Read() => throw new InvalidOperationException("secret");
