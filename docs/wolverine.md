@@ -153,7 +153,7 @@ lists no dead letter, the page reads that dimension's grouping once (the same re
 it after a `.` or a `+`, and an endpoint matches an address that contains it, ignoring case. One key that is not what you typed replaces it, in the box and the address (the back button does not return to the short name);
 several are listed under the empty state as links, at most 20 each; none leaves the empty state as it was. A text that already is a key is never replaced. The endpoint box offers the endpoints of the last
 endpoint grouping you read, as the two type boxes offer theirs, and each of the three has a note beside it that says what it matches. A replay or discard of everything a filter matches acts on the filter in the address, which holds a full
-key only after that replacement; a write never looks a short name up itself.
+key only after that replacement; a write never looks a short name up itself. Two short names set at once in a hand-written address are not looked up together: each narrows the other's keys, so that view keeps its empty state; typed one at a time in the boxes, each is replaced before the next is typed.
 
 On a store shared by several tenants, one line says that the list shows every tenant's dead letters, each with its tenant.
 

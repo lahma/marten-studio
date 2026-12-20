@@ -546,4 +546,33 @@ public class WolverineDeadLetterWritePageTests
         buttons[1].HasAttribute("disabled").Should().BeFalse();
         page.Find("[aria-label='Actions on the selected dead letters'] .ms-hint").TextContent.Should().Contain("Archived dead letters are left out of a replay");
     }
+
+    [Fact]
+    public void Discarding_all_matching_after_a_short_name_was_replaced_writes_the_full_key_and_on_a_view_that_lists_candidates_the_typed_name_and_never_a_suggestion()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "One.Namespace.OnlyHere"), FakeDeadLetters.Letter(messageType: "One.Namespace.OnlyHere"), FakeDeadLetters.Letter(messageType: "A.Both"), FakeDeadLetters.Letter(messageType: "B.Both")]);
+
+        // One key ends the short name: the address and the box hold the full key, and the write is of that key.
+        IRenderedComponent<WolverineDeadLetters> single = OpenList(context, "?type=OnlyHere");
+        single.WaitForAssertion(() => single.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
+        single.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
+        single.Find("#ms-confirm-input").Input("discard 2");
+        single.Find(".ms-button-danger").Click();
+
+        single.WaitForAssertion(() => letters.Writes.Should().ContainSingle());
+        letters.Writes[0].Query.MessageType.Should().Be("One.Namespace.OnlyHere");
+
+        // Several keys end it: they are listed, and a write of the view is of the text in the address, not of a key the page suggested.
+        IRenderedComponent<WolverineDeadLetters> several = OpenList(context, "?type=Both");
+        several.FindAll("ul.ms-wdl-suggestions a").Should().HaveCount(2);
+        several.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
+        several.Find("#ms-confirm-input").Input("discard 0");
+        several.Find(".ms-button-danger").Click();
+
+        several.WaitForAssertion(() => letters.Writes.Should().HaveCount(2));
+        letters.Writes[1].Query.MessageType.Should().Be("Both");
+        letters.Items.Select(static x => x.MessageType).Should().BeEquivalentTo("A.Both", "B.Both");
+    }
 }

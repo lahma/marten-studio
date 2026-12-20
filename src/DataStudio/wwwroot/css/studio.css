@@ -19568,6 +19568,25 @@ dialog.ms-modal::backdrop {
     width: 12rem;
 }
 
+/* The keys a typed filter may have meant (the Dead letter queue's empty state, which centres its text): a short left-aligned list the width of its longest key and no wider than the state, each key breaking inside a word
+   when it must, and the text the visitor typed (up to 512 characters, with no space or dot in it perhaps) breaking too, so that neither pushes the page sideways (D25). */
+.ms-wdl-suggestions {
+    max-width: 100%;
+    margin: var(--ms-space-xs) 0 var(--ms-space-sm);
+    padding: 0 0 0 var(--ms-space-lg);
+    text-align: left;
+    font-size: var(--ms-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.ms-wdl-suggestions li + li {
+    margin-top: var(--ms-space-xs);
+}
+
+.ms-wdl-typed {
+    overflow-wrap: anywhere;
+}
+
 /* One level of box (the look, 1): a table inside an open finding, or inside a collapsible, draws no border, radius, shadow or background of its own, the box that holds it being the one. Named on the table's scroll
    region (TableScroll's Class), so a table nothing wraps keeps its own box. */
 .ms-wm-flat .ms-table {
