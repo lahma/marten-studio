@@ -400,4 +400,25 @@ internal static class WolverineDisplay
     /// <param name="now">Now.</param>
     public static string Relative(DateTimeOffset time, DateTimeOffset now) =>
         time > now ? WolverineText.InTime(Duration(time - now)) : WolverineText.TimeAgo(Duration(now - time));
+
+    /// <summary>A listener of this node in words: what it is doing, <c>faulted</c> when its receiver faulted, and the messages it holds (<c>paused, 4 queued</c>).</summary>
+    /// <param name="listener">The listener.</param>
+    public static string Listener(WolverineListenerInfo listener)
+    {
+        ArgumentNullException.ThrowIfNull(listener);
+
+        string status = listener.Status switch
+        {
+            WolverineListenerStatus.Accepting => WolverineText.ListenerAccepting,
+            WolverineListenerStatus.TooBusy => WolverineText.ListenerTooBusy,
+            WolverineListenerStatus.Paused => WolverineText.ListenerPaused,
+            WolverineListenerStatus.Stopped => WolverineText.ListenerStopped,
+            WolverineListenerStatus.GloballyLatched => WolverineText.ListenerGloballyLatched,
+            _ => WolverineText.ListenerUnknown,
+        };
+
+        return listener.ReceiverHasFaulted
+            ? $"{status}, {WolverineText.ListenerFaulted}, {WolverineText.ListenerQueued(Number(listener.QueueCount))}"
+            : $"{status}, {WolverineText.ListenerQueued(Number(listener.QueueCount))}";
+    }
 }

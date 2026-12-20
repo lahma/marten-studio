@@ -16,7 +16,7 @@ public class WolverineHandlersServiceTests
         [FakeHandlerParts.Endpoint("local://orders"), FakeHandlerParts.Endpoint("local://replies", system: true)],
         ["Orders", "Billing"]);
 
-    private static WolverineHandlersService Service(WolverineHandlersSnapshot? snapshot = null) => new(new FakeHandlerParts(snapshot ?? Snapshot()));
+    private static WolverineHandlersService Service(WolverineHandlersSnapshot? snapshot = null, WolverineAgentsSnapshot? agents = null, TimeProvider? clock = null) => new(new FakeHandlerParts(snapshot ?? Snapshot()), new FakeAgentParts(agents), clock);
 
     [Fact]
     public void Every_chain_is_listed_by_message_type_then_handler_and_endpoints_by_address()
@@ -80,5 +80,46 @@ public class WolverineHandlersServiceTests
     public void A_value_longer_than_a_name_the_log_keeps_is_absent()
     {
         WolverineHandlersFilter.FromAddress("https://host/studio/wolverine/handlers?type=" + new string('x', 5000)).MessageType.Should().BeNull();
+    }
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void An_endpoint_takes_this_nodes_sender_and_listener_by_its_address_and_one_this_node_has_no_agent_for_takes_none()
+    {
+        WolverineSendingAgentInfo latched = new("local://orders", true, true, Now.AddMinutes(-3));
+        WolverineListenerInfo paused = new("local://orders", WolverineListenerStatus.Paused, 4, Now.AddMinutes(-1), false);
+
+        WolverineHandlersPage page = Service(agents: new WolverineAgentsSnapshot([latched], [paused]), clock: new FixedTimeProvider(Now)).Read(new WolverineHandlersFilter());
+
+        page.Endpoints.Single(static x => x.Uri == "local://orders").Sender.Should().Be(latched);
+        page.Endpoints.Single(static x => x.Uri == "local://orders").Listener.Should().Be(paused);
+        page.Endpoints.Single(static x => x.Uri == "local://replies").Sender.Should().BeNull();
+        page.Endpoints.Single(static x => x.Uri == "local://replies").Listener.Should().BeNull("an endpoint this node has not started shows nothing: another node may have it");
+        page.Now.Should().Be(Now);
+        (page.LatchedSenders, page.ListenersNotAccepting, page.NeedsAttention, page.SystemNeedsAttention).Should().Be((1, 1, true, false));
+    }
+
+    [Fact]
+    public void An_address_is_matched_before_it_is_cleaned_and_a_latched_sender_wins_over_one_that_is_not()
+    {
+        WolverineHandlersSnapshot snapshot = new([], [FakeHandlerParts.Endpoint("https://hooks.example.com/services/T0000000000000000000/B000000000000000000/secretsecretsecret1234")], []);
+        string raw = snapshot.Endpoints[0].Uri;
+
+        WolverineHandlersPage page = Service(snapshot, new WolverineAgentsSnapshot([new WolverineSendingAgentInfo(raw, false, false, null), new WolverineSendingAgentInfo(raw.ToUpperInvariant(), true, false, null)], [])).Read(new WolverineHandlersFilter());
+
+        page.Endpoints.Should().ContainSingle().Which.Uri.Should().NotContain("secretsecret");
+        page.Endpoints[0].Sender.Should().NotBeNull().And.Match<WolverineSendingAgentInfo>(static x => x.Latched);
+    }
+
+    [Fact]
+    public void A_latched_sender_or_a_listener_that_is_not_accepting_of_wolverines_own_endpoints_says_so()
+    {
+        WolverineAgentsSnapshot agents = new([], [new WolverineListenerInfo("local://replies", WolverineListenerStatus.TooBusy, 0, null, false)]);
+
+        WolverineHandlersPage page = Service(agents: agents).Read(new WolverineHandlersFilter());
+
+        (page.ListenersNotAccepting, page.SystemNeedsAttention).Should().Be((1, true));
+        Service(agents: new WolverineAgentsSnapshot([], [new WolverineListenerInfo("local://replies", WolverineListenerStatus.Accepting, 0, null, false)])).Read(new WolverineHandlersFilter()).NeedsAttention.Should().BeFalse();
     }
 }

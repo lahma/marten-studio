@@ -168,12 +168,44 @@
     /// <summary>The endpoints the table lists: the application's own, and Wolverine's too when the box is checked.</summary>
     private IEnumerable<WolverineEndpointInfo> ShownEndpoints => page is null ? [] : page.Endpoints.Where(x => showSystem || !x.IsSystem);
 
+    /// <summary>The endpoints' summary: what needs attention on this node, or how many endpoints there are.</summary>
+    private string EndpointsSummary
+    {
+        get
+        {
+            List<string> parts = [];
+
+            if (page!.LatchedSenders > 0)
+            {
+                parts.Add(WolverineText.SendersLatched(WolverineDisplay.Number(page.LatchedSenders)));
+            }
+
+            if (page.ListenersNotAccepting > 0)
+            {
+                parts.Add(WolverineText.ListenersNotAccepting(WolverineDisplay.Number(page.ListenersNotAccepting)));
+            }
+
+            return parts.Count > 0 ? string.Join(WolverineText.AgentsSummarySeparator, parts) : WolverineText.EndpointsSummary(WolverineDisplay.Number(page.Endpoints.Count));
+        }
+    }
+
+    private string SenderTitle(WolverineSendingAgentInfo sender) =>
+        sender.LastMessageSentAt is { } sent ? WolverineText.SenderLastSent(Ago(sent)) : WolverineText.SenderNeverSent;
+
+    private string? ListenerTitle(WolverineListenerInfo listener) =>
+        listener.LastQueueActivityAt is { } moved ? WolverineText.ListenerLastActivity(Ago(moved)) : null;
+
+    /// <summary>How long ago a time Wolverine reported was, never in the future: a clock a little ahead of this page's reads as now.</summary>
+    private string Ago(DateTimeOffset time) => WolverineDisplay.Relative(time > page!.Now ? page.Now : time, page.Now);
+
     private int SystemEndpoints => page is null ? 0 : page.Endpoints.Count(static x => x.IsSystem);
 
     private RenderFragment EndpointsPanel =>
-        @<Collapsible Title="@WolverineText.EndpointsTitle" RememberKey="wolverine.handlers.endpoints">
-            <Summary>@WolverineText.EndpointsSummary(WolverineDisplay.Number(page!.Endpoints.Count))</Summary>
+        @<Collapsible Title="@WolverineText.EndpointsTitle" RememberKey="wolverine.handlers.endpoints" Attention="@(page!.NeedsAttention)">
+            <Summary>@EndpointsSummary</Summary>
             <ChildContent>
+                <p class="ms-muted">@WolverineText.AgentsNote</p>
+
                 @if (SystemEndpoints > 0)
                 {
                     <label class="ms-event-filter-label">
@@ -199,6 +231,8 @@
                                     <th>@WolverineText.ColumnTransport</th>
                                     <th>@WolverineText.ColumnBrokerRole</th>
                                     <th>@WolverineText.ColumnListener</th>
+                                    <th>@WolverineText.ColumnSending</th>
+                                    <th>@WolverineText.ColumnListening</th>
                                     <th>@WolverineText.ColumnMode</th>
                                     <th>@WolverineText.ColumnDeadLetterStorage</th>
                                     @if (showSystemName)
@@ -216,6 +250,25 @@
                                         <td class="ms-table-cell ms-table-cell-mono">@endpoint.Transport</td>
                                         <td class="ms-table-cell">@endpoint.BrokerRole</td>
                                         <td class="ms-table-cell">@(endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>
+                                        <td class="ms-table-cell">
+                                            @if (endpoint.Sender is { } sender)
+                                            {
+                                                @if (sender.Latched)
+                                                {
+                                                    <span class="ms-chip ms-chip-warning" title="@WolverineText.SenderLatchedWhy">@WolverineText.SenderLatched</span>
+                                                }
+                                                else
+                                                {
+                                                    <span title="@SenderTitle(sender)">@WolverineText.SenderSending</span>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="ms-table-cell">
+                                            @if (endpoint.Listener is { } listener)
+                                            {
+                                                <span class="@(listener.IsAccepting ? null : "ms-chip ms-chip-warning")" title="@ListenerTitle(listener)">@WolverineDisplay.Listener(listener)</span>
+                                            }
+                                        </td>
                                         <td class="ms-table-cell">@endpoint.Mode</td>
                                         <td class="ms-table-cell">@endpoint.DeadLetterStorage</td>
                                         @if (showSystemName)
@@ -302,6 +355,12 @@
         {
             error = null;
             page = Handlers.Read(filter);
+
+            // Wolverine's own endpoints are folded away unless asked for: when one of them is what needs attention, the table opens with them in it, so that the summary's count has a row to point at.
+            if (page.SystemNeedsAttention)
+            {
+                showSystem = true;
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

@@ -35,7 +35,9 @@ internal sealed record WolverineHandlerChain(string MessageType, IReadOnlyList<W
 /// <param name="IsListener">Whether it listens.</param>
 /// <param name="DeadLetterStorage">Where its dead letters go.</param>
 /// <param name="ExternalSystem">The external system it names, or <see langword="null" />.</param>
-internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem);
+/// <param name="Sender">This node's sending agent for it, or <see langword="null" /> when this node has none (the page sets it; the reading of the configuration never does).</param>
+/// <param name="Listener">This node's listener on it, or <see langword="null" /> when this node has none (set by the page too).</param>
+internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null);
 
 /// <summary>What Wolverine's configuration holds of handlers and endpoints.</summary>
 /// <param name="Chains">The chains, one for each message type and handler type.</param>

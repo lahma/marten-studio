@@ -491,6 +491,20 @@ public class SharedPartsTests
     }
 
     [Fact]
+    public void A_collapsible_that_holds_something_needing_attention_is_open_on_arrival_and_says_so_to_the_script_and_one_that_does_not_is_neither()
+    {
+        using BunitContext context = new();
+
+        IElement calm = context.Render<Collapsible>(parameters => parameters.Add(x => x.RememberKey, "k.calm").Add(x => x.Title, "Endpoints")).Find("details.ms-collapsible");
+        IElement urgent = context.Render<Collapsible>(parameters => parameters.Add(x => x.RememberKey, "k.urgent").Add(x => x.Title, "Endpoints").Add(x => x.Attention, true)).Find("details.ms-collapsible");
+
+        calm.HasAttribute("open").Should().BeFalse();
+        calm.HasAttribute("data-ms-current").Should().BeFalse();
+        urgent.HasAttribute("open").Should().BeTrue();
+        urgent.HasAttribute("data-ms-current").Should().BeTrue("the script opens a fold that holds what needs attention whatever was stored, and stores nothing of it");
+    }
+
+    [Fact]
     public void A_collapsible_without_a_summary_draws_no_summary_part()
     {
         using BunitContext context = new();
