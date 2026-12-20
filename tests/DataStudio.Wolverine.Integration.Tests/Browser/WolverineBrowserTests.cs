@@ -117,6 +117,12 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         }
         """;
 
+    /// <summary>
+    /// The queue filtered to <c>NotifyPartner</c>, whose dead letters a failing handler wrote and which carry an <c>exception-stack</c> header: the "One dead letter" page is opened at one of these in every scenario, so
+    /// that its stack trace block is always drawn. The unfiltered queue's first row is whichever dead letter Wolverine wrote first, an unknown message (no stack header) on one run and a failed handler on the next.
+    /// </summary>
+    private const string FailedHandlerFilter = "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner";
+
     private static readonly (string Name, string Path)[] Pages =
     [
         ("Message stores", ""),
@@ -162,7 +168,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             foreach ((string name, string path) in Pages)
             {
-                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter) : fixture.Host.WolverineUrl(path);
                 await studio.GoAsync(address);
                 await SettledAsync(studio, name);
 
@@ -345,7 +351,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
 
             foreach ((string name, string path) in Pages)
             {
-                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter) : fixture.Host.WolverineUrl(path);
                 await studio.GoAsync(address);
                 await SettledAsync(studio, name);
 
@@ -420,7 +426,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 ("Message handlers", "handlers", "Message handlers"),
             })
             {
-                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host) : fixture.Host.WolverineUrl(path);
+                string address = path == "dead-letter" ? await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter) : fixture.Host.WolverineUrl(path);
                 await studio.GoAsync(address);
                 await SettledAsync(studio, name);
 
@@ -589,7 +595,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 TestContext.Current.TestOutputHelper?.WriteLine(name + ": " + string.Join("; ", lines));
             }
 
-            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner"));
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter));
             await SettledAsync(studio, "one dead letter");
             await CheckKeysAsync("Wolverine dead letter");
 
@@ -666,7 +672,7 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     {
         await BrowserScenario.RunAsync(fixture.Browser, "wolverine-masked-header", fixture.Host, "staff", async studio =>
         {
-            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host, "?type=DataStudio.Sample.Wolverine.Messaging.NotifyPartner");
+            string address = await FirstDeadLetterAddressAsync(studio, fixture.Host, FailedHandlerFilter);
             await studio.GoAsync(address);
             await SettledAsync(studio, "one dead letter");
 
