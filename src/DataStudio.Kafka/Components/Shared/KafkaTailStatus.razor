@@ -11,12 +11,12 @@
         {
             @foreach (string behind in chips.Behind)
             {
-                <span class="ms-chip ms-k-chip ms-k-tail-chip" @key="behind">@behind</span>
+                <span class="ms-chip ms-chip-mono ms-k-chip ms-k-tail-chip" @key="behind">@behind</span>
             }
 
             @if (chips.Live > 0)
             {
-                <span class="ms-chip ms-k-chip ms-k-tail-chip ms-k-tail-chip-live">@KafkaTailText.LiveChip(chips.Live)</span>
+                <span class="ms-chip ms-chip-mono ms-k-chip ms-k-tail-chip ms-k-tail-chip-live">@KafkaTailText.LiveChip(chips.Live)</span>
             }
         }
     </div>
