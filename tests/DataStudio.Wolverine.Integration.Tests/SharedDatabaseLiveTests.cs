@@ -116,7 +116,7 @@ public class SharedDatabaseLiveTests(WolverineFixture fixture)
             IRenderedComponent<WolverineHome> alone = LiveWolverine.RenderPage(context, "studio/wolverine?mtenant=t3");
 
             alone.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
-            LiveWolverine.Row(alone, 1).Should().Equal("tenant database", "wm4_shared_alone/wolverine", "0", "0", "0", "n/a", "0", "0");
+            LiveWolverine.Row(alone, 1).Should().Equal("tenant database", "wm4_shared_alone/wolverine", "0", "0", "0", "none", "0", "0");
         }
         finally
         {

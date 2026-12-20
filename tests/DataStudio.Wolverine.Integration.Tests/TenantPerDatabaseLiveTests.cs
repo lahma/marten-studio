@@ -48,9 +48,9 @@ public class TenantPerDatabaseLiveTests(WolverineFixture fixture)
             using WolverineShellContext context = LiveWolverine.Context(host);
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(context);
 
-            LiveWolverine.Row(page, 0).Should().Equal("main", "wm4_tdb_main/wolverine", "0", "0", "0", "n/a", "0", "0");
-            LiveWolverine.Row(page, 1).Should().Equal("tenant database", "wm4_tdb_a/wolverine", "2", "0", "0", "n/a", "1", "0");
-            LiveWolverine.Row(page, 2).Should().Equal("tenant database", "wm4_tdb_b/wolverine", "0", "4", "0", "n/a", "0", "0");
+            LiveWolverine.Row(page, 0).Should().Equal("main", "wm4_tdb_main/wolverine", "0", "0", "0", "none", "0", "0");
+            LiveWolverine.Row(page, 1).Should().Equal("tenant database", "wm4_tdb_a/wolverine", "2", "0", "0", "none", "1", "0");
+            LiveWolverine.Row(page, 2).Should().Equal("tenant database", "wm4_tdb_b/wolverine", "0", "4", "0", "none", "0", "0");
         }
         finally
         {
@@ -83,7 +83,7 @@ public class TenantPerDatabaseLiveTests(WolverineFixture fixture)
             IRenderedComponent<WolverineHome> page = LiveWolverine.RenderPage(context, "studio/wolverine?mtenant=t1");
 
             page.FindAll("table.ms-table tbody tr").Should().ContainSingle("only the database that holds tenant t1 is listed for a visitor allowed that tenant alone");
-            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_tdb2_a/wolverine", "7", "0", "0", "n/a", "0", "0");
+            LiveWolverine.Row(page, 0).Should().Equal("tenant database", "wm4_tdb2_a/wolverine", "7", "0", "0", "none", "0", "0");
             page.Markup.Should().NotContain("wm4_tdb2_b").And.NotContain("wm4_tdb2_main");
         }
         finally

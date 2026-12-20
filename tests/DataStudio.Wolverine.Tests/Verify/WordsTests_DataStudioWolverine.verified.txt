@@ -712,6 +712,15 @@ Nothing is stuck
 [NothingStuckDescription]
 No node-less message is waiting in this message store.
 
+[OldestOutgoingNone]
+none
+
+[OldestOutgoingNotReported]
+not reported
+
+[OldestOutgoingNotReportedWhy]
+Wolverine did not report when the oldest outgoing message was stored: it measures that only where the message store supports it and Durability.OutboxStaleTime is set (Wolverine 7 sets it by default, unless the application removed it).
+
 [OtherTenant]
 Other…
 
