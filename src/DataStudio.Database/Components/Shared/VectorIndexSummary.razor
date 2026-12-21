@@ -11,7 +11,7 @@
 @if (Index is { } index)
 {
     <div class="ms-vector-index" role="group" aria-label="@($"pgvector {index.Label} index")">
-        <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-vector-index-method" title="@MethodTitle(index)">pgvector @index.Label</span>
+        <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-vector-index-method" title="@MethodTitle(index)">pgvector @index.Label</span>
         @foreach (PgVectorIndexColumn column in index.Columns)
         {
             <span class="ms-vector-index-column">

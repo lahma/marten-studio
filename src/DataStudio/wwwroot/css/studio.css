@@ -3347,7 +3347,7 @@ a.ms-event-chip:focus-visible {
 
 /* --- Flags and indicators ------------------------------------------------------------------- */
 
-/* ms-chip ms-chip-sm, and -warning for an archived stream or -danger for a skipped event; a flag takes its weight from the text round it. */
+/* ms-chip, and -warning for an archived stream or -danger for a skipped event; a flag takes its weight from the text round it. */
 .ms-event-flag {
     font-weight: inherit;
 }
@@ -3801,11 +3801,12 @@ a.ms-event-chip:focus-visible {
    Drift badge
    -------------------------------------------------------------------------- */
 
-/* ms-chip, and -success for a schema that matches or -warning for one that differs (unknown is the plain chip as it is); a drift badge is a size larger than a chip in its text and its width, and takes the chip's height. */
+/* ms-chip, and -success for a schema that matches or -warning for one that differs (unknown is the plain chip as it is); a drift badge is a size larger than a chip in its text and its width, and takes the chip's height: its larger text would hold a compact chip open (13 px at the page's line height, 19.5 px, and the 2 px border), so its line is 1.25. */
 .ms-drift-badge {
     padding-inline: 10px;
     font-size: var(--ms-font-size-sm);
     font-weight: var(--ms-font-weight-semibold);
+    line-height: 1.25;
     white-space: inherit;
 }
 
@@ -3930,7 +3931,7 @@ a.ms-event-chip:focus-visible {
    Indexes tab
    -------------------------------------------------------------------------- */
 
-/* ms-chip ms-chip-flat ms-chip-sm ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag takes its wrapping from where it stands, with room after it. */
+/* ms-chip ms-chip-flat ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag takes its wrapping from where it stands, with room after it. */
 .ms-index-flag {
     margin-right: var(--ms-space-xs);
     white-space: inherit;
@@ -4585,7 +4586,7 @@ a.ms-event-chip:focus-visible {
     gap: var(--ms-space-xs);
 }
 
-/* ms-chip ms-chip-flat ms-chip-sm and the tone of the verdict (-success, -warning, -danger, from IndexVerdictTone); bolder than a chip, and its words take their wrapping from where it stands. */
+/* ms-chip ms-chip-flat and the tone of the verdict (-success, -warning, -danger, from IndexVerdictTone); bolder than a chip, and its words take their wrapping from where it stands. */
 .ms-verdict-badge {
     font-weight: var(--ms-font-weight-semibold);
     white-space: inherit;
@@ -7169,7 +7170,7 @@ a.ms-db-name:hover {
     vertical-align: middle;
 }
 
-/* ms-chip ms-chip-sm ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font and the help cursor. */
+/* ms-chip ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font and the help cursor. */
 .ms-db-badge {
     gap: 3px;
     font-family: var(--ms-font-family);

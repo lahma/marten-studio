@@ -288,6 +288,8 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     Record($"{width}x{height} {theme} compact {Streams}: row {streams.GetProperty("rowHeight").GetDouble():0.#} px, copy {streams.GetProperty("copyWidth").GetDouble():0.#}x{streams.GetProperty("copyHeight").GetDouble():0.#}, pagination [{string.Join(", ", Numbers(streams, "pagination"))}], main top {streams.GetProperty("mainTop").GetDouble():0.#}");
                     streams.GetProperty("copyWidth").GetDouble().Should().BeGreaterThanOrEqualTo(24, $"{width} {theme}: the copy button in a row keeps its 24 px");
                     streams.GetProperty("copyHeight").GetDouble().Should().BeGreaterThanOrEqualTo(24);
+                    // 29, not 28: the row is the 24 px copy button plus the cell's padding and its 1 px rule. The event chip (20 px now, 25 px before task mczr) no longer holds the row open, and
+                    // the copy button, which is a control and not a chip, does. That is accepted (task mczr, S3 follow-up).
                     streams.GetProperty("rowHeight").GetDouble().Should().BeApproximately(29, 0.6, $"{width} {theme}: a compact row of the streams list is its 24 px copy button and the cell's padding and rule (it was 30 while the event chip, 25 px, held it open; the chip is the chip height, 20 px, now)");
                     await studio.AssertNoSidewaysScrollAsync($"{Streams} at {width} px, compact, {theme}");
                     if (width == 1440)

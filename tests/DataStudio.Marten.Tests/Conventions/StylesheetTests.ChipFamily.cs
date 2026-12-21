@@ -50,7 +50,7 @@ public partial class StylesheetTests
         (".ms-verdict-badge", "font-weight,white-space"),
         (".ms-stores-chip", "font-weight"),
         (".ms-event-flag", "font-weight"),
-        (".ms-drift-badge", "font-size,font-weight,padding-inline,white-space"),
+        (".ms-drift-badge", "font-size,font-weight,line-height,padding-inline,white-space"),
         (".ms-db-badge", "cursor,font-family,gap"),
         (".ms-db-badge-kind", "cursor"),
         (".ms-env-badge", "flex-shrink,font-weight,max-width,overflow,text-overflow"),
@@ -148,6 +148,8 @@ public partial class StylesheetTests
         Declaration(".ms-chip", "padding").Should().Be("0 var(--ms-space-sm)", "no vertical padding: the height is the token's");
         RuleProperties(Rule(".ms-chip")).Should().NotContain(["height", "line-height", "padding-block"]);
 
+        Declaration(".ms-drift-badge", "line-height").Should().Be("1.25", "13 px text at 1.25 is 16.25 px, which with the 2 px border is under the compact token, so the badge is the token's height like every chip");
+
         Declaration(".ms-event-chip", "min-height").Should().Be("var(--ms-chip-height)");
         Declaration(".ms-event-chip", "padding").Should().Be("0 var(--ms-space-sm)");
         RuleProperties(Rule(".ms-event-chip")).Should().NotContain(["height", "line-height"]);
@@ -166,7 +168,9 @@ public partial class StylesheetTests
         {
             foreach (string rule in OwnRules(rider))
             {
-                offenders.AddRange(RuleProperties(rule).Intersect(forbidden, StringComparer.Ordinal).Select(x => rider + " " + x));
+                // The drift badge's text is a size larger than a chip's (13 px), which at the page's line height holds a compact chip open at 21.5 px: its line is 1.25, so that its one line is the token's height.
+                string[] allowed = rider == ".ms-drift-badge" ? ["line-height"] : [];
+                offenders.AddRange(RuleProperties(rule).Intersect(forbidden, StringComparer.Ordinal).Except(allowed, StringComparer.Ordinal).Select(x => rider + " " + x));
             }
         }
 
@@ -181,6 +185,7 @@ public partial class StylesheetTests
     [InlineData(".ms-chip-quiet")]
     [InlineData(".ms-chip-ink")]
     [InlineData(".ms-chip-xs")]
+    [InlineData(".ms-chip-sm")]
     public void A_removed_chip_modifier_has_no_rule_and_no_use(string selector)
     {
         Matches(selector).Should().BeEmpty(selector + " is gone");
@@ -413,7 +418,6 @@ public partial class StylesheetTests
     [InlineData(".ms-shape-kind-dropped")]
     [InlineData(".ms-shape-kind-respelled")]
     [InlineData(".ms-plan-chip")]
-    [InlineData(".ms-chip-sm")]
     [InlineData(".ms-maint-badge")]
     [InlineData(".ms-vector-chip")]
     [InlineData(".ms-index-flag-info")]

@@ -168,7 +168,7 @@ public class DocumentListPolishTests
         IElement badge = page.Find(".ms-verdict-badge");
         badge.TextContent.Trim().Should().Be(words);
         badge.ClassList.Should().Contain("ms-verdict-badge-" + level.ToString().ToLowerInvariant(), "the old class stays as the hook");
-        badge.ClassList.Should().Contain(["ms-chip", "ms-chip-flat", "ms-chip-sm"]);
+        badge.ClassList.Should().Contain(["ms-chip", "ms-chip-flat"]).And.NotContain("ms-chip-sm");
         ChipTones.Of(badge).Should().Be(tone);
     }
 

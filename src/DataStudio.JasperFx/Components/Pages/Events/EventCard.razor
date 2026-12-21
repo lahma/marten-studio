@@ -38,12 +38,12 @@
 
         @if (IsArchived)
         {
-            <span class="ms-chip ms-chip-sm ms-event-flag ms-chip-warning ms-event-flag-archived" title="This event belongs to an archived stream">archived</span>
+            <span class="ms-chip ms-event-flag ms-chip-warning ms-event-flag-archived" title="This event belongs to an archived stream">archived</span>
         }
 
         @if (IsSkipped)
         {
-            <span class="ms-chip ms-chip-sm ms-event-flag ms-chip-danger ms-event-flag-skipped" title="The daemon was told to skip this event">skipped</span>
+            <span class="ms-chip ms-event-flag ms-chip-danger ms-event-flag-skipped" title="The daemon was told to skip this event">skipped</span>
         }
 
         @if (HasBinary)

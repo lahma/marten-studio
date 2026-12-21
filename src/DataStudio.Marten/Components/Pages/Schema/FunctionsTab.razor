@@ -91,11 +91,11 @@ else
                 <span>@function.QualifiedName</span>
                 @if (function.Kind != DatabaseObjectKind.Function)
                 {
-                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-function-kind">@KindLabel(function.Kind)</span>
+                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-function-kind">@KindLabel(function.Kind)</span>
                 }
                 @if (!function.Ownership.IsStore)
                 {
-                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-schema-owner-other">not Marten</span>
+                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-schema-owner-other">not Marten</span>
                     @if (function.Ownership.RecognisedAs is { Length: > 0 } hint)
                     {
                         <span class="ms-schema-hint">@hint, recognised by name</span>
@@ -103,11 +103,11 @@ else
                 }
                 else if (!function.DeclaredByMarten)
                 {
-                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info">undeclared</span>
+                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info">undeclared</span>
                 }
                 @if (IsWithheld(function))
                 {
-                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-warning ms-index-flag-warn ms-function-withheld"
+                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-warning ms-index-flag-warn ms-function-withheld"
                           title="@function.DefinitionRefusal">body withheld</span>
                 }
             </summary>
