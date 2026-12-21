@@ -32,7 +32,8 @@ its own. Neither belongs in a patch release's critical path. #207 lands on main 
   have wrapped it inside a no-wrap parent (no page has one).
 - [x] S2b-3. **The count badge** as a new `ms-count`, with solid tones and a dot. `ms-nav-badge` becomes a layout hook. `StudioNavBadge` carries
   a tone, not a class string, so no C# code names a class of either family.
-- [ ] S3, task `mczr`. **The visible normalization** (below), after S2b-3.
+- [x] S3, task `mczr`. **The visible normalization** (below), after S2b-3. One commit per decision, then the screenshots; the review's
+  follow-ups put the Stores severity chips on the chip's tones and widened the contrast test. The browser check is 3.1.3's step 2.
 
 Each S2 step is proven by the capture script S2b-1 builds outside the repository. It records computed styles keyed by route, theme, density and a
 class-free structural path, on every sample, at 1440×900, in both themes and both densities. A step is done when its diff is **empty**.
@@ -73,9 +74,13 @@ In each, the capture diff lists exactly what moved and nothing else does.
 4. **One chip height per density:** 22 px comfortable and 20 px compact.
    - Two new tokens, `--ms-chip-height` and its compact value in the density block, are written beside `--ms-row-height` (32 and 28 px), so a chip
      stays clear of its row in both.
-   - The chip becomes `inline-flex`, centred, at that height: `padding-block: 0`, with `line-height` no longer setting the height. That replaces
-     today's eight heights between 20 and 27.5 px.
-   - `ms-event-chip` keeps its own hue but takes the height, which ends `DensityScenarioTests`' 30 px compact stream rows: assert 28 px there.
+   - The chip becomes `inline-flex`, centred, at that height: `min-height` and `padding-block: 0`, with `line-height` no longer setting the height.
+     That replaces today's eight heights between 20 and 27.5 px. It is `min-height` and not `height`, because the chips that wrap (`ms-follow-pill`,
+     a verdict in a narrow box, an index flag in a cell) must not clip. A one-line chip is exactly the token's height.
+   - `ms-event-chip` keeps its own hue but takes the height, which ends `DensityScenarioTests`' 30 px compact stream rows. The row is then 29 px,
+     held by its 24 px copy button and the cell's padding, and the test asserts that.
+   - `ms-drift-badge` keeps its larger text and takes `line-height: 1.25`, which brings it to the token's height.
+   - `ms-chip-sm` goes from the markup: with the base's padding and no block padding, it says nothing.
    - `ms-count` (the count badge) keeps its own 1.25rem.
 5. **`ms-badge` gets the chip's box.** Its 36 uses move onto `ms-chip ms-chip-flat` with their tone, so a tenant, a subclass, a deleted or a warning
    label reads as a chip, padded and rounded, not as bare tinted text. `ms-badge`'s own rules go. Its `font-family` entries in UX3-LOOK item 4
