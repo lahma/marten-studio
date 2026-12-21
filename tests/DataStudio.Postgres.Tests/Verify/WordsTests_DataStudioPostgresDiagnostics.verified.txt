@@ -320,6 +320,12 @@ It belongs to another data source, and the write policy (PostgresOptions.WriteAu
 [OutboundStoreDocumentReason]
 A document of another store: open it in that store's own screens.
 
+[OverviewSizeNote]
+Estimated by the catalog's page counts, over the tables listed here: their indexes and TOAST are not in it. Storage has the database's own size.
+
+[OverviewSizeNoteLabel]
+About the estimated size
+
 [OwnRoleOnTables]
 the data source's own role on the tables the studio judges
 

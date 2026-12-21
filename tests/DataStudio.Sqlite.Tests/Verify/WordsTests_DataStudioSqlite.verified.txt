@@ -179,7 +179,7 @@ A store's document: open it in the store's own screens.
 Not a store's
 
 [OwnerFilterOtherTitle]
-Everything else: this application's objects. Whether it is the application's, a library's or neither is judged on Storage.
+Everything else: this application's objects
 
 [OwnerFilterStoreTitle]
 Only the objects a store library keeps in this database, whose rows are never read here

@@ -81,7 +81,7 @@
 
             <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@CountValue(static x => x.Tables)" Label="@Noun(overview is { Truncated: false } ? TableTotal : null, "table", "tables")" />
             @* #291: the size is the tables' own pages by the catalog's page counts, and Storage is where the database's own size is. *@
-            <Fact Href="@HealthLinks.To(Descriptor.SourceQueryParameter, StorageLinks.Route, State.ActiveScope)" Value="@SizeValue" Label="estimated size" Note="@PostgresText.OverviewSizeNote" NoteLabel="About the estimated size" />
+            <Fact Href="@HealthLinks.To(Descriptor.SourceQueryParameter, StorageLinks.Route, State.ActiveScope)" Value="@SizeValue" Label="estimated size" Note="@Settings.Text.OverviewSizeNote" NoteLabel="@Settings.Text.OverviewSizeNoteLabel" />
         </FactLine>
 
         <section class="ms-section ms-overview-region ms-pg-overview-tables" data-ms-main>

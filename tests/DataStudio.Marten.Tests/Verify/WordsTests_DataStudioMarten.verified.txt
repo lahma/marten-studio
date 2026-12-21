@@ -323,6 +323,12 @@ It belongs to another Marten store, and the write policy (MartenOptions.WriteAut
 [OutboundStoreDocumentReason]
 A Marten document: open it in Documents, where tenancy and soft delete apply.
 
+[OverviewSizeNote]
+Estimated by the catalog's page counts, over the tables listed here: their indexes and TOAST are not in it. Storage has the database's own size.
+
+[OverviewSizeNoteLabel]
+About the estimated size
+
 [OwnRoleOnTables]
 the store's own role on its tables
 

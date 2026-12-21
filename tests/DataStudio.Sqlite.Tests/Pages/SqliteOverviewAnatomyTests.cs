@@ -110,6 +110,14 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         Row("Write-ahead log size").Should().Be("2.0 GiB");
     }
 
+    /// <summary>The SQLite Storage page has no owner column, so no owner filter tooltip sends a visitor to it to judge whose design an object is.</summary>
+    [Fact]
+    public void The_owner_filter_tooltip_does_not_send_the_visitor_to_a_judgement_Storage_does_not_make()
+    {
+        SqliteText.Instance.OwnerFilterOtherTitle.Should().NotContain("Storage");
+        SqliteText.Create("FisherOptions", "SourceAuthorizationPolicy", new SqliteStoreFacts("Fisher", true, true)).OwnerFilterOtherTitle.Should().NotContain("Storage");
+    }
+
     private sealed class BigOverviewReader(SqliteOverviewRead read) : ISqliteOverviewReader
     {
         public Task<SqliteOverviewRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(read);
