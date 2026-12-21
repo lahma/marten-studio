@@ -1024,7 +1024,7 @@ tenant volumes" (`ViewDatabaseActivity`, 9265) is Tenants' first read in a circu
 estimates and newest events that compare tenants; Tenants shows tenant ids at the picker's gate and its estimates and
 last events at the activity gate, and reads nothing for a visitor below it. A press, a run or a plan the studio refuses before it hands the operation to the database - a gate the visitor does not pass, a name
 the studio's own rule refuses - is a refusal and is 9232; one whose operation was handed to the database and was cut, rejected or refused by it (a role that may not read, a missing extension, a timeout) is a failure and
-is 9201. A read the studio makes first, to apply a rule of its own, does not turn that rule's refusal into a failure: a stream id two tenants hold, compaction's plan, tenant and confirmation, archive's
+is 9201. A read the studio makes first, to apply a rule of its own, does not turn that rule's refusal into a failure: a stream id two tenants hold, compaction's plan (except an archived stream, which the action does not apply to as it now stands: a failure, as is a version the stream is not at), tenant and confirmation, archive's
 "not in this scope", and the foreign-key what-if's not-found, partitioned, cast and unquotable refusals stay refusals, though they read before they say no. A diagnostics API call is not audited
 (event 9250, at Debug, codes and counts only).
 

@@ -199,7 +199,12 @@ internal sealed partial class FisherEventDataService
             throw new EventWriteRefused(StreamCompactionRules.ConfirmationMismatch);
         }
 
-        // 3b. What runs is bounded by what the dialog described: an event appended since stays after the snapshot.
+        // 3b. What runs is bounded by what the dialog described: an event appended since stays after the snapshot. A version below 1 is input no dialog sends: the studio's own rule, refused.
+        if (StreamCompactionRules.VersionBelowOneProblem(expectedVersion, stream) is { } belowOne)
+        {
+            throw new EventWriteRefused(belowOne);
+        }
+
         if (StreamCompactionRules.CutoffProblem(expectedVersion, stream) is { } cutoff)
         {
             // A version the stream has not reached, or one an earlier compaction already folded, is the stream's state as it now stands, not a rule of the studio's: a failure, as in the Marten module.
