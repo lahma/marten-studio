@@ -351,7 +351,7 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
     // ------------------------------------------------------------------------------------------------
 
     [LinqLiveFact]
-    public async Task A_success_is_recorded_once_per_signature_and_every_failure_every_time()
+    public async Task A_success_is_recorded_once_per_signature_and_every_refusal_every_time()
     {
         string alias = await harness.AliasOfAsync<LinqLiveOrder>();
         StudioScope acme = LinqQueryHarness.For(LinqQueryHarness.Acme);

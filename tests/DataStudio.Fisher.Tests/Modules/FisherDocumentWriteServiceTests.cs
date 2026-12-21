@@ -554,6 +554,45 @@ public class FisherDocumentWriteServiceTests
         logged.Should().Contain(static x => x.Text.Contains("BulkDeleteDocuments", StringComparison.Ordinal) && x.Text.Contains("Cancelled after 1 deleted", StringComparison.Ordinal), "and the application's log says it too");
     }
 
+    /// <summary>
+    /// #288: Fisher's writer was called and refused the argument. The screen reads a refusal, as it always did, and the audit says failed: once the store has been called the outcome is
+    /// never refused.
+    /// </summary>
+    [Fact]
+    public async Task A_writer_that_refuses_the_argument_once_called_is_a_refusal_to_the_screen_and_a_failure_in_the_audit()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using DocumentStore app = App(file);
+        string alias = AliasOf<Customer>(app);
+        string id = Guid.NewGuid().ToString();
+
+        await using (IDocumentSession session = app.LightweightSession())
+        {
+            session.Store(new Customer { Id = Guid.Parse(id), Name = "C", City = "X" });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        RefusingWriter writer = new((IDocumentStoreDiagnosticsWriter) app);
+
+        using ServiceProvider host = FisherHost.Build(
+            o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
+            services =>
+            {
+                services.AddSingleton<IDocumentStoreDiagnosticsWriter>(writer);
+                services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: false));
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        DeleteResult result = await Writes(scope).DeleteAsync(Plain, alias, id, TestContext.Current.CancellationToken);
+
+        result.Outcome.Should().Be(DeleteOutcome.Refused, "the screen reads it as it always did");
+        result.AuditOutcome.Should().Be(StudioActionOutcome.Failed);
+        writer.Deletes.Should().Be(1, "the store was called");
+        (await StoredAsync(app, typeof(Customer), id))!.IsDeleted.Should().BeFalse("nothing was deleted");
+        Entries(scope, "DeleteDocument").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
+    }
+
     [Fact]
     public async Task A_collection_is_found_by_its_alias_in_any_case_and_the_missing_table_sentence_says_what_fisher_would_do()
     {
@@ -671,6 +710,27 @@ public class FisherDocumentWriteServiceTests
             await cancel.CancelAsync();
 
             return result;
+        }
+    }
+
+    /// <summary>Fisher's diagnostics writer, but its delete refuses the argument, as the writer does for a name it would not take.</summary>
+    private sealed class RefusingWriter(IDocumentStoreDiagnosticsWriter inner) : IDocumentStoreDiagnosticsWriter
+    {
+        public int Deletes { get; private set; }
+
+        public Uri Subject => inner.Subject;
+
+        public Task<DocumentWriteResult> SaveDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default) => inner.SaveDocumentJsonAsync(request, token);
+
+        public Task<DocumentWriteResult> UndeleteDocumentAsync(DocumentUndeleteRequest request, CancellationToken token = default) => inner.UndeleteDocumentAsync(request, token);
+
+        public Task<string> PreviewDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default) => inner.PreviewDocumentJsonAsync(request, token);
+
+        public Task<DocumentWriteResult> DeleteDocumentAsync(DocumentDeleteRequest request, CancellationToken token = default)
+        {
+            Deletes++;
+
+            throw new ArgumentException("The writer would not take this.");
         }
     }
 

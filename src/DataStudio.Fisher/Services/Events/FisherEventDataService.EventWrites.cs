@@ -181,7 +181,10 @@ internal sealed partial class FisherEventDataService
 
         if (!plan.IsOffered || aggregate is null)
         {
-            throw new EventWriteRefused(plan.Explanation ?? StreamCompactionRules.Explain(FisherStoreText.Instance, plan.Reason));
+            string explanation = plan.Explanation ?? StreamCompactionRules.Explain(FisherStoreText.Instance, plan.Reason);
+
+            // An archived stream is the data's state, which the action does not apply to as it now stands: a failure. Every other reason is the studio's own rule: a refusal.
+            throw plan.Reason == CompactionUnavailableReason.Archived ? new EventWriteFailed(explanation) : new EventWriteRefused(explanation);
         }
 
         // 2. One tenant or none.

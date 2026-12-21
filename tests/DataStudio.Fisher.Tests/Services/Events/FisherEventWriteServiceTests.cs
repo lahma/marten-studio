@@ -289,7 +289,7 @@ public class FisherEventWriteServiceTests
     }
 
     [Fact]
-    public async Task What_the_kits_rules_refuse_is_refused_in_the_service_audited_once_and_changes_nothing()
+    public async Task What_the_kits_rules_refuse_is_refused_but_an_archived_stream_fails_in_the_service_audited_once_each_and_changes_nothing()
     {
         await using FisherEventWriteFile file = await FisherEventWriteFile.CreateAsync(FisherEventWriteFile.Mode.String);
         using ServiceProvider host = Host(file);
@@ -317,7 +317,17 @@ public class FisherEventWriteServiceTests
         }
 
         StudioActionLogEntry[] entries = Entries(scope, "Compact stream");
-        entries.Should().HaveCount(calls.Length).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
+        entries.Should().HaveCount(calls.Length);
+
+        // In the order of the calls: the studio's rules refuse every one but the stream that is archived, which is the data's state - the action does not apply to it as it now stands - and a failure.
+        entries.Select(static x => x.Outcome).Should().Equal(
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Failed,
+            StudioActionOutcome.Refused);
         entries[0].Message.Should().Be(StreamCompactionRules.ConfirmationMismatch);
         entries[5].Message.Should().Be(FisherStoreText.Instance.CompactionArchivedReason);
         (await file.EventsAsync("acct-1")).Should().HaveCount(4);

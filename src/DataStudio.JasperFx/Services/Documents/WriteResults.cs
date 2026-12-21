@@ -54,9 +54,10 @@ internal sealed record WriteResult(
     public bool IsSaved => Status == WriteStatus.Saved;
 
     /// <summary>
-    /// Whether the save found the data in a state it could not be written over - a row locked by another transaction, a document deleted or missing, a document whose type changed while it
-    /// was open - rather than being refused by one of the studio's own rules, policies or capabilities. Its <see cref="Status" /> is still <see cref="WriteStatus.Refused" />, so
-    /// the screen reads it as it always did; the audit tells it as a failure, like a <see cref="WriteStatus.Conflict" />.
+    /// Whether the save was answered after the data or the store was reached - the data in a state it could not be written over (a row locked by another transaction, a document deleted or
+    /// missing, a document whose type changed while it was open), or the store's own writer, once called, saying no - rather than refused by one of the studio's own rules, policies or
+    /// capabilities before anything was called. Its <see cref="Status" /> is still <see cref="WriteStatus.Refused" />, so the screen reads it as it always did; the audit tells it as
+    /// a failure, like a <see cref="WriteStatus.Conflict" />.
     /// </summary>
     public bool ConflictsWithState { get; init; }
 
@@ -106,6 +107,16 @@ internal sealed record WriteResult(
     /// <param name="preview">The preview the save was decided from, when there was one.</param>
     public static WriteResult StateConflict(string reason, WritePreview? preview = null) =>
         Refused(reason, preview) with { ConflictsWithState = true };
+
+    /// <summary>
+    /// The store's own writer was called and said no (an argument it would not take, an operation it does not support): nothing was written, the screen reads it as a refusal, and the audit
+    /// tells it as a failure, because the store was called (<see cref="ConflictsWithState" />).
+    /// </summary>
+    /// <param name="reason">Why, phrased for whoever is looking at the editor.</param>
+    /// <param name="preview">The preview the save was decided from, when there was one.</param>
+    /// <param name="auditReason">What the audit records instead, when it has to differ.</param>
+    public static WriteResult StoreDeclined(string reason, WritePreview? preview = null, string? auditReason = null) =>
+        Refused(reason, preview, auditReason) with { ConflictsWithState = true };
 
     /// <summary>The save was refused before any write.</summary>
     /// <param name="reason">Why, phrased for whoever is looking at the editor.</param>
@@ -157,8 +168,9 @@ internal enum DeleteOutcome
 internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string Id, string? Reason = null)
 {
     /// <summary>
-    /// Whether the delete found the data in a state it could not act on - a document already deleted, a row that moved under the write - rather than being refused by one of the studio's
-    /// own rules, policies or capabilities. Its <see cref="Outcome" /> is still <see cref="DeleteOutcome.Refused" />, so the screen reads it as it always did; the audit tells it as a failure.
+    /// Whether the delete was answered after the data or the store was reached - the data in a state it could not act on (a document already deleted, a row that moved under the write), or the
+    /// store's own writer, once called, saying no - rather than refused by one of the studio's own rules, policies or capabilities before anything was called. Its <see cref="Outcome" /> is still
+    /// <see cref="DeleteOutcome.Refused" />, so the screen reads it as it always did; the audit tells it as a failure.
     /// </summary>
     public bool ConflictsWithState { get; init; }
 
@@ -200,6 +212,17 @@ internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string 
     /// <param name="reason">Why, phrased for whoever asked.</param>
     /// <param name="auditReason">What the audit records instead, when it has to differ.</param>
     public static DeleteResult StateConflict(string alias, string id, string reason, string? auditReason = null) =>
+        Refused(alias, id, reason, auditReason) with { ConflictsWithState = true };
+
+    /// <summary>
+    /// The store's own writer was called and said no (an argument it would not take, an operation it does not support): nothing was written, the screen reads it as a refusal, and the audit
+    /// tells it as a failure, because the store was called (<see cref="ConflictsWithState" />).
+    /// </summary>
+    /// <param name="alias">The collection.</param>
+    /// <param name="id">The document id, as it was given.</param>
+    /// <param name="reason">Why, phrased for whoever asked.</param>
+    /// <param name="auditReason">What the audit records instead, when it has to differ.</param>
+    public static DeleteResult StoreDeclined(string alias, string id, string reason, string? auditReason = null) =>
         Refused(alias, id, reason, auditReason) with { ConflictsWithState = true };
 
     /// <summary>Nothing was written, and this is why.</summary>

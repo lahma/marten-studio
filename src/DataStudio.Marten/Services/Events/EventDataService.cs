@@ -1594,7 +1594,7 @@ internal sealed partial class EventDataService : IEventDataService
                 // One tenant or none, as compaction's NeedsTenant: a conjoined event store's session always runs as
                 // exactly one tenant, and with "All tenants" selected that is Marten's *DEFAULT* - so mt_archive_stream,
                 // which takes the session's tenant, archived *DEFAULT*'s stream of this id, or nothing, and the studio
-                // reported "archived" either way. Refused before anything is read, and audited as failed.
+                // reported "archived" either way. Refused before anything is read, and audited as refused.
                 if (resolved.TenantId is null
                     && resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined)
                 {
@@ -1608,7 +1608,7 @@ internal sealed partial class EventDataService : IEventDataService
                 // and tenanted sessions, archiving by id alone reached any tenant's stream whose id was typed - since
                 // 0.3. This read is narrowed to the scope's tenant whenever mt_streams carries the column, and a stream
                 // it does not find is refused with the sentence a stream that does not exist gets, so the refusal says
-                // nothing about whether it exists elsewhere. Refused before the session, and audited as failed (hard
+                // nothing about whether it exists elsewhere. Refused before the session, and audited as refused (hard
                 // rule 5): nothing was written.
                 StreamState stream = await ReadStreamOnPrimaryAsync(resolved.Scope, target, token).ConfigureAwait(false);
 
@@ -2251,7 +2251,8 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, tenantId, storeKey, databaseId);
-            throw new StudioRefusedException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
+            // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
+            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
         }
     }
 
@@ -2398,7 +2399,8 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, AllTenants, storeKey, databaseId);
-            throw new StudioRefusedException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
+            // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
+            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
         }
     }
 

@@ -218,7 +218,8 @@ internal sealed partial class EventDataService
 
                     if (sequences.Length == 0)
                     {
-                        throw new InvalidOperationException(NothingToSkipMessage);
+                        // The group emptied since the dialog counted it: the count the visitor confirmed no longer matches, which is the studio's confirmation rule, as for a group that shrank.
+                        throw new StudioRefusedException(NothingToSkipMessage);
                     }
 
                     // What the visitor typed is the number the dialog said; a group that grew or shrank since is refused,
