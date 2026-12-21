@@ -130,11 +130,76 @@ public class WolverineStoresPageTests
         IElement status = page.Find(".ms-fact-line");
         Regex(status.TextContent).Should().Contain("2 stores").And.Contain("14 dead letters");
         status.QuerySelectorAll("a").Should().BeEmpty("the total spans stores: it links nowhere");
-        string[] links = [.. page.FindAll("table.ms-table tbody tr td a").Select(static x => x.GetAttribute("href")!)];
+        string[] links = [.. page.FindAll("table.ms-table tbody tr td a").Where(static x => x.Closest(".ms-hint") is null).Select(static x => x.GetAttribute("href")!)];
         links.Should().HaveCount(3, "one link to each number that has a page that explains it, and a store with none of them has a number that opens nothing");
         links[0].Should().EndWith("wolverine/scheduled?mstore=" + Uri.EscapeDataString(Main), "the scheduled count opens the scheduled messages");
         links[1].Should().EndWith("wolverine/stuck?mstore=" + Uri.EscapeDataString(Main), "the due ones open the stuck messages that say so");
         links[2].Should().EndWith("wolverine/dead-letters?mstore=" + Uri.EscapeDataString(Main));
+    }
+
+    [Fact]
+    public async Task The_outgoing_count_has_a_note_a_keyboard_reaches_that_says_what_it_is_and_what_is_not_shown_and_the_count_itself_links_nowhere()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        foreach (int row in new[] { 1, 2 })
+        {
+            IElement cell = page.Find($"table.ms-table tbody tr:nth-child({row}) td:nth-child(5)");
+            IElement button = cell.QuerySelector(".ms-hint button")!;
+            button.GetAttribute("aria-label").Should().Be("About the outgoing count");
+            button.GetAttribute("popovertarget").Should().NotBeNullOrEmpty("a button a keyboard reaches, not a title alone");
+            cell.QuerySelector(".ms-hint [role=note]")!.TextContent.Trim().Should().Be(
+                "Wolverine's count of the messages waiting in this store's outbox. Its store API has no list of them by destination or by node, so which messages wait, and for which destination, is not shown here. Messages no node owns are on Stuck messages.");
+            cell.QuerySelectorAll("a").Should().ContainSingle("the count is not a link: a page that shows only the unowned rows would read as the whole outbox").Which.Closest(".ms-hint").Should().NotBeNull();
+        }
+
+        page.Find("table.ms-table tbody tr:nth-child(1) td:nth-child(5) .ms-hint a").GetAttribute("href").Should().EndWith("wolverine/stuck?mstore=" + Uri.EscapeDataString(Main), "the link opens this store's Stuck messages");
+        page.Find("table.ms-table tbody tr:nth-child(2) td:nth-child(5) .ms-hint a").GetAttribute("href").Should().EndWith("wolverine/stuck?mstore=" + Uri.EscapeDataString(Billing));
+    }
+
+    [Fact]
+    public async Task A_visitor_who_may_read_only_a_tenants_store_gets_the_note_with_the_link_for_that_store()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(static resource => resource is { Store: Billing, TenantId: "red" });
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        page.Find("table.ms-table tbody tr td:nth-child(5) .ms-hint a").GetAttribute("href").Should().Contain("wolverine/stuck?mstore=" + Uri.EscapeDataString(Billing));
+    }
+
+    [Theory]
+    [InlineData("t1")]
+    [InlineData("t2")]
+    public async Task A_row_whose_counts_are_not_read_has_no_outgoing_note_and_no_link_to_a_page_that_would_refuse_it(string tenant)
+    {
+        const string sharedStore = "wolverinedb://postgresql/localhost/two/wolverine";
+        IMessageStore shared = FakeMessageStore.Make(sharedStore, MessageStoreRole.Tenant, "t1", "t2");
+        FakeMessageStore.Counts(shared, Counts(9, 9, 9, 9, 9));
+        using WolverineShellContext context = new(new FakeStoreParts { Ancillary = [shared] }, static o => o.StoreAuthorizationPolicy = "stores");
+        context.Authorization.Allow(resource => resource.Store == sharedStore && resource.TenantId == tenant);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context, "studio/wolverine?mstore=" + Uri.EscapeDataString(sharedStore) + "&mtenant=" + tenant);
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+        page.FindAll("table.ms-table .ms-hint").Should().BeEmpty();
+        page.FindAll("table.ms-table a").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_about_says_the_outbox_has_no_list_and_stuck_messages_lists_only_the_unowned()
+    {
+        (FakeStoreParts parts, _, _) = TwoStores();
+        using WolverineShellContext context = new(parts);
+
+        IRenderedComponent<WolverineHome> page = await OpenAsync(context);
+
+        Regex(page.Find(".ms-about").TextContent).Should().Contain(
+            "Outgoing counts the messages waiting in a store's outbox, and Wolverine's store API has no list of them by destination or by node, so this page shows no list of them: Stuck messages lists only those no node owns.");
     }
 
     [Fact]

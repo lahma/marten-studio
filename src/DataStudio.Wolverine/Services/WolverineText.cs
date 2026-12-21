@@ -143,7 +143,17 @@ internal static class WolverineText
         + "and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters "
         + "(IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; its PostgreSQL store counts the outbox and the dead letters (and, with inbox partitioning, the incoming, scheduled and handled messages) "
         + "from the planner's statistics once a table holds about 10,000 rows, and exactly below that; the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after "
-        + "the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.";
+        + "the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing. "
+        + "Outgoing counts the messages waiting in a store's outbox, and Wolverine's store API has no list of them by destination or by node, so this page shows no list of them: Stuck messages lists only those no node owns.";
+
+    /// <summary>What the note beside a store's Outgoing count says it is and what cannot be shown (#293); the link to Stuck messages follows it, for a visitor who may read the store.</summary>
+    public const string OutgoingNote = "Wolverine's count of the messages waiting in this store's outbox. Its store API has no list of them by destination or by node, so which messages wait, and for which destination, is not shown here.";
+
+    /// <summary>The words before the link to Stuck messages in the note of <see cref="OutgoingNote" />.</summary>
+    public const string OutgoingNoteUnownedBefore = "Messages no node owns are on";
+
+    /// <summary>The accessible name of the note beside a store's Outgoing count.</summary>
+    public const string OutgoingNoteLabel = "About the outgoing count";
 
     /// <summary>The header of the store's kind.</summary>
     public const string ColumnKind = "Kind";

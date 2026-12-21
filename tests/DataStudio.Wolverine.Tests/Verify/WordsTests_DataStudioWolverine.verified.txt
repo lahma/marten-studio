@@ -608,7 +608,7 @@ masked
 message
 
 [MessageStoresAbout]
-Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; its PostgreSQL store counts the outbox and the dead letters (and, with inbox partitioning, the incoming, scheduled and handled messages) from the planner's statistics once a table holds about 10,000 rows, and exactly below that; the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing.
+Each row is one message store of this application's Wolverine: the main store, the databases of a tenant-per-database setup that Wolverine has already found, and the ancillary stores. The numbers are Wolverine's own counts of its durable inbox, scheduled messages, outbox and dead letters (IMessageStoreAdmin.FetchCountsAsync), one query per store at each refresh, however many people are watching; its PostgreSQL store counts the outbox and the dead letters (and, with inbox partitioning, the incoming, scheduled and handled messages) from the planner's statistics once a table holds about 10,000 rows, and exactly below that; the page cannot tell which numbers those are. Oldest outgoing is when Wolverine stored its oldest outgoing message: none means the outbox is empty, and not reported that it holds messages and Wolverine gave no time. A tenant database Wolverine finds after the application started appears once Wolverine knows it; the studio never searches for one, and creates and migrates nothing. Outgoing counts the messages waiting in a store's outbox, and Wolverine's store API has no list of them by destination or by node, so this page shows no list of them: Stuck messages lists only those no node owns.
 
 [MessageStoresLabel]
 Message stores
@@ -816,6 +816,15 @@ Tenant id
 
 [OutcomeLabel]
 Outcome of the last action
+
+[OutgoingNote]
+Wolverine's count of the messages waiting in this store's outbox. Its store API has no list of them by destination or by node, so which messages wait, and for which destination, is not shown here.
+
+[OutgoingNoteLabel]
+About the outgoing count
+
+[OutgoingNoteUnownedBefore]
+Messages no node owns are on
 
 [OwnerNone]
 none
