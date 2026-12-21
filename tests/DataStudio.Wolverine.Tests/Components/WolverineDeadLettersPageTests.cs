@@ -146,6 +146,37 @@ public class WolverineDeadLettersPageTests
         page.Markup.Should().NotContain("never").And.NotContain("0001-01-01");
     }
 
+    [Theory]
+    [InlineData("type")]
+    [InlineData("exception")]
+    [InlineData("endpoint")]
+    [InlineData("failure")]
+    public void Every_grouped_view_says_once_in_both_failure_headers_that_a_dead_letter_before_failure_times_counts_with_its_sent_time(string grouping)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Lost", unrecordedTime: true));
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Fine", failedAt: Noon));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=" + grouping);
+
+        AngleSharp.Dom.IElement[] headers = [.. page.FindAll("table.ms-table thead th")];
+        headers.Should().HaveCount(4);
+        string[] labels = ["About the first failure of a group", "About the last failure of a group"];
+
+        for (int column = 2; column < 4; column++)
+        {
+            AngleSharp.Dom.IElement button = headers[column].QuerySelector(".ms-hint button")!;
+            button.GetAttribute("aria-label").Should().Be(labels[column - 2], "a note a keyboard reaches: a button with a name, not a title alone");
+            button.GetAttribute("popovertarget").Should().NotBeNullOrEmpty();
+            headers[column].QuerySelector(".ms-hint [role=note]")!.TextContent.Should().Be("A dead letter recorded before Wolverine kept failure times counts here with its sent time.");
+        }
+
+        headers[0].QuerySelector(".ms-hint").Should().BeNull();
+        headers[1].QuerySelector(".ms-hint").Should().BeNull();
+        page.FindAll("table.ms-table tbody .ms-hint").Should().BeEmpty("the values stay unmarked: the note is in the headers, once");
+    }
+
     [Fact]
     public void The_last_column_is_headed_replays_when_the_store_counts_replays_and_status_when_it_only_carries_the_chips()
     {
@@ -381,7 +412,8 @@ public class WolverineDeadLettersPageTests
 
         IRenderedComponent<WolverineDeadLetters> page = Open(context, "?group=type");
 
-        page.FindAll("table.ms-table thead th").Select(static x => x.TextContent).Should().Equal("Group", "Dead letters", "First failure", "Last failure");
+        // The two failure headers carry a note beside their name (#289): the name is the header's first text.
+        page.FindAll("table.ms-table thead th").Select(static x => x.FirstChild!.TextContent.Trim()).Should().Equal("Group", "Dead letters", "First failure", "Last failure");
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
         Row(page, 0)[..2].Should().Equal("A", "2");
         string href = page.Find("table.ms-table tbody tr a").GetAttribute("href")!;
