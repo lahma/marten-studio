@@ -237,7 +237,8 @@ public class PerTenantSkipLiveTests(PerTenantSkipFixture fixture) : IClassFixtur
         (await fixture.IsSkippedAsync(PerTenantSkipFixture.Acme, acme)).Should().BeFalse();
         (await fixture.IsSkippedAsync(PerTenantSkipFixture.Globex, globex)).Should().BeFalse();
 
-        refused.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be(StreamCompactionRules.SkipNeedsTenant);
+        refused.Should().BeOfType<DataStudio.Services.StudioRefusedException>().Which.Message.Should().Be(StreamCompactionRules.SkipNeedsTenant);
+        fixture.Audit.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused, "no tenant is the studio's own rule, checked before anything ran");
     }
 
     /// <summary>

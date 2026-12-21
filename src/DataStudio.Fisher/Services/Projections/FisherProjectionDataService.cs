@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Services;
 using DataStudio.StoreKit.Services.Projections;
 using DataStudio.StoreKit.Services.Settings;
 
@@ -714,7 +715,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
 
     /// <summary>The refusal for a projection name this store has none of: the name as it was asked for, escaped and bounded, because the message is audited and rendered whole.</summary>
     internal static KeyNotFoundException UnknownProjection(string projectionName) =>
-        new(FisherWords.UnknownProjection(StudioLogValue.Cap(projectionName) ?? string.Empty));
+        new StudioUnknownNameException(FisherWords.UnknownProjection(StudioLogValue.Cap(projectionName) ?? string.Empty));
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

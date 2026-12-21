@@ -580,7 +580,8 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, projectionName, StudioActionOutcome.Failed, exception.Message, StudioCapability.RebuildProjections, scope);
+            // A projection name the store does not have is the studio's own check before the daemon is called: refused. Anything else the rebuild threw failed.
+            audit.Record(action, projectionName, exception is IStudioRefusal ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, StudioCapability.RebuildProjections, scope);
             throw;
         }
     }
@@ -2018,7 +2019,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     /// </summary>
     /// <param name="projectionName">The name that was asked for.</param>
     internal static KeyNotFoundException UnknownProjection(string projectionName) =>
-        new($"This store has no projection named '{StudioLogValue.Cap(projectionName)}'.");
+        new StudioUnknownNameException($"This store has no projection named '{StudioLogValue.Cap(projectionName)}'.");
 
     // ------------------------------------------------------------------------------------------------
     // Helpers

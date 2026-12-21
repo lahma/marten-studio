@@ -481,8 +481,8 @@ internal sealed partial class FisherProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A control the studio's own precondition refused (FisherControlRefusedException) is refused; the rest ran, or was attempted, and failed.
-            gate.Record(action, target, exception is FisherControlRefusedException ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, OutcomeOf(exception), capability, failuresFiledUnderTheResolvedScope ? resolved.Scope with { TenantId = null } : scope);
+            // A control the studio's own precondition refused (FisherControlRefusedException, or a projection name the store does not have) is refused; the rest ran, or was attempted, and failed.
+            gate.Record(action, target, (exception is FisherControlRefusedException or IStudioRefusal) ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, OutcomeOf(exception), capability, failuresFiledUnderTheResolvedScope ? resolved.Scope with { TenantId = null } : scope);
             throw;
         }
     }

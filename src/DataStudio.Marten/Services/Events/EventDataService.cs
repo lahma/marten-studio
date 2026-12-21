@@ -2362,7 +2362,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// </remarks>
     /// <param name="projectionName">The name that was asked for: the visitor's text, so escaped and bounded (H1).</param>
     internal static KeyNotFoundException UnknownAsyncProjection(string projectionName) =>
-        new($"This store has no async projection named '{StudioLogValue.Cap(projectionName)}'.");
+        new StudioUnknownNameException($"This store has no async projection named '{StudioLogValue.Cap(projectionName)}'.");
 
     /// <summary>
     /// The one call that rewinds a subscription, and the only place the argument order is chosen.
@@ -2526,8 +2526,8 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The studio's own rule refused the input (StudioRefusedException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
-            audit.Record(action, target, exception is StudioRefusedException ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, capability, scope);
+            // The studio's own rule refused the input (StudioRefusedException, or a name the store does not have: StudioUnknownNameException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
+            audit.Record(action, target, exception is IStudioRefusal ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }
