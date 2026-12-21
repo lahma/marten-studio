@@ -41,7 +41,10 @@ internal sealed record MartenStoreRegistration(string Key, string DisplayName, T
 /// </para>
 /// <para>
 /// Stores are resolved on demand rather than at scan time, and a failure is cached for ten seconds so a
-/// page that lists five broken stores does not try to build each of them on every render.
+/// page that lists five broken stores does not try to build each of them on every render. A failure that
+/// belongs to the caller's own scope is not the store's and is never cached: the registry is a singleton and
+/// the provider it is handed is a circuit's, so the container's own disposal passes through (see
+/// <see cref="TryResolve" />).
 /// </para>
 /// </remarks>
 internal sealed class MartenStoreRegistry
@@ -122,7 +125,11 @@ internal sealed class MartenStoreRegistry
     /// <remarks>
     /// A construction failure is cached for ten seconds and logged once per failure rather than once per
     /// render, so a misconfigured store costs a connection attempt every ten seconds rather than one per
-    /// page load per circuit.
+    /// page load per circuit. An <see cref="ObjectDisposedException" /> of the container itself (<c>ObjectName</c> is
+    /// <c>IServiceProvider</c>: the caller's circuit was disposed mid-load, or the host is shutting down) is the
+    /// caller's failure and not the store's: like a cancellation it propagates, is not cached and is not logged here,
+    /// so one visitor's closed circuit never marks the store unavailable for every other visitor. A disposal of
+    /// any other object, thrown by the store's own construction, is a store failure as before.
     /// </remarks>
     public StoreAvailability TryResolve(
         MartenStoreRegistration registration,
@@ -155,7 +162,7 @@ internal sealed class MartenStoreRegistry
 
             return StoreAvailability.Available;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException && !IsCallerDisposed(exception))
         {
             StoreAvailability unavailable = StoreAvailability.Unavailable(exception.Message, timeProvider.GetUtcNow());
 
@@ -181,6 +188,13 @@ internal sealed class MartenStoreRegistry
             return unavailable;
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="exception" /> is the container's own disposal - the caller's scope (a circuit that went away mid-load) or the host shutting down - which is the caller's failure and not the store's.
+    /// Another object's disposal, thrown by a store's own construction, is still a store failure.
+    /// </summary>
+    private static bool IsCallerDisposed(Exception exception) =>
+        exception is ObjectDisposedException { ObjectName: nameof(IServiceProvider) };
 
     private IReadOnlyList<MartenStoreRegistration> Scan()
     {

@@ -166,6 +166,55 @@ public class FisherStoreRegistryTests
     }
 
     [Fact]
+    public void A_disposed_callers_scope_passes_through_and_poisons_nothing()
+    {
+        using TempFiles files = new();
+        CapturingLoggerProvider logs = new();
+        ServiceCollection services = new();
+        services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(logs));
+        services.AddFisher(options => options.Connection(files.ConnectionStringFor("main.db")));
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        FisherStoreRegistry registry = new(services);
+        FisherStoreRegistration registration = registry.Find("default")!;
+
+        IServiceScope scope = provider.CreateScope();
+        IServiceProvider scoped = scope.ServiceProvider;
+        scope.Dispose();
+
+        Action act = () => registry.TryResolve(registration, scoped, out _);
+
+        act.Should().Throw<ObjectDisposedException>().Which.ObjectName.Should().Be(nameof(IServiceProvider));
+        logs.Lines.Should().BeEmpty("a disposed caller is not a store failure and is not logged as one");
+
+        using IServiceScope live = provider.CreateScope();
+        registry.TryResolve(registration, live.ServiceProvider, out IDocumentStore? store).IsAvailable.Should().BeTrue("the disposed scope cached nothing");
+        store.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void A_disposal_of_another_object_while_building_a_store_is_still_cached_as_a_failure()
+    {
+        int attempts = 0;
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddFisher(_ =>
+        {
+            attempts++;
+            throw new ObjectDisposedException("SomeOtherObject");
+        });
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        FisherStoreRegistry registry = new(services);
+        FisherStoreRegistration registration = registry.Find("default")!;
+
+        registry.TryResolve(registration, provider, out _).IsAvailable.Should().BeFalse();
+        registry.TryResolve(registration, provider, out _).IsAvailable.Should().BeFalse();
+
+        attempts.Should().Be(1, "the failure was cached");
+    }
+
+    [Fact]
     public void A_service_that_is_no_store_is_never_listed()
     {
         ServiceCollection services = new();
