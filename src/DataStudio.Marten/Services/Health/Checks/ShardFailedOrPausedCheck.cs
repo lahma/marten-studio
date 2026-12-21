@@ -502,20 +502,6 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
                 + "says and never dead-letters it. Fix the schema or the grant it ran into, then start the shard again."));
         }
 
-        if (inProcess.StartRefusals.GetValueOrDefault(problem.Shard) is { } refusal)
-        {
-            evidence.Add(new HealthEvidence(
-                "Last start from Data Studio",
-                "refused " + EvidenceTime.Utc(refusal.RefusedAt)
-                + (refusal.Reason is { Length: > 0 } classified ? ": " + classified : string.Empty)
-                + (refusal.IsTransient switch
-                {
-                    true => ", which a retry is expected to resolve",
-                    false => ", which a retry will not resolve on its own",
-                    null => string.Empty,
-                })));
-        }
-
         string label = ShardLabel(problem.Shard, tenant);
 
         return new HealthFinding

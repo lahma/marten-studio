@@ -33,9 +33,6 @@ internal sealed class MartenStoreText : StoreText
     public override string OwnEventsLabel => "Marten's own events";
 
     /// <inheritdoc />
-    public override string OwnEventsPrefix => "Marten's own ";
-
-    /// <inheritdoc />
     public override string EventsTable => "mt_events";
 
     /// <inheritdoc />
@@ -94,9 +91,6 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string ProjectionThresholdsOption => "MartenOptions.ProjectionThresholds";
-
-    /// <inheritdoc />
-    public override string RebuildShardTimeoutOption => "MartenOptions.RebuildShardTimeout";
 
     /// <inheritdoc />
     public override string DaemonModeTitle => "MartenOptions cannot change this: it is the host's AddAsyncDaemon setting";
@@ -477,47 +471,10 @@ internal sealed class MartenStoreText : StoreText
     public override string RuledOutLabel => "Ruled out, as Marten rules them out";
 
     /// <inheritdoc />
-    public override string StopDrainUnbounded => "Stopping waits for each agent to finish what it is processing, with no time limit: Projections.StopAndDrainTimeout is not positive, and JasperFx then applies no bound, so a page that never finishes holds the stop with it. Delivery is at-least-once, so a side effect outside Marten's session can happen twice.";
+    public override string OrphanHandOver => "These rows are in mt_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision, made in its own code or migrations: Data Studio lists them and removes none. Marten's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not - DeleteProjectionProgressAsync, which looks a projection's name up among the registered ones, refuses one that is not. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
 
     /// <inheritdoc />
-    public override string StopDrainBounded(string drain) =>
-        "Stopping gives each agent up to " + drain + " (Projections.StopAndDrainTimeout) to finish what it is processing; whatever is still running then is cancelled, " + "and its events are processed again when the shard next starts. Delivery is at-least-once, so a side effect " + "outside Marten's session can happen twice.";
-
-    /// <inheritdoc />
-    public override string CorrectionReachTenant(string tenantId) =>
-        $" With tenant {tenantId} selected, Marten does this in that tenant's database, and it is " + "not limited to that tenant: the high water mark and the progression rows belong to the " + "database, so every tenant stored in it is affected. It is refused unless you may change " + "that database as a whole, or it holds this tenant and no other.";
-
-    /// <inheritdoc />
-    public override string CorrectionReachEveryDatabase(string names) =>
-        " With no tenant selected, Marten does this in every database of this store, not only the " + $"one selected{names}. It is refused unless you may change every one of them.";
-
-    /// <inheritdoc />
-    public override string TenantPartitionedMarkAll => " This store numbers its events per tenant (UseTenantPartitionedEvents): Marten moves every tenant's own mark, in every database it reaches.";
-
-    /// <inheritdoc />
-    public override string TenantPartitionedMark(string tenant) =>
-        " This store numbers its events per tenant (UseTenantPartitionedEvents): Marten moves tenant " + tenant + "'s own mark, and no other tenant's.";
-
-    /// <inheritdoc />
-    public override string TenantReachMark(string tenant) =>
-        " With tenant " + tenant + " selected, Marten does this in that tenant's database and moves only that " + "tenant's own mark. It is still refused unless you may change that database as a whole, or it holds this " + "tenant and no other.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureNone => " Marten first ensures the event store's storage, which under this database's AutoCreate (None) creates nothing.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureTenant(string mode) =>
-        " Marten first ensures the event store's storage under this database's AutoCreate (" + mode + "): the first " + "time this process asks, that may create the event store's tables, or migrate them to what the store " + "declares, before the mark is written.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureEveryDatabase(string mode) =>
-        " Marten first ensures the event store's storage in each database it reaches, under each database's own " + "AutoCreate (this one's is " + mode + "): the first time this process asks, wherever that is not None, it may " + "create the event store's tables, or migrate them to what the store declares, before the mark is written.";
-
-    /// <inheritdoc />
-    public override string OrphanHandOver => "These rows are in mt_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision: Data Studio removes one only where the host enabled Capabilities.CorrectProgression and the write policy allows this visitor to change this database as a whole, after a confirmation. Marten's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not - DeleteProjectionProgressAsync, which looks a projection's name up among the registered ones, refuses one that is not. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
-
-    /// <inheritdoc />
-    public override string OrphanCallLead => "From the host's own code, through Marten - database is this database's IMartenDatabase. This is the call the Remove button runs, where CorrectProgression is on:";
+    public override string OrphanCallLead => "From the host's own code, through Marten - database is this database's IMartenDatabase:";
 
     /// <inheritdoc />
     public override string OrphanSqlNote => "Each removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Marten's call first ensures the event store's storage, as every write to it does. Run either once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has neither here.";
@@ -531,25 +488,11 @@ internal sealed class MartenStoreText : StoreText
             : null;
 
     /// <inheritdoc />
-    public override string RemoveOrphanMessage(string name, string? databaseAutoCreate, string? lastWritten) =>
-        "This removes the row " + name + " from mt_event_progression in this database, and nothing else: the documents and tables " + "the projection wrote stay. Marten's call first ensures the event store's storage under the store's AutoCreate" + (databaseAutoCreate is { Length: > 0 } auto ? " (" + auto + " for this database)" : string.Empty) + ", as every write to it does. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + " (by the database server's clock). " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. " + "A projection registered again under this name and version would resume from its position rather than replay from " + "the first event.";
-
-    /// <inheritdoc />
-    public override string RemovalAlreadyGone(string name) =>
-        "The row " + name + " was already gone when Marten's call was about to be made, so nothing was removed.";
-
-    /// <inheritdoc />
     public override string TenantRowWithoutPartitioning(string projection) =>
         "One tenant's row of " + projection + ", and this store does not number its events per tenant " + "(Events.UseTenantPartitionedEvents is off): its daemon runs the store-global agent only.";
 
     /// <inheritdoc />
     public override string UnclaimedShardName => "Not a shard name Marten writes, so nothing this store registers claims it.";
-
-    /// <inheritdoc />
-    public override string FloorsTableMissing => "the first event, unless its code configures a start floor: this database has no mt_event_projection_floors, so none is stored";
-
-    /// <inheritdoc />
-    public override string FloorNoneNote => "Marten replays from a start floor when one is stored for the projection - none is - or when its code subscribes from a sequence or a time (SubscribeFromSequence, SubscribeFromTime), which Data Studio cannot see. Then fewer events are replayed, and a document that only events at or below the floor built is deleted and not rebuilt.";
 
     /// <inheritdoc />
     public override string RebuildingNotJudged => "not judged: being rebuilt, which starts the shard again from the beginning (from Marten 9.52, from its start floor)";
@@ -559,7 +502,7 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string ExplicitCoordination(string running) =>
-        "MartenDaemonModeIsSolo(): a coordinator with no leadership loop. An agent runs once something starts it, " + "nothing restarts one that stops, and Start and Stop act at once. It runs " + running + " now.";
+        "MartenDaemonModeIsSolo(): a coordinator with no leadership loop. An agent runs once something starts it, " + "and nothing restarts one that stops. It runs " + running + " now.";
 
     /// <inheritdoc />
     public override string ForeignCoordination(string running) =>

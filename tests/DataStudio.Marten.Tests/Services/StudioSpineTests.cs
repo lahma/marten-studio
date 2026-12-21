@@ -61,7 +61,7 @@ public class StudioSpineTests
     }
 
     [Fact]
-    public void The_settings_map_every_capability_and_offer_all_fourteen()
+    public void The_settings_map_every_capability_and_offer_all_eleven()
     {
         MartenOptions options = new() { Capabilities = new MartenCapabilities { BrowseDatabase = true } };
         MartenSettings settings = MartenSpine.Settings(options);

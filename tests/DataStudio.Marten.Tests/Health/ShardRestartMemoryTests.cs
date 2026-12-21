@@ -206,7 +206,7 @@ public class ShardRestartMemoryTests
     [Fact]
     public void A_shard_being_rebuilt_is_not_judged_by_the_memory()
     {
-        DaemonInProcess rebuilding = Hosted(Running(0)) with { StudioRebuilds = ["ShipmentTracker"] };
+        DaemonInProcess rebuilding = Hosted(Running(0)) with { Rebuilding = [Shard] };
 
         Evaluate(Facts(rebuilding), SeenFailing(TimeSpan.FromMinutes(1), 40, FirstPause)).Findings.Should().BeEmpty();
     }
@@ -316,7 +316,7 @@ public class ShardRestartMemoryTests
 
         check.Sample(Facts(Hosted(Running(40)))).Should().BeEmpty();
         check.Sample(Facts(Hosted(new DaemonAgentFact(Shard, "Stopped", null, null, null, 40)))).Should().BeEmpty("a stop with no failure is somebody's stop");
-        check.Sample(Facts(Hosted(Paused(FirstPause, 40)) with { StudioRebuilds = ["ShipmentTracker"] })).Should().BeEmpty("a rebuild stops it on purpose");
+        check.Sample(Facts(Hosted(Paused(FirstPause, 40)) with { Rebuilding = [Shard] })).Should().BeEmpty("a rebuild stops it on purpose");
         check.Sample(Facts(Hosted(Paused(FirstPause, 40) with { Position = null }))).Should().BeEmpty("there is nothing to judge progress by");
     }
 
@@ -433,7 +433,7 @@ public class ShardRestartMemoryTests
             "only a remembered shard, and only one whose position can be read");
 
         new ShardFailedOrPausedCheck().Sample(TenantFacts(agents)).Should().BeEmpty("nothing remembered, nothing sampled");
-        new ShardFailedOrPausedCheck().Sample(TenantFacts(agents with { StudioRebuilds = ["ShipmentTracker"] }, TenantShard))
+        new ShardFailedOrPausedCheck().Sample(TenantFacts(agents with { Rebuilding = [TenantShard] }, TenantShard))
             .Should().BeEmpty("a replay's position says nothing about the continuous agent's failure");
     }
 

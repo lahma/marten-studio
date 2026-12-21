@@ -73,12 +73,10 @@ public partial class UxFixTests
     }
 
     [Fact]
-    public void The_projections_actions_column_is_narrowed_by_stacking_the_shard_buttons()
+    public void The_projections_type_column_is_narrow_and_clipped()
     {
         string section = Section();
 
-        Regex.Match(section, @"\.ms-projections-table \.ms-shard-start,\s*\.ms-projections-table \.ms-shard-stop\s*\{[^}]*\}").Value
-            .Should().Contain("display: block");
         Regex.Match(section, @"\.ms-projections-table \.ms-projection-type\s*\{[^}]*\}").Value.Should().Contain("max-width: 10rem");
     }
 

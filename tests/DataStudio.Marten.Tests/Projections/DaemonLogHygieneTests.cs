@@ -30,15 +30,13 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </summary>
 /// <remarks>
 /// <para>
-/// No database. <c>DocumentStore.For</c> never opens a connection, and neither do
-/// <see cref="DaemonAccessor" /> nor the control paths up to the point where they would ask a daemon -
-/// which is exactly the part under test. The summary path, which does read the database, is proven live
-/// in <c>DataStudio.Marten.Integration.Tests/Logging</c>.
+/// No database. <c>DocumentStore.For</c> never opens a connection, and neither does
+/// <see cref="DaemonAccessor" /> - which is exactly the part under test. The summary path, which does read the
+/// database, is proven live in <c>DataStudio.Marten.Integration.Tests/Logging</c>.
 /// </para>
 /// <para>
 /// Every assertion is about levels, and "nothing above Debug" means nothing at Information either on the
-/// daemon lookup. The control paths are allowed exactly one Information line per refusal, event 9201: that
-/// is the audit (AGENTS.md hard rule 5), not noise.
+/// daemon lookup.
 /// </para>
 /// </remarks>
 public class DaemonLogHygieneTests
@@ -53,29 +51,6 @@ public class DaemonLogHygieneTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>How the store around a Wolverine-shaped coordinator is set up, for the control theory.</summary>
-    public enum ExternalShape
-    {
-        /// <summary><c>AsyncMode = ExternallyManaged</c>, which current Wolverine sets. The coordinator is never asked.</summary>
-        ModeSaysSo,
-
-        /// <summary>
-        /// <c>AsyncMode = Solo</c> on one database: a Wolverine release that predates setting the mode. Only
-        /// the <c>NotSupportedException</c> from <c>DaemonForMainDatabase</c> says so.
-        /// </summary>
-        NotSupportedOneDatabase,
-
-        /// <summary>
-        /// <c>AsyncMode = Solo</c> on two databases, with <c>AllDaemonsAsync()</c> answering the very daemons
-        /// Wolverine's agents run - the real shape, and the one a lookup that started from the set read as
-        /// "hosted here".
-        /// </summary>
-        NotSupportedTwoDatabasesSetAnswers,
-
-        /// <summary><c>AsyncMode = Solo</c> on two databases, and every daemon call refuses.</summary>
-        NotSupportedTwoDatabasesEverythingRefuses,
-    }
-
     // ------------------------------------------------------------------------------------------------
     // The accessor
     // ------------------------------------------------------------------------------------------------
@@ -89,19 +64,14 @@ public class DaemonLogHygieneTests
             static options => options.Projections.AsyncMode = DaemonMode.ExternallyManaged,
             services => services.AddSingleton<MartenCoordinator>(coordinator));
 
-        DaemonHosting hosting = DaemonHosting.NotHosted("not asked yet");
-
         for (int poll = 0; poll < 20; poll++)
         {
-            hosting = await harness.Accessor.ForScopeAsync(harness.Scope, Token);
+            DaemonHosting hosting = await harness.Accessor.ForScopeAsync(harness.Scope, Token);
 
             hosting.State.Should().Be(DaemonHostingState.ExternallyManaged);
             hosting.Explanation.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
             hosting.TryGetDaemon(out _).Should().BeFalse();
         }
-
-        harness.Accessor.CoordinatorForScope(harness.Scope, hosting, out string explanation).Should().BeNull();
-        explanation.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
 
         coordinator.Calls.Should().Be(0, "an externally managed store's coordinator is Wolverine's, and its members throw");
         harness.Logs.AboveDebug().Should().BeEmpty();
@@ -155,19 +125,16 @@ public class DaemonLogHygieneTests
             "the per-database lookup is what Wolverine refuses, and it is asked first whatever the store's shape");
         hosting.Explanation.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
 
-        harness.Accessor.CoordinatorForScope(harness.Scope, hosting, out string explanation).Should().BeNull();
-        explanation.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
-
         harness.Logs.AboveDebug().Should().BeEmpty();
     }
 
     /// <summary>
-    /// DB-0-fix, item 5: only the per-database lookup's <c>NotSupportedException</c> is the deployment
-    /// answering. One from enumerating the store's databases is a tenancy that failed, and reading it as
-    /// "external" would hide the store's daemon controls behind a sentence that is not true.
+    /// The lookup lists none of the store's databases before it asks the coordinator, so a store whose databases cannot be
+    /// listed is asked about its daemon like any other: a foreign coordinator's <c>NotSupportedException</c> from its
+    /// per-database lookup is still the deployment answering.
     /// </summary>
     [Fact]
-    public async Task A_NotSupported_from_enumerating_the_databases_is_an_anomaly_and_not_External()
+    public async Task A_store_whose_databases_cannot_be_listed_is_asked_about_its_daemon_all_the_same()
     {
         var coordinator = new WolverineShapedCoordinator();
         await using Harness harness = await Harness.CreateAsync(
@@ -178,11 +145,9 @@ public class DaemonLogHygieneTests
 
         DaemonHosting hosting = await harness.Accessor.ForScopeAsync(unlistable, Token);
 
-        hosting.State.Should().Be(DaemonHostingState.NotHostedInThisProcess);
-        hosting.Explanation.Should().Contain("could not answer for this database");
-        coordinator.Calls.Should().Be(0, "the lookup was never reached, so nothing said NotSupported on its behalf");
-
-        harness.Logs.AboveDebug().Should().ContainSingle().Which.EventId.Id.Should().Be(9212);
+        hosting.State.Should().Be(DaemonHostingState.ExternallyManaged);
+        coordinator.Calls.Should().Be(1, "the per-database lookup is reached: nothing is listed before it");
+        harness.Logs.AboveDebug().Should().BeEmpty();
     }
 
     /// <summary>
@@ -347,97 +312,6 @@ public class DaemonLogHygieneTests
         await harness.Accessor.ForScopeAsync(harness.Scope, Token);
 
         harness.Logs.Of(9212).Count(static x => x.Level == LogLevel.Warning).Should().Be(2);
-    }
-
-    // ------------------------------------------------------------------------------------------------
-    // The control paths
-    // ------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Acceptance 1, the control half: every daemon control against an externally managed store is
-    /// refused with the explanation, and logs no Warning - only the audit.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Four shapes, and the refusal has to be the same for all of them, because they are one deployment.
-    /// <see cref="ExternalShape.ModeSaysSo" /> is current Wolverine; the other three are a Wolverine
-    /// release that leaves <c>AsyncMode</c> at <c>Solo</c>, where only the coordinator's
-    /// <c>NotSupportedException</c> says who runs the projections.
-    /// </para>
-    /// <para>
-    /// DB-0-fix, item 1: the page hid the controls for those three, and the service let a client that
-    /// drove them anyway through to <c>PauseAsync</c> and <c>ResumeAsync</c> - on Wolverine,
-    /// <c>StopAllAsync</c> and <c>StartAllAsync</c> on this node - because the pause path read
-    /// <c>AsyncMode</c> for itself. <see cref="WolverineShapedCoordinator.PauseCalls" /> and
-    /// <see cref="WolverineShapedCoordinator.ResumeCalls" /> being zero is the assertion that fails on that
-    /// code.
-    /// </para>
-    /// </remarks>
-    [Theory]
-    [InlineData(ExternalShape.ModeSaysSo)]
-    [InlineData(ExternalShape.NotSupportedOneDatabase)]
-    [InlineData(ExternalShape.NotSupportedTwoDatabasesSetAnswers)]
-    [InlineData(ExternalShape.NotSupportedTwoDatabasesEverythingRefuses)]
-    public async Task Every_daemon_control_on_an_externally_managed_store_fails_as_a_failure_without_reaching_the_coordinators_controls(
-        ExternalShape shape)
-    {
-        var coordinator = new WolverineShapedCoordinator
-        {
-            SetRefuses = shape == ExternalShape.NotSupportedTwoDatabasesEverythingRefuses,
-        };
-
-        DaemonMode mode = shape == ExternalShape.ModeSaysSo ? DaemonMode.ExternallyManaged : DaemonMode.Solo;
-        bool twoDatabases = shape is ExternalShape.NotSupportedTwoDatabasesSetAnswers
-            or ExternalShape.NotSupportedTwoDatabasesEverythingRefuses;
-
-        await using Harness harness = await Harness.CreateAsync(
-            options => options.Projections.AsyncMode = mode,
-            services => services.AddSingleton<MartenCoordinator>(coordinator),
-            twoDatabases);
-
-        if (shape == ExternalShape.NotSupportedTwoDatabasesSetAnswers)
-        {
-            coordinator.Daemons = [.. harness.Databases.Select(static x => TrackerOnlyDaemon.For(x.Tracker))];
-        }
-
-        IProjectionDataService service = harness.ProjectionData;
-        StudioScope scope = harness.Scope.Scope;
-
-        Func<Task>[] throwing =
-        [
-            () => service.PauseDaemonAsync(scope, Token),
-            () => service.ResumeDaemonAsync(scope, Token),
-            () => service.RestartHighWaterAgentAsync(scope, Token),
-            () => service.RebuildAsync(scope, "TimeTravelOrder", Token),
-        ];
-
-        foreach (Func<Task> control in throwing)
-        {
-            (await control.Should().ThrowAsync<StudioDaemonNotHostedException>())
-                .WithMessage(DaemonAccessor.ExternallyManagedExplanation);
-        }
-
-        // The per-agent pair answers with a value, as it does for "pause the daemon first".
-        DaemonControlResult start = await service.StartAgentAsync(scope, "TimeTravelOrder:All", Token);
-        DaemonControlResult stop = await service.StopAgentAsync(scope, "TimeTravelOrder:All", Token);
-
-        start.Should().Be(DaemonControlResult.Refused(DaemonAccessor.ExternallyManagedExplanation));
-        stop.Should().Be(DaemonControlResult.Refused(DaemonAccessor.ExternallyManagedExplanation));
-
-        coordinator.PauseCalls.Should().Be(0, "a pause of an externally managed store is StopAllAsync behind its distribution's back");
-        coordinator.ResumeCalls.Should().Be(0, "and a resume is StartAllAsync");
-
-        if (shape == ExternalShape.ModeSaysSo)
-        {
-            coordinator.Calls.Should().Be(0, "a store that says it is externally managed has its coordinator asked nothing");
-        }
-
-        harness.Logs.Entries.Should().NotContain(static x => x.Level >= LogLevel.Warning);
-        harness.Logs.Entries.Where(static x => x.Level == LogLevel.Information)
-            .Should().OnlyContain(static x => x.EventId.Id == 9201, "the only line above Debug is the audit's own record of the refusal");
-
-        // Four controls throw, because no daemon is hosted here, and the per-agent pair answers with a value: the hosting's state said no in every case, which is a failure, never a refusal.
-        harness.Ring.GetLatest().Should().HaveCount(6).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>
@@ -614,9 +488,9 @@ public class DaemonLogHygieneTests
 /// otherwise the real store it wraps.
 /// </summary>
 /// <remarks>
-/// The shape that proves a <see cref="NotSupportedException" /> from somewhere other than the daemon
-/// lookup is not read as "externally managed". A <see cref="DispatchProxy" /> because
-/// <see cref="IDocumentStore" /> is large and only two of its members matter here.
+/// The shape that proves the daemon lookup lists none of the store's databases before it asks the
+/// coordinator. A <see cref="DispatchProxy" /> because <see cref="IDocumentStore" /> is large and only two
+/// of its members matter here.
 /// </remarks>
 public class UnlistableStore : DispatchProxy
 {

@@ -26,9 +26,6 @@ internal sealed class FisherSettings : IStoreSettings
         StudioCapability.EditDocuments,
         StudioCapability.DeleteDocuments,
         StudioCapability.ArchiveStreams,
-        StudioCapability.ControlDaemon,
-        StudioCapability.RebuildProjections,
-        StudioCapability.CorrectProgression,
         StudioCapability.ApplySchemaChanges,
         StudioCapability.CompactStreams,
         StudioCapability.RunSql,
@@ -142,9 +139,6 @@ internal sealed class FisherSettings : IStoreSettings
     public string? SourceLabel => null;
 
     /// <inheritdoc />
-    public TimeSpan RebuildShardTimeout => Value.RebuildShardTimeout;
-
-    /// <inheritdoc />
     /// <remarks>Always empty: the page's colours follow the per-shard thresholds Fisher stores in <c>fi_event_progression</c>, so the module has no option of its own to map.</remarks>
     public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds => NoThresholds;
 
@@ -165,9 +159,6 @@ internal sealed class FisherSettings : IStoreSettings
             StudioCapability.EditDocuments => capabilities.EditDocuments,
             StudioCapability.DeleteDocuments => capabilities.DeleteDocuments,
             StudioCapability.ArchiveStreams => capabilities.ArchiveStreams,
-            StudioCapability.ControlDaemon => capabilities.ControlDaemon,
-            StudioCapability.RebuildProjections => capabilities.RebuildProjections,
-            StudioCapability.CorrectProgression => capabilities.CorrectProgression,
             StudioCapability.ApplySchemaChanges => capabilities.ApplySchemaChanges,
             StudioCapability.CompactStreams => capabilities.CompactStreams,
             StudioCapability.RunSql => capabilities.RunSql,

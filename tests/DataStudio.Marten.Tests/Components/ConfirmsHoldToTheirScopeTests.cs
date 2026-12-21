@@ -5,7 +5,6 @@ using JasperFx.Descriptors;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;
-using DataStudio.Marten.Tests.Projections;
 using DataStudio.Marten.Tests.Schema;
 using DataStudio.Marten.Tests.Support;
 
@@ -15,7 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
-using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -61,43 +59,6 @@ public class ConfirmsHoldToTheirScopeTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty("the dialog was opened under the other database"));
         context.EventData.Skipped.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Projections_closes_the_Rebuild_dialog_when_the_scope_moves_and_rebuilds_nothing()
-    {
-        FakeProjectionDataService data = new FakeProjectionDataService().WithProjection("DailySales");
-        using StudioComponentContext context = new(services => services.AddSingleton<IProjectionDataService>(data));
-        await TwoDatabasesAsync(context);
-        context.WithAllCapabilities();
-        data.HighWaterMark = 5_000;
-
-        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-menu-item").Click();
-        page.WaitForElement(".ms-confirm-dialog");
-
-        await MoveScopeAsync(context, page);
-
-        page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
-        data.Calls.Should().NotContain(static x => x.StartsWith("Rebuild", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Projections_closes_a_pending_Pause_dialog_when_the_scope_moves_and_pauses_nothing()
-    {
-        FakeProjectionDataService data = new FakeProjectionDataService().WithProjection("DailySales");
-        using StudioComponentContext context = new(services => services.AddSingleton<IProjectionDataService>(data));
-        await TwoDatabasesAsync(context);
-        context.WithAllCapabilities();
-
-        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-daemon-pause").Click();
-        page.WaitForElement(".ms-confirm-dialog");
-
-        await MoveScopeAsync(context, page);
-
-        page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
-        data.Calls.Should().NotContain("PauseDaemon");
     }
 
     [Fact]

@@ -5,26 +5,15 @@ using JasperFx.Events.Projections;
 
 namespace DataStudio.StoreKit.Services.Projections;
 
-/// <summary>Why a shard did not start, as the daemon classified it.</summary>
-/// <param name="Reason">
-/// <c>ShardStartException.Reason</c> by name (<c>AgentPaused</c>, <c>HighWaterNotRunning</c>, <c>ShardNotRegistered</c>,
-/// <c>StartRace</c>, <c>Faulted</c>, <c>Rebuilding</c>).
-/// </param>
-/// <param name="IsTransient">
-/// <c>ShardStartException.IsTransient</c>: whether a retry is expected to resolve it.
-/// </param>
-/// <param name="Message">The exception's own message, which is the human half and is shown as it is.</param>
-internal sealed record ShardStartRefusal(string? Reason, bool? IsTransient, string Message);
-
 /// <summary>
-/// The daemon's own classifications, asked in one place: whether it is rebuilding a shard, why a start was refused,
-/// and whether a failure is transient or systemic.
+/// The daemon's own classifications, asked in one place: whether it is rebuilding a shard, and whether a failure is
+/// transient or systemic.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Only a "yes" from <c>IsRebuilding</c> means anything.</b> It is a default interface method that answers
 /// <see langword="false" /> for a daemon that does not track rebuilds, so <see langword="false" /> is "not known to be
-/// rebuilding", never "not rebuilding" - and the studio's own operation tracker is asked as well.
+/// rebuilding", never "not rebuilding".
 /// </para>
 /// </remarks>
 internal static class DaemonLightUp
@@ -46,17 +35,6 @@ internal static class DaemonLightUp
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// What a <see cref="ShardStartException" /> says about itself: its classified reason, whether it is transient, and
-    /// its message.
-    /// </summary>
-    public static ShardStartRefusal Describe(ShardStartException exception)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
-
-        return new ShardStartRefusal(exception.Reason.ToString(), exception.IsTransient, exception.Message);
     }
 
     /// <summary>
@@ -132,22 +110,5 @@ internal static class DaemonLightUp
         }
 
         return false;
-    }
-
-    /// <summary>A sentence for a refusal: the reason, and whether a retry is expected to help.</summary>
-    public static string Explain(ShardStartRefusal refusal)
-    {
-        ArgumentNullException.ThrowIfNull(refusal);
-
-        string classified = refusal.Reason is { Length: > 0 } reason
-            ? " (" + reason + (refusal.IsTransient switch
-            {
-                true => ", which a retry is expected to resolve",
-                false => ", which a retry will not resolve on its own",
-                null => string.Empty,
-            }) + ")"
-            : string.Empty;
-
-        return "The daemon did not start it" + classified + ": " + refusal.Message;
     }
 }

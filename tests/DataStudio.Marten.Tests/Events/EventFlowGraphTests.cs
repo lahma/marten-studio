@@ -163,20 +163,6 @@ public class EventFlowGraphTests
         model.EventTypes.Select(static x => x.Key).Should().OnlyHaveUniqueItems();
     }
 
-    [Fact]
-    public void ReadsOf_answers_what_a_rebuild_would_replay()
-    {
-        using DocumentStore store = Store(o => SampleShaped(o));
-
-        EventFlowModel model = EventFlowGraph.Build(store, null);
-
-        FlowReads orders = model.ReadsOf("orders");
-        orders.Input.Should().Be(FlowInput.Declared);
-        orders.Aliases.Should().BeEquivalentTo(
-            [AliasOf<FlowPlaced>(model), AliasOf<FlowItemAdded>(model), AliasOf<FlowShipped>(model), AliasOf<FlowCancelled>(model), AliasOf<FlowVoided>(model)]);
-        orders.StoreOwnAliases.Should().NotBeEmpty("Archived, at least");
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Synthetic stores
     // ---------------------------------------------------------------------------------------------
@@ -243,7 +229,6 @@ public class EventFlowGraphTests
         model.Sources.Single(static x => x.Name == "Daily").Composite.Should().Be("Bundle");
         ReadBy(model, "Orders").Should().NotBeEmpty();
 
-        model.ReadsOf("Bundle").Aliases.Should().Contain(AliasOf<FlowShipped>(model), "the union of its members' reads");
         model.MembersOf("Bundle").Select(static x => x.Name).Should().BeEquivalentTo("Orders", "Daily");
     }
 
@@ -263,7 +248,6 @@ public class EventFlowGraphTests
         model.Sources.Single(static x => x.Name == "Inner").Composite.Should().Be("Outer");
         model.Sources.Single(static x => x.Name == "Orders").Composite.Should().Be("Inner");
         model.MembersOf("Outer").Select(static x => x.Name).Should().BeEquivalentTo("Inner", "Orders", "Daily");
-        model.ReadsOf("Outer").Aliases.Should().Contain(AliasOf<FlowPlaced>(model));
     }
 
     [Fact]
@@ -284,7 +268,6 @@ public class EventFlowGraphTests
         ReadBy(model, bare.Name).Should().BeEmpty("one pseudo-edge from the every-event box, and none per event type");
         model.HasEverythingSource.Should().BeTrue();
         model.Unconsumed.Should().BeEmpty("a source reads everything, so no event type goes unread");
-        model.ReadsOf(bare.Name).Input.Should().Be(FlowInput.Everything);
     }
 
     [Fact]

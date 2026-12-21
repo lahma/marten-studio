@@ -298,8 +298,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         //    navigation, and none of those is a decision to abandon a migration somebody has typed a
         //    database name to start. The rendered script is inside the same boundary because it is the
         //    audit record of what ran - applying a migration and recording no SQL because the tab closed
-        //    while the script was being rendered is the same hole in a different place. This is the
-        //    reasoning that gives StudioOperationTracker its own CTS for a rebuild.
+        //    while the script was being rendered is the same hole in a different place.
         //
         //    The steps above it - the capability, the write policy, the script's own gate and the typed
         //    confirmation - do honour the caller's token: nothing has happened yet, and a refused or

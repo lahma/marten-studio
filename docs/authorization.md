@@ -100,7 +100,7 @@ public sealed class MartenStoreHandler
             : context.User.HasClaim("tenant", resource.TenantId);
 
         // Writes: the capability name arrives on the resource, so one handler can be as coarse or as
-        // fine as you like - "ops may rebuild, nobody but me may run SQL".
+        // fine as you like - "ops may discard dead letters, nobody but me may run SQL".
         bool mayWrite = resource.Capability switch
         {
             null => true,
@@ -121,13 +121,12 @@ public sealed class MartenStoreHandler
 
 A `null` tenant is not "no tenant to check" but every tenant at once - the all-tenants view, and every `BrowseDatabase`
 read, every `ViewDatabaseActivity` read, every SQL console run and every operation that reaches a whole shared database (a
-dead-letter rewind, a progression correction, a rebuild, a schema apply), which are always asked with `TenantId = null`
+dead-letter rewind, a schema apply), which are always asked with `TenantId = null`
 because nothing narrows them to a tenant - so a handler that let it through for everybody would hand a user scoped to one
 tenant all of them.
 
 A database that is **one tenant's alone** is not shared, so the Marten module asks an operation that reaches the whole of it (a
-rebuild, a progression correction, a high-water restart, a store-global agent, a dead-letter rewind, archiving or compacting a stream
-another tenant also wrote to) for the selected tenant instead. A database is one tenant's alone when the tenancy is not sharded, the
+dead-letter rewind, archiving or compacting a stream another tenant also wrote to) for the selected tenant instead. A database is one tenant's alone when the tenancy is not sharded, the
 database lists exactly that tenant, no other database of the store is the same physical database, and no session without a tenant can
 reach it. A tenancy's default database fails the last test, except on a static multi-tenancy (`MultiTenantedDatabases`, whose default
 is the first `AddSingleTenantDatabase` or an `AsDefault()` database) with `Advanced.DefaultTenantUsageEnabled` false, which
@@ -164,10 +163,10 @@ set the option exactly as it was.
 ## Capabilities
 
 Every module has capabilities of its own, **all `false` by default**: a freshly mapped studio is a read-only browser. The
-Marten module has fourteen, all turned on by `MartenCapabilities.All()`. The Postgres module has four, all reads authorized
+Marten module has eleven, all turned on by `MartenCapabilities.All()`. The Postgres module has four, all reads authorized
 like writes - `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`, which mean what the table below says
 of them - and `PostgresCapabilities.All()` turns them on. The SQLite module has three, also reads authorized like writes - `RunSql`, `BrowseDatabase` and `ViewDefinitions` - turned on by
-`SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Fisher module has eleven - eight that change a store (`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ControlDaemon`, `RebuildProjections`, `CorrectProgression`, `ApplySchemaChanges`) and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`) - turned on by `FisherCapabilities.All()` ([fisher.md](fisher.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
+`SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Fisher module has eight - five that change a store (`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ApplySchemaChanges`) and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`) - turned on by `FisherCapabilities.All()` ([fisher.md](fisher.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
 `ExportRecords` and `LiveTail`), turned on by `KafkaCapabilities.All()` and described in [kafka.md](kafka.md). The Wolverine module has two, both
 mutating - `ReplayDeadLetters` and `DiscardDeadLetters` - turned on by `WolverineCapabilities.All()` and asked of `WriteAuthorizationPolicy`
 ([wolverine.md](wolverine.md#capabilities)).
@@ -179,9 +178,6 @@ The Marten module's:
 | `DeleteDocuments` | Delete, soft-delete and undelete documents, one at a time or a selection |
 | `ArchiveStreams` | Archive an event stream. On an event store that is not conjoined, a stream that also holds another tenant's events needs the write policy for the database as a whole |
 | `ManageDeadLetters` | Discard dead-letter records, mark events as skipped, and rewind a subscription to the event that failed (a rewind reaches every tenant in the database, so it is asked with `TenantId = null` unless the database is the selected tenant's alone: see [Resource-based authorization](#resource-based-authorization)). On a store with `Events.UseTenantPartitionedEvents`, below Marten 9.51 Skip event and Rewind subscription are refused, because Marten skips and rewinds by a number every tenant counts on its own; from 9.51 each acts on the dead letter's tenant alone and is asked for that tenant, and a rewind is offered only where the daemon in this process runs that tenant's agent; and skip a whole dead-letter group's events, at most 1,000 an action after typing the count, through Skip event's own checks |
-| `ControlDaemon` | Pause and resume the async daemon hosted in this process, start and stop individual projection agents while it is paused, and restart the high-water agent |
-| `RebuildProjections` | Rebuild a projection |
-| `CorrectProgression` | Advance the high-water mark, correct projection progression in the database, or remove an orphaned progression row (Marten's own `DeleteProjectionProgressByShardNameAsync`, after a confirmation and a second look at the table; asked for the database as a whole, `TenantId = null`, whatever tenant is selected, and never for a row the daemon may still read) |
 | `ApplySchemaChanges` | Apply pending schema migrations |
 | `RunSql` | Run read-only SQL from the Query page's console, and its Explain analyze. With it off, Plan stays in the sidebar and draws a plan pasted into it, and runs nothing. Authorized like a write and always with `TenantId = null` — the console is not limited to a tenant — which also governs the Mode A `EXPLAIN`, the subquery lift and What if? under a console or Mode A plan |
 | `BrowseDatabase` | Browse the rows and definitions of non-Marten tables, views, functions, triggers, sequences and types in the schemas `BrowsableSchemas` names. A read, authorized like `RunSql` as a write, and always with `TenantId = null`. Implies `ViewDefinitions` |
@@ -193,7 +189,7 @@ The Marten module's:
 ```csharp
 // Inside .AddMarten(marten => { ... }) and .AddDataStudio(studio => { ... }):
 marten.Capabilities = MartenCapabilities.All();   // everything: the one-line, greppable opt-in
-marten.Capabilities.RebuildProjections = true;    // or one switch at a time, from all-off
+marten.Capabilities.EditDocuments = true;         // or one switch at a time, from all-off
 marten.ReadOnly = true;                           // turns the Marten module's capabilities off, whichever you wrote
 studio.ReadOnly = true;                           // and this turns every module's off
 ```

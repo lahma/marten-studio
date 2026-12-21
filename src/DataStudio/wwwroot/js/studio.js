@@ -313,7 +313,7 @@
             }
         }
 
-        // Where focus goes when the control that opened the dialog is gone or disabled (a Rebuild button is both while it rebuilds), so
+        // Where focus goes when the control that opened the dialog is gone or disabled (a confirmed operation can remove its row), so
         // that it is never left on <body> (1.2-FINAL-FIX): the same row's first usable control, else the row itself, else the page's
         // main heading, else the main region.
         function fallbackTarget(state) {
@@ -330,7 +330,7 @@
                 || document.querySelector("main, [role='main'], .ms-main");
         }
 
-        // The page re-renders after a confirmation (the Rebuild button is replaced, or disabled, once the operation starts), and a browser
+        // The page re-renders after a confirmation (the control that opened it can be replaced, or disabled, once the operation starts), and a browser
         // moves focus to <body> when the element that has it goes. So for a few seconds after the dialog closed, a focus that is nowhere
         // is put on the fallback; the first key or pointer press of the visitor ends it, and focus that is somewhere is never touched.
         function settle(state) {

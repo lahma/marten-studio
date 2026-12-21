@@ -1,6 +1,3 @@
-using DataStudio.Database.Services;
-using DataStudio.Services;
-
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
 /// <summary>
@@ -8,8 +5,8 @@ namespace DataStudio.Marten.Integration.Tests.Projections;
 /// </summary>
 /// <remarks>
 /// This is a supported deployment and not a fault, so the page still renders every progress row out of
-/// the database and only the controls go away. It is also the state that proves the studio never builds
-/// a daemon of its own - if it did, this class would find one (AGENTS.md hard rule 11).
+/// the database. It is also the state that proves the studio never builds a daemon of its own - if it did,
+/// this class would find one (AGENTS.md hard rule 11).
 /// </remarks>
 public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTestBase(postgres)
 {
@@ -46,58 +43,6 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
         view.Progress.Should().AllSatisfy(shard => shard.HasProgressRow.Should().BeFalse());
     }
 
-    /// <summary>
-    /// There is nothing here to ask, and the service says so rather than quietly doing nothing - the
-    /// refusal lives where the operation does, not in the markup.
-    /// </summary>
-    /// <remarks>
-    /// All three shapes: the coordinator controls resolve no coordinator, and the per-agent controls
-    /// resolve no daemon. The per-agent refusal is a <em>throw</em> here and not a
-    /// <see cref="DaemonControlResult" />, because "there is no daemon in this process" is a different
-    /// thing from "the coordinator would undo this" - one is the deployment, the other is a state the
-    /// visitor can change from this page.
-    /// </remarks>
-    [PostgresFact]
-    public async Task Controlling_a_daemon_that_is_not_here_is_audited_as_a_failure_with_a_reason()
-    {
-        Func<Task> pausing = () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token));
-
-        (await pausing.Should().ThrowAsync<StudioDaemonNotHostedException>())
-            .WithMessage("*AddAsyncDaemon*");
-
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "PauseDaemon" && x.Outcome == StudioActionOutcome.Failed);
-
-        Func<Task> starting = () => Fixture.UseAsync(
-            service => service.StartAgentAsync(Fixture.Scope, "DailySales:All", Token));
-
-        (await starting.Should().ThrowAsync<StudioDaemonNotHostedException>())
-            .WithMessage("*AddAsyncDaemon*");
-
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StartAgent" && x.Outcome == StudioActionOutcome.Failed);
-    }
-
-    [PostgresFact]
-    public async Task A_rebuild_that_has_no_daemon_to_run_it_is_refused_before_anything_starts()
-    {
-        Func<Task> rebuilding = () => Fixture.UseAsync(service => service.RebuildAsync(Fixture.Scope, "DailySales", Token));
-
-        await rebuilding.Should().ThrowAsync<StudioDaemonNotHostedException>();
-
-        Fixture.Operations.All().Should().BeEmpty("nothing was started");
-    }
-
-    /// <summary>
-    /// Progression corrections are writes against the progression table rather than daemon calls, so they
-    /// are still offered - and still gated on <c>CorrectProgression</c>.
-    /// </summary>
-    [PostgresFact]
-    public async Task Correcting_progression_needs_no_daemon()
-    {
-        await Fixture.UseAsync(service => service.CorrectProgressionAsync(Fixture.Scope, Token));
-
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "CorrectProgression" && x.Outcome == StudioActionOutcome.Succeeded);
-    }
-
     /// <summary>With no daemon there is no tracker to watch, and asking for a lease is still answered.</summary>
     [PostgresFact]
     public async Task Subscribing_to_live_state_is_answered_with_a_lease_that_watches_nothing()
@@ -113,9 +58,8 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
 /// The same host with the capabilities a fresh mapping has: none.
 /// </summary>
 /// <remarks>
-/// The gating is tested here rather than only in the component suite because hiding a button is a UI
-/// convenience and the refusal has to live where the operation does (AGENTS.md hard rule 5). A Blazor
-/// circuit is a long-lived object a client can drive.
+/// Since 3.2.0 the projections screen only reads, and a read needs no capability: what the screen once operated
+/// - and the refusals of it this class asserted - is the application's own code now.
 /// </remarks>
 public class ProjectionCapabilityGatingLiveTests(PostgresFixture postgres) : ProjectionsTestBase(postgres)
 {
@@ -129,71 +73,5 @@ public class ProjectionCapabilityGatingLiveTests(PostgresFixture postgres) : Pro
         ProjectionsView view = await Fixture.UseAsync(service => service.GetProjectionsAsync(Fixture.Scope, Token));
 
         view.Projections.Should().NotBeEmpty();
-    }
-
-    /// <summary>
-    /// Every control on this screen, including the two new coordinator ones and the per-agent pair.
-    /// </summary>
-    /// <remarks>
-    /// The per-agent controls answer a refusal with a result rather than a throw, but only for the
-    /// coordinator's sake: a capability that is off is still a throw, because the option is the answer
-    /// and the exception is what carries its name.
-    /// </remarks>
-    [PostgresFact]
-    public async Task Controlling_the_daemon_is_refused_and_names_the_option()
-    {
-        Func<Task>[] controls =
-        [
-            () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.ResumeDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.StartAgentAsync(Fixture.Scope, "DailySales:All", Token)),
-            () => Fixture.UseAsync(service => service.StopAgentAsync(Fixture.Scope, "DailySales:All", Token)),
-            () => Fixture.UseAsync(service => service.RestartHighWaterAgentAsync(Fixture.Scope, Token))
-        ];
-
-        foreach (Func<Task> control in controls)
-        {
-            (await control.Should().ThrowAsync<StudioCapabilityDeniedException>())
-                .WithMessage("*MartenOptions.Capabilities.ControlDaemon*");
-        }
-    }
-
-    [PostgresFact]
-    public async Task Rebuilding_is_refused_and_names_the_option()
-    {
-        Func<Task> rebuilding = () => Fixture.UseAsync(service => service.RebuildAsync(Fixture.Scope, "DailySales", Token));
-
-        (await rebuilding.Should().ThrowAsync<StudioCapabilityDeniedException>())
-            .WithMessage("*MartenOptions.Capabilities.RebuildProjections*");
-
-        Fixture.Operations.All().Should().BeEmpty();
-    }
-
-    [PostgresFact]
-    public async Task Correcting_progression_is_refused_and_names_the_option()
-    {
-        Func<Task> correcting = () => Fixture.UseAsync(service => service.CorrectProgressionAsync(Fixture.Scope, Token));
-
-        (await correcting.Should().ThrowAsync<StudioCapabilityDeniedException>())
-            .WithMessage("*MartenOptions.Capabilities.CorrectProgression*");
-    }
-
-    /// <summary>Every refusal is in the ring, which is what the Activity page reads.</summary>
-    [PostgresFact]
-    public async Task Every_refusal_is_audited()
-    {
-        Func<Task> pausing = () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token));
-        Func<Task> resuming = () => Fixture.UseAsync(service => service.ResumeDaemonAsync(Fixture.Scope, Token));
-
-        await pausing.Should().ThrowAsync<StudioCapabilityDeniedException>();
-        await resuming.Should().ThrowAsync<StudioCapabilityDeniedException>();
-
-        foreach (string action in new[] { "PauseDaemon", "ResumeDaemon" })
-        {
-            Fixture.ActionLog.GetLatest().Should().Contain(x =>
-                x.Action == action
-                && x.Outcome == StudioActionOutcome.Refused
-                && x.Capability == nameof(StudioCapability.ControlDaemon));
-        }
     }
 }

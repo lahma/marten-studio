@@ -1,3 +1,4 @@
+using DataStudio.Sample.Marten.Domain;
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
@@ -15,16 +16,16 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
         BrowserScenario.RunAsync(fixture.Browser, name, fixture.Root, "admin", body);
 
     /// <summary>
-    /// Projections at 1280 px: Last progress and Actions (Rebuild, Start, Stop) are inside the table's scroll region, which has nothing
-    /// to scroll to. The region would still be correct (D25); this is the table not needing it.
+    /// Projections at 1280 px: Last progress, the last column since 3.2.0 removed Actions, is inside the table's scroll region, which has
+    /// nothing to scroll to. The region would still be correct (D25); this is the table not needing it.
     /// </summary>
     [BrowserFact]
-    public Task The_Projections_table_shows_Last_progress_and_Actions_inside_its_region_at_1280_px() =>
+    public Task The_Projections_table_shows_Last_progress_inside_its_region_at_1280_px() =>
         ProjectionsFitAsync("uxfix-projections-1280", widerMetrics: false);
 
     /// <summary>
     /// The same, with every text run drawn about 5 % wider (a stand-in for ubuntu-latest's fonts, on which the fit had no margin): the
-    /// table must hold with slack, so Actions wraps its buttons rather than running out of the region.
+    /// table must hold with slack rather than running out of the region.
     /// </summary>
     [BrowserFact]
     public Task The_Projections_table_fits_its_region_at_1280_px_with_wider_fonts() =>
@@ -44,19 +45,8 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             TableFit.Report report = await TableFit.MeasureAsync(studio.Page, ".ms-projections-table");
 
-            report.Outside().Should().BeEmpty("every column of the Projections table, Last progress and Actions included, is inside its region at 1280 px: " + report.Describe());
-
-            string[] buttonsOutside = await studio.Page.EvaluateAsync<string[]>(
-                """
-                () => {
-                    const region = document.querySelector('.ms-projections-table').closest('.ms-table-scroll').getBoundingClientRect();
-                    return [...document.querySelectorAll('.ms-projections-table .ms-table-cell-actions button:not([role="menuitem"])')]
-                        .filter(b => { const r = b.getBoundingClientRect(); return r.right > region.right + 1 || r.left < region.left - 1; })
-                        .map(b => b.textContent.trim());
-                }
-                """);
-
-            buttonsOutside.Should().BeEmpty("More actions (the row's menu, whose items are in a popover that is closed), Start and Stop are in view");
+            report.Outside().Should().BeEmpty("every column of the Projections table, Last progress included, is inside its region at 1280 px: " + report.Describe());
+            (await studio.Page.Locator(".ms-projections-table button").CountAsync()).Should().Be(0, "3.2.0: the table operates nothing");
             report.Fits.Should().BeTrue("the region has nothing to scroll to: " + report.Describe());
 
             // Slack, not just a fit (1.2-FINAL-FIX-4): the table fitted with zero to spare on Windows and ran 12 px over on ubuntu's fonts.
@@ -69,7 +59,8 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
     /// <summary>
     /// A typed confirmation from the keyboard (1.2-UX-FIX-FU): Confirm is aria-disabled, not disabled, until the phrase matches, so Tab
     /// lands on it whatever the round trip - typed and Tab pressed with no wait for it to enable - and a press on it before the phrase
-    /// matches does nothing (bUnit proves that half). Nothing is confirmed.
+    /// matches does nothing (bUnit proves that half). Nothing is confirmed. The dialog is a stream's Compact, which asks for the stream id
+    /// (3.2.0 removed the projection Rebuild this was first written against).
     /// </summary>
     [BrowserFact]
     public Task Tab_after_typing_the_phrase_of_a_confirmation_lands_on_Confirm_with_no_wait() =>
@@ -77,24 +68,20 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
         {
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(1280, 900);
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
+            await OpenCompactAsync(studio);
 
-            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
-            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
-            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await row.Locator(".ms-menu-button > button").ClickAsync();
-            await row.Locator(".ms-menu-item").ClickAsync();
-
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
-
-            // The phrase is the dialog's own: the row the locator finds at the click need not be the one it found before it.
+            // The phrase is the dialog's own.
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
+
+            // While the fold check runs, Confirm is disabled outright (a blocked reason, not the phrase): Tab would pass it. The typed order
+            // folds, so the block lifts, and what is left is the phrase's aria-disabled.
+            await page.WaitForFunctionAsync("() => !document.querySelector('.ms-confirm-actions .ms-btn-danger').disabled", null, Wait);
 
             const string FocusedText = "() => document.activeElement.textContent.trim()";
 
             // Before the match: Confirm is reachable by Tab, says it is disabled, and pressing it does nothing.
             await page.Keyboard.PressAsync("Tab");
-            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Rebuild", "Tab from an empty box lands on Confirm");
+            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Compact", "Tab from an empty box lands on Confirm");
             (await page.Locator(".ms-confirm-actions .ms-btn-danger").GetAttributeAsync("aria-disabled")).Should().Be("true");
 
             // (That a press on Confirm before the phrase matches confirms nothing is proved in bUnit, where the owner can be counted.)
@@ -105,7 +92,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await page.Keyboard.TypeAsync(name);
             await page.Keyboard.PressAsync("Tab");
 
-            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Rebuild", "Tab after the last character lands on Confirm, never past it on Cancel");
+            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Compact", "Tab after the last character lands on Confirm, never past it on Cancel");
 
             await page.Keyboard.PressAsync("Escape");
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
@@ -127,15 +114,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             await SlowCircuitAsync(page);
 
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
-
-            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
-            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
-            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await row.Locator(".ms-menu-button > button").ClickAsync();
-            await row.Locator(".ms-menu-item").ClickAsync();
-
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
+            await OpenCompactAsync(studio);
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
 
             await page.Keyboard.TypeAsync(name, new KeyboardTypeOptions { Delay = 40 });
@@ -151,6 +130,23 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             studio.AssertClean("typing a confirmation's phrase over a slow connection");
         });
+
+    /// <summary>
+    /// Opens the Compact dialog of the typed order whose stream folds, and waits until its phrase box has focus: Compact… is an item of
+    /// the stream's More actions menu (UX3-DETAIL-STORE), and its dialog asks for the stream id. Nothing here confirms it.
+    /// </summary>
+    private async Task OpenCompactAsync(StudioPage studio)
+    {
+        IPage page = studio.Page;
+        await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.TypedOrderStreamId(1)));
+
+        ILocator more = page.Locator("#ms-stream-more-button");
+        await more.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await more.ClickAsync();
+        await page.Locator("#ms-stream-more-item-1").ClickAsync();
+
+        await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
+    }
 
     /// <summary>Holds back what the server sends the page by 150 ms, in order, and counts it in <c>window.__msHeldBack</c>.</summary>
     private static async Task SlowCircuitAsync(IPage page)

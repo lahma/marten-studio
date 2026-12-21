@@ -19,7 +19,6 @@ public class RebuiltElsewhereCheckTests
     private static RebuildFacts Facts(
         ShardProgressReading reading,
         long? mark = 1_000,
-        IEnumerable<StudioRebuild>? rebuilds = null,
         IEnumerable<StudioRewind>? rewinds = null,
         bool rebuildingHere = false) =>
         new(
@@ -27,7 +26,6 @@ public class RebuiltElsewhereCheckTests
             [reading],
             mark,
             Now,
-            [.. rebuilds ?? []],
             [.. rewinds ?? []],
             rebuildingHere ? new HashSet<string>(StringComparer.Ordinal) { Shard } : new HashSet<string>(StringComparer.Ordinal),
             AskedDaemon: false);
@@ -41,7 +39,7 @@ public class RebuiltElsewhereCheckTests
     public void A_store_with_nothing_async_is_quiet()
     {
         new RebuiltElsewhereCheck()
-            .Evaluate(new RebuildFacts(false, [], null, Now, [], [], new HashSet<string>(), false), At())
+            .Evaluate(new RebuildFacts(false, [], null, Now, [], new HashSet<string>(), false), At())
             .Findings.Should().BeEmpty();
     }
 
@@ -107,47 +105,6 @@ public class RebuiltElsewhereCheckTests
     public void A_rebuild_this_process_is_running_explains_the_fall()
     {
         Evaluate(Facts(Reading(0), rebuildingHere: true), (Ago(2), 900), (Now, 0)).Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_studio_rebuild_still_running_explains_the_fall()
-    {
-        StudioRebuild running = new("DailySales", Ago(3), null, StudioOperationState.Running);
-
-        Evaluate(Facts(Reading(0), rebuilds: [running]), (Ago(2), 900), (Now, 0)).Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_studio_rebuild_that_succeeded_around_the_fall_explains_it()
-    {
-        StudioRebuild done = new("dailysales", Ago(3), Ago(1), StudioOperationState.Succeeded);
-
-        Evaluate(Facts(Reading(500), rebuilds: [done]), (Ago(4), 900), (Ago(2), 0), (Now, 500))
-            .Findings.Should().BeEmpty("projection names are matched without regard to case, as the studio's operations name them");
-    }
-
-    [Theory]
-    [InlineData(nameof(StudioOperationState.Failed))]
-    [InlineData(nameof(StudioOperationState.Cancelled))]
-    public void A_studio_rebuild_that_ended_short_of_the_mark_is_a_warning_naming_it(string ended)
-    {
-        StudioOperationState state = Enum.Parse<StudioOperationState>(ended);
-        StudioRebuild rebuild = new("DailySales", Ago(3), Ago(1), state);
-
-        HealthFinding finding = Evaluate(Facts(Reading(500), rebuilds: [rebuild]), (Ago(4), 900), (Ago(2), 0), (Now, 500))
-            .Findings.Should().ContainSingle().Subject;
-
-        finding.Severity.Should().Be(HealthSeverity.Warning);
-        finding.Title.Should().Be("The rebuild of DailySales started from this studio ended " + state + ", short of the high-water mark");
-        finding.Evidence.Should().Contain(static x => x.Label == "Studio rebuild");
-    }
-
-    [Fact]
-    public void A_studio_rebuild_long_before_the_fall_does_not_explain_it()
-    {
-        StudioRebuild old = new("DailySales", Ago(60), Ago(50), StudioOperationState.Succeeded);
-
-        Evaluate(Facts(Reading(0), rebuilds: [old]), (Ago(2), 900), (Now, 0)).Findings.Should().ContainSingle();
     }
 
     [Fact]

@@ -47,7 +47,7 @@ internal sealed record HeldDatabaseList(TenancyShape Shape, IReadOnlyList<IMarte
 
 /// <summary>
 /// The one place the studio asks a store which databases it has on a path nobody chose to make write: a health
-/// sweep, the health export, the daemon card. It never makes a tenancy apply, seed, query or create anything.
+/// sweep, the health export, the database pages' list of sources. It never makes a tenancy apply, seed, query or create anything.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -92,7 +92,7 @@ internal sealed record HeldDatabaseList(TenancyShape Shape, IReadOnlyList<IMarte
 /// </list>
 /// <para>
 /// Nothing here asks a tenancy for a tenant by name, which on a dynamic tenancy provisions one
-/// (<see cref="DatabaseReach.FindTenantDatabaseAsync" />).
+/// (<c>GetTenantAsync</c> on a sharded or single-server tenancy).
 /// </para>
 /// </remarks>
 internal static class HeldDatabases

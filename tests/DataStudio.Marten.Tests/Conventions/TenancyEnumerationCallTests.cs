@@ -124,16 +124,10 @@ public class TenancyEnumerationCallTests
             "the descriptors, which are what the Configuration screen's database list prints"),
         new("src/DataStudio.Marten/Services/Configuration/ConfigurationService.cs", "AllDatabases", 1,
             "names, so that each descriptor can be put to the store policy as a URL would name its database"),
-        new("src/DataStudio.Marten/Services/DatabaseReach.cs", "AllDatabases", 2,
-            "tenant ids: exclusivity reads them reconciled, and a tenant is proven present before it is asked for"),
-        new("src/DataStudio.Marten/Services/DatabaseReach.cs", "DescribeDatabasesAsync", 1,
-            "tenant ids a single-server tenancy carries only on its descriptors"),
-        new("src/DataStudio.Marten/Services/DatabaseReach.cs", "GetTenantAsync", 1,
-            "the tenant's database, asked only of a tenancy that never provisions, or for a tenant proven present"),
-        new("src/DataStudio.Marten/Services/DatabaseReachAuthorization.cs", "AllDatabases", 1,
-            "names: every database an operation asked for without a tenant reaches, each put to the policy"),
-        // H8-fix F5: the daemon card's list and C02's pool budget - both read inside every health sweep, the opt-in
-        // export's included - and the export itself all go through one helper, which never builds anything.
+        new("src/DataStudio.Marten/Services/DatabaseReach.cs", "AllDatabases", 1,
+            "tenant ids: exclusivity reads them reconciled"),
+        // H8-fix F5: C02's pool budget - read inside every health sweep, the opt-in export's included - and the export
+        // itself go through one helper, which never builds anything.
         new("src/DataStudio.Marten/Services/HeldDatabases.cs", "AllDatabases", 2,
             "the instances a tenancy holds, from configuration or memory: Storage.AllDatabases() only on a Single "
             + "or StaticMultiple store, and on a single-server tenancy Weasel's own SingleServerDatabaseCollection."

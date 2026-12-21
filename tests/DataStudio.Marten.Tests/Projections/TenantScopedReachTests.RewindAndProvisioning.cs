@@ -13,7 +13,7 @@ namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
 /// DB-0-fix-3: the dead-letter rewind reaches every tenant (R1), the exclusivity rule on a sharded tenancy
-/// (F-b), a tenant correction that provisioned before it was authorized (F-c), and a shard name the parse
+/// (F-b), the lookup of a tenant's database (F-c, whose corrections went in 3.2.0), and a shard name the parse
 /// misreads (F-f).
 /// </summary>
 /// <remarks>
@@ -178,83 +178,6 @@ public partial class TenantScopedReachTests
     }
 
     // ------------------------------------------------------------------------------------------------
-    // F-c: a tenant correction never provisions a tenant
-    // ------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// A tenant the host lists in <c>KnownTenantIds</c> and no database holds yet. On a sharded or
-    /// single-server tenancy, asking for it provisions it - an assignment and partitions, or a database -
-    /// and the correction used to ask before it asked the policy anything. It is refused now with nothing
-    /// asked of the tenancy by name, audited as a failed action and not as a scope denial.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(CorrectionsOnly))]
-    public async Task A_correction_for_a_tenant_no_database_holds_asks_the_tenancy_nothing(string action)
-    {
-        await using Harness harness = await Harness.DatabasePerTenantAsync(
-            primaryIsDefault: false, dynamicShape: true, moreTenants: [NotYetProvisioned]);
-
-        Func<Task> correcting = () => harness.RunAsync(action, harness.Scope(NotYetProvisioned));
-
-        (await correcting.Should().ThrowAsync<KeyNotFoundException>())
-            .Which.Message.Should().Contain($"holds tenant '{NotYetProvisioned}' yet");
-
-        harness.Tenancy!.GetTenantCalls.Should().Be(0, "a lookup of a tenant nobody has is a provisioning on this tenancy");
-        harness.Tenancy.FindOrCreateDatabaseCalls.Should().Be(0);
-
-        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == action)
-            .Which.Outcome.Should().Be(StudioActionOutcome.Failed);
-    }
-
-    /// <summary>
-    /// The anti-vacuity half: a tenant a database already holds is looked up - which for a present tenant
-    /// is a lookup and nothing more - and the correction goes on to the connection nothing listens at.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(CorrectionsOnly))]
-    public async Task A_correction_for_a_tenant_a_database_holds_is_looked_up_and_goes_ahead(string action)
-    {
-        await using Harness harness = await Harness.DatabasePerTenantAsync(
-            primaryIsDefault: false, dynamicShape: true, moreTenants: [NotYetProvisioned]);
-
-        Exception? thrown = null;
-        try
-        {
-            await harness.RunAsync(action, harness.Scope(Acme));
-        }
-        catch (Exception exception)
-        {
-            thrown = exception;
-        }
-
-        thrown.Should().NotBeNull("nothing is listening at this connection string");
-        thrown.Should().NotBeOfType<KeyNotFoundException>("acme is in the primary's tenant list");
-        (thrown is StudioNotAuthorizedException).Should().BeFalse();
-
-        harness.Tenancy!.GetTenantCalls.Should().BeGreaterThan(0, "a present tenant is looked up the way Marten looks it up");
-    }
-
-    /// <summary>
-    /// A static tenancy never provisions from a lookup - an unknown tenant is an
-    /// <c>UnknownTenantIdException</c> - so it is asked directly, as before.
-    /// </summary>
-    [Fact]
-    public async Task A_static_tenancy_is_asked_for_the_tenant_directly()
-    {
-        await using Harness harness = await Harness.DatabasePerTenantAsync(primaryIsDefault: false, observe: true);
-
-        (await DatabaseReach.FindTenantDatabaseAsync(harness.Store, Acme, Token))!.Id.Identity.Should().Be(harness.Database);
-
-        harness.Tenancy!.GetTenantCalls.Should().Be(1);
-    }
-
-    /// <summary>The two corrections, which are what look a tenant's database up.</summary>
-    public static TheoryData<string> CorrectionsOnly => ["AdvanceHighWaterMark", "CorrectProgression"];
-
-    /// <summary>A tenant the host lists and no database holds.</summary>
-    private const string NotYetProvisioned = "newco";
-
-    // ------------------------------------------------------------------------------------------------
     // F-f: a registered shard is store-global, whatever the parse says
     // ------------------------------------------------------------------------------------------------
 
@@ -280,33 +203,20 @@ public partial class TenantScopedReachTests
     }
 
     /// <summary>
-    /// End to end: a store with an async projection named <c>Billing:Invoices</c>, and a visitor who may
-    /// address tenant <c>All</c> and nothing else. Stopping <c>Billing:Invoices:All</c> - that projection's
-    /// store-global agent - is asked about the database as a whole and refused; stopping a name the store
-    /// does not register goes through as the tenant it parses as.
+    /// What the store registers decides: an async projection named <c>Billing:Invoices</c> makes <c>Billing:Invoices:All</c>
+    /// its store-global shard, and a name the store does not register is the tenant it parses as.
     /// </summary>
     [Fact]
-    public async Task A_store_global_agent_whose_name_parses_with_a_tenant_is_asked_about_the_whole_database()
+    public async Task A_store_global_shard_whose_name_parses_with_a_tenant_is_read_off_the_store()
     {
-        const string Tenant = "All";
-
         await using Harness harness = await Harness.ConjoinedAsync(
             static options => options.Projections.Add(
                 new TimeTravelSummaryProjection { Name = "Billing:Invoices" }, ProjectionLifecycle.Async),
-            moreTenants: [Tenant]);
+            moreTenants: ["All"]);
 
-        harness.Policies.Allow(static resource => resource.TenantId == Tenant);
+        HashSet<string>? registered = DatabaseReach.RegisteredShardIdentities(harness.Store);
 
-        DatabaseReach.TenantOfShard(harness.Store, "Billing:Invoices:All").Should().BeNull("the store registers that identity");
-
-        Func<Task> stopping = () => harness.RunAsync("StopAgent", harness.Scope(Tenant), shardName: "Billing:Invoices:All");
-
-        (await stopping.Should().ThrowAsync<StudioNotAuthorizedException>(
-            "the agent processes every tenant's events")).Which.Scope.TenantId.Should().BeNull();
-
-        // The positive control: a name the store does not register is the tenant it parses as.
-        Func<Task> ownAgent = () => harness.RunAsync("StopAgent", harness.Scope(Tenant), shardName: "Orders:All:All");
-
-        await ownAgent.Should().ThrowAsync<StudioDaemonNotHostedException>("past the check, to the daemon this process does not host");
+        DatabaseReach.TenantOfShard("Billing:Invoices:All", registered).Should().BeNull("the store registers that identity");
+        DatabaseReach.TenantOfShard("Orders:All:All", registered).Should().Be("All", "the store registers no such shard");
     }
 }

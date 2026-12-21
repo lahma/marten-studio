@@ -35,9 +35,6 @@ internal sealed class MartenSettings : IStudioSettings, IStoreSettings
     internal IReadOnlyDictionary<string, ProjectionLagThreshold> ProjectionThresholds => Value.ProjectionLagThresholdsByName;
 
     /// <inheritdoc />
-    public TimeSpan RebuildShardTimeout => Value.RebuildShardTimeout;
-
-    /// <inheritdoc />
     /// <remarks>The public <see cref="ProjectionLagThreshold" /> mapped onto the kit's own record, once for each set of thresholds the options hold (they are frozen at startup).</remarks>
     public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds
     {
@@ -180,9 +177,6 @@ internal sealed class MartenSettings : IStudioSettings, IStoreSettings
             StudioCapability.DeleteDocuments => capabilities.DeleteDocuments,
             StudioCapability.ArchiveStreams => capabilities.ArchiveStreams,
             StudioCapability.ManageDeadLetters => capabilities.ManageDeadLetters,
-            StudioCapability.ControlDaemon => capabilities.ControlDaemon,
-            StudioCapability.RebuildProjections => capabilities.RebuildProjections,
-            StudioCapability.CorrectProgression => capabilities.CorrectProgression,
             StudioCapability.ApplySchemaChanges => capabilities.ApplySchemaChanges,
             StudioCapability.RunSql => capabilities.RunSql,
             StudioCapability.BrowseDatabase => capabilities.BrowseDatabase,

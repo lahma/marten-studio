@@ -121,14 +121,8 @@ Discarding a parked identity writes a dead letter for each of its events that st
 [ExplainHighWaterTitle]
 <ExplainHighWaterTitle>
 
-[FloorNoneNote]
-<FloorNoneNote>
-
 [FloorsTable]
 <FloorsTable>
-
-[FloorsTableMissing]
-<FloorsTableMissing>
 
 [HStoreNoIndex]
 <HStoreNoIndex>
@@ -205,9 +199,6 @@ More actions
 [OwnEventsLabel]
 <OwnEventsLabel>
 
-[OwnEventsPrefix]
-<OwnEventsPrefix>
-
 [ParkedBackToProjections]
 <ParkedBackToProjections>
 
@@ -274,9 +265,6 @@ No such projection
 [RawJsonNote]
 <RawJsonNote>
 
-[RebuildShardTimeoutOption]
-<RebuildShardTimeoutOption>
-
 [RebuildingNotJudged]
 <RebuildingNotJudged>
 
@@ -322,12 +310,6 @@ true
 [StepperTenantNote]
 <StepperTenantNote>
 
-[StopDrainUnbounded]
-<StopDrainUnbounded>
-
-[StorageEnsureNone]
-<StorageEnsureNone>
-
 [StoreOptionsName]
 <StoreOptionsName>
 
@@ -351,9 +333,6 @@ true
 
 [TenantListNothingYetNotice]
 <TenantListNothingYetNotice>
-
-[TenantPartitionedMarkAll]
-<TenantPartitionedMarkAll>
 
 [TimeTravelTenantNote]
 <TimeTravelTenantNote>
@@ -426,15 +405,6 @@ A tenant's row counts the collections that are not tenanted only where its datab
 
 [CompactionWatermarkPast("<through>", "<planned>")]
 <CompactionWatermarkPast(<through>, <planned>)>
-
-[CorrectionReachEveryDatabase("")]
-<CorrectionReachEveryDatabase()>
-
-[CorrectionReachEveryDatabase(": <a>, <b>")]
-<CorrectionReachEveryDatabase(: <a>, <b>)>
-
-[CorrectionReachTenant("<tenantId>")]
-<CorrectionReachTenant(<tenantId>)>
 
 [DeadLetterParkingNoticeFor(Park, Park)]
 <DeadLetterParkingNotice>
@@ -514,15 +484,6 @@ This store has no projection named <projection>, so there is no list of parked i
 [ProjectionOwnedNote("<id>")]
 <ProjectionOwnedNote(<id>)>
 
-[RemovalAlreadyGone("<name>")]
-<RemovalAlreadyGone(<name>)>
-
-[RemoveOrphanMessage("<name>", null, null)]
-<RemoveOrphanMessage(<name>, , )>
-
-[RemoveOrphanMessage("<name>", "<databaseAutoCreate>", "<lastWritten>")]
-<RemoveOrphanMessage(<name>, <databaseAutoCreate>, <lastWritten>)>
-
 [RewindTenantNotAddressable("<tenant>")]
 <RewindTenantNotAddressable(<tenant>)>
 
@@ -540,15 +501,6 @@ This store has no projection named <projection>, so there is no list of parked i
 
 [SoftDeleteDocumentTail("<table>")]
 <SoftDeleteDocumentTail(<table>)>
-
-[StopDrainBounded("<drain>")]
-<StopDrainBounded(<drain>)>
-
-[StorageEnsureEveryDatabase("<mode>")]
-<StorageEnsureEveryDatabase(<mode>)>
-
-[StorageEnsureTenant("<mode>")]
-<StorageEnsureTenant(<mode>)>
 
 [StreamOrderExplanation(true, "<appendMode>")]
 <StreamOrderExplanation(True, <appendMode>)>
@@ -576,12 +528,6 @@ This store has no projection named <projection>, so there is no list of parked i
 
 [TenantListUnavailableNotice("<knownTenantIdsName>")]
 <TenantListUnavailableNotice(<knownTenantIdsName>)>
-
-[TenantPartitionedMark("<tenant>")]
-<TenantPartitionedMark(<tenant>)>
-
-[TenantReachMark("<tenant>")]
-<TenantReachMark(<tenant>)>
 
 [TenantRowWithoutPartitioning("<projection>")]
 <TenantRowWithoutPartitioning(<projection>)>

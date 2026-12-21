@@ -46,9 +46,8 @@ src/DataStudio.JasperFx/Components/Pages/Events/StreamDetail.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Events/StreamStepper.razor: 16
 src/DataStudio.JasperFx/Components/Pages/Events/Streams.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Overview.razor: 9
-src/DataStudio.JasperFx/Components/Pages/Projections/DaemonStatusCard.razor: 2
 src/DataStudio.JasperFx/Components/Pages/Projections/ParkedIdentities.razor: 2
-src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor: 17
+src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor: 14
 src/DataStudio.JasperFx/Components/Pages/Stores.razor: 4
 src/DataStudio.JasperFx/Components/Pages/Tenants.razor: 11
 src/DataStudio.JasperFx/Components/Shapes/DocumentShapePanel.razor: 8
@@ -137,4 +136,4 @@ src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 684
+total: 679

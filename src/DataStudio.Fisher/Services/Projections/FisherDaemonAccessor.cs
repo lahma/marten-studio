@@ -44,7 +44,7 @@ internal sealed record FisherDaemonHosting(
 /// </para>
 /// <para>
 /// <b>Every call here is a read of the coordinator or the daemon</b> and each is named in the allow-list of <c>FisherStorageEnsuringCallTests</c> (the daemon types are banned whole); the
-/// controls are <see cref="FisherProjectionControl" />'s.
+/// studio calls nothing that changes them.
 /// </para>
 /// </remarks>
 internal sealed class FisherDaemonAccessor

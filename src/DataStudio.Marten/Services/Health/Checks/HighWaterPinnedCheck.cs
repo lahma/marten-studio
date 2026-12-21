@@ -231,8 +231,9 @@ internal sealed class HighWaterPinnedCheck : HealthCheck<HighWaterPinnedFacts>
             Remedy = new HealthRemedy(
                 "// Optional: bound how long a transaction that may still commit can hold the mark.\n"
                 + "opts.Projections.SkipStaleGapsDespiteLiveTransactionsAfter = TimeSpan.FromMinutes(30);",
-                "To clear this one now, find the open transaction with Explain on the projections screen and end it - or use "
-                + "Advance high water mark there, which moves the mark to the latest committed event: anything that commits "
+                "To clear this one now, find the open transaction with Explain on the projections screen and end it - or advance "
+                + "the mark from the application's own code (store.Advanced.AdvanceHighWaterMarkToLatestAsync, or JasperFx's "
+                + "projections command), which moves it to the latest committed event: anything that commits "
                 + "inside the gap afterwards is never projected. The cap above does the same automatically once a gap has been "
                 + "held that long, with the same cost, so set it only if a leaked session is likelier than a slow append. "
                 + "PostgreSQL's idle_in_transaction_session_timeout removes the cause instead - set longer than the HotCold "

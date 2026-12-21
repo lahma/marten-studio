@@ -15,7 +15,7 @@ and no second app to deploy. MIT-licensed, Blazor Server, `net10.0`.
 ## Marten
 
 Works with your app's own `IDocumentStore`. Browse documents and their JSON, follow event streams and step back in time,
-watch and control projections and the async daemon, compare stored documents with your types, and query with a `where`
+watch projections and the async daemon, compare stored documents with your types, and query with a `where`
 clause, SQL or LINQ. Before a schema migration, it shows you what would change. You also get the Postgres pages for the
 store's databases.
 
@@ -46,7 +46,7 @@ already runs, and refuses the console on one older than 3.50.2 (CVE-2025-6965).
 ## Fisher
 
 For any app that registers a [Fisher](https://github.com/JasperFx/fisher) store, the SQLite event store. Browse documents and their JSON, follow event streams and step through them,
-watch and control projections and the async daemon, compare each SQLite file with what your options declare, and open the SQLite pages over the stores' files. A read never creates a file or a table,
+watch projections and the async daemon, compare each SQLite file with what your options declare, and open the SQLite pages over the stores' files. A read never creates a file or a table,
 migrates or registers a tenant; the native SQLite is the one Fisher already brings to your application.
 
 ## Kafka
@@ -158,7 +158,7 @@ in [docs/security.md](https://github.com/lahma/marten-studio/blob/main/docs/secu
 ## Where it fits
 
 Data Studio only sees what your app is configured with. There is no "point it at a database" mode, and it does not monitor
-a fleet. For a view across many Critter Stack services, use [CritterWatch](https://jasperfx.net); for a general SQL client,
+a fleet. For a view across many Critter Stack services, use [CritterWatch](https://jasperfx.net/our-products/critterwatch/); for a general SQL client,
 pgAdmin. Data Studio is the local tool in between: this process and this store, with your own configuration in front of you.
 
 ## Try the samples

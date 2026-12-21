@@ -16,8 +16,8 @@ namespace DataStudio.Fisher.Services;
 /// two areas edit one file. A hook that has no implementation is removed by the compiler: the call costs nothing.
 /// </para>
 /// <para>
-/// <b>The kit's own registration follows</b> (<c>StoreKitRegistration.AddStoreKit</c>, called by <c>AddFisher</c> right after <see cref="Add" />): it adds the kit's singletons - the caches, the operation
-/// tracker, the daemon control state, the lag history - and the Find contributors over the services registered here, which ask the container for those singletons in their constructors.
+/// <b>The kit's own registration follows</b> (<c>StoreKitRegistration.AddStoreKit</c>, called by <c>AddFisher</c> right after <see cref="Add" />): it adds the kit's singletons - the caches and the lag
+/// history - and the Find contributors over the services registered here, which ask the container for those singletons in their constructors.
 /// </para>
 /// </remarks>
 internal static partial class FisherKitServices

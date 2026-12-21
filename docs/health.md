@@ -158,7 +158,7 @@ extension, no privilege, an old Postgres - says so and is logged at Debug, never
 The page's **Studio cost** line is the database time the studio's own connections to the selected database
 took in the last five minutes, each timed from open to close: the health checks, the SQL console, the
 database browser, the Query page and the schema, relationship, document, event and projection reads. A
-Marten session the studio opens to write, or to steer the daemon, is not counted. It is a database-wide
+Marten session the studio opens to write, or to rewind a subscription, is not counted. It is a database-wide
 number, so it is shown at the same gate as one.
 
 ## The Statements page

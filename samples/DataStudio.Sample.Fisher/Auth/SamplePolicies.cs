@@ -38,9 +38,6 @@ internal static class SamplePolicies
         [nameof(FisherCapabilities.DeleteDocuments)] = DevUsers.WriteScope,
         [nameof(FisherCapabilities.ArchiveStreams)] = DevUsers.WriteScope,
         [nameof(FisherCapabilities.CompactStreams)] = DevUsers.WriteScope,
-        [nameof(FisherCapabilities.ControlDaemon)] = DevUsers.OperateScope,
-        [nameof(FisherCapabilities.RebuildProjections)] = DevUsers.OperateScope,
-        [nameof(FisherCapabilities.CorrectProgression)] = DevUsers.OperateScope,
         [nameof(FisherCapabilities.ApplySchemaChanges)] = DevUsers.OperateScope,
     };
 

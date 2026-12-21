@@ -66,7 +66,7 @@ src/DataStudio.JasperFx/Components/Pages/  The kit's pages, by area (the page pa
 src/DataStudio.JasperFx/Components/Pages/Configuration/  The configuration screen's value row
 src/DataStudio.JasperFx/Components/Pages/Documents/  The documents browser's parts
 src/DataStudio.JasperFx/Components/Pages/Events/  The event screens: streams, stream detail and its stepper, feed, event types, dead letters and their groups by cause, the event flow and its parts
-src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row, the shard progress bar and lag chart, the operation status and the rebuild dialog
+src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row, the shard progress bar and lag chart
 src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
 src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
 src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and each slot's contract: the parameters a module's component declares
@@ -76,7 +76,7 @@ src/DataStudio.JasperFx/Services/Configuration/  The configuration dump's models
 src/DataStudio.JasperFx/Services/Documents/  The document services' seams (IDocumentDataService, IDocumentWriteService), their models, links, column keys, the write preview and its results, and the store's own preview verdict
 src/DataStudio.JasperFx/Services/Events/  The event services' seam (IEventDataService) and its DTOs, links, tags, natural keys, the stepper's modes, dead-letter grouping and fingerprint, the event flow, the stream compaction rules, and the caches that share a read
 src/DataStudio.JasperFx/Services/Find/  Find by id: the scopes and the document, stream and event-sequence contributors, each asking the data service of the page its hit opens
-src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, the daemon control state, topology wording and light-up, the lag history, trend and chart, the operation tracker
+src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, topology wording and light-up, the lag history, trend and chart
 src/DataStudio.JasperFx/Services/Query/  The document list's grammar and column model, the archived filter and the LINQ mode's caps
 src/DataStudio.JasperFx/Services/Shapes/  The shape check's seams, sampler limits, cache, sentences, round-trip classifier and failure describer
 src/DataStudio.JasperFx/Services/Tenants/  The Tenants overview's seam (ITenantOverviewService) and models
@@ -332,7 +332,7 @@ src/DataStudio.Postgres.Diagnostics/Services/Sources/  The table and lock seams 
                                          source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
 src/DataStudio.Postgres/Services/Sources/      The SQL console's seam and the Postgres module's own source seams (the resolver is the kit's)
 samples/DataStudio.Sample.Marten.Domain/Events/ The demo events and the three projections
-tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, live updates, operation tracker, page
+tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, live updates, page
 tests/DataStudio.Marten.Integration.Tests/Projections/  Live Postgres + a real Solo daemon
 tests/DataStudio.Marten.Integration.Tests/Logging/  Live hosts with no daemon and an externally managed one: no Warning from polling
 src/DataStudio.Marten/Services/Events/         The Marten half of the event services (the kit holds their seam and models): the event data service, the aggregate invoker, the event flow's graph and cache,

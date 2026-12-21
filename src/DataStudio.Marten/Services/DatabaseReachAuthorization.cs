@@ -11,11 +11,10 @@ namespace DataStudio.Marten.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="StudioScopeResolver" /> authorizes the store, database and tenant a page is on. Several
-/// operations act on more than that - a whole database from a tenant scope, or every database of the
-/// store from one of them - and <see cref="DatabaseReach" /> says which and where in Marten that was read.
-/// This is the one place those wider questions are asked, so the projections screen's corrections,
-/// rebuilds and daemon controls and the dead-letter page's rewind cannot drift apart on what "the whole
+/// <see cref="StudioScopeResolver" /> authorizes the store, database and tenant a page is on. Some
+/// operations act on more than that - a whole database from a tenant scope - and <see cref="DatabaseReach" />
+/// says which and where in Marten that was read. This is the one place those wider questions are asked, so
+/// the dead-letter page's rewind, the stream operations and LINQ mode cannot drift apart on what "the whole
 /// database" means, which policies are asked about it, or what the refusal carries.
 /// </para>
 /// <para>
@@ -104,9 +103,7 @@ internal sealed class DatabaseReachAuthorization
     /// </para>
     /// <para>
     /// <paramref name="database" /> is the database the operation actually reaches: the scope's own for a
-    /// rebuild, a daemon control or a rewind (the daemon the accessor found is provably that database's),
-    /// and for a tenant correction the tenant's own - found through
-    /// <see cref="DatabaseReach.FindTenantDatabaseAsync" />, and not provably the one in the URL.
+    /// rewind (the daemon the accessor found is provably that database's).
     /// </para>
     /// </remarks>
     /// <exception cref="StudioNotAuthorizedException">
@@ -139,62 +136,5 @@ internal sealed class DatabaseReachAuthorization
         }
 
         await RequireDatabaseAsync(resolved, databaseId, tenantId: null, capability, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Refuses an operation that reaches every database of the store unless the visitor may address
-    /// <em>every</em> one of them as a whole.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Two operations are that wide: a coordinator pause or resume, and a progression correction asked
-    /// for without a tenant, which Marten 9.31 runs over <c>Tenancy.BuildDatabases()</c>.
-    /// </para>
-    /// <para>
-    /// The databases come from <c>IMartenStorage.AllDatabases()</c> - verified in Marten 9.31 to be
-    /// <c>Tenancy.BuildDatabases()</c>, the same set both of those operations walk - never
-    /// <c>AllSchemaNames()</c> or <c>AllObjects()</c>, which apply migrations (hard rule 14). A store that
-    /// cannot enumerate its databases is refused rather than allowed: the whole point of the check is that
-    /// the operation is wider than the scope, so not knowing how wide is not a reason to proceed.
-    /// </para>
-    /// </remarks>
-    /// <exception cref="StudioNotAuthorizedException">
-    /// A policy refuses one of them, or the databases cannot be listed.
-    /// </exception>
-    public async Task RequireEveryDatabaseOfTheStoreAsync(
-        ResolvedScope resolved,
-        StudioCapability capability,
-        string action,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-
-        if (!AnyPolicyAnswersFor(capability))
-        {
-            return;
-        }
-
-        IReadOnlyList<IMartenDatabase> databases;
-
-        try
-        {
-            databases = await resolved.Store.Storage.AllDatabases().ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning(
-                exception,
-                "Data Studio could not enumerate the databases of store {StoreKey} before {Action}, so it refused it",
-                resolved.Registration.Key,
-                action);
-
-            throw new StudioNotAuthorizedException(resolved.Scope);
-        }
-
-        foreach (IMartenDatabase database in databases)
-        {
-            await RequireDatabaseAsync(resolved, database.Id.Identity, tenantId: null, capability, cancellationToken)
-                .ConfigureAwait(false);
-        }
     }
 }

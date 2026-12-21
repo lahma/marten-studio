@@ -431,9 +431,6 @@ internal sealed record DaemonAgentFact(
 /// <c>IsRebuilding</c> counts: the default interface method answers <see langword="false" /> for a daemon that does
 /// not track rebuilds, so an empty list proves nothing.
 /// </param>
-/// <param name="PausedByStudio">The coordinator pause this studio recorded for the store, if any.</param>
-/// <param name="StartRefusals">The start refusals the studio recorded for this database, by shard.</param>
-/// <param name="StudioRebuilds">The projections Data Studio is rebuilding in this database right now.</param>
 /// <param name="LiveExceptions">
 /// What the in-process shard tracker last published as a shard's exception, by shard - present only while some page
 /// watches the tracker; used for JasperFx's transient/permanent classification where the feature exists.
@@ -443,14 +440,10 @@ internal sealed record DaemonInProcess(
     bool IsRunning,
     IReadOnlyList<DaemonAgentFact> Agents,
     IReadOnlyList<string> Rebuilding,
-    StudioDaemonPause? PausedByStudio,
-    IReadOnlyDictionary<string, StudioStartRefusal> StartRefusals,
-    IReadOnlyList<string>? StudioRebuilds = null,
     IReadOnlyDictionary<string, Exception>? LiveExceptions = null)
 {
-    /// <summary>Nothing hosted here, and nothing recorded.</summary>
-    public static DaemonInProcess NotHosted { get; } = new(
-        DaemonHostingState.NotHostedInThisProcess, false, [], [], null, new Dictionary<string, StudioStartRefusal>());
+    /// <summary>Nothing hosted here.</summary>
+    public static DaemonInProcess NotHosted { get; } = new(DaemonHostingState.NotHostedInThisProcess, false, [], []);
 
     /// <summary>
     /// When this process started - the latest a daemon hosted in it can have started from - or <see langword="null" />
@@ -498,23 +491,14 @@ internal sealed record DaemonInProcess(
         Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Whether a shard's projection is known to be being rebuilt: by the daemon here (JasperFx 2.86+), or by Marten
-    /// Studio. Not knowing is not "no".
+    /// Whether a shard's projection is known to be being rebuilt by the daemon here (JasperFx 2.86+). Not knowing is not
+    /// "no".
     /// </summary>
-    public bool IsKnownRebuilding(string shard)
-    {
-        if (Rebuilding.Contains(shard, StringComparer.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        string projection = ShardName.TryParse(shard, out ShardName? name) && name is not null ? name.Name : shard;
-        return (StudioRebuilds ?? []).Contains(projection, StringComparer.OrdinalIgnoreCase);
-    }
+    public bool IsKnownRebuilding(string shard) => Rebuilding.Contains(shard, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Reads it: the accessor (never a daemon of the studio's own - hard rule 11), the daemon's own answers read
-    /// defensively, and the studio's recorded pause and start refusals.
+    /// Reads it: the accessor (never a daemon of the studio's own - hard rule 11), and the daemon's own answers read
+    /// defensively.
     /// </summary>
     public static Task<DaemonInProcess> ReadAsync(HealthCheckContext context, IReadOnlyList<string> shards, CancellationToken cancellationToken)
     {
@@ -528,18 +512,6 @@ internal sealed record DaemonInProcess(
 
     private static async Task<DaemonInProcess> ReadOnceAsync(HealthCheckContext context, IReadOnlyList<string> shards, CancellationToken cancellationToken)
     {
-        DaemonControlState? control = context.Services.GetService<DaemonControlState>();
-        StudioDaemonPause? pause = control?.Find(context.StoreKey);
-        IReadOnlyDictionary<string, StudioStartRefusal> refusals =
-            control?.StartRefusals(context.StoreKey, context.DatabaseId) ?? new Dictionary<string, StudioStartRefusal>();
-
-        IReadOnlyList<string> studioRebuilds =
-        [
-            .. (context.Services.GetService<StudioOperationTracker>()?.RunningFor(context.StoreKey, context.DatabaseId) ?? [])
-                .Where(static x => string.Equals(x.Kind, "Rebuild", StringComparison.Ordinal))
-                .Select(static x => x.Target),
-        ];
-
         Dictionary<string, Exception> exceptions = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string shard, ShardState state) in context.Services.GetService<StudioLiveState>()?.Latest(context.StoreKey, context.DatabaseId)
             ?? new Dictionary<string, ShardState>())
@@ -553,14 +525,14 @@ internal sealed record DaemonInProcess(
         DaemonAccessor? accessor = context.Services.GetService<DaemonAccessor>();
         if (accessor is null)
         {
-            return NotHosted with { PausedByStudio = pause, StartRefusals = refusals, StudioRebuilds = studioRebuilds, LiveExceptions = exceptions };
+            return NotHosted with { LiveExceptions = exceptions };
         }
 
         DaemonHosting hosting = await SweptDaemon.HostingAsync(context, accessor).ConfigureAwait(false);
 
         if (!hosting.TryGetDaemon(out IProjectionDaemon daemon))
         {
-            return new DaemonInProcess(hosting.State, false, [], [], pause, refusals, studioRebuilds, exceptions)
+            return new DaemonInProcess(hosting.State, false, [], [], exceptions)
             {
                 ProcessStartedAt = hosting.State == DaemonHostingState.Hosted ? ThisProcessStarted.Value : null,
             };
@@ -595,7 +567,7 @@ internal sealed record DaemonInProcess(
             }
         }
 
-        return new DaemonInProcess(DaemonHostingState.Hosted, running, agents, rebuilding, pause, refusals, studioRebuilds, exceptions)
+        return new DaemonInProcess(DaemonHostingState.Hosted, running, agents, rebuilding, exceptions)
         {
             ProcessStartedAt = ThisProcessStarted.Value,
         };

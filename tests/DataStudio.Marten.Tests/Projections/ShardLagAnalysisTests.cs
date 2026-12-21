@@ -202,25 +202,6 @@ public class ShardLagAnalysisTests
         eta.Window.Should().Be(TimeSpan.FromSeconds(15));
     }
 
-    /// <summary>
-    /// A rebuild Data Studio started is known by its start, which cuts the run even where no reset shows - a shard that
-    /// was low already.
-    /// </summary>
-    [Fact]
-    public void A_rebuild_started_by_the_studio_counts_no_sample_from_before_it_started()
-    {
-        LagPoint[] points = Every5s((0, 1_000), (0, 1_000), (0, 1_000), (100, 1_000), (200, 1_000), (300, 1_000));
-        DateTimeOffset startedAt = Start + TimeSpan.FromSeconds(12);
-
-        IReadOnlyList<LagPoint> run = ShardLagAnalysis.TrailingRun(points, MaxStep, startedAt);
-
-        run.Should().HaveCount(3);
-        ShardLagAnalysis.Eta(run).HasEnoughSamples.Should().BeFalse("two steps forward since it started, not three");
-
-        ShardLagAnalysis.TrailingRun(points, MaxStep, Start + TimeSpan.FromMinutes(1)).Should().BeEmpty(
-            "no sample yet since a rebuild that started after the last one");
-    }
-
     // ---- The estimate never guesses -------------------------------------------------------------------------------
 
     [Theory]
@@ -350,21 +331,18 @@ public class ShardLagAnalysisTests
     // ---- What is withheld ------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_arrow_is_withheld_for_the_studios_own_pause_and_an_agent_that_is_not_running_and_never_for_a_rebuild()
+    public void The_arrow_is_withheld_for_an_agent_that_is_not_running_and_never_for_a_rebuild()
     {
         LagPoint[] growing = Every5s((100, 200), (100, 400), (100, 600), (100, 800));
 
-        ShardLagHistory paused = ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, PausedByStudio: true));
+        ShardLagHistory paused = ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, AgentStatusHere: "Paused"));
         paused.Arrow.Should().BeEmpty();
         paused.HasTrend.Should().BeTrue("the page says why rather than falling back");
-        paused.Summary().Should().Be(
-            "700 behind; not judged: Data Studio paused the projection coordinator, and every lag grows until it is resumed.");
+        paused.WithheldBecause.Should().Be("not judged: its agent here is Paused (D05)");
 
-        ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, AgentStatusHere: "Paused"))
-            .WithheldBecause.Should().Be("not judged: its agent here is Paused (D05)");
         ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, AgentStatusHere: "Running"))
             .WithheldBecause.Should().BeNull();
-        ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, Rebuilding: true, PausedByStudio: true, AgentStatusHere: "Stopped"))
+        ShardLagHistory.Build("Orders:All", growing, new ShardLagContext(Spacing, Rebuilding: true, AgentStatusHere: "Stopped"))
             .WithheldBecause.Should().BeNull("catching up is what a rebuild does, and its estimate is the point");
     }
 

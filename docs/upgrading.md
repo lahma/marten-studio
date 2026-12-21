@@ -1,3 +1,52 @@
+# Upgrading to 3.2
+
+## Removed in `3.2.0`: the projection daemon's controls
+
+The Projections page of the Marten and Fisher modules shows the daemon as before and no longer changes it: pause and resume,
+start and stop of an agent, restart of the high-water agent, rebuild, advance and correction of progression, and removal of an
+orphaned progression row are gone, with what configured them:
+
+- `MartenCapabilities` and `FisherCapabilities`: `ControlDaemon`, `RebuildProjections` and `CorrectProgression`.
+- `MartenOptions` and `FisherOptions`: `RebuildShardTimeout`.
+
+Delete the lines that set them. `All()` still compiles, and turns on what is left. A policy that answered for those
+capability names is no longer asked for them. Log events 9207, 9208, 9225 and 9226 (Marten) and 9804 to 9806 (Fisher) are no
+longer written, and their ids are never reused; 9209 is still written, by a dead letter's rewind. Dead letters keep their
+discard, skip and rewind, and streams their archive and compaction.
+
+Each removed control was one call of Marten's or JasperFx's, which the application makes itself - from its own code, an
+endpoint of its own behind its own authorization, or JasperFx's command line (`dotnet run -- projections --help`). For a
+Marten store:
+
+```csharp
+using JasperFx.Events;
+using Marten;
+using Marten.Events.Daemon.Coordination;
+
+var store = app.Services.GetRequiredService<IDocumentStore>();
+var coordinator = app.Services.GetRequiredService<IProjectionCoordinator>();
+var daemon = coordinator.DaemonForMainDatabase(); // or: await coordinator.DaemonForDatabase(identifier)
+
+await coordinator.PauseAsync();                                          // Pause daemon
+await coordinator.ResumeAsync();                                         // Resume daemon
+await daemon.StopAgentAsync("Trip:All", null);                           // Stop
+await daemon.StartAgentAsync("Trip:All", ct);                            // Start
+await daemon.RestartHighWaterAgentAsync(ct);                             // Restart high water
+await daemon.RebuildProjectionAsync("Trip", TimeSpan.FromHours(1), ct);  // Rebuild, with the replay budget RebuildShardTimeout was
+
+await store.Advanced.AdvanceHighWaterMarkToLatestAsync(ct);              // Advance high water mark
+await store.Advanced.TryCorrectProgressInDatabaseAsync(ct);              // Correct progression
+
+IEventDatabase database = (IEventDatabase) store.Storage.Database;       // Remove an orphaned row: the Projections page
+await database.DeleteProjectionProgressByShardNameAsync("Trip:All", ct); // still lists each one with this call
+```
+
+A Fisher store is the same through Fisher's own coordinator and event store: `IProjectionCoordinator` (`JasperFx.Events.Daemon`)
+for the daemon, `IEventStore.AdvanceHighWaterMarkToLatestAsync(database, null, null, ct)` for the mark, and
+`store.Advanced.TryCorrectProgressInDatabaseAsync(ct)` for the correction.
+
+The health advisor's remedies (D01, D09, D10) name these calls in place of the buttons.
+
 # Upgrading to 3.0
 
 ## New in `3.0.0-preview.6`: the SQLite module

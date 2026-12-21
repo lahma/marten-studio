@@ -73,12 +73,9 @@ public partial class RefusalLogValuesTests
         ILogger logger = captured.CreateFactory().CreateLogger("marten");
 
         logger.SchemaChangeApplied(HostileStoreKey, HostileStoreKey, HostileDatabaseId, "applied");
-        logger.ProjectionRebuildStarted(HostileStoreKey, "DailySales", HostileStoreKey, HostileDatabaseId);
         logger.DaemonControlRequested(HostileStoreKey, "Rewind", "DailySales", HostileStoreKey, HostileDatabaseId);
-        logger.OrphanedProgressionRemovalRequested(HostileStoreKey, "Retired:All", HostileStoreKey, HostileDatabaseId);
-        logger.OrphanedProgressionRemovalRefused(HostileStoreKey, "Retired:All", HostileStoreKey, HostileDatabaseId, "refused");
 
-        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9206, 9207, 9209, 9225, 9226);
+        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9206, 9209);
 
         foreach (CapturedLogEntry entry in captured.Entries)
         {
@@ -94,24 +91,18 @@ public partial class RefusalLogValuesTests
     {
         List<string> raw = [];
 
-        foreach (string file in SourceScanner.ShippedSourceFiles().Where(static x => Path.GetFileName(x) is not ("MartenLog.cs" or "StoreLog.cs")))
+        foreach (string file in SourceScanner.ShippedSourceFiles().Where(static x => Path.GetFileName(x) is not "MartenLog.cs"))
         {
             string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(file));
             raw.AddRange(RawTemplateCall().Matches(code).Select(x => SourceScanner.Relative(file) + ": " + x.Value));
         }
 
-        raw.Should().BeEmpty("9206, 9207, 9209, 9225 and 9226 go through MartenLog's wrappers, which cap the user and the scope");
+        raw.Should().BeEmpty("9206 and 9209 go through MartenLog's wrappers, which cap the user and the scope");
 
-        // 9207 is the store kit's now (its operation tracker raises it), with its wrapper: the two files together are every wrapper there is.
-        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")))
-            + SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "Services", "StoreLog.cs")));
-        RawTemplateCall().Matches(martenLog).Should().HaveCount(5, "each wrapper calls its template once");
+        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")));
+        RawTemplateCall().Matches(martenLog).Should().HaveCount(2, "each wrapper calls its template once");
 
-        foreach (string wrapper in new[]
-        {
-            "SchemaChangeApplied", "ProjectionRebuildStarted", "DaemonControlRequested",
-            "OrphanedProgressionRemovalRequested", "OrphanedProgressionRemovalRefused",
-        })
+        foreach (string wrapper in new[] { "SchemaChangeApplied", "DaemonControlRequested" })
         {
             Regex.IsMatch(martenLog, @"public static void " + wrapper + @"\(this ILogger logger, string user[^{]*\{\s*\([^;]*StudioLogValue\.Cap\(user\)")
                 .Should().BeTrue("the {0} wrapper caps the user before it writes", wrapper);
@@ -122,7 +113,7 @@ public partial class RefusalLogValuesTests
             "9211, a Warning, writes the user capped; its type and id already go through WriteAuditText.Sanitize");
     }
 
-    [GeneratedRegex(@"\.\s*(?:SchemaChangeApplied|ProjectionRebuildStarted|DaemonControlRequested|OrphanedProgressionRemovalRequested|OrphanedProgressionRemovalRefused)Raw\s*\(", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\.\s*(?:SchemaChangeApplied|DaemonControlRequested)Raw\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex RawTemplateCall();
 
     // ---------------------------------------------------------------------------------------------------------------

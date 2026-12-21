@@ -164,7 +164,7 @@ public class ProgressionRowClassifierTests
             .Should().Be("Trips is registered at version 2, and this row is version 1's, which nothing advances any more.");
 
         OrphanWording.Explain(MartenStoreText.Instance, "Trips:All", Classifier(gate: true).Classify("Trips:All"))
-            .Should().Contain("GateSideEffectsBehindPriorVersion").And.Contain("not offered for removal");
+            .Should().Contain("GateSideEffectsBehindPriorVersion").And.Contain("no removal call is shown for it");
 
         OrphanWording.Explain(MartenStoreText.Instance, "Orders:All:acme", Classifier().Classify("Orders:All:acme"))
             .Should().StartWith("One tenant's row of Orders, and this store does not number its events per tenant");

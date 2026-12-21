@@ -94,9 +94,10 @@ internal static class StoreSlotScope
 
 /// <summary>
 /// The health banners of one page, read from the health advisor's cache - never a sweep. A banner is a decoration: one that could not be read is no banner, never a broken page, and no banner is never a
-/// claim that the store is healthy. Parameters: the scope's three strings; <c>Codes</c>, the check codes to read and draw; <c>Layout</c>, which page's markup (<see cref="EventTypes" />,
-/// <see cref="Projections" />, or <see cref="Silent" />, which draws nothing and only reports); <c>FindingActions</c>, what the page draws under a finding's banner (its argument is the finding's code);
-/// <c>Refresh</c>, a number the page raises whenever it wants the cache read again; and <c>OnFindings</c>, an <c>EventCallback</c> of <c>IReadOnlyList&lt;(string Code, string Title, string? Subject)&gt;</c> - what the slot read, as the finding's stable code, its title and what it is about (a projection or shard name, or <see langword="null" /> for the database as a whole) - raised when what the slot read for the scope it is given first arrives and whenever what it read changes (any finding's code, subject or title), never on a re-read that found the same.
+/// claim that the store is healthy. Parameters: the scope's three strings; <c>Codes</c>, the check codes to read and draw; <c>Layout</c>, which page's markup (<see cref="EventTypes" /> or
+/// <see cref="Projections" />); <c>FindingActions</c>, what the page draws under a finding's banner (its argument is the finding's code); <c>Refresh</c>, a number the page raises whenever it wants
+/// the cache read again; and <c>OnFindings</c>, an <c>EventCallback</c> of <c>IReadOnlyList&lt;string&gt;</c> - the stable codes of the findings the slot read - raised when what the slot read for the
+/// scope it is given first arrives and whenever those codes change, never on a re-read that found the same.
 /// </summary>
 internal static class StoreHealthBannerSlot
 {
@@ -106,13 +107,10 @@ internal static class StoreHealthBannerSlot
     /// <summary>The Projections page's markup: a chip with the severity, the finding's title, and per-finding actions.</summary>
     public const string Projections = nameof(Projections);
 
-    /// <summary>Nothing is drawn: the slot only reads the findings and hands them to <c>OnFindings</c> - the rebuild dialog's D08 warnings, which the page words itself.</summary>
-    public const string Silent = nameof(Silent);
-
     /// <summary>The check codes to read and draw.</summary>
     public const string Codes = nameof(Codes);
 
-    /// <summary>Which page's markup to draw: one of <see cref="EventTypes" />, <see cref="Projections" /> and <see cref="Silent" />.</summary>
+    /// <summary>Which page's markup to draw: <see cref="EventTypes" /> or <see cref="Projections" />.</summary>
     public const string Layout = nameof(Layout);
 
     /// <summary>What the page draws under a finding's banner.</summary>
@@ -121,7 +119,7 @@ internal static class StoreHealthBannerSlot
     /// <summary>A number the page raises whenever it wants the cache read again (its poll tick); a change re-reads, the same value does not.</summary>
     public const string Refresh = nameof(Refresh);
 
-    /// <summary>Raised with the findings the slot read, so a page can say what depends on them.</summary>
+    /// <summary>Raised with the codes of the findings the slot read, so a page can say what depends on them.</summary>
     public const string OnFindings = nameof(OnFindings);
 
     /// <summary>Every parameter the slot's component declares, with its type.</summary>
@@ -131,7 +129,7 @@ internal static class StoreHealthBannerSlot
         [Layout] = typeof(string),
         [FindingActions] = typeof(RenderFragment<string>),
         [Refresh] = typeof(long),
-        [OnFindings] = typeof(EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>>),
+        [OnFindings] = typeof(EventCallback<IReadOnlyList<string>>),
     };
 
     /// <summary>The parameters of the slot, as <see cref="DynamicComponent.Parameters" /> takes them.</summary>
@@ -141,7 +139,7 @@ internal static class StoreHealthBannerSlot
         string layout,
         RenderFragment<string>? findingActions = null,
         long refresh = 0,
-        EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> onFindings = default)
+        EventCallback<IReadOnlyList<string>> onFindings = default)
     {
         Dictionary<string, object?> parameters = new(StringComparer.Ordinal)
         {

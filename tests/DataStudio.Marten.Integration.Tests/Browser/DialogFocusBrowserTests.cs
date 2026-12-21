@@ -14,6 +14,9 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
     private const string Dialog = "dialog.ms-confirm-overlay";
     private const string InDialog = "() => document.activeElement !== null && document.activeElement.closest('dialog.ms-confirm-overlay') !== null";
 
+    /// <summary>The button that opens a dead letter's row to its actions: one a row.</summary>
+    private const string DeadLetterRow = "tbody tr td.ms-table-cell-actions button";
+
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 30_000 };
 
     /// <summary>The typed order whose stream folds, so the sample's Compact dialog opens with its phrase to type.</summary>
@@ -75,29 +78,36 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>
-    /// 1.2-FINAL-FIX: after a confirmed Rebuild the Rebuild button that opened the dialog is disabled (and its row is re-rendered), and a
-    /// browser moves focus to the body when the element that has it goes. Focus goes to the same row's next control, or the row, or the
-    /// page's heading, and at no moment in the seconds after is it left on the body.
+    /// 1.2-FINAL-FIX: a browser moves focus to the body when the element that has it goes. After a confirmed dialog whose opener is gone,
+    /// focus goes to the same row's next control, or the row, or the page's heading, and at no moment in the seconds after is it left on
+    /// the body. The opener here is a dead letter's Rewind (3.2.0 removed the projection Rebuild this was first written against): the
+    /// rewind deletes the projection's dead letters, so the row and its button go - and the sample's poisoned event, re-applied, writes a
+    /// new one. The test waits for it before it ends, so the tests after this one (the front page's attention tiles among them) find the
+    /// host's dead letters as this one did.
     /// </summary>
     [BrowserFact]
-    public async Task Focus_after_a_confirmed_Rebuild_whose_button_is_gone_is_never_left_on_the_body()
+    public async Task Focus_after_a_confirmed_Rewind_whose_row_is_gone_is_never_left_on_the_body()
     {
-        await BrowserScenario.RunAsync(fixture.Browser, "dialog-rebuild-focus", fixture.Root, "admin", async studio =>
+        await BrowserScenario.RunAsync(fixture.Browser, "dialog-rewind-focus", fixture.Root, "admin", async studio =>
         {
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(1280, 900);
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/projections"));
+            string deadLetters = fixture.Root.StudioUrl("marten/events/dead-letters");
+            await studio.GoAsync(deadLetters);
 
-            // Rebuild is an item of the row's "More actions" menu (UX3-PROJECTIONS): the first row whose item has no reason to give.
-            ILocator row = page.Locator(".ms-projection-row", new PageLocatorOptions { Has = page.Locator(".ms-menu-item:not(:has(.ms-menu-item-detail))") }).First;
-            await row.Locator(".ms-menu-button > button").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await row.Locator(".ms-menu-button > button").ClickAsync();
-            await row.Locator(".ms-menu-item").ClickAsync();
+            // A dead letter's row opens to its actions; Rewind is offered where this process's daemon runs the projection.
+            ILocator expand = page.Locator(DeadLetterRow).First;
+            await expand.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            int rows = await page.Locator(DeadLetterRow).CountAsync();
+            await expand.ClickAsync();
+
+            ILocator rewind = page.Locator(".ms-dead-letter-rewind:not([disabled])").First;
+            await rewind.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+            await rewind.ClickAsync();
 
             await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
 
-            // The phrase is read from the dialog that opened, never from a row found before the click: the locator is resolved again at the
-            // click, and on a host other tests rebuild on, the first row with a Rebuild button may by then be another (2026-11-19 on CI).
+            // The phrase is read from the dialog that opened: the projection's name.
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
             await page.Keyboard.TypeAsync(name);
             await page.Keyboard.PressAsync("Tab");
@@ -105,7 +115,7 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
 
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
 
-            // Sampled in the page for two seconds, from the moment the dialog went: the page re-renders while the rebuild starts.
+            // Sampled in the page for two seconds, from the moment the dialog went: the page re-reads its dead letters after the rewind.
             string[] seen = await page.EvaluateAsync<string[]>(
                 """
                 () => new Promise(resolve => {
@@ -119,8 +129,32 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
 
             seen.Should().NotContain(x => x == "BODY" || x == "none", "focus is on the row, a control in it or the heading, never on the body: " + string.Join(", ", seen.Distinct()));
 
-            studio.AssertClean("confirming a Rebuild");
+            await WaitForDeadLettersAsync(studio, deadLetters, rows);
+
+            studio.AssertClean("confirming a Rewind");
         });
+    }
+
+    /// <summary>
+    /// Waits until the dead letters page lists <paramref name="rows" /> rows again, reloading it (it does not poll): the rewind's replay
+    /// writes the poisoned event's dead letter anew, a moment after the rewind returns.
+    /// </summary>
+    private static async Task WaitForDeadLettersAsync(StudioPage studio, string url, int rows)
+    {
+        DateTime giveUp = DateTime.UtcNow + TimeSpan.FromSeconds(90);
+        while (true)
+        {
+            await studio.GoAsync(url);
+            try
+            {
+                await studio.Page.Locator(DeadLetterRow).Nth(rows - 1).WaitForAsync(new LocatorWaitForOptions { Timeout = 5_000 });
+                return;
+            }
+            catch (TimeoutException) when (DateTime.UtcNow < giveUp)
+            {
+                // Not written again yet: the daemon is still replaying.
+            }
+        }
     }
 
     [BrowserFact]

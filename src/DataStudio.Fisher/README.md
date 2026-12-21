@@ -85,9 +85,6 @@ All off by default (D4): a freshly mapped studio shows the shape of the stores a
 | `DeleteDocuments` | Delete, soft-delete, undelete and bulk-delete documents. |
 | `ArchiveStreams` | Archive an event stream. |
 | `CompactStreams` | Compact a long stream into a snapshot of its aggregate. |
-| `ControlDaemon` | Pause and resume the async daemon this process hosts, and start and stop its agents. |
-| `RebuildProjections` | Rebuild a projection. |
-| `CorrectProgression` | Advance the high-water mark, correct progression and remove orphaned progression rows. |
 | `ApplySchemaChanges` | Apply a store's pending schema changes to one file at a time. |
 | `BrowseDatabase`, `ViewDefinitions`, `RunSql` | Reads authorized like writes: the rows and definitions of the file's tables, the definitions alone, and the SQL console. |
 
@@ -102,7 +99,7 @@ tenant whose file does not exist is listed and never opened. A change goes throu
 
 ## What it never does
 
-- **Start a second daemon.** It steers the daemon your application's own `IProjectionCoordinator` hosts, and says so where there is none.
+- **Start a second daemon.** It reads the daemon your application's own `IProjectionCoordinator` hosts, and says so where there is none.
 - **Connect at registration.** `AddFisher()` opens nothing; the first connection is a visitor opening a page.
 - **Replace your SQLite.** The native SQLite is the one your application's Fisher brings; the module references none of its own.
 - **Show a connection string.** A file is named by its store, its database identity and its file name, never by the string.

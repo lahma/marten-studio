@@ -16,7 +16,6 @@ internal static partial class FisherKitServices
     static partial void AddProjections(IServiceCollection services)
     {
         services.TryAddSingleton<Projections.FisherLiveState>();
-        services.TryAddScoped<Projections.FisherReach>();
         services.TryAddScoped<Projections.FisherDaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, Projections.FisherProjectionDataService>();
         services.TryAddScoped<IParkedIdentityDataService, Projections.FisherParkedIdentityDataService>();

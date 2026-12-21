@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FisherCapabilities.ControlDaemon, RebuildProjections and CorrectProgression, and FisherOptions.RebuildShardTimeout, removed in 3.2.0 with the Projections page's controls (CHANGELOG.md, docs/upgrading.md; docs/stability.md allows it in any release). The entries go when PackageValidationBaselineVersion moves past 3.2.0. -->
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.get_ControlDaemon</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.get_CorrectProgression</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.get_RebuildProjections</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.set_ControlDaemon(System.Boolean)</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.set_CorrectProgression(System.Boolean)</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherCapabilities.set_RebuildProjections(System.Boolean)</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherOptions.get_RebuildShardTimeout</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Fisher.FisherOptions.set_RebuildShardTimeout(System.TimeSpan)</Target>
+    <Left>lib/net10.0/DataStudio.Fisher.dll</Left>
+    <Right>lib/net10.0/DataStudio.Fisher.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

@@ -30,13 +30,6 @@ internal sealed record ShardProgressReading(
     string? Mode,
     IReadOnlyList<Type> DocumentTypes);
 
-/// <summary>A rebuild this process's studio started, finished or not.</summary>
-/// <param name="Projection">The projection.</param>
-/// <param name="StartedAt">When it started, by the studio's clock.</param>
-/// <param name="FinishedAt">When it stopped, or <see langword="null" /> while it runs.</param>
-/// <param name="State">How it ended, or <c>Running</c>.</param>
-internal sealed record StudioRebuild(string Projection, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, StudioOperationState State);
-
 /// <summary>A "Rewind subscription" this process's studio ran.</summary>
 /// <param name="Projection">The projection or subscription rewound.</param>
 /// <param name="At">When, by the studio's clock.</param>
@@ -47,7 +40,6 @@ internal sealed record StudioRewind(string Projection, DateTimeOffset At);
 /// <param name="Shards">Every async shard's row.</param>
 /// <param name="HighWaterMark">The store-global high-water mark, or <see langword="null" /> without its row.</param>
 /// <param name="ServerNow">The server's clock when the rows were read.</param>
-/// <param name="StudioRebuilds">The rebuilds this process's studio remembers, against this database.</param>
 /// <param name="StudioRewinds">The rewinds this process's studio ran against this database.</param>
 /// <param name="RebuildingHere">
 /// The shards this process is rebuilding right now: the tracker's latest state says so, or
@@ -60,7 +52,6 @@ internal sealed record RebuildFacts(
     IReadOnlyList<ShardProgressReading> Shards,
     long? HighWaterMark,
     DateTimeOffset ServerNow,
-    IReadOnlyList<StudioRebuild> StudioRebuilds,
     IReadOnlyList<StudioRewind> StudioRewinds,
     IReadOnlySet<string> RebuildingHere,
     bool AskedDaemon);
@@ -82,10 +73,10 @@ internal sealed record RebuildFacts(
 /// </para>
 /// <para>
 /// <b>What it watches instead</b> is the position itself, sampled into the advisor's history at every regular sweep:
-/// a fall between two samples that no rebuild or rewind of this process's studio explains, and that this process is
+/// a fall between two samples that no rewind of this process's studio explains, and that this process is
 /// not rebuilding either, is a rebuild, rewind or reset run somewhere else. While the shard climbs it is being replayed
-/// there; once it has stood still below the mark for <see cref="StalledAfter" />, the replay stopped half-way. A studio
-/// rebuild that failed or was cancelled below the mark is named as such. Nothing is said once the shard is back at
+/// there; once it has stood still below the mark for <see cref="StalledAfter" />, the replay stopped half-way. Nothing is
+/// said once the shard is back at
 /// the mark, or back past where the replay began - the mark sampled with the fall, which also covers a replay that was
 /// restarted part-way and fell a second time from below where the first began (<see cref="WithRecoveryTarget" />). A
 /// healthy shard under steady appends sits a few events behind the current mark, so that mark alone would keep
@@ -105,7 +96,7 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
     /// <summary>A shard below the mark that has not moved for this long since it fell has stopped.</summary>
     internal static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(10);
 
-    /// <summary>How far either side of a fall a studio operation still counts as its cause.</summary>
+    /// <summary>How far either side of a fall a studio rewind still counts as its cause.</summary>
     internal static readonly TimeSpan Margin = TimeSpan.FromMinutes(2);
 
     /// <summary>The prefix of the history series each shard's position is sampled into.</summary>
@@ -114,7 +105,7 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
     /// <summary>
     /// The history series of the store-global high-water mark, sampled beside the shards: a shard that falls in the
     /// same interval as the mark was moved back with it - Marten's <c>TryCorrectProgressInDatabaseAsync</c> (the
-    /// studio's Correct progression, Marten's CLI, another process) rewrites every progression row, the mark's
+    /// host's own code, Marten's CLI, another process) rewrites every progression row, the mark's
     /// included, when the mark is ahead of the event sequence - which is a correction, not a rebuild.
     /// </summary>
     internal const string MarkSeries = "daemon.rebuild-watch-mark";
@@ -130,7 +121,7 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        RebuildFacts empty = new(false, [], null, context.Now, [], [], new HashSet<string>(StringComparer.Ordinal), false);
+        RebuildFacts empty = new(false, [], null, context.Now, [], new HashSet<string>(StringComparer.Ordinal), false);
 
         if (!DaemonAccessor.HasAsyncWork(context.Store) || context.Store.Options is not StoreOptions concrete)
         {
@@ -197,7 +188,6 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
             readings,
             mark,
             rows.Count > 0 ? rows[0].ServerNow : context.Now,
-            StudioRebuilds(context),
             StudioRewinds(context),
             rebuilding,
             asked);
@@ -239,9 +229,8 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
             long position = shard.Position ?? 0;
             bool caughtUp = facts.HighWaterMark is { } mark && position >= mark;
             bool here = facts.RebuildingHere.Contains(shard.Shard);
-            bool studioRunning = facts.StudioRebuilds.Any(x => Same(x.Projection, shard.Projection) && x.FinishedAt is null);
 
-            if (caughtUp || here || studioRunning)
+            if (caughtUp || here)
             {
                 continue;
             }
@@ -281,23 +270,6 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
             if (facts.StudioRewinds.Any(x => Same(x.Projection, shard.Projection) && x.At >= fall.From - Margin && x.At <= fall.To + Margin))
             {
                 // This studio rewound it; climbing back is ordinary catch-up, and lag is D03's and D04's.
-                continue;
-            }
-
-            StudioRebuild? studio = facts.StudioRebuilds
-                .Where(x => Same(x.Projection, shard.Projection)
-                    && x.StartedAt <= fall.To + Margin
-                    && (x.FinishedAt ?? evaluation.Now) >= fall.From - Margin)
-                .MaxBy(static x => x.StartedAt);
-
-            if (studio is { State: StudioOperationState.Succeeded })
-            {
-                continue;
-            }
-
-            if (studio is not null)
-            {
-                findings.Add(StudioStopped(facts, shard, position, fall, studio));
                 continue;
             }
 
@@ -463,9 +435,9 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
         WhyItMatters =
             "A shard's position only falls when something rebuilds, rewinds or resets it: a rebuild deletes the projection's "
             + "documents and its progression rows, then replays from the first event, so until the shard is back at the "
-            + "high-water mark readers see a partial projection. Neither a rebuild nor a rewind started from this studio "
+            + "high-water mark readers see a partial projection. No rewind started from this studio "
             + "explains this one, and this process is not rebuilding it - so another process is, or somebody ran one by hand. "
-            + "Starting a rebuild here now would race it: two rebuilds of one projection tear down and refill the same tables.",
+            + "Starting another rebuild now would race it: two rebuilds of one projection tear down and refill the same tables.",
         Subject = shard.Shard,
         Evidence = [.. Fallen(fall), .. Position(facts, shard, position)],
         Caveat = HistoryCaveat(fall) + " " + InProcessCaveat(facts),
@@ -487,37 +459,10 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
             + "moved for " + EventHealth.Duration(evaluation.Now - fall.LastChange) + ", short of the high-water mark. If that "
             + "was a rebuild, the projection's documents were deleted first and only the events up to the shard's position have "
             + "been replayed into them: readers see a partial projection until something replays the rest. Restarting the "
-            + "shard continues it from its position; a rebuild here starts it again from the first event.",
+            + "shard continues it from its position; a rebuild starts it again from the first event.",
         Subject = shard.Shard,
         Evidence = [.. Fallen(fall), .. Position(facts, shard, position)],
         Caveat = HistoryCaveat(fall) + " " + InProcessCaveat(facts),
-        DocumentTypes = shard.DocumentTypes,
-    };
-
-    private static HealthFinding StudioStopped(
-        RebuildFacts facts,
-        ShardProgressReading shard,
-        long position,
-        PositionFall fall,
-        StudioRebuild studio) => new()
-    {
-        Code = "D08",
-        Severity = HealthSeverity.Warning,
-        Title = "The rebuild of " + shard.Projection + " started from this studio ended " + studio.State + ", short of the high-water mark",
-        WhyItMatters =
-            "A rebuild deletes the projection's documents and its progression rows first, then replays from the first event. "
-            + "This one stopped before the shard reached the high-water mark, so the projection holds only the events up to "
-            + "the shard's position, and readers see a partial projection until something replays the rest. Restarting the "
-            + "shard continues it from its position; another rebuild starts it again from the first event.",
-        Subject = shard.Shard,
-        Evidence =
-        [
-            new("Studio rebuild", "started " + EventHealth.Time(studio.StartedAt)
-                + (studio.FinishedAt is { } finished ? ", ended " + EventHealth.Time(finished) : string.Empty) + ", " + studio.State),
-            .. Fallen(fall),
-            .. Position(facts, shard, position),
-        ],
-        Caveat = HistoryCaveat(fall),
         DocumentTypes = shard.DocumentTypes,
     };
 
@@ -555,7 +500,7 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
         + "between " + EventHealth.Time(fall.From) + " and " + EventHealth.Time(fall.To) + ", and a fall while nobody watched is not seen.";
 
     private static string InProcessCaveat(RebuildFacts facts) =>
-        "'This process' is the studio's own: its rebuild and rewind operations, and the in-process daemon's own states"
+        "'This process' is the studio's own: its rewind operations, and the in-process daemon's own states"
         + (facts.AskedDaemon ? " and IsRebuilding." : " (IsRebuilding needs the daemon in this process).")
         + " A daemon in another process publishes nothing here.";
 
@@ -644,24 +589,6 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
         }
 
         return true;
-    }
-
-    /// <summary>The rebuilds this studio remembers against the scope's store and database.</summary>
-    private static IReadOnlyList<StudioRebuild> StudioRebuilds(HealthCheckContext context)
-    {
-        if (context.Services.GetService<StudioOperationTracker>() is not { } tracker)
-        {
-            return [];
-        }
-
-        return
-        [
-            .. tracker.All()
-                .Where(x => string.Equals(x.Kind, "Rebuild", StringComparison.Ordinal)
-                    && Same(x.StoreKey, context.StoreKey)
-                    && Same(x.DatabaseId, context.DatabaseId))
-                .Select(static x => new StudioRebuild(x.Target, x.StartedAt, x.FinishedAt, x.State)),
-        ];
     }
 
     /// <summary>The rewinds this studio ran against the scope's store and database, from the Activity ring.</summary>

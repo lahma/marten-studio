@@ -27,8 +27,8 @@ public sealed class DailySales
 /// <remarks>
 /// The grouping is <c>Identity&lt;IOrderEvent&gt;</c>: a multi-stream projection slices on something the
 /// event body carries, and every demo order event carries the day it happened. This is the projection the
-/// daemon actually has work to do for, so it is the one a rebuild on the projections screen is
-/// demonstrated with.
+/// daemon actually has work to do for, so it is the one the projections screen's lag is demonstrated
+/// with.
 /// </remarks>
 public sealed partial class DailySalesProjection : MultiStreamProjection<DailySales, string>
 {

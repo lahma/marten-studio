@@ -138,17 +138,6 @@ public class DaemonNotRunningCheckTests
         verdict.Note.Should().Contain("hosted in this process");
     }
 
-    [Fact]
-    public void The_studios_own_pause_is_quiet()
-    {
-        DaemonInProcess paused = DaemonInProcess.NotHosted with
-        {
-            PausedByStudio = new StudioDaemonPause("default", "operator", Now, "localhost.marten", null),
-        };
-
-        Evaluate(Quiet(TimeSpan.FromHours(1)), inProcess: paused).Findings.Should().BeEmpty();
-    }
-
     /// <summary>A mark pinned at 500 behind a gap, with 505 committed; nothing written for an hour unless the mark row says otherwise.</summary>
     private static HighWaterReading PinnedQuiet(TimeSpan? markRowAge = null) => Quiet(TimeSpan.FromHours(1)) with
     {

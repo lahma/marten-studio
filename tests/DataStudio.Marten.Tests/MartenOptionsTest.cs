@@ -42,7 +42,6 @@ public class MartenOptionsTest
         options.SqlConsoleRole.Should().BeNull();
         options.ExactCountThreshold.Should().Be(100_000);
         options.HealthInterval.Should().Be(TimeSpan.FromSeconds(60));
-        options.RebuildShardTimeout.Should().Be(TimeSpan.FromHours(1));
         options.IsDocumentTypeVisible.Should().BeNull();
         options.IncludeAncillaryStores.Should().BeTrue();
         options.KnownTenantIds.Should().BeEmpty();
@@ -50,7 +49,7 @@ public class MartenOptionsTest
         options.DiscoverTenantIds.Should().BeTrue();
 
         // D4: every capability is off until the host says otherwise - the three 0.4 added, and 0.8's ViewDefinitions, included.
-        StudioCapabilityGuard.All.Should().HaveCount(14);
+        StudioCapabilityGuard.All.Should().HaveCount(11);
         options.Capabilities.ViewDefinitions.Should().BeFalse();
         options.Capabilities.ViewDatabaseActivity.Should().BeFalse();
         options.Capabilities.CompactStreams.Should().BeFalse();

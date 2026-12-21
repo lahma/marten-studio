@@ -35,9 +35,6 @@ internal abstract class StoreText
     /// <summary>What the event flow calls the event types the store itself declares (the heading, the toggle).</summary>
     public abstract string OwnEventsLabel { get; }
 
-    /// <summary>What leads a list of the event types the store itself declares, in the flow's read summary.</summary>
-    public abstract string OwnEventsPrefix { get; }
-
     /// <summary>The table every event is stored in.</summary>
     public abstract string EventsTable { get; }
 
@@ -111,9 +108,6 @@ internal abstract class StoreText
     /// the projections page then does not say that an option may name the shard's projection, only that the shard's own progression row may carry thresholds.
     /// </summary>
     public virtual bool HasProjectionThresholdsOption => true;
-
-    /// <summary>The option that sets how long a rebuild gives each shard.</summary>
-    public abstract string RebuildShardTimeoutOption { get; }
 
     /// <summary>The hover on the daemon's mode badge: which option does not change it.</summary>
     public abstract string DaemonModeTitle { get; }
@@ -539,36 +533,6 @@ internal abstract class StoreText
     /// <summary>The call that adds a snapshot projection to the options, as the empty Projections screen shows it.</summary>
     public abstract string AddSnapshotExample { get; }
 
-    /// <summary>What the stop dialog says when the drain timeout is not positive.</summary>
-    public abstract string StopDrainUnbounded { get; }
-
-    /// <summary>What the stop dialog says when the drain timeout is positive.</summary>
-    public abstract string StopDrainBounded(string drain);
-
-    /// <summary>What a correction with a tenant selected reaches.</summary>
-    public abstract string CorrectionReachTenant(string tenantId);
-
-    /// <summary>What a correction with no tenant selected reaches in a store of several databases; <paramref name="names" /> is <c>: a, b</c> or empty.</summary>
-    public abstract string CorrectionReachEveryDatabase(string names);
-
-    /// <summary>The high-water advance's note when no tenant is selected on a store that numbers its events per tenant.</summary>
-    public abstract string TenantPartitionedMarkAll { get; }
-
-    /// <summary>The high-water advance's note for one tenant of such a store.</summary>
-    public abstract string TenantPartitionedMark(string tenant);
-
-    /// <summary>The reach of an advance with a tenant selected on such a store.</summary>
-    public abstract string TenantReachMark(string tenant);
-
-    /// <summary>What the advance's storage check says when the database's AutoCreate is None.</summary>
-    public abstract string StorageEnsureNone { get; }
-
-    /// <summary>What the advance's storage check may do in a tenant's database.</summary>
-    public abstract string StorageEnsureTenant(string mode);
-
-    /// <summary>What the advance's storage check may do across every database of the store.</summary>
-    public abstract string StorageEnsureEveryDatabase(string mode);
-
     /// <summary>The hand-over block of the orphaned progression rows.</summary>
     public abstract string OrphanHandOver { get; }
 
@@ -581,23 +545,11 @@ internal abstract class StoreText
     /// <summary>The store's own removal of one progression row by its exact name, as C# a person pastes into the host's code; <see langword="null" /> for a name that would not read on screen as what it is.</summary>
     public abstract string? OrphanRemovalCall(string name);
 
-    /// <summary>What the Remove dialog says.</summary>
-    public abstract string RemoveOrphanMessage(string name, string? databaseAutoCreate, string? lastWritten);
-
-    /// <summary>The message for a row that was in the table at the re-check and not at the call.</summary>
-    public abstract string RemovalAlreadyGone(string name);
-
     /// <summary>Why nothing advances one tenant's row on a store that does not number its events per tenant.</summary>
     public abstract string TenantRowWithoutPartitioning(string projection);
 
     /// <summary>Why nothing advances a row whose name is no shard name the store writes.</summary>
     public abstract string UnclaimedShardName { get; }
-
-    /// <summary>Where a rebuild replays from when the floors table does not exist.</summary>
-    public abstract string FloorsTableMissing { get; }
-
-    /// <summary>What a start floor would do, when none is stored.</summary>
-    public abstract string FloorNoneNote { get; }
 
     /// <summary>Why a shard that is being rebuilt is not judged.</summary>
     public abstract string RebuildingNotJudged { get; }

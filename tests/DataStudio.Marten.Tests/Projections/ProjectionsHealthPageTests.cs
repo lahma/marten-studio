@@ -14,7 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -247,60 +246,6 @@ public class ProjectionsHealthPageTests
         page.FindAll(".ms-no-daemon-banner").Should().BeEmpty();
     }
 
-    /// <summary>The rebuild dialog's D08 warning (H6): the findings of the cache-only read that name this projection, and no other's.</summary>
-    [Fact]
-    public async Task The_rebuild_dialog_carries_the_D08_warnings_of_its_own_projection()
-    {
-        CachedHealth health = new()
-        {
-            Cached =
-            [
-                Shown("D08", HealthSeverity.Warning, "DailySales is being rebuilt somewhere", "DailySales"),
-                Shown("D08", HealthSeverity.Warning, "Another is being rebuilt somewhere", "Another"),
-            ],
-        };
-        await using StudioComponentContext context = await ReadyAsync(health);
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
-
-        page.Find(".ms-menu-item").Click();
-
-        IElement warning = page.WaitForElement(".ms-rebuild-health-warning");
-        warning.TextContent.Should().Contain("DailySales is being rebuilt somewhere").And.NotContain("Another");
-        page.FindAll(".ms-health-banner").Should().BeEmpty("the slot that reads D08 draws nothing");
-    }
-
-    /// <summary>
-    /// REVIEW-3E finding 1: D08 is one code with a subject a projection, so a later sweep that finds it about another projection must reach the dialogs: the new one warns, the old one stops.
-    /// </summary>
-    [Fact]
-    public async Task A_D08_that_moves_to_another_projection_moves_its_warning_with_it()
-    {
-        CachedHealth health = new()
-        {
-            Cached = [Shown("D08", HealthSeverity.Warning, "DailySales is being rebuilt somewhere", "DailySales")],
-        };
-        await using StudioComponentContext context = await ReadyAsync(health, static data => data.WithProjection("Another", sequence: 900));
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
-
-        (await RebuildWarningOfAsync(page, "DailySales")).Should().Contain("DailySales is being rebuilt somewhere");
-        (await RebuildWarningOfAsync(page, "Another")).Should().BeNull();
-
-        health.Cached = [Shown("D08", HealthSeverity.Warning, "Another is being rebuilt somewhere", "Another")];
-        int before = health.CachedReads;
-
-        // Awaited: the banner's read answers at once here, so when the click's render is done the page holds the new D08 subject, and the
-        // dialog is opened once rather than inside a wait's check (task gth5).
-        await page.Find(".ms-projections-refresh").ClickAsync(new MouseEventArgs());
-        health.CachedReads.Should().BeGreaterThan(before, "the premise: the refresh read the advisor again");
-
-        (await RebuildWarningOfAsync(page, "Another")).Should().Contain("Another is being rebuilt somewhere");
-        (await RebuildWarningOfAsync(page, "DailySales")).Should().BeNull("that rebuild is over, and the dialog does not warn about it");
-    }
-
     /// <summary>
     /// REVIEW-3E finding 2: a poll can render the new scope, and the banner slot answer for it, before the page's own scope-change handler runs (the handlers are awaited one after another). The answer
     /// is kept with its scope, so the page's own no-daemon alert is not left held back for the new scope.
@@ -336,21 +281,6 @@ public class ProjectionsHealthPageTests
         await move.Bounded();
 
         page.WaitForAssertion(() => page.FindAll(".ms-no-daemon-banner").Should().ContainSingle("the answer for the new scope was kept, not reset behind it"));
-    }
-
-    /// <summary>The text of the D08 warning in the rebuild dialog of one projection, or <see langword="null" /> when the dialog has none; the dialog is closed again.</summary>
-    private static async Task<string?> RebuildWarningOfAsync(IRenderedComponent<Page> page, string projection)
-    {
-        await page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-menu-item")!
-            .ClickAsync(new MouseEventArgs());
-        await page.WaitForElementAsync(".ms-confirm-dialog");
-
-        string? warning = page.FindAll(".ms-rebuild-health-warning") is [{ } first, ..] ? first.TextContent : null;
-
-        await page.Find(".ms-confirm-actions .ms-btn:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
-        await page.WaitForAssertionAsync(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
-
-        return warning;
     }
 
     [Fact]
@@ -447,15 +377,15 @@ public class ProjectionsHealthPageTests
         ShardTrend growing = ProjectionTrend.For(history, "DailySales:All");
 
         await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), data =>
-            data.Trends["DailySales:All"] = ProjectionTrend.Judged(MartenStoreText.Instance, growing, pausedByStudio: true, rebuilding: false, agentStatusHere: null));
+            data.Trends["DailySales:All"] = ProjectionTrend.Judged(MartenStoreText.Instance, growing, rebuilding: false, agentStatusHere: "Stopped"));
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
         page.FindAll("[data-shard='DailySales:All'] .ms-shard-trend").Should().BeEmpty();
-        page.Find("[data-shard='DailySales:All'] .ms-shard-lag").GetAttribute("title").Should().Contain("Not judged: Data Studio paused the projection coordinator");
+        page.Find("[data-shard='DailySales:All'] .ms-shard-lag").GetAttribute("title").Should().Contain("Not judged: its agent here is Stopped");
     }
 
-    /// <summary>The same rule is the service's, judged where the daemon's state is: the studio's pause withholds a growing lag.</summary>
+    /// <summary>The same rule is the service's, judged where the daemon's state is: an agent that is not running withholds a growing lag.</summary>
     [Fact]
     public void The_judgement_withholds_growth_for_each_explained_state_and_keeps_a_real_one()
     {
@@ -470,21 +400,10 @@ public class ProjectionsHealthPageTests
             "DailySales:All");
 
         growing.Direction.Should().Be(LagDirection.Growing);
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, false, "Running").WithheldBecause.Should().BeNull("it moved, the mark moved, nothing explains it");
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, true, false, null).Arrow.Should().BeEmpty();
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, true, null).WithheldBecause.Should().Contain("rebuilt");
-        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, false, "Stopped").WithheldBecause.Should().Contain("Stopped (D05)");
-    }
-
-    [Fact]
-    public async Task A_start_is_not_blind_to_a_rebuild_started_outside_the_studio()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data => data.WithStudioPause());
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        string? title = page.Find("[data-shard='DailySales:All'] .ms-shard-start").GetAttribute("title");
-
-        (title ?? string.Empty).Should().NotContain("cannot say whether this projection is being rebuilt");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Running").WithheldBecause.Should().BeNull("it moved, the mark moved, nothing explains it");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, true, null).WithheldBecause.Should().Contain("rebuilt");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Stopped").WithheldBecause.Should().Contain("Stopped (D05)");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, "Stopped").Arrow.Should().BeEmpty();
     }
 
     [Fact]
@@ -497,81 +416,17 @@ public class ProjectionsHealthPageTests
 
     // ---- Rebuilds -----------------------------------------------------------------------------------------------
 
-    /// <summary>"Already rebuilding" is a state: a badge, a disabled Rebuild that says by whom, and a Start that says why not.</summary>
+    /// <summary>"Already rebuilding" is a state the daemon reports: a badge on the projection and on its shards.</summary>
     [Fact]
-    public async Task A_rebuild_the_daemon_runs_is_a_state_on_the_row_and_its_buttons()
+    public async Task A_rebuild_the_daemon_runs_is_a_state_on_the_row()
     {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data => data.WithStudioPause().WithRebuildingHere("DailySales"));
+        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data => data.WithRebuildingHere("DailySales"));
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
         page.Find("[data-projection='DailySales'] .ms-projection-rebuilding").TextContent.Should().Be("rebuilding");
-
-        IElement rebuild = page.Find("[data-projection='DailySales'] .ms-menu-item");
-        rebuild.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain("by something other than Data Studio");
-
-        IElement start = page.Find("[data-shard='DailySales:All'] .ms-shard-start");
-        start.HasAttribute("disabled").Should().BeTrue();
-        start.GetAttribute("title").Should().Contain("would run beside the replay");
-    }
-
-    /// <summary>A refused rebuild is information, not a success and not an error.</summary>
-    [Fact]
-    public async Task A_refused_rebuild_is_said_as_information()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data =>
-            data.RebuildRefusal = "DailySales is already being rebuilt on this daemon, by something other than Data Studio.");
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-menu-item").Click();
-        page.WaitForElement(".ms-confirm-input").Input("DailySales");
-        page.WaitForAssertion(() => page.Find(ConfirmButton).HasAttribute("disabled").Should().BeFalse());
-        page.Find(ConfirmButton).Click();
-
-        page.WaitForAssertion(() => context.Toasts.Messages.Should()
-            .ContainSingle(x => x.Message.Contains("already being rebuilt on this daemon", StringComparison.Ordinal)));
-        context.Toasts.Messages.Should().NotContain(x => x.Message.Contains("started", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task The_rebuild_dialog_says_no_estimate_yet_honestly_and_what_a_stop_does()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth());
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-menu-item").Click();
-
-        page.WaitForElement(".ms-rebuild-estimate").TextContent.Should().Contain("No estimate yet");
-        page.Find(".ms-rebuild-drain-note").TextContent.Should().Contain("Projections.StopAndDrainTimeout").And.Contain("at-least-once");
-    }
-
-    /// <summary>The Pause dialog quotes the store's own StopAndDrainTimeout, and promises no clean finish Marten does not make.</summary>
-    [Fact]
-    public async Task The_pause_dialog_quotes_the_stores_drain_timeout()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data =>
-            data.Daemon = data.Daemon with { StopAndDrainMilliseconds = 30_000 });
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-daemon-pause").Click();
-
-        page.WaitForAssertion(() => page.Markup.Should().Contain("Stopping gives each agent up to 30 s (Projections.StopAndDrainTimeout)"));
-    }
-
-    /// <summary>
-    /// JasperFx cancels a drain only after a timeout greater than zero: a store whose StopAndDrainTimeout is zero, negative
-    /// or infinite has no bound, and the screen says so rather than "up to 0 ms".
-    /// </summary>
-    [Fact]
-    public async Task A_drain_timeout_that_is_not_positive_is_said_as_no_bound()
-    {
-        await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), static data =>
-            data.Daemon = data.Daemon with { StopAndDrainMilliseconds = 0 });
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-daemon-pause").Click();
-
-        page.WaitForAssertion(() => page.Markup.Should().Contain("with no time limit").And.NotContain("up to 0 ms"));
+        page.Find("[data-shard='DailySales:All'] .ms-shard-rebuilding").GetAttribute("title").Should().Be("on this daemon");
+        page.FindAll(".ms-menu-item, .ms-shard-start, .ms-shard-stop").Should().BeEmpty("the page offers no control");
     }
 
     private static HealthSample Sample(DateTimeOffset at, double position, double highest, double? mark = null) => new(

@@ -29,7 +29,7 @@ internal sealed record DaemonLockHolder(
 /// <param name="Configuration">The store's daemon settings.</param>
 /// <param name="Reading">The high-water reading, for the lag and for the progression table's last write.</param>
 /// <param name="Shards">The registered async shards' progression rows.</param>
-/// <param name="InProcess">Whether this process hosts the daemon, and whether the studio paused it.</param>
+/// <param name="InProcess">Whether this process hosts the daemon, and what it says of itself.</param>
 /// <param name="Holders">
 /// The sessions holding a leadership lock, or <see langword="null" /> when they were not asked for - nothing lags, or
 /// a healthy daemon runs here - because <c>pg_locks</c> is a lock-table scan and is read only when it could matter.
@@ -147,7 +147,6 @@ internal sealed class DaemonNotRunningCheck : HealthCheck<DaemonNotRunningFacts>
 
         if (facts.Lag == 0
             || inProcess.IsHealthyHere
-            || inProcess.PausedByStudio is not null
             || inProcess.IsStartingHere(context.Now, DaemonThresholds.DaemonQuiet(configuration.SlowPollingTime)))
         {
             return facts;
@@ -184,11 +183,6 @@ internal sealed class DaemonNotRunningCheck : HealthCheck<DaemonNotRunningFacts>
         if (facts.InProcess.IsHealthyHere)
         {
             return HealthVerdict.Quiet("The async daemon is hosted in this process and says it is running.");
-        }
-
-        if (facts.InProcess.PausedByStudio is not null)
-        {
-            return HealthVerdict.Quiet("Data Studio paused this store's projection coordinator; the projections screen says who and when.");
         }
 
         TimeSpan window = DaemonThresholds.DaemonQuiet(configuration.SlowPollingTime);

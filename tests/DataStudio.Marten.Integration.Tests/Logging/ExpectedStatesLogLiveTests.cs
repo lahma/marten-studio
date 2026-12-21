@@ -68,7 +68,6 @@ internal static class StudioPolling
 
             // The projections screen's tick.
             _ = await projections.GetProjectionsAsync(scope, token);
-            _ = await projections.RunningOperationsAsync(scope, token);
 
             // H1: the Overview's Health region and the Health page - the same report, and a sweep whenever the
             // interval has passed. Every expected state a check meets here (no daemon, an externally managed
@@ -222,50 +221,12 @@ public class ExternallyManagedHostLogLiveTests(PostgresFixture postgres) : Proje
         logs.WarningsOrWorse.Should().BeEmpty(
             "an externally managed store is a supported deployment: {0}", string.Join(" | ", logs.WarningsOrWorse));
     }
-
-    /// <summary>
-    /// A client driving a control the page does not offer is refused with the explanation, and the
-    /// coordinator is still never asked; the only line above Debug is the audit's own (9201).
-    /// </summary>
-    [PostgresFact]
-    public async Task Every_daemon_control_is_refused_without_a_Warning_and_without_asking_the_coordinator()
-    {
-        Func<Task>[] throwing =
-        [
-            () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.ResumeDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.RestartHighWaterAgentAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.RebuildAsync(Fixture.Scope, "DailySales", Token)),
-        ];
-
-        foreach (Func<Task> control in throwing)
-        {
-            (await control.Should().ThrowAsync<StudioDaemonNotHostedException>())
-                .WithMessage(DaemonAccessor.ExternallyManagedExplanation);
-        }
-
-        DaemonControlResult start = await Fixture.UseAsync(service => service.StartAgentAsync(Fixture.Scope, "DailySales:All", Token));
-        start.Applied.Should().BeFalse();
-        start.Reason.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
-
-        coordinator.Calls.Should().Be(0);
-        Fixture.Operations.All().Should().BeEmpty("nothing was started");
-
-        logs.WarningsOrWorse.Should().BeEmpty(string.Join(" | ", logs.WarningsOrWorse));
-        logs.Lines.Where(static x => x.Level == LogLevel.Information)
-            .Should().OnlyContain(static x => x.EventId.Id == 9201, "the audit records each refusal as a failure of the hosting's state, and nothing else is said");
-    }
 }
 
 /// <summary>
 /// DB-0-fix, item 1, live: a Wolverine release from before it set <c>ExternallyManaged</c> - the mode stays
 /// <c>Solo</c>, and only the coordinator's <c>NotSupportedException</c> says who runs the projections.
 /// </summary>
-/// <remarks>
-/// The page hid the controls for this host, and the service let a client that drove them anyway through
-/// to <c>PauseAsync</c> and <c>ResumeAsync</c>, because the pause path read <c>AsyncMode</c> for itself.
-/// On Wolverine those are <c>StopAllAsync</c> and <c>StartAllAsync</c> on this node.
-/// </remarks>
 public class PreExternallyManagedWolverineHostLogLiveTests(PostgresFixture postgres) : ProjectionsTestBase(postgres)
 {
     private readonly LogCapture logs = new();
@@ -294,30 +255,6 @@ public class PreExternallyManagedWolverineHostLogLiveTests(PostgresFixture postg
 
         coordinator.PauseCalls.Should().Be(0);
         coordinator.ResumeCalls.Should().Be(0);
-
-        logs.WarningsOrWorse.Should().BeEmpty(string.Join(" | ", logs.WarningsOrWorse));
-    }
-
-    [PostgresFact]
-    public async Task Pause_and_resume_are_refused_and_never_reach_the_coordinator()
-    {
-        Func<Task>[] throwing =
-        [
-            () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.ResumeDaemonAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.RestartHighWaterAgentAsync(Fixture.Scope, Token)),
-            () => Fixture.UseAsync(service => service.RebuildAsync(Fixture.Scope, "DailySales", Token)),
-        ];
-
-        foreach (Func<Task> control in throwing)
-        {
-            (await control.Should().ThrowAsync<StudioDaemonNotHostedException>())
-                .WithMessage(DaemonAccessor.ExternallyManagedExplanation);
-        }
-
-        coordinator.PauseCalls.Should().Be(0, "a pause here is StopAllAsync behind Wolverine's back");
-        coordinator.ResumeCalls.Should().Be(0, "and a resume is StartAllAsync");
-        Fixture.Operations.All().Should().BeEmpty("nothing was started");
 
         logs.WarningsOrWorse.Should().BeEmpty(string.Join(" | ", logs.WarningsOrWorse));
     }

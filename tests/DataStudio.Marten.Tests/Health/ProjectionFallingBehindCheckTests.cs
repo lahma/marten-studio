@@ -176,26 +176,19 @@ public class ProjectionFallingBehindCheckTests
 
     // ---- The stand-downs: a growing lag that is somebody else's finding (H2 review) -----------------------------
 
-    /// <summary>The studio's own coordinator pause grows every lag, by design: not one shard is "falling behind".</summary>
-    [Fact]
-    public void Nothing_falls_behind_while_the_studio_has_paused_the_coordinator()
-    {
-        DaemonInProcess paused = DaemonInProcess.NotHosted with
-        {
-            PausedByStudio = new StudioDaemonPause("default", "operator", Now, "localhost.marten", null),
-        };
-
-        HealthVerdict verdict = EvaluateWith(paused, null, Growing);
-
-        verdict.Findings.Should().BeEmpty();
-        verdict.Note.Should().Contain(Shard + ": not judged: Data Studio paused the projection coordinator");
-    }
-
-    /// <summary>A rebuild starts the shard again from zero: its lag jumps, and that is the rebuild, not a slow shard.</summary>
+    /// <summary>
+    /// A rebuild starts the shard again from zero: its lag jumps, and that is the rebuild, not a slow shard. Known from the
+    /// daemon here (<c>IsRebuilding</c>), the only source since 3.2.0 removed the studio's own rebuilds.
+    /// </summary>
     [Fact]
     public void A_shard_known_to_be_rebuilding_is_not_judged()
     {
-        DaemonInProcess rebuilding = DaemonInProcess.NotHosted with { StudioRebuilds = ["DailySales"] };
+        DaemonInProcess rebuilding = DaemonInProcess.NotHosted with
+        {
+            Hosting = DaemonHostingState.Hosted,
+            IsRunning = true,
+            Rebuilding = [Shard],
+        };
 
         EvaluateWith(rebuilding, null, Growing).Findings.Should().BeEmpty();
     }
@@ -316,17 +309,6 @@ public class ProjectionFallingBehindCheckTests
         trend.Describe().Should().Contain("no trend yet");
     }
 
-    [Fact]
-    public void The_rebuild_estimate_divides_by_the_measured_throughput_and_says_what_it_measured()
-    {
-        HealthHistoryView history = new([At(TimeSpan.FromMinutes(5), 0, 6_000), At(TimeSpan.Zero, 3_000, 6_000)]);
-
-        double? throughput = ProjectionTrend.Throughput(history, [Shard]);
-        throughput.Should().BeApproximately(10, 0.001);
-
-        ProjectionTrend.EstimateRebuild(36_000, throughput, history).Should().StartWith("About 1 h 0 min, at the 10 ev/s");
-    }
-
     /// <summary>1.2-UX-FIX: the dialog said "about 10 h 35 min, at the 0 ev/s" for a rate of 0.26.</summary>
     [Theory]
     [InlineData(0, "0 ev/s")]
@@ -338,28 +320,6 @@ public class ProjectionFallingBehindCheckTests
     public void A_rate_that_is_not_zero_is_never_printed_as_zero(double perSecond, string expected)
     {
         ShardTrend.Rate(perSecond).Should().Be(expected);
-    }
-
-    [Fact]
-    public void The_rebuild_estimate_names_a_slow_rate_with_its_decimals()
-    {
-        HealthHistoryView history = new([At(TimeSpan.FromMinutes(5), 0, 6_000), At(TimeSpan.Zero, 78, 6_000)]);
-
-        double? throughput = ProjectionTrend.Throughput(history, [Shard]);
-        throughput.Should().BeApproximately(0.26, 0.001);
-
-        string estimate = ProjectionTrend.EstimateRebuild(10_000, throughput, history);
-
-        estimate.Should().Contain("at the 0.26 ev/s").And.NotContain("0 ev/s");
-    }
-
-    [Fact]
-    public void A_zero_rate_gives_no_estimate()
-    {
-        HealthHistoryView history = new([At(TimeSpan.FromMinutes(5), 100, 6_000), At(TimeSpan.Zero, 100, 6_000)]);
-
-        ProjectionTrend.Throughput(history, [Shard]).Should().BeNull("a shard that did not move was not measured processing anything");
-        ProjectionTrend.EstimateRebuild(10_000, 0, history).Should().StartWith("No estimate yet").And.NotContain("About");
     }
 
     private static TimeSpan WindowFor(TimeSpan? page) => DaemonThresholds.ShardQuiet(TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1), page);
@@ -389,10 +349,4 @@ public class ProjectionFallingBehindCheckTests
             .Should().BeNull("still with nothing to do is idle, not a page");
     }
 
-    [Fact]
-    public void Before_two_samples_the_rebuild_estimate_is_an_honest_no()
-    {
-        ProjectionTrend.EstimateRebuild(36_000, null, HealthHistoryView.Empty).Should().StartWith("No estimate yet");
-        ProjectionTrend.EstimateRebuild(0, null, HealthHistoryView.Empty).Should().Be("Nothing to replay.");
-    }
 }

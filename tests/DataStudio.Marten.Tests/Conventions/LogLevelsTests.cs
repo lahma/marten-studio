@@ -192,8 +192,6 @@ public class LogLevelsTests
             "A rewind the visitor pressed was refused by Marten as an unknown subscription after the studio checked the name; the daemon may have stopped the agents first, and Marten's words, which list every subscription, are kept only here."),
         ["src/DataStudio.Marten/Services/Configuration/ConfigurationService.cs : Data Studio could not describe the databases of store {StoreKey}"] = (Verdict.VisitorAction,
             "The configuration screen's own load; not polled, and the page shows the failure."),
-        ["src/DataStudio.Marten/Services/DatabaseReachAuthorization.cs : Data Studio could not enumerate the databases of store {StoreKey} before {Action}, so it refused it"] = (Verdict.VisitorAction,
-            "A pause, resume or store-wide correction the visitor pressed is refused because the store's databases cannot be enumerated."),
         ["src/DataStudio.Database/Services/Relationships/RelationshipDataService.cs : Data Studio could not read the relationships of {StoreKey}"] = (Verdict.VisitorAction,
             "The relationships screen's load failed on a catalog read; not polled."),
         ["src/DataStudio.Marten/Services/MartenRelationshipNodeSource.cs : Data Studio could not read what references '{Id}' of '{Alias}'"] = (Verdict.VisitorAction,
@@ -367,8 +365,6 @@ public class LogLevelsTests
             "1.2-HEADER-FU: a page's synchronous link-scope handler threw: a studio bug, and the rail's links can carry the wrong scope until the next render."),
         ["src/DataStudio.Postgres/Services/Query/HypotheticalIndexReader.cs : A what-if on database {Database} could neither reset hypopg nor end its own session; backend {ProcessId} may still hold a hypothetical index, which every later user of that pooled connection's planner sees until it is reset or the backend ends"] = (Verdict.Fault,
             "X2: a what-if ended half-done - neither the reset nor ending its own session worked - so a pooled backend may plan with an index that does not exist."),
-        ["src/DataStudio.JasperFx/Services/Projections/StudioOperationTracker.cs : Data Studio operation {Kind} on {Target} failed"] = (Verdict.Fault,
-            "A rebuild the visitor started failed after tearing the projection's tables down; they stay empty until rebuilt."),
 
         // ---- W5-CAP ---------------------------------------------------------------------------------
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Storage.cs : 9410 StorageReadFailed"] = (Verdict.Throttled,
@@ -566,7 +562,7 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>StoreLog</c>, <c>ShellLiveLog</c> or
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c> or
     /// <c>SqliteLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
@@ -699,7 +695,6 @@ public class LogLevelsTests
         ("src/DataStudio.Postgres.Diagnostics/Services", "StudioLog"),
         ("src/DataStudio.Database.Core/Services", "DatabaseLog"),
         ("src/DataStudio.Marten/Services", "MartenLog"),
-        ("src/DataStudio.JasperFx/Services", "StoreLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
         ("src/DataStudio.Sqlite/Services/Sources", "SqliteLog"),
     ];

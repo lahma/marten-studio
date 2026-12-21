@@ -52,7 +52,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    A value a visitor could shape reaches the log only through `StudioLogValue`: escaped, a backslash doubled, a name
    bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9231, 9232, 9235, 9236,
    9245 and 9452 (the one set of shared audit and refusal events: 9200–9205, 9232, 9235 and 9236 are `DatabaseLog`'s dispatchers, in `DataStudio.Database.Core`, shared by every database module, and 9223, 9224, 9245 and 9452 are `StudioLog`'s, in the Postgres engine, as 9230 and the Postgres-only events are); 9600–9609 (the Kafka module's audit and refusal events, through `KafkaLog`'s
-   wrappers, `KafkaRefusalLogValuesTests`); 9206, 9207, 9209, 9225, 9226 and 9265 (`MartenLog`'s wrappers); 9260–9263
+   wrappers, `KafkaRefusalLogValuesTests`); 9206, 9209 and 9265 (`MartenLog`'s wrappers); 9260–9263
    (LINQ mode's `Logged*` values); and every Warning that carries a typed route value. 9231 (`ScopePolicyFailed`, a `DatabaseLog` template) names the scope
    as the visitor addressed it, before any registration is found, so its store and database are capped at its one call site, in `StudioAuthorization`, and are not
    part of its throttle's key; no list of events enforces it, `RefusalLogValuesTests`' template scan holds that call like every other template's. `RefusalLogValuesTests` also
@@ -189,8 +189,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
     no argument, never a tenant: `QueryRawEventsTakesNoTenantTests`), which `MartenLinqCommand` builds into SQL without
     it. From 9.52
     the projection-floor seam (`FetchProjectionFloorAsync` and its two setters) and the high-water advance ensure the
-    event storage too: the rebuild dialog reads `mt_event_projection_floors` with the studio's own SQL, and the advance
-    is a gated write. Schema names, declared indexes, managed tables, installed functions and what Marten owns (its kind
+    event storage too: the dead letters' rewind dialog reads `mt_event_projection_floors` with the studio's own SQL. Schema names, declared indexes, managed tables, installed functions and what Marten owns (its kind
     map, D27) come from `SchemaDeclarationReader`, which reads `IReadOnlyStoreOptions`, `IDocumentType` and the event
     store's feature schema without a connection; `CheckAsync`, `PreviewAsync` and `DdlAsync` are behind buttons that say
     what they may create on the host's Marten. Everything schema-related is **per database, never per store**: the same

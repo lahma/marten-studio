@@ -123,9 +123,6 @@ public static class MartenDataStudioBuilderExtensions
         OptionsBuilder<MartenOptions> optionsBuilder = services
             .AddOptions<MartenOptions>()
             .ValidateSharedBounds(nameof(MartenOptions), nameof(MartenOptions.MaxInlineValueBytes), Shape)
-            .Validate(
-                static options => options.RebuildShardTimeout >= TimeSpan.FromMinutes(1),
-                "MartenOptions.RebuildShardTimeout must be at least one minute: it is the per-shard replay budget, and a rebuild that exceeds it stops with the projection's tables already emptied")
             .ValidateSharedCapabilities(nameof(MartenOptions), nameof(MartenCapabilities), Shape)
             .Validate(
                 static options => options.KnownTenantIds.All(static tenantId => !string.IsNullOrWhiteSpace(tenantId)),
@@ -212,11 +209,11 @@ public static class MartenDataStudioBuilderExtensions
         // is not a second opening.
         services.TryAddScoped<ILinqQueryService, LinqQueryService>();
 
-        // Projections and the async daemon: the live state is process-wide on purpose, one subscription per database however many pages are open (the kit registers the tracker and the daemon's control state).
+        // Projections and the async daemon: the live state is process-wide on purpose, one subscription per database however many pages are open.
         services.TryAddSingleton<StudioLiveState>();
 
         // The D01 Explain's shared read, per store and database, for a minute: a read every circuit shares is one, so it is a singleton like the daemon facts beside it (it screens statements with the
-        // Postgres engine, which is why it is the module's and not the kit's DaemonControlState's).
+        // Postgres engine, which is why it is the module's and not the kit's).
         services.TryAddSingleton<HighWaterExplainCache>();
 
         services.TryAddScoped<DaemonAccessor>();

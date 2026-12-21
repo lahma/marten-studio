@@ -1,4 +1,4 @@
-@* One projection, as the table's group header row: what the host registered, and what can be done to it.
+@* One projection, as the table's group header row: what the host registered, and what the daemon says of it.
 
    Parameters are primitives and callbacks for the same reason as everywhere else on this screen - a
    public [Parameter] cannot have an internal type, and every DTO here is internal (plan D12). *@
@@ -14,8 +14,7 @@
         }
         @if (IsRebuilding)
         {
-            @* A state, not an error: the rebuild is somebody's deliberate act, and the buttons beside it say what it
-               means for them. *@
+            @* A state, not an error: the rebuild is somebody's deliberate act. *@
             <span class="ms-chip ms-chip-flat ms-chip-info ms-chip-square ms-badge ms-projection-rebuilding" title="@("Being rebuilt " + (RebuildingBy ?? string.Empty))">rebuilding</span>
         }
         @if (ParkedCount > 0)
@@ -39,13 +38,11 @@
     </th>
     <td class="ms-table-cell ms-table-cell-mono ms-projection-type" title="@ImplementationType">@ImplementationType</td>
     <td class="ms-table-cell ms-projection-subscription">@SubscriptionType</td>
-    <td class="ms-table-cell ms-table-cell-actions" colspan="4">
-        @Actions
-    </td>
+    <td class="ms-table-cell" colspan="3"></td>
 </tr>
 
 @code {
-    /// <summary>The projection's registered name, which is what a rebuild is asked for by.</summary>
+    /// <summary>The projection's registered name.</summary>
     [Parameter]
     public string Name { get; set; } = string.Empty;
 
@@ -73,10 +70,7 @@
     [Parameter]
     public int ShardCount { get; set; }
 
-    /// <summary>
-    /// Whether it is being rebuilt right now - by Data Studio, or where the daemon here can say so (JasperFx 2.86+),
-    /// by anything.
-    /// </summary>
+    /// <summary>Whether the daemon here says it is being rebuilt right now (JasperFx 2.86+).</summary>
     [Parameter]
     public bool IsRebuilding { get; set; }
 
@@ -96,18 +90,7 @@
     [Parameter]
     public string? ParkedTitle { get; set; }
 
-    /// <summary>Who is rebuilding it, for the badge's hover text ("by Data Studio").</summary>
+    /// <summary>Who is rebuilding it, for the badge's hover text ("on this daemon").</summary>
     [Parameter]
     public string? RebuildingBy { get; set; }
-
-    /// <summary>
-    /// The buttons for this projection, rendered by the page.
-    /// </summary>
-    /// <remarks>
-    /// The page decides what is offered, because the page is what knows the capabilities, the write
-    /// policy and whether a daemon is hosted here. A row that decided that for itself would be a second
-    /// place for the gating to be wrong.
-    /// </remarks>
-    [Parameter]
-    public RenderFragment? Actions { get; set; }
 }

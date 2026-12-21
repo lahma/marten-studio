@@ -106,11 +106,8 @@ internal static class ShardLagAnalysis
     /// <summary>The longest an estimate is allowed to say.</summary>
     private static readonly double LongestSeconds = TimeSpan.FromDays(365).TotalSeconds;
 
-    /// <summary>
-    /// The samples since the last break: from the newest back to the first reset or gap, oldest first - and none older than
-    /// <paramref name="notBefore" /> when it is given (a rebuild's start).
-    /// </summary>
-    public static IReadOnlyList<LagPoint> TrailingRun(IReadOnlyList<LagPoint> points, TimeSpan maxStep, DateTimeOffset? notBefore = null)
+    /// <summary>The samples since the last break: from the newest back to the first reset or gap, oldest first.</summary>
+    public static IReadOnlyList<LagPoint> TrailingRun(IReadOnlyList<LagPoint> points, TimeSpan maxStep)
     {
         ArgumentNullException.ThrowIfNull(points);
 
@@ -121,14 +118,9 @@ internal static class ShardLagAnalysis
 
         int start = points.Count - 1;
 
-        while (start > 0 && !IsBreak(points[start - 1], points[start], maxStep) && (notBefore is not { } from || points[start - 1].At >= from))
+        while (start > 0 && !IsBreak(points[start - 1], points[start], maxStep))
         {
             start--;
-        }
-
-        if (notBefore is { } since && points[start].At < since)
-        {
-            return [];
         }
 
         return [.. points.Skip(start)];
@@ -373,9 +365,7 @@ internal sealed record ProjectionThresholds(TimeSpan SlowPollingTime, TimeSpan H
 
 /// <summary>What a shard's history is judged with, besides its samples.</summary>
 /// <param name="Spacing">How far apart the samples are kept (<see cref="ProjectionLagHistory.SpacingFor" />).</param>
-/// <param name="Rebuilding">Whether its projection is known to be being rebuilt: by Data Studio, or by the daemon here.</param>
-/// <param name="RebuildStartedAt">When Data Studio started that rebuild, when it did - no sample before it is the rebuild's.</param>
-/// <param name="PausedByStudio">Whether Data Studio's coordinator pause is recorded for the store.</param>
+/// <param name="Rebuilding">Whether the daemon here says its projection is being rebuilt.</param>
 /// <param name="AgentStatusHere">The status of the shard's agent in the daemon hosted here, when one runs it.</param>
 /// <param name="WarningThreshold">The row's own <c>warning_behind_threshold</c>, when the host wrote one.</param>
 /// <param name="CriticalThreshold">The row's own <c>critical_behind_threshold</c>, likewise.</param>
@@ -386,8 +376,6 @@ internal sealed record ProjectionThresholds(TimeSpan SlowPollingTime, TimeSpan H
 internal sealed record ShardLagContext(
     TimeSpan Spacing,
     bool Rebuilding = false,
-    DateTimeOffset? RebuildStartedAt = null,
-    bool PausedByStudio = false,
     string? AgentStatusHere = null,
     long? WarningThreshold = null,
     long? CriticalThreshold = null,
@@ -419,8 +407,8 @@ internal sealed record ShardLagHistory(string ShardName, IReadOnlyList<LagPoint>
     public RebuildEta? Rebuild { get; init; }
 
     /// <summary>
-    /// Why the arrow is not drawn although the samples would draw one: a lag that grows by design (Data Studio's pause)
-    /// or because the agent here is not running (D05's). A stall and a rebuild are not reasons - they are what the chart
+    /// Why the arrow is not drawn although the samples would draw one: a lag that grows because the agent here is not
+    /// running (D05's). A stall and a rebuild are not reasons - they are what the chart
     /// and the estimate are for.
     /// </summary>
     public string? WithheldBecause { get; init; }
@@ -480,7 +468,6 @@ internal sealed record ShardLagHistory(string ShardName, IReadOnlyList<LagPoint>
 
         string? withheld =
             context.Rebuilding ? null
-            : context.PausedByStudio ? "not judged: Data Studio paused the projection coordinator, and every lag grows until it is resumed"
             : context.AgentStatusHere is { Length: > 0 } status && !string.Equals(status, "Running", StringComparison.OrdinalIgnoreCase)
                 ? "not judged: its agent here is " + status + " (D05)"
             : null;
@@ -488,7 +475,7 @@ internal sealed record ShardLagHistory(string ShardName, IReadOnlyList<LagPoint>
         return new ShardLagHistory(shardName, drawn, ShardLagAnalysis.Trend(run))
         {
             Stall = ShardLagAnalysis.Stall(run),
-            Rebuild = context.Rebuilding ? ShardLagAnalysis.Eta(ShardLagAnalysis.TrailingRun(drawn, maxStep, context.RebuildStartedAt)) : null,
+            Rebuild = context.Rebuilding ? ShardLagAnalysis.Eta(ShardLagAnalysis.TrailingRun(drawn, maxStep)) : null,
             WithheldBecause = withheld,
             WarningThreshold = context.WarningThreshold,
             CriticalThreshold = context.CriticalThreshold,

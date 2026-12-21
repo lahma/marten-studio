@@ -19,25 +19,14 @@ namespace DataStudio.Marten.Services.Projections;
 /// <param name="State">Whether a daemon was reachable.</param>
 /// <param name="Daemon">The daemon, when there is one. Never touched when <paramref name="State" /> is not <c>Hosted</c>.</param>
 /// <param name="Explanation">Plain words, rendered on the card.</param>
-/// <param name="Databases">
-/// The databases of this store the tenancy holds, by <c>DatabaseId.Identity</c> - the set a coordinator
-/// pause would reach, which the confirm dialog names. Read through <c>HeldDatabases</c>, never
-/// <c>IMartenStorage.AllDatabases()</c>: that is a query on a master-table tenancy, an apply on its first call,
-/// and a <c>CREATE DATABASE</c> on a single-server one, and this list is read inside every health sweep. A
-/// coordinator's daemons are the databases it has itself enumerated, which the tenancy then holds; a tenancy of
-/// the host's own that cannot say without building gives an empty list, and the dialog names the current
-/// database. The pause itself is authorized over the store's whole set elsewhere
-/// (<c>DatabaseReachAuthorization.RequireEveryDatabaseOfTheStoreAsync</c>).
-/// </param>
 internal sealed record DaemonHosting(
     DaemonHostingState State,
     IProjectionDaemon? Daemon,
-    string Explanation,
-    IReadOnlyList<string>? Databases = null)
+    string Explanation)
 {
     /// <summary>The daemon answered.</summary>
-    public static DaemonHosting Hosted(IProjectionDaemon daemon, IReadOnlyList<string> databases) =>
-        new(DaemonHostingState.Hosted, daemon, "The async daemon is hosted in this process.", databases);
+    public static DaemonHosting Hosted(IProjectionDaemon daemon) =>
+        new(DaemonHostingState.Hosted, daemon, "The async daemon is hosted in this process.");
 
     /// <summary>There is no daemon here, and this is why.</summary>
     public static DaemonHosting NotHosted(string explanation) =>
@@ -123,14 +112,11 @@ internal sealed record DaemonHosting(
 /// (event 9212) rather than once per poll.
 /// </para>
 /// <para>
-/// <b><see cref="ForScopeAsync" /> is the one place that decides.</b> Every daemon control - pause,
-/// resume, start and stop agent, restart high water, rebuild - asks it and refuses on
-/// <see cref="DaemonHostingState.ExternallyManaged" />, and <see cref="CoordinatorForScope" /> takes its
-/// answer rather than forming one of its own. Reading <c>AsyncMode</c> alone was not enough: a Wolverine
-/// release from before it set <c>ExternallyManaged</c> leaves the mode at <c>Solo</c>, the page hid
-/// the controls because the lookup said "external", and the pause path - which only read the mode -
-/// went on to <c>WolverineProjectionCoordinator.PauseAsync</c>, which is <c>StopAllAsync</c> on this node
-/// behind Wolverine's back.
+/// <b><see cref="ForScopeAsync" /> is the one place that decides.</b> The page's reads and the dead
+/// letters' rewind ask it, and the rewind acts only on a <see cref="DaemonHostingState.Hosted" /> answer.
+/// Reading <c>AsyncMode</c> alone is not enough: a Wolverine release from before it set
+/// <c>ExternallyManaged</c> leaves the mode at <c>Solo</c>, and a path that read only the mode would act
+/// on Wolverine's coordinator on this node, behind Wolverine's back.
 /// </para>
 /// <para>
 /// Which service to ask for depends on how the store was registered, and the two are not
@@ -348,7 +334,7 @@ internal sealed class DaemonAccessor
     /// <remarks>
     /// <para>
     /// The one place the studio decides whether a store's daemon is hosted here, not hosted here, or run
-    /// by an external system - and every daemon control refuses on the last answer, so it has to be the
+    /// by an external system - and the dead letters' rewind acts only on the first, so it has to be the
     /// same answer whatever shape the store has.
     /// </para>
     /// <para>
@@ -413,22 +399,17 @@ internal sealed class DaemonAccessor
 
         try
         {
-            // The databases the tenancy holds, for the dialog's names - never Storage.AllDatabases() of the studio's
-            // own (H8-fix F3), because this runs inside every health sweep, the opt-in export's included. The
-            // lookup below still enumerates, and that is Marten's: on Marten's coordinator AllDaemonsAsync() is
+            // The lookup enumerates, and that is Marten's: on Marten's coordinator AllDaemonsAsync() is
             // Storage.AllDatabases(), as its leadership loop's every cycle is, so a sweep can be the first
             // enumerator only before that loop's first cycle - or always under MartenDaemonModeIsSolo(), which has
             // no loop. DaemonForDatabase would be worse: it is FindOrCreateDatabase. A sweep asks once
             // (SweptDaemon).
-            IReadOnlyList<IMartenDatabase> databases = (await HeldDatabases.ListAsync(scope.Store).ConfigureAwait(false)).Databases;
-            cancellationToken.ThrowIfCancellationRequested();
-
             IProjectionDaemon? daemon = await LookUpDaemonAsync(
                 coordinator, scope.Store, scope.Database, storeKey, cancellationToken).ConfigureAwait(false);
 
             return daemon is null
                 ? DaemonHosting.ExternallyManaged()
-                : DaemonHosting.Hosted(daemon, [.. databases.Select(static x => x.Id.Identity)]) with
+                : DaemonHosting.Hosted(daemon) with
                 {
                     Coordination = CoordinationOf(coordinator),
                     Leadership = DaemonLeadership.For(coordinator, scope.Store, scope.Database),
@@ -444,70 +425,6 @@ internal sealed class DaemonAccessor
             return DaemonHosting.NotHosted(
                 $"A daemon coordinator is registered, but it could not answer for this database: {exception.Message}");
         }
-    }
-
-    /// <summary>
-    /// The coordinator for the store in <paramref name="scope" />, or <see langword="null" /> when this
-    /// process hosts none for it - as <paramref name="hosting" /> has already decided.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The same single resolution path as <see cref="ForScopeAsync" /> - both go through
-    /// <see cref="ResolveCoordinator(MartenStoreRegistration, string?, out bool)" />, so an ancillary
-    /// store's generic <c>IProjectionCoordinator&lt;T&gt;</c> is found here exactly as it is there and
-    /// there is never a second answer to "which coordinator is this store's".
-    /// </para>
-    /// <para>
-    /// Exposed separately because pause and resume are operations on the <em>coordinator</em> and not on
-    /// a daemon: <c>PauseAsync()</c> stops the leadership runner - the thing that otherwise restarts
-    /// every stopped agent within <c>LeadershipPollingTime</c> - and only then stops the daemons. A stop
-    /// aimed at one database's daemon cannot do that, which is why the studio's "stop everything" is
-    /// this and not <c>IProjectionDaemon.StopAllAsync()</c> (AGENTS.md hard rule 11's sibling problem:
-    /// the supported daemon is the coordinator's, so the supported way to stop it is the coordinator's
-    /// too).
-    /// </para>
-    /// <para>
-    /// <b>It takes <see cref="ForScopeAsync" />'s answer rather than forming its own.</b> An externally
-    /// managed store has no coordinator as far as the studio is concerned, whatever is registered:
-    /// pausing or resuming it belongs to the system that runs its projections, and that system's
-    /// coordinator is exactly the one whose <c>PauseAsync</c> is <c>StopAllAsync</c> on this node. This
-    /// used to read <c>AsyncMode</c> for itself, which is the one signal a Wolverine release predating
-    /// <c>ExternallyManaged</c> does not give - so the lookup said "external" and hid the controls, and a
-    /// client that drove them anyway reached Wolverine's coordinator here.
-    /// </para>
-    /// <para>
-    /// <b>And only a <see cref="DaemonHostingState.Hosted" /> answer hands one out.</b> "Not hosted
-    /// here" is not always "nothing is registered": it is also what a lookup that <em>faulted</em>
-    /// answers - a coordinator that threw, a tenancy that could not list its databases, a coordinator
-    /// with no daemon provably built against this database. Refusing only the external answer let a
-    /// pause or a resume through to a coordinator the accessor had just failed to get a straight answer
-    /// from, which is the one coordinator nobody should be stopping blind.
-    /// </para>
-    /// </remarks>
-    /// <param name="scope">An already-resolved scope: the authorization has happened before this is called.</param>
-    /// <param name="hosting">What <see cref="ForScopeAsync" /> answered for <paramref name="scope" />.</param>
-    /// <param name="explanation">
-    /// Why there is none, in the words the card uses, when the answer is <see langword="null" />.
-    /// </param>
-    public MartenCoordinator? CoordinatorForScope(ResolvedScope scope, DaemonHosting hosting, out string explanation)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        ArgumentNullException.ThrowIfNull(hosting);
-
-        if (hosting.State != DaemonHostingState.Hosted)
-        {
-            explanation = hosting.Explanation;
-            return null;
-        }
-
-        MartenCoordinator? coordinator = ResolveCoordinator(
-            scope.Registration, scope.Database.Id.Identity, out bool constructionFailed);
-
-        explanation = coordinator is not null
-            ? string.Empty
-            : constructionFailed ? CoordinatorUnavailableExplanation : NotRegisteredExplanationFor(scope.Store);
-
-        return coordinator;
     }
 
     /// <summary>
@@ -531,8 +448,7 @@ internal sealed class DaemonAccessor
     /// <c>ForceLowerCase</c> a pool id like <c>Shard_A</c> misses and the call provisions a tenant named
     /// <c>shard_a</c> - an assignment row and its partition and sequence DDL, because somebody opened the
     /// Projections page - and <c>SingleServerMultiTenancy</c> registers a tenant named after the
-    /// database. The set is <c>Storage.AllDatabases()</c> - which <see cref="ForScopeAsync" /> has just
-    /// asked for anyway - with one daemon per database, keyed as the lookup would key it (verified against
+    /// database. The set is <c>Storage.AllDatabases()</c>, with one daemon per database, keyed as the lookup would key it (verified against
     /// Marten 9.31's <c>ProjectionCoordinator</c> and <c>ExplicitProjectionCoordinator</c>).
     /// <c>DaemonForMainDatabase()</c> is the fallback only where the tenancy's cardinality is
     /// <c>Single</c>: it reads <c>Store.Tenancy.Default</c>, which <c>MasterTableTenancy</c> and
@@ -549,7 +465,7 @@ internal sealed class DaemonAccessor
     /// </para>
     /// <para>
     /// A daemon that cannot be shown to be this database's is never returned: it may be another
-    /// database's, and every control on the page would then act on the wrong one.
+    /// database's, and the page would then show, and the rewind act on, the wrong one.
     /// <see cref="NoDaemonForDatabaseMessage" /> is thrown instead.
     /// </para>
     /// </remarks>

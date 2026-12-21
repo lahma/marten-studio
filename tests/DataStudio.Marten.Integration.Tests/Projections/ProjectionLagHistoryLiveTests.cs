@@ -172,8 +172,9 @@ public class ProjectionLagHistoryLiveTests(PostgresFixture postgres)
         // Forty events at a quarter of a second each: ten seconds a pass, continuous and replay alike.
         await StartTheShardAsync(host, 40, delayMilliseconds: 250);
 
-        OperationStart start = await host.ProjectionsAsync(x => x.RebuildAsync(host.Scope, GatedProjection.ProjectionName, Token));
-        start.Started.Should().BeTrue();
+        // The application's own rebuild, on the daemon this host runs (3.2.0: the studio starts none): the page reads the
+        // replay from its own samples and the daemon's IsRebuilding.
+        Task rebuild = host.Daemon.RebuildProjectionAsync(GatedProjection.ProjectionName, TimeSpan.FromMinutes(2), Token);
 
         List<RebuildEta> seen = [];
         ShardLagHistory? estimated = null;
@@ -215,11 +216,7 @@ public class ProjectionLagHistoryLiveTests(PostgresFixture postgres)
 
         estimated.RebuildSentence().Should().StartWith("Rebuild: about ").And.Contain(" events at ").And.Contain(", from the last ");
 
-        await ProjectionsFixture.WaitForAsync(
-            () => Task.FromResult(host.Services.GetRequiredService<StudioOperationTracker>().Find(start.Id)?.IsRunning == false),
-            "the rebuild to finish",
-            TimeSpan.FromSeconds(120),
-            Token);
+        await rebuild.WaitAsync(TimeSpan.FromSeconds(120), Token);
     }
 
     [PostgresFact]

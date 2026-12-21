@@ -1,4 +1,3 @@
-using DataStudio.Services;
 using AngleSharp.Dom;
 
 using Bunit;
@@ -9,19 +8,17 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
 using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
-using DataStudio.Database.Services;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
-/// The projections screen: the daemon card's three states, the lag colours, the gating, and the rebuild
-/// dialog that will not confirm until the projection's name has been typed.
+/// The projections screen: the daemon card's three states, the lag colours, the orphaned rows, and - since 3.2.0 - no
+/// control that operates the daemon, whatever the capabilities.
 /// </summary>
 public class ProjectionsPageTests
 {
     [Fact]
-    public async Task A_hosted_running_daemon_is_said_so_and_its_controls_are_offered()
+    public async Task A_hosted_running_daemon_is_said_so()
     {
         await using var context = new StudioComponentContext().WithAllCapabilities();
         context.ProjectionData.WithProjection("DailySales");
@@ -31,7 +28,6 @@ public class ProjectionsPageTests
 
         page.Find(".ms-daemon-headline").TextContent.Trim().Should().Be("Hosted and running");
         page.Find(".ms-daemon-card").ClassList.Should().Contain("ms-daemon-success");
-        page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeFalse();
     }
 
     [Fact]
@@ -48,11 +44,11 @@ public class ProjectionsPageTests
     }
 
     /// <summary>
-    /// A daemon somewhere else is a supported deployment, not a fault: the progress still renders, the
-    /// controls do not, and the card says why in plain words (AGENTS.md hard rule 11).
+    /// A daemon somewhere else is a supported deployment, not a fault: the progress still renders, and the card says
+    /// why in plain words (AGENTS.md hard rule 11).
     /// </summary>
     [Fact]
-    public async Task A_daemon_hosted_elsewhere_still_renders_progress_and_explains_the_missing_controls()
+    public async Task A_daemon_hosted_elsewhere_still_renders_progress_and_says_where_it_is_not()
     {
         await using var context = new StudioComponentContext().WithAllCapabilities();
         context.ProjectionData.WithNoDaemonHere().WithProjection("DailySales", sequence: 900);
@@ -62,16 +58,9 @@ public class ProjectionsPageTests
 
         page.Find(".ms-daemon-headline").TextContent.Trim().Should().Be("Not hosted in this process");
         page.Find(".ms-daemon-explanation").TextContent.Should().Contain("AddAsyncDaemon");
-        page.Find(".ms-daemon-unavailable").TextContent.Should().Contain("read from the database");
 
         // The row is still there, with its numbers.
         page.Find("[data-shard='DailySales:All'] .ms-shard-lag").TextContent.Trim().Should().Be("100");
-
-        // And every control that needs a daemon is disabled rather than missing.
-        page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeTrue();
-
-        // The row's menu draws Rebuild with the reason (MenuButton has no disabled state: the item does nothing when chosen).
-        page.Find(".ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("No async daemon is hosted");
     }
 
     /// <summary>
@@ -184,123 +173,57 @@ public class ProjectionsPageTests
     }
 
     // --------------------------------------------------------------------------------------------
-    // Gating
+    // No control (3.2.0)
     // --------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Under <c>ReadOnly</c> the controls are not rendered at all: there is no capability a host could
-    /// turn on to bring them back without turning the master switch off first.
-    /// </summary>
-    [Fact]
-    public async Task ReadOnly_hides_every_control()
-    {
-        await using var context = new StudioComponentContext().WithReadOnly();
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.FindAll(".ms-daemon-pause").Should().BeEmpty();
-        page.FindAll(".ms-daemon-resume").Should().BeEmpty();
-        page.FindAll(".ms-menu-item").Should().BeEmpty();
-        page.FindAll(".ms-shard-start").Should().BeEmpty();
-    }
+    /// <summary>The classes the controls that 3.2.0 removed were drawn with: the daemon card's, a shard's, an orphan's and the row's menu.</summary>
+    internal static readonly string[] RemovedControls =
+    [
+        ".ms-daemon-pause",
+        ".ms-daemon-resume",
+        ".ms-daemon-restart-high-water",
+        ".ms-daemon-advance-high-water",
+        ".ms-daemon-correct-progression",
+        ".ms-shard-start",
+        ".ms-shard-stop",
+        ".ms-orphan-remove",
+        ".ms-menu-item",
+    ];
 
     /// <summary>
-    /// With the master switch off but the capability not granted, the control is rendered disabled and
-    /// names the exact property a host would set (D4).
+    /// 3.2.0: the page shows the daemon and leaves operating it to the application. With every capability on, the daemon
+    /// hosted here and running an agent, a paused shard and an orphaned row whose removal call is shown, there is still no
+    /// control to pause, resume, restart, advance, correct, start, stop, rebuild or remove, no running-operation list and
+    /// no notice about a capability that once turned one on.
     /// </summary>
     [Fact]
-    public async Task A_capability_that_is_off_disables_its_controls_and_names_the_option()
-    {
-        await using var context = new StudioComponentContext();
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        IElement pause = page.Find(".ms-daemon-pause");
-        pause.HasAttribute("disabled").Should().BeTrue();
-        pause.GetAttribute("title").Should().Contain("MartenOptions.Capabilities.ControlDaemon");
-
-        page.Markup.Should().Contain("MartenOptions.Capabilities.ControlDaemon");
-        page.FindAll(".ms-capability-disabled").Should().HaveCount(2, "ControlDaemon and CorrectProgression are both off");
-    }
-
-    /// <summary>
-    /// With the capabilities granted the notices go, and the per-agent controls come back - but only
-    /// once the coordinator has been paused, because with it running they would undo themselves.
-    /// </summary>
-    [Fact]
-    public async Task Granting_the_capabilities_removes_the_disabled_notices()
+    public async Task With_every_capability_and_the_daemon_hosted_here_no_daemon_control_is_drawn()
     {
         await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithStudioPause();
+        context.ProjectionData
+            .WithProjection("DailySales")
+            .WithProjection("ShipmentTracker", agentStatus: "Paused", pauseReason: "Too many errors")
+            .WithAgentHere("DailySales:All")
+            .WithOrphan("RetiredProjection:All", sequence: 17);
         await context.ReadyAsync();
 
         var page = context.Render<Page>();
 
-        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
-        page.Find(".ms-daemon-pause").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-shard-start").HasAttribute("disabled").Should().BeFalse();
-    }
+        // The facts are all there: the daemon is hosted here, the rows and the orphan with Marten's own call.
+        page.Find(".ms-daemon-headline").TextContent.Trim().Should().Be("Hosted and running");
+        page.Find("[data-shard='DailySales:All']").Should().NotBeNull();
+        page.Find("[data-shard='ShipmentTracker:All'] .ms-shard-pause").TextContent.Should().Contain("Too many errors");
+        page.Find(".ms-orphaned-progression-calls").TextContent.Should().Contain("DeleteProjectionProgressByShardNameAsync");
 
-    // --------------------------------------------------------------------------------------------
-    // Actions
-    // --------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// With the coordinator paused the per-agent controls act on the daemon, and they name the shard.
-    /// </summary>
-    [Fact]
-    public async Task Starting_and_stopping_a_shard_reaches_the_service_by_shard_name()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithStudioPause();
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-shard-stop").Click();
-        page.WaitForAssertion(() => context.ProjectionData.Calls.Should().Equal("StopAgent:DailySales:All"));
-
-        page.Find(".ms-shard-start").Click();
-
-        page.WaitForAssertion(() => context.ProjectionData.Calls
-            .Should().Equal("StopAgent:DailySales:All", "StartAgent:DailySales:All"));
-    }
-
-    /// <summary>A service refusal is what the visitor sees, not what the log sees.</summary>
-    [Fact]
-    public async Task A_refused_action_is_reported_on_the_page()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        context.ProjectionData.ActionFailure =
-            Support.MartenSpine.Denied(StudioCapability.ControlDaemon, CapabilityDenialReason.Disabled);
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-daemon-restart-high-water").Click();
-
-        page.WaitForAssertion(() =>
+        foreach (string control in RemovedControls)
         {
-            context.Toasts.Messages.Should().ContainSingle();
-            context.Toasts.Messages[0].Message.Should().Contain("MartenOptions.Capabilities.ControlDaemon");
-        });
-    }
+            page.FindAll(control).Should().BeEmpty("{0} operated the daemon, and the page no longer does", control);
+        }
 
-    [Fact]
-    public async Task A_running_operation_is_shown_with_its_handle()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find("[data-operation='abc123']").TextContent.Should().Contain("Rebuild DailySales");
+        page.FindAll(".ms-operations, [data-operation], .ms-confirm-dialog").Should().BeEmpty();
+        page.FindAll(".ms-capability-disabled, .ms-write-refusal").Should().BeEmpty();
+        page.FindAll(".ms-daemon-card button, .ms-projections-table button, .ms-orphaned-progression button").Should().BeEmpty();
+        page.Markup.Should().NotContainAny("ControlDaemon", "RebuildProjections", "CorrectProgression", "RebuildShardTimeout");
     }
 
     /// <summary>
@@ -318,7 +241,7 @@ public class ProjectionsPageTests
         var page = context.Render<Page>();
 
         page.FindAll(".ms-projections-table thead th").Select(static x => x.TextContent.Trim())
-            .Should().Equal("Projection / shard", "Type", "Progress", "Lag", "Status", "Last progress", "Actions");
+            .Should().Equal("Projection / shard", "Type", "Progress", "Lag", "Status", "Last progress");
 
         var meta = page.Find(".ms-projection-row .ms-projection-meta");
         meta.ParentElement!.LocalName.Should().Be("th", "the line is in the name cell");
@@ -327,248 +250,9 @@ public class ProjectionsPageTests
         meta.TextContent.Replace("\n", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries).Should().Contain(["Version", "v1", "1", "shard"]);
         meta.QuerySelector(".ms-sr-only")!.TextContent.Should().Be("Version ");
 
-        // Every row of the table has the same seven columns' worth of cells.
-        page.Find(".ms-projection-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(7);
-        page.Find(".ms-shard-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(7);
-    }
-
-    /// <summary>
-    /// 1.2-FINAL-FIX-3 (G2): an operation the page showed as running and no longer lists has its last word read from the tracker and shown
-    /// as a toast - the rebuild's result line, however it ended.
-    /// </summary>
-    [Theory]
-    [InlineData(nameof(StudioOperationState.Succeeded), "Completed. Handed DailySales:All back to the coordinator, which starts it again.", "Success")]
-    [InlineData(nameof(StudioOperationState.Failed), "the replay timed out. Nothing was handed back to the coordinator: the shards of DailySales are as the rebuild left them.", "Error")]
-    [InlineData(nameof(StudioOperationState.Cancelled), "Cancelled. Nothing was handed back to the coordinator: the shards of DailySales are as the rebuild left them.", "Info")]
-    public async Task A_finished_operation_the_page_showed_as_running_is_reported_as_a_toast(string stateName, string message, string level)
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-        page.Find("[data-operation='abc123']").Should().NotBeNull();
-        context.Toasts.Messages.Should().BeEmpty("nothing has finished yet");
-
-        context.ProjectionData.FinishOperation("abc123", Enum.Parse<StudioOperationState>(stateName), message);
-        page.Find(".ms-projections-refresh").Click();
-
-        page.WaitForAssertion(() => context.Toasts.Messages.Should().ContainSingle(x => x.Message == "Rebuild of DailySales: " + message));
-        context.Toasts.Messages.Single().Level.ToString().Should().Be(level);
-        page.FindAll("[data-operation='abc123']").Should().BeEmpty();
-
-        // And only once: the next poll finds nothing new.
-        await page.Find(".ms-projections-refresh").ClickAsync(new MouseEventArgs());
-        context.Toasts.Messages.Should().ContainSingle();
-    }
-
-    // --------------------------------------------------------------------------------------------
-    // The rebuild dialog
-    // --------------------------------------------------------------------------------------------
-
-    /// <summary>The confirm button of whichever dialog is open. There is never more than one.</summary>
-    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
-
-    /// <summary>Its Cancel button.</summary>
-    private const string CancelButton = ".ms-confirm-actions .ms-btn:not(.ms-btn-danger)";
-
-    /// <summary>
-    /// Why every click below is followed by a <c>WaitFor…</c> rather than a <c>Find</c>.
-    /// </summary>
-    /// <remarks>
-    /// Opening the rebuild dialog awaits <c>DescribeRebuildAsync</c> before <c>rebuild</c> is set, and a
-    /// bUnit <c>Click()</c> returns as soon as the handler yields - so the dialog is not in the markup
-    /// yet on the next line. In Debug on a warm machine the continuation usually runs first and the bare
-    /// <c>Find</c> passed; on GitHub Actions in Release it did not, and
-    /// <c>The_rebuild_dialog_states_the_scope_and_will_not_confirm_until_the_name_is_typed</c> failed
-    /// with <c>No elements were found that matches the selector '.ms-confirm-dialog'</c>. The rule for
-    /// this file: after any action whose handler awaits anything, wait on the assertion.
-    /// </remarks>
-    private const string ConfirmDialog = ".ms-confirm-dialog";
-
-    [Fact]
-    public async Task The_rebuild_dialog_states_the_scope_and_will_not_confirm_until_the_name_is_typed()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.HighWaterMark = 4_321;
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-menu-item").Click();
-
-        IElement dialog = page.WaitForElement(ConfirmDialog);
-        dialog.TextContent.Should().Contain("4,321");
-        dialog.TextContent.Should().Contain("mt_doc_dailysales");
-
-        // Nothing typed: the button is there and refuses.
-        page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
-
-        await page.Find(ConfirmButton).ClickAsync(new MouseEventArgs());
-        context.ProjectionData.Calls.Should().NotContain("Rebuild:DailySales");
-
-        // The wrong name does not do either.
-        page.Find(".ms-confirm-input").Input("dailysales");
-        page.WaitForAssertion(() => page.Find(ConfirmButton).IsBlocked().Should().BeTrue());
-
-        // The right one does.
-        page.Find(".ms-confirm-input").Input("DailySales");
-        page.WaitForAssertion(() => page.Find(ConfirmButton).IsBlocked().Should().BeFalse());
-
-        page.Find(ConfirmButton).Click();
-
-        page.WaitForAssertion(() => context.ProjectionData.Calls.Should().Contain("Rebuild:DailySales"));
-    }
-
-    /// <summary>
-    /// B1: Marten tears the projection's tables down before the per-shard timeout starts applying to the
-    /// replay, so the budget is part of what a person is consenting to and the dialog has to say it.
-    /// </summary>
-    [Fact]
-    public async Task The_rebuild_dialog_states_the_per_shard_timeout_and_that_the_tables_are_emptied_first()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.ShardTimeout = TimeSpan.FromHours(2);
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-menu-item").Click();
-
-        page.WaitForElement(".ms-rebuild-timeout").TextContent.Should().Contain("2 h");
-
-        string note = page.Find(".ms-rebuild-timeout-note").TextContent;
-        note.Should().Contain("emptied first");
-        note.Should().Contain("MartenOptions.RebuildShardTimeout");
-    }
-
-    /// <summary>
-    /// F7: the typed confirmation is the shared dialog's, so there is one implementation of the rule
-    /// rather than one per screen that needs it.
-    /// </summary>
-    [Fact]
-    public async Task The_rebuild_dialog_uses_the_shared_confirm_dialog()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-menu-item").Click();
-
-        page.WaitForAssertion(() => page.FindAll(ConfirmDialog).Should().ContainSingle());
-        page.FindAll(".ms-confirm-input").Should().ContainSingle();
-        page.FindAll(".ms-rebuild-input").Should().BeEmpty("the private type-to-confirm box is gone");
-        page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All");
-    }
-
-    [Fact]
-    public async Task Cancelling_the_rebuild_dialog_starts_nothing()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-menu-item").Click();
-        page.WaitForElement(ConfirmDialog);
-
-        page.Find(CancelButton).Click();
-
-        page.WaitForAssertion(() => page.FindAll(ConfirmDialog).Should().BeEmpty());
-        context.ProjectionData.Calls.Should().NotContain("Rebuild:DailySales");
-    }
-
-    // --------------------------------------------------------------------------------------------
-    // One rebuild per projection, and stopping one
-    // --------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// B3: two rebuilds of one projection would race over the same tables, so the button goes away while
-    /// one is running - on every circuit, because the tracker the page reads is the singleton.
-    /// </summary>
-    [Fact]
-    public async Task A_projection_that_is_already_being_rebuilt_cannot_be_rebuilt_again()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData
-            .WithProjection("DailySales")
-            .WithProjection("ShipmentTracker")
-            .WithRunningOperation("abc123", "DailySales");
-
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find("[data-projection='DailySales'] .ms-menu-item .ms-menu-item-detail").TextContent.Should().Contain("already running");
-
-        page.FindAll("[data-projection='ShipmentTracker'] .ms-menu-item .ms-menu-item-detail")
-            .Should().BeEmpty("only the projection being rebuilt is held back");
-    }
-
-    /// <summary>
-    /// The service answers a second rebuild with the running one rather than starting anything, and the
-    /// page says so rather than claiming it started something.
-    /// </summary>
-    [Fact]
-    public async Task A_rebuild_that_was_already_running_is_reported_as_such()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        context.ProjectionData.RebuildStarts = false;
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find(".ms-menu-item").Click();
-        page.WaitForElement(ConfirmDialog);
-
-        page.Find(".ms-confirm-input").Input("DailySales");
-        page.WaitForAssertion(() => page.Find(ConfirmButton).IsBlocked().Should().BeFalse());
-
-        page.Find(ConfirmButton).Click();
-
-        page.WaitForAssertion(() => context.Toasts.Messages.Select(x => x.Message)
-            .Should().Contain(x => x.Contains("already being rebuilt", StringComparison.Ordinal)));
-    }
-
-    /// <summary>
-    /// F8: cancelling a replay leaves a partial projection, so it is offered behind the same capability
-    /// that started it and behind a confirmation that says what it costs.
-    /// </summary>
-    [Fact]
-    public async Task Cancelling_a_running_operation_asks_first_and_then_reaches_the_service()
-    {
-        await using var context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.Find("[data-operation='abc123'] .ms-operation-cancel").Click();
-
-        page.WaitForElement(ConfirmDialog).TextContent.Should().Contain("leaves the projection partial");
-        context.ProjectionData.Calls.Should().NotContain("CancelOperation:abc123");
-
-        page.Find(ConfirmButton).Click();
-
-        page.WaitForAssertion(() => context.ProjectionData.Calls.Should().Contain("CancelOperation:abc123"));
-    }
-
-    [Fact]
-    public async Task Without_the_rebuild_capability_a_running_operation_offers_no_cancel()
-    {
-        await using var context = new StudioComponentContext();
-        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
-        await context.ReadyAsync();
-
-        var page = context.Render<Page>();
-
-        page.FindAll("[data-operation='abc123'] .ms-operation-cancel").Should().BeEmpty();
+        // Every row of the table has the same six columns' worth of cells (3.2.0 removed Actions).
+        page.Find(".ms-projection-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(6);
+        page.Find(".ms-shard-row").Children.Sum(static x => int.Parse(x.GetAttribute("colspan") ?? "1", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(6);
     }
 
     // --------------------------------------------------------------------------------------------
@@ -605,20 +289,16 @@ public class ProjectionsPageTests
         row.QuerySelector(".ms-orphaned-progression-reason")!.TextContent
             .Should().Be("No projection or subscription named RetiredProjection is registered: it was renamed or removed.");
 
-        // Marten's own removal by name is the call the studio's Remove runs (1.2-PROJ), so it is not under the advisor's heading, which
-        // says the studio never runs what is under it: that heading is over the equivalent statement alone. Remove is the only
-        // button here and is off without CorrectProgression.
+        // Marten's own removal by name is the call for the host's own code, beside the advisor's heading over the equivalent
+        // statement for its migrations: the studio runs neither (3.2.0 removed its Remove), so the section has no button.
         page.Find(".ms-orphaned-progression-sql summary").TextContent.Should().Be("For your own migrations - the studio never runs this");
-        page.FindAll(".ms-orphaned-progression-sql .ms-orphaned-progression-calls").Should().BeEmpty("the Remove button runs that call");
-        page.Find(".ms-orphaned-progression-call p").TextContent.Should().Be(MartenStoreText.Instance.OrphanCallLead)
-            .And.Contain("the call the Remove button runs");
+        page.FindAll(".ms-orphaned-progression-sql .ms-orphaned-progression-calls").Should().BeEmpty("the call is the host's code, the SQL its migrations");
+        page.Find(".ms-orphaned-progression-call p").TextContent.Should().Be(MartenStoreText.Instance.OrphanCallLead);
         page.Find(".ms-orphaned-progression-calls").TextContent
             .Should().Be("""await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("RetiredProjection:All");""");
         page.Find(".ms-orphaned-progression-sql-statements").TextContent
             .Should().Be("""DELETE FROM "events"."mt_event_progression" WHERE "name" = 'RetiredProjection:All';""");
-        section.QuerySelectorAll("button").Should().ContainSingle().Which.ClassList.Should().Contain("ms-orphan-remove");
-        page.Find(".ms-orphan-remove").HasAttribute("disabled").Should().BeTrue("CorrectProgression is off");
-        page.Find(".ms-orphan-remove").GetAttribute("title").Should().Contain("Capabilities.CorrectProgression");
+        section.QuerySelectorAll("button").Should().BeEmpty();
 
         // And it is not smuggled into the projections table as a shard of something that is registered.
         page.FindAll("[data-shard='RetiredProjection:All']").Should().BeEmpty();

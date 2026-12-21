@@ -25,7 +25,7 @@ public class HealthBannerSlotTests
             RemedyAvailable: true,
             HostRuns: null);
 
-    private IRenderedComponent<HealthBanner> Banner(StudioComponentContext context, StudioScope scope, List<IReadOnlyList<(string Code, string Title, string? Subject)>> told, long refresh = 0) =>
+    private IRenderedComponent<HealthBanner> Banner(StudioComponentContext context, StudioScope scope, List<IReadOnlyList<string>> told, long refresh = 0) =>
         context.Render<HealthBanner>(p => p
             .Add(x => x.StoreKey, scope.StoreKey)
             .Add(x => x.DatabaseId, scope.DatabaseId)
@@ -33,7 +33,7 @@ public class HealthBannerSlotTests
             .Add(x => x.Codes, ["E05", "D02"])
             .Add(x => x.Layout, StoreHealthBannerSlot.EventTypes)
             .Add(x => x.Refresh, refresh)
-            .Add(x => x.OnFindings, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, found => told.Add(found))));
+            .Add(x => x.OnFindings, Microsoft.AspNetCore.Components.EventCallback.Factory.Create<IReadOnlyList<string>>(this, found => told.Add(found))));
 
     [Fact]
     public async Task Another_scopes_findings_are_not_drawn_under_the_new_scope_while_its_read_is_out()
@@ -43,7 +43,7 @@ public class HealthBannerSlotTests
         context.Health.CachedReadOverride = (scope, _, _) => scope == ScopeA
             ? Task.FromResult<IReadOnlyList<HealthReportFinding>>([Cached("E05", "A's finding")])
             : gate.Task;
-        List<IReadOnlyList<(string Code, string Title, string? Subject)>> told = [];
+        List<IReadOnlyList<string>> told = [];
 
         IRenderedComponent<HealthBanner> cut = Banner(context, ScopeA, told);
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("A's finding"));
@@ -55,7 +55,7 @@ public class HealthBannerSlotTests
         gate.SetResult([Cached("D02", "B's finding")]);
 
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("B's finding"));
-        told.Select(static x => string.Join(",", x.Select(static y => y.Code))).Should().Equal("E05", "D02");
+        told.Select(static x => string.Join(",", x)).Should().Equal("E05", "D02");
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class HealthBannerSlotTests
         context.Health.CachedReadOverride = (scope, _, _) => scope == ScopeA
             ? slowA.Task
             : Task.FromResult<IReadOnlyList<HealthReportFinding>>([Cached("D02", "B's finding")]);
-        List<IReadOnlyList<(string Code, string Title, string? Subject)>> told = [];
+        List<IReadOnlyList<string>> told = [];
 
         IRenderedComponent<HealthBanner> cut = Banner(context, ScopeA, told);
         cut.Render(p => p.Add(x => x.DatabaseId, ScopeB.DatabaseId));
@@ -76,7 +76,7 @@ public class HealthBannerSlotTests
         cut.Render();
 
         cut.Markup.Should().Contain("B's finding").And.NotContain("A's finding");
-        told.Should().ContainSingle().Which.Select(static x => x.Code).Should().Equal("D02");
+        told.Should().ContainSingle().Which.Should().Equal("D02");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class HealthBannerSlotTests
     {
         await using StudioComponentContext context = new();
         context.Health.WithFindings(FakeHealthService.Finding("E05", HealthSeverity.Warning, "Same", HealthArea.Events));
-        List<IReadOnlyList<(string Code, string Title, string? Subject)>> told = [];
+        List<IReadOnlyList<string>> told = [];
 
         IRenderedComponent<HealthBanner> cut = Banner(context, ScopeA, told);
         cut.WaitForAssertion(() => told.Should().HaveCount(1));
@@ -103,11 +103,11 @@ public class HealthBannerSlotTests
     }
 
     [Fact]
-    public async Task A_later_sweep_that_finds_the_same_codes_about_other_subjects_tells_the_page()
+    public async Task A_later_sweep_that_finds_the_same_codes_about_other_subjects_does_not_tell_the_page_again()
     {
         await using StudioComponentContext context = new();
         context.Health.WithFindings(FakeHealthService.Finding("D02", HealthSeverity.Warning, "Same", HealthArea.Daemon) with { Subject = "Orders:All" });
-        List<IReadOnlyList<(string Code, string Title, string? Subject)>> told = [];
+        List<IReadOnlyList<string>> told = [];
 
         IRenderedComponent<HealthBanner> cut = Banner(context, ScopeA, told);
         cut.WaitForAssertion(() => told.Should().HaveCount(1));
@@ -118,7 +118,7 @@ public class HealthBannerSlotTests
         context.Health.WithFindings(FakeHealthService.Finding("D02", HealthSeverity.Warning, "Same", HealthArea.Daemon) with { Subject = "Invoices:All" });
         cut.Render(p => p.Add(x => x.Refresh, 2L));
 
-        cut.WaitForAssertion(() => told.Should().HaveCount(2));
-        told[1].Should().ContainSingle().Which.Subject.Should().Be("Invoices:All", "the rebuild dialog's warnings follow the subject, not only the code");
+        context.Health.CachedReads.Should().HaveCount(3, "each tick re-reads the cache");
+        told.Should().HaveCount(1, "the page is told the codes, and they did not change");
     }
 }

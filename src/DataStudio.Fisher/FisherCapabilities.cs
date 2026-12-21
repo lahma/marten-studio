@@ -20,15 +20,6 @@ public sealed class FisherCapabilities
     /// <summary>Archive event streams.</summary>
     public bool ArchiveStreams { get; set; }
 
-    /// <summary>Start and stop projection agents and the async daemon hosted in this process.</summary>
-    public bool ControlDaemon { get; set; }
-
-    /// <summary>Rebuild projections.</summary>
-    public bool RebuildProjections { get; set; }
-
-    /// <summary>Advance the high-water mark or correct projection progression in the database.</summary>
-    public bool CorrectProgression { get; set; }
-
     /// <summary>Apply pending schema changes to a store's database.</summary>
     public bool ApplySchemaChanges { get; set; }
 
@@ -63,9 +54,6 @@ public sealed class FisherCapabilities
         EditDocuments = true,
         DeleteDocuments = true,
         ArchiveStreams = true,
-        ControlDaemon = true,
-        RebuildProjections = true,
-        CorrectProgression = true,
         ApplySchemaChanges = true,
         CompactStreams = true,
         RunSql = true,

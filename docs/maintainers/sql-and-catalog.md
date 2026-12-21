@@ -201,11 +201,10 @@ like everything else except a value the read bound, echoed as typed; the Schema 
 outright when it cannot read the schema list to check it, and a failed apply's Activity entry carries its SQLSTATE, the
 words staying in event 9206. Row reads do not pin `search_path`: a bare `=` must find `citext`'s own operator, and an
 unqualified name names no schema.
-**Reach, not scope.** An operation Marten runs over a whole database (a progression correction, a rebuild, a high-water
-restart, a store-global agent, cancelling a rebuild, the dead-letter "Rewind subscription") is
+**Reach, not scope.** An operation Marten runs over a whole database (the dead-letter "Rewind subscription") is
 authorized as `(store, database, null)` unless the database is exclusively the selected tenant's (`DatabaseReach`: not pooled, no twin,
 `TenantIds` exactly the tenant, and not the tenancy's default database *while an untenanted session can reach it*, which on a static multi-tenancy with default-tenant usage off none can, and which a single-server tenancy (Marten 10 and later) has none of, so a database of it is that tenant's alone when its name is the tenant's id (Marten's default naming, after `TenantIdStyle`'s correction) and it lists that tenant alone, with the same limits (a database a tenant was mapped to with `InDatabaseNamed` under another name stays asked as a whole); see [authorization.md](authorization.md#the-marten-modules-reach-rule)), never on a sharded
-tenancy (removing an orphaned progression row never takes that exception: it is always `(store, database, null)`), which pools tenants; a schema apply, which is always asked `(store, database, null)` and never takes the exception; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
+tenancy, which pools tenants; a schema apply, which is always asked `(store, database, null)` and never takes the exception; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
 `TenantId = null`, as nothing narrows a typed statement to a tenant. The one exception is the dead-letter rewind under
 `UseTenantPartitionedEvents` since Marten 9.51 with JasperFx 2.91, whose
 per-tenant overload touches only that tenant's agents and dead letters (#5700, jasperfx#1025): it is authorized as
@@ -216,10 +215,7 @@ overload starts the tenant's agents wherever it is asked. There the store-global
 checks in order, one statement proving every sequence in scope (`EventQueryBuilder.BuildSequencesInScope`), its
 commit (`CommitSkipAsync`, which `StorageEnsuringCallTests` holds to those two callers) and one audit entry naming the
 group and the count; under `UseTenantPartitionedEvents` it runs in one tenant, never a loop over several. The studio
-removes an orphaned progression row (`ProgressionRowClassifier`, from `AllShards()`) only under `CorrectProgression`, asked
-as `(store, database, null)`, after reading the table again (1.2), and refuses Start and the
-store-global Rewind on a HotCold node whose distributor holds no lock (`DaemonLeadership`, M47). A tenant's database is
-found without asking a dynamic tenancy for a tenant it lacks (`DatabaseReach.FindTenantDatabaseAsync`). Enumerating
+refuses the store-global Rewind on a HotCold node whose distributor holds no lock (`DaemonLeadership`, M47). Enumerating
 a dynamic tenancy's databases (`AllDatabases()`, `Tenancy.DescribeDatabasesAsync()`, 9.50.1's
 `IEventStore.TryDescribeDatabasesAsync()`) is not read-only at any Marten through 9.57.0, and the studio, enumerating
 on the first navigation, can be the first caller: a known limit, not a per-poll cost. Measurements, history and

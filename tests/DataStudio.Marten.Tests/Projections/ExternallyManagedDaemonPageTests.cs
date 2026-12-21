@@ -10,20 +10,9 @@ namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
 /// A store whose async projections an external system runs, as the projections screen and the Overview
-/// draw it: "External", a sentence saying whose controls these are, and no controls.
+/// draw it: "External", a sentence saying whose controls these are, and no controls - since 3.2.0 the
+/// page has none for any store, and this one names who runs its projections instead.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Hidden rather than disabled, unlike the not-hosted case: a disabled control says "set something and
-/// this works", and for an externally managed store nothing a host could set would make pausing or
-/// rebuilding from here right. The progression corrections stay, because they are writes against the
-/// progression table and need no daemon at all.
-/// </para>
-/// <para>
-/// None of this is the enforcement. <see cref="DaemonLogHygieneTests" /> proves the service refuses every
-/// daemon control for such a store without asking its coordinator anything (AGENTS.md hard rule 5).
-/// </para>
-/// </remarks>
 public class ExternallyManagedDaemonPageTests
 {
     [Fact]
@@ -46,7 +35,7 @@ public class ExternallyManagedDaemonPageTests
     }
 
     [Fact]
-    public async Task The_daemon_controls_are_not_offered_and_the_progression_corrections_are()
+    public async Task No_daemon_control_is_offered()
     {
         await using var context = new StudioComponentContext().WithAllCapabilities();
         context.ProjectionData.WithExternallyManagedDaemon().WithProjection("DailySales");
@@ -54,25 +43,15 @@ public class ExternallyManagedDaemonPageTests
 
         var page = context.Render<Page>();
 
-        foreach (string selector in new[]
-                 {
-                     ".ms-daemon-pause", ".ms-daemon-resume", ".ms-daemon-restart-high-water",
-                     ".ms-shard-start", ".ms-shard-stop", ".ms-menu-item",
-                 })
+        foreach (string selector in ProjectionsPageTests.RemovedControls)
         {
-            page.FindAll(selector).Should().BeEmpty($"'{selector}' belongs to the system that runs these projections");
+            page.FindAll(selector).Should().BeEmpty($"'{selector}' is not on the page, and the daemon is the external system's");
         }
-
-        page.FindAll(".ms-daemon-unavailable").Should().BeEmpty("the card has already said it, in the right words");
-
-        page.Find(".ms-daemon-advance-high-water").HasAttribute("disabled").Should().BeFalse();
-        page.Find(".ms-daemon-correct-progression").HasAttribute("disabled").Should().BeFalse();
     }
 
     /// <summary>
-    /// A capability that is off is not advertised for controls that are not on the page: telling a host
-    /// to set <c>ControlDaemon</c> for a store whose daemon is somebody else's would be advice that does
-    /// nothing.
+    /// No capability is advertised for a control that is not on the page: since 3.2.0 there is none to advertise, and for a
+    /// store whose daemon is somebody else's it would have been advice that does nothing.
     /// </summary>
     [Fact]
     public async Task No_capability_notice_is_shown_for_controls_that_are_not_offered()
@@ -83,8 +62,9 @@ public class ExternallyManagedDaemonPageTests
 
         var page = context.Render<Page>();
 
-        page.Markup.Should().NotContain("Pausing and resuming the projection daemon");
-        page.Markup.Should().Contain("Advancing the high water mark and correcting progression");
+        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
+        page.Markup.Should().NotContain("Pausing and resuming the projection daemon")
+            .And.NotContain("Advancing the high water mark and correcting progression");
     }
 
     [Fact]

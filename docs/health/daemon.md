@@ -71,11 +71,11 @@ minute at most, however many people press Explain - the read is shared across ci
 applied to it afresh - and a session's statement is masked for that visitor's withheld schemas (D27), or withheld
 outright when those cannot be read.
 
-What to do: end the transaction that holds it - Explain names it - or use **Advance high water mark** on the
-projections screen (`CorrectProgression`), which moves the mark to the latest committed event; anything that later
-commits inside the gap is then never projected. Since Marten 9.52 (#5738) the advance first ensures the event store's
-storage, so under each database's `AutoCreate` - every database of the store when no tenant is selected - the first
-press in a process may create or migrate the event store's tables; and on a store that numbers events per tenant it
+What to do: end the transaction that holds it - Explain names it - or advance the mark from the application's own code
+(`store.Advanced.AdvanceHighWaterMarkToLatestAsync`, or JasperFx's `projections` command), which moves it to the latest
+committed event; anything that later commits inside the gap is then never projected. Since Marten 9.52 (#5738) the
+advance first ensures the event store's storage, so under each database's `AutoCreate` - every database of the store
+when no tenant is given - the first call in a process may create or migrate the event store's tables; and on a store that numbers events per tenant it
 moves the selected tenant's own mark, or every tenant's. The dialog says which. To bound
 future stalls, at the same cost:
 
@@ -110,8 +110,8 @@ written for that long - a hung daemon, or a lock that outlived the process. Who 
 client address) is shown only with `ViewDatabaseActivity`.
 
 Never raised for `DaemonMode.ExternallyManaged` (Wolverine's leadership uses lock ids of its own: D03 alone
-applies), for a daemon hosted in this process that says it is running, while the Marten module's own coordinator
-pause is recorded, or within `2 x SlowPollingTime + 1 min` of the start of a process that hosts a daemon - a
+applies), for a daemon hosted in this process that says it is running, or within `2 x SlowPollingTime + 1 min` of the
+start of a process that hosts a daemon - a
 HotCold node just restarted holds no lock and has written nothing yet, and is starting, not dead. Another store
 sharing this database with the same `DaemonLockId` would count as a holder; Marten asks for a lock id unique to
 each application on a database.
@@ -175,11 +175,10 @@ at N ev/s, caught up in ~T", which the check's status row says. The projections 
 own, from its own samples (below); it falls back to this check's arithmetic only while it has too few of them.
 
 **Only a shard that runs, moves, and is slower than its arrivals.** A lag grows for reasons that have nothing to do
-with speed, and each is somebody else's, so D04 says nothing of a shard while the Marten module's coordinator pause is
-recorded (every lag grows, by design), while its projection is known to be rebuilt (the position starts again from
+with speed, and each is somebody else's, so D04 says nothing of a shard while its projection is known to be rebuilt (the position starts again from
 zero), while its agent here is paused or stopped (D05), when it has not moved while the advisor watched (stalled, D03,
 or not run, D02), or when the high-water mark has not moved (held behind a gap, D01). The status line says which. The
-projections screen's own arrow is withheld for the pause and the agent alone: a stall is coloured and said on its
+projections screen's own arrow is withheld for the agent alone: a stall is coloured and said on its
 chart, and a rebuild's catching up is what its estimate is for.
 
 Thresholds, in this order: the host's `MartenOptions.ProjectionThresholds` for the shard's projection (1.2: `o.ProjectionThresholds["Trips"] =
@@ -213,7 +212,7 @@ restarted", for one that fails again every time it is started.
 
 Two sources: the daemon hosted in this process says what each agent is doing now; the progression table says what
 the node that ran the shard last wrote, under `Events.EnableExtendedProgressionTracking` only (off by default:
-K02). A stop with no failure - the studio's own coordinator pause, a host shutting down - is not reported, and
+K02). A stop with no failure - a coordinator pause, a host shutting down - is not reported, and
 whether anything runs the daemon at all is D02's.
 
 **A shard that keeps failing reads Running between attempts.** What the coordinator starts is a new agent, which
@@ -235,10 +234,7 @@ failure, and - for a studio beside a daemon in another process,
 which has only the row - every check that lands there. The memory is the advisor's own, kept only while a page is
 open.
 
-Classified where JasperFx classifies: a start the Marten module asked for and the daemon refused carries
-`ShardStartException.Reason` (`AgentPaused`, `HighWaterNotRunning`, `ShardNotRegistered`, `StartRace`, `Faulted`,
-`Rebuilding`) and whether a retry is expected to help (JasperFx 2.76+, Marten 9.41+); a live failure is classified
-as transient or permanent by `TransientFailures.IsTransient` where it exists (JasperFx 2.89, Marten 9.50.3+). A
+Classified where JasperFx classifies: a live failure is classified as transient or permanent by `TransientFailures.IsTransient` where it exists (JasperFx 2.89, Marten 9.50.3+). A
 tenant's shard names that tenant, so its finding needs `ViewDatabaseActivity` and the store policy for that
 tenant.
 
@@ -261,18 +257,6 @@ this process says the failure is one - its live exception, through JasperFx's ow
 says it is not, the line stands as it is; and where nothing can say - every failure read back from
 `mt_event_progression`, which keeps only the category and the text - the line carries that exception. (Before 9.52 such
 an error escaped unwrapped and the shard paused as `Other`; the floor is past that.)
-
-**Starting a shard during a rebuild.** Since Marten 9.50 (JasperFx 2.86) the daemon refuses a continuous start while
-the shard's projection is being rebuilt, and the Marten module says it was refused and records why. (Before 9.50 a rebuild
-started outside the Marten module was invisible, nothing refused the start, and the continuous agent it started wrote the
-shard's progression row beside the replay: whichever inserted second failed on `pk_mt_event_progression` (23505), and
-the rebuild could be the one that failed - measured at 9.39. The floor is past that.) A rebuild the Marten module itself is
-running refuses the start too.
-
-**Stopping.** Pause, Stop and Rebuild give each agent `Projections.StopAndDrainTimeout` (5 s by default) to finish
-the page it is processing, and cancel what is still running then. JasperFx applies that bound only when it is greater
-than zero: a zero, negative or infinite timeout lets a stopping agent finish however long its page takes, and the
-projections screen says "no time limit" rather than quoting it.
 
 ## D06 Dead letters accumulating
 
@@ -395,16 +379,15 @@ Marten release writes it. `ShardMode.rebuilding` is stamped only on the in-memor
 (jasperfx#681). The check still reads the column, and believes a `rebuilding` that a host's own tooling wrote.
 
 What it watches instead is the position itself, sampled into the advisor's history at every regular sweep. A fall
-between two samples is explained away when this process's studio rebuilt or rewound that projection around then, or
+between two samples is explained away when this process's studio rewound that projection around then, or
 when this process is rebuilding it now - its tracker's latest state says so, or
 `IProjectionDaemon.IsRebuilding` does (a daemon that does not track rebuilds answers `false`, which proves nothing,
 so that answer only ever explains a finding away). A fall is also explained away when the store-global high-water
 mark, sampled beside the shards, fell in the same interval: Marten's `TryCorrectProgressInDatabaseAsync` - the
-studio's Correct progression, Marten's CLI, another process - rewrites every progression row, the mark's included,
+application's own code, Marten's CLI, another process - rewrites every progression row, the mark's included,
 when the mark is ahead of the event sequence, and that is a correction, not a rebuild. What is left was run by
 another process, or by hand: while the shard climbs it is being replayed there (Info); once it has stood still
-below the mark for ten minutes the replay stopped half-way (Warning). A rebuild started from this studio that
-failed or was cancelled below the mark is named as such (Warning). Nothing is said once the shard is back at the
+below the mark for ten minutes the replay stopped half-way (Warning). Nothing is said once the shard is back at the
 mark, or back past where the replay began - the high-water mark sampled with the fall, or without that sample the
 highest position the history holds before it. A healthy shard under steady appends sits a few events behind the
 current mark, so that mark alone would keep calling a finished replay unfinished; and a rebuild restarted part-way
@@ -456,13 +439,12 @@ What to do, read at `V9.39.0`, `v9.51.0` and `V9.54.1`:
 - **`mark-ahead`** gets one of three remedies, and which one depends first on whether D09 also reports
   `sequence-behind`:
   - **The sequence is behind the events too** - the commonest state, a `RESTART` under a table full of events. Do not
-    run **Correct progression**: Marten would set the mark and every shard back to the sequence's `last_value`, and
+    run Marten's correction (`TryCorrectProgressInDatabaseAsync`): it would set the mark and every shard back to the sequence's `last_value`, and
     every event above it up to the mark, which the daemon has already processed, would be processed again. The remedy is
     the `sequence-behind` repair alone. It moves the sequence past the events and past the mark alike: one repair for
     both findings, not two.
-  - **The sequence is not behind the events, and the mark is above `last_value`**: the projections screen's **Correct
-    progression** (`Capabilities.CorrectProgression`), which runs Marten's own
-    `store.Advanced.TryCorrectProgressInDatabaseAsync`. Marten sets the mark and every shard's row back to the
+  - **The sequence is not behind the events, and the mark is above `last_value`**: Marten's own
+    `store.Advanced.TryCorrectProgressInDatabaseAsync`, from the application's own code. Marten sets the mark and every shard's row back to the
     sequence's `last_value`, leaving its own allocation-fence and stuck-gap rows alone, and it does so only while the
     mark is above that value. Every event appended since the reset at a number at or below it is then treated as
     processed, so rebuild the projections that should hold those events - a rebuild empties the projection's tables
@@ -476,7 +458,7 @@ What to do, read at `V9.39.0`, `v9.51.0` and `V9.54.1`:
     event at the mark's number has been taken, and the projections that should hold it need a rebuild.
   - A shard past the mark itself keeps its own remedy, a rebuild or a rewind, after either repair. The repair leaves the
     sequence at the mark at least, so the rewind's floor is the mark.
-- **`shard-ahead`**: Correct progression does nothing here, because the mark is not ahead. Either fix leaves the shard
+- **`shard-ahead`**: Marten's correction does nothing here, because the mark is not ahead. Either fix leaves the shard
   where the events are:
   - rebuild the projection, which empties its tables and replays from the first event to the mark;
   - or rewind the subscription to the lower of the mark and the highest number the sequence has handed out (that
@@ -546,18 +528,16 @@ version sets `GateSideEffectsBehindPriorVersion`. The daemon reads the highest p
 version starts, and suppresses side effects for events up to its position. Removing it before the new version has passed
 that position raises side effects again for events the prior version already handled.
 
-There is no `StoreOptions` line, and whether to remove a row is the host's decision; the studio removes one only for a
-visitor whose host enabled `Capabilities.CorrectProgression` and whose store and write policies allow the database as a
-whole (whatever tenant is selected), after a confirmation and a second read of the table. Marten
+There is no `StoreOptions` line, and whether to remove a row is the host's decision, made in its own code or migrations:
+the studio removes none. Marten
 removes one by its exact name, whether or not a projection of that name is registered, with
 `IEventDatabase.DeleteProjectionProgressByShardNameAsync` (marten#4785, jasperfx#473; public at `V9.39.0` and `v9.54.2`,
 and it first ensures the event store's storage, as every write to it does). `IEventStore.DeleteProjectionProgressAsync`,
 which takes a projection's name, looks it up among the registered projections and throws `ArgumentOutOfRangeException`
 for any other, so it cannot. The finding's remedy is that call, for each row the daemon does not read; a tenant's row is
 said in words. The projections screen lists the rows under **Orphaned progression rows** - counted for everyone the scope
-admits, named for a visitor the store policy allows for the database as a whole - with Marten's call for each, which the
-screen's Remove button runs where `CorrectProgression` is on, and the equivalent statement for each, which the studio
-never runs, under "For your own migrations - the studio never runs this":
+admits, named for a visitor the store policy allows for the database as a whole - with Marten's call for each, and the
+equivalent statement for each, which the studio never runs, under "For your own migrations - the studio never runs this":
 
 ```csharp
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("TripsBeforeRename:All");

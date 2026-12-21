@@ -699,79 +699,43 @@ public class MartenApiSurfaceTest
     }
 
     /// <summary>
-    /// DB-0-fix, item 9: the two progression corrections have no per-database form at the floor, so the
-    /// studio authorizes every database they reach instead - and this is what says so, member by member.
+    /// The progression calls the health advisor's remedies (D01, D09, D10) and <c>docs/upgrading.md</c> name in place of the
+    /// controls 3.2.0 removed.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Read at tag <c>V9.31.0</c> (<c>git -C D:\Work\marten show V9.31.0:src/Marten/AdvancedOperations.cs</c>,
-    /// 2026-09-29): <c>AdvanceHighWaterMarkToLatestAsync(CancellationToken)</c> and
-    /// <c>TryCorrectProgressInDatabaseAsync(CancellationToken)</c> loop over <c>Tenancy.BuildDatabases()</c>
-    /// and run a <c>HighWaterDetector</c> against <em>every</em> database; the <c>(string tenantId,
-    /// CancellationToken)</c> overloads run one against
-    /// <c>Tenancy.GetTenantAsync(TenantIdStyle.MaybeCorrectTenantId(tenantId)).Database</c>. The detector,
-    /// <c>Marten.Events.Daemon.HighWater.HighWaterDetector</c>, is internal. <c>IMartenStorage.AllDatabases()</c>
-    /// is <c>Tenancy.BuildDatabases().OfType&lt;IMartenDatabase&gt;()</c> in <c>DocumentStore.IMartenStorage.cs</c>,
-    /// which is why the studio's every-database check enumerates exactly the set the correction walks.
-    /// </para>
-    /// <para>
-    /// The overload lists are asserted <em>whole</em>. A Marten that grows a per-database overload - one
-    /// taking an <c>IMartenDatabase</c> or a <c>DatabaseId</c> - fails here, and that is the moment for
-    /// <c>ProjectionDataService.AdvancedAsync</c> to call it and stop asking about databases the visitor
-    /// did not select.
-    /// </para>
-    /// <para>
-    /// <b>The per-database form arrived somewhere else.</b> Marten 9.52 (#5738, jasperfx#1031) implements
-    /// <c>IEventStore.AdvanceHighWaterMarkToLatestAsync(IEventDatabase, string?, long?, CancellationToken)</c> on
-    /// <c>DocumentStore</c> - a compare-and-set advance of the one database it is handed - so the lists below stay whole
-    /// while the signal they were written to raise has fired. The last assertion says where it lives;
-    /// calling it, and asking <c>(store, database, null)</c> instead
-    /// of every database, is 0.6's.
-    /// </para>
+    /// Read at tag <c>V9.31.0</c>: <c>AdvanceHighWaterMarkToLatestAsync(CancellationToken)</c> and
+    /// <c>TryCorrectProgressInDatabaseAsync(CancellationToken)</c> loop over <c>Tenancy.BuildDatabases()</c> and act on every database.
+    /// Marten 9.52 (#5738, jasperfx#1031) implements <c>IEventStore.AdvanceHighWaterMarkToLatestAsync(IEventDatabase, string?, long?,
+    /// CancellationToken)</c> on <c>DocumentStore</c>, the compare-and-set advance of one database. An orphaned progression row is
+    /// removed with <c>IEventDatabase.DeleteProjectionProgressByShardNameAsync</c>, which <c>MartenDatabase</c> implements.
     /// </remarks>
     [Fact]
-    public void The_progression_corrections_reach_every_database_and_have_no_per_database_form()
+    public void The_progression_calls_the_remedies_and_the_upgrading_guide_name_are_there()
     {
         var advanced = typeof(AdvancedOperations);
 
-        foreach (string name in new[] { "AdvanceHighWaterMarkToLatestAsync", "TryCorrectProgressInDatabaseAsync" })
-        {
-            advanced.GetMethods(MemberFlags).Where(x => x.Name == name).Select(Describe).Should().BeEquivalentTo(
-                ["(CancellationToken)", "(String, CancellationToken)"],
-                "{0} has a store-wide and a tenant form and nothing narrower; a per-database overload is the signal to use it",
-                name);
-        }
+        RequireMethod(advanced, "AdvanceHighWaterMarkToLatestAsync", typeof(CancellationToken)).ReturnType.Should().Be<Task>();
+        RequireMethod(advanced, "TryCorrectProgressInDatabaseAsync", typeof(CancellationToken)).ReturnType.Should().Be<Task>();
 
-        Type? detector = advanced.Assembly.GetType("Marten.Events.Daemon.HighWater.HighWaterDetector");
-        detector.Should().NotBeNull("the per-database type the corrections are built on");
-        detector!.IsPublic.Should().BeFalse("if it became public, the studio could run it against the one database it authorized");
-
-        // What the tenant form reaches, spelled the way the studio asks it.
-        RequireProperty(typeof(IReadOnlyStoreOptions), "TenantIdStyle").PropertyType.Should().Be<TenantIdStyle>();
-        RequireProperty(typeof(IReadOnlyStoreOptions), "Tenancy").PropertyType.Should().Be<ITenancy>();
-        RequireMethod(typeof(ITenancy), "GetTenantAsync", typeof(string)).ReturnType.Should().Be<ValueTask<Tenant>>();
-        RequireProperty(typeof(Tenant), "Database").PropertyType.Should().Be<IMartenDatabase>();
-        RequireMethod(typeof(TenantIdStyleExtensions), "MaybeCorrectTenantId", typeof(TenantIdStyle), typeof(string))
-            .ReturnType.Should().Be<string>();
-
-        // Where the per-database form lives: on JasperFx's IEventStore, declared from JasperFx.Events 2.92 and implemented
-        // by DocumentStore from Marten 9.52 - at the floor, so it is simply there.
         typeof(JasperFx.Events.IEventStore).GetMethods(MemberFlags)
             .Where(static x => x.Name == "AdvanceHighWaterMarkToLatestAsync" && x.GetParameters().Length == 4)
             .Should().ContainSingle("the per-database compare-and-set form (JasperFx.Events 2.92, Marten 9.52)");
+
+        RequireMethod(typeof(JasperFx.Events.IEventDatabase), "DeleteProjectionProgressByShardNameAsync", typeof(string), typeof(CancellationToken))
+            .ReturnType.Should().Be<Task>();
     }
 
     /// <summary>
-    /// DB-0-fix-2, B1: a tenant correction reaches the tenant's whole database unless that database is
-    /// exclusively the tenant's - and <c>DatabaseReach.IsExclusivelyTenantsAsync</c> decides that from these
-    /// members.
+    /// DB-0-fix-2, B1: an operation on a tenant's database (a rewind, a stream's archive or compaction) reaches the whole
+    /// database unless that database is exclusively the tenant's - and <c>DatabaseReach.IsExclusivelyTenantsAsync</c> decides
+    /// that from these members.
     /// </summary>
     /// <remarks>
     /// <c>IDatabase.TenantIds</c> is the list every tenancy fills for a database (<c>ForTenants</c>, the
     /// master table, a shard's assignments); <c>ITenancy.Default</c> is where untenanted writes land;
     /// <c>DatabaseId.Identity</c> is how two <c>MartenDatabase</c> objects over one physical database are
-    /// told to be one. <c>ShardName.TryParse</c> and <c>ShardName.TenantId</c> are what say whether an
-    /// agent is one tenant's (<c>DatabaseReach.TenantOfShard</c>).
+    /// told to be one. <c>ShardName.TryParse</c> and <c>ShardName.TenantId</c> are what say whether a
+    /// shard is one tenant's (<c>DatabaseReach.TenantOfShard</c>).
     /// </remarks>
     [Fact]
     public void What_decides_whether_a_database_is_exclusively_one_tenants_is_there()
@@ -887,41 +851,29 @@ public class MartenApiSurfaceTest
     // The async daemon
     // --------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// What the projections screen reads of the daemon, the rewind the dead-letter screen makes, and the calls
+    /// <c>docs/upgrading.md</c> and D09's remedy name in place of the controls 3.2.0 removed.
+    /// </summary>
     [Fact]
-    public void IProjectionDaemon_exposes_every_control_the_projections_screen_offers()
+    public void IProjectionDaemon_has_what_the_screens_read_and_the_calls_the_upgrading_guide_names()
     {
         var daemon = typeof(IProjectionDaemon);
 
-        RequireMethod(daemon, "StartAllAsync").ReturnType.Should().Be<Task>();
-        RequireMethod(daemon, "StopAllAsync").ReturnType.Should().Be<Task>();
-        RequireMethod(daemon, "StartAgentAsync", typeof(string), typeof(CancellationToken));
-        RequireMethod(daemon, "StartAgentAsync", typeof(ShardName), typeof(CancellationToken));
-        RequireMethod(daemon, "StopAgentAsync", typeof(string), typeof(Exception));
-        RequireMethod(daemon, "StopAgentAsync", typeof(ShardName), typeof(Exception));
         RequireMethod(daemon, "CurrentAgents").ReturnType.Should().Be<IReadOnlyList<ISubscriptionAgent>>();
         RequireProperty(daemon, "Tracker").PropertyType.Should().Be<ShardStateTracker>();
         RequireProperty(daemon, "IsRunning").PropertyType.Should().Be<bool>();
         RequireMethod(daemon, "HasAnyPaused").ReturnType.Should().Be<bool>();
-        RequireMethod(daemon, "EjectPausedShard", typeof(string));
-
-        // Three parameters, not two: pausing names the projection AND the tenant.
-        RequireMethod(daemon, "PauseShardAsync", typeof(string), typeof(string), typeof(CancellationToken));
 
         // The rewind the dead-letter screen offers. sequenceFloor and timestamp are optional and the
         // CancellationToken sits in the middle rather than last, so it cannot be passed positionally last.
         RequireMethod(daemon, "RewindSubscriptionAsync",
             typeof(string), typeof(CancellationToken), typeof(long?), typeof(DateTimeOffset?));
-        RequireMethod(daemon, "RestartHighWaterAgentAsync", typeof(CancellationToken));
 
-        // Eight RebuildProjectionAsync overloads - by name, by type and by view, each with and without a
-        // shard timeout, plus two tenant-scoped ones. The studio drives the string-named ones, so a
-        // rebuild can be started from a projection name read straight off the screen.
-        RequireMethod(daemon, "RebuildProjectionAsync", typeof(string), typeof(CancellationToken));
-        RequireMethod(daemon, "RebuildProjectionAsync", typeof(string), typeof(string), typeof(CancellationToken));
+        RequireMethod(daemon, "StartAgentAsync", typeof(string), typeof(CancellationToken));
+        RequireMethod(daemon, "StopAgentAsync", typeof(string), typeof(Exception));
+        RequireMethod(daemon, "RestartHighWaterAgentAsync", typeof(CancellationToken));
         RequireMethod(daemon, "RebuildProjectionAsync", typeof(string), typeof(TimeSpan), typeof(CancellationToken));
-        RequireMethod(daemon, "RebuildProjectionAsync",
-            typeof(string), typeof(string), typeof(TimeSpan), typeof(CancellationToken));
-        daemon.GetMethods(MemberFlags).Count(x => x.Name == "RebuildProjectionAsync").Should().Be(8);
     }
 
     /// <summary>U15: which coordinator type to resolve, and when it is registered at all.</summary>
@@ -961,8 +913,7 @@ public class MartenApiSurfaceTest
     }
 
     /// <summary>
-    /// P5-fix-2: the only two controls that survive the coordinator, and the interval that undoes the
-    /// others.
+    /// P5-fix-2: the pause and resume <c>docs/upgrading.md</c> names, and the leadership interval the daemon card reads.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -973,7 +924,7 @@ public class MartenApiSurfaceTest
     /// from that map. <c>PauseAsync()</c> is the one that holds, because it stops the loop first.
     /// </para>
     /// <para>
-    /// The interval it holds against is <c>DaemonSettings.LeadershipPollingTime</c>, an <c>int</c> of
+    /// That interval is <c>DaemonSettings.LeadershipPollingTime</c>, an <c>int</c> of
     /// <em>milliseconds</em>. Getting at it is the awkward part, and this fact pins the route: neither
     /// <c>IReadOnlyStoreOptions</c> (no <c>Projections</c> member at all - the plan named
     /// <c>store.Options.Projections</c>, which does not exist on what <c>IDocumentStore.Options</c>
@@ -995,14 +946,6 @@ public class MartenApiSurfaceTest
         // Milliseconds, and an int - not a TimeSpan.
         RequireProperty(typeof(DaemonSettings), "LeadershipPollingTime").PropertyType.Should().Be<int>();
         new DaemonSettings().LeadershipPollingTime.Should().Be(5000, "the documented default");
-
-        // And the interval the same loop uses instead while any resolved daemon has a paused agent:
-        // ProjectionCoordinatorBase ends each pass with Task.Delay(agentPauseTime) rather than the
-        // leadership interval whenever ResolvedDaemons().Any(x => x.HasAnyPaused()). A TimeSpan where
-        // the other is an int of milliseconds, and five times shorter by default - which is why the
-        // studio's refusal hint quotes the smaller of the two.
-        RequireProperty(typeof(DaemonSettings), "AgentPauseTime").PropertyType.Should().Be<TimeSpan>();
-        new DaemonSettings().AgentPauseTime.Should().Be(TimeSpan.FromSeconds(1), "the documented default");
 
         // The two members the plan reached for, neither of which exists.
         typeof(IReadOnlyStoreOptions).GetProperty("Projections").Should().BeNull(

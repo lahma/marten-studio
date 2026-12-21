@@ -74,14 +74,15 @@ The long form is in [`security.md`](security.md). The short form:
 - **Audit.** Every mutating operation and every refusal is written to a 500-entry in-memory ring (the
   Activity page) *and* to your `ILogger` under the reserved event ids **9200–9299**, which is the copy
   that survives a deployment. 9200 `ActionPerformed`, 9201 `ActionFailed` (the operation ran, or was attempted, and failed), 9202 `CapabilityDenied`, 9203
-  `ScopeAuthorizationDenied`, 9204 `SqlExecuted`, 9205 `SqlRejected`, 9206 `SchemaChangeApplied`, 9207
-  `ProjectionRebuildStarted`, 9208 `ProjectionRebuildFinished`, 9209 `DaemonControlRequested`, 9210
+  `ScopeAuthorizationDenied`, 9204 `SqlExecuted`, 9205 `SqlRejected`, 9206 `SchemaChangeApplied`, 9209
+  `DaemonControlRequested` (a dead letter's rewind), 9210
   `StoreUnavailable`, 9211 `DocumentWriteRoundTripDropped`, 9232 `ActionRefused` (the studio's own guard said no before the operation ran: a capability that is off, a policy that refused, or a rule that refuses what was typed; the Activity page tells it as *refused*, apart from *failed*, and names the capability when the refusal has one). A database browser's first read of a
   relation's rows is 9235 and an opened row 9236, a read of other sessions' details is 9245, a LINQ
   mode run, refusal and Postgres failure are 9260, 9261 and 9262, a bloat measure is audited as "Measure bloat", a
-  finding's action as its own name ("Find the longest streams", "What-if foreign key lookup", "Try indexes for a table"), an orphaned progression row's removal is 9225 and its refusal 9226, Tenants' first read of per-tenant estimates in a circuit is 9265, and the Statements page's first read in a circuit is 9452. The ranges 9200–9299, 9300–9329 and 9400–9519 (and 9600–9699, the Kafka module's) are
+  finding's action as its own name ("Find the longest streams", "What-if foreign key lookup", "Try indexes for a table"), Tenants' first read of per-tenant estimates in a circuit is 9265, and the Statements page's first read in a circuit is 9452. The ranges 9200–9299, 9300–9329 and 9400–9519 (and 9600–9699, the Kafka module's) are
   reserved. Every value a visitor could shape - a typed `?store=`, a statement, a reason - reaches the log escaped and
-  bounded, so it cannot write a log line of any length or forge a second one.
+  bounded, so it cannot write a log line of any length or forge a second one. 9207, 9208, 9225 and 9226 were retired in
+  3.2.0 with the projection daemon's controls, and are never reused.
 - **Log levels.** A state the host configured is not a warning. No async daemon in this process, a
   daemon run by an external system (`AsyncMode = ExternallyManaged`, which Wolverine's managed
   distribution sets), event tables that do not exist yet, a speculative count or a query of your own
@@ -183,12 +184,10 @@ The long form is in [`security.md`](security.md). The short form:
   (`UseTenantPartitionedEvents`), Skip event and Rewind subscription acting on one tenant (9.51; a rewind is offered
   only for a tenant whose agent the daemon in this process runs). A stream whose folded events carry DCB tags compacts,
   and its tag rows go with them (9.51). The Schema screen's Check, Preview and Generate script buttons create nothing
-  (9.50.3). A rebuild replays from the projection's start floor rather than from the first event, so the rebuild dialog
-  names the floor stored for it in `mt_event_projection_floors` (read with the studio's own SQL) and says that a floor
-  set in code may apply; D05 does not offer `SkipApplyErrors` for a database error in projection code, which pauses the
-  shard at any setting and is never dead-lettered (9.52); and the Advance high water mark dialog says that the advance
-  first ensures the event store's storage - with no tenant selected in every database of the store, each under its own
-  `AutoCreate` - and, on a store that numbers events per tenant, which tenants' marks it moves. The edit dialog shows
+  (9.50.3). A replay from a projection's start begins at the floor stored for it in `mt_event_projection_floors` (read
+  with the studio's own SQL) rather than at the first event, and the dead letters' rewind dialog counts the events from
+  there; D05 does not offer `SkipApplyErrors` for a database error in projection code, which pauses the shard at any
+  setting and is never dead-lettered (9.52). The edit dialog shows
   Marten's own preview of a save (9.53). Compacting a stream that folds to nothing leaves it alone (9.57, JasperFx/marten#5797).
 - **Enumerating a dynamic tenancy's databases is not read-only**, at any Marten through 10.0.1.
   `AllDatabases()` and `DescribeDatabasesAsync()` build the tenancy's databases, and the first time a

@@ -10,7 +10,7 @@ public class LogEventConventionsTests
     [Fact]
     public void Every_event_id_is_declared_exactly_once_across_src()
     {
-        LogEventScan.AssertEveryIdIsDeclaredOnce("src/DataStudio.Marten", "src/DataStudio.JasperFx", "src/DataStudio.Postgres.Diagnostics");
+        LogEventScan.AssertEveryIdIsDeclaredOnce("src/DataStudio.Marten", "src/DataStudio.Postgres.Diagnostics");
     }
 
     [Fact]

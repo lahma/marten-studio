@@ -27,11 +27,6 @@ internal static class StoreKitRegistration
         // that has no Postgres engine under it (TryAdd, so one instance wherever the engine is present).
         services.TryAddSingleton<HealthDatabaseBound>();
 
-        // Process-wide on purpose: one tracker subscription per database however many pages are open, a rebuild that outlives the circuit that started it, and one record of which coordinators this
-        // process has paused - a pause is a fact about the process, and the circuit that reads it back is rarely the one that issued it.
-        services.TryAddSingleton<StudioOperationTracker>();
-        services.TryAddSingleton<DaemonControlState>();
-
         // The projections screen's own samples, fed by its single-flight snapshot read and shared by every circuit - bounded per shard, per database and, through HealthDatabaseBound, per process.
         services.TryAddSingleton<ProjectionLagHistory>();
 

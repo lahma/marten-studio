@@ -21,7 +21,7 @@ namespace DataStudio.Fisher.Tests.Modules;
 /// <summary>
 /// Task dj8d: a file is "exclusively one tenant's" only when its tenant list is known to be whole (<see cref="FisherFile.TenantListComplete" />). A registry read in part (the cut falls before the rows are
 /// grouped by file) and a listing that is not complete (a source of the application's own, a registry not created) can leave out a tenant that shares the file, and the studio cannot know. The
-/// answer decides what a pinned visitor is asked on a rebuild (<c>RequireWholeFileAsync</c>) and what the parked identities read shows them, so a wrong "exclusive" widens their reach.
+/// answer decides what the parked identities read shows a pinned visitor (and, until 3.2.0 removed the rebuild, what they were asked on one), so a wrong "exclusive" widens their reach.
 /// </summary>
 public class FisherFileTenantListTests
 {
@@ -188,21 +188,7 @@ public class FisherFileTenantListTests
     }
 
     [Fact]
-    public async Task A_tenant_past_the_registrys_cut_that_shares_the_pinned_tenants_file_leaves_a_rebuild_asked_the_whole_file_question()
-    {
-        (TempFiles files, ServiceProvider host) = await CutRegistryAsync();
-        using (files)
-        using (host)
-        using (IServiceScope scope = host.CreateScope())
-        {
-            Func<Task> rebuild = () => scope.ServiceProvider.GetRequiredService<IProjectionDataService>().RebuildAsync(Acme, "ParkTally", Token);
-
-            await rebuild.Should().ThrowAsync<StudioNotAuthorizedException>("the whole file is asked about with no tenant, and the policy refuses that");
-        }
-    }
-
-    [Fact]
-    public async Task The_same_registry_under_the_cap_with_the_pinned_tenant_alone_in_its_file_is_still_exclusive_and_is_not_asked_the_whole_file_question()
+    public async Task The_same_registry_under_the_cap_with_the_pinned_tenant_alone_in_its_file_is_still_exclusive_and_its_parked_read_is_attributable()
     {
         using TempFiles files = new();
         await SeedRegistryAsync(files, fillers: 20, sharer: false);
@@ -218,10 +204,6 @@ public class FisherFileTenantListTests
         ParkedIdentityPage page = await scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>().ListAsync(Acme, new ParkedIdentityQuery { ProjectionName = "ParkTally" }, Token);
 
         page.Availability.Should().NotBe(ParkedAvailability.NotAttributable, "the file is acme's alone: its rows are read, and this file has no table yet");
-
-        Func<Task> rebuild = () => scope.ServiceProvider.GetRequiredService<IProjectionDataService>().RebuildAsync(Acme, "ParkTally", Token);
-
-        await rebuild.Should().ThrowAsync<StudioDaemonNotHostedException>("the call got past the reach and failed where the daemon is looked for: no coordinator is registered here");
     }
 
     /// <summary>The Tenants page's row of <c>acme</c> over a registry, as a visitor with the volumes on and no store policy sees it.</summary>

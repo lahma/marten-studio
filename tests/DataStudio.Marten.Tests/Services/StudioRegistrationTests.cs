@@ -183,7 +183,6 @@ public class StudioRegistrationTests
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
-        (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
         // 1.0 (#44): MaxStudioConnections and StudioApplicationName, two more of the shared bounds.
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
         (typeof(IValidateOptions<MartenOptions>), ServiceLifetime.Singleton, How.Instance, typeof(ValidateOptions<MartenOptions>)),
@@ -315,8 +314,6 @@ public class StudioRegistrationTests
         // 1.2-H-B: "Compare with an earlier snapshot", the circuit's - the visitor's gated view first, then the file.
         (typeof(DataStudio.Postgres.Services.Diagnostics.ISnapshotCompareService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.SnapshotCompareService)),
         (typeof(StudioLiveState), ServiceLifetime.Singleton, How.Type, typeof(StudioLiveState)),
-        (typeof(StudioOperationTracker), ServiceLifetime.Singleton, How.Type, typeof(StudioOperationTracker)),
-        (typeof(DaemonControlState), ServiceLifetime.Singleton, How.Type, typeof(DaemonControlState)),
         (typeof(HighWaterExplainCache), ServiceLifetime.Singleton, How.Type, typeof(HighWaterExplainCache)),
 
         // 0.6, M2: the projections screen's own samples - a singleton fed by the snapshot read, bounded per database.
