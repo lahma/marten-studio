@@ -188,11 +188,12 @@ The machine is shared with profiling and benchmark runs. A build, a test suite, 
   - The *Upgrading to 3.2* section, with every call compiled against the floor.
   - The retired rows in `docs/security.md`, `docs/limits.md` and `docs/fisher.md`.
   - `git grep` finds the three capabilities and `RebuildShardTimeout` only in `CHANGELOG.md`'s older sections, `docs/upgrading.md` and the retired rows.
-- [ ] 4. **`studio-ui-verifier`.** The Projections page of the Marten sample (daemon `Solo`) and of the Fisher sample, with `All()`:
+- [x] 4. **`studio-ui-verifier`.** The Projections page of the Marten sample (daemon `Solo`) and of the Fisher sample, with `All()`:
   - no control is drawn;
   - state, lag, parked identities and orphaned rows render;
   - no console error.
   It also regenerates `docs/screenshots/projections.png`.
+  *Done:* both samples render with no control, as admin and viewer, both themes, 1440 and 390 px, no console error or failed request; Marten's dead-letter Rewind dialog opens with its replay scope. The samples have no parked identities, orphaned rows or lag, so those were not seen in the browser. `projections.png` is retaken through `ScreenshotCaptureTests` (the other nine kept). The Marten integration suite passes (1,647, 11 opt-in skips) after one test of the floors was reordered: it described the replay before dropping the table, and the column catalog had cached the table.
 - [ ] 5. **Release (the orchestrator).** `.\build.ps1 Test` and `.\build.ps1 Pack`, main's CI green on the last commit, then the tag `v3.2.0` on the owner's word.
 
 ## How it is verified
@@ -201,7 +202,7 @@ The machine is shared with profiling and benchmark runs. A build, a test suite, 
 - [ ] `.\build.ps1 Test` passes, Docker suites included, with `MARTENSTUDIO_PG_REUSE=false` if another run could overlap.
 - [ ] `.\build.ps1 Pack` builds the fifteen packages at 3.2.0 against the 3.1.3 baseline, with no break left unsuppressed and no suppression unused.
 - [x] `git grep -E "ControlDaemon|RebuildProjections|CorrectProgression|RebuildShardTimeout|StudioOperationTracker|DaemonControlState" -- src samples` is empty, but for the suppression files that name the removed members.
-- [ ] The browser check of step 4 passes for both samples.
+- [x] The browser check of step 4 passes for both samples.
 
 ## Decisions
 

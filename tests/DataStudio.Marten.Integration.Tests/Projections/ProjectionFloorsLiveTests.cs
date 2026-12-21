@@ -48,13 +48,15 @@ public class ProjectionFloorsLiveTests(PostgresFixture postgres)
         await using ProjectionsFixture fixture = await ProjectionsFixture.StartAsync(
             postgres, "projections_floors_missing", withDaemon: false, cancellationToken: Token);
 
-        RebuildScope withTable = await fixture.UseAsync(service => service.DescribeRebuildAsync(fixture.Scope, DailySales, Token));
-
+        // Dropped before the first description, as on a store migrated below 9.52: the studio's column catalog caches a table's
+        // shape once it has read it, and a table that disappears between two reads is not a state a database is in.
         await DropTableAsync(fixture.EventSchema);
+        long highWater = await HighWaterMarkAsync(fixture.EventSchema);
+        highWater.Should().BeGreaterThan(10, "the premise: the seeded events are there to replay");
 
         RebuildScope scope = await fixture.UseAsync(service => service.DescribeRebuildAsync(fixture.Scope, DailySales, Token));
 
-        scope.EventsToReplay.Should().Be(withTable.EventsToReplay, "no table is no floor: every event up to the mark is replayed");
+        scope.EventsToReplay.Should().Be(highWater, "no table is no floor: every event up to the mark is replayed");
         (await TableExistsAsync(fixture.EventSchema)).Should().BeFalse("a read path creates nothing");
     }
 
@@ -85,6 +87,19 @@ public class ProjectionFloorsLiveTests(PostgresFixture postgres)
         command.Parameters.AddWithValue("table", FloorsTable);
 
         return (bool) (await command.ExecuteScalarAsync(Token))!;
+    }
+
+    private async Task<long> HighWaterMarkAsync(string schema)
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync(Token);
+
+        // With no daemon there is no HighWaterMark row: the mark a replay runs to is the events sequence's.
+        await using var command = new NpgsqlCommand(
+            "select case when is_called then last_value else 0 end from " + SqlIdentifier.Qualify(schema, "mt_events_sequence"),
+            connection);
+
+        return await command.ExecuteScalarAsync(Token) is long value ? value : 0;
     }
 
     private async Task DropTableAsync(string schema)
