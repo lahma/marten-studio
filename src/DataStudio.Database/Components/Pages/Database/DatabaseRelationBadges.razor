@@ -19,14 +19,14 @@
             case DatabaseObjectKind.PartitionedTable:
                 @if (relation.PartitionCount is { } partitions)
                 {
-                    <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge"
+                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge"
                           title="@($"Partitioned into {DatabasePresentation.Number(partitions)} partitions, rolled up here. Their names are never listed: per-tenant partitions would name every tenant.")">
                         partitioned · @partitions
                     </span>
                 }
                 else
                 {
-                    <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge"
+                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge"
                           title="@("Partitioned. How many partitions it has is shown only with " + Settings.CapabilityOption(StudioCapability.BrowseDatabase) + ": per-tenant partitions would count the tenants.")">
                         partitioned
                     </span>
@@ -34,7 +34,7 @@
                 break;
 
             case DatabaseObjectKind.ForeignTable:
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@ForeignTitle(relation)">
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@ForeignTitle(relation)">
                     foreign@(relation.ForeignServer is { Length: > 0 } server ? " · " + server : string.Empty)
                 </span>
                 break;
@@ -42,14 +42,14 @@
             case DatabaseObjectKind.MaterializedView:
                 @if (!relation.Populated)
                 {
-                    <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning"
+                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning"
                           title="This materialized view has never been refreshed (REFRESH MATERIALIZED VIEW), so it has no rows to read.">
                         never refreshed
                     </span>
                 }
                 else
                 {
-                    <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="A materialized view: its rows are stored, as of its last refresh">materialized</span>
+                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="A materialized view: its rows are stored, as of its last refresh">materialized</span>
                 }
                 break;
         }
@@ -59,43 +59,43 @@
         {
             @if (storage.Strict)
             {
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@Settings.Text.StrictTableTitle">STRICT</span>
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@Settings.Text.StrictTableTitle">STRICT</span>
             }
 
             @if (storage.WithoutRowId)
             {
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@Settings.Text.WithoutRowIdTitle">WITHOUT ROWID</span>
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@Settings.Text.WithoutRowIdTitle">WITHOUT ROWID</span>
             }
 
             @if (storage.VirtualModule is { } module)
             {
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@Settings.Text.VirtualTableTitle">virtual · @module</span>
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@Settings.Text.VirtualTableTitle">virtual · @module</span>
             }
 
             @if (storage.ShadowOf is { } shadowOf)
             {
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@Settings.Text.ShadowTableTitle">shadow · @shadowOf</span>
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@Settings.Text.ShadowTableTitle">shadow · @shadowOf</span>
             }
 
             @if (storage.Internal)
             {
-                <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="@Settings.Text.InternalTableTitle">internal</span>
+                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@Settings.Text.InternalTableTitle">internal</span>
             }
         }
 
         @if (relation.Unlogged)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="Unlogged: not written to the WAL, emptied after a crash, and not replicated">unlogged</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="Unlogged: not written to the WAL, emptied after a crash, and not replicated">unlogged</span>
         }
 
         @if (relation.RowSecurity)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="Row-level security is on: what a read returns depends on the role that reads it">RLS</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="Row-level security is on: what a read returns depends on the role that reads it">RLS</span>
         }
 
         @if (!relation.Readable)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-db-badge-lock" title="@(relation.Rows.Refusal == DatabaseRefusal.NoPrivilege ? relation.Rows.Reason : "The reading role has no SELECT privilege on it.")">
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-db-badge-lock" title="@(relation.Rows.Refusal == DatabaseRefusal.NoPrivilege ? relation.Rows.Reason : "The reading role has no SELECT privilege on it.")">
                 <svg class="ms-db-badge-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
                     <rect x="3" y="7" width="10" height="7" rx="1.5" />
                     <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
@@ -106,17 +106,17 @@
 
         @if (!relation.Quotable)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@(relation.Rows.Reason ?? "Its name cannot be put into SQL safely, so it is listed and never read.")">cannot browse</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@(relation.Rows.Reason ?? "Its name cannot be put into SQL safely, so it is listed and never read.")">cannot browse</span>
         }
 
         @if (relation.Rows.Refusal == DatabaseRefusal.HiddenDependency)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">may read a hidden table</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">may read a hidden table</span>
         }
 
         @if (relation.Rows.Refusal == DatabaseRefusal.WithheldDependency)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">reads a withheld schema</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">reads a withheld schema</span>
         }
     </span>
 }
