@@ -106,14 +106,11 @@
                                         </td>
                                         <td class="ms-table-cell ms-table-cell-mono">
                                             @* The count links nowhere: a page that shows only the unowned rows would read as the whole outbox, and Wolverine's store API lists no more. The note says so, as a note a keyboard reaches, and
-                                               points to the one page that lists part of it. The cell exists only for a visitor who may read the store's counts, which is who may read its Stuck messages. *@
+                                               points to the one page that lists part of it, as the due count's link does. The cell is drawn only in the branch of a row whose counts were read, which is a visitor who may read the store's Stuck messages too. *@
                                             @WolverineDisplay.Number(counts.Outgoing)
                                             <InfoHint Label="@WolverineText.OutgoingNoteLabel">
                                                 @WolverineText.OutgoingNote
-                                                @if (row.Access is not WolverineRowAccess.NeedsWholeStore)
-                                                {
-                                                    <text>@(" " + WolverineText.OutgoingNoteUnownedBefore + " ")<a href="@StuckHref(row.Entry.Store)">@WolverineText.StuckLabel</a>.</text>
-                                                }
+                                                <text>@(" " + WolverineText.OutgoingNoteUnownedBefore + " ")<a href="@StuckHref(row.Entry.Store)">@WolverineText.StuckLabel</a>.</text>
                                             </InfoHint>
                                         </td>
                                         <td class="ms-table-cell">

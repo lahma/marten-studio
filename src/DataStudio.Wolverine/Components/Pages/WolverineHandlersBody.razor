@@ -117,9 +117,9 @@
                                 <tr class="ms-table-row" @key="@(chain.MessageType + "|" + (chain.Handlers.Count > 0 ? chain.Handlers[0].HandlerType : string.Empty))">
                                     <td class="ms-table-cell" title="@chain.MessageType">
                                         <BreakableName Value="@WolverineDisplay.ShortName(chain.MessageType)" />
-                                        @if (WolverineDisplay.ArrayElement(chain.MessageType) is { } element)
+                                        @if (WolverineDisplay.BatchElementName(chain.MessageType) is { } element)
                                         {
-                                            string batchTitle = WolverineText.BatchTitle(WolverineDisplay.ShortName(element));
+                                            string batchTitle = WolverineText.BatchTitle(element);
 
                                             <span class="ms-chip ms-chip-sm ms-wm-batch" title="@batchTitle" aria-label="@batchTitle">@WolverineText.BatchChip</span>
                                         }

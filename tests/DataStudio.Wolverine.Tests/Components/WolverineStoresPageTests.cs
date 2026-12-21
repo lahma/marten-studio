@@ -151,7 +151,7 @@ public class WolverineStoresPageTests
             IElement button = cell.QuerySelector(".ms-hint button")!;
             button.GetAttribute("aria-label").Should().Be("About the outgoing count");
             button.GetAttribute("popovertarget").Should().NotBeNullOrEmpty("a button a keyboard reaches, not a title alone");
-            cell.QuerySelector(".ms-hint [role=note]")!.TextContent.Trim().Should().Be(
+            Regex(cell.QuerySelector(".ms-hint [role=note]")!.TextContent).Should().Be(
                 "Wolverine's count of the messages waiting in this store's outbox. Its store API has no list of them by destination or by node, so which messages wait, and for which destination, is not shown here. Messages no node owns are on Stuck messages.");
             cell.QuerySelectorAll("a").Should().ContainSingle("the count is not a link: a page that shows only the unowned rows would read as the whole outbox").Which.Closest(".ms-hint").Should().NotBeNull();
         }

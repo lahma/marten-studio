@@ -93,6 +93,7 @@ public class WolverineHandlersPageTests
             [
                 FakeHandlerParts.Chain("Some.Namespace.LabelQueueItemsAdded[]", "Some.Namespace.LabelQueueItemsAddedBatchHandler"),
                 FakeHandlerParts.Chain("Some.Namespace.LabelQueueItemsRemoved", "Some.Namespace.LabelQueueItemsRemovedHandler"),
+                FakeHandlerParts.Chain("Some.Namespace.Jagged[][]", "Some.Namespace.JaggedHandler"),
             ],
             [],
             ["Orders.Api"]);
@@ -102,16 +103,19 @@ public class WolverineHandlersPageTests
         IRenderedComponent<WolverineHandlers> page = Open(context);
         IElement[] rows = [.. page.Find("[data-ms-main] table.ms-table").QuerySelectorAll("tbody tr")];
 
-        Text(rows[0].QuerySelectorAll("td")[0]).Should().StartWith("LabelQueueItemsAdded[]").And.EndWith("batch");
-        rows[0].QuerySelectorAll("td")[0].GetAttribute("title").Should().Be("Some.Namespace.LabelQueueItemsAdded[]");
-        IElement chip = rows[0].QuerySelector("td .ms-chip")!;
+        Text(rows[0].QuerySelectorAll("td")[0]).Should().StartWith("Jagged[][]");
+        rows[0].QuerySelector("td .ms-chip")!.GetAttribute("title").Should().Be("Wolverine hands this handler the messages of type Jagged[] in batches.", "what is batched is an array: the last brackets come off, not all of them");
+
+        Text(rows[1].QuerySelectorAll("td")[0]).Should().StartWith("LabelQueueItemsAdded[]").And.EndWith("batch");
+        rows[1].QuerySelectorAll("td")[0].GetAttribute("title").Should().Be("Some.Namespace.LabelQueueItemsAdded[]");
+        IElement chip = rows[1].QuerySelector("td .ms-chip")!;
         chip.ClassList.Should().Contain(["ms-chip", "ms-chip-sm", "ms-wm-batch"]).And.NotContain(["ms-chip-quiet", "ms-chip-ink", "ms-chip-xs"]);
         chip.TextContent.Should().Be("batch");
         chip.GetAttribute("title").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
         chip.GetAttribute("aria-label").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
 
-        Text(rows[1].QuerySelectorAll("td")[0]).Should().Be("LabelQueueItemsRemoved");
-        rows[1].QuerySelectorAll("td")[0].QuerySelector(".ms-chip").Should().BeNull();
+        Text(rows[2].QuerySelectorAll("td")[0]).Should().Be("LabelQueueItemsRemoved");
+        rows[2].QuerySelectorAll("td")[0].QuerySelector(".ms-chip").Should().BeNull();
     }
 
     [Fact]

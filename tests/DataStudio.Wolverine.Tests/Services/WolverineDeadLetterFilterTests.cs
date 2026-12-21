@@ -109,6 +109,15 @@ public class WolverineDeadLetterFilterTests
     public void A_type_is_shown_by_its_short_name_only_when_the_shape_is_plain(string name, string shown) =>
         WolverineDisplay.ShortName(name).Should().Be(shown);
 
+    [Theory]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded[]", "LabelQueueItemsAdded")]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded[][]", "LabelQueueItemsAdded[]")]
+    [InlineData("Some.Namespace.Envelope`1[[System.Int32, System.Private.CoreLib]][]", "Some.Namespace.Envelope`1[[System.Int32, System.Private.CoreLib]]")]
+    [InlineData("Some.Namespace.LabelQueueItemsRemoved", null)]
+    [InlineData("[]", null)]
+    public void What_a_batch_handler_is_handed_is_the_array_type_with_its_last_brackets_removed(string name, string? element) =>
+        WolverineDisplay.BatchElementName(name).Should().Be(element);
+
     [Fact]
     public void The_first_line_of_a_message_is_cut_at_a_line_break_and_at_160_characters()
     {

@@ -1574,7 +1574,7 @@ internal static class WolverineText
     public const string BatchChip = "batch";
 
     /// <summary>The tooltip and accessible name of <see cref="BatchChip" />.</summary>
-    /// <param name="elementType">The short name of the single message type the batch is built from.</param>
+    /// <param name="elementType">The short name of what is batched: the message type with one <c>[]</c> removed.</param>
     public static string BatchTitle(string elementType) => $"Wolverine hands this handler the messages of type {elementType} in batches.";
 
     /// <summary>The header of what this node's sending agent for an endpoint is doing.</summary>

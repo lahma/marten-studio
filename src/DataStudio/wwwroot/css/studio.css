@@ -17017,6 +17017,11 @@ dialog.ms-modal::backdrop {
     font-size: var(--ms-font-size-sm);
     line-height: normal;
     white-space: normal;
+    /* A note stands in a table header too (the dead letter groups' failure columns), where it inherits the header's uppercase, spacing, weight and unselectable text: it is a sentence, so it resets them. */
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: var(--ms-font-weight-normal);
+    user-select: text;
 }
 
 .ms-hint-popover::backdrop {
