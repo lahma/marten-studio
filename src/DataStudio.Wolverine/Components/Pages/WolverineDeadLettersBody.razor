@@ -218,8 +218,9 @@
                                 <tr>
                                     <th>@WolverineText.ColumnGroupKey</th>
                                     <th>@WolverineText.ColumnCount</th>
-                                    <th>@WolverineText.ColumnFirstFailure</th>
-                                    <th>@WolverineText.ColumnLastFailure</th>
+                                    @* Wolverine's group summary coalesces the failure time with the sent time in SQL and returns no flag, so a bound cannot be marked one by one (#289): the header says it once, as a note a keyboard reaches. *@
+                                    <th>@WolverineText.ColumnFirstFailure <InfoHint Label="@WolverineText.GroupFirstFailureNoteLabel">@WolverineText.GroupFailureNote</InfoHint></th>
+                                    <th>@WolverineText.ColumnLastFailure <InfoHint Label="@WolverineText.GroupLastFailureNoteLabel">@WolverineText.GroupFailureNote</InfoHint></th>
                                 </tr>
                             </thead>
                             <tbody>

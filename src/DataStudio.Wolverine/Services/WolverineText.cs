@@ -394,6 +394,15 @@ internal static class WolverineText
     /// <summary>The header of a group's last failure.</summary>
     public const string ColumnLastFailure = "Last failure";
 
+    /// <summary>The note beside a group's first-failure and last-failure headers: Wolverine's summary falls back to the sent time in SQL and says which bounds did, so no single time is marked (#289).</summary>
+    public const string GroupFailureNote = "A dead letter recorded before Wolverine kept failure times counts here with its sent time.";
+
+    /// <summary>The accessible name of the note beside <see cref="ColumnFirstFailure" />.</summary>
+    public const string GroupFirstFailureNoteLabel = "About the first failure of a group";
+
+    /// <summary>The accessible name of the note beside <see cref="ColumnLastFailure" />.</summary>
+    public const string GroupLastFailureNoteLabel = "About the last failure of a group";
+
     /// <summary>The chip of a dead letter that is marked for replay, which Wolverine's durability agent then moves back to the inbox. A dead letter that is not marked wears no chip.</summary>
     public const string ChipReplayable = "marked for replay";
 

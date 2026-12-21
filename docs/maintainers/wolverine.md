@@ -30,6 +30,8 @@ A header filter is never sent, because Wolverine evaluates one in memory over ev
 one second to ten minutes): a token cancelled at the timeout, and `WaitAsync` around a member that takes none. A timeout, an unreachable store and missing
 tables are values on the page, and the studio never creates what is missing.
 
+*A group's first and last failure* (#289). A dead letter recorded before Wolverine kept failure times has its sent time stood in for the failure time, and the list and the dead letter's own page mark that one by one ("(sent)", #274). The grouped views cannot: `DeadLetterGroupSummary.FirstFailedAt` and `LastFailedAt` are `min(coalesce(first_failed_at, failed_at, sent_at))` and `max(coalesce(failed_at, sent_at))` in Wolverine's SQL and carry no flag, and telling which bound fell back would need a read per group that the allow-list does not have. So the two headers carry one note, a button a keyboard reaches, that says such a dead letter counts with its sent time, and the values stay unmarked.
+
 *The look-alikes.* These members of Wolverine read and do something more, so the module calls none of them:
 
 | Member | What else it does | Instead |

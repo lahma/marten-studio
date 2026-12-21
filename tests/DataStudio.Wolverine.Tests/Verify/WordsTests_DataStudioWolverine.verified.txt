@@ -505,6 +505,15 @@ message type
 [GroupByNone]
 none
 
+[GroupFailureNote]
+A dead letter recorded before Wolverine kept failure times counts here with its sent time.
+
+[GroupFirstFailureNoteLabel]
+About the first failure of a group
+
+[GroupLastFailureNoteLabel]
+About the last failure of a group
+
 [HandlerMethodNoun]
 handler method
 
