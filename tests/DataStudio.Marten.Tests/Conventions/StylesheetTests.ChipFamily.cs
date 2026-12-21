@@ -24,7 +24,6 @@ public partial class StylesheetTests
     /// <summary>The modifiers that set one thing each: the selector, the property and its value.</summary>
     public static TheoryData<string, string, string> ChipModifiers => new()
     {
-        { ".ms-chip-quiet", "border-color", "var(--ms-color-border)" },
         { ".ms-chip-ink", "color", "var(--ms-color-text)" },
         { ".ms-chip-muted", "color", "var(--ms-color-text-muted)" },
         { ".ms-chip-flat", "border-width", "0" },
@@ -82,7 +81,7 @@ public partial class StylesheetTests
     private static readonly string[] ChipBaseSelectors =
     [
         ".ms-chip",
-        ".ms-chip-quiet", ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
+        ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
         ".ms-chip-ink", ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-xs", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
         ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive",
         ".ms-table td > a.ms-chip-interactive", ".ms-table td > a.ms-chip-interactive:hover",
@@ -116,6 +115,58 @@ public partial class StylesheetTests
     {
         Declaration(selector, property).Should().Be(value);
         RuleProperties(Rule(selector)).Should().Equal([property], selector + " sets one thing, so a chip can combine it with another without undoing it");
+    }
+
+    /// <summary>
+    /// One border colour (task mczr, decision 1): the base's, <c>--ms-color-border-strong</c>, and every chip that has a rule of its own for its border says the same. A toned
+    /// chip keeps its tone's border, which is a modifier's and not a rider's.
+    /// </summary>
+    [Theory]
+    [InlineData(".ms-chip", "border")]
+    [InlineData(".ms-event-meta-chip", "border")]
+    [InlineData(".ms-graph-table-chip", "border")]
+    [InlineData(".ms-holders-tag", "border")]
+    public void A_chip_draws_its_outline_in_the_one_border_colour(string selector, string property)
+    {
+        // The holders' tag has a second rule, in a narrow-screen block, that sets no border; the rule that draws the outline is the one that declares it.
+        string[] outlines = [.. Matches(selector).Where(static x => x.Contains("border:", StringComparison.Ordinal))];
+        outlines.Should().ContainSingle(selector + " draws its outline in one rule");
+        Regex.Match(outlines[0], @"(?m)^\s*" + property + @"\s*:\s*(?<v>[^;]+);", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups["v"].Value.Should().Be("1px solid var(--ms-color-border-strong)");
+    }
+
+    /// <summary>
+    /// A modifier that task mczr removed has no rule and is named by no markup, script or code: the chip it described takes the base's look. The classes stay out of
+    /// the markup altogether (they are not hooks: no test selects them).
+    /// </summary>
+    [Theory]
+    [InlineData(".ms-chip-quiet")]
+    public void A_removed_chip_modifier_has_no_rule_and_no_use(string selector)
+    {
+        Matches(selector).Should().BeEmpty(selector + " is gone");
+        SourceFilesNaming(selector[1..]).Should().BeEmpty();
+    }
+
+    /// <summary>The source files (markup, code and script, never <c>obj</c> or <c>bin</c>) that carry <paramref name="token" /> as a whole class name.</summary>
+    private static List<string> SourceFilesNaming(string token)
+    {
+        string src = RepositoryRoot.Combine("src");
+        List<string> found = [];
+        foreach (string file in Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories))
+        {
+            if (!(file.EndsWith(".razor", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".js", StringComparison.Ordinal))
+                || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (Regex.IsMatch(File.ReadAllText(file), @"(?<![\w-])" + Regex.Escape(token) + @"(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(10)))
+            {
+                found.Add(Path.GetRelativePath(src, file));
+            }
+        }
+
+        return found;
     }
 
     /// <summary>The interactive chip is the pointer, the hover fill and the font a button would not inherit; a link in it is not underlined.</summary>

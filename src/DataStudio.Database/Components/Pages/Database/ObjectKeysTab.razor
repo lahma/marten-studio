@@ -66,7 +66,7 @@
                                     <span class="ms-db-name">@constraint.Name</span>
                                     @if (constraint.Temporal)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalKeyTitle">WITHOUT OVERLAPS</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalKeyTitle">WITHOUT OVERLAPS</span>
                                     }
                                 </td>
                                 <td>@ConstraintKind(constraint.Kind)</td>
@@ -111,23 +111,23 @@
                                     <span class="ms-db-badges">
                                         @if (index.IsPrimary)
                                         {
-                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-key" title="Backs the primary key">primary</span>
+                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-key" title="Backs the primary key">primary</span>
                                         }
                                         else if (index.IsUnique)
                                         {
-                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="Unique">unique</span>
+                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="Unique">unique</span>
                                         }
                                         @if (index.IsPartial)
                                         {
-                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="Partial: it covers only the rows its WHERE clause admits">partial</span>
+                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="Partial: it covers only the rows its WHERE clause admits">partial</span>
                                         }
                                         @if (!index.IsValid)
                                         {
-                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@($"Invalid: a CREATE INDEX CONCURRENTLY that failed. {Settings.Text.EngineName} keeps it up to date and never uses it; drop it and build it again.")">invalid</span>
+                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@($"Invalid: a CREATE INDEX CONCURRENTLY that failed. {Settings.Text.EngineName} keeps it up to date and never uses it; drop it and build it again.")">invalid</span>
                                         }
                                         @if (!index.IsReady)
                                         {
-                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="Not ready: an index build is still running or failed before it could take writes.">not ready</span>
+                                            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="Not ready: an index build is still running or failed before it could take writes.">not ready</span>
                                         }
                                     </span>
                                 </td>
@@ -183,15 +183,15 @@
                                     <span class="ms-db-name">@key.Name</span>
                                     @if (key.Period)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalForeignKeyTitle">PERIOD</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalForeignKeyTitle">PERIOD</span>
                                     }
                                     @if (!key.Validated)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="NOT VALID: rows that were there when it was added were never checked, so a pointed-at row may be missing">NOT VALID</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="NOT VALID: rows that were there when it was added were never checked, so a pointed-at row may be missing">NOT VALID</span>
                                     }
                                     @if (key.Covered == false)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning ms-db-fk-uncovered" title="@Settings.Text.ForeignKeyUncoveredTitle">@UncoveredText</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning ms-db-fk-uncovered" title="@Settings.Text.ForeignKeyUncoveredTitle">@UncoveredText</span>
                                     }
                                 </td>
                                 <td class="ms-db-cell-type">@key.ColumnText(key.Columns)</td>
@@ -247,15 +247,15 @@
                                     <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, key.Schema, key.Table)" title="@key.Name">@DatabaseLinks.QualifiedName(key.Schema, key.Table)</a>
                                     @if (key.Period)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalForeignKeyTitle">PERIOD</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-temporal" title="@Settings.Text.TemporalForeignKeyTitle">PERIOD</span>
                                     }
                                     @if (!key.Validated)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="NOT VALID: rows that were there when it was added were never checked">NOT VALID</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="NOT VALID: rows that were there when it was added were never checked">NOT VALID</span>
                                     }
                                     @if (key.Covered == false)
                                     {
-                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning ms-db-fk-uncovered" title="@Settings.Text.ForeignKeyUncoveredTitle">@UncoveredText</span>
+                                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning ms-db-fk-uncovered" title="@Settings.Text.ForeignKeyUncoveredTitle">@UncoveredText</span>
                                     }
                                 </td>
                                 <td class="ms-db-cell-type">@key.ColumnText(key.Columns)</td>
