@@ -403,7 +403,6 @@ public class StreamCompactionRulesTests
     [InlineData(3, 3, 0, null)]
     [InlineData(3, 5, 0, null)]
     [InlineData(5, 3, 0, "not at")]
-    [InlineData(0, 3, 0, "not at")]
     [InlineData(3, 5, 3, "already been compacted")]
     [InlineData(1, 5, 0, "nothing to fold")]
     public void A_cutoff_is_a_version_the_stream_reached_and_one_past_its_last_compaction(
@@ -419,6 +418,20 @@ public class StreamCompactionRulesTests
         {
             found.Should().Contain(problem);
         }
+    }
+
+    /// <summary>A version below 1 is input no dialog sends, not the stream's state: the studio's own rule, which the services record as a refusal where a cutoff is a failure.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-4)]
+    public void A_version_below_one_is_the_studios_own_rule_and_a_cutoff_is_not_asked_about_it(long planned)
+    {
+        StreamState stream = Stream(version: 3, compacted: 0);
+
+        StreamCompactionRules.VersionBelowOneProblem(planned, stream).Should().Contain("not at");
+        StreamCompactionRules.VersionBelowOneProblem(1, stream).Should().BeNull();
+        StreamCompactionRules.VersionBelowOneProblem(5, stream).Should().BeNull("a version the stream has not reached is the stream's state, which is CutoffProblem's");
+        StreamCompactionRules.CutoffProblem(5, stream).Should().Contain("not at");
     }
 
     [Fact]

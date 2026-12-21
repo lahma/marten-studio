@@ -265,7 +265,13 @@ internal sealed partial class EventDataService
                 // 3b. What runs is bounded by what the dialog described: Marten folds through the dialog's
                 //     version and no further, so an event appended since stays after the snapshot. A version
                 //     past the stream's end, or one an earlier compaction already folded, is refused; a stream
-                //     that has grown since is compacted through the dialog's version, not refused.
+                //     that has grown since is compacted through the dialog's version, not refused. A version below
+                //     1 is input no dialog sends: the studio's own rule, refused, where the stream's state is a failure.
+                if (StreamCompactionRules.VersionBelowOneProblem(expectedVersion, stream) is { } belowOne)
+                {
+                    throw new StudioRefusedException(belowOne);
+                }
+
                 if (StreamCompactionRules.CutoffProblem(expectedVersion, stream) is { } cutoff)
                 {
                     throw new InvalidOperationException(cutoff);

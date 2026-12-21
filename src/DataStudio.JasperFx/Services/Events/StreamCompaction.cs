@@ -475,23 +475,35 @@ internal static class StreamCompactionRules
     }
 
     /// <summary>
+    /// The refusal for a version below 1, or <see langword="null" />: input no dialog sends, so the studio's own rule, checked before <see cref="CutoffProblem" /> and recorded as a
+    /// refusal, where a version the stream has not reached is the stream's state and a failure.
+    /// </summary>
+    /// <param name="plannedVersion">The version the dialog described.</param>
+    /// <param name="current">The stream as it stands now.</param>
+    public static string? VersionBelowOneProblem(long plannedVersion, StreamState current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        return plannedVersion < 1 ? NotAtSentence(plannedVersion, current) : null;
+    }
+
+    /// <summary>
     /// Why a compaction from a plan at <paramref name="plannedVersion" /> cannot run against the stream as it
     /// stands now, or <see langword="null" /> when it can.
     /// </summary>
     /// <remarks>
     /// The service hands Marten <c>request.Version = plannedVersion</c>, so events appended after the dialog
     /// opened are left alone. That needs the version to be one this stream reached and one past what an
-    /// earlier compaction already folded.
+    /// earlier compaction already folded. A version below 1 is not the stream's state and is
+    /// <see cref="VersionBelowOneProblem" />'s, which the service asks first.
     /// </remarks>
     public static string? CutoffProblem(long plannedVersion, StreamState current)
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        if (plannedVersion < 1 || plannedVersion > current.Version)
+        if (plannedVersion > current.Version)
         {
-            return "The dialog described version " + plannedVersion.ToString(CultureInfo.InvariantCulture)
-                + ", which this stream is not at (it is at version " + current.Version.ToString(CultureInfo.InvariantCulture)
-                + "). Reload the page.";
+            return NotAtSentence(plannedVersion, current);
         }
 
         if (current.CompactedVersion >= plannedVersion)
@@ -502,6 +514,11 @@ internal static class StreamCompactionRules
 
         return EventsInStream(plannedVersion, current.CompactedVersion) < 2 ? NothingToFoldSentence : null;
     }
+
+    private static string NotAtSentence(long plannedVersion, StreamState current) =>
+        "The dialog described version " + plannedVersion.ToString(CultureInfo.InvariantCulture)
+        + ", which this stream is not at (it is at version " + current.Version.ToString(CultureInfo.InvariantCulture)
+        + "). Reload the page.";
 
     /// <summary>
     /// What the save actually did, read back from <c>mt_streams</c> - which is what the audit records.
