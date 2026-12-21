@@ -387,7 +387,9 @@ public class FisherProjectionDataServiceTests
         Func<Task> rebuild = () => ServiceOf(scope).RebuildAsync(Scope, "Nothing", Token);
 
         await rebuild.Should().ThrowAsync<KeyNotFoundException>();
-        Entries(scope, FisherWords.RebuildProjectionAction).Should().ContainSingle().Which.Message.Should().Be(FisherWords.UnknownProjection("Nothing"));
+        StudioActionLogEntry refused = Entries(scope, FisherWords.RebuildProjectionAction).Should().ContainSingle().Subject;
+        refused.Message.Should().Be(FisherWords.UnknownProjection("Nothing"));
+        refused.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check against the store's projections, before the daemon is called");
     }
 
     // ---- gating ----

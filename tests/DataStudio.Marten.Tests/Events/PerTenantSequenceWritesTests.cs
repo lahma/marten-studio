@@ -72,7 +72,7 @@ public class PerTenantSequenceWritesTests
         // not have - no async projection of that name - before any connection or daemon is asked.
         (await rewind.Should().ThrowAsync<KeyNotFoundException>()).Which.Message.Should().Be(
             EventDataService.UnknownAsyncProjection("Poison").Message);
-        harness.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check against the store's projections, before any connection or daemon is asked");
     }
 
     /// <summary>The store-global rewind - no tenant - is refused, audited.</summary>
