@@ -1,3 +1,18 @@
+# 3.2.0
+
+3.2.0 removes features of the Marten and Fisher modules that few hosts needed. It removes public API, which
+[docs/stability.md](docs/stability.md) allows in any release, and the fifteen packages are at 3.2.0.
+
+- **Removed, Marten and Fisher modules, the Projections page's controls:** the page no longer pauses, resumes, starts or stops
+  the daemon's agents, restarts the high-water agent, rebuilds a projection, or advances, corrects or removes progression. It
+  shows what it showed before: the daemon, its agents, lag, parked identities and orphaned progression rows.
+  - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ControlDaemon`, `RebuildProjections` and
+    `CorrectProgression`, and `MartenOptions` and `FisherOptions` lose `RebuildShardTimeout`.
+  - **The calls to use instead** are in [docs/upgrading.md](docs/upgrading.md#upgrading-to-32).
+  - **The log:** events 9207, 9208, 9225 and 9226 (Marten) and 9804 to 9806 (Fisher) are retired, and their ids are never reused.
+- **Changed, Marten module, health:** the remedies of D01, D09 and D10 name the application's own call, where they named a
+  control of the Projections page.
+
 # 3.1.3
 
 3.1.3 is the third patch release of the 3.1 line: the chips look alike on purpose, Activity tells a refusal by the studio's own guard from a
