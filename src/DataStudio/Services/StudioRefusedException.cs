@@ -6,8 +6,8 @@ namespace DataStudio.Services;
 /// other exception from the operation is <see cref="StudioActionOutcome.Failed" /> (hard rule 5).
 /// </summary>
 /// <remarks>
-/// An <see cref="InvalidOperationException" />, so a caller that catches that still does. A conflict with the data's state (a version the stream is not at, a group with nothing to
-/// skip) is not a refusal and does not use it.
+/// An <see cref="InvalidOperationException" />, so a caller that catches that still does. A conflict with the data's state (a version the stream is not at, an archived stream) is
+/// not a refusal and does not use it.
 /// </remarks>
 internal sealed class StudioRefusedException : InvalidOperationException, IStudioRefusal
 {
