@@ -60,6 +60,15 @@ public partial class StylesheetTests
                         _ => string.Empty,
                     };
                     Match declaration = Regex.Match(buffer.ToString(), @"^\s*--ms-(?<kind>color|json)-(?<name>[a-z-]+)\s*:\s*(?<value>#[0-9a-fA-F]{6})\s*$", RegexOptions.None, TimeSpan.FromSeconds(5));
+                    if (!declaration.Success)
+                    {
+                        RefuseWhatThisDoesNotParse(string.Join(" > ", stack), buffer.ToString());
+                    }
+                    else if (key.Length == 0 && declaration.Groups["kind"].Value == "color")
+                    {
+                        throw new InvalidOperationException($"'{buffer.ToString().Trim()}' is a colour token declared in '{string.Join(" > ", stack)}', a form of theme block this test does not parse: teach ThemeTokens the block, or the contrast tests would skip it.");
+                    }
+
                     if (key.Length > 0 && declaration.Success)
                     {
                         string name = declaration.Groups["kind"].Value == "json" ? "json-" + declaration.Groups["name"].Value : declaration.Groups["name"].Value;
@@ -75,6 +84,28 @@ public partial class StylesheetTests
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// A colour token is read only as a six-digit hex in a theme block it knows. A <c>--ms-color-*</c> value in any other form (a <c>var()</c>, a colour function, a shorter or longer hex) is refused,
+    /// not skipped: a contrast test that silently measured nothing for such a token would pass on the one colour no one had measured. The JSON toolkit's colours are held to the same rule where they
+    /// look like a colour (its lengths, <c>--ms-json-indent</c> and the like, are not colours).
+    /// </summary>
+    private static void RefuseWhatThisDoesNotParse(string context, string declaration)
+    {
+        Match colour = Regex.Match(declaration, @"^\s*(?<name>--ms-(?:color|json)-[a-z-]+)\s*:\s*(?<value>.+?)\s*$", RegexOptions.Singleline, TimeSpan.FromSeconds(5));
+        if (!colour.Success)
+        {
+            return;
+        }
+
+        string name = colour.Groups["name"].Value;
+        string value = colour.Groups["value"].Value;
+        bool looksLikeAColour = name.StartsWith("--ms-color-", StringComparison.Ordinal) || Regex.IsMatch(value, @"^(#|rgb|hsl|oklch|oklab|color|var\()", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(5));
+        if (looksLikeAColour)
+        {
+            throw new InvalidOperationException($"{name}: {value} (in '{context}') is a colour in a form this test does not parse (a six-digit hex): teach ThemeTokens the form, or the contrast tests would skip it.");
+        }
     }
 
     /// <summary>The pairs the studio draws, with the contrast each needs: 4.5:1 for text, 3:1 for the edge of a tile or a control (WCAG 2.2 1.4.3 and 1.4.11).</summary>

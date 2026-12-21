@@ -12,10 +12,10 @@
    is the page's (StoresHealthChecks), which is also how its "Check all" reaches this cell; the page's Links column carries the Health link. *@
 @if (row is not null && checks is not null)
 {
-    (string text, string css) = Chip(Glance);
+    (string text, string tone, string hook) = Chip(Glance);
 
     <td class="ms-table-cell ms-stores-health">
-        <span class="@css" title="@ChipTitle">@text</span>
+        <span class="@("ms-chip " + (tone.Length > 0 ? "ms-chip-flat ms-chip-" + tone + " " : null) + "ms-stores-chip " + hook)" title="@ChipTitle">@text</span>
         @if (Glance is null)
         {
             <button type="button" class="ms-btn ms-stores-check" disabled="@(row.Checking || checks.CheckingAll)"
@@ -179,43 +179,40 @@
 
     /// <summary>
     /// The chip for a database's last sweep: the worst finding the visitor may see, and never green while any is withheld
-    /// (the Overview tile's rule, D-SCOPE S6).
+    /// (the Overview tile's rule, D-SCOPE S6). The class is written in the markup, from the tone and the hook <see cref="StoresChipTone" /> says.
     /// </summary>
-    internal static (string Text, string Css) Chip(HealthGlance? glance)
+    internal static (string Text, string Tone, string Hook) Chip(HealthGlance? glance)
     {
+        (string tone, string hook) = StoresChipTone.Of(glance);
+
         if (glance is null)
         {
-            return ("not checked recently", "ms-chip ms-stores-chip ms-stores-chip-muted");
+            return ("not checked recently", tone, hook);
         }
 
         if (glance.Critical > 0)
         {
-            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-critical");
+            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", tone, hook);
         }
 
         if (glance.Warning > 0)
         {
-            return (
-                glance.Warning.ToString(CultureInfo.InvariantCulture) + (glance.Warning == 1 ? " warning" : " warnings"),
-                "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-warning");
+            return (glance.Warning.ToString(CultureInfo.InvariantCulture) + (glance.Warning == 1 ? " warning" : " warnings"), tone, hook);
         }
 
         if (glance.FailedChecks > 0)
         {
-            // Never an all-clear while a check could not run: the sweep is incomplete, and green would say it is not.
-            return (
-                glance.FailedChecks.ToString(CultureInfo.InvariantCulture) + (glance.FailedChecks == 1 ? " check could not run" : " checks could not run"),
-                "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-warning");
+            return (glance.FailedChecks.ToString(CultureInfo.InvariantCulture) + (glance.FailedChecks == 1 ? " check could not run" : " checks could not run"), tone, hook);
         }
 
         if (glance.Withheld > 0)
         {
-            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-info");
+            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", tone, hook);
         }
 
         return glance.Suggestions > 0
-            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-chip ms-chip-flat ms-chip-success ms-stores-chip ms-stores-chip-ok")
-            : ("nothing to report", "ms-chip ms-chip-flat ms-chip-success ms-stores-chip ms-stores-chip-ok");
+            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), tone, hook)
+            : ("nothing to report", tone, hook);
     }
 
     public ValueTask DisposeAsync()
