@@ -129,7 +129,7 @@ else
                                title="Open @table.QualifiedName in the database browser">@table.QualifiedName</a>
                             @if (table.IsPartitioned)
                             {
-                                <span class="ms-index-flag ms-schema-partitions"
+                                <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-schema-partitions"
                                       title="Its partitions' figures are added into this row; their names are never listed.">@PartitionLabel(table)</span>
                             }
                             @if (table.VectorColumns.Count > 0)
@@ -137,7 +137,7 @@ else
                                 <span class="ms-schema-vectors">
                                     @foreach (TableVectorColumn column in table.VectorColumns)
                                     {
-                                        <span class="ms-index-flag ms-index-flag-info ms-vector-badge" title="@column.Type.Description" @key="column.Name">@column.Text</span>
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-vector-badge" title="@column.Type.Description" @key="column.Name">@column.Text</span>
                                     }
                                 </span>
                             }
@@ -153,33 +153,33 @@ else
                                         break;
 
                                     case DatabaseObjectOwner.StoreDocument:
-                                        <span class="ms-index-flag ms-index-flag-info"
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                               title="A document collection another registered Marten store declares.">document collection</span>
                                         break;
 
                                     case DatabaseObjectOwner.StoreEventStore when table.OwnedByThisStore:
-                                        <a class="ms-index-flag ms-index-flag-info"
+                                        <a class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                            href="@StreamsLink"
                                            title="One of the event store's own tables. Its rows are read in Streams, the Feed and Projections.">event store</a>
                                         break;
 
                                     case DatabaseObjectOwner.StoreEventStore:
-                                        <span class="ms-index-flag ms-index-flag-info"
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                               title="One of the event store's own tables, in another registered Marten store.">event store</span>
                                         break;
 
                                     case DatabaseObjectOwner.StoreProjectionOrExtended:
-                                        <span class="ms-index-flag ms-index-flag-info"
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                               title="@ManagedTitle">Marten-managed</span>
                                         break;
 
                                     case DatabaseObjectOwner.StoreInfrastructure:
-                                        <span class="ms-index-flag"
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag"
                                               title="@InfrastructureTitle">Marten infrastructure</span>
                                         break;
 
                                     default:
-                                        <span class="ms-index-flag ms-schema-owner-other"
+                                        <span class="ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-schema-owner-other"
                                               title="This store's configuration does not declare it, and neither does any other registered Marten store.">not Marten</span>
                                         @if (table.Ownership.RecognisedAs is { Length: > 0 } hint)
                                         {
@@ -315,10 +315,10 @@ else
 
     private static string ParameterClass(StorageParameterState parameter) => parameter.Status switch
     {
-        StorageParameterStatus.Drift => "ms-index-flag ms-index-flag-danger ms-schema-parameter ms-schema-parameter-drift",
-        StorageParameterStatus.SetOutsideMarten => "ms-index-flag ms-index-flag-info ms-schema-parameter",
-        StorageParameterStatus.PartitionsDiffer => "ms-index-flag ms-index-flag-warn ms-schema-parameter ms-schema-parameter-differ",
-        _ => "ms-index-flag ms-schema-parameter",
+        StorageParameterStatus.Drift => "ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-danger ms-index-flag-danger ms-schema-parameter ms-schema-parameter-drift",
+        StorageParameterStatus.SetOutsideMarten => "ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info ms-schema-parameter",
+        StorageParameterStatus.PartitionsDiffer => "ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-chip-warning ms-index-flag-warn ms-schema-parameter ms-schema-parameter-differ",
+        _ => "ms-chip ms-chip-flat ms-chip-xs ms-chip-square ms-index-flag ms-schema-parameter",
     };
 
     private static string ParameterText(StorageParameterState parameter) => parameter.Status switch

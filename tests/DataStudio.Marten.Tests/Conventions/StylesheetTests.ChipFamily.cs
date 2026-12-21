@@ -49,6 +49,11 @@ public partial class StylesheetTests
         (".ms-query-json-chip", "appearance,cursor"),
         (".ms-plan-critical-flag", "border-color,color"),
         (".ms-follow-pill", "cursor,padding-inline,white-space"),
+        (".ms-index-flag", "display,margin-right,white-space"),
+        (".ms-index-flag-danger", "font-weight"),
+        (".ms-maint-badge", "display,padding-block"),
+        (".ms-verdict-badge", "font-weight,white-space"),
+        (".ms-stores-chip", "font-weight,line-height,padding-block"),
     ];
 
     /// <summary>The theory rows of <see cref="ChipRiderTable" />.</summary>
@@ -187,6 +192,16 @@ public partial class StylesheetTests
     [Theory]
     [InlineData(".ms-plan-chip")]
     [InlineData(".ms-vector-chip")]
+    [InlineData(".ms-index-flag-info")]
+    [InlineData(".ms-index-flag-warn")]
+    [InlineData(".ms-maint-badge-due")]
+    [InlineData(".ms-maint-badge-behind")]
+    [InlineData(".ms-maint-badge-off")]
+    [InlineData(".ms-verdict-badge-green")]
+    [InlineData(".ms-verdict-badge-amber")]
+    [InlineData(".ms-verdict-badge-red")]
+    [InlineData(".ms-stores-chip-ok")]
+    [InlineData(".ms-stores-chip-muted")]
     public void A_class_whose_declarations_all_moved_to_the_base_has_no_rule(string selector)
     {
         Matches(selector).Should().BeEmpty(selector + " is a hook: the base says everything it said");

@@ -229,7 +229,7 @@
                                 </td>
                                 <td class="ms-table-cell ms-table-cell-mono" title="@(tag.RowsNote ?? string.Empty)">@tag.Rows.Display</td>
                                 <td class="ms-table-cell">
-                                    <span class="@("ms-verdict-badge ms-verdict-badge-" + tag.FilterLevel.ToString().ToLowerInvariant())"
+                                    <span class="@("ms-chip ms-chip-flat ms-chip-sm ms-verdict-badge ms-verdict-badge-" + tag.FilterLevel.ToString().ToLowerInvariant() + " ms-chip-" + IndexVerdictTone.Of(tag.FilterLevel.ToString().ToLowerInvariant()))"
                                           title="@tag.FilterReason">@VerdictText(tag)</span>
                                 </td>
                             </tr>

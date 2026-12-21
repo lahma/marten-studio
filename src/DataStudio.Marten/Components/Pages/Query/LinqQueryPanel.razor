@@ -332,14 +332,14 @@
                             <section class="ms-query-linq-advice" aria-labelledby="ms-query-linq-advice-title">
                                 <h2 id="ms-query-linq-advice-title" class="ms-query-linq-advice-title">
                                     Index advice
-                                    <span class="ms-verdict-badge ms-verdict-badge-@Level(shown.Worst)">@Level(shown.Worst)</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-verdict-badge ms-verdict-badge-@Level(shown.Worst) ms-chip-@(IndexVerdictTone.Of(Level(shown.Worst)))">@Level(shown.Worst)</span>
                                 </h2>
                                 <ul class="ms-query-linq-verdicts">
                                     @for (int ordinal = 0; ordinal < shown.Verdicts.Count; ordinal++)
                                     {
                                         LinqIndexVerdict verdict = shown.Verdicts[ordinal];
                                         <li class="ms-query-linq-verdict" @key="ordinal">
-                                            <span class="ms-verdict-badge ms-verdict-badge-@Level(verdict.Verdict.Level)">@Level(verdict.Verdict.Level)</span>
+                                            <span class="ms-chip ms-chip-flat ms-chip-sm ms-verdict-badge ms-verdict-badge-@Level(verdict.Verdict.Level) ms-chip-@(IndexVerdictTone.Of(Level(verdict.Verdict.Level)))">@Level(verdict.Verdict.Level)</span>
                                             <code class="ms-code-inline ms-query-linq-verdict-subject">@verdict.Subject</code>
                                             <span class="ms-query-linq-verdict-reason">@verdict.Verdict.Reason</span>
                                             @if (verdict.Verdict.Suggestion is { Length: > 0 } line)

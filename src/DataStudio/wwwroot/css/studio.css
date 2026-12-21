@@ -3953,31 +3953,15 @@ a.ms-event-chip:focus-visible {
    Indexes tab
    -------------------------------------------------------------------------- */
 
+/* ms-chip ms-chip-flat ms-chip-xs ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag is a block that takes its wrapping from where it stands, with room after it. */
 .ms-index-flag {
     display: inline-block;
-    padding: 1px 6px;
-    border-radius: var(--ms-radius-sm);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-medium);
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
     margin-right: var(--ms-space-xs);
+    white-space: inherit;
 }
 
-.ms-index-flag-warn {
-    background-color: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-}
-
-.ms-index-flag-info {
-    background-color: var(--ms-color-info-bg);
-    color: var(--ms-color-info);
-}
-
-/* An index an apply would drop. Red rather than amber on purpose: it is a loss, not a hint. */
+/* An index an apply would drop. Red rather than amber on purpose: it is a loss, not a hint; and bolder than the other two. */
 .ms-index-flag-danger {
-    background-color: var(--ms-color-danger-bg);
-    color: var(--ms-color-danger);
     font-weight: var(--ms-font-weight-semibold);
 }
 
@@ -4625,20 +4609,11 @@ a.ms-event-chip:focus-visible {
     gap: var(--ms-space-xs);
 }
 
+/* ms-chip ms-chip-flat ms-chip-sm and the tone of the verdict (-success, -warning, -danger, from IndexVerdictTone); bolder than a chip, and its words take their wrapping from where it stands. */
 .ms-verdict-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px var(--ms-space-sm);
-    border-radius: var(--ms-radius-full);
-    font-size: var(--ms-font-size-xs);
     font-weight: var(--ms-font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    white-space: inherit;
 }
-
-.ms-verdict-badge-green { background: var(--ms-color-success-bg); color: var(--ms-color-success); }
-.ms-verdict-badge-amber { background: var(--ms-color-warning-bg); color: var(--ms-color-warning); }
-.ms-verdict-badge-red { background: var(--ms-color-danger-bg); color: var(--ms-color-danger); }
 
 .ms-search-chip {
     display: inline-flex;
@@ -9710,7 +9685,7 @@ a.ms-schema-health-mark:focus-visible {
    0.4's Events packet, appended after the Health sections on purpose (D26).
    Every rule is new and scoped to a class this packet introduced; none
    re-declares a selector an earlier section owns. The tag chips reuse
-   .ms-event-meta-chip and the verdict reuses .ms-verdict-badge-*, so only
+   .ms-event-meta-chip and the verdict reuses .ms-verdict-badge (a chip in a tone), so only
    what is different about them is said here.
    ========================================================================== */
 
@@ -9875,7 +9850,7 @@ a.ms-schema-health-mark:focus-visible {
    mode tab row wraps, because a third tab does not fit beside the other two
    on a phone, and this wins over the QUERY section's .ms-query-modes by
    source order. The verdict badges are the documents browser's own
-   (.ms-verdict-badge-green / -amber / -red); the advice panel only lays them
+   (.ms-verdict-badge, a chip in the tone of its level); the advice panel only lays them
    out. The results table is inside a TableScroll (D25).
    ========================================================================== */
 
@@ -10442,27 +10417,10 @@ a.ms-schema-health-mark:focus-visible {
     margin-top: var(--ms-space-xs);
 }
 
+/* ms-chip ms-chip-flat and the tone (-info for due, -warning for behind, -danger for off); the badge is in the line of its text and takes no padding above or below it. */
 .ms-maint-badge {
-    border-radius: var(--ms-radius-full);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-medium);
-    padding: 0 var(--ms-space-sm);
-    white-space: nowrap;
-}
-
-.ms-maint-badge-due {
-    background: var(--ms-color-info-bg);
-    color: var(--ms-color-info);
-}
-
-.ms-maint-badge-behind {
-    background: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-}
-
-.ms-maint-badge-off {
-    background: var(--ms-color-danger-bg);
-    color: var(--ms-color-danger);
+    display: inline;
+    padding-block: 0;
 }
 
 /* One decision: a bar of the counter against twice its trigger - the trigger marked at the middle - and the numbers. */
@@ -14902,26 +14860,11 @@ a.ms-schema-health-mark:focus-visible {
   align-self: center;
 }
 
+/* ms-chip; the flat ones take ms-chip-flat, "ok" is ms-chip-success ms-chip-ink, "muted" is the chip as it is, and a severity brings its fill and its text from .ms-health-severity-*. What the chip cannot say is a line as tall as a row's. */
 .ms-stores-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--ms-space-sm);
-  border-radius: var(--ms-radius-full);
-  font-size: var(--ms-font-size-xs);
+  padding-block: 0;
   font-weight: var(--ms-font-weight-semibold);
   line-height: 1.5rem;
-  white-space: nowrap;
-}
-
-.ms-stores-chip-ok {
-  background: var(--ms-color-success-bg);
-  color: var(--ms-color-text);
-}
-
-.ms-stores-chip-muted {
-  background: var(--ms-color-surface-alt);
-  color: var(--ms-color-text-secondary);
-  border: 1px solid var(--ms-color-border-strong);
 }
 
 .ms-stores-health {
@@ -20037,7 +19980,6 @@ dialog.ms-modal::backdrop {
 .ms-capability-state,
 .ms-config-group-title,
 .ms-rail-title,
-.ms-verdict-badge,
 .ms-doc-meta-title,
 .ms-query-drawer-section,
 .ms-write-preview-title,

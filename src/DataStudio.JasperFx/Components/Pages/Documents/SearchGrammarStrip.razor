@@ -24,7 +24,7 @@
 
 <div class="ms-search-strip ms-verdict-@Level" role="status">
     <div class="ms-search-strip-row">
-        <span class="ms-verdict-badge ms-verdict-badge-@Level" title="@VerdictTitle">@VerdictText</span>
+        <span class="ms-chip ms-chip-flat ms-chip-sm ms-verdict-badge ms-verdict-badge-@Level ms-chip-@(IndexVerdictTone.Of(Level))" title="@VerdictTitle">@VerdictText</span>
 
         @* Keyed by position, never by the chip. SearchChip is a record, so two identical terms - `?q=foo
            foo`, `?q=is:deleted is:deleted`, or the `..` that parses into two of the same thing - are equal

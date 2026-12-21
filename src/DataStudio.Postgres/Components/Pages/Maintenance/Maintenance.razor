@@ -215,15 +215,15 @@
                                         <span class="ms-maint-badges">
                                             @if (table.Behind)
                                             {
-                                                <span class="ms-maint-badge ms-maint-badge-behind">behind</span>
+                                                <span class="ms-chip ms-chip-flat ms-maint-badge ms-chip-warning ms-maint-badge-behind">behind</span>
                                             }
                                             else if (table.Due)
                                             {
-                                                <span class="ms-maint-badge ms-maint-badge-due">due</span>
+                                                <span class="ms-chip ms-chip-flat ms-maint-badge ms-chip-info ms-maint-badge-due">due</span>
                                             }
                                             @if (table.Off is { } off)
                                             {
-                                                <span class="ms-maint-badge ms-maint-badge-off" title="@off">autovacuum off</span>
+                                                <span class="ms-chip ms-chip-flat ms-maint-badge ms-chip-danger ms-maint-badge-off" title="@off">autovacuum off</span>
                                             }
                                         </span>
                                     </td>
