@@ -206,20 +206,20 @@ public partial class StylesheetTests
     {
         string section = Ux3LookSection();
 
-        string[] ui = [".ms-badge", ".ms-fact-value", ".ms-stat-tile-value", ".ms-tab-count", ".ms-menu-item-detail", ".ms-row-count"];
+        string[] ui = [".ms-fact-value", ".ms-stat-tile-value", ".ms-tab-count", ".ms-menu-item-detail", ".ms-row-count"];
         foreach (string selector in ui)
         {
             Matches(selector, section).Should().HaveCount(1, selector + " is in the section's UI-font list");
         }
 
-        Declaration(".ms-badge", "font-family", section).Should().Be("var(--ms-font-family)");
-        Declaration(".ms-badge", "font-variant-numeric", section).Should().Be("tabular-nums");
-
-        // A badge that names something is an identifier: the badge's reset is undone for it, and the event metadata's keys are never reset.
-        foreach (string selector in new[] { ".ms-badge-tenant", ".ms-shard-tenant", ".ms-badge-subclass", ".ms-query-example-alias" })
+        // A badge is a chip (task mczr): it has no font rule of its own, and the one that names something (a tenant, a subclass, an alias) is ms-chip-mono, which is the chip's.
+        foreach (string selector in new[] { ".ms-badge", ".ms-badge-tenant", ".ms-shard-tenant", ".ms-badge-subclass", ".ms-query-example-alias" })
         {
-            Declaration(selector, "font-family", section).Should().Be("var(--ms-font-mono)", selector + " names an identifier");
+            Matches(selector, section).Should().BeEmpty(selector + " has no font rule: the chip's, and ms-chip-mono for an identifier");
         }
+
+        Declaration(".ms-chip-mono", "font-family").Should().Be("var(--ms-font-mono)", "a badge that names something names an identifier");
+        // The event metadata's keys are never reset.
 
         Matches(".ms-event-meta-key", section).Should().BeEmpty("the event metadata's keys keep the code font");
 

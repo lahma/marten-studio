@@ -231,6 +231,63 @@ public partial class StylesheetTests
             : throw new InvalidOperationException($"'{value}' is neither a token nor a six-digit hex.");
     }
 
+    /// <summary>
+    /// A badge is a chip (task mczr, decision 5): every element whose class carries <c>ms-badge</c> carries <c>ms-chip</c> and <c>ms-chip-flat</c> (a badge that has a rule
+    /// for its border, <c>ms-referenced-notcounted</c>, is not flat), and the tone its hook names: warning is <c>-warning</c>, deleted is <c>-danger</c>, a tenant is <c>-info</c> in the
+    /// code font and a subclass is the plain chip in the code font. The hooks have no rule (<see cref="A_class_whose_declarations_all_moved_to_the_base_has_no_rule" />). A class
+    /// that a component builds in its code (the relationships' states) is read in the component's own test.
+    /// </summary>
+    [Fact]
+    public void A_badge_is_a_chip_with_the_tone_its_hook_names()
+    {
+        (string Hook, string[] Classes)[] hooks =
+        [
+            ("ms-badge-warning", ["ms-chip-warning"]),
+            ("ms-badge-deleted", ["ms-chip-danger"]),
+            ("ms-badge-tenant", ["ms-chip-info", "ms-chip-mono"]),
+            ("ms-badge-subclass", ["ms-chip-mono"]),
+        ];
+
+        List<string> problems = [];
+        int seen = 0;
+        string src = RepositoryRoot.Combine("src");
+        foreach (string file in Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (string attribute in ClassAttributes(File.ReadAllText(file)))
+            {
+                string[] tokens = [.. Regex.Matches(attribute, @"(?<![\w-])ms-[a-z0-9][a-z0-9-]*", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Value)];
+                if (!tokens.Contains("ms-badge", StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                seen++;
+                string where = Path.GetRelativePath(src, file) + ": " + attribute;
+                if (!tokens.Contains("ms-chip", StringComparer.Ordinal))
+                {
+                    problems.Add(where + " is not a chip");
+                }
+                else if (!tokens.Contains("ms-chip-flat", StringComparer.Ordinal) && !tokens.Contains("ms-referenced-notcounted", StringComparer.Ordinal))
+                {
+                    problems.Add(where + " is not flat");
+                }
+
+                foreach ((string hook, string[] classes) in hooks.Where(x => tokens.Contains(x.Hook, StringComparer.Ordinal)))
+                {
+                    problems.AddRange(classes.Where(x => !tokens.Contains(x, StringComparer.Ordinal)).Select(x => where + " names " + hook + " and lacks " + x));
+                }
+            }
+        }
+
+        seen.Should().BeGreaterThan(25, "the scan finds the badges the family took in (the markup scan is broken if it finds none)");
+        problems.Should().BeEmpty();
+    }
+
     /// <summary>The source files (markup, code and script, never <c>obj</c> or <c>bin</c>) that carry <paramref name="token" /> as a whole class name.</summary>
     private static List<string> SourceFilesNaming(string token)
     {
@@ -345,6 +402,16 @@ public partial class StylesheetTests
 
     /// <summary>A rule that only repeated the base, or that the later UI-font rule overrode, is gone; the class stays in the markup as a hook.</summary>
     [Theory]
+    [InlineData(".ms-badge")]
+    [InlineData(".ms-badge-deleted")]
+    [InlineData(".ms-badge-tenant")]
+    [InlineData(".ms-badge-subclass")]
+    [InlineData(".ms-badge-warning")]
+    [InlineData(".ms-referenced-notcounted")]
+    [InlineData(".ms-shape-kind")]
+    [InlineData(".ms-shape-kind-unreadable")]
+    [InlineData(".ms-shape-kind-dropped")]
+    [InlineData(".ms-shape-kind-respelled")]
     [InlineData(".ms-plan-chip")]
     [InlineData(".ms-chip-sm")]
     [InlineData(".ms-maint-badge")]

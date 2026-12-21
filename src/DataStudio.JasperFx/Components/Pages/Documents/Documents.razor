@@ -378,7 +378,7 @@
                     <CollectionChip Alias="@Alias" Hue="@(collection?.Hue ?? 0)" Title="@collection?.FullTypeName" />
                     @if (collection is { IsRegistered: false })
                     {
-                        <span class="ms-badge ms-badge-warning" title="No StoreOptions mapping claims this table">read-only</span>
+                        <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="No StoreOptions mapping claims this table">read-only</span>
                     }
                     @if (collection is { IsSubclass: true, RootAlias: { } root })
                     {
