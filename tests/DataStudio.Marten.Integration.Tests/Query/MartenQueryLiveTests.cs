@@ -323,7 +323,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
     /// not as a statement the database ran and rejected.
     /// </summary>
     [PostgresFact]
-    public async Task A_clause_the_guard_refuses_is_recorded_as_refused_with_RunSql_and_logged_as_9232()
+    public async Task A_clause_the_guard_refuses_is_recorded_as_refused_naming_RunSql_and_logged_as_9232()
     {
         await using QueryHarness readOnly = await QueryHarness.CreateAsync(
             fixture, "martenqueryrefused", options => options.Capabilities.RunSql = false);
@@ -338,7 +338,8 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         StudioActionLogEntry entry = readOnly.Audit.GetLatest().First(x => x.Action == "MartenQuery");
         entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
+        entry.Capability.Should().BeNull("a clause needs no capability, so the entry is filed under none and stays as visible as in 3.1.2");
+        entry.RefusedBy.Should().Be(nameof(StudioCapability.RunSql), "the refusal names the capability that would lift it, for the column and 9232");
         entry.Message.Should().Contain("RunSql");
 
         readOnly.Logs.Should().Contain(x => x.EventId == 9232);

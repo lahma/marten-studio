@@ -120,6 +120,24 @@ public class StudioActionLogTest
             "Data Studio user viewer attempted MartenQuery on exists (select 1) in source (unknown), database (unknown), tenant (all) and was refused by the studio's own guard (capability RunSql): 'select' makes this clause read outside the collection");
     }
 
+    /// <summary>
+    /// A refusal can name a capability it is not filed under: the entry's Capability (which each module's gate reads) stays empty, RefusedBy carries the name for the column, and 9232
+    /// names it.
+    /// </summary>
+    [Fact]
+    public void A_refusal_that_names_a_capability_without_being_filed_under_it_keeps_it_in_RefusedBy_and_names_it_in_9232()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        harness.Log.Record("MartenQuery", "exists (select 1)", StudioActionOutcome.Refused, "no", capability: null, refusedBy: StudioCapability.RunSql);
+
+        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
+        entry.Capability.Should().BeNull("a gate judges an entry by its Capability alone");
+        entry.RefusedBy.Should().Be(nameof(StudioCapability.RunSql));
+        harness.Captured.Entries.Should().ContainSingle().Which.Message.Should().Contain("(capability RunSql)");
+    }
+
     [Fact]
     public void A_refusal_that_names_no_capability_says_so_in_the_one_template()
     {

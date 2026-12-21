@@ -182,17 +182,21 @@ public class ActivityTests
         page.Find(".ms-state-dot").ClassList.Should().Contain("ms-state-error");
     }
 
-    /// <summary>#288: a refusal by the studio's own guard reads as refused, in the chip family's warning tone, and names its capability.</summary>
+    /// <summary>
+    /// #288: a refusal by the studio's own guard reads as refused, in the chip family's warning tone, and names its capability - with that capability off, which is when it happens: the
+    /// refusal names <c>RunSql</c> (<see cref="StudioActionLogEntry.RefusedBy" />) but is filed under none, so it is as visible as it was in 3.1.2.
+    /// </summary>
     [Fact]
-    public void A_refusal_reads_as_refused_in_the_warning_tone_with_its_capability()
+    public void A_refusal_reads_as_refused_in_the_warning_tone_with_its_capability_whatever_that_capability_is_set_to()
     {
         using var context = new StudioComponentContext();
         context.Options.StoreAuthorizationPolicy = StudioComponentContext.StorePolicyName;
         context.Options.WriteAuthorizationPolicy = "MartenWrite";
-        context.Options.Capabilities.RunSql = true;
+        context.Options.ReadOnly = true;
+        context.Options.Capabilities.RunSql = false;
         context.AuthenticationState.SignIn("viewer");
-        context.AuthorizationService.Allow(_ => true);
-        context.ActionLog.Record("MartenQuery", "exists (select 1)", StudioActionOutcome.Refused, "refused by the guard", StudioCapability.RunSql);
+        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RunSql));
+        context.ActionLog.Record("MartenQuery", "exists (select 1)", StudioActionOutcome.Refused, "refused by the guard", capability: null, refusedBy: StudioCapability.RunSql);
 
         var page = context.Render<Activity>();
 
@@ -201,6 +205,39 @@ public class ActivityTests
         cells[5].QuerySelector(".ms-chip.ms-chip-warning").Should().NotBeNull("the warning tone of the chip family");
         cells[5].QuerySelector(".ms-state-dot")!.ClassList.Should().NotContain("ms-state-error");
         cells[6].TextContent.Should().Be("RunSql", "the refusal's capability is data, and the column shows it");
+    }
+
+    /// <summary>
+    /// What gates an entry is unchanged by #288: a console refusal filed under <c>RunSql</c> is hidden from a visitor the RunSql write policy refuses, as in 3.1.2, and listed for one it
+    /// allows.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void A_refusal_filed_under_RunSql_is_listed_only_for_a_visitor_the_RunSql_policy_allows(bool policyAllows, bool listed)
+    {
+        using var context = new StudioComponentContext();
+        context.Options.StoreAuthorizationPolicy = StudioComponentContext.StorePolicyName;
+        context.Options.WriteAuthorizationPolicy = "MartenWrite";
+        context.Options.Capabilities.RunSql = true;
+
+        context.AuthenticationState.SignIn("ops");
+        context.ActionLog.Record(
+            "RunSql", "select secret from legacy.payroll", StudioActionOutcome.Refused, "refused", StudioCapability.RunSql, new StudioScope("default", "localhost.marten", null));
+
+        context.AuthenticationState.SignIn("viewer");
+        context.AuthorizationService.Allow(resource => resource.Capability != nameof(StudioCapability.RunSql) || policyAllows);
+
+        var cells = context.Render<Activity>().TextOfAll("tbody tr td");
+
+        if (listed)
+        {
+            cells.Should().Contain("select secret from legacy.payroll");
+        }
+        else
+        {
+            cells.Should().NotContain("select secret from legacy.payroll");
+        }
     }
 
     [Fact]

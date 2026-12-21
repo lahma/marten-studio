@@ -10,7 +10,7 @@ namespace DataStudio.Services;
 /// <param name="Target">What it was done to - an alias and an id, a stream, a projection.</param>
 /// <param name="Outcome">How it ended: it worked, it ran and failed, or the studio's own guard refused it. Failures and refusals are recorded too, which is the point.</param>
 /// <param name="Message">The outcome, or the reason it failed or was refused.</param>
-/// <param name="Capability">The capability it required, or that its refusal names, or <see langword="null" /> for something that needed none.</param>
+/// <param name="Capability">The capability it required, which the entry is filed under and which each module's gate judges it by, or <see langword="null" /> for something that needed none. A refusal's own naming is <see cref="RefusedBy" />.</param>
 internal sealed record StudioActionLogEntry(
     DateTimeOffset Timestamp,
     string User,
@@ -33,6 +33,16 @@ internal sealed record StudioActionLogEntry(
     /// a timestamp, and the ring is already ordered by insertion.
     /// </remarks>
     public long Sequence { get; init; }
+
+    /// <summary>
+    /// The capability a refusal names, for the Activity page's Capability column and 9232 only, when the refusing guard knew one the entry was not filed under (the Marten where-clause guard
+    /// names <c>RunSql</c> though the clause is a read that needs no capability).
+    /// </summary>
+    /// <remarks>
+    /// It names, and never gates. Who may see an entry is judged by each module's gate on <see cref="Capability" /> alone, as it always was: filing a refusal under the capability that
+    /// refused it would hide the refusal from exactly the visitor it refused, when that capability is off.
+    /// </remarks>
+    public string? RefusedBy { get; init; }
 
     /// <summary>The outcome as the Activity page and the filter's text say it: <c>succeeded</c>, <c>failed</c> or <c>refused</c>.</summary>
     public string OutcomeText => Outcome switch

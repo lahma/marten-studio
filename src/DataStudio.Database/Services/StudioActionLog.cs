@@ -70,15 +70,20 @@ internal sealed class StudioActionLog
     /// (event 9201); <see cref="StudioActionOutcome.Refused" /> when the studio's own guard said no before it ran (event 9232).
     /// </param>
     /// <param name="message">The outcome, or the reason it failed or was refused.</param>
-    /// <param name="capability">The capability it required, or that its refusal names, when there is one.</param>
+    /// <param name="capability">The capability it required, when it required one: the entry is filed, and gated, under it.</param>
     /// <param name="scope">The scope it was aimed at, when it was not the active one.</param>
+    /// <param name="refusedBy">
+    /// The capability a refusal names without the entry being filed under it: the Marten where-clause guard names <c>RunSql</c> for a clause that needs no capability. It is shown in the
+    /// Capability column and named by 9232, and never read by a gate, so who may see the entry is judged as it always was (<see cref="StudioActionLogEntry.RefusedBy" />).
+    /// </param>
     public void Record(
         string action,
         string target,
         StudioActionOutcome outcome,
         string? message = null,
         StudioCapability? capability = null,
-        StudioScope? scope = null)
+        StudioScope? scope = null,
+        StudioCapability? refusedBy = null)
     {
         StudioScope? effective = scope ?? state.ActiveScope;
         string storeKey = effective?.StoreKey ?? Unknown;
@@ -92,7 +97,8 @@ internal sealed class StudioActionLog
             target,
             outcome,
             message,
-            capability?.ToString());
+            capability?.ToString(),
+            refusedBy?.ToString());
 
         switch (outcome)
         {
@@ -100,7 +106,7 @@ internal sealed class StudioActionLog
                 logger.ActionPerformed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message ?? "done");
                 break;
             case StudioActionOutcome.Refused:
-                logger.ActionRefused(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, capability?.ToString(), message);
+                logger.ActionRefused(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, (capability ?? refusedBy)?.ToString(), message);
                 break;
             default:
                 logger.ActionFailed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message);

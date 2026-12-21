@@ -218,7 +218,8 @@ internal sealed class QueryService : IQueryService
             ComposedQuery refusedShape = QuerySqlComposer.Compose(
                 table, request.WhereClause, limit, tenantId, request.IncludeDeleted);
 
-            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, rejected.Message, StudioCapability.RunSql, scope);
+            // The clause needs no capability, so the entry is filed under none, as in 3.1.2, and stays visible to whoever may see the scope; the refusal only names RunSql, which gates nothing.
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, rejected.Message, null, scope, refusedBy: StudioCapability.RunSql);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, rejected.Message, clause);
 
             return new MartenQueryResult(
