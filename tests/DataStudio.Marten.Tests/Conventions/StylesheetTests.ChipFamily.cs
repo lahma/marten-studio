@@ -27,7 +27,6 @@ public partial class StylesheetTests
         { ".ms-chip-muted", "color", "var(--ms-color-text-muted)" },
         { ".ms-chip-flat", "border-width", "0" },
         { ".ms-chip-sm", "padding", "1px var(--ms-space-sm)" },
-        { ".ms-chip-xs", "padding", "1px 6px" },
         { ".ms-chip-square", "border-radius", "var(--ms-radius-sm)" },
         { ".ms-chip-mono", "font-family", "var(--ms-font-mono)" },
         { ".ms-chip-dashed", "border-style", "dashed" },
@@ -81,7 +80,7 @@ public partial class StylesheetTests
     [
         ".ms-chip",
         ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
-        ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-xs", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
+        ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
         ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive",
         ".ms-table td > a.ms-chip-interactive", ".ms-table td > a.ms-chip-interactive:hover",
         "a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover",
@@ -140,6 +139,7 @@ public partial class StylesheetTests
     [Theory]
     [InlineData(".ms-chip-quiet")]
     [InlineData(".ms-chip-ink")]
+    [InlineData(".ms-chip-xs")]
     public void A_removed_chip_modifier_has_no_rule_and_no_use(string selector)
     {
         Matches(selector).Should().BeEmpty(selector + " is gone");
