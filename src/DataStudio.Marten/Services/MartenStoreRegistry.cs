@@ -43,8 +43,10 @@ internal sealed record MartenStoreRegistration(string Key, string DisplayName, T
 /// Stores are resolved on demand rather than at scan time, and a failure is cached for ten seconds so a
 /// page that lists five broken stores does not try to build each of them on every render. A failure that
 /// belongs to the caller's own scope is not the store's and is never cached: the registry is a singleton and
-/// the provider it is handed is a circuit's, so the container's own disposal passes through (see
-/// <see cref="TryResolve" />).
+/// the provider it is handed is the caller's scope (a circuit's, or a background run's own), so the container's
+/// own disposal passes through (see <see cref="TryResolve" />). The match is the name Microsoft's container gives
+/// its disposal, so a store whose own construction uses another disposed container of that kind throws on every
+/// call instead of being cached: only a broken host gets there.
 /// </para>
 /// </remarks>
 internal sealed class MartenStoreRegistry
