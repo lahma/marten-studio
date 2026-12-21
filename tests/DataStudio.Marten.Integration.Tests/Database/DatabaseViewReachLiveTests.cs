@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 
@@ -111,7 +112,7 @@ public class DatabaseViewReachLiveTests(DatabaseViewReachLiveTests.Fixture fixtu
 
         other.Refusal.Should().Be(DatabaseRefusal.None, "a definition that names no hidden table is shown: " + other.Reason);
 
-        host.Ring.GetLatest().Should().Contain(x => x.Target == fixture.LegacySchema + ".secret_count" && !x.Succeeded);
+        host.Ring.GetLatest().Should().Contain(x => x.Target == fixture.LegacySchema + ".secret_count" && x.Outcome == StudioActionOutcome.Refused);
     }
 
     // ---------------------------------------------------------------------------------------------

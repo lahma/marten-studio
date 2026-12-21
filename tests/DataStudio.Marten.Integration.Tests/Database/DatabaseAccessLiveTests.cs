@@ -59,7 +59,7 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
         (await Rows(fixture.LegacySchema, "no_such_table")).Refusal.Should().Be(DatabaseRefusal.NotFound);
 
         host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction)
-            .Should().HaveCount(6).And.OnlyContain(static x => !x.Succeeded && x.DatabaseScope()!.TenantId == null);
+            .Should().HaveCount(6).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
     }
 
     /// <summary>
@@ -172,7 +172,7 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be(DatabaseAccess.DefinitionAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the refused scope is the database as a whole");
         entry.Target.Should().Be(fixture.LegacySchema + ".job_summary");
 
@@ -218,7 +218,7 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
         structure.Reason.Should().NotContain(secret);
 
         host.Ring.GetLatest().Should().NotBeEmpty().And.OnlyContain(
-            static x => !x.Succeeded && !(x.Message ?? string.Empty).Contains("SENTINEL", StringComparison.Ordinal));
+            static x => x.Outcome == StudioActionOutcome.Refused && !(x.Message ?? string.Empty).Contains("SENTINEL", StringComparison.Ordinal));
 
         DatabaseObjectDetail opened = await host.ObjectsAsync(x => x.GetObjectAsync(acme, fixture.DocumentSchema, "host_settings"));
 

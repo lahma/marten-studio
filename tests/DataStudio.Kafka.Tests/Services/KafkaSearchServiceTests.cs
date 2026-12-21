@@ -80,7 +80,7 @@ public class KafkaSearchServiceTests
         rig.BrokerCalls.Should().Be(callsBefore, "a refused request is not narrowed to the allowed topics and read: nothing is read at all");
 
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(KafkaText.RefusedEntry, "the entry says nothing about why");
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603);
     }
@@ -96,7 +96,7 @@ public class KafkaSearchServiceTests
 
         plan.Should().BeOfType<KafkaSearchPlanResult.Refused>().Which.Text.Should().Be("A search reads 1 to 20 topics.");
         rig.BrokerCalls.Should().Be(callsBefore);
-        rig.Ring.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        rig.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9601);
     }
 
@@ -173,8 +173,8 @@ public class KafkaSearchServiceTests
 
         rig.Ring.Should().NotBeEmpty();
         rig.Ring.Select(All).Should().NotContain(static x => x.Contains(Sentinel, StringComparison.Ordinal), "the ring holds the audit text, never the typed text");
-        rig.Ring.Should().Contain(static x => x.Succeeded && x.Message!.Contains("predicate: header.customer-email = <redacted>", StringComparison.Ordinal));
-        rig.Ring.Should().Contain(static x => !x.Succeeded && x.Message == "position 1, redacted field operator", "the cause is a position and a constant phrase: no header name, no literal");
+        rig.Ring.Should().Contain(static x => x.Outcome == StudioActionOutcome.Succeeded && x.Message!.Contains("predicate: header.customer-email = <redacted>", StringComparison.Ordinal));
+        rig.Ring.Should().Contain(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == "position 1, redacted field operator", "the cause is a position and a constant phrase: no header name, no literal");
         rig.Logs.Entries.Select(static x => x.Message).Should().NotContain(static x => x.Contains(Sentinel, StringComparison.Ordinal), "nor does a log line");
         rig.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9600 && x.Message.Contains("<redacted>", StringComparison.Ordinal));
         rig.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9601 && x.Message.Contains("did not run: position 1, redacted field operator. Predicate: (a predicate that did not parse,", StringComparison.Ordinal));
@@ -224,7 +224,7 @@ public class KafkaSearchServiceTests
 
         plan.Should().BeOfType<KafkaSearchPlanResult.Refused>().Which.Text.Should().Be("Reading values is not available here.");
         rig.BrokerCalls.Should().Be(callsBefore);
-        rig.Ring.Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => !x.Succeeded && x.Capability == "ReadPayloads");
+        rig.Ring.Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "ReadPayloads");
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9602);
     }
 
@@ -244,7 +244,7 @@ public class KafkaSearchServiceTests
         await run.DisposeAsync();
 
         rig.Logs.Entries.Where(static x => x.EventId.Id == 9600).Should().ContainSingle();
-        rig.Ring.Count(static x => x.Action == "SearchRecords" && x.Succeeded).Should().Be(1);
+        rig.Ring.Count(static x => x.Action == "SearchRecords" && x.Outcome == StudioActionOutcome.Succeeded).Should().Be(1);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class KafkaSearchServiceTests
 
         await search.NotConfirmedAsync(plan.Value);
 
-        rig.Ring.Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => !x.Succeeded && x.Message == "not confirmed");
+        rig.Ring.Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == "not confirmed");
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9601 && x.Message.Contains("not confirmed", StringComparison.Ordinal));
     }
 

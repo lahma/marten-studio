@@ -93,7 +93,7 @@ public class FisherDocumentWriteServiceTests
         preview.Reason.Should().Be(FisherWords.WriteNoVersionColumn);
         preview.StoreCheck.Should().NotBeNull().And.Match<StorePreviewCheck>(static x => x.Verdict == StorePreviewVerdict.Agrees);
         (await StoredAsync(app, typeof(Customer), id))!.Json.Should().Be(stored.Json, "a preview writes nothing");
-        Entries(scope, "PreviewDocumentEdit").Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        Entries(scope, "PreviewDocumentEdit").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class FisherDocumentWriteServiceTests
         stale.Status.Should().Be(WriteStatus.Conflict);
         stale.CurrentToken.Should().Be(saved.CurrentToken);
         (await StoredAsync(app, typeof(Customer), id))!.Json.Should().Be(after.Json, "a conflict writes nothing");
-        Entries(scope, "EditDocument").Select(static x => x.Succeeded).Should().Equal(false, true);
+        Entries(scope, "EditDocument").Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Failed, StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -234,7 +234,10 @@ public class FisherDocumentWriteServiceTests
             .Reason.Should().Be(FisherWords.WriteDocumentIsDeleted);
 
         (await StoredAsync(app, typeof(Customer), id))!.Json.Should().Be(before.Json);
-        Entries(scope, "EditDocument").Should().OnlyContain(static x => !x.Succeeded);
+        // Newest first. The studio's own rules refused the first three saves (a changed id, text that is not JSON, no version on the edit); a row that is not there and a document that is
+        // deleted are conflicts with the data's state, which are failures.
+        Entries(scope, "EditDocument").Select(static x => x.Outcome).Should().Equal(
+            StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Refused, StudioActionOutcome.Refused, StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -291,7 +294,7 @@ public class FisherDocumentWriteServiceTests
         after.IsDeleted.Should().BeFalse();
         after.Json.Should().Be(before.Json, "an undelete does not rewrite the document");
         (await Writes(scope).DeleteAsync(Plain, alias, Guid.NewGuid().ToString(), ct)).Outcome.Should().Be(DeleteOutcome.NotFound);
-        Entries(scope, "DeleteDocument").Select(static x => x.Succeeded).Should().Equal(false, false, true);
+        Entries(scope, "DeleteDocument").Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Succeeded);
         Entries(scope, "UndeleteDocument").Should().HaveCount(2);
     }
 
@@ -375,7 +378,7 @@ public class FisherDocumentWriteServiceTests
         }
 
         StudioActionLogEntry[] entries = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest()];
-        entries.Should().HaveCount(5).And.OnlyContain(static x => !x.Succeeded);
+        entries.Should().HaveCount(5).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
         entries.Select(static x => x.Capability).Should().Equal("DeleteDocuments", "DeleteDocuments", "DeleteDocuments", "EditDocuments", "EditDocuments");
         (await StoredAsync(app, typeof(Customer), id))!.Json.Should().Be(before.Json);
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(proof.Hashes);
@@ -409,7 +412,7 @@ public class FisherDocumentWriteServiceTests
         await FluentActions.Awaiting(() => Writes(scope).DeleteAsync(Plain, AliasOf<Customer>(app), id, TestContext.Current.CancellationToken)).Should().ThrowAsync<StudioNotAuthorizedException>();
 
         (await StoredAsync(app, typeof(Customer), id))!.IsDeleted.Should().BeFalse();
-        scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ---- what a write must not do to a file ----
@@ -451,7 +454,7 @@ public class FisherDocumentWriteServiceTests
 
         File.Exists(missing).Should().BeFalse("a file that does not exist is never opened, so never created");
         FisherFileProof.Of(file.Folder).Should().BeEquivalentTo(before);
-        Entries(scope, "DeleteDocument").Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, "DeleteDocument").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     [Fact]
@@ -498,8 +501,8 @@ public class FisherDocumentWriteServiceTests
             save.AuditMessage().Should().Be(ProjectionOwnedDocuments.AuditReason, "the audit does not carry the id a URL gave");
         }
 
-        Entries(scope, "PreviewDocumentEdit").Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Message == ProjectionOwnedDocuments.AuditReason);
-        Entries(scope, "EditDocument").Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Message == ProjectionOwnedDocuments.AuditReason);
+        Entries(scope, "PreviewDocumentEdit").Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == ProjectionOwnedDocuments.AuditReason);
+        Entries(scope, "EditDocument").Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == ProjectionOwnedDocuments.AuditReason);
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(files.Path));
 
         // A delete is not an edit: a rebuild recreates the document, and a delete does not touch the revision.
@@ -546,7 +549,7 @@ public class FisherDocumentWriteServiceTests
         (await StoredAsync(app, typeof(Customer), ids[1]))!.IsDeleted.Should().BeFalse();
 
         StudioActionLogEntry entry = Entries(scope, "BulkDeleteDocuments").Should().ContainSingle("the delete that went is on the record, as on any other exit").Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain("1 deleted").And.Contain(FisherWords.WriteBulkCancelled(1));
         logged.Should().Contain(static x => x.Text.Contains("BulkDeleteDocuments", StringComparison.Ordinal) && x.Text.Contains("Cancelled after 1 deleted", StringComparison.Ordinal), "and the application's log says it too");
     }

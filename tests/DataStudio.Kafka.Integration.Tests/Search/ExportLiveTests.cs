@@ -4,6 +4,7 @@ using DataStudio.Kafka.Core.Export;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Integration.Tests.Search;
 
@@ -112,7 +113,7 @@ public abstract class ExportLiveTests(KafkaFixture fixture)
         }
 
         host.Ring.Where(static x => x.Action == "ExportRecords").Should().HaveCount(2);
-        host.Ring.Where(static x => x.Action == "ExportRecords").Should().OnlyContain(static x => x.Succeeded && !x.Message!.Contains(Sentinel, StringComparison.Ordinal));
+        host.Ring.Where(static x => x.Action == "ExportRecords").Should().OnlyContain(static x => x.Outcome == StudioActionOutcome.Succeeded && !x.Message!.Contains(Sentinel, StringComparison.Ordinal));
         host.Logs.Entries.Where(static x => x.EventId.Id == 9606).Should().HaveCount(2);
     }
 
@@ -133,7 +134,7 @@ public abstract class ExportLiveTests(KafkaFixture fixture)
         outcome.Delivered.Should().BeFalse();
         outcome.Text.Should().Be("This cluster's profile does not allow exporting records.", "the visitor's text is neutral and names no option (#74)").And.NotContain("KafkaClusterBuilder");
         saved.FileName.Should().BeNull();
-        host.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        host.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         host.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9609);
         host.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606);
     }

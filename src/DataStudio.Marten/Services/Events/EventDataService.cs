@@ -1464,7 +1464,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (!DeadLettersVisible(resolved.Scope))
         {
-            throw new InvalidOperationException(MartenStoreText.Instance.DeadLettersHidden);
+            throw new StudioRefusedException(MartenStoreText.Instance.DeadLettersHidden);
         }
     }
 
@@ -1588,7 +1588,7 @@ internal sealed partial class EventDataService : IEventDataService
                 IdParseResult parsed = ParseStreamIdFor(resolved, target);
                 if (!parsed.Success)
                 {
-                    throw new InvalidOperationException(parsed.Error ?? "That stream id is not usable.");
+                    throw new StudioRefusedException(parsed.Error ?? "That stream id is not usable.");
                 }
 
                 // One tenant or none, as compaction's NeedsTenant: a conjoined event store's session always runs as
@@ -1598,7 +1598,7 @@ internal sealed partial class EventDataService : IEventDataService
                 if (resolved.TenantId is null
                     && resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined)
                 {
-                    throw new InvalidOperationException(ArchiveTenantRequiredMessage);
+                    throw new StudioRefusedException(ArchiveTenantRequiredMessage);
                 }
 
                 // The stream, proved to be this scope's before it is archived - read on the primary, as compaction's
@@ -1619,7 +1619,7 @@ internal sealed partial class EventDataService : IEventDataService
 
                 if (!stream.Exists)
                 {
-                    throw new InvalidOperationException(StreamNotInScopeMessage);
+                    throw new StudioRefusedException(StreamNotInScopeMessage);
                 }
 
                 await RequireReachOverOtherTenantsEventsAsync(resolved, parsed.Value!, StudioCapability.ArchiveStreams, token)
@@ -1777,7 +1777,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (resolved.TenantId is null)
         {
-            throw new InvalidOperationException(StreamCompactionRules.SkipNeedsTenant);
+            throw new StudioRefusedException(StreamCompactionRules.SkipNeedsTenant);
         }
     }
 
@@ -1787,7 +1787,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (!EventSkipping.Enabled(resolved.Store.Options))
         {
-            throw new InvalidOperationException(SkippingOffMessage);
+            throw new StudioRefusedException(SkippingOffMessage);
         }
     }
 
@@ -1799,7 +1799,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (EventSkipping.Refusal(resolved.Store.Options, table) is { } refusal)
         {
-            throw new InvalidOperationException(refusal);
+            throw new StudioRefusedException(refusal);
         }
     }
 
@@ -2070,7 +2070,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (resolved.TenantId is not { } tenantId)
         {
-            throw new InvalidOperationException(StreamCompactionRules.RewindNeedsTenant);
+            throw new StudioRefusedException(StreamCompactionRules.RewindNeedsTenant);
         }
 
         // A tenant id whose agent identity does not read back as that tenant's - one with a ':' in it - cannot be
@@ -2078,7 +2078,7 @@ internal sealed partial class EventDataService : IEventDataService
         // handed ("Unknown subscription name"), leaving them stopped. Refused before anything is asked of the daemon.
         if (!TenantRewind.IsAddressable(tenantId))
         {
-            throw new InvalidOperationException(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, tenantId));
+            throw new StudioRefusedException(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, tenantId));
         }
 
         if (!HasAsyncProjection(resolved.Store.Options.Events.Projections(), projectionName))
@@ -2250,7 +2250,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, tenantId, storeKey, databaseId);
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
+            throw new StudioRefusedException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
         }
     }
 
@@ -2397,7 +2397,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, AllTenants, storeKey, databaseId);
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
+            throw new StudioRefusedException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
         }
     }
 
@@ -2523,7 +2523,8 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
+            // The studio's own rule refused the input (StudioRefusedException) and nothing ran: refused. Anything else the operation threw ran, or was attempted, and failed.
+            audit.Record(action, target, exception is StudioRefusedException ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }

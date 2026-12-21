@@ -39,7 +39,7 @@ public class LinqQueryServiceTests
 
         harness.Policies.Calls.Should().BeEmpty("a capability that is off is answered before any policy is asked");
         harness.Ring.GetLatest()[0].Should().Match<StudioActionLogEntry>(static x =>
-            !x.Succeeded && x.Action == LinqQueryService.LinqQueryAction && x.Capability == nameof(StudioCapability.RunLinqQueries));
+            x.Outcome == StudioActionOutcome.Refused && x.Action == LinqQueryService.LinqQueryAction && x.Capability == nameof(StudioCapability.RunLinqQueries));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class LinqQueryServiceTests
         Func<Task> run = () => harness.Linq.RunAsync(Scope, new LinqQueryRequest("linqorder", "Name == \"a\""), Token);
 
         (await run.Should().ThrowAsync<StudioCapabilityDeniedException>()).Which.Reason.Should().Be(CapabilityDenialReason.ReadOnly);
-        harness.Ring.GetLatest()[0].Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class LinqQueryServiceTests
         await run.Should().ThrowAsync<StudioNotAuthorizedException>();
 
         harness.Policies.Calls.Should().Contain(static x => x.Policy == WritePolicy && x.Resource.Capability == nameof(StudioCapability.RunLinqQueries));
-        harness.Ring.GetLatest()[0].Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class LinqQueryServiceTests
 
         hidden.Refusal!.Message.Should().Contain("no visible document type");
         missing.Refusal!.Message.Should().Contain("no visible document type");
-        harness.Ring.GetLatest().Take(2).Should().OnlyContain(static x => !x.Succeeded);
+        harness.Ring.GetLatest().Take(2).Should().OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -123,7 +123,7 @@ public class LinqQueryServiceTests
         result.Refusal.Clause.Should().Be(LinqClause.Where);
         result.Refusal.Position.Should().Be(8);
         result.Sql.Should().BeEmpty("nothing reached Marten");
-        harness.Ring.GetLatest()[0].Should().Match<StudioActionLogEntry>(static x => !x.Succeeded && x.Target.Contains("ReadAllText"));
+        harness.Ring.GetLatest()[0].Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Refused && x.Target.Contains("ReadAllText"));
     }
 
     [DynamicLinqFact]
@@ -149,7 +149,7 @@ public class LinqQueryServiceTests
         result.Parameters.Should().NotBeEmpty().And.OnlyContain(static x => x.Name.StartsWith(':') || x.Name.StartsWith('$'));
         result.Error!.SqlState.Should().Be("08006", "the store points at a host that does not resolve");
         result.Plan.Should().BeNull("nothing runs on a connection that never opened");
-        harness.Ring.GetLatest()[0].Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     [DynamicLinqFact]

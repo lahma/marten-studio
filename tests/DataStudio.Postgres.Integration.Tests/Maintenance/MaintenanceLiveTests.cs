@@ -376,7 +376,7 @@ public class MaintenanceLiveTests(PostgresFixture postgres)
         StudioActionLogEntry[] entries = [.. host.Ring.GetLatest().Where(static x => x.Action == MaintenanceService.MeasureAction)];
         entries.Should().HaveCount(2);
         entries.Should().OnlyContain(static x => x.Target == "ps_bloat.notes", "the measure is audited by table only");
-        entries.Select(static x => x.Succeeded).Should().BeEquivalentTo([true, false]);
+        entries.Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Succeeded, StudioActionOutcome.Failed]);
     }
 
     /// <summary>

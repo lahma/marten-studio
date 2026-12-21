@@ -96,7 +96,7 @@ public class StudioOperationTrackerTests
         operation.State.Should().Be(StudioOperationState.Failed);
         operation.Message.Should().Be("the shard would not stop");
 
-        audit.GetLatest().Should().Contain(static x => x.Action == "RebuildFinished" && !x.Succeeded);
+        audit.GetLatest().Should().Contain(static x => x.Action == "RebuildFinished" && x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>
@@ -290,7 +290,7 @@ public class StudioOperationTrackerTests
         await WaitForAsync(() => tracker.Find(handle.Id)?.IsRunning == false);
 
         tracker.Find(handle.Id)!.State.Should().Be(StudioOperationState.Cancelled);
-        audit.GetLatest().Should().Contain(static x => x.Action == "RebuildFinished" && !x.Succeeded);
+        audit.GetLatest().Should().Contain(static x => x.Action == "RebuildFinished" && x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>

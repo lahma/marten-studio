@@ -51,7 +51,7 @@ public class DaemonTopologySoloLiveTests(PostgresFixture postgres) : Projections
             again.Reason.Should().Be(DaemonTopologyWording.AlreadyRunning(Shard), "JasperFx's start is idempotent, and started nothing");
 
             Fixture.ActionLog.GetLatest().Where(static x => x.Action is "StartAgent" or "StopAgent")
-                .Select(static x => x.Succeeded).Should().BeEquivalentTo([false, true, false], "two refusals and one start, each audited");
+                .Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Refused, StudioActionOutcome.Succeeded, StudioActionOutcome.Refused], "two refusals and one start, each audited");
         }
         finally
         {
@@ -140,7 +140,12 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
         (await leader.ShardPositionAsync(Shard, postgres)).Should().BeGreaterThanOrEqualTo(before, "the follower rewound nothing");
         follower.Services.GetRequiredService<StudioActionLogService>().GetLatest()
             .Where(static x => x.Action is "StartAgent" or "StopAgent" or EventDataService.RewindSubscriptionAction)
-            .Should().HaveCount(3).And.OnlyContain(static x => !x.Succeeded);
+            .Select(static x => (x.Action, x.Outcome)).Should().BeEquivalentTo(
+            [
+                ("StartAgent", StudioActionOutcome.Refused), // the daemon's own refusal of a start the leader's loop would undo
+                ("StopAgent", StudioActionOutcome.Refused), // and of a stop of nothing
+                (EventDataService.RewindSubscriptionAction, StudioActionOutcome.Failed), // a rewind that the leader's node holds: the state of the cluster, thrown
+            ]);
     }
 
     /// <summary>An externally managed store's card says which system decides, and that the studio does not ask it.</summary>

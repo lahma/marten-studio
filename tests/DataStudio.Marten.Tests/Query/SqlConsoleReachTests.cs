@@ -78,7 +78,7 @@ public class SqlConsoleReachTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(SqlConsoleService.RunSqlAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit records the scope that was refused - the database as a whole");
     }
 
@@ -226,7 +226,7 @@ public class SqlConsoleReachTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(QueryService.ExplainAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull();
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
     }
@@ -338,7 +338,7 @@ public class SqlConsoleReachTests
             new StudioScope("DEFAULT", string.Empty, null), Harness.Alias, new DocumentListRequest(), Imagined, Token);
 
         result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
-        harness.Ring.GetLatest().Should().Contain(x => x.Action == DocumentDataService.WhatIfAction && !x.Succeeded
+        harness.Ring.GetLatest().Should().Contain(x => x.Action == DocumentDataService.WhatIfAction && x.Outcome == StudioActionOutcome.Refused
             && x.DatabaseScope()!.StoreKey == MartenStoreRegistry.DefaultStoreKey && x.DatabaseScope()!.DatabaseId == harness.Database,
             "the refusal is audited against the resource the policy refused");
     }

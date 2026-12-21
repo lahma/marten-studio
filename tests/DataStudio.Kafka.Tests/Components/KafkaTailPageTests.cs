@@ -766,7 +766,7 @@ public class KafkaTailPageTests
         page.Find(".ms-k-tail-paused").TextContent.Should().Contain("Paused: you paused it. 1 record shown.");
         Actions(page).Should().Contain("Resume");
         Rows(page).Should().Equal("0 / 3");
-        rig.Ring.Count(static x => x.Action == "LiveTail" && x.Succeeded).Should().Be(0, "the tail on screen did not end");
+        rig.Ring.Count(static x => x.Action == "LiveTail" && x.Outcome == StudioActionOutcome.Succeeded).Should().Be(0, "the tail on screen did not end");
 
         rig.Produce("orders", 0, 11, "n2", "x");
         Task resume = ClickAsync(page, "Resume");

@@ -210,7 +210,7 @@ public class DocumentWriteServiceTests
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("DeleteDocument");
         entry.Target.Should().Be("customer/42");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.DeleteDocuments));
 
         harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9202);
@@ -258,7 +258,7 @@ public class DocumentWriteServiceTests
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("EditDocument");
-        entry.Succeeded.Should().BeFalse("nothing is audited as succeeded");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "nothing is audited as succeeded");
         entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a policy that threw is a refusal by the studio, before the operation");
 
         harness.Captured.Entries.Where(x => x.EventId.Id == 9203).Should().ContainSingle();
@@ -281,7 +281,7 @@ public class DocumentWriteServiceTests
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.User.Should().Be("ops");
         entry.Action.Should().Be("PreviewDocumentEdit");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check said no and nothing was written");
 
         harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
@@ -310,7 +310,7 @@ public class DocumentWriteServiceTests
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("PreviewDocumentEdit");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check said no and nothing was written");
         entry.Message.Should().Be(ProjectionOwnedDocuments.AuditReason).And.NotContain(id);
         harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
@@ -332,7 +332,7 @@ public class DocumentWriteServiceTests
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("EditDocument");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(ProjectionOwnedDocuments.AuditReason).And.NotContain(id);
         harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
     }

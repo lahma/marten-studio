@@ -249,8 +249,9 @@ public class PlanAnalyzerLiveTests(PostgresVersionMatrix matrix)
         IReadOnlyList<StudioActionLogEntry> ring = [.. harness.Host.Ring.GetLatest().Where(static x => x.Action == "RunSql")];
 
         ring.Should().HaveCount(4);
-        ring.Count(static x => !x.Succeeded).Should().Be(3);
-        ring.Should().ContainSingle(static x => x.Succeeded).Which.Target.Should().StartWith("explain (format json) with d as (delete");
+        ring.Count(static x => x.Outcome == StudioActionOutcome.Refused).Should().Be(2, "the guard refused the two statements it sees");
+        ring.Count(static x => x.Outcome == StudioActionOutcome.Failed).Should().Be(1, "the transaction rejected the one it misses, which ran");
+        ring.Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Succeeded).Which.Target.Should().StartWith("explain (format json) with d as (delete");
         ring.Should().OnlyContain(static x => x.Capability == nameof(StudioCapability.RunSql));
     }
 
@@ -313,7 +314,7 @@ public class PlanAnalyzerLiveTests(PostgresVersionMatrix matrix)
         IReadOnlyList<StudioActionLogEntry> ring = [.. harness.Host.Ring.GetLatest().Where(static x => x.Action == "RunSql")];
 
         ring.Should().HaveCount(6, "custom, analyzed, generic, null, a bad value and a typo");
-        ring.Count(static x => x.Succeeded).Should().Be(4);
+        ring.Count(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().Be(4);
         ring.Should().NotContain(static x => x.Target.Contains("not a number", StringComparison.Ordinal));
         ring.Where(static x => x.Target.StartsWith("prepare", StringComparison.Ordinal)).Should().OnlyContain(static x => x.Target.Contains("$1", StringComparison.Ordinal));
     }

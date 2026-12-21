@@ -103,7 +103,7 @@ public class OrphanedProgressionRemovalPartitionedLiveTests(PostgresFixture post
         // The ring shows an entry to anyone admitted at its (store, database, tenant); the row's name - which carries its tenant -
         // is the database's, withheld from a visitor short of the whole database, so the entry is the database's too.
         StudioActionLogEntry entry = Provider.GetRequiredService<StudioActionLogService>().GetLatest()
-            .Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Succeeded).Subject;
+            .Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Succeeded).Subject;
 
         entry.DatabaseScope()!.TenantId.Should().BeNull("the URL named tenant acme, and the audit does not");
         entry.Target.Should().Be($"{Retired}:All:{Acme}");

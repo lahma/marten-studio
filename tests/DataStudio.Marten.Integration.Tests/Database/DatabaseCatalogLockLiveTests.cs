@@ -3,6 +3,7 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 
@@ -198,7 +199,7 @@ public class DatabaseCatalogLockLiveTests(DatabaseCatalogLockLiveTests.Fixture f
 
         DatabaseSequenceValue refused = await closed.ObjectsAsync(x => x.GetSequenceValueAsync(BrowserHost.Scope, fixture.LegacySchema, "lock_seq_1", Token));
         refused.Refusal.Should().Be(DatabaseRefusal.CapabilityOff);
-        closed.Ring.GetLatest().Should().Contain(static x => x.Action == DatabaseObjectService.SequenceValueAction && !x.Succeeded);
+        closed.Ring.GetLatest().Should().Contain(static x => x.Action == DatabaseObjectService.SequenceValueAction && x.Outcome == StudioActionOutcome.Refused);
 
         DatabaseSequenceValue martens = await closed.ObjectsAsync(x => x.GetSequenceValueAsync(BrowserHost.Scope, fixture.EventSchema, "mt_events_sequence", Token));
         martens.Found.Should().BeTrue("Marten's own sequence in the store's own schema is the Schema screen's: " + martens.Reason);

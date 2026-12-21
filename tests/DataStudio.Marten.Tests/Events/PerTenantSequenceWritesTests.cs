@@ -57,7 +57,7 @@ public class PerTenantSequenceWritesTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.SkipEventAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(expected);
     }
 
@@ -72,7 +72,7 @@ public class PerTenantSequenceWritesTests
         // not have - no async projection of that name - before any connection or daemon is asked.
         (await rewind.Should().ThrowAsync<KeyNotFoundException>()).Which.Message.Should().Be(
             EventDataService.UnknownAsyncProjection("Poison").Message);
-        harness.Ring.GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     /// <summary>The store-global rewind - no tenant - is refused, audited.</summary>
@@ -89,7 +89,7 @@ public class PerTenantSequenceWritesTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.RewindSubscriptionAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(expected);
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
     }
@@ -110,7 +110,7 @@ public class PerTenantSequenceWritesTests
         (await rewind.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(expected);
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(expected);
     }
 

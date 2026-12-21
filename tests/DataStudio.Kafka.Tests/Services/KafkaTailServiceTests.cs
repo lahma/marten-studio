@@ -79,7 +79,7 @@ public class KafkaTailServiceTests
 
         plan.Should().BeOfType<KafkaTailPlanResult.Refused>().Which.Text.Should().Be("Live tail is not available here.");
         rig.BrokerCalls.Should().Be(callsBefore, "a refused tail reads nothing");
-        rig.Ring.Should().ContainSingle(static x => !x.Succeeded && x.Action == "LiveTail" && x.Capability == "LiveTail");
+        rig.Ring.Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == "LiveTail" && x.Capability == "LiveTail");
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9602);
 
         rig.Studio.Options.Capabilities.LiveTail = true;
@@ -107,7 +107,7 @@ public class KafkaTailServiceTests
         rig.BrokerCalls.Should().Be(callsBefore);
 
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be("LiveTail");
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9609).Which.Message.Should().Contain("live tail");
     }
@@ -160,7 +160,7 @@ public class KafkaTailServiceTests
         KafkaTailPlanResult plan = await rig.Tail().PlanAsync(rig.TailInput(["orders"], "value ~ 'v1'"), null, Ct);
 
         plan.Should().BeOfType<KafkaTailPlanResult.Refused>().Which.Text.Should().Be("Reading values is not available here.");
-        rig.Ring.Should().ContainSingle(static x => !x.Succeeded);
+        rig.Ring.Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class KafkaTailServiceTests
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle("one entry per session, whatever its segments and however often it was told to end").Subject;
         entry.Action.Should().Be("LiveTail");
         entry.Capability.Should().Be("LiveTail");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Target.Should().Be("live tail of orders");
         entry.Message.Should().Contain("2 segments").And.Contain("3 records").And.Contain("3 matches").And.Contain("ended by Cancelled").And.Contain("predicate: ");
         rig.Logs.Entries.Where(static x => x.EventId.Id == 9608).Should().ContainSingle().Which.Message.Should().Contain("in 2 segments").And.Contain("ended by Cancelled");
@@ -340,7 +340,7 @@ public class KafkaTailServiceTests
         start.Should().BeOfType<KafkaTailStartResult.Refused>();
         rig.Logs.Entries.Skip(logged).Should().ContainSingle(static x => x.EventId.Id == 9609);
         rig.Logs.Entries.Skip(logged).Should().NotContain(static x => x.EventId.Id == 9607, "no tail started");
-        rig.Ring.Skip(ringed).Should().ContainSingle(static x => !x.Succeeded && x.Action == "LiveTail");
+        rig.Ring.Skip(ringed).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == "LiveTail");
 
         holder.Stop();
         await holderEnd.Bounded();

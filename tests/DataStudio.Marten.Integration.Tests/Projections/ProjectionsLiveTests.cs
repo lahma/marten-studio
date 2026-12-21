@@ -132,7 +132,7 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
             paused.Daemon.CanControlAgents.Should().BeTrue("per-agent control is the point of pausing");
             paused.Daemon.LeadershipPollingTime.Should().Be(poll, "the card quotes the store's own setting");
 
-            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "PauseDaemon" && x.Succeeded);
+            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "PauseDaemon" && x.Outcome == StudioActionOutcome.Succeeded);
         }
         finally
         {
@@ -151,7 +151,7 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
         resumed.Daemon.CanControlAgents.Should().BeFalse();
         resumed.Daemon.AgentControlRefusal.Should().Contain("LeadershipPollingTime");
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "ResumeDaemon" && x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "ResumeDaemon" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     /// <summary>
@@ -207,8 +207,8 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
                 (2 * poll) + TimeSpan.FromSeconds(1),
                 Token);
 
-            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StartAgent" && x.Succeeded);
-            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StopAgent" && x.Succeeded);
+            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StartAgent" && x.Outcome == StudioActionOutcome.Succeeded);
+            Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StopAgent" && x.Outcome == StudioActionOutcome.Succeeded);
         }
         finally
         {
@@ -261,12 +261,12 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
 
         log.Should().Contain(x =>
             x.Action == "StopAgent"
-            && !x.Succeeded
+            && x.Outcome == StudioActionOutcome.Refused
             && x.Capability == nameof(StudioCapability.ControlDaemon)
             && x.Message!.Contains("LeadershipPollingTime", StringComparison.Ordinal));
 
         log.Where(x => x.Action is "StartAgent" or "StopAgent")
-            .Should().NotContain(x => x.Succeeded, "nothing was applied, so nothing may be recorded as done");
+            .Should().NotContain(x => x.Outcome == StudioActionOutcome.Succeeded, "nothing was applied, so nothing may be recorded as done");
     }
 
     /// <summary>
@@ -356,7 +356,7 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
     {
         await Fixture.UseAsync(service => service.RestartHighWaterAgentAsync(Fixture.Scope, Token));
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "RestartHighWaterAgent" && x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "RestartHighWaterAgent" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     /// <summary>
@@ -547,8 +547,8 @@ public class ProjectionsLiveTests(PostgresFixture postgres) : ProjectionsTestBas
         await Fixture.UseAsync(service => service.AdvanceHighWaterMarkAsync(Fixture.Scope, Token));
         await Fixture.UseAsync(service => service.CorrectProgressionAsync(Fixture.Scope, Token));
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "AdvanceHighWaterMark" && x.Succeeded);
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "CorrectProgression" && x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "AdvanceHighWaterMark" && x.Outcome == StudioActionOutcome.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "CorrectProgression" && x.Outcome == StudioActionOutcome.Succeeded);
 
         ProjectionsView view = await Fixture.UseAsync(service => service.GetProjectionsAsync(Fixture.Scope, Token));
         view.HighWaterMark.Should().BeGreaterThan(0);

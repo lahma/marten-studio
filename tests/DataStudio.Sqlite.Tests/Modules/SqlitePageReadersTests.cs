@@ -268,7 +268,7 @@ public class SqlitePageReadersTests
         factoryCalls.Should().Be(0, "the capability is asked before anything of the source is looked up");
 
         StudioActionLogEntry entry = Audit(services).Should().ContainSingle().Subject;
-        (entry.Action, entry.Succeeded, entry.Capability).Should().Be((SqliteWords.MeasureAction, false, "BrowseDatabase"));
+        (entry.Action, entry.Outcome, entry.Capability).Should().Be((SqliteWords.MeasureAction, StudioActionOutcome.Refused, "BrowseDatabase"));
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public class SqlitePageReadersTests
 
         sizes.Tables.Should().BeNull();
         sizes.Refusal.Should().Contain("SqliteOptions.ReadOnly");
-        Audit(services).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audit(services).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class SqlitePageReadersTests
         entry.Action.Should().Be(SqliteWords.MeasureAction);
         entry.Capability.Should().Be("BrowseDatabase");
         entry.Target.Should().Be("db");
-        entry.Succeeded.Should().Be(sizes.Tables is not null);
+        entry.Outcome.Should().Be(sizes.Tables is not null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, "a library without dbstat is a read that was attempted and could not be made");
 
         string everything = entry.Action + entry.Target + entry.Message + entry.Scope.Title + string.Join(' ', entry.Scope.Label);
         everything.Should().NotContain("hunter2").And.NotContain(path).And.NotContain("Password");
@@ -340,7 +340,7 @@ public class SqlitePageReadersTests
 
         sizes.Refusal.Should().Be(SqliteWords.StorageNotAuthorized).And.Contain("SqliteOptions.SourceAuthorizationPolicy");
         writePolicyAsked.Should().Be(0);
-        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase" && x.Action == SqliteWords.MeasureAction);
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "BrowseDatabase" && x.Action == SqliteWords.MeasureAction);
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public class SqlitePageReadersTests
 
         sizes.Tables.Should().BeNull();
         sizes.Refusal.Should().Be(SqliteWords.MeasureNotAuthorized).And.Contain("SqliteOptions.WriteAuthorizationPolicy");
-        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase");
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "BrowseDatabase");
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public class SqlitePageReadersTests
         await measure.Should().ThrowAsync<OperationCanceledException>("the page ignores a cancellation of its own");
 
         StudioActionLogEntry entry = Audit(services).Should().ContainSingle("the visitor had already begun to read the file").Subject;
-        (entry.Action, entry.Succeeded, entry.Message, entry.Capability).Should().Be((SqliteWords.MeasureAction, false, "cancelled", "BrowseDatabase"));
+        (entry.Action, entry.Outcome, entry.Message, entry.Capability).Should().Be((SqliteWords.MeasureAction, StudioActionOutcome.Failed, "cancelled", "BrowseDatabase"));
         entry.Target.Should().Be("db");
     }
 
@@ -395,7 +395,7 @@ public class SqlitePageReadersTests
 
         (await Measure(services, "elsewhere")).Refusal.Should().NotBeNullOrWhiteSpace();
 
-        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase");
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Failed && x.Capability == "BrowseDatabase");
     }
 
     // ---------------------------------------------------------------------------------------------------------------

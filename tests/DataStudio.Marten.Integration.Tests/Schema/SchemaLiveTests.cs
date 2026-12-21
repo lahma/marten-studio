@@ -95,7 +95,7 @@ public class SchemaLiveTests(PostgresFixture fixture)
 
         // Audit ring: the action, the capability, and the SQL that ran.
         StudioActionLogEntry entry = drifted.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && x.Succeeded);
+            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
 
         entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));
         entry.Message.Should().Contain(SchemaFixture.DriftIndexName);
@@ -295,16 +295,16 @@ public class SchemaLiveTests(PostgresFixture fixture)
         (await schema.IndexNamesAsync("mt_doc_customer")).Should().Contain(SchemaFixture.DriftIndexName);
 
         StudioActionLogEntry entry = host.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && x.Succeeded);
+            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
 
         entry.Message.Should().Contain(SchemaFixture.DriftIndexName,
             "the outcome is audited whatever the circuit did");
     }
 
     [PostgresFact]
-    public async Task A_refused_typed_confirmation_is_audited_as_a_failure()
+    public async Task A_refused_typed_confirmation_is_audited_as_a_refusal()
     {
-        await using SchemaFixture schema = await Start(nameof(A_refused_typed_confirmation_is_audited_as_a_failure));
+        await using SchemaFixture schema = await Start(nameof(A_refused_typed_confirmation_is_audited_as_a_refusal));
 
         SchemaFixture.StudioHost drifted = schema.Drifted(options => options.Capabilities = MartenCapabilities.All());
 
@@ -313,7 +313,7 @@ public class SchemaLiveTests(PostgresFixture fixture)
         await apply.Should().ThrowAsync<InvalidOperationException>();
 
         StudioActionLogEntry entry = drifted.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && !x.Succeeded);
+            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused);
 
         entry.Message.Should().Contain("typed confirmation");
         entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));

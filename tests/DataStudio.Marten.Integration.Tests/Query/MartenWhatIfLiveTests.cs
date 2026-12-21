@@ -236,7 +236,7 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         result.Before!.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan");
         (await RelationsAsync(connectionString)).Should().BeEquivalentTo(before, "nothing was created: no relation, no pg_class row");
 
-        provider.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqWhatIfAction && x.Succeeded);
+        provider.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqWhatIfAction && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [PostgresFact]
@@ -275,7 +275,7 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
 
         (await RelationsAsync(connectionString)).Should().BeEquivalentTo(before, "nothing was created: no relation, no pg_class row");
         provider.GetRequiredService<StudioActionLogService>().GetLatest().Where(static x => x.Action == DocumentDataService.WhatIfAction)
-            .Should().HaveCount(2).And.OnlyContain(static x => x.Succeeded && x.Capability == nameof(StudioCapability.RunLinqQueries));
+            .Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Succeeded && x.Capability == nameof(StudioCapability.RunLinqQueries));
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ using DataStudio.Database.Services.Settings;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
+using DataStudio.Services;
 
 namespace DataStudio.Sqlite.Tests.SqlConsole;
 
@@ -300,7 +301,7 @@ public sealed class SqliteConsoleLimitsTests
         refused.Error.MessageText.Should().Be("A result, a subquery or a view of this statement has more than 100 columns, which the SQL console does not read: name the columns you want, in each. Nothing ran.");
         refused.Rows.Should().BeEmpty();
         bed.Audit.Should().HaveCount(2);
-        bed.Audit[1].Succeeded.Should().BeFalse();
+        bed.Audit[1].Outcome.Should().Be(StudioActionOutcome.Failed);
         bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
         exact.Succeeded.Should().BeTrue(exact.Error?.MessageText);
         exact.Columns.Should().HaveCount(100);

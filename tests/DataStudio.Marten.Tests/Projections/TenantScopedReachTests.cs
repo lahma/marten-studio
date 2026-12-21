@@ -108,7 +108,7 @@ public partial class TenantScopedReachTests
         refused.Scope.TenantId.Should().BeNull("the question refused is the database as a whole");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()
-            .Should().ContainSingle(x => x.Action == action && !x.Succeeded).Subject;
+            .Should().ContainSingle(x => x.Action == action && x.Outcome == StudioActionOutcome.Refused).Subject;
 
         entry.DatabaseScope()!.DatabaseId.Should().Be(harness.Database);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit names what was refused, which is the whole database");

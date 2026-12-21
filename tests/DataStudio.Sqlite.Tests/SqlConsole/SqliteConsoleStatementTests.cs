@@ -4,6 +4,7 @@ using DataStudio.Database.Services.Query;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
+using DataStudio.Services;
 
 namespace DataStudio.Sqlite.Tests.SqlConsole;
 
@@ -81,7 +82,7 @@ public sealed class SqliteConsoleStatementTests
         result.Error.Should().NotBeNull();
         result.Error!.SqlState.Should().Be("ONE_STATEMENT");
         result.Error.Position.Should().Be(statement.IndexOf(';', StringComparison.Ordinal) + 2, "one-based, the first character after the first statement's semicolon");
-        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         bed.ShouldBeUnchanged(fingerprint, files);
     }
 
@@ -156,7 +157,7 @@ public sealed class SqliteConsoleStatementTests
         result.Rows.Should().BeEmpty();
         result.Error.Should().NotBeNull();
         result.Error!.SqlState.Should().Be("SQLITE_AUTH", result.Error.MessageText);
-        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded && x.Message!.StartsWith("SQLITE_AUTH:", StringComparison.Ordinal));
+        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed && x.Message!.StartsWith("SQLITE_AUTH:", StringComparison.Ordinal));
         bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
         bed.Logs.Lines.Should().NotContain(static x => x.EventId == 9204);
         bed.ShouldBeUnchanged(fingerprint, files);
@@ -241,7 +242,7 @@ public sealed class SqliteConsoleStatementTests
         result.Error.MessageText.Should().Contain("1 s");
         engine.DescribeError(result.Error, TimeSpan.FromSeconds(1), bed.Context.Services.GetService<DataStudio.Database.Services.Settings.IDatabaseSettings>()!.Text)
             .Should().Be("Statement timed out after 1 s. SqliteOptions.QueryTimeout is what sets that.");
-        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         (await bed.RunAsync("select 1", cancellationToken: Token)).Succeeded.Should().BeTrue("no transaction or reader was left by the interrupted statement");
     }
 
@@ -255,7 +256,7 @@ public sealed class SqliteConsoleStatementTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => bed.RunAsync("with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c", cancellationToken: cancel.Token));
 
-        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded && x.Message == "cancelled");
+        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed && x.Message == "cancelled");
     }
 
     [Fact]
@@ -358,7 +359,7 @@ public sealed class SqliteConsoleStatementTests
         result.Succeeded.Should().BeFalse();
         result.Error!.SqlState.Should().Be("SQLITE_CANTOPEN");
         result.Error.MessageText.Should().NotContain(secret).And.NotContain(folder.Path);
-        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded);
+        bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed);
         bed.Audit[0].Message.Should().NotContain(secret);
         bed.Logs.Lines.Should().NotContain(x => x.Message.Contains(secret, StringComparison.Ordinal));
     }

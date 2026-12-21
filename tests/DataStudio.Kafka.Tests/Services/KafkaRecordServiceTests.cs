@@ -142,7 +142,7 @@ public class KafkaRecordServiceTests
         value.Value.Record!.ReadWithPayload.Should().BeTrue();
         (await records.RecordValueViewAsync(rig.Entry, value.Value.Record!, Ct)).Should().BeTrue();
 
-        rig.Ring.Where(static x => x.Succeeded).Select(static x => x.Capability).Should().BeEquivalentTo(["SearchRecords", "ReadPayloads"]);
+        rig.Ring.Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Select(static x => x.Capability).Should().BeEquivalentTo(["SearchRecords", "ReadPayloads"]);
         rig.Logs.Entries.Select(static x => x.EventId.Id).Should().Contain([9604, 9605]);
         rig.Logs.Entries.Count(static x => x.EventId.Id == 9605).Should().Be(1);
     }
@@ -201,7 +201,7 @@ public class KafkaRecordServiceTests
 
         result.Should().BeOfType<KafkaRecordPageResult.Read>().Which.Value.Status.Should().Be(KafkaRecordReadStatus.NoRecordAtOffset);
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9604);
-        rig.Ring.Should().ContainSingle(static x => x.Action == "ViewRecord" && x.Succeeded);
+        rig.Ring.Should().ContainSingle(static x => x.Action == "ViewRecord" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class KafkaRecordServiceTests
         await records.ReadAsync(rig.Entry, "orders", 0, 99, Ct);
         await records.ReadAsync(rig.Entry, "orders", 0, 99, Ct);
 
-        rig.Ring.Where(static x => x.Action == "ViewRecord").Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        rig.Ring.Where(static x => x.Action == "ViewRecord").Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9604);
     }
 }

@@ -11,6 +11,7 @@ using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Tests.Components;
 
@@ -203,7 +204,7 @@ public class KafkaSearchPagePayloadTests
 
         page.WaitForAssertion(() => page.Find(".ms-k-match-detail .ms-k-value").TextContent.Trim().Should().Be("The value of this record is not available to you."));
         page.Markup.Should().NotContain("VALUE-SENTINEL-0").And.NotContain("Record value");
-        rig.Ring.Should().NotContain(static x => x.Action == "ViewRecord" && x.Succeeded);
+        rig.Ring.Should().NotContain(static x => x.Action == "ViewRecord" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -256,7 +257,7 @@ public class KafkaSearchPagePayloadTests
 
         page.WaitForAssertion(() => page.Find(".ms-k-match-detail .ms-k-value").TextContent.Trim().Should().Be("The value of this record is not available to you."));
         page.Markup.Should().NotContain("VALUE-SENTINEL-0");
-        rig.Ring.Should().NotContain(static x => x.Action == "ViewRecord" && x.Succeeded);
+        rig.Ring.Should().NotContain(static x => x.Action == "ViewRecord" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [Fact]

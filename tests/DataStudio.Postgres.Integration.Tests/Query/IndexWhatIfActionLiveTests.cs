@@ -119,7 +119,7 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
         ((long) (await count.ExecuteScalarAsync(Token))!).Should().Be(0);
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "What-if foreign key lookup").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Contain("would be used").And.NotContain("order_lines");
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
@@ -279,7 +279,7 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
 
         host.Ring.GetLatest().Should().NotContain(static x => x.Action == StatementsService.IndexAdviceAction, "the runner's entry is the press's");
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "Try indexes for a table").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         entry.Message.Should().Contain("would help").And.NotContain("orders");
     }

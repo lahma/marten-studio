@@ -158,7 +158,7 @@ public class SqlConsoleExplainTests
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Action.Should().Be(SqlConsoleService.RunSqlAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Be("explain (analyze, buffers, format json) delete from t where id = 1", "what would have been sent is what is recorded");
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
     }
@@ -178,7 +178,7 @@ public class SqlConsoleExplainTests
         result.Rejection!.Reason.Should().Be(SqlConsoleService.AlreadyExplainReason);
         result.Rejection.Message.Should().Be(SqlConsoleService.AlreadyExplainMessage);
         result.Rejection.Position.Should().Be(statement.IndexOf("xplain", StringComparison.OrdinalIgnoreCase) - 1);
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == SqlConsoleService.RunSqlAction);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == SqlConsoleService.RunSqlAction);
     }
 
     [Fact]

@@ -82,7 +82,7 @@ public class DeadLetterQueueLiveTests(WolverineFixture fixture)
             detail.Find(".ms-page-head nav.ms-breadcrumb").TextContent.Should().Contain("PlaceOrder");
             detail.Markup.Should().Contain("orderId").And.NotContain("top-secret-token");
             detail.FindAll("aside table tbody tr").Select(static x => string.Join('|', x.QuerySelectorAll("td").Select(static y => y.TextContent.Trim()))).Should().Contain("Authorization|masked");
-            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Action == "OpenDeadLetter" && x.Succeeded);
+            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Action == "OpenDeadLetter" && x.Outcome == StudioActionOutcome.Succeeded);
         }
         finally
         {

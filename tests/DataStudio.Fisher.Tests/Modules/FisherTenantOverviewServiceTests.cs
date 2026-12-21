@@ -86,7 +86,7 @@ public class FisherTenantOverviewServiceTests
         overview.Shared.Documents.Text.Should().Be("2");
 
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle("the same circuit reading twice records once").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be("BrowseDatabase");
         entry.Message.Should().Contain("2 tenants").And.NotContain(FisherStoreFile.Acme, "a tenant's id is never in the ring entry");
 
@@ -136,7 +136,7 @@ public class FisherTenantOverviewServiceTests
 
         // The write gate audited the refusal itself, once for the database, and the service did not audit it again.
         StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle().Subject;
-        refusal.Succeeded.Should().BeFalse();
+        refusal.Outcome.Should().Be(StudioActionOutcome.Refused);
         refusal.Capability.Should().Be("BrowseDatabase");
     }
 
@@ -245,10 +245,10 @@ public class FisherTenantOverviewServiceTests
 
         // The audit: exactly one failed entry, for the tenant whose file is missing (the gate audits that refusal), and one success for each file that exists.
         StudioActionLogEntry[] entries = Entries(scope);
-        StudioActionLogEntry missing = entries.Where(static x => !x.Succeeded).Should().ContainSingle().Subject;
+        StudioActionLogEntry missing = entries.Where(static x => x.Outcome == StudioActionOutcome.Failed).Should().ContainSingle().Subject;
         string.Join(" / ", missing.Scope.Label).Should().Contain("later");
         missing.Capability.Should().Be("BrowseDatabase");
-        entries.Where(static x => x.Succeeded).Select(static x => string.Join(" / ", x.Scope.Label)).Should().HaveCount(2)
+        entries.Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Select(static x => string.Join(" / ", x.Scope.Label)).Should().HaveCount(2)
             .And.Contain(static x => x.Contains("acme", StringComparison.Ordinal)).And.Contain(static x => x.Contains("globex", StringComparison.Ordinal));
 
         // Whichever database is selected, the footer says nothing: the figure of a file per tenant never changes with the selection (the walk's 10 for one tenant and 18 for another).

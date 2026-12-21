@@ -81,7 +81,7 @@ public class ConsoleExplainLiveTests(PostgresVersionMatrix matrix)
         (await CountAsync(app)).Should().Be(2000, "nothing was deleted");
 
         host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "RunSql")
-            .Which.Should().Match<StudioActionLogEntry>(static x => !x.Succeeded
+            .Which.Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Failed
                 && x.Target.StartsWith("explain (analyze, buffers, format json) with d as (delete", StringComparison.Ordinal)
                 && x.Capability == nameof(StudioCapability.RunSql));
     }
@@ -99,7 +99,7 @@ public class ConsoleExplainLiveTests(PostgresVersionMatrix matrix)
 
         result.Rejection!.Reason.Should().Be(nameof(SqlRejectionReason.DisallowedStatement));
         (await CountAsync(app)).Should().Be(2000);
-        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "RunSql" && !x.Succeeded);
+        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "RunSql" && x.Outcome == StudioActionOutcome.Refused);
     }
 
     [PostgresTheory]
@@ -135,7 +135,7 @@ public class ConsoleExplainLiveTests(PostgresVersionMatrix matrix)
         text.PlanJson.Should().BeNull("FORMAT TEXT is rows of text, shown in the grid");
         text.Rows.Should().NotBeEmpty();
 
-        host.Ring.GetLatest().Where(static x => x.Action == "RunSql").Should().HaveCount(4).And.OnlyContain(static x => x.Succeeded);
+        host.Ring.GetLatest().Where(static x => x.Action == "RunSql").Should().HaveCount(4).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [PostgresFact]

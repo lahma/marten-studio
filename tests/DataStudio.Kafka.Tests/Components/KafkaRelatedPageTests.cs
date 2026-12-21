@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Tests.Components;
 
@@ -133,7 +134,7 @@ public class KafkaRelatedPageTests
         page.Find(".ms-k-strip-summary").TextContent.Should().Be("2 records on 2 topics from 12:00:10 to 12:00:20 UTC");
         page.FindAll(".ms-k-strip-dot").Should().HaveCount(2);
         page.Find(".ms-k-strip-lanes").GetAttribute("aria-hidden").Should().Be("true");
-        rig.Ring.Where(static x => x.Action == "SearchRecords").Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        rig.Ring.Where(static x => x.Action == "SearchRecords").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 
     [Fact]

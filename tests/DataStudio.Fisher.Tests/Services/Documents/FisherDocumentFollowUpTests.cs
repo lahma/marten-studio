@@ -116,8 +116,8 @@ public class FisherDocumentFollowUpTests
 
         StudioActionLogEntry[] audited = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => x.Action == "PreviewDocumentEdit")];
 
-        audited.Count(static x => x.Succeeded).Should().Be(2);
-        audited.Count(static x => !x.Succeeded).Should().Be(1, "only the edit that moved the id is a failed preview");
+        audited.Count(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().Be(2);
+        audited.Count(static x => x.Outcome == StudioActionOutcome.Refused).Should().Be(1, "only the edit that moved the id is a failed preview");
     }
 
     // ---- D3 ----

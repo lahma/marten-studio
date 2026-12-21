@@ -93,7 +93,7 @@ public class DatabaseGateLiveTests(DatabaseGateLiveTests.Fixture database) : ICl
         legacy.Items.Should().BeEmpty();
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == DatabaseAccess.ListAction).Subject;
-        entry.Succeeded.Should().BeFalse("a schema outside the gate is refused, and the refusal is audited");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a schema outside the gate is refused, and the refusal is audited");
         entry.DatabaseScope()!.DatabaseId.Should().Be("default");
         entry.DatabaseScope()!.TenantId.Should().BeNull();
     }
@@ -137,7 +137,7 @@ public class DatabaseGateLiveTests(DatabaseGateLiveTests.Fixture database) : ICl
         orders.Found.Should().BeTrue("public's structure is free: " + orders.Reason);
         orders.Columns.Select(static x => x.Name).Should().Equal("id", "customer");
 
-        host.Ring.GetLatest().Should().Contain(static x => x.Action == DatabaseAccess.RowsAction && !x.Succeeded && x.Target == "public.orders");
+        host.Ring.GetLatest().Should().Contain(static x => x.Action == DatabaseAccess.RowsAction && x.Outcome == StudioActionOutcome.Refused && x.Target == "public.orders");
     }
 
     [PostgresFact]
@@ -168,8 +168,8 @@ public class DatabaseGateLiveTests(DatabaseGateLiveTests.Fixture database) : ICl
             && x.Resource == new PostgresResource("default", "default", nameof(PostgresCapabilities.BrowseDatabase)));
 
         IReadOnlyList<StudioActionLogEntry> audited = [.. host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction)];
-        audited.Should().Contain(static x => x.User == "viewer" && !x.Succeeded, "the refusal is audited");
-        audited.Should().Contain(static x => x.User == "admin" && x.Succeeded, "and so is the first read of a relation's rows");
+        audited.Should().Contain(static x => x.User == "viewer" && x.Outcome == StudioActionOutcome.Refused, "the refusal is audited");
+        audited.Should().Contain(static x => x.User == "admin" && x.Outcome == StudioActionOutcome.Succeeded, "and so is the first read of a relation's rows");
     }
 
     [PostgresFact]
@@ -210,7 +210,7 @@ public class DatabaseGateLiveTests(DatabaseGateLiveTests.Fixture database) : ICl
         TableRowPage own = await rows.ListRowsAsync(Scope, "public", "orders", new TableRowRequest(), Token);
         own.State.Should().Be(TableRowPageState.Loaded, "the application's own table beside them is read: " + own.Reason);
 
-        host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction && !x.Succeeded).Select(static x => x.Target)
+        host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction && x.Outcome == StudioActionOutcome.Refused).Select(static x => x.Target)
             .Should().Contain(["public.mt_doc_order", "public.order_docs"]);
     }
 

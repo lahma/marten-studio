@@ -269,7 +269,7 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         Ids(result).Should().Equal(LinqQueryHarness.AcmeAda);
         result.Plan!.UnavailableReason.Should().Be(LinqQueryService.PlanRefusedMessage);
-        acmeOnly.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqExplainAction && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
+        acmeOnly.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqExplainAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
         acmeOnly.Logs.Entries.Should().Contain(static x => x.EventId == 9203);
     }
 
@@ -303,7 +303,7 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
             .And.OnlyContain(x => x.StoreName == "default" && x.DatabaseIdentifier == identity,
                 "a tenant-less question is about the database as a whole, named as the policy is promised - never DEFAULT or an empty ?db=");
         canonical.Ring.GetLatest().Should().Contain(x =>
-            x.Action == LinqQueryService.LinqExplainAction && !x.Succeeded && x.DatabaseScope()!.TenantId == null && x.DatabaseScope()!.StoreKey == "default" && x.DatabaseScope()!.DatabaseId == identity);
+            x.Action == LinqQueryService.LinqExplainAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null && x.DatabaseScope()!.StoreKey == "default" && x.DatabaseScope()!.DatabaseId == identity);
     }
 
     [LinqLiveFact]
@@ -342,7 +342,7 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = harness.Ring.GetLatest()
             .First(static x => x.Action == LinqQueryService.LinqQueryAction && x.Target.Contains("audited-whole", StringComparison.Ordinal));
 
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the collection is not divided by tenant, so the read was the database's");
     }
 
@@ -366,9 +366,9 @@ public class LinqQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         IReadOnlyList<StudioActionLogEntry> added = [.. harness.Ring.GetLatest().Take(harness.Ring.GetLatest().Count - before)];
 
-        added.Where(static x => x.Action == LinqQueryService.LinqQueryAction && x.Succeeded).Should().HaveCount(2,
+        added.Where(static x => x.Action == LinqQueryService.LinqQueryAction && x.Outcome == StudioActionOutcome.Succeeded).Should().HaveCount(2,
             "Total > 1 is one opening however many pages are turned, and Total > 2 is another");
-        added.Where(static x => x.Action == LinqQueryService.LinqQueryAction && !x.Succeeded).Should().HaveCount(2);
+        added.Where(static x => x.Action == LinqQueryService.LinqQueryAction && x.Outcome == StudioActionOutcome.Refused).Should().HaveCount(2);
         added.Should().OnlyContain(static x => x.Capability == nameof(StudioCapability.RunLinqQueries));
         harness.Logs.Entries.Should().Contain(static x => x.EventId == 9260 && x.Message.Contains("Total > 1"));
         harness.Logs.Entries.Should().Contain(static x => x.EventId == 9261 && x.Message.Contains("Screen"));

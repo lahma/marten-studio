@@ -219,7 +219,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
         (await PersonCountAsync()).Should().Be(before);
 
         denied.Audit.GetLatest().Should().ContainSingle()
-            .Which.Succeeded.Should().BeFalse("a refusal is audited too");
+            .Which.Outcome.Should().Be(StudioActionOutcome.Refused, "a refusal is audited too");
     }
 
     [PostgresFact]
@@ -273,7 +273,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         entry.Action.Should().Be("RunSql");
         entry.Target.Should().Contain(statement);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Contain("1 rows");
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
         entry.User.Should().Be("ops");
@@ -291,7 +291,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         entry.Action.Should().Be("RunSql");
         entry.Target.Should().Contain("delete from");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Contain("only runs");
     }
 
@@ -305,7 +305,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         StudioActionLogEntry entry = harness.Audit.GetLatest()[0];
 
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().StartWith(PostgresSqlErrors.ReadOnlyTransaction + ":");
     }
 
@@ -325,6 +325,6 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         entry.Action.Should().Be("ExplainQuery");
         entry.Target.Should().StartWith("explain (format json) select");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 }

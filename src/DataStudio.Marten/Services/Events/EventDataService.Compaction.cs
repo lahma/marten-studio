@@ -7,6 +7,7 @@ using DataStudio.Marten.Internal.Sql;
 
 using Npgsql;
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Events;
 
@@ -205,14 +206,14 @@ internal sealed partial class EventDataService
                 IdParseResult parsed = ParseStreamIdFor(resolved, target);
                 if (!parsed.Success)
                 {
-                    throw new InvalidOperationException(parsed.Error ?? "That stream id is not usable.");
+                    throw new StudioRefusedException(parsed.Error ?? "That stream id is not usable.");
                 }
 
                 // 0. The id Marten's stream fetch reads as "no filter" is refused before anything is read: the
                 //    plan refuses it too, but this is the service and the page's plan is not evidence.
                 if (StreamCompactionRules.IsWholeLogId(parsed.Value))
                 {
-                    throw new InvalidOperationException(StreamCompactionRules.Explain(MartenStoreText.Instance, CompactionUnavailableReason.EmptyStreamId));
+                    throw new StudioRefusedException(StreamCompactionRules.Explain(MartenStoreText.Instance, CompactionUnavailableReason.EmptyStreamId));
                 }
 
                 // 1. The stream, read again here rather than trusted from the page: what is refused is decided
@@ -232,7 +233,7 @@ internal sealed partial class EventDataService
 
                 if (!plan.IsOffered || aggregate is null)
                 {
-                    throw new InvalidOperationException(plan.Explanation ?? "This stream cannot be compacted.");
+                    throw new StudioRefusedException(plan.Explanation ?? "This stream cannot be compacted.");
                 }
 
                 // 2. One tenant or none. A conjoined store's session always has exactly one tenant, and the
@@ -240,7 +241,7 @@ internal sealed partial class EventDataService
                 //    which is the one thing this must never compact in place of the one on screen.
                 if (plan.NeedsTenant)
                 {
-                    throw new InvalidOperationException(StreamCompactionRules.TenantRequired(plan.StreamTenantId));
+                    throw new StudioRefusedException(StreamCompactionRules.TenantRequired(plan.StreamTenantId));
                 }
 
                 // 2b. Reach, not scope: on a store whose events are not conjoined Marten compacts every event of the
@@ -254,7 +255,7 @@ internal sealed partial class EventDataService
                 //    a client can drive.
                 if (!StreamCompactionRules.ConfirmationMatches(confirmation, stream.Id))
                 {
-                    throw new InvalidOperationException(StreamCompactionRules.ConfirmationMismatch);
+                    throw new StudioRefusedException(StreamCompactionRules.ConfirmationMismatch);
                 }
 
                 // 3b. What runs is bounded by what the dialog described: Marten folds through the dialog's

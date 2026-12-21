@@ -802,7 +802,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             if (load.Row is null)
             {
                 var notFound = WritePreview.NotFound(alias, id, writeTarget.TypeName);
-                return WriteResult.Refused(notFound.Reason!, notFound);
+                return WriteResult.StateConflict(notFound.Reason!, notFound);
             }
 
             storedDocType = load.Row.DocType;
@@ -900,19 +900,19 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (IsRowUnavailable(ex, cancellationToken))
         {
-            return WriteResult.Refused(RowIsLockedMessage, preview);
+            return WriteResult.StateConflict(RowIsLockedMessage, preview);
         }
 
         if (current is null)
         {
-            return WriteResult.Refused(
+            return WriteResult.StateConflict(
                 "The document was deleted while it was open, so there was nothing to save over.",
                 preview);
         }
 
         if (!string.Equals(current.DocType, storedDocType, StringComparison.Ordinal))
         {
-            return WriteResult.Refused(
+            return WriteResult.StateConflict(
                 "The document's own type changed while it was open, so saving the edit would have " +
                 "rewritten it as something else. Nothing was saved; reload the document.",
                 preview);
@@ -942,7 +942,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (IsRowUnavailable(ex, cancellationToken))
         {
-            return WriteResult.Refused(RowIsLockedMessage, preview);
+            return WriteResult.StateConflict(RowIsLockedMessage, preview);
         }
 
         var saved = await ReadTokenAsync(resolved, writeTarget, id, cancellationToken).ConfigureAwait(false);
@@ -1093,7 +1093,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
 
             if (after.Rows[0] is not { IsDeleted: false })
             {
-                return DeleteResult.Refused(
+                return DeleteResult.StateConflict(
                     alias,
                     id,
                     "The document is still marked deleted after the write. Nothing else was changed.");

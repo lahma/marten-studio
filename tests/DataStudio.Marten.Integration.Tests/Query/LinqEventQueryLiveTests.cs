@@ -362,8 +362,8 @@ public class LinqEventQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         StudioActionLogEntry[] entries = [.. harness.Ring.GetLatest().Where(static x => x.Action == LinqQueryService.LinqEventQueryAction)];
 
-        entries.Count(static x => x.Succeeded).Should().Be(2, "one per signature: the archived selector is part of it, a page turn is not");
-        entries.Count(static x => !x.Succeeded).Should().Be(2, "every refusal, at its stage");
+        entries.Count(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().Be(2, "one per signature: the archived selector is part of it, a page turn is not");
+        entries.Count(static x => x.Outcome == StudioActionOutcome.Refused).Should().Be(2, "every refusal, at its stage");
         entries.Should().OnlyContain(static x => x.Target.StartsWith("events: ", StringComparison.Ordinal));
     }
 
@@ -387,7 +387,7 @@ public class LinqEventQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         result.EventRows.Should().NotBeEmpty().And.OnlyContain(static x => x.TenantId == LinqEventHarness.Acme);
         result.Plan!.UnavailableReason.Should().Be(LinqQueryService.PlanRefusedMessage);
         acmeOnly.Ring.GetLatest().Should().Contain(static x =>
-            x.Action == LinqQueryService.LinqEventExplainAction && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
+            x.Action == LinqQueryService.LinqEventExplainAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
     }
 
     [LinqEventLiveFact]
@@ -401,7 +401,7 @@ public class LinqEventQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
             LinqEventHarness.For(LinqEventHarness.Acme), Events("Version == 1"), index, Token);
 
         result.Reason.Should().Be(LinqQueryService.EventsWhatIfMessage);
-        harness.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqWhatIfAction && !x.Succeeded);
+        harness.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqWhatIfAction && x.Outcome == StudioActionOutcome.Refused);
     }
 }
 
@@ -468,7 +468,7 @@ public class LinqEventQuerySingleTenantedLiveTests(PostgresFixture fixture) : IA
         (await run.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.TenantId.Should().BeNull();
 
         harness.Ring.GetLatest().Should().Contain(static x =>
-            x.Action == LinqQueryService.LinqEventQueryAction && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
+            x.Action == LinqQueryService.LinqEventQueryAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
     }
 
     [LinqEventLiveFact]
@@ -486,7 +486,7 @@ public class LinqEventQuerySingleTenantedLiveTests(PostgresFixture fixture) : IA
         result.EventScope!.WholeDatabase.Should().BeTrue();
         result.EventScope.TenantId.Should().BeNull("Marten narrowed nothing");
         open.Ring.GetLatest().Should().Contain(static x =>
-            x.Action == LinqQueryService.LinqEventQueryAction && x.Succeeded && x.DatabaseScope()!.TenantId == null);
+            x.Action == LinqQueryService.LinqEventQueryAction && x.Outcome == StudioActionOutcome.Succeeded && x.DatabaseScope()!.TenantId == null);
     }
 }
 
@@ -821,7 +821,7 @@ public class LinqEventQueryNoDdlLiveTests(PostgresFixture fixture) : IAsyncLifet
         result.Error!.SqlState.Should().Be("42P01");
         result.Error.Message.Should().Be(LinqQueryService.NoEventTablesMessage(Schema));
         result.Plan.Should().BeNull("the plan would fail the same way");
-        harness.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqEventQueryAction && !x.Succeeded);
+        harness.Ring.GetLatest().Should().Contain(static x => x.Action == LinqQueryService.LinqEventQueryAction && x.Outcome == StudioActionOutcome.Failed);
 
         await using NpgsqlConnection connection = await fixture.OpenAsync(Token);
         await using var command = new NpgsqlCommand($"select to_regclass('{Schema}.mt_events')::text", connection);

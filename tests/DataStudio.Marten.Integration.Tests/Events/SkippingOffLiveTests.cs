@@ -1,4 +1,5 @@
 using DataStudio.Marten.Services.Events;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -33,7 +34,7 @@ public class SkippingOffLiveTests(SkippingOffStoreFixture fixture) : IClassFixtu
         (await skip.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(EventDataService.SkippingOffMessage);
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == EventDataService.SkipEventAction && !x.Succeeded && x.Message == EventDataService.SkippingOffMessage);
+            x.Action == EventDataService.SkipEventAction && x.Outcome == StudioActionOutcome.Refused && x.Message == EventDataService.SkippingOffMessage);
 
         EventRow? untouched = await Events.Service.GetEventBySequenceAsync(Events.Scope, 1, token);
         untouched.Should().NotBeNull();

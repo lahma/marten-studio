@@ -6,6 +6,7 @@ using DataStudio.Kafka.Components.Pages;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Support;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Tests.Components;
 
@@ -146,7 +147,7 @@ public class KafkaRecordPageTests
         IRenderedComponent<KafkaRecordPage> second = await OpenAsync(rig, "topic=orders&partition=0&offset=1");
         second.WaitForAssertion(() => second.Markup.Should().Contain("ms-k-record-detail"));
 
-        rig.Ring.Where(static x => x.Action == "ViewRecord" && x.Succeeded).Should().ContainSingle();
+        rig.Ring.Where(static x => x.Action == "ViewRecord" && x.Outcome == StudioActionOutcome.Succeeded).Should().ContainSingle();
     }
 
     [Fact]

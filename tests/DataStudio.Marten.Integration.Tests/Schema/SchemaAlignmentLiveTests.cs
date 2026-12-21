@@ -470,7 +470,7 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
         DatabaseObjectDefinition refused = await host.DefinitionAsync(touch.Ref);
         refused.Found.Should().BeFalse();
         refused.Refusal.Should().Be(DatabaseRefusal.CapabilityOff);
-        host.Audit.GetLatest().Should().Contain(x => !x.Succeeded && x.Target.Contains("host_touch", StringComparison.Ordinal));
+        host.Audit.GetLatest().Should().Contain(x => x.Outcome == StudioActionOutcome.Refused && x.Target.Contains("host_touch", StringComparison.Ordinal));
 
         DatabaseObjectDefinition martens = await host.DefinitionAsync(append.Ref);
         martens.Found.Should().BeTrue(martens.Reason);

@@ -7,6 +7,7 @@ using Marten.Storage;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -304,7 +305,7 @@ public class MultiDatabaseEventsTests(MultiDatabaseStoreFixture fixture) : IClas
 
         Events.Audit.GetLatest().Should().Contain(x =>
             x.Action == "Archive stream"
-            && x.Succeeded
+            && x.Outcome == StudioActionOutcome.Succeeded
             && x.DatabaseScope()!.DatabaseId == Events.DatabaseB.Id.Identity);
     }
 

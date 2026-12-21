@@ -160,7 +160,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = harness.Audit.GetLatest()
             .First(x => x.Action == "MartenQuery");
 
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Target.Should().Contain("where data ->> 'Name' = 'Alice'", "the ring records the filter, not the SQL");
         entry.Message.Should().Contain("rows in");
 
@@ -431,7 +431,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = gated.Audit.GetLatest()[0];
 
         entry.Action.Should().Be("MartenQuery");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Contain("select id from");
         gated.Logs.Should().NotContain(x => x.EventId == 9204, "nothing ran");
     }
@@ -720,7 +720,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         // The harness grants RunSql, so this also covers the capability level the review probed at: a
         // bracket is not something a capability lifts.
-        harness.Audit.GetLatest().First(x => x.Action == "MartenQuery").Succeeded.Should().BeFalse();
+        harness.Audit.GetLatest().First(x => x.Action == "MartenQuery").Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -770,7 +770,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         // The harness grants RunSql, so this is the capability level the review probed at: a carriage
         // return is not something a capability lifts, any more than a bracket is.
-        harness.Audit.GetLatest().First(x => x.Action == "MartenQuery").Succeeded.Should().BeFalse();
+        harness.Audit.GetLatest().First(x => x.Action == "MartenQuery").Outcome.Should().Be(StudioActionOutcome.Refused);
 
         // And nothing was left behind by the two spellings that ask for a lock, or by the locking tail.
         (await ScalarAsync(CarriageReturnLockCountSql)).Should().Be(0L, clause);
@@ -1176,7 +1176,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = denied.Audit.GetLatest()[0];
 
         entry.Action.Should().Be("MartenQuery");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Contain("where 1 = 1", "the ring records what was asked for");
 
         denied.Logs.Should().NotContain(x => x.EventId == 9204, "nothing ran");
@@ -1188,7 +1188,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
     /// collection they were not offered.
     /// </summary>
     [PostgresFact]
-    public async Task An_unknown_alias_is_audited_as_a_failed_run()
+    public async Task An_unknown_alias_is_audited_as_a_refused_run()
     {
         await harness.Queries
             .Invoking(x => x.RunMartenQueryAsync(
@@ -1198,7 +1198,7 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = harness.Audit.GetLatest()[0];
 
         entry.Action.Should().Be("MartenQuery");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Contain("no-such-alias");
 
         harness.Logs.Should().Contain(x => x.EventId == 9205 && x.Message.Contains(

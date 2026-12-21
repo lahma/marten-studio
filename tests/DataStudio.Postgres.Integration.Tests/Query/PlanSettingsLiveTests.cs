@@ -114,7 +114,7 @@ public class PlanSettingsLiveTests(PostgresVersionMatrix matrix)
 
         StudioActionLogEntry entry = harness.Host.Ring.GetLatest().Should().Contain(static x => x.Message != null && x.Message.Contains("enable_indexscan=off", StringComparison.Ordinal)).Subject;
         entry.Message.Should().Contain("enable_bitmapscan=off");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
     }
 
@@ -138,7 +138,7 @@ public class PlanSettingsLiveTests(PostgresVersionMatrix matrix)
         (await ScalarAsync(harness.Source, "select count(*) from public.orders")).Should().Be(20000);
 
         StudioActionLogEntry entry = harness.Host.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain("random_page_cost=1'; drop table public.orders; --", "what a run changed is named, whole, as the visitor typed it");
     }
 
@@ -229,6 +229,6 @@ public class PlanSettingsLiveTests(PostgresVersionMatrix matrix)
 
         result.Rejection!.Reason.Should().Be(PlanRequests.SettingNotAllowedReason);
         result.PlanJson.Should().BeNull();
-        harness.Host.Ring.GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Host.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 }

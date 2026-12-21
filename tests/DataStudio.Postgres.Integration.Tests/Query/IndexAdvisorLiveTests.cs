@@ -418,7 +418,7 @@ public class IndexAdvisorLiveTests(HypopgServer server) : IClassFixture<HypopgSe
         ((long) (await count.ExecuteScalarAsync(Token))!).Should().Be(0);
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == StatementsService.IndexAdviceAction).Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         entry.Message.Should().Contain("would help").And.NotContain("orders").And.NotContain("customer");
         entry.Target.Should().StartWith("the top ").And.NotContain("orders");
@@ -525,7 +525,7 @@ public class IndexAdvisorLiveTests(HypopgServer server) : IClassFixture<HypopgSe
 
             IReadOnlyList<StudioActionLogEntry> entries = [.. withheld.Ring.GetLatest().Where(static x => x.Action == StatementsService.IndexAdviceAction && x.Target.StartsWith("statements on ", StringComparison.Ordinal))];
             entries.Should().HaveCount(2);
-            entries.Select(static x => (x.Succeeded, x.Message)).Distinct().Should().ContainSingle("the two entries differ only in the name typed");
+            entries.Select(static x => (x.Outcome == StudioActionOutcome.Succeeded, x.Message)).Distinct().Should().ContainSingle("the two entries differ only in the name typed");
         }
 
         AdvisorRecorder admittedRecorder = new();

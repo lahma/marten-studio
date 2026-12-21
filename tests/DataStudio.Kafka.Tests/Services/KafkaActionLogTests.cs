@@ -26,7 +26,7 @@ public class KafkaActionLogTests
         log.RecordCapabilityDenied(KafkaHarness.Primary, ["orders.v1"], denial, "SearchRecords", "orders.v1");
 
         StudioActionLogEntry entry = harness.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be("SearchRecords");
         entry.Message.Should().Contain("KafkaOptions.Capabilities.SearchRecords");
         entry.Scope.Kind.Should().Be("kafka");
@@ -44,7 +44,7 @@ public class KafkaActionLogTests
         log.RecordClusterDenied(KafkaHarness.Primary, "secrets.v1", ["secrets.v1"], "kafka-topics", "SearchRecords", "secrets.v1", KafkaCapability.SearchRecords);
 
         StudioActionLogEntry entry = harness.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a refusal by the cluster policy is the module's own guard saying no (#288)");
         entry.Capability.Should().Be(nameof(KafkaCapability.SearchRecords));
         entry.Message.Should().Be(KafkaText.RefusedEntry);

@@ -10,6 +10,7 @@ using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.Services.Settings;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Tests.Pages;
 
@@ -188,7 +189,7 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-state='applied']", Wait);
         page.Find("[data-state='applied']").TextContent.Should().StartWith("Applied to 'store.db'");
         page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Matches the options"), Wait);
-        context.Activity.GetLatest(10).Should().Contain(static x => x.Action == FisherWords.ApplySchemaAction && x.Succeeded);
+        context.Activity.GetLatest(10).Should().Contain(static x => x.Action == FisherWords.ApplySchemaAction && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [Fact]

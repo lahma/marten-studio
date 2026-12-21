@@ -15,6 +15,7 @@ using DataStudio.Kafka.Tests.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Tests.Components;
 
@@ -173,7 +174,7 @@ public class KafkaSearchPageTests
         await page.Find("dialog .ms-confirm-actions button.ms-btn-danger").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => Rows(page).Should().HaveCount(3));
-        rig.Ring.Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        rig.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -188,7 +189,7 @@ public class KafkaSearchPageTests
         await page.Find("dialog .ms-confirm-actions button:not(.ms-btn-danger)").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty());
-        rig.Ring.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded && x.Message == "not confirmed");
+        rig.Ring.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == "not confirmed");
         Rows(page).Should().BeEmpty();
     }
 
@@ -407,7 +408,7 @@ public class KafkaSearchPageTests
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 4"));
         page.Find(".ms-k-continued-showing").TextContent.Should().Be("Showing match 5 of this search; the earlier 4 matches were cleared from the page. Export before Continue to keep it.", "the earlier runs add up");
         page.FindAll(".ms-k-result-actions button").Should().BeEmpty("a completed search has no cursor to continue from");
-        rig.Ring.Count(static x => x.Action == "SearchRecords" && x.Succeeded).Should().Be(3, "each scan is a new audit entry");
+        rig.Ring.Count(static x => x.Action == "SearchRecords" && x.Outcome == StudioActionOutcome.Succeeded).Should().Be(3, "each scan is a new audit entry");
     }
 
     [Theory]

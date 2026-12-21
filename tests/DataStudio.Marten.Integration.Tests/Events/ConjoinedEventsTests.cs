@@ -7,6 +7,7 @@ using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -470,7 +471,7 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
         Events.Audit.GetLatest().Should().Contain(x =>
             x.Action == "Discard dead letter"
             && x.Target == Events.DeadLetterB.ToString()
-            && !x.Succeeded
+            && x.Outcome == StudioActionOutcome.Refused
             && x.Message == "Not authorized for this store, database or tenant.");
     }
 
@@ -514,7 +515,7 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
             ConjoinedEventsFixture.ScopeFor(ConjoinedEventsFixture.TenantA), Guid.CreateVersion7(), Token);
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Discard dead letter" && x.Succeeded && x.Message == "already gone");
+            x.Action == "Discard dead letter" && x.Outcome == StudioActionOutcome.Succeeded && x.Message == "already gone");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -570,7 +571,7 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
         Events.Audit.GetLatest().Should().Contain(x =>
             x.Action == "Skip event"
             && x.Target == Events.SequenceB.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            && !x.Succeeded);
+            && x.Outcome == StudioActionOutcome.Refused);
     }
 
     /// <summary>And its own tenant's event still skips, which is the feature.</summary>
@@ -591,7 +592,7 @@ public class ConjoinedEventsTests(ConjoinedStoreFixture fixture) : IClassFixture
             (await Events.IsSkippedAsync(Events.SequenceA, Token)).Should().BeTrue();
 
             Events.Audit.GetLatest().Should().Contain(x =>
-                x.Action == "Skip event" && x.Succeeded && x.Message == "marked as skipped");
+                x.Action == "Skip event" && x.Outcome == StudioActionOutcome.Succeeded && x.Message == "marked as skipped");
         }
         finally
         {

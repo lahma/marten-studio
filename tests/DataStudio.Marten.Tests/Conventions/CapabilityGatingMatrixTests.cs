@@ -618,9 +618,9 @@ public class CapabilityGatingMatrixTests
                 continue;
             }
 
-            if (after[0].Succeeded)
+            if (after[0].Outcome != StudioActionOutcome.Refused)
             {
-                problems.Add(what + " audited its refusal as a success");
+                problems.Add(what + " audited its refusal as " + after[0].Outcome + ", not as a refusal");
             }
         }
 
@@ -674,9 +674,9 @@ public class CapabilityGatingMatrixTests
                 continue;
             }
 
-            if (after[0].Succeeded)
+            if (after[0].Outcome != StudioActionOutcome.Refused)
             {
-                problems.Add(what + " audited its refusal as a success");
+                problems.Add(what + " audited its refusal as " + after[0].Outcome + ", not as a refusal");
             }
         }
 

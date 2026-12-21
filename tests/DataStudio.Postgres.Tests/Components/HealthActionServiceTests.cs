@@ -138,7 +138,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Reason.Should().StartWith("This action needs ").And.Contain("source policy");
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            !x.Succeeded && x.Action == action.AuditAction && x.Target == action.AuditTarget);
+            x.Outcome == StudioActionOutcome.Refused && x.Action == action.AuditAction && x.Target == action.AuditTarget);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().Contain("ViewDatabaseActivity");
         action.Runs.Should().Be(0);
-        Audited().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
 
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         action.Runs.Should().Be(0);
-        Audited().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audited().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -220,7 +220,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Reason.Should().Contain("ViewDatabaseActivity");
         action.Runs.Should().Be(0);
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            !x.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
+            x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
 
         result.Outcome.Should().Be(HealthActionOutcome.Done);
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            x.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
+            x.Outcome == StudioActionOutcome.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         second.Outcome.Should().Be(HealthActionOutcome.Refused);
         second.Reason.Should().Contain("already running on this database").And.NotContain("first visitor");
         second.Summary.Should().BeNull("the second visitor is never handed the first's result");
-        Audited().Should().ContainSingle("the refused press is audited; the first is still running").Which.Succeeded.Should().BeFalse();
+        Audited().Should().ContainSingle("the refused press is audited; the first is still running").Which.Outcome.Should().Be(StudioActionOutcome.Refused);
 
         release.SetResult();
         HealthActionResult done = await first;
@@ -380,7 +380,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Took.Should().NotBeNull();
         result.RanAt.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-1));
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            x.Succeeded
+            x.Outcome == StudioActionOutcome.Succeeded
             && x.Action == "Find the test rows"
             && x.Target == "the test table"
             && x.Message == "Listed 3 of the longest live streams."
@@ -463,7 +463,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().NotContain("host policy bug");
         action.Runs.Should().Be(0);
-        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && !x.Message!.Contains("host policy bug"));
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && !x.Message!.Contains("host policy bug"));
         logs.Entries.Should().NotContain(x => x.EventId.Id == 9223, "a refusal is not a failed press");
         logs.Entries.Should().NotContain(x => x.Message.Contains("host policy bug", StringComparison.Ordinal));
         flights.Count.Should().Be(0);
@@ -488,7 +488,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         HealthActionResult result = await Service(action).RunAsync(Scope, Finding("T01"), "a.applies", Token);
 
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
-        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Message == "Not on this store.");
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && x.Message == "Not on this store.");
         logs.Entries.Should().ContainSingle(x => x.EventId.Id == 9224 && x.Level == LogLevel.Debug).Which.Message.Should().Contain("Not on this store.");
         logs.Entries.Should().NotContain(x => x.EventId.Id == 9223);
     }
@@ -509,7 +509,7 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
         logged.Level.Should().Be(LogLevel.Warning);
         logged.Message.Should().Contain("a.applies").And.Contain("\\n").And.NotContain("\n", "a value is escaped, never a second line");
 
-        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && !x.Message!.Contains("secret"));
+        Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Failed && !x.Message!.Contains("secret"));
         flights.Count.Should().Be(0);
     }
 

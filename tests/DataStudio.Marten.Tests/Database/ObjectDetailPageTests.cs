@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using DetailPage = DataStudio.Database.Components.Pages.Database.ObjectDetail;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -421,7 +422,7 @@ public class ObjectDetailPageTests
             Xunit.TestContext.Current.CancellationToken);
 
         real.Logs.Entries.Should().Contain(static x => x.Level == LogLevel.Warning && x.EventId.Id == 9202);
-        real.Ring.GetLatest().Should().ContainSingle(static x => !x.Succeeded);
+        real.Ring.GetLatest().Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]

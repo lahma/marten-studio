@@ -64,7 +64,7 @@ public class PlanSettingsGateTests
         result.Error.Should().BeNull("a refusal that came after a connection was tried would be a connection error");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(SqlConsoleService.RunSqlAction);
     }
 
@@ -103,7 +103,7 @@ public class PlanSettingsGateTests
         result.Error.Should().BeNull("a refusal that came after a connection was tried would be a connection error");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().NotContain(value, "the visitor's value is not echoed into the audit");
     }
 
@@ -156,7 +156,7 @@ public class PlanSettingsGateTests
         noValues.Reason.Should().Contain("placeholder");
         explainTyped.Reason.Should().Be(SqlConsoleService.AlreadyExplainMessage);
 
-        harness.Ring.GetLatest().Should().HaveCount(3).And.OnlyContain(static x => !x.Succeeded && x.Action == SqlConsoleService.WhatIfAction);
+        harness.Ring.GetLatest().Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == SqlConsoleService.WhatIfAction);
     }
 
     private static Task<PlanRunResult> Plan(Harness harness, params PlanSetting[] settings) =>

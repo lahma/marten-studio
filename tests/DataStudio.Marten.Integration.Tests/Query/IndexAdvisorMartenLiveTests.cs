@@ -204,7 +204,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
         item.RemedyNote.Should().Be(DataStudio.Marten.Internal.Sql.MartenIndexDdl.AlreadyDeclaredNote);
 
         provider.GetRequiredService<StudioActionLogService>().GetLatest()
-            .Should().ContainSingle(static x => x.Action == StatementsService.IndexAdviceAction && x.Succeeded);
+            .Should().ContainSingle(static x => x.Action == StatementsService.IndexAdviceAction && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     // ------------------------------------------------------------------------------------------------

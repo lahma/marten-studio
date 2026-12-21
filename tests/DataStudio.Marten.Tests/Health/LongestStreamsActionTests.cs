@@ -200,7 +200,7 @@ namespace DataStudio.Marten.Tests.Health
             result.AuditCapability.Should().Be(StudioCapability.ViewDatabaseActivity);
 
             AuditEntries(harness).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-                !x.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
+                x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ViewDatabaseActivity) && x.Target == "the event store's streams (mt_streams)");
         }
 
         [Fact]
@@ -263,7 +263,7 @@ namespace DataStudio.Marten.Tests.Health
             // A Failed result would mean it reached the (refused) connection: Refused means the tenant question stopped it first.
             result.Outcome.Should().Be(HealthActionOutcome.Refused);
             result.Reason.Should().Be("This finding names a tenant the store policy does not show you.").And.NotContain("acme");
-            AuditEntries(harness).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+            AuditEntries(harness).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
             harness.Policies.Calls.Should().Contain(static x => x.Resource.TenantId == "acme", "the tenant's own store-policy question was asked");
         }
 
@@ -276,7 +276,7 @@ namespace DataStudio.Marten.Tests.Health
             await service.RunAsync(harness.Scope, E06(harness), Id, Token);
             await service.RunAsync(harness.Scope, E06(harness), Id, Token);
 
-            AuditEntries(harness).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Action == "Find the longest streams");
+            AuditEntries(harness).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed && x.Action == "Find the longest streams");
         }
 
         // ---------------------------------------------------------------------------------------------------

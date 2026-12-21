@@ -51,7 +51,7 @@ public class StartDuringRebuildLiveTests(PostgresFixture postgres)
 
             result.Applied.Should().BeFalse("JasperFx 2.86 refuses a continuous start while the shard is rebuilt");
             result.Reason.Should().Contain("being rebuilt on this daemon");
-            audited.Succeeded.Should().BeFalse("a start that did not happen is not audited as one");
+            audited.Outcome.Should().Be(StudioActionOutcome.Refused, "a start that did not happen is not audited as one");
             audited.Message.Should().Be(result.Reason);
 
             host.Services.GetRequiredService<DaemonControlState>().StartRefusals(host.Scope.StoreKey, host.Scope.DatabaseId)

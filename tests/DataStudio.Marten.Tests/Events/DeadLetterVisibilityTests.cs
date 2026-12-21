@@ -82,7 +82,7 @@ public class DeadLetterVisibilityTests
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.DiscardDeadLetterAction);
         entry.Target.Should().Be(LetterId.ToString());
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(Hidden);
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
     }
@@ -99,7 +99,7 @@ public class DeadLetterVisibilityTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.RewindSubscriptionAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(Hidden, "refused before the projection name, the reach or the daemon is asked");
     }
 
@@ -157,7 +157,7 @@ public class DeadLetterVisibilityTests
         await discard.Should().ThrowAsync<Exception>();
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().NotBe(Hidden, "it failed on the way to the table, after the gate had let it through");
 
         Func<Task> rewind = () => harness.Events.RewindSubscriptionAsync(harness.Scope, "NoSuchProjection", 5, Token);

@@ -48,7 +48,7 @@ public class AuroraServiceTests
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle("a second view in the same circuit records nothing").Subject;
         entry.Action.Should().Be(AuroraService.SessionsAction);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
 
         await using (AsyncServiceScope other = harness.Provider.CreateAsyncScope())

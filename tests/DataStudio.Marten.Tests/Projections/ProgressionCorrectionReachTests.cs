@@ -70,7 +70,7 @@ public class ProgressionCorrectionReachTests
             "Marten runs this over every database of the store, and the visitor may not reach the secondary");
 
         StudioActionLogEntry refusal = harness.Ring.GetLatest()
-            .Should().ContainSingle(x => x.Action == action && !x.Succeeded).Subject;
+            .Should().ContainSingle(x => x.Action == action && x.Outcome == StudioActionOutcome.Refused).Subject;
 
         refusal.DatabaseScope()!.DatabaseId.Should().Be(harness.Secondary, "the audit names the database that was refused, not the one asked for");
     }

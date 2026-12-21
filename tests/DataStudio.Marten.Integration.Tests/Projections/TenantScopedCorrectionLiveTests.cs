@@ -123,7 +123,7 @@ public class TenantScopedCorrectionLiveTests(PostgresFixture postgres) : IAsyncL
         {
             await allowed.Service.AdvanceHighWaterMarkAsync(allowed.ScopeFor(Acme), Token);
 
-            allowed.Ring.GetLatest().Should().Contain(x => x.Action == "AdvanceHighWaterMark" && x.Succeeded);
+            allowed.Ring.GetLatest().Should().Contain(x => x.Action == "AdvanceHighWaterMark" && x.Outcome == StudioActionOutcome.Succeeded);
         }
 
         (await HighWaterMarkRowAsync()).Should().Be(
@@ -300,7 +300,7 @@ public class TenantScopedCorrectionLiveTests(PostgresFixture postgres) : IAsyncL
         public void AssertRefusalAudited(string action)
         {
             StudioActionLogEntry entry = Ring.GetLatest()
-                .Should().ContainSingle(x => x.Action == action && !x.Succeeded).Subject;
+                .Should().ContainSingle(x => x.Action == action && x.Outcome == StudioActionOutcome.Refused).Subject;
 
             entry.DatabaseScope()!.DatabaseId.Should().Be(Database);
             entry.DatabaseScope()!.TenantId.Should().BeNull("the refused question was the database as a whole");

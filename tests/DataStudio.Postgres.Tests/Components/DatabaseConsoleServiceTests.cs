@@ -77,7 +77,7 @@ public class DatabaseConsoleServiceTests
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Action.Should().Be(DatabaseConsoleService.RunSqlAction);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
         entry.Message.Should().Be("2 rows in 4 ms");
         entry.Scope!.Value.Should().BeOfType<DatabaseAuditScope>().Which.TenantId.Should().BeNull("nothing narrows a typed statement to a tenant: the console is audited for the database as a whole");
@@ -336,7 +336,7 @@ public class DatabaseConsoleServiceTests
         result.ConnectionFailed.Should().BeTrue();
         result.Error!.MessageText.Should().Be(DatabaseConsoleService.ConnectionFailedMessage);
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Be(DatabaseConsoleService.ConnectionFailedMessage);
         log.Events.Should().Equal(9205);
     }

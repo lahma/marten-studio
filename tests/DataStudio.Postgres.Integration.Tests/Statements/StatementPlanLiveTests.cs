@@ -95,7 +95,7 @@ public class StatementPlanLiveTests(PostgresVersionMatrix matrix)
             "the plan takes the AccessShareLock a read of the statement's own table and index takes, and nothing else: " + string.Join("; ", held.Select(static x => x.ToString())));
 
         host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == StatementsService.PlanAction)
-            .Which.Should().Match<StudioActionLogEntry>(static x => x.Succeeded && x.Target.StartsWith("queryid ", StringComparison.Ordinal)
+            .Which.Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Succeeded && x.Target.StartsWith("queryid ", StringComparison.Ordinal)
                 && !x.Target.Contains("pg_sleep", StringComparison.Ordinal) && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
 
         // Planned again on the same pooled session: the batch deallocated what it prepared, so its prepare does not meet the name.

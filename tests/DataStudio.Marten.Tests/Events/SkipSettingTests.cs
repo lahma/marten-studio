@@ -39,7 +39,7 @@ public class SkipSettingTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.SkipEventAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(EventDataService.SkippingOffMessage);
     }
 
@@ -62,7 +62,7 @@ public class SkipSettingTests
         Func<Task> skip = () => harness.Events.SkipDeadLetterGroupAsync(harness.Scope, Group, "3", Token);
 
         (await skip.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(EventDataService.SkippingOffMessage);
-        harness.Ring.GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]

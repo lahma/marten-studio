@@ -273,7 +273,7 @@ public class SingleTenantedEventsScopeLiveTests(SingleTenantedEventsFixture fixt
 
         StudioActionLogEntry entry = fixture.Audit.GetLatest().First(x => x.Target == id.ToString());
         entry.Action.Should().Be(EventDataService.ArchiveStreamAction);
-        entry.Succeeded.Should().BeFalse("refused, and audited as refused (hard rule 5)");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "refused, and audited as refused (hard rule 5)");
         entry.Message.Should().Be(EventDataService.StreamNotInScopeMessage);
         entry.DatabaseScope()!.TenantId.Should().Be(SingleTenantedEventsFixture.Acme);
         entry.Capability.Should().Be(nameof(StudioCapability.ArchiveStreams));
@@ -282,7 +282,7 @@ public class SingleTenantedEventsScopeLiveTests(SingleTenantedEventsFixture fixt
 
         (await fixture.IsArchivedAsync(id)).Should().BeTrue("from the stream's own tenant it is archived");
         fixture.Audit.GetLatest().First(x => x.Target == id.ToString())
-            .Should().Match<StudioActionLogEntry>(static x => x.Succeeded && x.DatabaseScope()!.TenantId == SingleTenantedEventsFixture.Globex);
+            .Should().Match<StudioActionLogEntry>(static x => x.Outcome == StudioActionOutcome.Succeeded && x.DatabaseScope()!.TenantId == SingleTenantedEventsFixture.Globex);
     }
 
     /// <summary>
@@ -309,7 +309,7 @@ public class SingleTenantedEventsScopeLiveTests(SingleTenantedEventsFixture fixt
         (await fixture.EventCountAsync(toCompact)).Should().Be(3, "nothing was deleted");
 
         fixture.NarrowAudit.GetLatest().Where(x => x.Target == toArchive.ToString() || x.Target == toCompact.ToString())
-            .Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.DatabaseScope()!.TenantId == null,
+            .Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null,
                 "each refusal is audited against the database as a whole, the question that was refused");
 
         // The control: the same visitor archives an acme stream that holds only acme's events.
@@ -339,7 +339,7 @@ public class SingleTenantedEventsScopeLiveTests(SingleTenantedEventsFixture fixt
 
         StudioActionLogEntry entry = fixture.Audit.GetLatest()
             .First(x => x.Action == EventDataService.CompactStreamAction && x.Target == id.ToString());
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().Be(SingleTenantedEventsFixture.Acme);
 
         StreamState stream = await fixture.Events.GetStreamAsync(fixture.GlobexScope, id.ToString(), Token);

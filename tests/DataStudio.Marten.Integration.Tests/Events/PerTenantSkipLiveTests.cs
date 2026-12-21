@@ -215,7 +215,7 @@ public class PerTenantSkipLiveTests(PerTenantSkipFixture fixture) : IClassFixtur
         refused.Should().BeNull("Marten 9.51 skips one tenant's event");
         (await fixture.IsSkippedAsync(PerTenantSkipFixture.Acme, acme)).Should().BeTrue("acme's event is the one that was asked for");
 
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be("marked as skipped in tenant " + PerTenantSkipFixture.Acme);
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
     }
@@ -295,7 +295,7 @@ public class PerTenantSkipLiveTests(PerTenantSkipFixture fixture) : IClassFixtur
 
             StudioActionLogEntry entry = fixture.Audit.GetLatest()
                 .First(x => x.Action == EventDataService.SkipEventAction && x.Target == target);
-            entry.Succeeded.Should().BeFalse();
+            entry.Outcome.Should().Be(StudioActionOutcome.Refused);
             entry.Message.Should().Be("Not authorized for this store, database or tenant.");
             entry.DatabaseScope()!.TenantId.Should().Be(PerTenantSkipFixture.Globex);
 

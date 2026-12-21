@@ -1,4 +1,5 @@
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
@@ -64,7 +65,7 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
         (await pausing.Should().ThrowAsync<StudioDaemonNotHostedException>())
             .WithMessage("*AddAsyncDaemon*");
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "PauseDaemon" && !x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "PauseDaemon" && x.Outcome == StudioActionOutcome.Failed);
 
         Func<Task> starting = () => Fixture.UseAsync(
             service => service.StartAgentAsync(Fixture.Scope, "DailySales:All", Token));
@@ -72,7 +73,7 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
         (await starting.Should().ThrowAsync<StudioDaemonNotHostedException>())
             .WithMessage("*AddAsyncDaemon*");
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StartAgent" && !x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "StartAgent" && x.Outcome == StudioActionOutcome.Failed);
     }
 
     [PostgresFact]
@@ -94,7 +95,7 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
     {
         await Fixture.UseAsync(service => service.CorrectProgressionAsync(Fixture.Scope, Token));
 
-        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "CorrectProgression" && x.Succeeded);
+        Fixture.ActionLog.GetLatest().Should().Contain(x => x.Action == "CorrectProgression" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     /// <summary>With no daemon there is no tracker to watch, and asking for a lease is still answered.</summary>
@@ -191,7 +192,7 @@ public class ProjectionCapabilityGatingLiveTests(PostgresFixture postgres) : Pro
         {
             Fixture.ActionLog.GetLatest().Should().Contain(x =>
                 x.Action == action
-                && !x.Succeeded
+                && x.Outcome == StudioActionOutcome.Refused
                 && x.Capability == nameof(StudioCapability.ControlDaemon));
         }
     }

@@ -54,7 +54,7 @@ public class LinqEventQueryServiceTests
         harness.Policies.Calls.Should().BeEmpty("a capability that is off is answered before any policy is asked");
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
         entry.Action.Should().Be(LinqQueryService.LinqEventQueryAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Be("(events): " + LinqQueryService.TextNotRecorded);
         entry.Target.Should().NotContain("secret-literal");
     }
@@ -85,7 +85,7 @@ public class LinqEventQueryServiceTests
 
         harness.Policies.Calls.Should().Contain(static x => x.Policy == WritePolicy && x.Resource.Capability == nameof(StudioCapability.RunLinqQueries));
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(LinqQueryService.LinqEventQueryAction);
         entry.Target.Should().StartWith("events: Version > 1");
     }
@@ -162,7 +162,7 @@ public class LinqEventQueryServiceTests
         result.Refusal.Clause.Should().Be(LinqClause.Where);
         result.Refusal.Position.Should().Be(position);
         result.Sql.Should().BeEmpty("nothing reached Marten");
-        harness.Ring.GetLatest()[0].Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Action == LinqQueryService.LinqEventQueryAction);
+        harness.Ring.GetLatest()[0].Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Refused && x.Action == LinqQueryService.LinqEventQueryAction);
     }
 
     [DynamicLinqTheory]
@@ -234,7 +234,7 @@ public class LinqEventQueryServiceTests
         result.EventRows.Should().BeEmpty();
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Action.Should().Be(LinqQueryService.LinqEventQueryAction);
         entry.Target.Should().Be("events: EventTypeName == \"order_placed\" and Version > 1 order by Timestamp desc");
     }
@@ -293,7 +293,7 @@ public class LinqEventQueryServiceTests
             "the database as a whole was asked, and the store policy refused it before the write policy was reached");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull();
         entry.Action.Should().Be(LinqQueryService.LinqEventQueryAction);
     }
@@ -341,7 +341,7 @@ public class LinqEventQueryServiceTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
         entry.Action.Should().Be(LinqQueryService.LinqWhatIfAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().StartWith("events: Version > 1");
         harness.Policies.Calls.Should().Contain(static x => x.Resource.Capability == nameof(StudioCapability.RunLinqQueries),
             "the run's own gate was asked first");

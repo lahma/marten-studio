@@ -5,6 +5,7 @@ using DataStudio.Kafka.Core.Correlation;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Integration.Tests.Correlation;
 
@@ -87,7 +88,7 @@ public abstract class RelatedRecordsLiveTests(KafkaFixture fixture)
         matches.Select(static x => (x.Topic, x.Offset)).Should().BeEquivalentTo([(incoming, 0L), (outgoing, 0L)], "the anchor and its child, and nothing else");
         result.Partitions.Select(static x => x.Topic).Distinct(StringComparer.Ordinal).Should().BeEquivalentTo([incoming, outgoing, unrelated], "one scan reads all three topics");
 
-        host.Ring.Where(static x => x.Action == "SearchRecords").Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        host.Ring.Where(static x => x.Action == "SearchRecords").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         host.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9600);
 
         TopicNames().Should().BeEquivalentTo(topicsBefore, "a scan creates no topic");

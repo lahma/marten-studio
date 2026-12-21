@@ -101,7 +101,7 @@ public class MigrationImpactLiveTests(PostgresFixture postgres)
 
         // Counts only reach the audit ring too: one entry per read, under the capability, naming no table and no session.
         StudioActionLogEntry entry = drifted.Audit.GetLatest().First(static x => x.Action == SchemaDataService.ImpactSessionsAction);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         entry.Message.Should().NotContain(Customers).And.NotContainEquivalentOf("lock table");
 

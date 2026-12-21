@@ -635,7 +635,7 @@ public class DatabaseObjectsPageTests
 
         refused.Refusal.Should().Be(DatabaseRefusal.CapabilityOff);
         real.Logs.Entries.Should().Contain(static x => x.Level == LogLevel.Warning && x.EventId.Id == 9202);
-        real.Ring.GetLatest().Should().ContainSingle(static x => !x.Succeeded);
+        real.Ring.GetLatest().Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     /// <summary>
