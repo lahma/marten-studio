@@ -8,7 +8,7 @@ Event subscriptions
 Leader
 
 [AgentsNote]
-Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing. A local queue that is too busy is shown but not counted: a node that gives up a global-partition slot latches that slot's queue until it takes the slot back.
+Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing. A local queue is a listener and never a sender, so its Sending says so. A local queue that is too busy is shown but not counted: a node that gives up a global-partition slot latches that slot's queue until it takes the slot back.
 
 [AgentsSummarySeparator]
  · 
@@ -963,6 +963,12 @@ Latched: what it would send waits in the outbox until it recovers.
 
 [SenderLatchedInMemory]
 Latched: what it would send waits in this node's memory.
+
+[SenderLocalQueue]
+not a sender: a local queue
+
+[SenderLocalQueueTitle]
+A local queue is read as a listener, so it has no sending agent. Its state is under Listening.
 
 [SenderSending]
 sending
