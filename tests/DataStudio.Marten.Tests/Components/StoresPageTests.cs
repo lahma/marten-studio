@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Marten.Components.Slots;
+using DataStudio.Marten.Tests.Conventions;
 using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Database.Services;
@@ -330,13 +331,15 @@ public class StoresPageTests
             .ToDictionary(static x => x.QuerySelector("td")!.TextContent.Trim(), static x => x.QuerySelector(".ms-stores-chip")!);
 
         chips["crit"].TextContent.Trim().Should().Be("2 critical");
-        chips["crit"].ClassList.Should().Contain("ms-health-severity-critical");
-        ChipTones.Of(chips["crit"]).Should().BeEmpty("a severity takes its fill and text from ms-health-severity-*, not from a chip tone");
+        chips["crit"].ClassList.Should().Contain(["ms-chip", "ms-chip-flat", "ms-stores-chip-critical"]).And.NotContain("ms-health-severity-critical");
+        ChipTones.Of(chips["crit"]).Should().Be("danger", "critical is the danger tone, as the Health page's own colour says it");
         chips["warn"].TextContent.Trim().Should().Be("1 warning");
-        chips["warn"].ClassList.Should().Contain("ms-health-severity-warning");
+        chips["warn"].ClassList.Should().Contain("ms-stores-chip-warning").And.NotContain("ms-health-severity-warning");
+        ChipTones.Of(chips["warn"]).Should().Be("warning");
 
         chips["hidden"].TextContent.Trim().Should().Be("3 not shown");
-        chips["hidden"].ClassList.Should().Contain("ms-health-severity-info").And.NotContain("ms-stores-chip-ok", "never green while anything is withheld");
+        chips["hidden"].ClassList.Should().Contain("ms-stores-chip-info").And.NotContain(["ms-stores-chip-ok", "ms-health-severity-info"], "never green while anything is withheld");
+        ChipTones.Of(chips["hidden"]).Should().Be("info");
 
         chips["tips"].TextContent.Trim().Should().Be("1 suggestion");
         chips["clean"].TextContent.Trim().Should().Be("nothing to report");
@@ -348,8 +351,7 @@ public class StoresPageTests
         chips["stale"].ClassList.Should().Contain("ms-stores-chip-muted");
         ChipTones.Of(chips["stale"]).Should().BeEmpty("a muted chip is the chip as it is, with its border");
         chips["stale"].ClassList.Should().Contain("ms-chip").And.NotContain("ms-chip-flat");
-        ChipTones.Of(chips["warn"]).Should().BeEmpty();
-        ChipTones.Of(chips["hidden"]).Should().BeEmpty("never green while anything is withheld");
+        ChipTones.Of(chips["hidden"]).Should().NotContain("success", "never green while anything is withheld");
     }
 
     [Fact]
@@ -478,10 +480,36 @@ public class StoresPageTests
     [InlineData(1, 0, 4, "1 check could not run")]
     public void A_failed_check_is_never_nothing_to_report_nor_green(int failedChecks, int suggestions, int withheld, string text)
     {
-        (string chipText, string css) = StoresHealthCell.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
+        (string chipText, string tone, string hook) = StoresHealthCell.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
 
         chipText.Should().Be(text);
-        css.Should().Contain("ms-health-severity-warning").And.NotContain("ms-stores-chip-ok");
+        tone.Should().Be("warning");
+        hook.Should().Be("ms-stores-chip-warning").And.NotBe("ms-stores-chip-ok");
+    }
+
+    /// <summary>
+    /// The tone of each state of the chip, as the Health page's own colours mean it: the tone's tint and token are the fill and the text of the Health page's severity of the same
+    /// name (<c>ms-health-severity-critical</c> is the danger tint with the danger text, and so on), so a database's chip and its Health page's labels read as one colour.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 0, 0, 0, 0, "danger", "critical")]
+    [InlineData(0, 1, 0, 0, 0, "warning", "warning")]
+    [InlineData(0, 0, 1, 0, 0, "info", "info")]
+    [InlineData(0, 0, 0, 3, 0, "warning", "warning")]
+    [InlineData(0, 0, 0, 0, 2, "success", "")]
+    [InlineData(0, 0, 0, 0, 0, "success", "")]
+    public void A_state_of_the_chip_is_the_tone_of_the_severity_it_says(int critical, int warning, int withheld, int failedChecks, int suggestions, string tone, string severity)
+    {
+        (_, string chipTone, _) = StoresHealthCell.Chip(Glance(critical, warning, withheld, suggestions: suggestions, failedChecks: failedChecks));
+
+        chipTone.Should().Be(tone);
+
+        if (severity.Length > 0)
+        {
+            string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
+            string rule = System.Text.RegularExpressions.Regex.Match(css, @"(?m)^\.ms-health-severity-" + severity + @"\s*\{[^}]*\}", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Value;
+            rule.Should().Contain("background: var(--ms-color-" + tone + "-bg)");
+        }
     }
 
     [Fact]

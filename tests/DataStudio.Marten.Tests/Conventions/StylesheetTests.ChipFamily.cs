@@ -49,6 +49,7 @@ public partial class StylesheetTests
         (".ms-index-flag-danger", "font-weight"),
         (".ms-verdict-badge", "font-weight,white-space"),
         (".ms-stores-chip", "font-weight"),
+        (".ms-query-tab-count", "font-variant-numeric,margin-left"),
         (".ms-event-flag", "font-weight"),
         (".ms-drift-badge", "font-size,font-weight,line-height,padding-inline,white-space"),
         (".ms-db-badge", "cursor,font-family,gap"),
@@ -205,11 +206,20 @@ public partial class StylesheetTests
     [InlineData("executing")]
     [InlineData("accent")]
     [InlineData("plain")]
+    [InlineData("muted")]
+    [InlineData("hover")]
     public void A_chips_text_is_readable_on_its_own_fill_in_every_theme(string tone)
     {
-        string selector = tone == "plain" ? ".ms-chip" : ".ms-chip-" + tone;
-        string text = Declaration(selector, "color");
-        string fill = Declaration(selector, "background");
+        // The plain chip draws its own pair; a tone draws its pair; muted is a text colour on the plain chip's fill; the hovered interactive chip draws the hover fill and its text.
+        (string textSelector, string fillSelector) = tone switch
+        {
+            "plain" => (".ms-chip", ".ms-chip"),
+            "muted" => (".ms-chip-muted", ".ms-chip"),
+            "hover" => (".ms-chip-interactive:hover", ".ms-chip-interactive:hover"),
+            _ => (".ms-chip-" + tone, ".ms-chip-" + tone),
+        };
+        string text = Declaration(textSelector, "color");
+        string fill = Declaration(fillSelector, "background");
 
         Dictionary<string, Dictionary<string, string>> themes = ThemeTokens();
         themes.Should().HaveCount(4);
@@ -218,6 +228,97 @@ public partial class StylesheetTests
             double ratio = ContrastRatio(ColorOf(text, tokens), ColorOf(fill, tokens));
             ratio.Should().BeGreaterThanOrEqualTo(4.5, "{0} on {1} in the {2} theme (a chip's text is small text)", text, fill, theme);
         }
+    }
+
+    /// <summary>
+    /// The classes that ride on the chip and are spelled by an interpolation (<c>ms-k-profile-</c> and the profile's name), which the markup scan leaves out because a class that ends in a hyphen is an
+    /// interpolation. They paint a fill, so they are measured with the riders that are found.
+    /// </summary>
+    private static readonly string[] ChipRidersSpelledByInterpolation = [".ms-k-profile-production", ".ms-k-profile-test"];
+
+    /// <summary>
+    /// A rider that paints (task mczr): a class that rides on the chip and says its own text colour or fill (the Kafka profile chip, the live tail chip, the plan's critical flag) draws a pair the
+    /// tones' measure does not see, so each is measured as it is drawn: its own value where it has one and the chip's where it has not, on the plain chip and on each tone the markup puts it with.
+    /// </summary>
+    [Fact]
+    public void A_rider_that_paints_is_readable_in_every_theme()
+    {
+        string[] riders = [.. ChipRidersInMarkup().Concat(ChipRiderTable.Select(static x => x.Selector)).Concat(ChipRidersSpelledByInterpolation).Distinct(StringComparer.Ordinal)];
+        Dictionary<string, Dictionary<string, string>> themes = ThemeTokens();
+        string plainText = Declaration(".ms-chip", "color");
+        string plainFill = Declaration(".ms-chip", "background");
+        List<string> measured = [];
+        List<string> unreadable = [];
+
+        foreach (string rider in riders)
+        {
+            foreach (string rule in OwnRules(rider))
+            {
+                string? text = ValueIn(rule, "color");
+                string? fill = ValueIn(rule, "background") ?? ValueIn(rule, "background-color");
+                if (text is null && fill is null)
+                {
+                    continue;
+                }
+
+                List<(string Base, string Text, string Fill)> bases = [("plain", plainText, plainFill)];
+                bases.AddRange(TonesSeenWith(rider).Select(tone => (tone, Declaration(".ms-chip-" + tone, "color"), Declaration(".ms-chip-" + tone, "background"))));
+
+                foreach ((string baseName, string baseText, string baseFill) in bases)
+                {
+                    measured.Add(rider + " on " + baseName);
+                    foreach ((string theme, Dictionary<string, string> tokens) in themes)
+                    {
+                        double ratio = ContrastRatio(ColorOf(text ?? baseText, tokens), ColorOf(fill ?? baseFill, tokens));
+                        if (ratio < 4.5)
+                        {
+                            unreadable.Add($"{rider} on {baseName} in {theme}: {text ?? baseText} on {fill ?? baseFill} is {ratio:0.00}");
+                        }
+                    }
+                }
+            }
+        }
+
+        measured.Select(static x => x.Split(" on ")[0]).Distinct(StringComparer.Ordinal).Should().Contain(
+            [".ms-k-profile-production", ".ms-k-profile-test", ".ms-k-tail-chip-live", ".ms-plan-critical-flag"],
+            "the scan finds the riders that paint; if it finds none, it is broken, not the stylesheet");
+        unreadable.Should().BeEmpty("a rider's own colour or fill is small text on a fill, and 4.5:1 is the floor");
+    }
+
+    /// <summary>The value of <paramref name="property" /> in a rule, or <see langword="null" /> when it declares none.</summary>
+    private static string? ValueIn(string rule, string property)
+    {
+        Match match = Regex.Match(rule, @"(?m)^\s*" + Regex.Escape(property) + @"\s*:\s*(?<v>[^;]+);", RegexOptions.None, TimeSpan.FromSeconds(5));
+        return match.Success ? match.Groups["v"].Value.Trim() : null;
+    }
+
+    /// <summary>The tones the markup puts <paramref name="rider" /> with: the <c>ms-chip-</c> tones named in the same literal class attribute as the rider.</summary>
+    private static List<string> TonesSeenWith(string rider)
+    {
+        string[] tones = ["success", "warning", "danger", "info", "executing", "accent"];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        string src = RepositoryRoot.Combine("src");
+        foreach (string file in Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (string attribute in ClassAttributes(File.ReadAllText(file)))
+            {
+                string[] tokens = [.. Regex.Matches(attribute, @"(?<![\w-])ms-[a-z0-9][a-z0-9-]*", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Value)];
+                if (tokens.Contains(rider[1..], StringComparer.Ordinal))
+                {
+                    foreach (string tone in tones.Where(x => tokens.Contains("ms-chip-" + x, StringComparer.Ordinal)))
+                    {
+                        seen.Add(tone);
+                    }
+                }
+            }
+        }
+
+        return [.. seen.Order(StringComparer.Ordinal)];
     }
 
     /// <summary>A colour as the tokens of one theme spell it: a <c>var(--ms-color-…)</c> of a six-digit hex token, or such a hex. A token that is a function is not read here, and is refused, not skipped.</summary>
