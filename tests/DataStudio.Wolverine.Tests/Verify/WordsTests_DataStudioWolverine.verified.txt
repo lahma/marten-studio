@@ -73,6 +73,9 @@ Replaying
 [BackToQueue]
 Dead letter queue
 
+[BatchChip]
+batch
+
 [BodyLabel]
 Message body
 
@@ -1143,6 +1146,9 @@ Not run: the application's replay policy refused <names>.
 
 [AuditSelected("<count>")]
 <count> selected
+
+[BatchTitle("<elementType>")]
+Wolverine hands this handler the messages of type <elementType> in batches.
 
 [BodyTooLarge("<size>")]
 The body is <size> bytes, too large to show here.

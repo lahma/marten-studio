@@ -19597,6 +19597,11 @@ dialog.ms-modal::backdrop {
     margin-top: var(--ms-space-xs);
 }
 
+/* The "batch" chip after a batch handler's message type (WolverineHandlersBody): set off from the name it follows. */
+.ms-wm-batch {
+    margin-left: var(--ms-space-xs);
+}
+
 /* ===== WM-15: the header stays one row with "Other…" open (D26, every module's header) ===== */
 
 /* A scope selector with "Other…" chosen draws a typed tenant box beside the tenant list (the store kit's selector and the Wolverine module's), and the header wrapped to two rows (105 px for 56). Two causes, both here. The box is
