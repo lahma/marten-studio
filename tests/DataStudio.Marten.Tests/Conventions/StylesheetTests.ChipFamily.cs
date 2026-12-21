@@ -54,6 +54,11 @@ public partial class StylesheetTests
         (".ms-maint-badge", "display,padding-block"),
         (".ms-verdict-badge", "font-weight,white-space"),
         (".ms-stores-chip", "font-weight,line-height,padding-block"),
+        (".ms-event-flag", "font-weight"),
+        (".ms-drift-badge", "font-size,font-weight,padding,white-space"),
+        (".ms-db-badge", "cursor,font-family,gap,line-height"),
+        (".ms-db-badge-kind", "cursor"),
+        (".ms-env-badge", "flex-shrink,font-weight,line-height,max-width,overflow,text-overflow"),
     ];
 
     /// <summary>The theory rows of <see cref="ChipRiderTable" />.</summary>
@@ -202,6 +207,17 @@ public partial class StylesheetTests
     [InlineData(".ms-verdict-badge-red")]
     [InlineData(".ms-stores-chip-ok")]
     [InlineData(".ms-stores-chip-muted")]
+    [InlineData(".ms-event-flag-archived")]
+    [InlineData(".ms-event-flag-skipped")]
+    [InlineData(".ms-drift-badge-ok")]
+    [InlineData(".ms-drift-badge-warn")]
+    [InlineData(".ms-drift-badge-unknown")]
+    [InlineData(".ms-db-badge-warning")]
+    [InlineData(".ms-db-badge-key")]
+    [InlineData(".ms-db-badge-temporal")]
+    [InlineData(".ms-env-badge-production")]
+    [InlineData(".ms-env-badge-staging")]
+    [InlineData(".ms-env-badge-development")]
     public void A_class_whose_declarations_all_moved_to_the_base_has_no_rule(string selector)
     {
         Matches(selector).Should().BeEmpty(selector + " is a hook: the base says everything it said");

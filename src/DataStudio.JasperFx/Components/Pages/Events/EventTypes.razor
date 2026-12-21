@@ -135,14 +135,14 @@
                                 <td class="ms-table-cell">
                                     @if (type.IsUnregistered)
                                     {
-                                        <span class="ms-event-flag ms-event-flag-skipped"
+                                        <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-danger ms-event-flag-skipped"
                                               title="Present in @Settings.StoreText.EventsTable, absent from this store's configuration">
                                             not registered
                                         </span>
                                     }
                                     @if (list.CountsLoaded && type.IsRegisteredButEmpty)
                                     {
-                                        <span class="ms-event-flag ms-event-flag-archived"
+                                        <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-warning ms-event-flag-archived"
                                               title="Registered with the store, but no event of this type has ever been appended">
                                             no events
                                         </span>
@@ -224,7 +224,7 @@
                                     @tag.Table
                                     @if (!tag.TableExists)
                                     {
-                                        <span class="ms-event-flag ms-event-flag-skipped" title="@tag.RowsNote">not created</span>
+                                        <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-danger ms-event-flag-skipped" title="@tag.RowsNote">not created</span>
                                     }
                                 </td>
                                 <td class="ms-table-cell ms-table-cell-mono" title="@(tag.RowsNote ?? string.Empty)">@tag.Rows.Display</td>

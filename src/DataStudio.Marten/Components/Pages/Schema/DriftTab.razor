@@ -31,7 +31,7 @@
 @* UX3-STORE-REPORTS (D55): Check schema is the one primary button. Apply stands where it did, after the preview and the lock table it reads, as a neutral button (the danger style is the
    confirming button's, in its dialog), with its refusal lines; the first sentence of the caution stays a line beside it and the rest of the notes about applying open in the hint. *@
 <div class="ms-schema-toolbar">
-    <span class="ms-drift-badge @BadgeClass">@check.BadgeText</span>
+    <span class="ms-chip ms-chip-quiet ms-drift-badge @BadgeClass">@check.BadgeText</span>
     <button type="button" class="ms-btn ms-btn-primary" disabled="@busy" @onclick="CheckAsync">
         Check schema
     </button>
@@ -511,8 +511,8 @@ else
 
     private string BadgeClass => check.Status switch
     {
-        SchemaCheckStatus.Matches => "ms-drift-badge-ok",
-        SchemaCheckStatus.Differences => "ms-drift-badge-warn",
+        SchemaCheckStatus.Matches => "ms-chip-success ms-drift-badge-ok",
+        SchemaCheckStatus.Differences => "ms-chip-warning ms-drift-badge-warn",
         _ => "ms-drift-badge-unknown",
     };
 

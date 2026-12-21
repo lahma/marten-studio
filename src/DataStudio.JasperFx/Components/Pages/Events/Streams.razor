@@ -100,7 +100,7 @@
                                     }
                                     @if (match.Stream.IsArchived)
                                     {
-                                        <span class="ms-event-flag ms-event-flag-archived">archived</span>
+                                        <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-warning ms-event-flag-archived">archived</span>
                                     }
                                 </td>
                                 <td class="ms-table-cell ms-table-cell-mono">@match.Stream.Version.ToString(CultureInfo.InvariantCulture)</td>
@@ -196,7 +196,7 @@
                                     }
                                     @if (row.IsArchived)
                                     {
-                                        <span class="ms-event-flag ms-event-flag-archived">archived</span>
+                                        <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-warning ms-event-flag-archived">archived</span>
                                     }
                                 </td>
                                 <td class="ms-table-cell ms-table-cell-mono">@row.Version.ToString(CultureInfo.InvariantCulture)</td>

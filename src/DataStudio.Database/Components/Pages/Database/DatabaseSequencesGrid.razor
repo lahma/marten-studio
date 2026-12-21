@@ -50,7 +50,7 @@
                         <span class="ms-db-name ms-db-name-cut" title="@DatabaseLinks.QualifiedName(sequence.Schema, sequence.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? sequence.Schema + "." : null)</span>@sequence.Name</span>
                         @if (sequence.RolledUp is { } rolled && rolled > 0)
                         {
-                            <span class="ms-db-badge"
+                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge"
                                   title="@($"{DatabasePresentation.Number(rolled)} per-tenant sequences are rolled into this row. Their names are never listed: they would name every tenant.")">
                                 +@rolled per tenant
                             </span>

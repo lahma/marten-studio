@@ -75,7 +75,7 @@
                         <span class="ms-db-name ms-db-name-cut" title="@trigger.Name">@trigger.Name</span>
                         @if (trigger.IsConstraintTrigger)
                         {
-                            <span class="ms-db-badge" title="A CONSTRAINT TRIGGER: it can be deferred to the end of the transaction">constraint</span>
+                            <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge" title="A CONSTRAINT TRIGGER: it can be deferred to the end of the transaction">constraint</span>
                         }
                     </td>
                     @if (ShowTable)

@@ -5,8 +5,9 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Postgres.Tests.Components;
 
 /// <summary>
-/// 1.2-HEADER's stylesheet section: the environment badge's colours are the design tokens' (Production the danger token, Staging the
-/// warning token, Development the success token), every rule is its own, and no colour is a literal (hard rule 3).
+/// 1.2-HEADER's stylesheet section: the environment badge is the chip in the tone of its kind (Production the danger token, Staging the
+/// warning token, Development the success token) and this section holds what the chip cannot say (its dot, its cap, the phone order), every rule is its own,
+/// and no colour is a literal (hard rule 3).
 /// </summary>
 public partial class HeaderStylesheetTests
 {
@@ -31,6 +32,23 @@ public partial class HeaderStylesheetTests
         return match.Groups["body"].Value;
     }
 
+    /// <summary>The whole stylesheet: the chip's base and modifiers are in section 27, the environment badge's own rules in this section.</summary>
+    private static string Stylesheet_()
+    {
+        return File.ReadAllText(RepositoryRoot.Combine([.. Stylesheet.Split('/')]));
+    }
+
+    /// <summary>The body of the one rule of <paramref name="css" /> whose selector is exactly <paramref name="selector" />, or <see langword="null" />.</summary>
+    private static string? RuleOrNull(string css, string selector)
+    {
+        Match match = Regex.Match(css, @"(?m)^" + Regex.Escape(selector) + @"\s*\{(?<body>[^}]*)\}", RegexOptions.None, TimeSpan.FromSeconds(5));
+        return match.Success ? match.Groups["body"].Value : null;
+    }
+
+    /// <summary>
+    /// The environment badge is the chip (<c>ms-chip ms-chip-ink</c>) in the chip tone of its kind, and its own rules are the badge's residuals: the dot of its kind
+    /// is this section's, the tone is the chip's, and Production is the danger token, Staging the warning token and Development the success token in both.
+    /// </summary>
     [Theory]
     [InlineData(".ms-env-badge-production", "danger")]
     [InlineData(".ms-env-badge-staging", "warning")]
@@ -38,18 +56,42 @@ public partial class HeaderStylesheetTests
     public void Each_kind_of_environment_is_drawn_in_its_tokens_colour(string selector, string token)
     {
         string section = Section();
+        string css = Stylesheet_();
 
-        Rule(section, selector).Should().Contain("var(--ms-color-" + token + ")").And.Contain("var(--ms-color-" + token + "-bg)");
         Rule(section, selector + "::before").Should().Contain("var(--ms-color-" + token + ")");
+        RuleOrNull(section, selector).Should().BeNull("the tone of " + selector + " is the chip's, set by the class the component gives the badge");
+
+        string tone = RuleOrNull(css, ".ms-chip-" + token) ?? throw new InvalidOperationException("The chip has no ." + "ms-chip-" + token + " tone.");
+        tone.Should().Contain("border-color: var(--ms-color-" + token + ")").And.Contain("background: var(--ms-color-" + token + "-bg)");
     }
 
+    /// <summary>
+    /// A name that is none of the three is the chip as it is, and the badge's text keeps the page's own text colour (<c>ms-chip-ink</c>): the section gives the
+    /// badge no colour, no fill and no border of its own.
+    /// </summary>
     [Fact]
     public void Any_other_name_is_neutral_and_the_badge_text_keeps_the_page_text_colour()
     {
         string section = Section();
+        string css = Stylesheet_();
 
-        Rule(section, ".ms-env-badge").Should().Contain("color: var(--ms-color-text)").And.Contain("var(--ms-color-surface-alt)");
+        string badge = Rule(section, ".ms-env-badge");
+        badge.Should().NotContain("color:").And.NotContain("background").And.NotContain("border");
+        RuleOrNull(css, ".ms-chip-ink").Should().Contain("color: var(--ms-color-text)");
         section.Should().NotContain(".ms-env-badge-other", "an unnamed kind adds no colour of its own");
+    }
+
+    /// <summary>The badge's own rule keeps what the chip cannot say: it does not shrink, is capped and cut with an ellipsis, is bolder and a taller line.</summary>
+    [Fact]
+    public void The_env_badge_keeps_only_what_the_chip_cannot_say()
+    {
+        string badge = Rule(Section(), ".ms-env-badge");
+        List<string> names = [.. Regex.Matches(badge, @"(?:^|;)\s*(?<p>[a-z-]+)\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Groups["p"].Value)];
+        names.Sort(StringComparer.Ordinal);
+
+        names.Should().Equal("flex-shrink", "font-weight", "line-height", "max-width", "overflow", "text-overflow");
+
+        Rule(Section(), ".ms-header .ms-env-badge").Should().Contain("order: 2").And.Contain("margin-right: auto");
     }
 
     [Fact]

@@ -473,14 +473,14 @@
             {
                 <EventTypeChip Name="@read.AggregateType" />
             }
-            <span class="ms-event-flag">version @read.Version.ToString(CultureInfo.InvariantCulture)</span>
+            <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag">version @read.Version.ToString(CultureInfo.InvariantCulture)</span>
             @if (read.IsArchived)
             {
-                <span class="ms-event-flag ms-event-flag-archived">archived</span>
+                <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag ms-chip-warning ms-event-flag-archived">archived</span>
             }
             @if (!string.IsNullOrEmpty(read.TenantId))
             {
-                <span class="ms-event-flag">tenant @read.TenantId</span>
+                <span class="ms-chip ms-chip-sm ms-chip-quiet ms-event-flag">tenant @read.TenantId</span>
             }
         </text>;
 

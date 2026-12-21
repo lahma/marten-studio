@@ -16,7 +16,7 @@
 @* UX3-STORE-REPORTS (D55): the body is the page's main content, and the apply panel stands where it did, after the preview it reads. *@
 <div data-ms-main>
     <div class="ms-schema-toolbar">
-        <span class="@("ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
+        <span class="@("ms-chip ms-chip-quiet ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
         <button type="button" class="ms-btn ms-btn-primary" data-action="check" disabled="@busy" @onclick="CheckAsync">Check schema</button>
         <button type="button" class="ms-btn" data-action="preview" disabled="@busy" @onclick="PreviewAsync">Preview migration</button>
         <span class="ms-schema-toolbar-spacer"></span>
@@ -214,8 +214,8 @@
 
     private string BadgeClass => check?.Status switch
     {
-        FisherSchemaStatus.Matches => "ms-drift-badge-ok",
-        FisherSchemaStatus.Differs => "ms-drift-badge-warn",
+        FisherSchemaStatus.Matches => "ms-chip-success ms-drift-badge-ok",
+        FisherSchemaStatus.Differs => "ms-chip-warning ms-drift-badge-warn",
         _ => "ms-drift-badge-unknown",
     };
 
