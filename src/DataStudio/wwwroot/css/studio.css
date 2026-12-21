@@ -3330,29 +3330,9 @@ a.ms-event-chip:focus-visible {
 
 /* --- Flags and indicators ------------------------------------------------------------------- */
 
+/* ms-chip ms-chip-sm ms-chip-quiet, and -warning for an archived stream or -danger for a skipped event; a flag takes its weight from the text round it. */
 .ms-event-flag {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
-    padding: 1px var(--ms-space-sm);
-    border-radius: var(--ms-radius-full);
-    border: 1px solid var(--ms-color-border);
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
-    font-size: var(--ms-font-size-xs);
-    white-space: nowrap;
-}
-
-.ms-event-flag-archived {
-    border-color: var(--ms-color-warning);
-    background-color: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-}
-
-.ms-event-flag-skipped {
-    border-color: var(--ms-color-danger);
-    background-color: var(--ms-color-danger-bg);
-    color: var(--ms-color-danger);
+    font-weight: inherit;
 }
 
 .ms-event-binary {
@@ -3804,32 +3784,12 @@ a.ms-event-chip:focus-visible {
    Drift badge
    -------------------------------------------------------------------------- */
 
+/* ms-chip ms-chip-quiet, and -success for a schema that matches or -warning for one that differs (unknown is the quiet chip as it is); a drift badge is a size larger than a chip. */
 .ms-drift-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
     padding: 3px 10px;
-    border-radius: var(--ms-radius-full);
-    border: 1px solid var(--ms-color-border);
-    font-weight: var(--ms-font-weight-semibold);
     font-size: var(--ms-font-size-sm);
-}
-
-.ms-drift-badge-ok {
-    background-color: var(--ms-color-success-bg);
-    color: var(--ms-color-success);
-    border-color: var(--ms-color-success);
-}
-
-.ms-drift-badge-warn {
-    background-color: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-    border-color: var(--ms-color-warning);
-}
-
-.ms-drift-badge-unknown {
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
+    font-weight: var(--ms-font-weight-semibold);
+    white-space: inherit;
 }
 
 /* --------------------------------------------------------------------------
@@ -7227,33 +7187,12 @@ a.ms-db-name:hover {
     vertical-align: middle;
 }
 
+/* ms-chip ms-chip-xs ms-chip-square ms-chip-quiet; a warning is -warning, a key or a temporal key -info, each with ms-chip-ink, which keeps the text colour. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
 .ms-db-badge {
-    display: inline-flex;
-    align-items: center;
     gap: 3px;
-    padding: 1px 6px;
-    border: 1px solid var(--ms-color-border);
-    border-radius: var(--ms-radius-sm);
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
     font-family: var(--ms-font-family);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-medium);
     line-height: 1.4;
-    white-space: nowrap;
     cursor: help;
-}
-
-.ms-db-badge-warning {
-    border-color: var(--ms-color-warning);
-    background-color: var(--ms-color-warning-bg);
-    color: var(--ms-color-text);
-}
-
-.ms-db-badge-key {
-    border-color: var(--ms-color-info);
-    background-color: var(--ms-color-info-bg);
-    color: var(--ms-color-text);
 }
 
 .ms-db-badge-kind {
@@ -13315,12 +13254,6 @@ a.ms-schema-health-mark:focus-visible {
    are one more note under its text, in the notes' own style.
    ========================================================================== */
 
-.ms-db-badge-temporal {
-    border-color: var(--ms-color-info);
-    background-color: var(--ms-color-info-bg);
-    color: var(--ms-color-text);
-}
-
 .ms-sessions-io {
     text-align: right;
     white-space: nowrap;
@@ -15176,23 +15109,14 @@ dialog.ms-modal::backdrop {
    back link and the copy-link button are actions, so they sit with the capability chip and the gear. A later rule of an earlier
    selector wins on purpose (D26). */
 
-/* The environment badge. The colour is the cue (the token's border and dot) and the name is the text: the text keeps the page's own
-   text colour on the token's tint, because a warning or success token used as small text does not reach contrast on its own tint. */
+/* The environment badge is ms-chip ms-chip-ink and the chip tone of its kind (-danger for production, -warning for staging, -success for development; any other name is the chip as it
+   is): the colour is the cue (the token's border and dot) and the name is the text, which keeps the page's own text colour (ms-chip-ink) on the token's tint. What the chip cannot say is
+   here: the badge does not shrink, is capped at 10 rem and cut with an ellipsis, is bolder and a taller line, and has its dot. */
 .ms-env-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ms-space-xs);
     flex-shrink: 0;
     max-width: 10rem;
-    padding: 2px var(--ms-space-sm);
-    border: 1px solid var(--ms-color-border-strong);
-    border-radius: var(--ms-radius-full);
-    background: var(--ms-color-surface-alt);
-    color: var(--ms-color-text);
-    font-size: var(--ms-font-size-xs);
     font-weight: var(--ms-font-weight-semibold);
     line-height: 1.4;
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -15206,27 +15130,12 @@ dialog.ms-modal::backdrop {
     background: var(--ms-color-text-muted);
 }
 
-.ms-env-badge-production {
-    border-color: var(--ms-color-danger);
-    background: var(--ms-color-danger-bg);
-}
-
 .ms-env-badge-production::before {
     background: var(--ms-color-danger);
 }
 
-.ms-env-badge-staging {
-    border-color: var(--ms-color-warning);
-    background: var(--ms-color-warning-bg);
-}
-
 .ms-env-badge-staging::before {
     background: var(--ms-color-warning);
-}
-
-.ms-env-badge-development {
-    border-color: var(--ms-color-success);
-    background: var(--ms-color-success-bg);
 }
 
 .ms-env-badge-development::before {

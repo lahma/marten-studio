@@ -41,7 +41,7 @@ public partial class B1StylesheetTests
 
         selectors.Should().NotBeEmpty().And.OnlyContain(
             static x => OwnPrefixes.Any(prefix => x.StartsWith(prefix, StringComparison.Ordinal)),
-            "W5-B1 re-declares nothing an earlier section owns: the badges stay ms-db-badge-warning badges");
+            "W5-B1 re-declares nothing an earlier section owns: the badges stay chips in the warning tone (ms-chip-warning ms-chip-ink, hook ms-db-badge-warning)");
     }
 
     [Fact]

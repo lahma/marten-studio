@@ -13,7 +13,7 @@
 
 @if (name is not null)
 {
-    <span class="ms-env-badge @CssClass" data-ms-environment="@name" title="@($"This application is running in the {name} environment")">@name</span>
+    <span class="ms-chip ms-chip-ink ms-env-badge @CssClass" data-ms-environment="@name" title="@($"This application is running in the {name} environment")">@name</span>
 }
 
 @code {
@@ -33,16 +33,16 @@
         {
             if (string.Equals(name, Environments.Production, StringComparison.OrdinalIgnoreCase))
             {
-                return "ms-env-badge-production";
+                return "ms-chip-danger ms-env-badge-production";
             }
 
             if (string.Equals(name, Environments.Staging, StringComparison.OrdinalIgnoreCase))
             {
-                return "ms-env-badge-staging";
+                return "ms-chip-warning ms-env-badge-staging";
             }
 
             return string.Equals(name, Environments.Development, StringComparison.OrdinalIgnoreCase)
-                ? "ms-env-badge-development"
+                ? "ms-chip-success ms-env-badge-development"
                 : "ms-env-badge-other";
         }
     }

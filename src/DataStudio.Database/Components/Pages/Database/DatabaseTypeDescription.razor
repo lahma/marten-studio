@@ -46,7 +46,7 @@
                     <span class="ms-db-attribute-type">@(type.BaseType ?? "?")</span>
                     @if (type.NotNull)
                     {
-                        <span class="ms-db-badge">NOT NULL</span>
+                        <span class="ms-chip ms-chip-xs ms-chip-square ms-chip-quiet ms-db-badge">NOT NULL</span>
                     }
                     @if (type.Default is { Length: > 0 } defaultValue)
                     {
