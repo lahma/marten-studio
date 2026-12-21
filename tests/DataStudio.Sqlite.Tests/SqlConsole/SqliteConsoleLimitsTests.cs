@@ -288,7 +288,7 @@ public sealed class SqliteConsoleLimitsTests
     }
 
     [Fact]
-    public async Task A_result_of_101_columns_is_refused_at_the_prepare_and_one_of_100_runs()
+    public async Task A_result_of_101_columns_fails_at_the_prepare_and_one_of_100_runs()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 

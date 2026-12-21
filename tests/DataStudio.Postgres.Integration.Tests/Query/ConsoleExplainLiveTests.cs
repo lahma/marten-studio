@@ -65,7 +65,7 @@ public class ConsoleExplainLiveTests(PostgresVersionMatrix matrix)
 
     [PostgresTheory]
     [MemberData(nameof(Legs))]
-    public async Task Explain_analyze_of_a_delete_the_guard_lets_through_is_refused_by_the_transaction_and_changes_nothing(int major)
+    public async Task Explain_analyze_of_a_delete_the_guard_lets_through_is_rejected_by_the_transaction_audited_as_a_failure_and_changes_nothing(int major)
     {
         (StudioHost host, string app) = await HostAsync(matrix, major);
         await using StudioHost owned = host;

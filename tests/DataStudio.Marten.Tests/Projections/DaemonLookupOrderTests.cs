@@ -221,7 +221,7 @@ public class DaemonLookupOrderTests
     [Theory]
     [InlineData("throws")]
     [InlineData("stray")]
-    public async Task Pause_and_resume_are_refused_when_the_lookup_did_not_answer_Hosted(string fault)
+    public async Task Pause_and_resume_fail_as_failures_when_the_lookup_did_not_answer_Hosted(string fault)
     {
         var coordinator = new CountingForeignCoordinator
         {
