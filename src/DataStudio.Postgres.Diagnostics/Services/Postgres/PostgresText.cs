@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Postgres;
@@ -143,7 +144,7 @@ internal static class PostgresText
             + "rules apply.",
         OwnerFilterStoreTitle =
             "Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages",
-        OwnerFilterOtherTitle = "Everything not named like Marten's own: this application's objects, and other libraries'",
+        OwnerFilterOtherTitle = "Everything not named like Marten's own: this application's objects, and other libraries'. " + DatabaseText.OwnerJudgedOnStorage,
         RunSqlUnavailable = "Running SQL is not available here.",
         ConsoleNote =
             "One statement at a time, inside `BEGIN; SET TRANSACTION READ ONLY` with a statement timeout, and the transaction is always rolled back. "

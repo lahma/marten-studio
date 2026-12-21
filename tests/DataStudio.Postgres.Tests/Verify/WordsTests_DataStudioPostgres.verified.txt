@@ -329,11 +329,17 @@ the data source's own role on the tables the studio judges
 [OwnSchemaFlagTitle]
 (null)
 
+[OwnerFilterNotAStoreLabel]
+Not a store's
+
 [OwnerFilterOtherTitle]
-Everything not named like Marten's own: this application's objects, and other libraries'
+Everything not named like Marten's own: this application's objects, and other libraries'. Whether it is the application's, a library's or neither is judged on Storage.
 
 [OwnerFilterStoreTitle]
 Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages
+
+[OwnerNotAStore]
+not a store's
 
 [PageRowsExamples]
 table rows, index entries

@@ -175,11 +175,17 @@ A Fisher document: its table's rows are never read raw.
 [OwnSchemaFlagTitle]
 (null)
 
+[OwnerFilterNotAStoreLabel]
+Not a store's
+
 [OwnerFilterOtherTitle]
-Only what Fisher does not own: this application's own objects, and other libraries'
+Only what Fisher does not own: this application's own objects, and other libraries'. Whether it is the application's, a library's or neither is judged on Storage.
 
 [OwnerFilterStoreTitle]
 Only what Fisher owns: its document tables, its event store, its projections' tables and its own bookkeeping
+
+[OwnerNotAStore]
+not a store's
 
 [RelationshipCountSource]
 sqlite_stat1

@@ -155,7 +155,7 @@ public class DatabaseObjectsPageTests
 
         List<IElement> options = [.. page.FindAll(".ms-db-owner-filter .ms-segmented-option")];
         options.Select(x => System.Text.RegularExpressions.Regex.Replace(x.TextContent, @"\s+", string.Empty))
-            .Should().Equal("All13", "Marten3", "Other10");
+            .Should().Equal("All13", "Marten3", "Notastore's10");
         options.Select(x => x.GetAttribute("aria-pressed")).Should().Equal("true", "false", "false");
 
         await options[2].ClickAsync(new MouseEventArgs());
@@ -165,6 +165,38 @@ public class DatabaseObjectsPageTests
         page.WaitForAssertion(() => page.FindAll(".ms-db-owner-filter .ms-segmented-option")[2].GetAttribute("aria-pressed").Should().Be("true"));
         page.FindAll(".ms-db-relations tbody tr.ms-db-row-marten").Should().BeEmpty();
         page.FindAll(".ms-db-relations tbody .ms-db-name").Select(x => x.TextContent.Trim()).Should().NotContain("mt_doc_customer");
+    }
+
+    /// <summary>
+    /// #292: this page knows only whether a store claims an object, so what no store claims is "not a store's" - never "other", which Storage's
+    /// "application" or "a library" would then seem to contradict - and the filter's tooltip says that whose design it is is judged on Storage.
+    /// </summary>
+    [Fact]
+    public void What_no_store_claims_is_not_a_stores_in_the_cell_on_the_filter_and_its_tooltip_points_at_Storage()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderBrowser(context, "schema=legacy");
+
+        List<IElement> cells = [.. page.FindAll(".ms-db-relations tbody .ms-db-owner-other")];
+        cells.Should().NotBeEmpty().And.OnlyContain(static x => x.TextContent.Trim() == "not a store's");
+        page.FindAll(".ms-db-relations tbody .ms-db-owner").Select(static x => x.TextContent.Trim()).Should().NotContain("other");
+
+        IElement side = page.FindAll(".ms-db-owner-filter .ms-segmented-option")[2];
+        side.TextContent.Should().Contain("Not a store's").And.NotContain("Other");
+        side.GetAttribute("title").Should().Contain("judged on Storage");
+    }
+
+    [Fact]
+    public void A_link_that_says_owner_other_still_selects_the_not_a_stores_side()
+    {
+        using var context = DatabasePageData.Context();
+
+        var page = DatabasePageData.RenderBrowser(context, "owner=other");
+
+        page.WaitForAssertion(() => context.DatabaseObjects.Queries[^1].Owner.Should().Be(DatabaseOwnerFilter.Other));
+        page.FindAll(".ms-db-owner-filter .ms-segmented-option")[2].GetAttribute("aria-pressed").Should().Be("true");
+        page.FindAll(".ms-db-owner-filter .ms-segmented-option")[2].TextContent.Should().Contain("Not a store's");
     }
 
     [Fact]

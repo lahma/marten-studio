@@ -457,7 +457,7 @@
     private string OwnerLabel(DatabaseOwnerFilter owner) => owner switch
     {
         DatabaseOwnerFilter.Store => Settings.Text.StoreName,
-        DatabaseOwnerFilter.Other => "Other",
+        DatabaseOwnerFilter.Other => Settings.Text.OwnerFilterNotAStoreLabel,
         _ => "All",
     };
 
