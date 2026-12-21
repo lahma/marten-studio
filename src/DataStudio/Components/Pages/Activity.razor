@@ -12,7 +12,12 @@
         <About>
             <p>
                 The ring is in memory and goes away with the process - the durable record
-                is in this application's own log, under event ids 9200-9211@(ModuleEvents()).
+                is in this application's own log, under event ids 9200-9211 and 9232@(ModuleEvents()).
+            </p>
+            <p>
+                The Outcome says how an action ended: <em>succeeded</em>; <em>failed</em>, when it ran, or was attempted, and the database or the store rejected it, or it
+                timed out or was cancelled; or <em>refused</em>, when the studio's own guard said no before anything ran - a capability that is off, a policy that refused, or
+                a rule of the studio's that refuses what was typed. A refusal names its capability when it has one, in the Capability column.
             </p>
         </About>
     </PageHeader>
@@ -86,9 +91,10 @@
                             <td class="ms-table-cell">@entry.Action</td>
                             <td class="ms-table-cell ms-table-cell-mono ms-activity-target">@entry.Target</td>
                             <td class="ms-table-cell">
+                                @* A refusal - the studio's own guard said no before anything ran - takes the chip family's warning tone, so it is told apart from a failure at a glance. *@
                                 <span class="ms-state-indicator">
-                                    <span class="ms-state-dot @(entry.Succeeded ? "ms-state-success" : "ms-state-error")" aria-hidden="true"></span>
-                                    <span class="ms-state-label">@Outcome(entry)</span>
+                                    <span class="ms-state-dot @entry.StateClass" aria-hidden="true"></span>
+                                    <span class="ms-state-label">@if (entry.Outcome == StudioActionOutcome.Refused) {<span class="ms-chip ms-chip-warning">@Outcome(entry)</span>} else {@Outcome(entry)}</span>
                                 </span>
                             </td>
                             <td class="ms-table-cell">@(entry.Capability ?? "-")</td>
@@ -114,8 +120,11 @@
         .Where(static module => !string.IsNullOrWhiteSpace(module.AuditEventIds))
         .Select(static module => " and " + module.ProductName + "'s under " + module.AuditEventIds));
 
-    /// <summary>Failures are recorded too, which is the point - so the outcome is a column, not a filter.</summary>
-    private static string Outcome(StudioActionLogEntry entry) => entry.Succeeded ? "succeeded" : "failed";
+    /// <summary>
+    /// Failures and refusals are recorded too, which is the point - so the outcome is a column, and the filter matches its word. <c>refused</c>: the studio's own guard said no
+    /// before anything ran; <c>failed</c>: it ran, or was attempted, and failed.
+    /// </summary>
+    private static string Outcome(StudioActionLogEntry entry) => entry.OutcomeText;
 
     /// <summary>
     /// The scope behind the Scope cell, spelled out by the module that recorded it, for its <c>title</c>.

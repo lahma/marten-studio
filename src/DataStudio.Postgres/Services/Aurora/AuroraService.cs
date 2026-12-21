@@ -11,6 +11,7 @@ using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Aurora;
 
@@ -396,6 +397,6 @@ internal sealed class AuroraService : IAuroraService
             return;
         }
 
-        audit.Record(SessionsAction, SessionsTarget, succeeded: true, "Aurora session waits shown.", StudioCapability.ViewDatabaseActivity, whole);
+        audit.Record(SessionsAction, SessionsTarget, StudioActionOutcome.Succeeded, "Aurora session waits shown.", StudioCapability.ViewDatabaseActivity, whole);
     }
 }

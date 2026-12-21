@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -876,7 +877,7 @@ internal sealed class HealthService : IHealthService
         audit.Record(
             ActivityAction,
             ActivityTarget,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "Health findings shown with session details: " + string.Join(", ", codes) + ".",
             StudioCapability.ViewDatabaseActivity,
             new StudioScope(storeKey, databaseId, null));

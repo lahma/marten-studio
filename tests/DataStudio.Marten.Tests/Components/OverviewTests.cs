@@ -9,6 +9,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -567,8 +568,8 @@ public class OverviewTests
     public async Task The_audit_ring_is_shown_beside_the_events_and_is_filtered_the_way_Activity_filters_it()
     {
         using StudioComponentContext context = await ScopedAsync();
-        context.ActionLog.Record("Archive stream", "order-1", succeeded: true);
-        context.ActionLog.Record("Discard dead letter", "letter-1", succeeded: false, "it was gone");
+        context.ActionLog.Record("Archive stream", "order-1", StudioActionOutcome.Succeeded);
+        context.ActionLog.Record("Discard dead letter", "letter-1", StudioActionOutcome.Failed, "it was gone");
 
         var page = context.Render<Overview>();
 
@@ -666,7 +667,7 @@ public class OverviewTests
         {
             string number = index.ToString(CultureInfo.InvariantCulture);
             context.ActionLog.Record(
-                "Archive stream", "order-" + number, succeeded: true, message: null, capability: null,
+                "Archive stream", "order-" + number, StudioActionOutcome.Succeeded, message: null, capability: null,
                 scope: new StudioScope("default", "localhost.marten", "tenant-" + number));
         }
 
@@ -700,7 +701,7 @@ public class OverviewTests
 
         for (int index = 0; index < 40; index++)
         {
-            context.ActionLog.Record("Archive stream", "order-" + index.ToString(CultureInfo.InvariantCulture), succeeded: true);
+            context.ActionLog.Record("Archive stream", "order-" + index.ToString(CultureInfo.InvariantCulture), StudioActionOutcome.Succeeded);
         }
 
         var page = context.Render<Overview>();
@@ -723,7 +724,7 @@ public class OverviewTests
         // fifteen the panel draws, then twenty the policy refuses and the sweep has to read past.
         for (int index = 0; index < 10; index++)
         {
-            context.ActionLog.Record("Archive stream", "older-" + index.ToString(CultureInfo.InvariantCulture), succeeded: true);
+            context.ActionLog.Record("Archive stream", "older-" + index.ToString(CultureInfo.InvariantCulture), StudioActionOutcome.Succeeded);
         }
 
         // A tenant each, so that every entry is a question of its own: entries about one scope share one
@@ -732,7 +733,7 @@ public class OverviewTests
         {
             string number = index.ToString(CultureInfo.InvariantCulture);
             context.ActionLog.Record(
-                "Archive stream", "mine-" + number, succeeded: true, message: null, capability: null,
+                "Archive stream", "mine-" + number, StudioActionOutcome.Succeeded, message: null, capability: null,
                 scope: new StudioScope("default", "localhost.marten", "tenant-" + number));
         }
 
@@ -741,7 +742,7 @@ public class OverviewTests
             context.ActionLog.Record(
                 "Archive stream",
                 "theirs-" + index.ToString(CultureInfo.InvariantCulture),
-                succeeded: true,
+                StudioActionOutcome.Succeeded,
                 message: null,
                 capability: null,
                 scope: new StudioScope("IInvoicingStore", "localhost.invoicing", "tenant-" + index.ToString(CultureInfo.InvariantCulture)));

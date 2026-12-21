@@ -16,6 +16,7 @@ using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
 using DataStudio.Sqlite.Services.Sqlite;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Schema;
 
@@ -206,7 +207,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
             // A file that is not there, a store that will not build: nothing was changed, and the entry says so.
-            return await RefusedAsync(scope, target, exception.Message, whole).ConfigureAwait(false);
+            return await RefusedAsync(scope, target, exception.Message, whole, StudioActionOutcome.Failed).ConfigureAwait(false);
         }
 
         // Past both policies every outcome that is not a success is one entry in the ring and one event 9802, so that a refusal is as findable in the log as a change (hard rule 5).
@@ -264,7 +265,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             // Nothing has been changed: the file could not be read to say what the migration would do.
             Debug(exception, "schema apply preview", database.Identity);
 
-            return await RefusedAsync(scope, target, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)), whole).ConfigureAwait(false);
+            return await RefusedAsync(scope, target, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)), whole, StudioActionOutcome.Failed).ConfigureAwait(false);
         }
 
         int objectCount = examined.Migration.Deltas.Count(static x => x.Difference != SchemaPatchDifference.None);
@@ -272,7 +273,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         if (examined.Migration.Difference == SchemaPatchDifference.None)
         {
             string nothing = FisherWords.SchemaNothingToApply(file.FileName);
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: true, nothing, StudioCapability.ApplySchemaChanges, whole);
+            audit.Record(FisherWords.ApplySchemaAction, target, StudioActionOutcome.Succeeded, nothing, StudioCapability.ApplySchemaChanges, whole);
 
             return new FisherSchemaApplyResult(true, SchemaPatchDifference.None.ToString(), 0, nothing);
         }
@@ -289,7 +290,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             Debug(exception, "schema apply lookup", database.Identity);
 
-            return await RefusedAsync(scope, target, FisherWords.SchemaLookupFailed(exception.GetType().Name), whole).ConfigureAwait(false);
+            return await RefusedAsync(scope, target, FisherWords.SchemaLookupFailed(exception.GetType().Name), whole, StudioActionOutcome.Failed).ConfigureAwait(false);
         }
 
         if (fisherDatabase is null)
@@ -308,7 +309,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
                 CultureInfo.InvariantCulture,
                 $"Applied {objectCount} object(s) with AutoCreate.CreateOrUpdate; Fisher reported {applied}. SQL: {auditedSql}");
 
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: true, summary, StudioCapability.ApplySchemaChanges, whole);
+            audit.Record(FisherWords.ApplySchemaAction, target, StudioActionOutcome.Succeeded, summary, StudioCapability.ApplySchemaChanges, whole);
             logger.SchemaChangeApplied(user, scope.StoreKey, database.Identity, summary);
 
             return new FisherSchemaApplyResult(true, applied.ToString(), objectCount, FisherWords.SchemaApplied(file.FileName, applied.ToString()));
@@ -318,7 +319,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             // Only the process going down reaches this, and it is precisely the case where the file may be half migrated: an audit that records nothing because the operation was
             // cancelled cannot answer what ran afterwards.
             string summary = FisherWords.SchemaApplyCancelledAudit + " SQL: " + auditedSql;
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, summary, StudioCapability.ApplySchemaChanges, whole);
+            audit.Record(FisherWords.ApplySchemaAction, target, StudioActionOutcome.Failed, summary, StudioCapability.ApplySchemaChanges, whole);
             logger.SchemaChangeApplied(user, scope.StoreKey, database.Identity, "CANCELLED: " + summary);
             Debug(exception, "schema apply", database.Identity);
 
@@ -328,7 +329,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             // The ring keeps the kind of failure and the log keeps the words (bounded by the host-failure rule): every visitor the store policy passes reads the ring.
             audit.Record(
-                FisherWords.ApplySchemaAction, target, succeeded: false, FisherWords.SchemaApplyFailedAudit(exception.GetType().Name) + " SQL: " + auditedSql, StudioCapability.ApplySchemaChanges, whole);
+                FisherWords.ApplySchemaAction, target, StudioActionOutcome.Failed, FisherWords.SchemaApplyFailedAudit(exception.GetType().Name) + " SQL: " + auditedSql, StudioCapability.ApplySchemaChanges, whole);
             logger.SchemaChangeApplied(user, scope.StoreKey, database.Identity, "FAILED: " + SqliteHostFailure.Words(exception) + " SQL: " + auditedSql);
 
             return new FisherSchemaApplyResult(false, SchemaPatchDifference.Invalid.ToString(), objectCount, FisherWords.SchemaApplyFailed(SqliteHostFailure.Words(exception)));
@@ -339,9 +340,9 @@ internal sealed class FisherSchemaService : IFisherSchemaService
     /// A refusal or a failure before anything was changed, past both policies: one ring entry and one event 9802, so that the log answers for it as it does for a change. The sentence is the
     /// studio's own and is what the page shows; no exception's words are in it.
     /// </summary>
-    private async Task<FisherSchemaApplyResult> RefusedAsync(StudioScope scope, string target, string reason, StudioScope whole)
+    private async Task<FisherSchemaApplyResult> RefusedAsync(StudioScope scope, string target, string reason, StudioScope whole, StudioActionOutcome outcome = StudioActionOutcome.Refused)
     {
-        audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, reason, StudioCapability.ApplySchemaChanges, whole);
+        audit.Record(FisherWords.ApplySchemaAction, target, outcome, reason, StudioCapability.ApplySchemaChanges, whole);
         logger.SchemaChangeApplied(await authorization.UserNameAsync().ConfigureAwait(false), scope.StoreKey, scope.DatabaseId, "REFUSED: " + StudioLogValue.CapText(reason));
 
         return Failed(reason);

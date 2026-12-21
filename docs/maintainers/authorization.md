@@ -39,6 +39,11 @@ cannot put "The given key 'globex' was not present in the dictionary" on screen,
 before the operation and audited as a refusal. The name an entry is written under never throws either: a provider that cannot name the visitor is `(unknown)`
 (`StudioVisitor`; `anonymous` still means a principal with no name).
 
+*What the audit calls a refusal (#288).* An audited action ends as *succeeded*, *failed* or *refused* (`StudioActionOutcome`, hard rule 5). Every refusal of this section - the capability guard, a policy that said no or could not answer, a rule of the studio's own that refuses an input
+(the Marten where-clause guard, a confirmation that does not match, a browsable-schema list that does not admit the schema) - is *refused*: the Activity page draws it in the chip family's warning tone and, where the refusing guard knows
+one, names its capability (the capability guard's own, and `RunSql` for the where-clause guard) in the Capability column as data, never parsed from the message; the log writes it as event 9232 (`ActionRefused`), beside 9202 for a capability and 9203 for a scope. *Failed* is
+for an operation that ran, or was attempted, and the database, the store or the broker rejected it, or that timed out, was cancelled or could not resolve its store; it is event 9201.
+
 *Cancellation* is the caller's. When the caller's own token is cancelled the question is abandoned and the cancellation propagates, whatever was thrown (a
 handler's scoped service disposed with the circuit is not a policy failure: no 9231, no refusal); when it is not, everything thrown is a refusal, a handler's own
 `TaskCanceledException` or timeout included (`StudioVisitor.IsOwnCancellation`, one rule for the source resolver, the policies and the scope catalog).

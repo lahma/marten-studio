@@ -8,13 +8,13 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229, 9231 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229, 9231, 9232 and 9235-9237</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
 /// <para>
 /// A value a visitor could shape reaches any of these only through <see cref="StudioLogValue" /> (AGENTS.md hard rule 5). The audit and refusal events
-/// (9200-9205, 9235 and 9236) are <c>private</c> <c>…Raw</c> templates that only the public dispatchers below write, each escaping and bounding every
+/// (9200-9205, 9232, 9235 and 9236) are <c>private</c> <c>…Raw</c> templates that only the public dispatchers below write, each escaping and bounding every
 /// value a visitor could shape; the compiler keeps a site from calling a template uncapped, and <c>RefusalLogValuesTests</c> holds the dispatchers
 /// to the caps. 9204's statement, the one that ran, is kept whole up to the circuit's receive bound instead (<see cref="StudioLogValue.CapStatement" />).
 /// Constants (an action's name, a capability, an option, a policy's name) go as they are.
@@ -27,6 +27,9 @@ namespace DataStudio.Database.Services;
 /// </remarks>
 internal static partial class DatabaseLog
 {
+    /// <summary>What 9232 says for a refusal that names no capability.</summary>
+    private const string NoCapability = "(none)";
+
     [LoggerMessage(EventId = 9200, Level = LogLevel.Information, Message = "Data Studio user {User} performed {Action} on {Target} in source {StoreKey}, database {DatabaseId}, tenant {TenantId}: {Outcome}")]
     private static partial void ActionPerformedRaw(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string outcome);
 
@@ -57,6 +60,14 @@ internal static partial class DatabaseLog
     /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
     /// between.
     /// </remarks>
+    /// <remarks>
+    /// 9232: the studio's own guard said no before the operation ran - a capability that is off, a policy that refused, or a rule of the studio's own that
+    /// refuses an input - where 9201 is an operation that ran, or was attempted, and failed. At the level 9201 has. <c>{Capability}</c> is the capability the
+    /// refusal names, or <c>(none)</c> when it names none; it is a constant, never a visitor's text.
+    /// </remarks>
+    [LoggerMessage(EventId = 9232, Level = LogLevel.Information, Message = "Data Studio user {User} attempted {Action} on {Target} in source {StoreKey}, database {DatabaseId}, tenant {TenantId} and was refused by the studio's own guard (capability {Capability}): {Reason}")]
+    private static partial void ActionRefusedRaw(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string capability, string? reason);
+
     [LoggerMessage(EventId = 9210, Message = "Data Studio could not resolve source {StoreKey} ({ServiceType}): {Reason}")]
     public static partial void StoreUnavailable(this ILogger logger, LogLevel level, string storeKey, string serviceType, string reason);
 
@@ -158,6 +169,15 @@ internal static partial class DatabaseLog
             (StudioLogValue.Cap(user), StudioLogValue.Cap(target), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId), StudioLogValue.Cap(tenantId), StudioLogValue.CapText(reason));
 
         logger.ActionFailedRaw(user, action, target, storeKey, databaseId, tenantId, reason);
+    }
+
+    /// <summary>9232.</summary>
+    public static void ActionRefused(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string? capability, string? reason)
+    {
+        (user, target, storeKey, databaseId, tenantId, reason) =
+            (StudioLogValue.Cap(user), StudioLogValue.Cap(target), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId), StudioLogValue.Cap(tenantId), StudioLogValue.CapText(reason));
+
+        logger.ActionRefusedRaw(user, action, target, storeKey, databaseId, tenantId, capability ?? NoCapability, reason);
     }
 
     /// <summary>9202.</summary>

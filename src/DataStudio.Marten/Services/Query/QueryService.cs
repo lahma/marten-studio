@@ -77,8 +77,9 @@ internal sealed class QueryService : IQueryService
     /// <remarks>
     /// <b>Every run, not only the refusals.</b> A clause is arbitrary SQL against one collection, run with
     /// no capability; "who read what, with which filter, in which tenant" is exactly the question an
-    /// incident asks, and a read is cheap to record. Refusals are written the same way with
-    /// <c>succeeded: false</c> (hard rule 5).
+    /// incident asks, and a read is cheap to record. A refusal by the studio's own guard (an alias that is not visible, a clause the
+    /// guard refuses, which names <c>RunSql</c>) is written the same way as <see cref="StudioActionOutcome.Refused" />, and a run the database
+    /// rejected or that was cancelled as <see cref="StudioActionOutcome.Failed" /> (hard rule 5).
     /// </remarks>
     internal const string MartenQueryAction = "MartenQuery";
 
@@ -189,7 +190,7 @@ internal sealed class QueryService : IQueryService
             string missing =
                 $"Marten store '{StudioLogValue.Cap(scope.StoreKey)}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.";
 
-            audit.Record(MartenQueryAction, target, succeeded: false, missing, null, scope);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, missing, null, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, missing, clause);
 
             throw new KeyNotFoundException(missing);
@@ -217,7 +218,7 @@ internal sealed class QueryService : IQueryService
             ComposedQuery refusedShape = QuerySqlComposer.Compose(
                 table, request.WhereClause, limit, tenantId, request.IncludeDeleted);
 
-            audit.Record(MartenQueryAction, target, succeeded: false, rejected.Message, null, scope);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Refused, rejected.Message, StudioCapability.RunSql, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, rejected.Message, clause);
 
             return new MartenQueryResult(
@@ -309,7 +310,7 @@ internal sealed class QueryService : IQueryService
             // happens on this page, and the person typing needs the SQLSTATE and the position.
             string reason = QuerySqlErrors.Summarize(ToSqlError(postgres));
 
-            audit.Record(MartenQueryAction, target, succeeded: false, reason, null, scope);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, reason, null, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, reason, statement);
 
             return new MartenQueryResult(
@@ -327,7 +328,7 @@ internal sealed class QueryService : IQueryService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(MartenQueryAction, target, succeeded: false, "cancelled", null, scope);
+            audit.Record(MartenQueryAction, target, StudioActionOutcome.Failed, "cancelled", null, scope);
             throw;
         }
 
@@ -338,7 +339,7 @@ internal sealed class QueryService : IQueryService
         long elapsedMilliseconds = (long) stopwatch.Elapsed.TotalMilliseconds;
 
         audit.Record(
-            MartenQueryAction, target, succeeded: true, Outcome(rows.Count, stopwatch.Elapsed), null, scope);
+            MartenQueryAction, target, StudioActionOutcome.Succeeded, Outcome(rows.Count, stopwatch.Elapsed), null, scope);
         logger.SqlExecuted(
             user, scope.StoreKey, scope.DatabaseId, elapsedMilliseconds, rows.Count, statement);
 

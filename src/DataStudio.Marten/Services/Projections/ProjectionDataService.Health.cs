@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 
@@ -139,7 +140,7 @@ internal sealed partial class ProjectionDataService
             audit.Record(
                 "ExplainHighWater",
                 "high-water mark " + reading.Mark,
-                true,
+                StudioActionOutcome.Succeeded,
                 $"Named {sessions.Count} session(s) and {prepared.Count} prepared transaction(s) that could hold the mark.",
                 StudioCapability.ViewDatabaseActivity,
                 whole);

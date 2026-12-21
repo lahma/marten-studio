@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.StoreKit.Services.Documents;
 
@@ -51,6 +52,17 @@ internal sealed record WriteResult(
 {
     /// <summary>Whether the document was written.</summary>
     public bool IsSaved => Status == WriteStatus.Saved;
+
+    /// <summary>
+    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when it was saved; <see cref="StudioActionOutcome.Refused" /> when the studio's own checks said no
+    /// and nothing was written (<see cref="WriteStatus.Refused" />); <see cref="StudioActionOutcome.Failed" /> for a conflict, the store's verdict on a write that was attempted.
+    /// </summary>
+    public StudioActionOutcome AuditOutcome => Status switch
+    {
+        WriteStatus.Saved => StudioActionOutcome.Succeeded,
+        WriteStatus.Refused => StudioActionOutcome.Refused,
+        _ => StudioActionOutcome.Failed,
+    };
 
     /// <summary>
     /// What the audit records instead of <see cref="Reason" />, when the two have to differ.
@@ -127,6 +139,14 @@ internal enum DeleteOutcome
 /// <param name="Reason">Why it was refused, or a note about an outcome that needs one.</param>
 internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string Id, string? Reason = null)
 {
+    /// <summary>
+    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when the database changed, <see cref="StudioActionOutcome.Refused" /> when the studio's own checks said
+    /// no (<see cref="DeleteOutcome.Refused" />), and <see cref="StudioActionOutcome.Failed" /> when there was no such row.
+    /// </summary>
+    public StudioActionOutcome AuditOutcome => Changed
+        ? StudioActionOutcome.Succeeded
+        : Outcome == DeleteOutcome.Refused ? StudioActionOutcome.Refused : StudioActionOutcome.Failed;
+
     /// <summary>Whether the database actually changed.</summary>
     public bool Changed => Outcome is DeleteOutcome.HardDeleted or DeleteOutcome.SoftDeleted or DeleteOutcome.Undeleted;
 
@@ -186,6 +206,12 @@ internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string 
 /// <param name="Results">One entry per requested id, in the order they were given.</param>
 internal sealed record BulkDeleteResult(bool Accepted, string? Reason, ImmutableArray<DeleteResult> Results)
 {
+    /// <summary>
+    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when the request was carried out, <see cref="StudioActionOutcome.Refused" /> when the studio's own
+    /// checks said no and nothing was written.
+    /// </summary>
+    public StudioActionOutcome AuditOutcome => Accepted ? StudioActionOutcome.Succeeded : StudioActionOutcome.Refused;
+
     /// <summary>How many rows were removed outright.</summary>
     public int HardDeletedCount => Count(DeleteOutcome.HardDeleted);
 

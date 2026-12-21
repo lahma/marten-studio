@@ -5,6 +5,7 @@ using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
 
 using Microsoft.Extensions.Logging;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Services;
 
@@ -128,7 +129,7 @@ internal sealed class KafkaRecordService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Data Studio could not read a record");
-            actionLog.Record(cluster, topics, Action, target, succeeded: false, KafkaText.ReadFailed, KafkaCapability.SearchRecords);
+            actionLog.Record(cluster, topics, Action, target, StudioActionOutcome.Failed, KafkaText.ReadFailed, KafkaCapability.SearchRecords);
             return new KafkaRecordPageResult.Read(KafkaRecordRead.Without(KafkaRecordReadStatus.Stopped, KafkaText.ReadFailed), grant);
         }
     }
@@ -184,7 +185,7 @@ internal sealed class KafkaRecordService(
         string user = await authorization.UserNameAsync().ConfigureAwait(false);
         string message = string.Create(CultureInfo.InvariantCulture, $"value ({match.ValueFormat}, {KafkaDisplay.Bytes(match.ValueLength)}){MaskedSuffix(match)}");
 
-        actionLog.Record(cluster, [match.Topic], Action, target, succeeded: true, message, KafkaCapability.ReadPayloads);
+        actionLog.Record(cluster, [match.Topic], Action, target, StudioActionOutcome.Succeeded, message, KafkaCapability.ReadPayloads);
         logger.RecordValueRead(user, match.Topic, match.Partition, match.Offset, cluster.Cluster, cluster.TenantId);
         return true;
     }
@@ -224,7 +225,7 @@ internal sealed class KafkaRecordService(
     {
         if (read.Status is not (KafkaRecordReadStatus.Found or KafkaRecordReadStatus.NoRecordAtOffset))
         {
-            actionLog.Record(cluster, [topic], Action, target, succeeded: false, read.Text, KafkaCapability.SearchRecords);
+            actionLog.Record(cluster, [topic], Action, target, read.Status == KafkaRecordReadStatus.Refused ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, read.Text, KafkaCapability.SearchRecords);
             return;
         }
 
@@ -249,12 +250,12 @@ internal sealed class KafkaRecordService(
                 CultureInfo.InvariantCulture,
                 $"key, headers and value ({record.ValueFormat}, {KafkaDisplay.Bytes(record.ValueLength)}){MaskedSuffix(record)}, {reads}");
 
-            actionLog.Record(cluster, [topic], Action, target, succeeded: true, valueMessage, KafkaCapability.ReadPayloads);
+            actionLog.Record(cluster, [topic], Action, target, StudioActionOutcome.Succeeded, valueMessage, KafkaCapability.ReadPayloads);
             logger.RecordValueRead(user, topic, partition, offset, cluster.Cluster, cluster.TenantId);
             return;
         }
 
-        actionLog.Record(cluster, [topic], Action, target, succeeded: true, $"key and headers, {reads}", KafkaCapability.SearchRecords);
+        actionLog.Record(cluster, [topic], Action, target, StudioActionOutcome.Succeeded, $"key and headers, {reads}", KafkaCapability.SearchRecords);
 
         // A view of an offset with no record (a compacted gap, a marker) is a view all the same: the neighbours were read and shown.
         logger.RecordOpened(user, topic, partition, offset, cluster.Cluster, cluster.TenantId);

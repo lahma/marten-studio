@@ -301,7 +301,7 @@
                                    record, and two identical actions a second apart would collide. *@
                                 <li class="ms-overview-list-item" @key="entry.Sequence">
                                     <span class="ms-state-indicator">
-                                        <span class="ms-state-dot @(entry.Succeeded ? "ms-state-success" : "ms-state-error")" aria-hidden="true"></span>
+                                        <span class="ms-state-dot @entry.StateClass" aria-hidden="true"></span>
                                     </span>
                                     <span class="ms-overview-list-name">@entry.Action</span>
                                     <span class="ms-overview-list-stream ms-truncate" title="@entry.Target">@entry.Target</span>

@@ -166,7 +166,7 @@ public class DocumentWriteServiceLiveTests(PostgresFixture postgres) : DocumentW
         JsonNode.Parse(after!)!["Name"]!.GetValue<string>().Should().Be("Theirs", "the loser of the race changes nothing");
 
         Ring.GetLatest().Should().Contain(x => x.Action == "EditDocument" && !x.Succeeded);
-        Logs.EventIds.Should().Contain(9201);
+        Logs.EventIds.Should().Contain(9201, "a conflict is a write that was attempted and rejected: failed");
     }
 
     /// <summary>

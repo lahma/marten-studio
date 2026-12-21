@@ -1,5 +1,6 @@
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Database.Services.Database;
 
@@ -158,7 +159,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (clamped.Schema is { } schema && !gate.CanSeeStructure(schema))
             {
                 string reason = "There is no schema '" + schema + "' among the schemas this studio shows you.";
-                audit.Record(DatabaseAccess.ListAction, schema, succeeded: false, reason, access.ReadCapability, scope with { TenantId = null });
+                audit.Record(DatabaseAccess.ListAction, schema, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
 
                 return DatabaseObjectList.Refused(clamped, DatabaseRefusal.NotFound, reason, gate.State);
             }
@@ -224,7 +225,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (!gate.CanSeeStructure(schema))
             {
                 string reason = DatabaseObjectAssembler.NotFound(schema, name);
-                audit.Record(DatabaseAccess.ObjectAction, target, succeeded: false, reason, access.ReadCapability, scope with { TenantId = null });
+                audit.Record(DatabaseAccess.ObjectAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, scope with { TenantId = null });
 
                 return DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, reason, gate.State);
             }
@@ -314,7 +315,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             if (!gate.CanSeeStructure(schema))
             {
                 string reason = DatabaseObjectAssembler.NotFound(schema, name);
-                audit.Record(DatabaseAccess.DefinitionAction, target, succeeded: false, reason, access.ReadCapability, tenantless);
+                audit.Record(DatabaseAccess.DefinitionAction, target, StudioActionOutcome.Refused, reason, access.ReadCapability, tenantless);
 
                 return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, reason);
             }
@@ -325,7 +326,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 // The store's own schema, somebody else's object, and a BrowsableSchemas that does not admit
                 // the schema - or, for a visitor ViewDefinitions alone admits, one only "*" does, or an object Marten
                 // owns: the capability and the policy said yes, the list did not.
-                audit.Record(DatabaseAccess.DefinitionAction, target, succeeded: false, allowed.Reason, access.ReadCapability, tenantless);
+                audit.Record(DatabaseAccess.DefinitionAction, target, DatabaseAccess.OutcomeOf(allowed.Refusal), allowed.Reason, access.ReadCapability, tenantless);
 
                 return DatabaseObjectDefinition.Unavailable(reference, allowed.Refusal, allowed.Reason ?? "Refused.");
             }
@@ -335,7 +336,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             if (definition.Refusal is DatabaseRefusal.HiddenDependency or DatabaseRefusal.WithheldDependency)
             {
-                audit.Record(DatabaseAccess.DefinitionAction, target, succeeded: false, definition.Reason, access.ReadCapability, tenantless);
+                audit.Record(DatabaseAccess.DefinitionAction, target, StudioActionOutcome.Refused, definition.Reason, access.ReadCapability, tenantless);
             }
 
             return definition;
@@ -404,7 +405,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         {
             if (audited)
             {
-                audit.Record(SequenceValueAction, target, succeeded: false, reason, StudioCapability.BrowseDatabase, tenantless);
+                audit.Record(SequenceValueAction, target, DatabaseAccess.OutcomeOf(refusal), reason, StudioCapability.BrowseDatabase, tenantless);
             }
 
             return DatabaseSequenceValue.Unavailable(reference, refusal, reason);
@@ -818,7 +819,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             {
                 string reason = DatabaseGate.SchemaDenial(schema, entries, settings.Text, engine.IsSystemSchema);
                 audit.Record(
-                    action, target, succeeded: false, reason, browseOnly ? StudioCapability.BrowseDatabase : access.ReadCapability, scope with { TenantId = null });
+                    action, target, StudioActionOutcome.Refused, reason, browseOnly ? StudioCapability.BrowseDatabase : access.ReadCapability, scope with { TenantId = null });
 
                 return Route.Refused(DatabaseRefusal.SchemaNotBrowsable, reason);
             }

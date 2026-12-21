@@ -50,7 +50,7 @@ public class ModuleAuditEntryTests
         context.ActivityRing.GetVisibleAsync(cancellationToken: TestContext.Current.CancellationToken);
 
     private static void RecordModule(PostgresComponentContext context, string kind = "fake") =>
-        context.ActivityRing.Record(new StudioAuditScope(kind, ["label"], "label", new object()), "Act", "target", succeeded: true, "done", "Cap");
+        context.ActivityRing.Record(new StudioAuditScope(kind, ["label"], "label", new object()), "Act", "target", StudioActionOutcome.Succeeded, "done", "Cap");
 
     [Fact]
     public async Task A_module_entry_is_never_judged_by_the_store_policy()
@@ -93,7 +93,7 @@ public class ModuleAuditEntryTests
         await using PostgresComponentContext context = Context(new FakeGate("fake", static _ => true));
         context.Options.SourceAuthorizationPolicy = "host-source";
         context.AuthorizationService.Allow(static _ => false);
-        context.ActionLog.Record("OpenRow", "public.orders", succeeded: true);
+        context.ActionLog.Record("OpenRow", "public.orders", StudioActionOutcome.Succeeded);
 
         (await Visible(context)).Should().BeEmpty("the store policy refuses the host's scope");
         context.AuthorizationService.Calls.Should().NotBeEmpty();
@@ -121,7 +121,7 @@ public class ModuleAuditEntryTests
     public async Task The_take_bound_counts_kept_entries_of_both_kinds()
     {
         await using PostgresComponentContext context = Context(new FakeGate("fake", static _ => true));
-        context.ActionLog.Record("OpenRow", "a", succeeded: true);
+        context.ActionLog.Record("OpenRow", "a", StudioActionOutcome.Succeeded);
         RecordModule(context);
         RecordModule(context);
 

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Services;
 using DataStudio.Services.Json;
 
 namespace DataStudio.StoreKit.Services.Documents;
@@ -275,6 +276,17 @@ internal sealed record WritePreview
 
     /// <summary>What the preview found.</summary>
     public required WritePreviewStatus Status { get; init; }
+
+    /// <summary>
+    /// How the audit tells a preview: <see cref="StudioActionOutcome.Succeeded" /> when it is ready, <see cref="StudioActionOutcome.Refused" /> when the studio's own checks said it
+    /// cannot be saved, and <see cref="StudioActionOutcome.Failed" /> when there was no such row.
+    /// </summary>
+    public StudioActionOutcome AuditOutcome => Status switch
+    {
+        WritePreviewStatus.Ready => StudioActionOutcome.Succeeded,
+        WritePreviewStatus.Refused => StudioActionOutcome.Refused,
+        _ => StudioActionOutcome.Failed,
+    };
 
     /// <summary>The CLR type name, when the collection is one Marten knows.</summary>
     public string? DocumentTypeName { get; init; }

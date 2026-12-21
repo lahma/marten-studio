@@ -72,7 +72,7 @@ public class WolverineCapabilityGuardTests
         using WolverineShellContext context = new(new FakeStoreParts());
         WolverineActionLog log = context.Services.GetRequiredService<WolverineActionLog>();
 
-        log.Record(A, "red", "ReplayDeadLetters", new string('x', 500), succeeded: true, "done", WolverineCapability.ReplayDeadLetters);
+        log.Record(A, "red", "ReplayDeadLetters", new string('x', 500), StudioActionOutcome.Succeeded, "done", WolverineCapability.ReplayDeadLetters);
 
         StudioActionLogEntry entry = context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which;
 
@@ -88,7 +88,7 @@ public class WolverineCapabilityGuardTests
     private static async Task<bool> VisibleAsync(WolverineShellContext context, string? capability, string? tenant)
     {
         WolverineActionLog log = context.Services.GetRequiredService<WolverineActionLog>();
-        log.Record(A, tenant, "Action", "target", succeeded: false, capability: capability is null ? null : Enum.Parse<WolverineCapability>(capability));
+        log.Record(A, tenant, "Action", "target", StudioActionOutcome.Failed, capability: capability is null ? null : Enum.Parse<WolverineCapability>(capability));
 
         List<StudioActionLogEntry> visible = await context.Services.GetRequiredService<StudioActivity>().GetVisibleAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -140,7 +140,7 @@ public class WolverineCapabilityGuardTests
     public async Task An_entry_whose_scope_is_not_the_modules_own_is_hidden()
     {
         using WolverineShellContext context = new(new FakeStoreParts());
-        context.Services.GetRequiredService<StudioActivity>().Record(new StudioAuditScope("wolverine", ["x"], "x", new object()), "Action", "target", succeeded: true);
+        context.Services.GetRequiredService<StudioActivity>().Record(new StudioAuditScope("wolverine", ["x"], "x", new object()), "Action", "target", StudioActionOutcome.Succeeded);
 
         (await context.Services.GetRequiredService<StudioActivity>().GetVisibleAsync(cancellationToken: TestContext.Current.CancellationToken)).Should().BeEmpty("fail closed");
     }

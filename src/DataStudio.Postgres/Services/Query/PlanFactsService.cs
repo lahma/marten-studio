@@ -10,6 +10,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Query;
 
@@ -161,7 +162,7 @@ internal sealed class PlanFactsService : IPlanFactsService
             audit.Record(
                 FactsAction,
                 AuditTarget,
-                succeeded: failure is null,
+                failure is null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
                 failure ?? ("read for " + relations.Count.ToString(CultureInfo.InvariantCulture) + (relations.Count == 1 ? " relation" : " relations")),
                 StudioCapability.RunSql,
                 sqlScope);
@@ -170,14 +171,14 @@ internal sealed class PlanFactsService : IPlanFactsService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(FactsAction, AuditTarget, succeeded: false, "cancelled", StudioCapability.RunSql, sqlScope);
+            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, sqlScope);
             throw;
         }
         catch (Exception exception) when (exception is NpgsqlException or SocketException or InvalidOperationException or TimeoutException)
         {
             // The connection itself, or a statement Postgres refused: a value, in the studio's words and the SQLSTATE - never Postgres'.
             string reason = FailureText(exception);
-            audit.Record(FactsAction, AuditTarget, succeeded: false, reason, StudioCapability.RunSql, sqlScope);
+            audit.Record(FactsAction, AuditTarget, StudioActionOutcome.Failed, reason, StudioCapability.RunSql, sqlScope);
 
             return new PlanFacts(now, [], [])
             {
@@ -363,7 +364,7 @@ internal sealed class PlanFactsService : IPlanFactsService
 
                 foreach (PlanFactsResolvedRow row in asked)
                 {
-                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name), succeeded: false, reason, StudioCapability.BrowseDatabase, sqlScope);
+                    audit.Record(ValuesAction, DatabaseAccess.Target(row.Schema, row.Name), StudioActionOutcome.Failed, reason, StudioCapability.BrowseDatabase, sqlScope);
                 }
 
                 throw;
@@ -374,7 +375,7 @@ internal sealed class PlanFactsService : IPlanFactsService
                 audit.Record(
                     ValuesAction,
                     DatabaseAccess.Target(row.Schema, row.Name),
-                    succeeded: true,
+                    StudioActionOutcome.Succeeded,
                     "most common values and histogram bounds read for a plan",
                     StudioCapability.BrowseDatabase,
                     sqlScope);

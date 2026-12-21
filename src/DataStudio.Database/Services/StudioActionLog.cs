@@ -37,7 +37,7 @@ internal sealed class StudioActionLog
     private readonly DatabaseText text;
 
     /// <param name="activity">The ring's neutral way in and out.</param>
-    /// <param name="logger">Where events 9200-9203 go.</param>
+    /// <param name="logger">Where events 9200-9203 and 9232 go.</param>
     /// <param name="authenticationStateProvider">Who is asking.</param>
     /// <param name="state">The circuit's active scope.</param>
     /// <param name="descriptor">The studio's descriptor, whose key is the database module's: the kind its entries are recorded under.</param>
@@ -65,14 +65,17 @@ internal sealed class StudioActionLog
     /// </summary>
     /// <param name="action">What was done, named the way the page names it.</param>
     /// <param name="target">What it was done to.</param>
-    /// <param name="succeeded">Whether it worked.</param>
-    /// <param name="message">The outcome, or the reason it failed.</param>
-    /// <param name="capability">The capability it required, when it required one.</param>
+    /// <param name="outcome">
+    /// How it ended: <see cref="StudioActionOutcome.Succeeded" />; <see cref="StudioActionOutcome.Failed" /> for an operation that ran, or was attempted, and failed
+    /// (event 9201); <see cref="StudioActionOutcome.Refused" /> when the studio's own guard said no before it ran (event 9232).
+    /// </param>
+    /// <param name="message">The outcome, or the reason it failed or was refused.</param>
+    /// <param name="capability">The capability it required, or that its refusal names, when there is one.</param>
     /// <param name="scope">The scope it was aimed at, when it was not the active one.</param>
     public void Record(
         string action,
         string target,
-        bool succeeded,
+        StudioActionOutcome outcome,
         string? message = null,
         StudioCapability? capability = null,
         StudioScope? scope = null)
@@ -87,30 +90,34 @@ internal sealed class StudioActionLog
             new DatabaseAuditScope(storeKey, databaseId, tenantId).ToAuditScope(descriptor.Key, hasTenants: text.HasTenants),
             action,
             target,
-            succeeded,
+            outcome,
             message,
             capability?.ToString());
 
-        if (succeeded)
+        switch (outcome)
         {
-            logger.ActionPerformed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message ?? "done");
-        }
-        else
-        {
-            logger.ActionFailed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message);
+            case StudioActionOutcome.Succeeded:
+                logger.ActionPerformed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message ?? "done");
+                break;
+            case StudioActionOutcome.Refused:
+                logger.ActionRefused(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, capability?.ToString(), message);
+                break;
+            default:
+                logger.ActionFailed(user, action, target, storeKey, databaseId, tenantId ?? AllTenants, message);
+                break;
         }
     }
 
     /// <summary>
-    /// Records a capability refusal: the ring entry a person reads, and event 9202 for whoever is
+    /// Records a capability refusal as <see cref="StudioActionOutcome.Refused" />: the ring entry a person reads, which names the capability, event 9232, and event 9202 for whoever is
     /// watching the application's log - except for a capability the module does not offer, which has no option
-    /// 9202 could name (the ring entry and 9201 say what was refused).
+    /// 9202 could name (the ring entry and 9232 say what was refused).
     /// </summary>
     public void RecordCapabilityDenied(StudioCapabilityDeniedException denial, string action, string target)
     {
         ArgumentNullException.ThrowIfNull(denial);
 
-        Record(action, target, succeeded: false, denial.Message, denial.Capability);
+        Record(action, target, StudioActionOutcome.Refused, denial.Message, denial.Capability);
 
         if (denial.Reason != CapabilityDenialReason.NotOffered)
         {
@@ -119,7 +126,7 @@ internal sealed class StudioActionLog
     }
 
     /// <summary>
-    /// Records a scope refusal: event 9203, and a ring entry naming the scope that was refused.
+    /// Records a scope refusal as <see cref="StudioActionOutcome.Refused" />: events 9232 and 9203, and a ring entry naming the scope that was refused.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -144,7 +151,7 @@ internal sealed class StudioActionLog
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        Record(action, target, succeeded: false, text.ScopeDeniedEntry, capability, scope);
+        Record(action, target, StudioActionOutcome.Refused, text.ScopeDeniedEntry, capability, scope);
         logger.ScopeAuthorizationDenied(UserName(), scope.StoreKey, scope.DatabaseId, scope.TenantId ?? AllTenants, policyName);
     }
 

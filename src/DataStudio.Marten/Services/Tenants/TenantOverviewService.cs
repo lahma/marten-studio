@@ -20,6 +20,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Server;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Tenants;
 
@@ -1112,7 +1113,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         audit.Record(
             AuditAction,
             AuditTarget,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "Tenant volumes read: " + tenants.ToString(CultureInfo.InvariantCulture) + " tenants.",
             StudioCapability.ViewDatabaseActivity,
             whole);

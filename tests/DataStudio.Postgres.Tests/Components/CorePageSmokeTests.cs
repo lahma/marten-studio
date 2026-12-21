@@ -295,7 +295,7 @@ public class CorePageSmokeTests
 
         page.WaitForAssertion(() => page.Find(".ms-page-title").TextContent.Should().Be("Activity"));
         string footer = string.Join(' ', page.Find("#ms-about-shell-activity p").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
-        footer.Should().EndWith("is in this application's own log, under event ids 9200-9211.");
+        footer.Should().EndWith("is in this application's own log, under event ids 9200-9211 and 9232.");
         footer.Should().NotContain("'s under");
     }
 

@@ -259,6 +259,7 @@ public class DocumentWriteServiceTests
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("EditDocument");
         entry.Succeeded.Should().BeFalse("nothing is audited as succeeded");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a policy that threw is a refusal by the studio, before the operation");
 
         harness.Captured.Entries.Where(x => x.EventId.Id == 9203).Should().ContainSingle();
         harness.Captured.Entries.Where(x => x.EventId.Id == 9231).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
@@ -267,10 +268,10 @@ public class DocumentWriteServiceTests
 
     /// <summary>
     /// A refusal that is a value rather than an exception is still an attempt somebody made, so it is
-    /// still audited — as 9201, the failure id.
+    /// still audited — as 9232, the refusal id (#288).
     /// </summary>
     [Fact]
-    public async Task A_refused_preview_is_audited_as_9201()
+    public async Task A_refused_preview_is_audited_as_9232()
     {
         using var harness = CreateHarness();
         harness.Users.SignIn("ops");
@@ -281,8 +282,9 @@ public class DocumentWriteServiceTests
         entry.User.Should().Be("ops");
         entry.Action.Should().Be("PreviewDocumentEdit");
         entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check said no and nothing was written");
 
-        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9201);
+        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -309,8 +311,9 @@ public class DocumentWriteServiceTests
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("PreviewDocumentEdit");
         entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the studio's own check said no and nothing was written");
         entry.Message.Should().Be(ProjectionOwnedDocuments.AuditReason).And.NotContain(id);
-        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9201);
+        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
     }
 
     /// <summary>The save is refused the same way, audited as an EditDocument failure, and never opens a session.</summary>
@@ -331,7 +334,7 @@ public class DocumentWriteServiceTests
         entry.Action.Should().Be("EditDocument");
         entry.Succeeded.Should().BeFalse();
         entry.Message.Should().Be(ProjectionOwnedDocuments.AuditReason).And.NotContain(id);
-        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9201);
+        harness.Captured.Entries.Select(x => x.EventId.Id).Should().Contain(9232);
     }
 
     /// <summary>The refusal puts a typed id through the same sanitiser as every other message: one line, bounded.</summary>

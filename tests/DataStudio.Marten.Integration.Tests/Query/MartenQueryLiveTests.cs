@@ -318,6 +318,48 @@ public class MartenQueryLiveTests(PostgresFixture fixture) : IAsyncLifetime
         result.Rows.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// #288: a clause the studio's own guard refuses (a subquery, with <c>RunSql</c> off) is recorded as <em>refused</em> and names <c>RunSql</c>, and is logged as 9232 -
+    /// not as a statement the database ran and rejected.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_clause_the_guard_refuses_is_recorded_as_refused_with_RunSql_and_logged_as_9232()
+    {
+        await using QueryHarness readOnly = await QueryHarness.CreateAsync(
+            fixture, "martenqueryrefused", options => options.Capabilities.RunSql = false);
+
+        IReadOnlyList<QueryDocumentTypeInfo> types = await readOnly.Queries.ListDocumentTypesAsync(readOnly.Scope, Token);
+        string alias = types.Single(x => x.TypeName == nameof(QueryPerson)).Alias;
+
+        MartenQueryResult result = await readOnly.Queries.RunMartenQueryAsync(
+            readOnly.Scope, new MartenQueryRequest(alias, "where exists (select 1 from pg_catalog.pg_class limit 1)"), Token);
+
+        result.Succeeded.Should().BeFalse();
+
+        StudioActionLogEntry entry = readOnly.Audit.GetLatest().First(x => x.Action == "MartenQuery");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
+        entry.Message.Should().Contain("RunSql");
+
+        readOnly.Logs.Should().Contain(x => x.EventId == 9232);
+        readOnly.Logs.Should().NotContain(x => x.EventId == 9201, "the guard said no; nothing ran and failed");
+    }
+
+    /// <summary>#288: a clause Postgres rejected ran, and failed: it stays <em>failed</em>, with no capability, and is logged as 9201.</summary>
+    [PostgresFact]
+    public async Task A_clause_postgres_rejects_is_recorded_as_failed_and_logged_as_9201()
+    {
+        string alias = await PersonAliasAsync();
+
+        await harness.Queries.RunMartenQueryAsync(harness.Scope, new MartenQueryRequest(alias, "where data ->> 'Name' ="), Token);
+
+        StudioActionLogEntry entry = harness.Audit.GetLatest().First(x => x.Action == "MartenQuery");
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
+
+        harness.Logs.Should().Contain(x => x.EventId == 9201);
+        harness.Logs.Should().NotContain(x => x.EventId == 9232);
+    }
+
     [PostgresFact]
     public async Task A_clause_naming_a_column_that_is_not_there_is_the_same_kind_of_value()
     {

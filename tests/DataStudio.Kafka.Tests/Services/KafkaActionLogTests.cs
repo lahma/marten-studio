@@ -45,6 +45,8 @@ public class KafkaActionLogTests
 
         StudioActionLogEntry entry = harness.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which;
         entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a refusal by the cluster policy is the module's own guard saying no (#288)");
+        entry.Capability.Should().Be(nameof(KafkaCapability.SearchRecords));
         entry.Message.Should().Be(KafkaText.RefusedEntry);
         captured.Entries.Should().ContainSingle().Which.EventId.Id.Should().Be(9603);
     }
@@ -54,7 +56,7 @@ public class KafkaActionLogTests
     {
         using KafkaHarness harness = new();
 
-        harness.ActionLog.Record(new KafkaClusterEntry("primary", null, new string('x', 500), null), [], "SearchRecords", new string('t', 500), succeeded: true);
+        harness.ActionLog.Record(new KafkaClusterEntry("primary", null, new string('x', 500), null), [], "SearchRecords", new string('t', 500), StudioActionOutcome.Succeeded);
 
         StudioActionLogEntry entry = harness.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which;
         entry.Target.Should().HaveLength(KafkaActionLog.MaxTargetLength + 1).And.EndWith("…");

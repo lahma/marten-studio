@@ -22,6 +22,7 @@ using Weasel.Core;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Schema;
 
@@ -285,7 +286,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         if (!string.Equals(confirmation?.Trim(), identity, StringComparison.Ordinal))
         {
             const string message = "The typed confirmation did not match the database identity.";
-            audit.Record(ApplyAction, target, succeeded: false, message, StudioCapability.ApplySchemaChanges, wholeDatabase);
+            audit.Record(ApplyAction, target, StudioActionOutcome.Refused, message, StudioCapability.ApplySchemaChanges, wholeDatabase);
             throw new InvalidOperationException(message);
         }
 
@@ -342,7 +343,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 CultureInfo.InvariantCulture,
                 $"Applied {preview.ObjectCount} object(s) with AutoCreate.{ApplyMode}; Weasel reported {applied}. SQL: ");
 
-            audit.Record(ApplyAction, target, succeeded: true, summary + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
+            audit.Record(ApplyAction, target, StudioActionOutcome.Succeeded, summary + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
             logger.SchemaChangeApplied(user, scope.StoreKey, identity, summary + auditedSql);
 
             return new SchemaApplyResult(
@@ -361,7 +362,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 "Cancelled while applying; the migration runs as separate statements with no transaction, " +
                 "so part of it may have been applied. SQL: ";
 
-            audit.Record(ApplyAction, target, succeeded: false, cancelled + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
+            audit.Record(ApplyAction, target, StudioActionOutcome.Failed, cancelled + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
             logger.SchemaChangeApplied(user, scope.StoreKey, identity, "CANCELLED: " + cancelled + auditedSql);
             logger.LogWarning(exception, "Data Studio's schema apply on {DatabaseId} was cancelled", identity);
 
@@ -375,7 +376,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
             // passes for the whole database reads this entry, and a failed migration's message can name an object
             // in a schema one of them is not shown - a view or a key elsewhere that depends on the table being
             // changed. The page masks it for the visitor who applied; the ring cannot know who will read it.
-            audit.Record(ApplyAction, target, succeeded: false, RingFailure(exception) + " SQL: " + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
+            audit.Record(ApplyAction, target, StudioActionOutcome.Failed, RingFailure(exception) + " SQL: " + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
             logger.SchemaChangeApplied(user, scope.StoreKey, identity, "FAILED: " + exception.Message + " SQL: " + auditedSql);
 
             // What the page shows is Postgres' own words about the database, masked like every other failure on

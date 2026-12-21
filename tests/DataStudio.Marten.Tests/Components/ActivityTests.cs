@@ -15,10 +15,10 @@ namespace DataStudio.Marten.Tests.Components;
 /// </summary>
 public class ActivityTests
 {
-    private static void Record(StudioComponentContext context, string user, string action, bool succeeded)
+    private static void Record(StudioComponentContext context, string user, string action, StudioActionOutcome outcome)
     {
         context.AuthenticationState.SignIn(user);
-        context.ActionLog.Record(action, "customer/42", succeeded, succeeded ? "done" : "it did not work");
+        context.ActionLog.Record(action, "customer/42", outcome, outcome == StudioActionOutcome.Succeeded ? "done" : "it did not work");
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class ActivityTests
     {
         using var context = new StudioComponentContext();
         context.AuthenticationState.SignIn("ops");
-        context.ActionLog.Record("DeleteDocument", "customer/42", succeeded: true, "deleted", StudioCapability.DeleteDocuments);
+        context.ActionLog.Record("DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted", StudioCapability.DeleteDocuments);
 
         var page = context.Render<Activity>();
 
@@ -69,7 +69,7 @@ public class ActivityTests
         context.ActionLog.Record(
             "DeleteDocument",
             "customer/42",
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "deleted",
             capability: null,
             new StudioScope("orders", "localhost.marten", "acme"));
@@ -92,7 +92,7 @@ public class ActivityTests
     public void The_when_cell_never_wraps_and_the_table_scrolls_rather_than_being_clipped()
     {
         using var context = new StudioComponentContext();
-        Record(context, "ops", "DeleteDocument", succeeded: true);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
 
         var page = context.Render<Activity>();
 
@@ -108,7 +108,7 @@ public class ActivityTests
     public void The_scope_is_the_one_visible_line_and_the_rest_of_the_explanation_is_the_About_word_for_word()
     {
         using var context = new StudioComponentContext();
-        Record(context, "ops", "DeleteDocument", succeeded: true);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
 
         var page = context.Render<Activity>();
 
@@ -126,7 +126,7 @@ public class ActivityTests
         var about = page.Find("#ms-about-shell-activity");
         about.HasAttribute("hidden").Should().BeTrue("closed until the visitor asks for it");
         string words = string.Join(' ', about.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
-        words.Should().Be("The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211.");
+        words.Should().Be("The ring is in memory and goes away with the process - the durable record is in this application's own log, under event ids 9200-9211 and 9232. The Outcome says how an action ended: succeeded; failed, when it ran, or was attempted, and the database or the store rejected it, or it timed out or was cancelled; or refused, when the studio's own guard said no before anything ran - a capability that is off, a policy that refused, or a rule of the studio's that refuses what was typed. A refusal names its capability when it has one, in the Capability column.");
 
         page.Find(".ms-activity-toolbar input").Should().NotBeNull("the filter stands in a row of its own above the table");
         page.FindAll(".ms-page-header input").Should().BeEmpty("nothing but the title, the actions and the About toggle stand in the header");
@@ -143,7 +143,7 @@ public class ActivityTests
         emptyMain.ClassList.Should().Contain("ms-empty");
         emptyMain.QuerySelector("table").Should().BeNull();
 
-        Record(context, "ops", "DeleteDocument", succeeded: true);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
         var page = context.Render<Activity>();
 
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.QuerySelector("div.ms-table-scroll[role=region] table.ms-table")
@@ -161,7 +161,7 @@ public class ActivityTests
         description.TextContent.Should().Contain("since this process started");
         description.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("an empty state is drawn, not folded");
 
-        Record(context, "ops", "DeleteDocument", succeeded: true);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
         page = context.Render<Activity>();
         await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("nothing like this"));
 
@@ -174,7 +174,7 @@ public class ActivityTests
     public void A_failure_is_recorded_too_and_reads_as_failed()
     {
         using var context = new StudioComponentContext();
-        Record(context, "viewer", "ArchiveStream", succeeded: false);
+        Record(context, "viewer", "ArchiveStream", StudioActionOutcome.Failed);
 
         var page = context.Render<Activity>();
 
@@ -182,12 +182,56 @@ public class ActivityTests
         page.Find(".ms-state-dot").ClassList.Should().Contain("ms-state-error");
     }
 
+    /// <summary>#288: a refusal by the studio's own guard reads as refused, in the chip family's warning tone, and names its capability.</summary>
+    [Fact]
+    public void A_refusal_reads_as_refused_in_the_warning_tone_with_its_capability()
+    {
+        using var context = new StudioComponentContext();
+        context.Options.StoreAuthorizationPolicy = StudioComponentContext.StorePolicyName;
+        context.Options.WriteAuthorizationPolicy = "MartenWrite";
+        context.Options.Capabilities.RunSql = true;
+        context.AuthenticationState.SignIn("viewer");
+        context.AuthorizationService.Allow(_ => true);
+        context.ActionLog.Record("MartenQuery", "exists (select 1)", StudioActionOutcome.Refused, "refused by the guard", StudioCapability.RunSql);
+
+        var page = context.Render<Activity>();
+
+        var cells = page.FindAll("tbody tr td");
+        cells[5].TextContent.Should().Contain("refused").And.NotContain("failed");
+        cells[5].QuerySelector(".ms-chip.ms-chip-warning").Should().NotBeNull("the warning tone of the chip family");
+        cells[5].QuerySelector(".ms-state-dot")!.ClassList.Should().NotContain("ms-state-error");
+        cells[6].TextContent.Should().Be("RunSql", "the refusal's capability is data, and the column shows it");
+    }
+
+    [Fact]
+    public async Task A_failure_is_not_drawn_as_a_refusal_and_the_filter_tells_the_two_apart()
+    {
+        using var context = new StudioComponentContext();
+        context.Options.StoreAuthorizationPolicy = StudioComponentContext.StorePolicyName;
+        context.Options.WriteAuthorizationPolicy = "MartenWrite";
+        context.Options.Capabilities.RunSql = true;
+        context.AuthenticationState.SignIn("viewer");
+        context.AuthorizationService.Allow(_ => true);
+        context.ActionLog.Record("RefusedOne", "a", StudioActionOutcome.Refused, "no", StudioCapability.RunSql);
+        context.ActionLog.Record("FailedOne", "b", StudioActionOutcome.Failed, "it broke");
+
+        var page = context.Render<Activity>();
+
+        page.FindAll("tbody tr").Should().HaveCount(2);
+        page.FindAll(".ms-chip-warning").Should().ContainSingle("only the refusal is a chip");
+        page.Find("tbody tr:nth-child(1)").TextContent.Should().Contain("failed");
+
+        await page.InvokeAsync(() => page.Find(".ms-activity-toolbar input").Input("refused"));
+
+        page.WaitForAssertion(() => page.FindAll("tbody tr").Should().ContainSingle().Which.TextContent.Should().Contain("RefusedOne"));
+    }
+
     [Fact]
     public void The_newest_action_is_first()
     {
         using var context = new StudioComponentContext();
-        Record(context, "ops", "First", succeeded: true);
-        Record(context, "ops", "Second", succeeded: true);
+        Record(context, "ops", "First", StudioActionOutcome.Succeeded);
+        Record(context, "ops", "Second", StudioActionOutcome.Succeeded);
 
         var page = context.Render<Activity>();
 
@@ -204,8 +248,8 @@ public class ActivityTests
     public void The_filter_matches_action_user_and_outcome(string filter, int expected)
     {
         using var context = new StudioComponentContext();
-        Record(context, "ops", "DeleteDocument", succeeded: true);
-        Record(context, "viewer", "ArchiveStream", succeeded: false);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
+        Record(context, "viewer", "ArchiveStream", StudioActionOutcome.Failed);
 
         var page = context.Render<Activity>();
         page.Find(".ms-search-filter").Input(filter);
@@ -219,7 +263,7 @@ public class ActivityTests
     {
         using var context = new StudioComponentContext();
         context.Preferences.SelectedTimeZoneId = TimeZoneInfo.Utc.Id;
-        Record(context, "ops", "DeleteDocument", succeeded: true);
+        Record(context, "ops", "DeleteDocument", StudioActionOutcome.Succeeded);
 
         var page = context.Render<Activity>();
 
@@ -244,8 +288,8 @@ public class ActivityTests
     {
         using var context = new StudioComponentContext().WithPolicy("mine");
         context.AuthenticationState.SignIn("ops");
-        context.ActionLog.Record("MineAction", "customer/1", succeeded: true, "done", capability: null, new StudioScope("mine", "localhost.marten", null));
-        context.ActionLog.Record("TheirsAction", "customer/2", succeeded: true, "done", capability: null, new StudioScope("theirs", "localhost.marten", null));
+        context.ActionLog.Record("MineAction", "customer/1", StudioActionOutcome.Succeeded, "done", capability: null, new StudioScope("mine", "localhost.marten", null));
+        context.ActionLog.Record("TheirsAction", "customer/2", StudioActionOutcome.Succeeded, "done", capability: null, new StudioScope("theirs", "localhost.marten", null));
 
         var page = context.Render<Activity>();
 
@@ -319,7 +363,7 @@ public class ActivityTests
 
         context.AuthenticationState.SignIn("ops");
         context.ActionLog.Record(
-            "Read database definition", "legacy.job_summary", succeeded: false, "refused", Enum.Parse<StudioCapability>(recordedUnder),
+            "Read database definition", "legacy.job_summary", StudioActionOutcome.Refused, "refused", Enum.Parse<StudioCapability>(recordedUnder),
             new StudioScope("default", "localhost.marten", null));
 
         context.AuthenticationState.SignIn("viewer");
@@ -375,12 +419,12 @@ public class ActivityTests
         var wholeDatabase = new StudioScope("default", "localhost.marten", null);
 
         context.ActionLog.Record(
-            "Browse database rows", "quartz.qrtz_triggers", succeeded: true,
+            "Browse database rows", "quartz.qrtz_triggers", StudioActionOutcome.Succeeded,
             "Rows read with 1 filter term(s) on grade, sorted by (key) asc.", StudioCapability.BrowseDatabase, wholeDatabase);
         context.ActionLog.Record(
-            "Run SQL", "select * from legacy.payroll", succeeded: true, "12 rows", StudioCapability.RunSql, wholeDatabase);
+            "Run SQL", "select * from legacy.payroll", StudioActionOutcome.Succeeded, "12 rows", StudioCapability.RunSql, wholeDatabase);
         context.ActionLog.Record(
-            "DeleteDocument", "customer/42", succeeded: true, "deleted", StudioCapability.DeleteDocuments, wholeDatabase);
+            "DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted", StudioCapability.DeleteDocuments, wholeDatabase);
 
         // POLISH P2: what DatabaseAccess records when the store policy refuses a browser read - the refused
         // name as the target, under BrowseDatabase (DatabaseAccessTests pins that it is recorded so).
@@ -459,7 +503,7 @@ public class ActivityTests
         for (int i = 0; i < entries; i++)
         {
             context.ActionLog.Record(
-                "Browse database rows", "quartz.qrtz_triggers", succeeded: true, "Rows read.", StudioCapability.BrowseDatabase,
+                "Browse database rows", "quartz.qrtz_triggers", StudioActionOutcome.Succeeded, "Rows read.", StudioCapability.BrowseDatabase,
                 new StudioScope("default", "db-" + (i % scopes), null));
         }
 
@@ -475,8 +519,8 @@ public class ActivityTests
     {
         using var context = new StudioComponentContext();
         context.AuthenticationState.SignIn("ops");
-        context.ActionLog.Record("MineAction", "customer/1", succeeded: true, "done", capability: null, new StudioScope("mine", "localhost.marten", null));
-        context.ActionLog.Record("TheirsAction", "customer/2", succeeded: true, "done", capability: null, new StudioScope("theirs", "localhost.marten", null));
+        context.ActionLog.Record("MineAction", "customer/1", StudioActionOutcome.Succeeded, "done", capability: null, new StudioScope("mine", "localhost.marten", null));
+        context.ActionLog.Record("TheirsAction", "customer/2", StudioActionOutcome.Succeeded, "done", capability: null, new StudioScope("theirs", "localhost.marten", null));
 
         var actions = context.Render<Activity>().TextOfAll("tbody tr td");
 
@@ -492,8 +536,8 @@ public class ActivityTests
     {
         using var context = new StudioComponentContext();
         context.AuthenticationState.SignIn("ops");
-        context.ActionLog.Record("DeleteDocument", "customer/42", succeeded: true, "deleted");
-        context.ActionLog.Record("DeleteDocument", "customer/42", succeeded: true, "deleted");
+        context.ActionLog.Record("DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted");
+        context.ActionLog.Record("DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted");
 
         context.Render<Activity>().TextOfAll("tbody tr").Should().HaveCount(2);
     }

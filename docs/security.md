@@ -884,7 +884,8 @@ It does not let you bind parameters. The clause is SQL text, so a literal you pa
 
 Every successful run is audited under 9204 `SqlExecuted` with the statement that ran; every refusal
 under 9205 `SqlRejected`, and a scope refusal under 9203 `ScopeAuthorizationDenied` — so a clause that
-should not have been typed is on the record either way.
+should not have been typed is on the record either way. The Activity page records a clause the studio's own guard refused as *refused* (not *failed*), naming
+`RunSql`, and the log writes it as 9232 `ActionRefused`; a clause Postgres rejected is *failed*, and 9201.
 
 ## What the studio never does
 
@@ -988,7 +989,7 @@ a statement out of the record.
 | Id | Event | Level |
 |---|---|---|
 | 9200 | `ActionPerformed` — user, action, target, store, database, tenant, outcome | Information |
-| 9201 | `ActionFailed` — the same, with the reason | Information |
+| 9201 | `ActionFailed` — the same, with the reason: the operation ran, or was attempted, and failed | Information |
 | 9202 | `CapabilityDenied` — the capability, and the option that would have allowed it | Warning |
 | 9203 | `ScopeAuthorizationDenied` — the scope and the policy that refused it | Warning |
 | 9204 | `SqlExecuted` — the statement, elapsed milliseconds, row count | Information |
@@ -1001,6 +1002,7 @@ a statement out of the record.
 | 9211 | `DocumentWriteRoundTripDropped` — a save whose round trip dropped properties, counted and named | Warning |
 | 9225 | `OrphanedProgressionRemovalRequested` — the row being removed, its store and database | Information |
 | 9226 | `OrphanedProgressionRemovalRefused` — the re-check declined the row, and why | Information |
+| 9232 | `ActionRefused` — user, action, target, store, database, tenant, the capability the refusal names (or `(none)`) and the reason: the studio's own guard said no before the operation ran | Information |
 | 9235 | `TableRowsRead` — the first read of a relation's rows per signature: the relation, the filter as typed and the sort | Information |
 | 9236 | `TableRowOpened` — a row opened, a cell expanded or a key followed: the relation and the row's key | Information |
 | 9245 | `SessionDetailsRead` — the first read of other sessions' details per circuit, store and database | Information |

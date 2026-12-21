@@ -73,10 +73,10 @@ The long form is in [`security.md`](security.md). The short form:
   page for sagas, recurring schedules or actors, and its suites run on PostgreSQL only ([wolverine.md](wolverine.md#limits)).
 - **Audit.** Every mutating operation and every refusal is written to a 500-entry in-memory ring (the
   Activity page) *and* to your `ILogger` under the reserved event ids **9200–9299**, which is the copy
-  that survives a deployment. 9200 `ActionPerformed`, 9201 `ActionFailed`, 9202 `CapabilityDenied`, 9203
+  that survives a deployment. 9200 `ActionPerformed`, 9201 `ActionFailed` (the operation ran, or was attempted, and failed), 9202 `CapabilityDenied`, 9203
   `ScopeAuthorizationDenied`, 9204 `SqlExecuted`, 9205 `SqlRejected`, 9206 `SchemaChangeApplied`, 9207
   `ProjectionRebuildStarted`, 9208 `ProjectionRebuildFinished`, 9209 `DaemonControlRequested`, 9210
-  `StoreUnavailable`, 9211 `DocumentWriteRoundTripDropped`. A database browser's first read of a
+  `StoreUnavailable`, 9211 `DocumentWriteRoundTripDropped`, 9232 `ActionRefused` (the studio's own guard said no before the operation ran: a capability that is off, a policy that refused, or a rule that refuses what was typed; the Activity page tells it as *refused*, apart from *failed*, and names the capability when the refusal has one). A database browser's first read of a
   relation's rows is 9235 and an opened row 9236, a read of other sessions' details is 9245, a LINQ
   mode run, refusal and Postgres failure are 9260, 9261 and 9262, a bloat measure is audited as "Measure bloat", a
   finding's action as its own name ("Find the longest streams", "What-if foreign key lookup", "Try indexes for a table"), an orphaned progression row's removal is 9225 and its refusal 9226, Tenants' first read of per-tenant estimates in a circuit is 9265, and the Statements page's first read in a circuit is 9452. The ranges 9200–9299, 9300–9329 and 9400–9519 (and 9600–9699, the Kafka module's) are
@@ -94,6 +94,7 @@ The long form is in [`security.md`](security.md). The short form:
   | Id | Event | Logged when |
   |---|---|---|
   | 9202, 9203 | `CapabilityDenied`, `ScopeAuthorizationDenied` | Always `Warning`: a capability or policy refused an action |
+  | 9232 | `ActionRefused` | Always `Information`, like 9201: the studio's own guard refused an action before it ran |
   | 9210 | `StoreUnavailable` | A registered store will not build |
   | 9211 | `DocumentWriteRoundTripDropped` | Always `Warning`: an edit was saved and the round trip dropped properties |
   | 9212 | `DaemonUnreachable` | A registered coordinator answered with something other than a daemon for this database, or could not be constructed for a reason other than Wolverine's unknown-store shape |

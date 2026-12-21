@@ -153,7 +153,7 @@ public class ZoneChangeTests
     {
         using StudioComponentContext context = await NewContextAsync();
         context.AuthenticationState.SignIn("ops");
-        context.ActionLog.Record("DeleteDocument", "customer/42", succeeded: true, "done");
+        context.ActionLog.Record("DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "done");
 
         IRenderedComponent<StudioLayout> layout = RenderOver<DataStudio.Components.Pages.Activity>(context, "Pacific/Kiritimati");
 
