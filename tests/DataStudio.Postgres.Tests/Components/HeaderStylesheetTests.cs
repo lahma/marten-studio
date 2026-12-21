@@ -66,7 +66,7 @@ public partial class HeaderStylesheetTests
     }
 
     /// <summary>
-    /// The environment badge is the chip (<c>ms-chip ms-chip-ink</c>) in the chip tone of its kind, and its own rules are the badge's residuals: the dot of its kind
+    /// The environment badge is the chip (<c>ms-chip</c>) in the chip tone of its kind, and its own rules are the badge's residuals: the dot of its kind
     /// is this section's, the tone is the chip's, and Production is the danger token, Staging the warning token and Development the success token in both.
     /// </summary>
     [Theory]
@@ -88,18 +88,18 @@ public partial class HeaderStylesheetTests
     }
 
     /// <summary>
-    /// A name that is none of the three is the chip as it is, and the badge's text keeps the page's own text colour (<c>ms-chip-ink</c>): the section gives the
+    /// A name that is none of the three is the chip as it is, and the badge's text is the plain chip's (task mczr: no chip keeps the page's own text colour): the section gives the
     /// badge no colour, no fill and no border of its own.
     /// </summary>
     [Fact]
-    public void Any_other_name_is_neutral_and_the_badge_text_keeps_the_page_text_colour()
+    public void Any_other_name_is_neutral_and_the_badge_text_is_the_plain_chips()
     {
         string section = Section();
         string css = Stylesheet_();
 
         string badge = Rule(section, ".ms-env-badge");
         badge.Should().NotContain("color:").And.NotContain("background").And.NotContain("border");
-        RuleOrNull(css, ".ms-chip-ink").Should().Contain("color: var(--ms-color-text)");
+        RuleOrNull(css, ".ms-chip-ink").Should().BeNull("the modifier is gone: a badge of no kind takes the plain chip's text colour");
         section.Should().NotContain(".ms-env-badge-other", "an unnamed kind adds no colour of its own");
     }
 

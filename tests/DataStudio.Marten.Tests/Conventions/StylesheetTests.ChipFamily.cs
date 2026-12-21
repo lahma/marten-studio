@@ -24,7 +24,6 @@ public partial class StylesheetTests
     /// <summary>The modifiers that set one thing each: the selector, the property and its value.</summary>
     public static TheoryData<string, string, string> ChipModifiers => new()
     {
-        { ".ms-chip-ink", "color", "var(--ms-color-text)" },
         { ".ms-chip-muted", "color", "var(--ms-color-text-muted)" },
         { ".ms-chip-flat", "border-width", "0" },
         { ".ms-chip-sm", "padding", "1px var(--ms-space-sm)" },
@@ -82,7 +81,7 @@ public partial class StylesheetTests
     [
         ".ms-chip",
         ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
-        ".ms-chip-ink", ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-xs", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
+        ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-xs", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
         ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive",
         ".ms-table td > a.ms-chip-interactive", ".ms-table td > a.ms-chip-interactive:hover",
         "a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover",
@@ -140,10 +139,55 @@ public partial class StylesheetTests
     /// </summary>
     [Theory]
     [InlineData(".ms-chip-quiet")]
+    [InlineData(".ms-chip-ink")]
     public void A_removed_chip_modifier_has_no_rule_and_no_use(string selector)
     {
         Matches(selector).Should().BeEmpty(selector + " is gone");
         SourceFilesNaming(selector[1..]).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// One tone recipe, the full tint (task mczr, decision 2): the text of a tone is the tone's own token, on the tone's own fill, and no chip keeps the page's text colour
+    /// to stay readable. Each pair is measured on the values the theme blocks declare, in both spellings of both themes, against WCAG AA's 4.5:1 for small text, so a later
+    /// palette change cannot make a tone unreadable. The plain chip, which an environment badge of no kind takes, is measured as well.
+    /// </summary>
+    [Theory]
+    [InlineData("success")]
+    [InlineData("warning")]
+    [InlineData("danger")]
+    [InlineData("info")]
+    [InlineData("executing")]
+    [InlineData("accent")]
+    [InlineData("plain")]
+    public void A_chips_text_is_readable_on_its_own_fill_in_every_theme(string tone)
+    {
+        string selector = tone == "plain" ? ".ms-chip" : ".ms-chip-" + tone;
+        string text = Declaration(selector, "color");
+        string fill = Declaration(selector, "background");
+
+        Dictionary<string, Dictionary<string, string>> themes = ThemeTokens();
+        themes.Should().HaveCount(4);
+        foreach ((string theme, Dictionary<string, string> tokens) in themes)
+        {
+            double ratio = ContrastRatio(ColorOf(text, tokens), ColorOf(fill, tokens));
+            ratio.Should().BeGreaterThanOrEqualTo(4.5, "{0} on {1} in the {2} theme (a chip's text is small text)", text, fill, theme);
+        }
+    }
+
+    /// <summary>A colour as the tokens of one theme spell it: a <c>var(--ms-color-…)</c> of a six-digit hex token, or such a hex. A token that is a function is not read here, and is refused, not skipped.</summary>
+    private static string ColorOf(string value, Dictionary<string, string> tokens)
+    {
+        Match reference = Regex.Match(value.Trim(), @"^var\(--ms-color-(?<name>[a-z-]+)\)$", RegexOptions.None, TimeSpan.FromSeconds(5));
+        if (reference.Success)
+        {
+            return tokens.TryGetValue(reference.Groups["name"].Value, out string? hex)
+                ? hex
+                : throw new InvalidOperationException($"--ms-color-{reference.Groups["name"].Value} is not a six-digit hex token of this theme: teach this test the colour function it is written in.");
+        }
+
+        return Regex.IsMatch(value.Trim(), "^#[0-9a-fA-F]{6}$", RegexOptions.None, TimeSpan.FromSeconds(5))
+            ? value.Trim()
+            : throw new InvalidOperationException($"'{value}' is neither a token nor a six-digit hex.");
     }
 
     /// <summary>The source files (markup, code and script, never <c>obj</c> or <c>bin</c>) that carry <paramref name="token" /> as a whole class name.</summary>

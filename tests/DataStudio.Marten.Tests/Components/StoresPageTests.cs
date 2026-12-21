@@ -341,8 +341,8 @@ public class StoresPageTests
         chips["tips"].TextContent.Trim().Should().Be("1 suggestion");
         chips["clean"].TextContent.Trim().Should().Be("nothing to report");
         chips["clean"].ClassList.Should().Contain("ms-stores-chip-ok");
-        ChipTones.Of(chips["clean"]).Should().Be("success", "nothing to report is the success tone, with the text colour kept (ms-chip-ink)");
-        chips["clean"].ClassList.Should().Contain(["ms-chip", "ms-chip-flat", "ms-chip-ink"]);
+        ChipTones.Of(chips["clean"]).Should().Be("success", "nothing to report is the success tone, in the tone's own text");
+        chips["clean"].ClassList.Should().Contain(["ms-chip", "ms-chip-flat"]).And.NotContain("ms-chip-ink");
 
         chips["stale"].TextContent.Trim().Should().Be("not checked recently");
         chips["stale"].ClassList.Should().Contain("ms-stores-chip-muted");

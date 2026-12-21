@@ -57,7 +57,7 @@ public class HeaderAdditionsTests
         element.ClassList.Should().Contain(expectedClass);
         element.ClassList.Where(static x => x.StartsWith("ms-env-badge-", StringComparison.Ordinal)).Should().ContainSingle(
             "one kind and no other, so a name is never drawn in two colours");
-        element.ClassList.Should().Contain(["ms-chip", "ms-chip-ink"], "the badge is the chip, and its text keeps the page's text colour");
+        element.ClassList.Should().Contain("ms-chip", "the badge is the chip").And.NotContain("ms-chip-ink", "its text is the tone's, or the plain chip's when it has none");
         ChipTones.Of(element).Should().Be(expectedTone, "the colour of the kind is the chip's tone, which the hook class does not carry; a name that is none of the three has none");
         element.GetAttribute("data-ms-environment").Should().Be(name);
     }
