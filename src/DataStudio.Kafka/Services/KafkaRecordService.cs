@@ -225,7 +225,7 @@ internal sealed class KafkaRecordService(
     {
         if (read.Status is not (KafkaRecordReadStatus.Found or KafkaRecordReadStatus.NoRecordAtOffset))
         {
-            actionLog.Record(cluster, [topic], Action, target, read.Status == KafkaRecordReadStatus.Refused ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, read.Text, KafkaCapability.SearchRecords);
+            actionLog.Record(cluster, [topic], Action, target, read.Status == KafkaRecordReadStatus.Refused && read.Refusal != KafkaScanRefusal.ShuttingDown ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, read.Text, KafkaCapability.SearchRecords);
             return;
         }
 

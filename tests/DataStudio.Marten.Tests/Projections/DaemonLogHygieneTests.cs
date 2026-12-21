@@ -378,7 +378,7 @@ public class DaemonLogHygieneTests
     [InlineData(ExternalShape.NotSupportedOneDatabase)]
     [InlineData(ExternalShape.NotSupportedTwoDatabasesSetAnswers)]
     [InlineData(ExternalShape.NotSupportedTwoDatabasesEverythingRefuses)]
-    public async Task Every_daemon_control_on_an_externally_managed_store_is_refused_without_reaching_the_coordinators_controls(
+    public async Task Every_daemon_control_on_an_externally_managed_store_fails_as_a_failure_without_reaching_the_coordinators_controls(
         ExternalShape shape)
     {
         var coordinator = new WolverineShapedCoordinator
@@ -436,9 +436,8 @@ public class DaemonLogHygieneTests
         harness.Logs.Entries.Where(static x => x.Level == LogLevel.Information)
             .Should().OnlyContain(static x => x.EventId.Id == 9201, "the only line above Debug is the audit's own record of the refusal");
 
-        // Four controls throw, because no daemon is hosted here: the studio tried and the state said no, so they are failures; the per-agent pair answers with a value, and that is the studio's own refusal.
-        harness.Ring.GetLatest().Select(static x => x.Outcome).Should().Equal(
-            StudioActionOutcome.Refused, StudioActionOutcome.Refused, StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Failed);
+        // Four controls throw, because no daemon is hosted here, and the per-agent pair answers with a value: the hosting's state said no in every case, which is a failure, never a refusal.
+        harness.Ring.GetLatest().Should().HaveCount(6).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>

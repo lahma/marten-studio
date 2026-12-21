@@ -101,6 +101,7 @@ public partial class RefusalLogValuesTests
 
         logger.ActionPerformed(HostileStoreKey, "Run SQL", HostileStatement, HostileStoreKey, HostileDatabaseId, HostileDatabaseId, HostileStatement);
         logger.ActionFailed(HostileStoreKey, "Run SQL", HostileStatement, HostileStoreKey, HostileDatabaseId, HostileDatabaseId, HostileStatement);
+        logger.ActionRefused(HostileStoreKey, "Run SQL", HostileStatement, HostileStoreKey, HostileDatabaseId, HostileDatabaseId, "RunSql", HostileStatement);
         logger.CapabilityDenied(HostileStoreKey, "RunSql", "Capabilities.RunSql");
         logger.ScopeAuthorizationDenied(HostileStoreKey, HostileStoreKey, HostileDatabaseId, HostileDatabaseId, "studio-store");
         logger.SqlExecuted(HostileStoreKey, HostileStoreKey, HostileDatabaseId, 12, 3, HostileStatement);
@@ -112,7 +113,7 @@ public partial class RefusalLogValuesTests
         logger.HealthActionFailed(new InvalidOperationException("boom"), HostileStoreKey, HostileStoreKey, HostileDatabaseId, "XX000");
         logger.HealthActionRefused(HostileStoreKey, HostileStoreKey, HostileDatabaseId, HostileStatement);
 
-        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9235, 9236, 9245, 9452, 9223, 9224);
+        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9200, 9201, 9232, 9202, 9203, 9204, 9205, 9235, 9236, 9245, 9452, 9223, 9224);
 
         foreach (CapturedLogEntry entry in captured.Entries)
         {
@@ -179,7 +180,7 @@ public partial class RefusalLogValuesTests
     /// <summary>The audit and refusal events whose values a visitor shapes, by the name a site calls them by.</summary>
     private static readonly string[] Dispatched =
     [
-        "ActionPerformed", "ActionFailed", "CapabilityDenied", "ScopeAuthorizationDenied", "SqlExecuted", "SqlRejected", "TableRowsRead", "TableRowOpened",
+        "ActionPerformed", "ActionFailed", "ActionRefused", "CapabilityDenied", "ScopeAuthorizationDenied", "SqlExecuted", "SqlRejected", "TableRowsRead", "TableRowOpened",
         "SessionDetailsRead", "StatementsRead", "HealthActionFailed", "HealthActionRefused",
     ];
 

@@ -21,7 +21,7 @@ public class StartDuringRebuildLiveTests(PostgresFixture postgres)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [PostgresFact]
-    public async Task A_start_during_a_rebuild_somebody_else_started_is_refused()
+    public async Task A_start_during_a_rebuild_somebody_else_started_is_declined_and_audited_as_a_failure()
     {
         const string gate = "h2-start-external";
 
@@ -51,7 +51,7 @@ public class StartDuringRebuildLiveTests(PostgresFixture postgres)
 
             result.Applied.Should().BeFalse("JasperFx 2.86 refuses a continuous start while the shard is rebuilt");
             result.Reason.Should().Contain("being rebuilt on this daemon");
-            audited.Outcome.Should().Be(StudioActionOutcome.Refused, "a start that did not happen is not audited as one");
+            audited.Outcome.Should().Be(StudioActionOutcome.Failed, "a start that did not happen is not audited as one, and the daemon's state that stopped it is a failure, never a refusal");
             audited.Message.Should().Be(result.Reason);
 
             host.Services.GetRequiredService<DaemonControlState>().StartRefusals(host.Scope.StoreKey, host.Scope.DatabaseId)

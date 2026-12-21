@@ -170,7 +170,8 @@ internal sealed class KafkaTailService(
             if (start.Handle is not { } handle)
             {
                 string text = KafkaTailText.Refusal(start.Refusal ?? KafkaScanRefusal.ShuttingDown, start.SpentBudget);
-                await NotRunAsync(input, session, text, plan.AuditText).ConfigureAwait(false);
+                // A process that is shutting down is a state, not a rule of the studio's: failed. The limiter and the budgets are the engine's rules: refused.
+                await NotRunAsync(input, session, text, plan.AuditText, (start.Refusal ?? KafkaScanRefusal.ShuttingDown) == KafkaScanRefusal.ShuttingDown ? StudioActionOutcome.Failed : StudioActionOutcome.Refused).ConfigureAwait(false);
                 return new KafkaTailStartResult.Refused(text);
             }
 

@@ -340,15 +340,9 @@ internal sealed class HealthActionService : IHealthActionService
     /// <summary>The audit entry for a press, and the result as it is.</summary>
     private HealthActionResult Audited(StudioScope scope, IHealthFindingAction action, StudioCapability? capability, HealthActionResult result)
     {
-        bool succeeded = result.Outcome == HealthActionOutcome.Done;
-
-        // Done worked; a press that was not run (the action's own refusal) is refused; one cut by a timeout or a lock, or that failed, is failed.
-        StudioActionOutcome outcome = result.Outcome switch
-        {
-            HealthActionOutcome.Done => StudioActionOutcome.Succeeded,
-            HealthActionOutcome.Refused => StudioActionOutcome.Refused,
-            _ => StudioActionOutcome.Failed,
-        };
+        // The result says how the audit tells it: a done press worked; a press the studio did not run is refused; one the database was called for and cut, or that failed, is failed.
+        StudioActionOutcome outcome = result.AuditOutcome;
+        bool succeeded = outcome == StudioActionOutcome.Succeeded;
 
         audit.Record(
             action.AuditAction,

@@ -9,6 +9,7 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -111,7 +112,8 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
 
             if (availability.Sentence is { } unavailable)
             {
-                return HealthActionResult.Refused(unavailable, now);
+                // hypopg was asked after: its absence is the database's state, not a rule of the studio's.
+                return HealthActionResult.Refused(unavailable, now) with { AuditedAs = StudioActionOutcome.Failed };
             }
 
             // 2. The key, read again; never from the finding's words.
@@ -188,16 +190,19 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
 
             if (result.Before is null || result.After is null)
             {
-                return HealthActionResult.Refused(result.Reason ?? "Not compared.", now) with { AuditMessage = result.Outcome() };
+                // Planning threw or returned no plan: the database was called, so the audit says failed whatever the screen reads.
+                return HealthActionResult.Refused(result.Reason ?? "Not compared.", now) with { AuditMessage = result.Outcome(), AuditedAs = StudioActionOutcome.Failed };
             }
 
             // Under row-level security the lookup's plan gains the policy's own subquery, which may read a table in a schema this visitor's
             // browser gate withholds: nothing of such a plan is drawn.
             if (ReadsAnotherTable(result.Before, key) || ReadsAnotherTable(result.After, key))
             {
+                // The plan ran and is only withheld from the screen: the press succeeded, and the message says what was withheld.
                 return HealthActionResult.Refused(OtherTableRefusal, now) with
                 {
                     AuditMessage = "Planned, and not shown: the lookup's plan reads another table.",
+                    AuditedAs = StudioActionOutcome.Succeeded,
                 };
             }
 
@@ -209,7 +214,8 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
         {
-            return HealthActionResult.Refused("The role the studio reads as may not read the catalog this action needs.", now);
+            // 42501 from the database after it was called: a failure, though the screen reads it as the role's refusal.
+            return HealthActionResult.Refused("The role the studio reads as may not read the catalog this action needs.", now) with { AuditedAs = StudioActionOutcome.Failed };
         }
         catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable)
         {

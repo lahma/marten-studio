@@ -5,6 +5,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Statements;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -83,7 +84,8 @@ internal sealed class SequentialScanWhatIfAction(IStatementsService statements) 
 
         if (view.Unavailable is { } unavailable)
         {
-            return Refused(unavailable, view, now);
+            // hypopg is absent, or may not be used by the role the studio plans as: the database's state, not a rule of the studio's, so the audit says failed.
+            return Refused(unavailable, view, now) with { AuditedAs = StudioActionOutcome.Failed };
         }
 
         if (view.Refusal != DatabaseRefusal.None || (view.Reason is not null && view.StatementsTried == 0))

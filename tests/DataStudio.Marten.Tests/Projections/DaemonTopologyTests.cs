@@ -258,7 +258,7 @@ public class DaemonTopologyTests
             "no pause was asked for - there is no loop to undo it - and no agent runs here to stop");
 
         provider.GetRequiredService<StudioActionLogService>().GetLatest()
-            .Should().ContainSingle(static x => x.Action == "StopAgent" && x.Outcome == StudioActionOutcome.Refused);
+            .Should().ContainSingle(static x => x.Action == "StopAgent" && x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>A host's own subclass of Marten's coordinator.</summary>

@@ -78,6 +78,12 @@ internal sealed partial class FisherEventDataService
             gate.Record(action, target, StudioActionOutcome.Refused, WriteAuditText.Sanitize(refused.AuditText), capability, scope);
             throw;
         }
+        catch (EventWriteFailed failed)
+        {
+            // The store was called, or read and could not answer: the studio's own sentence, recorded as a failure, never as a refusal.
+            gate.Record(action, target, StudioActionOutcome.Failed, WriteAuditText.Sanitize(failed.AuditText), capability, scope);
+            throw;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             gate.Record(action, target, StudioActionOutcome.Failed, WriteAuditText.Sanitize(exception.GetType().Name + ": " + exception.Message), capability, scope);
@@ -115,7 +121,8 @@ internal sealed partial class FisherEventDataService
 
         if (stream.IsArchived)
         {
-            throw new EventWriteRefused(FisherWords.ArchiveAlreadyArchived(shown));
+            // The stream's own state, read from the file: a conflict with the data's state, so a failure.
+            throw new EventWriteFailed(FisherWords.ArchiveAlreadyArchived(shown));
         }
 
         (FisherDatabase database, FisherSessionFactory factory) = SessionTarget(resolved);
@@ -131,12 +138,13 @@ internal sealed partial class FisherEventDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            throw new EventWriteRefused(FisherWords.ArchiveNotConfirmed(shown), FisherWords.ArchiveNotConfirmed(shown) + " (" + exception.GetType().Name + ")");
+            throw new EventWriteFailed(FisherWords.ArchiveNotConfirmed(shown), FisherWords.ArchiveNotConfirmed(shown) + " (" + exception.GetType().Name + ")");
         }
 
         if (after is not { Exists: true, IsArchived: true })
         {
-            throw new EventWriteRefused(FisherWords.ArchiveNotConfirmed(shown));
+            // After Fisher's archive was called: the store was called, so a failure and never a refusal.
+            throw new EventWriteFailed(FisherWords.ArchiveNotConfirmed(shown));
         }
 
         return FisherWords.ArchiveOutcome;
@@ -167,7 +175,8 @@ internal sealed partial class FisherEventDataService
 
         if (plan.Error is { } error)
         {
-            throw new EventWriteRefused(error.Display);
+            // A stream id two tenants hold is the studio's own rule (choose a tenant), checked before anything is written; any other error is a read that failed.
+            throw error.NeedsTenant ? new EventWriteRefused(error.Display) : new EventWriteFailed(error.Display);
         }
 
         if (!plan.IsOffered || aggregate is null)
@@ -202,8 +211,9 @@ internal sealed partial class FisherEventDataService
         }
         catch (InvalidOperationException exception) when (exception.Message.StartsWith("Cannot compact stream", StringComparison.Ordinal))
         {
-            // Fisher's own guard: an async projection or subscription has not processed the events that would be folded. Its words name the stream and the shards, and are shown bounded.
-            throw new EventWriteRefused(
+            // Fisher's own guard, after Fisher's compaction was called: an async projection or subscription has not processed the events that would be folded. Its words name the stream and the
+            // shards, and are shown bounded. The store was called, so it is a failure and never a refusal.
+            throw new EventWriteFailed(
                 FisherWords.CompactionRefusedByFisher(WriteAuditText.Sanitize(StudioLogValue.CapText(exception.Message), 600)),
                 FisherWords.CompactionRefusedByFisherAudit(exception.GetType().Name));
         }
@@ -239,7 +249,7 @@ internal sealed partial class FisherEventDataService
             CompactionVerdict.Compacted => outcome,
             CompactionVerdict.LeftAlone => outcome,
             CompactionVerdict.Unconfirmed => throw new StreamCompactionUnconfirmedException(outcome),
-            _ => throw new EventWriteRefused(outcome),
+            _ => throw new EventWriteFailed(outcome),
         };
     }
 
@@ -257,7 +267,8 @@ internal sealed partial class FisherEventDataService
     {
         if (stream.Error is { } error)
         {
-            throw new EventWriteRefused(error.Display);
+            // As above: a stream id two tenants hold asks for a tenant (a rule, refused); any other error is a read that failed.
+            throw error.NeedsTenant ? new EventWriteRefused(error.Display) : new EventWriteFailed(error.Display);
         }
 
         if (!stream.Exists)
@@ -281,7 +292,18 @@ internal sealed partial class FisherEventDataService
         return factory is null ? throw new EventWriteRefused(FisherWords.EventWriteNoSessionFactory(resolved.StoreKey)) : (database, factory);
     }
 
-    /// <summary>A refusal in the studio's own words, which is what the page shows and the audit records.</summary>
+    /// <summary>
+    /// A failure in the studio's own words, which is what the page shows and the audit records: the store was called, or read, and what came back is not a compaction or a stream. Never a refusal.
+    /// </summary>
+    private sealed class EventWriteFailed : InvalidOperationException
+    {
+        public EventWriteFailed(string message, string? audit = null) : base(message) => AuditText = audit ?? message;
+
+        /// <summary>What the audit says: the message, unless the message carries words the log should not.</summary>
+        public string AuditText { get; }
+    }
+
+    /// <summary>A refusal in the studio's own words, before anything ran, which is what the page shows and the audit records.</summary>
     private sealed class EventWriteRefused : InvalidOperationException
     {
         public EventWriteRefused(string message, string? audit = null) : base(message) => AuditText = audit ?? message;

@@ -13,11 +13,25 @@ using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Projections;
 
-/// <summary>What a control or a correction says when the studio declines it by a sentence of its own: audited as a failed action, and shown whole.</summary>
+/// <summary>
+/// What a control or a correction says when the studio declines it by a sentence of its own, before anything ran: audited as a refusal, and shown whole.
+/// </summary>
 internal sealed class FisherControlRefusedException : InvalidOperationException
 {
     /// <param name="sentence">The studio's own sentence, already escaped and bounded where it names anything a visitor could shape.</param>
     public FisherControlRefusedException(string sentence) : base(sentence)
+    {
+    }
+}
+
+/// <summary>
+/// What a control or a correction says when it ran, or was attempted, and its read-back found it did not take (a progression row still there after its removal): audited as a failure, and shown
+/// whole like <see cref="FisherControlRefusedException" />.
+/// </summary>
+internal sealed class FisherControlFailedException : InvalidOperationException
+{
+    /// <param name="sentence">The studio's own sentence.</param>
+    public FisherControlFailedException(string sentence) : base(sentence)
     {
     }
 }
@@ -125,10 +139,10 @@ internal sealed partial class FisherProjectionDataService
 
                 ISubscriptionSource source = FisherProjectionModel.FindSource(resolved.Store, projectionName) ?? throw UnknownProjection(projectionName);
 
-                // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not.
+                // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not. The daemon's own state, not a rule of the studio's: failed.
                 if (RebuildRefusal(daemon, resolved, source) is { } refusal)
                 {
-                    gate.Record(action, StudioLogValue.Cap(source.Name) ?? string.Empty, StudioActionOutcome.Refused, refusal, capability, scope);
+                    gate.Record(action, StudioLogValue.Cap(source.Name) ?? string.Empty, StudioActionOutcome.Failed, refusal, capability, scope);
                     return OperationStart.Refused("Rebuild", source.Name, refusal);
                 }
 
@@ -420,7 +434,7 @@ internal sealed partial class FisherProjectionDataService
                 {
                     cache.InvalidatePrefix(CachePrefix(resolved));
 
-                    throw new FisherControlRefusedException(FisherWords.OrphanStillThere);
+                    throw new FisherControlFailedException(FisherWords.OrphanStillThere);
                 }
 
                 gate.Record(action, named, StudioActionOutcome.Succeeded, FisherWords.OrphanRemoved, capability, auditScope);
@@ -475,7 +489,7 @@ internal sealed partial class FisherProjectionDataService
 
     /// <summary>The audit outcome of a failure: the studio's own sentence where it is one, and otherwise the type of the failure, never its words.</summary>
     private static string OutcomeOf(Exception exception) =>
-        exception is FisherControlRefusedException or StudioDaemonNotHostedException or KeyNotFoundException or StudioOperationRefusedException
+        exception is FisherControlRefusedException or FisherControlFailedException or StudioDaemonNotHostedException or KeyNotFoundException or StudioOperationRefusedException
             ? StudioLogValue.CapText(exception.Message) ?? string.Empty
             : FisherWords.ControlFailed(exception.GetType().Name);
 
@@ -555,8 +569,8 @@ internal sealed partial class FisherProjectionDataService
 
                 if (hosting.State == DaemonHostingState.ExternallyManaged)
                 {
-                    // Refused as a value: nothing failed, nothing was changed, and the system that runs these projections is the one that starts and stops them.
-                    gate.Record(action, target, StudioActionOutcome.Refused, hosting.Explanation, capability, scope);
+                    // Refused as a value to the page: nothing was changed, and the system that runs these projections is the one that starts and stops them. A state of the hosting, not a rule of the studio's: failed.
+                    gate.Record(action, target, StudioActionOutcome.Failed, hosting.Explanation, capability, scope);
                     return DaemonControlResult.Refused(hosting.Explanation);
                 }
 
@@ -577,10 +591,24 @@ internal sealed partial class FisherProjectionDataService
                 string user = await authorization.UserNameAsync().ConfigureAwait(false);
                 logger.DaemonControlRequested(user, action, target, resolved.StoreKey, resolved.File.Identity);
 
-                // A control the daemon did not do is refused, not done: audited as such, with the daemon's reason, and shown as a hint rather than a success.
-                if (await operation(daemon, resolved, cancellationToken).ConfigureAwait(false) is { } refusal)
+                // A control the daemon did not do is not done: shown as a hint rather than a success, and audited with the daemon's reason as failed - the daemon was called, so it is never refused.
+                string? declined;
+
+                try
                 {
-                    gate.Record(action, target, StudioActionOutcome.Refused, StudioLogValue.CapText(refusal) ?? string.Empty, capability, scope);
+                    declined = await operation(daemon, resolved, cancellationToken).ConfigureAwait(false);
+                }
+                catch (StudioRefusedException refused)
+                {
+                    // The studio's own rule refused the name before the daemon was called: refused, and still a value to the page.
+                    gate.Record(action, target, StudioActionOutcome.Refused, StudioLogValue.CapText(refused.Message) ?? string.Empty, capability, scope);
+
+                    return DaemonControlResult.Refused(refused.Message);
+                }
+
+                if (declined is { } refusal)
+                {
+                    gate.Record(action, target, StudioActionOutcome.Failed, StudioLogValue.CapText(refusal) ?? string.Empty, capability, scope);
                     cache.InvalidatePrefix(CachePrefix(resolved));
 
                     return DaemonControlResult.Refused(refusal);
@@ -657,8 +685,8 @@ internal sealed partial class FisherProjectionDataService
 
         if (targets.Count == 0)
         {
-            // Not one of the registered shards by name, and never handed to the daemon's string overload, which returns without starting anything during a rebuild and would be audited as a start.
-            return FisherWords.StartNotRegistered(shown);
+            // The studio's own rule, before the daemon is called: refused (and still a value to the page: the control catches it). Not one of the registered shards by name, and never handed to the daemon's string overload, which returns without starting anything during a rebuild and would be audited as a start.
+            throw new StudioRefusedException(FisherWords.StartNotRegistered(shown));
         }
 
         List<string> refusals = [];

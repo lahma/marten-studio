@@ -1614,7 +1614,8 @@ internal sealed partial class EventDataService : IEventDataService
 
                 if (stream.Error is { } error)
                 {
-                    throw new InvalidOperationException(error.Display);
+                    // A stream id two tenants hold asks for a tenant: the studio's own rule, refused. Any other error is a read that failed.
+                    throw error.NeedsTenant ? new StudioRefusedException(error.Display) : new InvalidOperationException(error.Display);
                 }
 
                 if (!stream.Exists)

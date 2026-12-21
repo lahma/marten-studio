@@ -522,10 +522,10 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             ISubscriptionSource source = FindSource(resolved.Store, projectionName)
                 ?? throw UnknownProjection(projectionName);
 
-            // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not (JasperFx 2.86+).
+            // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not (JasperFx 2.86+). The daemon's own state, not a rule of the studio's: failed.
             if (RebuildRefusal(daemon, resolved, source) is { } refusal)
             {
-                audit.Record(action, source.Name, StudioActionOutcome.Refused, refusal, StudioCapability.RebuildProjections, scope);
+                audit.Record(action, source.Name, StudioActionOutcome.Failed, refusal, StudioCapability.RebuildProjections, scope);
                 return OperationStart.Refused("Rebuild", source.Name, refusal);
             }
 
@@ -1667,8 +1667,8 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             {
                 // Refused as a value, like the coordinator refusal below and for the same reason: nothing
                 // failed, nothing was changed, and there is nothing here the visitor could do about it.
-                // The system that runs these projections is the one that starts and stops them.
-                audit.Record(action, target, StudioActionOutcome.Refused, hosting.Explanation, capability, scope);
+                // The system that runs these projections is the one that starts and stops them. A state of the daemon's hosting, not a rule of the studio's: failed.
+                audit.Record(action, target, StudioActionOutcome.Failed, hosting.Explanation, capability, scope);
 
                 return DaemonControlResult.Refused(hosting.Explanation);
             }
@@ -1697,10 +1697,24 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
             // A control the daemon did not do is refused, not done: audited as such, with the daemon's reason, and shown
             // as a hint rather than a success toast. From JasperFx 2.86 a start during a rebuild returned quietly and was
-            // audited here as a success - StartAgentCheckedAsync is what reads whether anything started.
-            if (await operation(daemon, hosting, resolved, cancellationToken).ConfigureAwait(false) is { } refusal)
+            // audited here as a success - StartAgentCheckedAsync is what reads whether anything started. The daemon was called, so what it declined is failed, never refused.
+            string? declined;
+
+            try
             {
-                audit.Record(action, target, StudioActionOutcome.Refused, refusal, capability, scope);
+                declined = await operation(daemon, hosting, resolved, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StudioRefusedException refused)
+            {
+                // The studio's own rule refused the name before the daemon was called: refused, and still a value to the page.
+                audit.Record(action, target, StudioActionOutcome.Refused, refused.Message, capability, scope);
+
+                return DaemonControlResult.Refused(refused.Message);
+            }
+
+            if (declined is { } refusal)
+            {
+                audit.Record(action, target, StudioActionOutcome.Failed, refusal, capability, scope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
                 return DaemonControlResult.Refused(refusal);

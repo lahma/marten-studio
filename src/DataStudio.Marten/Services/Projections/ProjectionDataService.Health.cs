@@ -396,7 +396,8 @@ internal sealed partial class ProjectionDataService
             }
             else
             {
-                return shardName + " was not started: it is not an async projection, subscription or shard this store registers.";
+                // The studio's own rule, before the daemon is called: refused (and still a value to the page: the control catches it).
+                throw new StudioRefusedException(shardName + " was not started: it is not an async projection, subscription or shard this store registers.");
             }
         }
 
