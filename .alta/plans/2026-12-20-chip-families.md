@@ -26,7 +26,10 @@ its own. Neither belongs in a patch release's critical path. #207 lands on main 
   - Step 2 moved `ms-follow-pill` only; the six it left are below.
   - The link chip in a table cell takes the plain chip's text colour. A toned or inked link chip in a cell needs a rule of its own, which the
     packet that draws the first one writes.
-- [ ] S2b-2. **The flat tints and the bordered statuses** (steps 3 and 4).
+- [x] S2b-2. **The flat tints and the bordered statuses** (steps 3 and 4). All eight classes moved: `ms-index-flag`, `ms-maint-badge`,
+  `ms-verdict-badge` and `ms-stores-chip`, then `ms-event-flag`, `ms-drift-badge`, `ms-db-badge` and `ms-env-badge`. Tests pin the tone each
+  component chooses, not only its hook. `ms-follow-pill`'s residual became `white-space: inherit`, the identity, where S2b-1's `normal` would
+  have wrapped it inside a no-wrap parent (no page has one).
 - [ ] S2b-3. **The count badge** as a new `ms-count`, with solid tones and a dot. `ms-nav-badge` becomes a layout hook.
 - [ ] S3, task `mczr`. **The visible normalization** (below), after S2b-3.
 
