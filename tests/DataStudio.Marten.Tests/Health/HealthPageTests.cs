@@ -406,9 +406,22 @@ public class HealthPageTests
         IElement health = nav.FindAll("a.ms-nav-link").Single(static x => x.GetAttribute("href")?.Split('?')[0] == "postgres/health");
         IElement badge = health.QuerySelector(".ms-nav-badge")!;
         badge.TextContent.Trim().Should().Be("3");
-        badge.ClassList.Should().Contain("ms-nav-badge-danger");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-danger"]).And.NotContain("ms-count-dot");
         badge.GetAttribute("aria-label").Should().StartWith("1 critical finding and 2 warnings");
         health.QuerySelector(".ms-nav-link-text")!.TextContent.Trim().Should().Be("Health", "a badge never joins the link's name");
+    }
+
+    [Fact]
+    public async Task The_health_entry_wears_an_amber_count_when_the_worst_finding_is_a_warning()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.NavBadges.Health = new HealthGlance(DateTimeOffset.UtcNow, 0, 2, [new HealthGlanceItem("default|db|D01", "Pinned")]);
+
+        var nav = context.Render<NavMenu>();
+
+        IElement badge = nav.FindAll("a.ms-nav-link").Single(static x => x.GetAttribute("href")?.Split('?')[0] == "postgres/health").QuerySelector(".ms-nav-badge")!;
+        badge.TextContent.Trim().Should().Be("2");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-warning"]).And.NotContain(["ms-count-danger", "ms-count-dot"]);
     }
 
     [Fact]

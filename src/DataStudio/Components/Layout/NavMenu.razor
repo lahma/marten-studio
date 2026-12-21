@@ -58,7 +58,7 @@
                                     @if (BadgeFor(entry.BadgeKey) is { } folded)
                                     {
                                         @* What needs attention is never folded away (D55): the badges of the section's entries stand on its summary while it is folded. *@
-                                        <span class="ms-nav-badge @folded.CssClass" title="@entry.Label: @folded.TitleNow" aria-label="@entry.Label: @folded.TitleNow" @key="entry.Label">@folded.Text</span>
+                                        <span class="@("ms-nav-badge ms-count ms-count-" + folded.ToneWord + (folded.IsDot ? " ms-count-dot" : null))" title="@entry.Label: @folded.TitleNow" aria-label="@entry.Label: @folded.TitleNow" @key="entry.Label">@folded.Text</span>
                                     }
                                 }
                             </span>
@@ -94,7 +94,7 @@
                                                 @* A sibling of the label, never part of it: the link's text is what a
                                                    screen reader announces and what every navigation test matches on, and
                                                    a count folded into it would change the name of the page. *@
-                                                <span class="ms-nav-badge @badge.CssClass" title="@badge.TitleNow" aria-label="@badge.TitleNow">
+                                                <span class="@("ms-nav-badge ms-count ms-count-" + badge.ToneWord + (badge.IsDot ? " ms-count-dot" : null))" title="@badge.TitleNow" aria-label="@badge.TitleNow">
                                                     @badge.Text
                                                 </span>
                                             }

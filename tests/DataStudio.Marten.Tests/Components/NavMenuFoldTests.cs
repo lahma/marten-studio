@@ -101,7 +101,7 @@ public class NavMenuFoldTests
 
         IElement badge = summary.QuerySelector(".ms-rail-fold-badges .ms-nav-badge")!;
         badge.TextContent.Trim().Should().Be("12");
-        badge.ClassList.Should().Contain("ms-nav-badge-danger");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-danger"]).And.NotContain("ms-count-dot", "a number is not a dot");
         badge.GetAttribute("title").Should().StartWith("Dead letters: ").And.Contain("could not apply");
         badge.GetAttribute("aria-label").Should().Be(badge.GetAttribute("title"), "a badge is named by its own label, as an entry's badge is, so the summary's name (its content) holds it");
         summary.QuerySelector(".ms-rail-fold-badges")!.HasAttribute("aria-hidden").Should().BeFalse("the strip is not drawn while the section is open, and read with the summary while it is folded");
@@ -157,9 +157,29 @@ public class NavMenuFoldTests
         IElement badge = tile.QuerySelector(".ms-front-tile-badge")!;
         badge.QuerySelector(".ms-nav-badge")!.TextContent.Trim().Should().Be("12");
         badge.QuerySelector(".ms-nav-badge")!.GetAttribute("aria-hidden").Should().Be("true", "the sentence beside it is its name");
+        badge.QuerySelector(".ms-nav-badge")!.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-danger"], "the front page draws the rail's badge in the same tone");
         badge.QuerySelector(".ms-front-tile-badge-text")!.TextContent.Should().Contain("Dead letters: ").And.Contain("could not apply", "the state is said in words, not colour alone");
         badge.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a notice that changes how to read the page stays visible");
         page.FindAll(".ms-front-tile")[^1].QuerySelector(".ms-front-tile-badges").Should().BeNull("another module's tile wears none of this module's badges");
+    }
+
+    [Fact]
+    public async Task The_front_pages_tile_draws_an_amber_dot_for_a_badge_with_no_number()
+    {
+        await using StudioComponentContext context = new(Support.SecondModule.AddTo);
+        context.NavBadges.ProjectionsNeedAttention = true;
+        context.NavBadges.ProjectionsExplanation = "OrderSummary:All is 5,000 events behind";
+        context.Catalog.WithStore("default", "Default", databaseIdentities: "localhost.marten");
+        await context.State.EnsureInitializedAsync(Token);
+
+        IRenderedComponent<Front> page = context.Render<Front>();
+        context.Render<NavMenu>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-front-tile-badge").Should().ContainSingle());
+        IElement badge = page.Find(".ms-front-tile-badge .ms-nav-badge");
+
+        badge.TextContent.Trim().Should().BeEmpty("a dot carries no number");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-warning", "ms-count-dot"]).And.NotContain("ms-count-danger");
     }
 
     [Fact]

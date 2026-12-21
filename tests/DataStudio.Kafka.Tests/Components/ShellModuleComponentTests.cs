@@ -310,10 +310,11 @@ public class ShellModuleComponentTests
 
         rail.WaitForAssertion(() => Reveals().Should().ContainSingle());
 
-        module.Badges[FakeHostModule.BadgeKey] = new StudioNavBadge("3", "ms-nav-badge-danger", "3 findings");
+        module.Badges[FakeHostModule.BadgeKey] = new StudioNavBadge("3", StudioNavBadgeTone.Danger, "3 findings");
         await module.ChangedAsync();
 
         rail.WaitForAssertion(() => rail.Find(".ms-nav-badge").TextContent.Trim().Should().Be("3"));
+        rail.Find(".ms-nav-badge").ClassList.Should().Contain(["ms-count", "ms-count-danger"]).And.NotContain("ms-count-dot");
 
         // A render on the renderer's own thread settles whatever the badge's render left to do before the count is read.
         rail.Render();

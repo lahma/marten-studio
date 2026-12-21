@@ -190,7 +190,8 @@ public class DatabaseModuleRailTests
 
         badges.Should().NotBeNull();
         badges![StudioNavBadgeKeys.Health].Text.Should().Be("1");
-        badges[StudioNavBadgeKeys.Health].CssClass.Should().Be("ms-nav-badge-danger");
+        badges[StudioNavBadgeKeys.Health].Tone.Should().Be(StudioNavBadgeTone.Danger, "a critical finding is the danger tone");
+        badges[StudioNavBadgeKeys.Health].IsDot.Should().BeFalse();
         badges[StudioNavBadgeKeys.Health].Title.Should().StartWith("1 critical finding, as of ");
         badges.Keys.Should().Contain(static x => x != StudioNavBadgeKeys.Health, "the dead-letter badge passes through as the indicator service read it");
     }

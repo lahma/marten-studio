@@ -87,7 +87,8 @@ public sealed class FisherKitFindAndNavTests
         IReadOnlyDictionary<string, DataStudio.Services.Settings.StudioNavBadge> badges = await contributor.ReadAsync(scope, Token);
 
         badges[StoreNavigation.DeadLettersBadge].Text.Should().Be("2");
-        badges[StoreNavigation.DeadLettersBadge].CssClass.Should().Contain("danger");
+        badges[StoreNavigation.DeadLettersBadge].Tone.Should().Be(DataStudio.Services.Settings.StudioNavBadgeTone.Danger);
+        badges[StoreNavigation.DeadLettersBadge].IsDot.Should().BeFalse("a count is a number, not a dot");
     }
 
     [Fact]

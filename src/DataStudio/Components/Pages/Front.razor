@@ -46,7 +46,7 @@
                                 @foreach ((string label, StudioNavBadge badge) in shown)
                                 {
                                     <span class="ms-front-tile-badge" @key="label">
-                                        <span class="ms-nav-badge @badge.CssClass" aria-hidden="true">@badge.Text</span>
+                                        <span class="@("ms-nav-badge ms-count ms-count-" + badge.ToneWord + (badge.IsDot ? " ms-count-dot" : null))" aria-hidden="true">@badge.Text</span>
                                         <span class="ms-front-tile-badge-text">@label: @badge.TitleNow</span>
                                     </span>
                                 }

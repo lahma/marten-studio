@@ -855,7 +855,7 @@ public class StudioLayoutTests
         IElement badge = Badge(layout, "Dead letters")!;
 
         badge.TextContent.Trim().Should().Be("12");
-        badge.ClassList.Should().Contain("ms-nav-badge-danger");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-danger"]).And.NotContain("ms-count-dot");
         badge.GetAttribute("title").Should().Contain("could not apply");
     }
 
@@ -908,7 +908,7 @@ public class StudioLayoutTests
 
         IElement badge = Badge(layout, "Projections")!;
 
-        badge.ClassList.Should().Contain("ms-nav-badge-dot").And.Contain("ms-nav-badge-warning");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-warning", "ms-count-dot"]).And.NotContain("ms-count-danger");
         badge.TextContent.Trim().Should().BeEmpty("a count of 'needs attention' would mean nothing");
         badge.GetAttribute("title").Should().Be("OrderSummary:All is 5,000 events behind");
         badge.GetAttribute("aria-label").Should().Be("OrderSummary:All is 5,000 events behind");
