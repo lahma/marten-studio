@@ -51,8 +51,8 @@ floor, not the answer. Full text: [ui.md](../../docs/maintainers/ui.md#d25).
 
 **D26 — The stylesheet's UX sections are appended in cascade order, and later wins on purpose.** Each packet's new rules
 go in a titled section appended to `src/DataStudio/wwwroot/css/studio.css`, and a section that re-declares an earlier selector wins by source order
-on purpose. Edit an existing rule in place only where the packet's report says so. The chip family's base is `.ms-chip` in section 27,
-edited in place; its modifiers and the classes that ride on it come after it, and no later section re-declares them. Full text:
+on purpose. Edit an existing rule in place only where the packet's report says so. The shared bases are `.ms-chip` and `.ms-count` in section 27,
+edited in place; their modifiers and the classes that ride on them come after them, and no later section re-declares them. Full text:
 [ui.md](../../docs/maintainers/ui.md#d26).
 
 **D34 — A module joins the shell: the Kafka module is one, and so are the database modules.** `AddKafka()`, `AddPostgres()` and

@@ -153,7 +153,7 @@ internal static class StoreNavBadges
         {
             badges[StoreNavigation.DeadLettersBadge] = new StudioNavBadge(
                 count.ToString("N0", CultureInfo.InvariantCulture),
-                "ms-nav-badge-danger",
+                StudioNavBadgeTone.Danger,
                 count == 1
                     ? "One event the async daemon could not apply"
                     : string.Create(CultureInfo.InvariantCulture, $"{count:N0} events the async daemon could not apply"));
@@ -163,7 +163,7 @@ internal static class StoreNavBadges
         {
             badges[StoreNavigation.ProjectionsBadge] = new StudioNavBadge(
                 string.Empty,
-                "ms-nav-badge-dot ms-nav-badge-warning",
+                StudioNavBadgeTone.Warning,
                 projectionsExplanation ?? "A projection needs attention");
         }
 

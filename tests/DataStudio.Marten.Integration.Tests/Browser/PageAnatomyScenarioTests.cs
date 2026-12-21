@@ -3425,7 +3425,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
                     const real = strip.querySelectorAll('.ms-nav-badge').length;
                     while (strip.querySelectorAll('.ms-nav-badge').length < 2) {
                         const badge = document.createElement('span');
-                        badge.className = strip.querySelectorAll('.ms-nav-badge').length === 0 ? 'ms-nav-badge ms-nav-badge-danger' : 'ms-nav-badge ms-nav-badge-dot ms-nav-badge-warning';
+                        badge.className = strip.querySelectorAll('.ms-nav-badge').length === 0 ? 'ms-nav-badge ms-count ms-count-danger' : 'ms-nav-badge ms-count ms-count-warning ms-count-dot';
                         badge.textContent = strip.querySelectorAll('.ms-nav-badge').length === 0 ? '12' : '';
                         strip.appendChild(badge);
                     }

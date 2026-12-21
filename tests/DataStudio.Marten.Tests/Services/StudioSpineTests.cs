@@ -400,9 +400,11 @@ public class StudioSpineTests
         IReadOnlyDictionary<string, StudioNavBadge> badges = StoreNavBadges.From(1234, projectionsNeedAttention: true, "OrderSummary:All is 5,000 events behind");
 
         badges[StoreNavigation.DeadLettersBadge].Should().Be(
-            new StudioNavBadge("1,234", "ms-nav-badge-danger", "1,234 events the async daemon could not apply"));
+            new StudioNavBadge("1,234", StudioNavBadgeTone.Danger, "1,234 events the async daemon could not apply"));
         badges[MartenDescriptor.ProjectionsBadge].Should().Be(
-            new StudioNavBadge(string.Empty, "ms-nav-badge-dot ms-nav-badge-warning", "OrderSummary:All is 5,000 events behind"));
+            new StudioNavBadge(string.Empty, StudioNavBadgeTone.Warning, "OrderSummary:All is 5,000 events behind"));
+        badges[MartenDescriptor.ProjectionsBadge].IsDot.Should().BeTrue("a shard that needs a look has no number, so it is a dot");
+        badges[StoreNavigation.DeadLettersBadge].IsDot.Should().BeFalse();
 
         StoreNavBadges.From(1, false, null)[StoreNavigation.DeadLettersBadge].Title.Should().Be("One event the async daemon could not apply");
         StoreNavBadges.From(0, false, null).Should().BeEmpty("zero draws no badge");

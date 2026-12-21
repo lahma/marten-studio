@@ -178,7 +178,7 @@ public class HealthWithheldPageTests
 
         IElement badge = HealthEntry(nav).QuerySelector(".ms-nav-badge")!;
         badge.TextContent.Trim().Should().Be("1", "a withheld finding is said, never counted");
-        badge.ClassList.Should().Contain("ms-nav-badge-danger");
+        badge.ClassList.Should().Contain(["ms-nav-badge", "ms-count", "ms-count-danger"]);
         badge.GetAttribute("aria-label").Should().StartWith("1 critical finding, and 3 findings not shown to you, as of ");
     }
 

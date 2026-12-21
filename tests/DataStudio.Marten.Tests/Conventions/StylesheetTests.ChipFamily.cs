@@ -284,7 +284,7 @@ public partial class StylesheetTests
     }
 
     /// <summary>
-    /// No C# source names a chip class: the scan of the markup sees every rider only while the classes are written in it. A component that builds a
+    /// No C# source names a chip or count class: the scan of the markup sees every rider only while the classes are written in it. A component that builds a
     /// chip's classes in code adds its riders to <see cref="ChipRidersSetInCode" /> instead.
     /// </summary>
     [Fact]
@@ -301,7 +301,7 @@ public partial class StylesheetTests
                 continue;
             }
 
-            if (Regex.IsMatch(File.ReadAllText(file), @"""[^""\n]*\bms-chip\b", RegexOptions.None, TimeSpan.FromSeconds(10)))
+            if (Regex.IsMatch(File.ReadAllText(file), @"""[^""\n]*\b(ms-chip|ms-count)\b", RegexOptions.None, TimeSpan.FromSeconds(10)))
             {
                 named.Add(Path.GetRelativePath(src, file));
             }

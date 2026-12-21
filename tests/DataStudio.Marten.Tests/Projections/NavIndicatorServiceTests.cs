@@ -515,7 +515,7 @@ public class NavIndicatorServiceTests
             }
 
             return Task.FromResult<IReadOnlyDictionary<string, StudioNavBadge>>(
-                badges.ToDictionary(static x => x.Key, static x => new StudioNavBadge(x.Text, "ms-nav-badge", x.Text), StringComparer.Ordinal));
+                badges.ToDictionary(static x => x.Key, static x => new StudioNavBadge(x.Text, StudioNavBadgeTone.Danger, x.Text), StringComparer.Ordinal));
         }
     }
 

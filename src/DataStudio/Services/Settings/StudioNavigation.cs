@@ -51,12 +51,32 @@ internal sealed record StudioNavItem(
     public bool Exact { get; init; }
 }
 
+/// <summary>The tone a sidebar badge is drawn in: the colour of what it counts, which the markup spells as the count's tone.</summary>
+internal enum StudioNavBadgeTone
+{
+    /// <summary>Something is critical, or lost: a dead letter, a critical finding.</summary>
+    Danger,
+
+    /// <summary>Something needs attention: a warning, a shard that is behind.</summary>
+    Warning,
+}
+
 /// <summary>What one sidebar badge renders as.</summary>
 /// <param name="Text">The count, or empty for a dot.</param>
-/// <param name="CssClass">The badge's <c>ms-nav-badge-*</c> classes.</param>
+/// <param name="Tone">The tone the badge is drawn in.</param>
 /// <param name="Title">Its tooltip and accessible name, as it was spelt when the badge was read.</param>
-internal sealed record StudioNavBadge(string Text, string CssClass, string Title)
+internal sealed record StudioNavBadge(string Text, StudioNavBadgeTone Tone, string Title)
 {
+    /// <summary>Whether the badge is a dot: a badge with no number says only that something needs a look, and its tooltip says what.</summary>
+    public bool IsDot => Text.Length == 0;
+
+    /// <summary>The tone as a word, <c>danger</c> or <c>warning</c>, for the markup to build the count's tone class from.</summary>
+    public string ToneWord => Tone switch
+    {
+        StudioNavBadgeTone.Warning => "warning",
+        _ => "danger",
+    };
+
     /// <summary>
     /// Spells the title again, for a badge whose title holds a time (the health badge's "as of"): the rail draws <see cref="TitleNow" />, so a
     /// change of the visitor's time zone is drawn on the badge from the data it was read with, without reading anything again. A badge with no

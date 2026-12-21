@@ -1845,6 +1845,40 @@ a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactiv
     anchor-name: --ms-capability-anchor;
 }
 
+/* The count (#207, D26): the second shared base of this section, beside the chip. A solid pill that holds a number, or no text at all and is a dot. A page's own class
+   rides on it for its layout and says nothing of the look. The tones are the two a count is drawn in, a background from the tone and the inverse text. */
+.ms-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 var(--ms-space-xs);
+    border-radius: var(--ms-radius-full);
+    font-size: var(--ms-font-size-xs);
+    font-weight: var(--ms-font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.ms-count-danger {
+    background: var(--ms-color-danger);
+    color: var(--ms-color-text-inverse);
+}
+
+.ms-count-warning {
+    background: var(--ms-color-warning);
+    color: var(--ms-color-text-inverse);
+}
+
+/* A dot rather than a number: "a shard needs looking at" has no count that would mean anything in eight pixels, and the tooltip carries the reason. */
+.ms-count-dot {
+    min-width: 0.5rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    padding: 0;
+}
+
 /* Native popover - no positioning library, no third-party menu component. */
 .ms-popover {
     border: 1px solid var(--ms-color-border);
@@ -5660,39 +5694,10 @@ a.ms-event-chip:focus-visible {
    is pushed to the end of the row rather than inserted into the label.
    -------------------------------------------------------------------------- */
 
+/* ms-count and its tone (-danger or -warning, and -dot when it has no number); a badge on a link is at the end of its row and does not shrink. */
 .ms-nav-badge {
     margin-left: auto;
     flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
-    padding: 0 var(--ms-space-xs);
-    border-radius: var(--ms-radius-full);
-    font-size: var(--ms-font-size-xs);
-    font-weight: var(--ms-font-weight-semibold);
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-}
-
-.ms-nav-badge-danger {
-    background: var(--ms-color-danger);
-    color: var(--ms-color-text-inverse);
-}
-
-.ms-nav-badge-warning {
-    background: var(--ms-color-warning);
-    color: var(--ms-color-text-inverse);
-}
-
-/* A dot rather than a number: "a shard needs looking at" has no count that
-   would mean anything in eight pixels, and the tooltip carries the reason. */
-.ms-nav-badge-dot {
-    min-width: 0.5rem;
-    width: 0.5rem;
-    height: 0.5rem;
-    padding: 0;
 }
 
 /* --------------------------------------------------------------------------
