@@ -1,6 +1,6 @@
 ---
 title: One family each for chips, badges and buttons (#207), then the chips' visible normalization (task mczr)
-status: in-progress
+status: done
 created: 2026-12-20
 summary: '#207 moves the stylesheet''s 127 chip-like classes and its two button families onto shared bases without changing what any page shows, proven by a before-and-after computed-style capture. Task mczr then makes the chips look alike on purpose: one border colour, one tone recipe, one padding, one height per density, and ms-badge in the chip''s box, as a visible change of its own.'
 ---
