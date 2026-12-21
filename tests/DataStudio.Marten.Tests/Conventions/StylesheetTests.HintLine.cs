@@ -24,6 +24,25 @@ public partial class StylesheetTests
         RuleProperties(Rule(IconHint)).Should().Equal("margin-block", "vertical-align");
     }
 
+    /// <summary>
+    /// The Connection page's hints (beside a setting's name, a subtitle or a section's title) take the hint's own alignment: that rule once said <c>vertical-align: middle</c> at the same
+    /// specificity as the icon hint's and later in the file, which made a section's title a pixel taller than its text.
+    /// </summary>
+    [Theory]
+    [InlineData(".ms-conn-report .ms-conn-keyword .ms-hint")]
+    [InlineData(".ms-conn-report .ms-conn-subtitle .ms-hint")]
+    [InlineData(".ms-conn-report .ms-conn-section .ms-section-title .ms-hint")]
+    public void The_connection_pages_hints_do_not_realign_the_hint(string selector)
+    {
+        foreach (string rule in Matches(selector))
+        {
+            RuleProperties(rule).Should().NotContain("vertical-align", "the hint's own rule aligns it to its line's top, and a later rule of the same weight would undo it");
+            RuleProperties(rule).Should().NotContain("margin-block").And.NotContain("margin");
+        }
+
+        Matches(selector).Should().NotBeEmpty();
+    }
+
     /// <summary>The text variant already sits in its line, so no rule of the line is written for it.</summary>
     [Fact]
     public void The_text_hint_is_left_in_its_line_as_it_was()

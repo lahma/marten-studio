@@ -18690,13 +18690,13 @@ dialog.ms-modal::backdrop {
     margin-bottom: 0;
 }
 
-/* A hint beside a setting's name or a section's title sits on the text's line, a space away from it, and keeps the heading's weight off its button. */
+/* A hint beside a setting's name or a section's title sits on the text's line, a space away from it, and keeps the heading's weight off its button. Its alignment is the hint's own
+   (top, with a box of one line: the button is centred on the line and the line does not grow); a `middle` here, at the same specificity as that rule and later, made a title one pixel taller. */
 .ms-conn-report .ms-conn-keyword .ms-hint,
 .ms-conn-report .ms-conn-subtitle .ms-hint,
 .ms-conn-report .ms-conn-section .ms-section-title .ms-hint {
     margin-left: var(--ms-space-xs);
     font-weight: var(--ms-font-weight-normal);
-    vertical-align: middle;
 }
 
 /* ===== UX3-PROJECTIONS: the Projections page's status line and its folded daemon panel (D55) ===== */
