@@ -52,6 +52,10 @@ internal sealed record FisherStoreRegistration(string Key, string DisplayName, T
 /// <para>
 /// A store that will not build is cached as unavailable for ten seconds and logged once per window (the shared event 9210, with the exception's type and never its words).
 /// </para>
+/// <para>
+/// A failure that belongs to the caller's own scope is not the store's and is never cached: the registry is a singleton and the provider it is handed is a circuit's, so the container's own
+/// disposal passes through (see <see cref="TryResolve" />).
+/// </para>
 /// </remarks>
 internal sealed class FisherStoreRegistry
 {
@@ -107,6 +111,11 @@ internal sealed class FisherStoreRegistry
     }
 
     /// <summary>Builds the store behind <paramref name="registration" />, or says why it could not be built.</summary>
+    /// <remarks>
+    /// An <see cref="ObjectDisposedException" /> of the container itself (<c>ObjectName</c> is <c>IServiceProvider</c>: the caller's circuit was disposed mid-load, or the host is shutting down) is the
+    /// caller's failure and not the store's: like a cancellation it propagates, is not cached and is not logged here, so one visitor's closed circuit never marks the store unavailable for every other
+    /// visitor. A disposal of any other object, thrown by the store's own construction, is a store failure as before.
+    /// </remarks>
     /// <param name="registration">A registration this registry answered.</param>
     /// <param name="provider">The container to resolve the store from.</param>
     /// <param name="store">The store, when available.</param>
@@ -141,7 +150,7 @@ internal sealed class FisherStoreRegistry
 
             return StoreAvailability.Available;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException && !IsCallerDisposed(exception))
         {
             // The exception's type and never its words: what a failed store says may carry the host's own text, and a connection string is a secret (D33).
             string type = exception.GetType().Name;
@@ -273,6 +282,13 @@ internal sealed class FisherStoreRegistry
 
         return display.ToString();
     }
+
+    /// <summary>
+    /// Whether <paramref name="exception" /> is the container's own disposal - the caller's scope (a circuit that went away mid-load) or the host shutting down - which is the caller's failure and not the store's.
+    /// Another object's disposal, thrown by a store's own construction, is still a store failure.
+    /// </summary>
+    private static bool IsCallerDisposed(Exception exception) =>
+        exception is ObjectDisposedException { ObjectName: nameof(IServiceProvider) };
 
     private IReadOnlyList<FisherStoreRegistration> Scan()
     {

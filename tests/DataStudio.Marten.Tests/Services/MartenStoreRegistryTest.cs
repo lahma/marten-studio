@@ -183,6 +183,59 @@ public class MartenStoreRegistryTest
         attempts.Should().Be(2, "the window has passed, so the store is tried again");
     }
 
+    /// <summary>
+    /// A circuit's scope disposed mid-load is the caller's own failure, not the store's: it passes through, nothing is cached and nothing is logged, so the next visitor's live scope still gets the store.
+    /// </summary>
+    [Fact]
+    public void A_disposed_callers_scope_passes_through_and_poisons_nothing()
+    {
+        var capture = new CapturingLoggerProvider();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(capture.CreateFactory());
+        services.AddMarten(x => x.Connection(DummyConnectionString));
+
+        var registry = new MartenStoreRegistry(services);
+        using var provider = services.BuildServiceProvider();
+        var registration = registry.Registrations(includeAncillaryStores: true)[0];
+
+        var scope = provider.CreateScope();
+        var scoped = scope.ServiceProvider;
+        scope.Dispose();
+
+        var act = () => registry.TryResolve(registration, scoped, out _);
+
+        act.Should().Throw<ObjectDisposedException>().Which.ObjectName.Should().Be(nameof(IServiceProvider));
+        capture.Entries.Should().BeEmpty("a disposed caller is not a store failure and is not logged as one");
+
+        using var live = provider.CreateScope();
+        var availability = registry.TryResolve(registration, live.ServiceProvider, out var store);
+
+        availability.IsAvailable.Should().BeTrue("the disposed scope cached nothing");
+        store.Should().NotBeNull();
+    }
+
+    /// <summary>The filter is precise: another object's disposal, thrown by a store's own construction, is still the store's failure.</summary>
+    [Fact]
+    public void A_disposal_of_another_object_while_building_a_store_is_still_cached_as_a_failure()
+    {
+        var attempts = 0;
+        var services = new ServiceCollection();
+        services.AddSingleton<IBrokenStore>(_ =>
+        {
+            attempts++;
+            throw new ObjectDisposedException("SomeOtherObject");
+        });
+
+        var registry = new MartenStoreRegistry(services, new FakeTimeProvider(DateTimeOffset.UnixEpoch));
+        using var provider = services.BuildServiceProvider();
+        var registration = registry.Registrations(includeAncillaryStores: true).Single();
+
+        registry.TryResolve(registration, provider, out _).IsAvailable.Should().BeFalse();
+        registry.TryResolve(registration, provider, out _).IsAvailable.Should().BeFalse();
+
+        attempts.Should().Be(1, "the failure was cached");
+    }
+
     [Theory]
     [InlineData("IInvoicingStore", "Invoicing Store")]
     [InlineData("InvoicingStore", "Invoicing Store")]
