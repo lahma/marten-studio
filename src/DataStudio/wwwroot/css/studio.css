@@ -16888,9 +16888,11 @@ dialog.ms-modal::backdrop {
 
 /* The icon-only hint keeps its 24 px target (WCAG 2.2, 2.5.8: the button below is 1.5rem square) and its layout box takes no more than the text line it stands in: a block
    margin of half what the line is short of the button (negative, since the button is taller than a line of small print) makes the hint's margin box exactly one line, and it is aligned
-   to the line's top, so the button overflows the line's box, centred on it, instead of growing it. A fact, a table cell, a header or a bar of controls keeps the height of its text.
+   to the line's top, so the button overflows the line's box, centred on it, instead of growing it. In a flex container (a fact, a section title) it is centred on the line, not aligned by baseline, which would set its
+   24 px box on the text's baseline. A fact, a table cell, a header or a bar of controls keeps the height of its text.
    An edit in place of the hint's own rules (task 8n3s, D26); the text variant below already sits in its line and is left as it is. */
 .ms-hint:has(> .ms-hint-button:not(.ms-hint-button-text)) {
+    align-self: center;
     margin-block: calc((1lh - 1.5rem) / 2);
     vertical-align: top;
 }
@@ -18067,11 +18069,8 @@ dialog.ms-modal::backdrop {
     line-height: inherit;
 }
 
-/* A fact's note is centred on the fact's text line, and the dot above is anchored to that line's top (`top: 0`, the line's own height), whether or not the fact has a note: an edit in
-   place of the fact's own rules (task 8n3s, D26). */
-.ms-fact > .ms-hint {
-    align-self: center;
-}
+/* The dot is anchored to the top of the fact's text line (`top: 0`, the line's own height), whether or not the fact has a note: an edit in place of the fact's own rule (task 8n3s, D26).
+   A fact's note is centred on that line by the hint's own rule. */
 
 .ms-fact-link {
     display: inline-flex;

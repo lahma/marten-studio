@@ -128,14 +128,8 @@ public partial class StylesheetTests
             .Select(static m => m.Groups["name"].Value)
             .Distinct()];
         classes.Should().NotBeEmpty();
-        System.Text.RegularExpressions.Regex.Matches(Ux3PartsSection(), @"\.ms-hint(?![A-Za-z0-9_-])", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
-            .Should().HaveCount(1, "the hint is named by one rule of this section, the fact's note");
 
-        // The one class of an earlier section that the parts section names on purpose: the info hint, which a fact's note is, centred on the fact's line (task 8n3s). It is named only in
-        // the compound selector of that one rule (.ms-fact > .ms-hint), so the hint is changed nowhere else.
-        string[] namedOnPurpose = ["ms-hint"];
-
-        foreach (string name in classes.Where(x => !namedOnPurpose.Contains(x, StringComparer.Ordinal)))
+        foreach (string name in classes)
         {
             System.Text.RegularExpressions.Regex.IsMatch(earlier, @"\." + System.Text.RegularExpressions.Regex.Escape(name) + @"(?![A-Za-z0-9_-])", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
                 .Should().BeFalse($"'.{name}' is declared before this section; the section would change it everywhere it is used");
