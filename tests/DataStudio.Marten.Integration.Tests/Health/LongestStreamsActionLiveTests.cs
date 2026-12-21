@@ -261,7 +261,7 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
 
         result.Outcome.Should().Be(HealthActionOutcome.TimedOut);
         result.Reason.Should().Be("mt_streams is locked for a schema change right now, so the read would queue behind it; try again later.");
-        host.Audit().First().Succeeded.Should().BeFalse("the ring is newest first");
+        host.Audit().First().Outcome.Should().Be(StudioActionOutcome.Failed, "the ring is newest first");
 
         await migration.RollbackAsync(Token);
         (await host.PressAsync()).Outcome.Should().Be(HealthActionOutcome.Done, "the lock is gone, so is the timeout");
@@ -316,7 +316,7 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
 
         StudioActionLogEntry entry = host.Audit().Should().ContainSingle().Subject;
         entry.Should().Match<StudioActionLogEntry>(static x =>
-            x.Succeeded && x.Action == "Find the longest streams" && x.Target == "the event store's streams (mt_streams)" && x.Capability == null);
+            x.Outcome == StudioActionOutcome.Succeeded && x.Action == "Find the longest streams" && x.Target == "the event store's streams (mt_streams)" && x.Capability == null);
         entry.Message.Should().Be("Listed 1 of the longest live streams.");
         entry.Message.Should().NotContain(id.ToString());
         entry.Target.Should().NotContain(id.ToString());

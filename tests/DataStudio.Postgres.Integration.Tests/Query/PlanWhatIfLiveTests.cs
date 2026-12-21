@@ -7,6 +7,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Integration.Tests.Query;
 
@@ -125,7 +126,7 @@ public class PlanWhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServ
         (await CountAsync(next, "select count(*) from public.hypopg()")).Should().Be(0, "the reset ran on the same pooled backend");
         (await CountAsync(next, "select count(*) from pg_catalog.pg_prepared_statements")).Should().Be(0, "nothing is left prepared");
 
-        host.Ring.GetLatest().Should().Contain(static x => x.Action == SqlConsoleService.WhatIfAction && x.Succeeded && x.Capability == nameof(StudioCapability.RunSql));
+        host.Ring.GetLatest().Should().Contain(static x => x.Action == SqlConsoleService.WhatIfAction && x.Outcome == StudioActionOutcome.Succeeded && x.Capability == nameof(StudioCapability.RunSql));
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 
@@ -182,7 +183,7 @@ public class PlanWhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServ
         (await CountAsync(next, "select count(*) from public.hypopg()")).Should().Be(0, "the failure path reset hypopg on that backend");
         (await CountAsync(next, "select count(*) from pg_catalog.pg_prepared_statements")).Should().Be(0);
 
-        host.Ring.GetLatest().Should().Contain(static x => x.Action == SqlConsoleService.WhatIfAction && !x.Succeeded);
+        host.Ring.GetLatest().Should().Contain(static x => x.Action == SqlConsoleService.WhatIfAction && x.Outcome == StudioActionOutcome.Failed);
     }
 
     [PostgresFact]

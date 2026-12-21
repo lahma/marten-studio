@@ -494,7 +494,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
         StudioActionLogEntry entry = entries[0];
         entry.Action.Should().Be(EventDataService.SkipGroupAction);
         entry.Target.Should().Be(badMath.Key.Describe(MartenStoreText.Instance) + "; 2 events confirmed");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be("2 events marked as skipped");
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
 
@@ -555,7 +555,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
 
         StudioActionLogEntry refused = fixture.Audit.GetLatest()[0];
         refused.Action.Should().Be(EventDataService.SkipGroupAction);
-        refused.Succeeded.Should().BeFalse();
+        refused.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     /// <summary>A typed count that is not the count now is refused, audited with the count that was typed, and skips nothing.</summary>
@@ -577,7 +577,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
         StudioActionLogEntry entry = fixture.Audit.GetLatest()[0];
         entry.Action.Should().Be(EventDataService.SkipGroupAction);
         entry.Target.Should().Be(group.Key.Describe(MartenStoreText.Instance) + "; 4 events confirmed");
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [PostgresFact]
@@ -591,7 +591,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
         await skipping.Should().ThrowAsync<StudioCapabilityDeniedException>();
         (await fixture.SkippedAsync(fixture.GlobexPoison)).Should().BeEmpty();
         fixture.ReadOnlyAudit.GetLatest()[0].Should().Match<StudioActionLogEntry>(static x =>
-            x.Action == EventDataService.SkipGroupAction && !x.Succeeded && x.Target.EndsWith("; 5 events confirmed", StringComparison.Ordinal));
+            x.Action == EventDataService.SkipGroupAction && x.Outcome == StudioActionOutcome.Refused && x.Target.EndsWith("; 5 events confirmed", StringComparison.Ordinal));
     }
 
     /// <summary>The write policy is asked about the scope, as single Skip's is: a visitor it refuses skips nothing, audited as a scope denial.</summary>
@@ -610,7 +610,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
             await skipping.Should().ThrowAsync<StudioNotAuthorizedException>();
             (await fixture.SkippedAsync(fixture.GlobexPoison)).Should().BeEmpty();
             fixture.Audit.GetLatest()[0].Should().Match<StudioActionLogEntry>(static x =>
-                x.Action == EventDataService.SkipGroupAction && !x.Succeeded && x.DatabaseScope()!.TenantId == DeadLetterGroupsFixture.Globex);
+                x.Action == EventDataService.SkipGroupAction && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == DeadLetterGroupsFixture.Globex);
         }
         finally
         {

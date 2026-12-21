@@ -215,7 +215,7 @@ public class FisherSchemaServiceTests
             .Should().BeTrue("the apply wrote the file");
 
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));
         entry.Target.Should().Be("store.db");
         entry.Scope.Value.Should().BeOfType<DatabaseAuditScope>().Which.TenantId.Should().BeNull("the apply is for the file as a whole, whatever tenant was selected");
@@ -244,7 +244,7 @@ public class FisherSchemaServiceTests
 
         (await apply.Should().ThrowAsync<StudioCapabilityDeniedException>()).Which.Message.Should().Contain("FisherOptions.Capabilities.ApplySchemaChanges");
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(before.Hashes);
         FisherFileProof.Of(file.Folder).Files.Should().Equal(before.Files);
@@ -266,7 +266,7 @@ public class FisherSchemaServiceTests
         Func<Task> apply = () => ServiceOf(scope).ApplyAsync(Scope, Phrase, TestContext.Current.CancellationToken);
 
         (await apply.Should().ThrowAsync<StudioCapabilityDeniedException>()).Which.Message.Should().Contain("ReadOnly");
-        Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(before.Hashes);
     }
 
@@ -293,7 +293,7 @@ public class FisherSchemaServiceTests
 
             await apply.Should().ThrowAsync<StudioNotAuthorizedException>();
             StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-            entry.Succeeded.Should().BeFalse();
+            entry.Outcome.Should().Be(StudioActionOutcome.Refused);
             entry.Scope.Value.Should().BeOfType<DatabaseAuditScope>().Which.TenantId.Should().BeNull();
         }
 
@@ -311,7 +311,7 @@ public class FisherSchemaServiceTests
             Func<Task> apply = () => ServiceOf(scope).ApplyAsync(Scope, Phrase, ct);
 
             await apply.Should().ThrowAsync<StudioNotAuthorizedException>();
-            Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+            Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         }
 
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(before.Hashes);
@@ -338,7 +338,7 @@ public class FisherSchemaServiceTests
 
         (await apply.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(FisherWords.SchemaConfirmationMismatch);
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(FisherWords.SchemaConfirmationMismatch);
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(before.Hashes);
     }
@@ -354,7 +354,7 @@ public class FisherSchemaServiceTests
 
         result.Succeeded.Should().BeFalse();
         result.Message.Should().Contain("has not been created");
-        Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         files.Entries().Should().BeEmpty();
     }
 
@@ -470,7 +470,7 @@ public class FisherSchemaServiceTests
             (await ServiceOf(scope).PreviewAsync(acme, ct)).Refusal.Should().Be(FisherWords.SchemaNotAuthorized);
             Func<Task> apply = () => ServiceOf(scope).ApplyAsync(acme, Phrase, ct);
             await apply.Should().ThrowAsync<StudioNotAuthorizedException>();
-            Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+            Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         }
 
         // The write policy likewise: only the apply asks it.
@@ -549,7 +549,7 @@ public class FisherSchemaServiceTests
         result.Succeeded.Should().BeFalse();
         result.Message.Should().Be(FisherWords.SchemaNoFileToApply);
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(FisherWords.SchemaNoFileToApply);
 
         // The check never offers the phrase that an apply would want.
@@ -662,7 +662,7 @@ public class FisherSchemaServiceTests
         (await apply.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(FisherWords.SchemaConfirmationMismatch);
         new FileInfo(files.FileNamed("b/store.db")).Length.Should().Be(0);
         new FileInfo(files.FileNamed("a/store.db")).Length.Should().Be(0);
-        Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]

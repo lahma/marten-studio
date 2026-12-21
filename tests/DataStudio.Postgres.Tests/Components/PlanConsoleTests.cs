@@ -36,7 +36,7 @@ public class PlanConsoleTests
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Action.Should().Be(SqlConsoleService.RunSqlAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Be("explain (analyze, buffers, format json) select 1");
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
     }
@@ -52,7 +52,7 @@ public class PlanConsoleTests
         Func<Task> run = () => Console(context).PlanAsync(Scope, new PlanRunRequest("select 1", PlanMode.Plan), Token);
 
         await run.Should().ThrowAsync<StudioCapabilityDeniedException>();
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == SqlConsoleService.RunSqlAction);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == SqlConsoleService.RunSqlAction);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class PlanConsoleTests
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
         entry.Action.Should().Be(SqlConsoleService.RunSqlAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Theory]
@@ -94,7 +94,7 @@ public class PlanConsoleTests
         result.Succeeded.Should().BeFalse();
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Should().Be(sent, "what would have been sent is what is recorded");
     }
 
@@ -125,7 +125,7 @@ public class PlanConsoleTests
 
         result.Rejection!.Reason.Should().Be(SqlConsoleService.AlreadyExplainReason);
         result.Rejection.Message.Should().Be(SqlConsoleService.AlreadyExplainMessage);
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == SqlConsoleService.RunSqlAction);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == SqlConsoleService.RunSqlAction);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class PlanConsoleTests
         missing.Rejection!.Reason.Should().Be(PlanRequests.ValuesMissingReason);
         missing.Placeholders.Should().Be(1);
 
-        Ring(context).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Action == SqlConsoleService.RunSqlAction && x.Capability == nameof(StudioCapability.RunSql));
+        Ring(context).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == SqlConsoleService.RunSqlAction && x.Capability == nameof(StudioCapability.RunSql));
     }
 
     [Fact]

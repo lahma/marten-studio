@@ -138,7 +138,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture fixture) 
         }
 
         host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction).Should().HaveCount(2)
-            .And.OnlyContain(static x => !x.Succeeded && x.Capability == nameof(MartenCapabilities.BrowseDatabase));
+            .And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(MartenCapabilities.BrowseDatabase));
     }
 
     [PostgresFact]
@@ -161,7 +161,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture fixture) 
         list.Refusal.Should().Be(DatabaseRefusal.NotFound, list.Reason);
 
         host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.DefinitionAction).Should().HaveCount(2)
-            .And.OnlyContain(static x => !x.Succeeded && x.Capability == nameof(MartenCapabilities.ViewDefinitions));
+            .And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(MartenCapabilities.ViewDefinitions));
     }
 
     [PostgresFact]
@@ -232,7 +232,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture fixture) 
         refused.Reason.Should().Contain("refused ViewDefinitions").And.Contain("WriteAuthorizationPolicy");
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == DatabaseAccess.DefinitionAction).Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(MartenCapabilities.ViewDefinitions));
         entry.DatabaseScope()!.TenantId.Should().BeNull("the refused scope is the database as a whole");
         entry.Target.Should().Be(fixture.LegacySchema + ".populated_stats");

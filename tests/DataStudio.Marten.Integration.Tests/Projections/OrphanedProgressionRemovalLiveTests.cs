@@ -99,7 +99,7 @@ public class OrphanedProgressionRemovalLiveTests(PostgresFixture postgres) : IAs
         position.Should().BePositive();
 
         studio.ActionLog.GetLatest().Should().ContainSingle(x =>
-            x.Action == ProjectionDataService.RemoveOrphanAction && x.Succeeded && x.Target == OrphanRow && x.Capability == "CorrectProgression");
+            x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Succeeded && x.Target == OrphanRow && x.Capability == "CorrectProgression");
 
         (await studio.ViewAsync()).Orphans.Rows.Should().ContainSingle().Which.Name.Should().Be(OtherOrphan);
     }
@@ -124,7 +124,7 @@ public class OrphanedProgressionRemovalLiveTests(PostgresFixture postgres) : IAs
         (await studio.RemoveAsync("HighWaterMark")).Message.Should().Be(OrphanWording.RemovalNoLongerOrphan);
         (await PositionAsync("HighWaterMark")).Should().NotBeNull();
 
-        studio.ActionLog.GetLatest().Where(static x => x.Action == ProjectionDataService.RemoveOrphanAction && !x.Succeeded)
+        studio.ActionLog.GetLatest().Where(static x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Refused)
             .Should().HaveCount(3).And.OnlyContain(static x => x.Message == OrphanWording.RemovalNoLongerOrphan);
     }
 
@@ -164,7 +164,7 @@ public class OrphanedProgressionRemovalLiveTests(PostgresFixture postgres) : IAs
         (await PositionAsync(OrphanRow)).Should().BePositive("the trigger kept it");
 
         studio.ActionLog.GetLatest().Should().ContainSingle(x =>
-            x.Action == ProjectionDataService.RemoveOrphanAction && !x.Succeeded && x.Target == OrphanRow);
+            x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Failed && x.Target == OrphanRow);
 
         // Behind the cache: the row goes some other way. Only a cleared cache lets the next view see it.
         await ExecuteAsync($"drop trigger ms_keep_progression_row on {table}; delete from {table} where name = '{OrphanRow}';");

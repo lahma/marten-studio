@@ -55,7 +55,7 @@ public partial class TenantScopedReachTests
         StudioActionLogEntry entry = harness.Ring.GetLatest()
             .Should().ContainSingle(static x => x.Action == EventDataService.RewindSubscriptionAction).Subject;
 
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit records the tenant-less scope that was refused, not the one asked from");
         entry.DatabaseScope()!.DatabaseId.Should().Be(harness.Database);
     }
@@ -203,7 +203,7 @@ public partial class TenantScopedReachTests
         harness.Tenancy.FindOrCreateDatabaseCalls.Should().Be(0);
 
         harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == action)
-            .Which.Succeeded.Should().BeFalse();
+            .Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     /// <summary>

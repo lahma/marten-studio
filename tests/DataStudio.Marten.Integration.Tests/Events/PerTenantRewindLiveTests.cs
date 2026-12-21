@@ -210,7 +210,7 @@ public class PerTenantRewindLiveTests(PostgresFixture postgres) : IAsyncLifetime
         DeadLetterEvent letter = acmeBefore.Single(x => x.EventSequence == sequence);
 
         outcome.Should().BeNull();
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Contain("in tenant " + Acme);
         entry.Target.Should().Be($"{Projection} to #{letter.EventSequence.ToString(CultureInfo.InvariantCulture)}");
 
@@ -318,7 +318,7 @@ public class PerTenantRewindLiveTests(PostgresFixture postgres) : IAsyncLifetime
 
         StudioActionLogEntry entry = host.Services.GetRequiredService<StudioActionLogService>().GetLatest()
             .First(static x => x.Action == EventDataService.RewindSubscriptionAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be("Not authorized for this store, database or tenant.");
         entry.DatabaseScope()!.TenantId.Should().Be(Globex);
 

@@ -221,7 +221,7 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
         result.Succeeded.Should().BeFalse();
         result.Refusal.Should().Contain("not one this page judges");
         Audited().Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x =>
-            !x.Succeeded && x.Target == "public.invoices" && x.Capability == nameof(StudioCapability.BrowseDatabase));
+            x.Outcome == StudioActionOutcome.Refused && x.Target == "public.invoices" && x.Capability == nameof(StudioCapability.BrowseDatabase));
     }
 
     [Fact]

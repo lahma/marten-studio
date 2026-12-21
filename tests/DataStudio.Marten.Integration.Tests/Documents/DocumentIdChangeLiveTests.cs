@@ -70,7 +70,7 @@ public class DocumentIdChangeLiveTests(PostgresFixture postgres) : DocumentWrite
             .And.Contain(other.ToString());
 
         StudioActionLogEntry entry = Ring.GetLatest().Should().ContainSingle(x => x.Action == "EditDocument").Subject;
-        entry.Succeeded.Should().BeFalse("a refused save is audited as one");
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "a refused save is audited as one");
         entry.Message.Should().Be("The edit changes the document's id, so it was refused.",
             "the audit names the refusal and not the ids a visitor typed");
     }

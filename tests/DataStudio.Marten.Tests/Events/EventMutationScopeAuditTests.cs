@@ -50,7 +50,7 @@ public class EventMutationScopeAuditTests
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle("refused before the operation, and recorded").Subject;
         entry.Action.Should().Be(EventDataService.ArchiveStreamAction);
         entry.Target.Should().Be(StreamId);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain(said);
         entry.Capability.Should().Be(nameof(StudioCapability.ArchiveStreams));
         entry.DatabaseScope()!.StoreKey.Should().Be(storeKey, "recorded against the scope that was asked for");
@@ -70,7 +70,7 @@ public class EventMutationScopeAuditTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.CompactStreamAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain("no connection string was configured");
         entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
     }
@@ -90,7 +90,7 @@ public class EventMutationScopeAuditTests
             EventDataService.ArchiveTenantRequiredMessage, "a store whose events are not conjoined needs no tenant to archive from");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().NotContain("has no database with identity");
     }
 
@@ -111,7 +111,7 @@ public class EventMutationScopeAuditTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(EventDataService.ArchiveStreamAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(EventDataService.ArchiveTenantRequiredMessage);
         entry.DatabaseScope()!.TenantId.Should().BeNull();
 

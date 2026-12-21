@@ -81,7 +81,7 @@ public class KafkaExportMenuTests
         arguments[0].Should().BeOfType<string>().Which.Should().StartWith("data-studio-test-orders-").And.EndWith("Z.jsonl");
         arguments[1].Should().Be("application/x-ndjson");
         arguments[2].Should().BeOfType<Microsoft.JSInterop.DotNetStreamReference>();
-        rig.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        rig.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
 
         // A re-render records nothing more: the page is drawn again, from the top, and the entry count stays.
         IRenderedComponent<KafkaSearchPage> again = page;
@@ -101,7 +101,7 @@ public class KafkaExportMenuTests
         await Items(page)[1].ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => page.Find(".ms-k-export [role=alert]").TextContent.Should().Be(KafkaText.ExportNotDelivered));
-        rig.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        rig.Ring.Where(static x => x.Action == "ExportRecords").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     [Fact]

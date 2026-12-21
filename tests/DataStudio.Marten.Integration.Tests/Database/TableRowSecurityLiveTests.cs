@@ -194,7 +194,7 @@ public class TableRowSecurityLiveTests(TableRowSecurityLiveTests.Fixture fixture
         await rows.CountExactAsync(RowsHost.Scope, "legacy", "audit_log", "entity ~ orders", Token);
 
         List<StudioActionLogEntry> counts = [.. host.Ring.GetLatest().Where(static x => x.Target == "legacy.audit_log")];
-        counts.Should().HaveCount(2).And.OnlyContain(static x => x.Action == TableRowService.CountAction && x.Succeeded);
+        counts.Should().HaveCount(2).And.OnlyContain(static x => x.Action == TableRowService.CountAction && x.Outcome == StudioActionOutcome.Succeeded);
         counts.Select(static x => x.Message).Should().NotContain(static x => x.Contains("system", StringComparison.Ordinal),
             "a value never reaches the ring");
 
@@ -236,7 +236,7 @@ public class TableRowSecurityLiveTests(TableRowSecurityLiveTests.Fixture fixture
             TableRowCount count = await host.RowsAsync(x => x.CountExactAsync(RowsHost.Scope, "legacy", relation, null, Token));
             count.Refusal.Should().Be(DatabaseRefusal.ForeignTable, relation);
 
-            host.Ring.GetLatest().Should().Contain(x => x.Target == "legacy." + relation && !x.Succeeded, relation + " is audited");
+            host.Ring.GetLatest().Should().Contain(x => x.Target == "legacy." + relation && x.Outcome == StudioActionOutcome.Refused, relation + " is audited");
             log.Statements.Should().NotContain(x => x.Contains("\"legacy\".\"" + relation + "\"", StringComparison.Ordinal), relation);
         }
 

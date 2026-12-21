@@ -2,6 +2,7 @@ using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using JasperFx.Events;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -513,7 +514,7 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         after.IsArchived.Should().BeTrue();
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Archive stream" && x.Target == id.ToString() && x.Succeeded);
+            x.Action == "Archive stream" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [PostgresFact]
@@ -529,7 +530,7 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         // Recorded in the read-only container's own ring - an audit that only records what worked cannot
         // answer the question people ask after an incident, which is what someone tried.
         Events.ReadOnlyAudit.GetLatest().Should().Contain(x =>
-            x.Action == "Archive stream" && x.Target == id.ToString() && !x.Succeeded
+            x.Action == "Archive stream" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Refused
             && x.Capability == nameof(StudioCapability.ArchiveStreams));
     }
 

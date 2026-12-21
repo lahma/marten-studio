@@ -436,7 +436,9 @@ public class DaemonLogHygieneTests
         harness.Logs.Entries.Where(static x => x.Level == LogLevel.Information)
             .Should().OnlyContain(static x => x.EventId.Id == 9201, "the only line above Debug is the audit's own record of the refusal");
 
-        harness.Ring.GetLatest().Should().HaveCount(6).And.OnlyContain(static x => !x.Succeeded);
+        // Four controls throw, because no daemon is hosted here: the studio tried and the state said no, so they are failures; the per-agent pair answers with a value, and that is the studio's own refusal.
+        harness.Ring.GetLatest().Select(static x => x.Outcome).Should().Equal(
+            StudioActionOutcome.Refused, StudioActionOutcome.Refused, StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Failed, StudioActionOutcome.Failed);
     }
 
     /// <summary>

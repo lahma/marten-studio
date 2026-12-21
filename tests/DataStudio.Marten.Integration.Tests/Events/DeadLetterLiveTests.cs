@@ -127,7 +127,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
         after.Rows.Should().Contain(x => x.Id == id, "a refusal must not have changed anything");
 
         Events.ReadOnlyAudit.GetLatest().Should().Contain(x =>
-            x.Action == "Discard dead letter" && x.Target == id.ToString() && !x.Succeeded);
+            x.Action == "Discard dead letter" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Refused);
     }
 
     [PostgresFact]
@@ -146,7 +146,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
         after.Rows.Should().NotContain(x => x.Id == id);
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Discard dead letter" && x.Target == id.ToString() && x.Succeeded);
+            x.Action == "Discard dead letter" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [PostgresFact]
@@ -157,7 +157,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
         await Events.Service.DiscardDeadLetterAsync(Events.Scope, Guid.NewGuid(), token);
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Discard dead letter" && x.Succeeded && x.Message == "already gone");
+            x.Action == "Discard dead letter" && x.Outcome == StudioActionOutcome.Succeeded && x.Message == "already gone");
     }
 
     [PostgresFact]
@@ -176,7 +176,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
         offending!.IsSkipped.Should().BeTrue();
 
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Skip event" && x.Succeeded && x.Message == "marked as skipped");
+            x.Action == "Skip event" && x.Outcome == StudioActionOutcome.Succeeded && x.Message == "marked as skipped");
     }
 
     /// <summary>
@@ -213,7 +213,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
 
         string target = sequence.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Skip event" && x.Succeeded && x.Target == target && x.Message == "marked as skipped");
+            x.Action == "Skip event" && x.Outcome == StudioActionOutcome.Succeeded && x.Target == target && x.Message == "marked as skipped");
     }
 
     /// <summary>
@@ -249,13 +249,13 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
         StudioActionLogEntry refused = provider.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Subject;
         refused.Action.Should().Be("Discard dead letter");
         refused.Target.Should().Be(id.ToString());
-        refused.Succeeded.Should().BeFalse("audited as refused");
+        refused.Outcome.Should().Be(StudioActionOutcome.Refused, "audited as refused");
 
         Func<Task> rewind = () => hidden.RewindSubscriptionAsync(Events.Scope, shown.Rows[0].ProjectionName, shown.Rows[0].EventSequence, token);
         (await rewind.Should().ThrowAsync<InvalidOperationException>())
             .Which.Message.Should().Be("Dead letters are hidden by MartenOptions.IsDocumentTypeVisible.", "refused before the daemon is asked");
         provider.GetRequiredService<StudioActionLogService>().GetLatest().Should().HaveCount(2)
-            .And.OnlyContain(static x => !x.Succeeded);
+            .And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
 
         (await CountRowsAsync(token)).Should().Be(before, "the refusals deleted nothing");
         (await Events.Service.ListDeadLettersAsync(Events.Scope, new DeadLetterQuery(), token)).Rows

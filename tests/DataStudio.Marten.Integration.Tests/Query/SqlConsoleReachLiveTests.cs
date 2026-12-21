@@ -78,7 +78,7 @@ public class SqlConsoleReachLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = harness.Audit.GetLatest()
             .First(static x => x.Action == SqlConsoleService.RunSqlAction);
 
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit names the question that was refused");
 
         harness.Logs.Should().Contain(

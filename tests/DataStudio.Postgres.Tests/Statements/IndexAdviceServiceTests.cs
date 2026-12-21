@@ -124,7 +124,7 @@ public class IndexAdviceServiceTests
         flights.Count.Should().Be(1, "the other run still holds it: this one released nothing it did not take");
 
         StudioActionLogEntry entry = Entries(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
     }
 
@@ -144,7 +144,7 @@ public class IndexAdviceServiceTests
         flights.Count.Should().Be(0, "the database is free again");
 
         StudioActionLogEntry entry = Entries(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Target.Should().Be("statements on public.orders");
         entry.Message.Should().NotContain("127.0.0.1").And.NotContain("secret");
     }

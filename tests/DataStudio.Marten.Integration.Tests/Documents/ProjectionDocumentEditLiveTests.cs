@@ -4,6 +4,7 @@ using DataStudio.Marten.Integration.Tests.Projections;
 using JasperFx.Events.Projections;
 
 using Marten;
+using DataStudio.Services;
 
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
@@ -235,7 +236,7 @@ public class ProjectionDocumentEditLiveTests(PostgresFixture postgres) : Documen
         (await StoredJsonAsync(table, id)).Should().Be(before);
         (await RevisionAsync(table, id)).Should().Be(revision);
 
-        Ring.GetLatest().Should().Contain(x => x.Action == "EditDocument" && !x.Succeeded)
+        Ring.GetLatest().Should().Contain(x => x.Action == "EditDocument" && x.Outcome == StudioActionOutcome.Refused)
             .Which.Message.Should().NotContain(id.ToString(), "the audit line never carries the id the visitor typed");
 
         if (daemon is not null)

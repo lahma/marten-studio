@@ -154,7 +154,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture database)
         view.Rows.Should().BeEmpty();
         view.Reason.Should().Contain("BrowseDatabase");
 
-        host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction && !x.Succeeded).Select(static x => x.Target)
+        host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction && x.Outcome == StudioActionOutcome.Refused).Select(static x => x.Target)
             .Should().Contain(["app.accounts", "app.account_summary"]);
         host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.RowsAction)
             .Should().OnlyContain(static x => x.Capability == nameof(PostgresCapabilities.BrowseDatabase));
@@ -184,7 +184,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture database)
         detail.Found.Should().BeFalse();
 
         host.Ring.GetLatest().Where(static x => x.Action == DatabaseAccess.DefinitionAction).Should().HaveCount(2)
-            .And.OnlyContain(static x => !x.Succeeded && x.Capability == nameof(PostgresCapabilities.ViewDefinitions)
+            .And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(PostgresCapabilities.ViewDefinitions)
                 && x.Target.StartsWith("archive.", StringComparison.Ordinal));
     }
 
@@ -227,7 +227,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture database)
         refused.Reason.Should().Contain("refused ViewDefinitions").And.Contain("WriteAuthorizationPolicy");
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == DatabaseAccess.DefinitionAction).Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(PostgresCapabilities.ViewDefinitions));
         entry.Target.Should().Be("app.account_summary");
 

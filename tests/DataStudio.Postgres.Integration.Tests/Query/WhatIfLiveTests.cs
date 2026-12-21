@@ -135,7 +135,7 @@ public class WhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServer>
         }
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction).Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
         entry.Target.Should().StartWith("explain (format json) select * from public.t", "audited as the console audits a run: by the statement");
         entry.Message.Should().Contain("would be used").And.NotContain("t_b", "the outcome names no index");
@@ -164,7 +164,7 @@ public class WhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServer>
         (await HypotheticalCountAsync(next)).Should().Be(0, "the failure path reset it on the same connection");
         (await PlanTextAsync(next)).Should().NotContain("btree_t_b");
 
-        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && !x.Succeeded);
+        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && x.Outcome == StudioActionOutcome.Failed);
     }
 
     [PostgresFact]
@@ -214,7 +214,7 @@ public class WhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServer>
         result.Availability.Should().Be(HypotheticalIndexState.NoPrivilege);
         result.Reason.Should().Be(HypotheticalIndexAvailability.NoPrivilegeSentence);
         recorder.Made.Should().BeEmpty("hypopg is never asked by a role that may not use it");
-        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && !x.Succeeded);
+        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && x.Outcome == StudioActionOutcome.Failed);
     }
 
     [PostgresFact]
@@ -269,7 +269,7 @@ public class WhatIfLiveTests(HypopgServer server) : IClassFixture<HypopgServer>
         recorder.Cleanups.Should().Equal([HypotheticalIndexCleanup.Reset]);
 
         host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == StatementsService.WhatIfAction)
-            .Which.Should().Match<StudioActionLogEntry>(x => x.Succeeded && x.Target == "queryid " + queryId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            .Which.Should().Match<StudioActionLogEntry>(x => x.Outcome == StudioActionOutcome.Succeeded && x.Target == "queryid " + queryId.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 && x.Capability == nameof(StudioCapability.ViewDatabaseActivity) && !x.Target.Contains("orders", StringComparison.Ordinal));
 
         // An index the plan does not suggest is never imagined, whatever a page sends.
@@ -407,7 +407,7 @@ public class WhatIfWithoutHypopgLiveTests(PostgresFixture postgres)
         result.Availability.Should().Be(HypotheticalIndexState.NotInstalled);
         result.Reason.Should().Be(HypotheticalIndexAvailability.NotInstalledSentence);
         result.Reason.Should().Contain("is the host's decision").And.Contain("never installs an extension, and never creates an index");
-        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && !x.Succeeded);
+        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == SqlConsoleService.WhatIfAction && x.Outcome == StudioActionOutcome.Failed);
 
         await postgres.DropDatabaseAsync(Database, Token);
     }

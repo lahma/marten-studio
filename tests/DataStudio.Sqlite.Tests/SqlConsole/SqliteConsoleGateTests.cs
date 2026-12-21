@@ -103,7 +103,7 @@ public sealed class SqliteConsoleGateTests
             result.Rows.Should().BeEmpty();
         }
 
-        bed.Audit.Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Action == "RunSql" && x.Capability == "RunSql" && x.Message!.Contains("CVE-2025-6965", StringComparison.Ordinal));
+        bed.Audit.Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == "RunSql" && x.Capability == "RunSql" && x.Message!.Contains("CVE-2025-6965", StringComparison.Ordinal));
         bed.Audit.Should().OnlyContain(static x => x.DatabaseScope()!.StoreKey == "db" && x.DatabaseScope()!.DatabaseId == "db" && x.DatabaseScope()!.TenantId == null, "the database as a whole, never a tenant");
         bed.Logs.Lines.Where(static x => x.EventId == 9205).Should().HaveCount(2);
         bed.Logs.Lines.Should().NotContain(static x => x.EventId == 9204);
@@ -131,7 +131,7 @@ public sealed class SqliteConsoleGateTests
         SqlConsoleResult result = await bed.RunAsync("select 1", cancellationToken: Token);
 
         result.Rejection!.Reason.Should().Be("LibraryUnreadable");
-        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
         bed.ShouldBeUnchanged(fingerprint, files);
     }
@@ -146,7 +146,7 @@ public sealed class SqliteConsoleGateTests
         result.Rejection!.Reason.Should().Be("NulCharacter");
         result.Rejection.Position.Should().Be(8);
         result.Rejection.Message.Should().Contain("NUL character");
-        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
         (await bed.RunAsync("select count(*) from t", cancellationToken: Token)).Rows[0][0].Text.Should().Be("100");
     }
@@ -171,7 +171,7 @@ public sealed class SqliteConsoleGateTests
 
         denied.Message.Should().NotContain("3.40");
         asked.Should().Be(0);
-        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Audit.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class SqliteConsoleGateTests
 
         result.Succeeded.Should().BeTrue();
         StudioActionLogEntry entry = bed.Audit.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Action.Should().Be("RunSql");
         entry.Target.Should().Be("explain query plan select * from t limit 3", "what ran is what is recorded");
         entry.Capability.Should().Be("RunSql");
@@ -201,7 +201,7 @@ public sealed class SqliteConsoleGateTests
 
         empty.Rejection!.Message.Should().Be("There is no statement to run.");
         comments.Rejection!.Message.Should().Be("There is no statement to run, only comments.");
-        bed.Audit.Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        bed.Audit.Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
         bed.Logs.Lines.Where(static x => x.EventId == 9205).Should().HaveCount(2);
     }
 

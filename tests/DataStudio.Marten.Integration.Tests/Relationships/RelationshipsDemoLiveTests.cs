@@ -374,7 +374,7 @@ public class RelationshipsDemoLiveTests(RelationshipsDemoFixture fixture) : ICla
                     .RequireRowAccessAsync(Scope, "legacy", "customer_credit", cancellationToken: Token);
 
                 asked.Refusal.Should().Be(DatabaseRefusal.NoPrivilege);
-                ring.GetLatest().Should().ContainSingle(static x => !x.Succeeded && x.Target == "legacy.customer_credit");
+                ring.GetLatest().Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Target == "legacy.customer_credit");
             }
         }
         finally

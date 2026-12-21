@@ -304,7 +304,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         {
             WritePreview notFound = WritePreview.NotFound(alias, id, target.RootType.Name);
 
-            return WriteResult.Refused(notFound.Reason!, notFound);
+            return WriteResult.StateConflict(notFound.Reason!, notFound);
         }
 
         (Type? type, string? typeRefusal) = target.RuntimeType(row);
@@ -331,7 +331,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         if (row.IsDeleted)
         {
-            return WriteResult.Refused(FisherWords.WriteDocumentIsDeleted, preview);
+            return WriteResult.StateConflict(FisherWords.WriteDocumentIsDeleted, preview);
         }
 
         if (preview.HasDrops && !acknowledgeDrops)
@@ -368,7 +368,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         {
             DocumentWriteStatus.Saved => WriteResult.Saved(FisherVersionToken.Parse(target.Kind, written.Document?.Version), preview),
             DocumentWriteStatus.ConcurrencyConflict when written.Document is { } now => WriteResult.Conflict(FisherVersionToken.Parse(target.Kind, now.Version), preview),
-            _ => WriteResult.Refused(FisherWords.WriteDeletedWhileOpen, preview),
+            _ => WriteResult.StateConflict(FisherWords.WriteDeletedWhileOpen, preview),
         };
     }
 
@@ -398,7 +398,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         if (row.IsDeleted)
         {
-            return DeleteResult.Refused(alias, id, FisherWords.WriteAlreadyDeleted);
+            return DeleteResult.StateConflict(alias, id, FisherWords.WriteAlreadyDeleted);
         }
 
         return await DeleteOneAsync(resolved, target, alias, row, id, cancellationToken).ConfigureAwait(false);
@@ -454,7 +454,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
             DocumentWriteStatus.Undeleted => DeleteResult.Undeleted(alias, id),
             DocumentWriteStatus.NotFound => DeleteResult.NotFound(alias, id),
             DocumentWriteStatus.NotSupported => DeleteResult.Refused(alias, id, FisherWords.WriteUndeleteNotSupported(WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength))),
-            _ => DeleteResult.Refused(alias, id, FisherWords.WriteMovedUnderTheWrite),
+            _ => DeleteResult.StateConflict(alias, id, FisherWords.WriteMovedUnderTheWrite),
         };
     }
 
@@ -482,7 +482,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         {
             DocumentWriteStatus.Deleted => target.SoftDeleted ? DeleteResult.SoftDeleted(alias, id) : DeleteResult.HardDeleted(alias, id),
             DocumentWriteStatus.NotFound => DeleteResult.NotFound(alias, id),
-            _ => DeleteResult.Refused(alias, id, FisherWords.WriteMovedUnderTheWrite),
+            _ => DeleteResult.StateConflict(alias, id, FisherWords.WriteMovedUnderTheWrite),
         };
     }
 
@@ -534,7 +534,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
             }
             else if (row.IsDeleted)
             {
-                outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteAlreadyDeleted);
+                outcomes[i] = DeleteResult.StateConflict(alias, ids[i], FisherWords.WriteAlreadyDeleted);
             }
             else if (done.TryGetValue(row.Id, out DeleteResult? first))
             {

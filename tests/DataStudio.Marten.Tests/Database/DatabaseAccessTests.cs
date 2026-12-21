@@ -84,7 +84,7 @@ public class DatabaseAccessTests
         }
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be("Test");
         entry.Target.Should().Be("quartz.qrtz_triggers");
 
@@ -337,7 +337,7 @@ public class DatabaseAccessTests
         result.Reason.Should().Contain("MartenOptions.BrowsableSchemas");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(DatabaseAccess.RowsAction);
         entry.DatabaseScope()!.TenantId.Should().BeNull();
         entry.Capability.Should().Be(nameof(StudioCapability.BrowseDatabase));
@@ -581,7 +581,7 @@ public class DatabaseAccessTests
             [DatabaseAccess.ListAction, DatabaseAccess.ObjectAction, DatabaseAccess.DefinitionAction],
             "each by-name read the store policy refused is in the trail");
         audited.Should().OnlyContain(static x =>
-            !x.Succeeded
+            x.Outcome == StudioActionOutcome.Refused
             && x.Capability == nameof(StudioCapability.BrowseDatabase)
             && x.Message == "Not authorized for this store, database or tenant.");
     }

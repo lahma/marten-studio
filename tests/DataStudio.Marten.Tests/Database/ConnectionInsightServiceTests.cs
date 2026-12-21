@@ -162,7 +162,7 @@ public class ConnectionInsightServiceTests
         view.Reason.Should().Contain("MartenOptions.Capabilities.ViewDatabaseActivity");
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(ConnectionInsightService.ApplicationsAction);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         harness.Policies.Calls.Should().BeEmpty("a capability that is off is answered before anybody is asked who is asking");
@@ -180,7 +180,7 @@ public class ConnectionInsightServiceTests
         view.Refusal.Should().Be(DatabaseRefusal.WritePolicy);
         harness.Policies.Calls.Should().NotBeEmpty().And.OnlyContain(static x => x.Resource.TenantId == null);
         harness.Policies.Calls.Should().Contain(static x => x.Resource.Capability == nameof(StudioCapability.ViewDatabaseActivity));
-        harness.Ring.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         harness.Facts.ApplicationReads.Should().Be(0);
     }
 
@@ -193,7 +193,7 @@ public class ConnectionInsightServiceTests
         ConnectionApplicationsView view = await harness.Service.GetApplicationsAsync(Scope, Token);
 
         view.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
-        harness.Ring.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         harness.Facts.ApplicationReads.Should().Be(0);
     }
 
@@ -216,7 +216,7 @@ public class ConnectionInsightServiceTests
         view.ApplicationCount.Should().Be(2);
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle("a refresh repeats the signature").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Action.Should().Be(ConnectionInsightService.ApplicationsAction);
         entry.Message.Should().Contain("2 of 2 applications").And.NotContain("billing-api", "the ring is readable by more people than the page");
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
@@ -224,7 +224,7 @@ public class ConnectionInsightServiceTests
         await using AsyncServiceScope other = harness.Provider.CreateAsyncScope();
         await other.ServiceProvider.GetRequiredService<IConnectionInsightService>().GetApplicationsAsync(Scope, Token);
 
-        harness.Ring.Where(static x => x.Succeeded).Should().HaveCount(2, "a circuit of its own is a page view of its own");
+        harness.Ring.Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().HaveCount(2, "a circuit of its own is a page view of its own");
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class ConnectionInsightServiceTests
         await harness.Service.GetAsync(Scope, Token);
 
         harness.Ring.Select(static x => x.Target).Should().BeEquivalentTo([ConnectionInsightService.PoolPeakTarget, ConnectionInsightService.ApplicationsTarget]);
-        harness.Ring.Should().OnlyContain(static x => x.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
+        harness.Ring.Should().OnlyContain(static x => x.Outcome == StudioActionOutcome.Succeeded && x.Capability == nameof(StudioCapability.ViewDatabaseActivity));
         harness.Ring.Select(static x => x.Message).Should().NotContain(static x => x != null && x.Contains("billing-api"));
     }
 

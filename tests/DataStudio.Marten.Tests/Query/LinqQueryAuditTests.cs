@@ -65,7 +65,7 @@ public class LinqQueryAuditTests
         harness.Logs.Entries.Should().NotContain(x => x.Message.Contains(orderBy, StringComparison.Ordinal), "nor the ordering");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Target.Length.Should().BeLessThanOrEqualTo(QueryService.AuditTargetLength + 1, "the ring's target: 200 characters and an ellipsis");
         entry.Target.Should().StartWith("linqorder: Name == \"www");
     }
@@ -118,7 +118,7 @@ public class LinqQueryAuditTests
         harness.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9202, "the capability refusal itself, as every other one is");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest()[0];
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Action.Should().Be(LinqQueryService.LinqQueryAction);
         entry.Target.Should().Be("linqorder: " + LinqQueryService.TextNotRecorded);
     }
@@ -145,7 +145,7 @@ public class LinqQueryAuditTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Action.Should().Be(LinqQueryService.LinqQueryAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain(said);
         entry.Capability.Should().Be(nameof(StudioCapability.RunLinqQueries));
         harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9261);
@@ -168,7 +168,7 @@ public class LinqQueryAuditTests
         result.Refusal.Message.Should().Contain("could not be built").And.Contain("no connection string was configured");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain("could not be built");
     }
 
@@ -198,7 +198,7 @@ public class LinqQueryAuditTests
             "a delegate that throws is no different, to the visitor, from a type that is not there");
         thrown.Sql.Should().BeEmpty();
 
-        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Action == LinqQueryService.LinqQueryAction);
+        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed && x.Action == LinqQueryService.LinqQueryAction);
         harness.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9263, "the delegate's exception, for the operator");
     }
 

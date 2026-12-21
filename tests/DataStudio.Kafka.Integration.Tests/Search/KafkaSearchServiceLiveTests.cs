@@ -3,6 +3,7 @@ using System.Text;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Integration.Tests.Search;
 
@@ -75,7 +76,7 @@ public abstract class KafkaSearchServiceLiveTests(KafkaFixture fixture)
         result.StopReason.Should().Be(KafkaScanStopReason.Completed);
 
         DataStudio.Services.StudioActionLogEntry entry = host.Ring.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Contain("stopped by Completed").And.Contain("predicate: header.correlation-id = 'odd-7'");
         entry.Target.Should().StartWith(topic);
         host.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9600);
@@ -246,7 +247,7 @@ public abstract class KafkaSearchServiceLiveTests(KafkaFixture fixture)
 
         second.StopReason.Should().Be(KafkaScanStopReason.MatchLimit);
         secondMatches.Select(static x => (x.Partition, x.Offset)).Should().Equal((0, 5L), (0, 6L), (0, 7L), (0, 8L), (0, 9L));
-        host.Ring.Count(static x => x.Action == "SearchRecords" && x.Succeeded).Should().Be(2, "the continued scan is a new audit entry");
+        host.Ring.Count(static x => x.Action == "SearchRecords" && x.Outcome == StudioActionOutcome.Succeeded).Should().Be(2, "the continued scan is a new audit entry");
     }
 
     private static async Task<(KafkaScanResult Result, List<KafkaMatch> Matches)> Drain(KafkaSearchRun run)

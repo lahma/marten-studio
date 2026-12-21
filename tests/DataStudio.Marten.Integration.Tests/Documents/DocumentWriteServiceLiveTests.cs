@@ -7,6 +7,7 @@ using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Services.Json;
 using Marten;
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -85,7 +86,7 @@ public class DocumentWriteServiceLiveTests(PostgresFixture postgres) : DocumentW
         (await LastModifiedAsync(CustomerTable, id)).Should().BeAfter(modifiedBefore!.Value);
 
         Ring.GetLatest().Should().Contain(x =>
-            x.Action == "EditDocument" && x.Target == CustomerAlias + "/" + id && x.Succeeded && x.User == "ops");
+            x.Action == "EditDocument" && x.Target == CustomerAlias + "/" + id && x.Outcome == StudioActionOutcome.Succeeded && x.User == "ops");
         Logs.EventIds.Should().Contain(9200);
     }
 
@@ -165,7 +166,7 @@ public class DocumentWriteServiceLiveTests(PostgresFixture postgres) : DocumentW
         var after = await StoredJsonAsync(CustomerTable, id);
         JsonNode.Parse(after!)!["Name"]!.GetValue<string>().Should().Be("Theirs", "the loser of the race changes nothing");
 
-        Ring.GetLatest().Should().Contain(x => x.Action == "EditDocument" && !x.Succeeded);
+        Ring.GetLatest().Should().Contain(x => x.Action == "EditDocument" && x.Outcome == StudioActionOutcome.Failed);
         Logs.EventIds.Should().Contain(9201, "a conflict is a write that was attempted and rejected: failed");
     }
 
@@ -385,7 +386,7 @@ public class DocumentWriteServiceLiveTests(PostgresFixture postgres) : DocumentW
         undeleted.Outcome.Should().Be(DeleteOutcome.Undeleted);
         (await IsDeletedAsync(OrderTable, id)).Should().BeFalse();
 
-        Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Succeeded);
+        Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     /// <summary>A document the seeder soft-deleted is exactly as undeletable as one the studio deleted.</summary>

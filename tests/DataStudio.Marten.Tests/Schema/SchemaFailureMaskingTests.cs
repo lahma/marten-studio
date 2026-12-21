@@ -68,7 +68,7 @@ public class SchemaFailureMaskingTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should()
             .ContainSingle(static x => x.Action == "Apply schema changes").Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().StartWith("The migration failed (", "an unreachable host is no PostgresException")
             .And.Contain("event 9206", "the ring says where Postgres' words were kept");
     }

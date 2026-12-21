@@ -96,11 +96,11 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
 
         // Audited, against the database as a whole - the question that was refused.
         IReadOnlyList<StudioActionLogEntry> ring = host.Audit.GetLatest();
-        ring.Should().Contain(static x => x.Action == "Generate schema script" && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
-        ring.Should().Contain(static x => x.Action == "Check schema" && !x.Succeeded);
-        ring.Should().Contain(static x => x.Action == "Preview schema migration" && !x.Succeeded);
-        ring.Should().Contain(static x => x.Action == "Apply schema changes" && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
-        ring.Should().NotContain(static x => x.Action == "Apply schema changes" && x.Succeeded);
+        ring.Should().Contain(static x => x.Action == "Generate schema script" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
+        ring.Should().Contain(static x => x.Action == "Check schema" && x.Outcome == StudioActionOutcome.Refused);
+        ring.Should().Contain(static x => x.Action == "Preview schema migration" && x.Outcome == StudioActionOutcome.Refused);
+        ring.Should().Contain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
+        ring.Should().NotContain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
 
         policy.Calls.Should().Contain(static x => x.Policy == StorePolicy && x.Resource.TenantId == null,
             "the store policy is asked about the database with no tenant");
@@ -137,7 +137,7 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         policy.Calls.Should().NotContain(static x => x.Resource.Capability == nameof(StudioCapability.ApplySchemaChanges) && x.Resource.TenantId != null,
             "the visitor's tenant is never the question an apply asks");
 
-        host.Audit.GetLatest().Should().Contain(static x => x.Action == "Apply schema changes" && !x.Succeeded && x.DatabaseScope()!.TenantId == null);
+        host.Audit.GetLatest().Should().Contain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
         (await Host.IndexNamesAsync(fixture, "db7f_apply_tenant")).Should().Equal(before, "nothing ran");
     }
 
@@ -189,7 +189,7 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         JsonSerializer.Serialize(new object[] { ddl, check, preview }).Should().NotContain("gatesecret");
 
         host.Audit.GetLatest().Should().Contain(static x =>
-            x.Action == "Generate schema script" && !x.Succeeded && x.Capability == nameof(StudioCapability.BrowseDatabase));
+            x.Action == "Generate schema script" && x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.BrowseDatabase));
     }
 
     /// <summary>

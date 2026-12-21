@@ -179,7 +179,7 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
             wrong.Status.Should().Be(WolverineWriteStatus.CountChanged);
             wrong.CountNow.Should().Be(3);
             (await CountAsync(connection, "replayable")).Should().Be(0, "nothing was marked");
-            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => !x.Succeeded && x.Message == WolverineText.AuditCountChanged);
+            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == WolverineText.AuditCountChanged);
             context.Log.Entries.Should().Contain(static x => x.EventId.Id == 9700 && x.Message.Contains("count changed", StringComparison.Ordinal));
 
             // The right count: the three are replayed, handled, and the stubborn one is left.

@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 
@@ -390,7 +391,7 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
 
         martenFunction.Found.Should().BeTrue("Marten's own functions in the store's schema are what the Schema screen shows: " + martenFunction.Reason);
 
-        host.Ring.GetLatest().Should().Contain(static x => !x.Succeeded && x.Capability == "BrowseDatabase");
+        host.Ring.GetLatest().Should().Contain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "BrowseDatabase");
     }
 
     [PostgresFact]

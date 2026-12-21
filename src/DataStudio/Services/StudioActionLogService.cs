@@ -34,12 +34,6 @@ internal sealed record StudioActionLogEntry(
     /// </remarks>
     public long Sequence { get; init; }
 
-    /// <summary>
-    /// Whether it worked: <see langword="true" /> only for <see cref="StudioActionOutcome.Succeeded" />. A failure and a refusal are both <see langword="false" />; read
-    /// <see cref="Outcome" /> to tell them apart.
-    /// </summary>
-    public bool Succeeded => Outcome == StudioActionOutcome.Succeeded;
-
     /// <summary>The outcome as the Activity page and the filter's text say it: <c>succeeded</c>, <c>failed</c> or <c>refused</c>.</summary>
     public string OutcomeText => Outcome switch
     {

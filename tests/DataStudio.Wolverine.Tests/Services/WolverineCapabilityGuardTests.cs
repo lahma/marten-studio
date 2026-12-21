@@ -81,7 +81,7 @@ public class WolverineCapabilityGuardTests
         entry.Scope.Title.Should().Be("a/wolverine / red");
         entry.Target.Length.Should().Be(WolverineActionLog.MaxTargetLength + 1);
         entry.Capability.Should().Be("ReplayDeadLetters");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         await Task.CompletedTask;
     }
 

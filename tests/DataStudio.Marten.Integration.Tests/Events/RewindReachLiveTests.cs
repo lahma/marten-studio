@@ -158,7 +158,7 @@ public class RewindReachLiveTests(PostgresFixture postgres) : IAsyncLifetime
         StudioActionLogEntry entry = host.Services.GetRequiredService<StudioActionLogService>().GetLatest()
             .First(static x => x.Action == EventDataService.RewindSubscriptionAction);
 
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.TenantId.Should().BeNull("the audit names the tenant-less scope that was refused");
     }
 

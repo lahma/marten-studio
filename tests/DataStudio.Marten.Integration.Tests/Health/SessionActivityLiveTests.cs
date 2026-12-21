@@ -182,7 +182,7 @@ public class SessionActivityLiveTests(PostgresFixture postgres)
                 await service.GetDetailsAsync(activityOnly.Scope, Token);
 
                 circuit.ServiceProvider.GetRequiredService<StudioActionLogService>().GetLatest()
-                    .Where(static x => x.Action == SessionActivityService.DetailsAction && x.Succeeded)
+                    .Where(static x => x.Action == SessionActivityService.DetailsAction && x.Outcome == StudioActionOutcome.Succeeded)
                     .Should().ContainSingle("the first read is audited by signature, the second is a refresh");
             }
 

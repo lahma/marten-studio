@@ -251,9 +251,9 @@ public class FisherProjectionDataServiceTests
         (await service.StartAgentAsync(Scope, "Booking", Token)).Applied.Should().BeTrue();
 
         StudioActionLogEntry[] starts = Entries(scope, FisherWords.StartAgentAction);
-        starts.Select(static x => x.Succeeded).Should().Equal(false, true, true);
+        starts.Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Refused, StudioActionOutcome.Succeeded, StudioActionOutcome.Succeeded);
         starts.Should().OnlyContain(static x => x.Capability == "ControlDaemon");
-        Entries(scope, FisherWords.StopAgentAction).Select(static x => x.Succeeded).Should().Equal(true, false, true);
+        Entries(scope, FisherWords.StopAgentAction).Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Succeeded, StudioActionOutcome.Refused, StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class FisherProjectionDataServiceTests
 
         result.Applied.Should().BeFalse();
         result.Reason.Should().Be(FisherWords.StartNotRegistered("Ghost:All"));
-        Entries(scope, FisherWords.StartAgentAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.StartAgentAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public class FisherProjectionDataServiceTests
         running.Daemon.CurrentAgents().Should().Contain(x => x.Name.Identity == FisherProjectionFile.Shard && x.Status == JasperFx.AgentStatus.Running);
 
         StudioActionLogEntry pause = Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Subject;
-        pause.Succeeded.Should().BeTrue();
+        pause.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         pause.Target.Should().Be("default", "a pause reaches the store, so its target is the store's key");
         pause.Message.Should().Be(DaemonControlMessages.PauseIsProcessWide);
         Entries(scope, FisherWords.ResumeDaemonAction).Should().ContainSingle().Which.Message.Should().Be(DaemonControlMessages.ResumeIsProcessWide);
@@ -310,7 +310,7 @@ public class FisherProjectionDataServiceTests
         await ServiceOf(scope).RestartHighWaterAgentAsync(Scope, Token);
 
         running.Daemon.IsRunning.Should().BeTrue();
-        Entries(scope, FisherWords.RestartHighWaterAgentAction).Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        Entries(scope, FisherWords.RestartHighWaterAgentAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -331,7 +331,7 @@ public class FisherProjectionDataServiceTests
         finished.Message.Should().Be(FisherWords.RebuildCompletedNoLoop("Booking"));
 
         StudioActionLogEntry entry = Entries(scope, FisherWords.RebuildProjectionAction).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be("RebuildProjections");
         entry.Message.Should().StartWith("Started as operation " + start.Id);
 
@@ -351,7 +351,7 @@ public class FisherProjectionDataServiceTests
         (await ServiceOf(scope).CancelOperationAsync(Scope, "nothing", Token)).Should().BeFalse();
 
         StudioActionLogEntry entry = Entries(scope, FisherWords.CancelOperationAction).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(FisherWords.NoSuchOperation);
     }
 
@@ -370,7 +370,7 @@ public class FisherProjectionDataServiceTests
         await rebuild.Should().ThrowAsync<StudioDaemonNotHostedException>();
         await pause.Should().ThrowAsync<StudioDaemonNotHostedException>();
 
-        Entries(scope, FisherWords.StartAgentAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.StartAgentAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         Entries(scope, FisherWords.RebuildProjectionAction).Should().ContainSingle().Which.Message.Should().Be(FisherWords.DaemonNoCoordinator("default"));
         host.GetRequiredService<DaemonControlState>().Find("default").Should().BeNull();
     }
@@ -419,7 +419,7 @@ public class FisherProjectionDataServiceTests
             await call.Should().ThrowAsync<StudioCapabilityDeniedException>(action);
 
             StudioActionLogEntry entry = Entries(scope, action).Should().ContainSingle(action).Subject;
-            entry.Succeeded.Should().BeFalse(action);
+            entry.Outcome.Should().Be(StudioActionOutcome.Refused, action);
             entry.Capability.Should().Be(capability, action);
         }
 
@@ -457,7 +457,7 @@ public class FisherProjectionDataServiceTests
         await stop.Should().ThrowAsync<StudioNotAuthorizedException>();
 
         running.Daemon.CurrentAgents().Should().ContainSingle(x => x.Name.Identity == FisherProjectionFile.Shard && x.Status == JasperFx.AgentStatus.Running);
-        Entries(scope, FisherWords.StopAgentAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.StopAgentAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -488,7 +488,7 @@ public class FisherProjectionDataServiceTests
 
         (await pause.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.DatabaseId.Should().Be("b", "the entry names the file the visitor could not reach");
         host.GetRequiredService<DaemonControlState>().Find("default").Should().BeNull();
-        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ---- the corrections ----
@@ -505,7 +505,7 @@ public class FisherProjectionDataServiceTests
         (await file.ProgressionAsync()).Should().ContainKey("HighWaterMark").WhoseValue.Should().Be(3);
 
         StudioActionLogEntry entry = Entries(scope, FisherWords.AdvanceHighWaterMarkAction).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be("CorrectProgression");
         entry.Message.Should().StartWith("Advanced:");
     }
@@ -555,9 +555,9 @@ public class FisherProjectionDataServiceTests
 
         store.Tenancy.AllDatabases().Should().HaveCount(registered, "a refusal registers nothing");
         new FileInfo(files.FileNamed("acme.db")).Length.Should().Be(0);
-        Entries(scope, FisherWords.AdvanceHighWaterMarkAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
-        Entries(scope, FisherWords.CorrectProgressionAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
-        Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.AdvanceHighWaterMarkAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        Entries(scope, FisherWords.CorrectProgressionAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+        Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -587,7 +587,7 @@ public class FisherProjectionDataServiceTests
         Func<Task> correct = () => ServiceOf(scope).CorrectProgressionAsync(new StudioScope("default", "a", null), Token);
 
         (await correct.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.DatabaseId.Should().Be("b");
-        Entries(scope, FisherWords.CorrectProgressionAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.CorrectProgressionAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         new FileInfo(files.FileNamed("a.db")).Length.Should().Be(0, "nothing was corrected");
     }
 
@@ -625,7 +625,7 @@ public class FisherProjectionDataServiceTests
         (await service.GetProjectionsAsync(Scope, Token)).Orphans.Count.Should().Be(0);
 
         StudioActionLogEntry entry = Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be(FisherWords.OrphanRemoved);
         string requested = logged.Should().ContainSingle(static x => x.Id == 9805).Subject.Text;
         requested.Should().StartWith("Data Studio user ").And.EndWith(" is removing the orphaned progression row Ghost:All from Fisher store default, database store.db");
@@ -654,7 +654,7 @@ public class FisherProjectionDataServiceTests
 
         logged.Where(static x => x.Id == 9806).Should().HaveCount(2).And.OnlyContain(static x => x.Text.Contains("refused user", StringComparison.Ordinal) && x.Text.EndsWith(OrphanWording.RemovalNoLongerOrphan, StringComparison.Ordinal));
         logged.Should().NotContain(static x => x.Id == 9805, "nothing was about to be removed");
-        Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -695,7 +695,7 @@ public class FisherProjectionDataServiceTests
         (await file.CountAsync("fi_slice_index_orders")).Should().Be(2, "the live projection's slice index is untouched");
         (await file.CountAsync("fi_parked_identities")).Should().Be(1, "and so are its parked identities");
         logged.Where(static x => x.Id == 9806).Should().HaveCount(2);
-        Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
 
         // An orphan of a projection nothing registers is removed, and the Orders projection's index is not its business.
         (await service.RemoveOrphanedProgressionAsync(Scope, "Ghost:All", Token)).Removed.Should().BeTrue();
@@ -750,8 +750,8 @@ public class FisherProjectionDataServiceTests
 
         (await coordinator.AllDaemonsAsync()).Should().BeEmpty("Fisher's resume would have built and started every daemon of the store");
         host.GetRequiredService<DaemonControlState>().Find("default").Should().BeNull();
-        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
-        Entries(scope, FisherWords.ResumeDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
+        Entries(scope, FisherWords.ResumeDaemonAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     [Fact]
@@ -784,7 +784,7 @@ public class FisherProjectionDataServiceTests
         Func<Task> pause = () => ServiceOf(scope).PauseDaemonAsync(new StudioScope("default", "t0000", null), Token);
 
         await pause.Should().ThrowAsync<StudioNotAuthorizedException>();
-        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -826,7 +826,7 @@ public class FisherProjectionDataServiceTests
         Func<Task> remove = () => ServiceOf(scope).RemoveOrphanedProgressionAsync(acme, "Ghost:All", Token);
 
         await remove.Should().ThrowAsync<StudioNotAuthorizedException>("the row is the file's, and the question is asked of the file as a whole");
-        Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]

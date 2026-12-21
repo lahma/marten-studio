@@ -238,7 +238,7 @@ public class WolverineAuditSinkAndReplayGateTests
         record.Reason.Should().Be("Payments.ChargeCard: it calls the payment provider");
         record.Ids.Should().BeEquivalentTo([fine.Id, paid.Id]);
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("Refused").And.NotContain("payment provider");
-        rig.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        rig.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]

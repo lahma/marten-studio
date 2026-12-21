@@ -7,6 +7,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Integration.Tests.Sources;
 
@@ -154,7 +155,7 @@ public class StudioConnectionsLiveTests(PostgresFixture postgres)
 
             result.Succeeded.Should().BeFalse();
             result.Error!.MessageText.Should().Contain("MaxStudioConnections");
-            host.Ring.GetLatest().Should().Contain(static x => !x.Succeeded && x.Message != null && x.Message.Contains("MaxStudioConnections", StringComparison.Ordinal),
+            host.Ring.GetLatest().Should().Contain(static x => x.Outcome == StudioActionOutcome.Failed && x.Message != null && x.Message.Contains("MaxStudioConnections", StringComparison.Ordinal),
                 "the refused run is audited as a failure (hard rule 5)");
         }
         finally

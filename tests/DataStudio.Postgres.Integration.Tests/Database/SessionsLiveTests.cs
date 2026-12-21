@@ -5,6 +5,7 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Integration.Tests.Database;
 
@@ -85,7 +86,7 @@ public class SessionsLiveTests(PostgresFixture postgres)
 
             host.Calls.All.Should().Contain(static x => x.Policy == StudioHost.WritePolicy
                 && x.Resource == new PostgresResource("default", "default", nameof(PostgresCapabilities.ViewDatabaseActivity)));
-            host.Ring.GetLatest().Where(static x => x.Action == "Read database sessions").Should().Contain(static x => x.User == "viewer" && !x.Succeeded,
+            host.Ring.GetLatest().Where(static x => x.Action == "Read database sessions").Should().Contain(static x => x.User == "viewer" && x.Outcome == StudioActionOutcome.Refused,
                 "a refusal of the details is audited");
         }
         finally

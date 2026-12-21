@@ -69,7 +69,7 @@ public class StudioActionLogTest
         entry.User.Should().Be("ops");
         entry.Action.Should().Be("DeleteDocument");
         entry.Target.Should().Be("customer/42");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be("deleted");
         entry.Capability.Should().Be(nameof(StudioCapability.DeleteDocuments));
 
@@ -110,7 +110,7 @@ public class StudioActionLogTest
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be("RunSql");
 
         CapturedLogEntry logged = harness.Captured.Entries.Should().ContainSingle().Which;

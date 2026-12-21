@@ -59,7 +59,7 @@ public class FisherTenantVolumesGateTests
         second.VolumesShown.Should().BeFalse("the write policy was asked again and now says no; a gate kept for the circuit would have shown the volumes");
         second.VolumesWithheldReason.Should().Contain("write policy");
         second.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
-        Entries(scope).Count(static x => !x.Succeeded).Should().Be(1, "the gate audits the refusal it made");
+        Entries(scope).Count(static x => x.Outcome == StudioActionOutcome.Refused).Should().Be(1, "the gate audits the refusal it made");
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class FisherTenantVolumesGateTests
 
         main.Rows.Single(static x => x.TenantId == FisherStoreFile.Acme).Documents.Text.Should().Be("3");
         archive.Rows.Single(static x => x.TenantId == FisherStoreFile.Acme).Documents.Text.Should().Be("4", "the archive's own file was read; a gate cached by the database id alone would have read the default store's");
-        Entries(scope).Where(static x => x.Succeeded).Select(Spelled).Should().HaveCount(2, "one read recorded for each store");
+        Entries(scope).Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Select(Spelled).Should().HaveCount(2, "one read recorded for each store");
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class FisherTenantVolumesGateTests
         main.VolumesShown.Should().BeTrue();
         archive.VolumesShown.Should().BeFalse("the archive's volumes were never authorized: the default store's answer is not its answer");
         archive.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
-        StudioActionLogEntry refusal = Entries(scope).Single(static x => !x.Succeeded);
+        StudioActionLogEntry refusal = Entries(scope).Single(static x => x.Outcome == StudioActionOutcome.Refused);
         Spelled(refusal).Should().Contain("IArchiveStore");
     }
 
@@ -144,7 +144,7 @@ public class FisherTenantVolumesGateTests
 
         overview.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme);
         overview.Shared.Should().NotBeNull("one file holds every tenant, so what has no tenant column is shared by every one of them");
-        Entries(scope).Should().ContainSingle("the file's volumes and its footer are one ledger key").Which.Succeeded.Should().BeTrue();
+        Entries(scope).Should().ContainSingle("the file's volumes and its footer are one ledger key").Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         _ = await Service(scope).GetAsync(new StudioScope("default", "store.db", null), new TenantOverviewRequest { Filter = "gl" }, TestContext.Current.CancellationToken);
         Entries(scope).Should().ContainSingle("the second circuit call adds nothing");
     }

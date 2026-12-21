@@ -93,7 +93,7 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().Contain("ViewDatabaseActivity");
         statements.Calls.Should().BeEmpty();
-        Audited("Try indexes for a table").Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audited("Try indexes for a table").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
 
         result.Outcome.Should().Be(HealthActionOutcome.Refused);
         result.Reason.Should().StartWith("This action needs ");
-        Audited("What-if foreign key lookup").Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audited("What-if foreign key lookup").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ---- T01: the advisor, narrowed ----------------------------------------------------------------------------------------
@@ -130,7 +130,7 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
                 && x.Scope.StoreKey == "default" && x.Scope.DatabaseId == "default");
 
         StudioActionLogEntry entry = Audited("Try indexes for a table").Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         entry.Message.Should().Be("Planned 18 of 20 statements; tried 9 of 9 indexes in 40 plans; 1 would help.");
         entry.Target.Should().Be("the table's statements");

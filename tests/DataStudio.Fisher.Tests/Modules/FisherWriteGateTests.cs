@@ -46,7 +46,7 @@ public class FisherWriteGateTests
             .Should().ThrowAsync<StudioCapabilityDeniedException>();
 
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be("EditDocuments");
     }
 
@@ -100,7 +100,7 @@ public class FisherWriteGateTests
         await FluentActions.Awaiting(() => scope.ServiceProvider.GetRequiredService<FisherWriteGate>().AuthorizeAsync(StudioCapability.EditDocuments, Scope, Action, "target", cancellationToken: TestContext.Current.CancellationToken).AsTask())
             .Should().ThrowAsync<StudioNotAuthorizedException>();
 
-        Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().EndWith("by policy " + (storePolicy ? "stores-no" : "writes-no"));
     }
 
@@ -123,7 +123,7 @@ public class FisherWriteGateTests
 
         // REVIEW-4F F2: the gate audits what it cannot resolve itself, once, in the studio's own sentence: a caller adds nothing.
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Capability.Should().Be("EditDocuments");
         entry.Message.Should().Be(FisherWords.DatabaseNotCreated("gone.db", "gone.db", "default"));
         FisherFileProof.Of(file.Folder).Should().BeEquivalentTo(before);

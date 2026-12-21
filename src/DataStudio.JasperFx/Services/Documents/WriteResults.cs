@@ -54,13 +54,21 @@ internal sealed record WriteResult(
     public bool IsSaved => Status == WriteStatus.Saved;
 
     /// <summary>
-    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when it was saved; <see cref="StudioActionOutcome.Refused" /> when the studio's own checks said no
-    /// and nothing was written (<see cref="WriteStatus.Refused" />); <see cref="StudioActionOutcome.Failed" /> for a conflict, the store's verdict on a write that was attempted.
+    /// Whether the save found the data in a state it could not be written over - a row locked by another transaction, a document deleted or missing, a document whose type changed while it
+    /// was open - rather than being refused by one of the studio's own rules, policies or capabilities. Its <see cref="Status" /> is still <see cref="WriteStatus.Refused" />, so
+    /// the screen reads it as it always did; the audit tells it as a failure, like a <see cref="WriteStatus.Conflict" />.
+    /// </summary>
+    public bool ConflictsWithState { get; init; }
+
+    /// <summary>
+    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when it was saved; <see cref="StudioActionOutcome.Refused" /> when the studio's own rules, policies or
+    /// capabilities said no and nothing was written (<see cref="WriteStatus.Refused" />); <see cref="StudioActionOutcome.Failed" /> for a conflict with the data's state - a
+    /// <see cref="WriteStatus.Conflict" />, or a refused save with <see cref="ConflictsWithState" />.
     /// </summary>
     public StudioActionOutcome AuditOutcome => Status switch
     {
         WriteStatus.Saved => StudioActionOutcome.Succeeded,
-        WriteStatus.Refused => StudioActionOutcome.Refused,
+        WriteStatus.Refused when !ConflictsWithState => StudioActionOutcome.Refused,
         _ => StudioActionOutcome.Failed,
     };
 
@@ -89,6 +97,15 @@ internal sealed record WriteResult(
             "The document changed while it was open, so nothing was saved. It is now at version " +
             currentToken.Describe() + ". Reload it and apply the edit again.",
             preview);
+
+    /// <summary>
+    /// The save found the data in a state it could not be written over (a locked row, a document that is gone, a type that changed under the edit): nothing was written, the
+    /// screen reads it as a refusal, and the audit tells it as a failure (<see cref="ConflictsWithState" />).
+    /// </summary>
+    /// <param name="reason">Why, phrased for whoever is looking at the editor.</param>
+    /// <param name="preview">The preview the save was decided from, when there was one.</param>
+    public static WriteResult StateConflict(string reason, WritePreview? preview = null) =>
+        Refused(reason, preview) with { ConflictsWithState = true };
 
     /// <summary>The save was refused before any write.</summary>
     /// <param name="reason">Why, phrased for whoever is looking at the editor.</param>
@@ -140,12 +157,19 @@ internal enum DeleteOutcome
 internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string Id, string? Reason = null)
 {
     /// <summary>
-    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when the database changed, <see cref="StudioActionOutcome.Refused" /> when the studio's own checks said
-    /// no (<see cref="DeleteOutcome.Refused" />), and <see cref="StudioActionOutcome.Failed" /> when there was no such row.
+    /// Whether the delete found the data in a state it could not act on - a document already deleted, a row that moved under the write - rather than being refused by one of the studio's
+    /// own rules, policies or capabilities. Its <see cref="Outcome" /> is still <see cref="DeleteOutcome.Refused" />, so the screen reads it as it always did; the audit tells it as a failure.
+    /// </summary>
+    public bool ConflictsWithState { get; init; }
+
+    /// <summary>
+    /// How the audit tells it: <see cref="StudioActionOutcome.Succeeded" /> when the database changed; <see cref="StudioActionOutcome.Refused" /> when the studio's own rules, policies or
+    /// capabilities said no (<see cref="DeleteOutcome.Refused" />); <see cref="StudioActionOutcome.Failed" /> when there was no such row, or the data's state conflicted
+    /// (<see cref="ConflictsWithState" />).
     /// </summary>
     public StudioActionOutcome AuditOutcome => Changed
         ? StudioActionOutcome.Succeeded
-        : Outcome == DeleteOutcome.Refused ? StudioActionOutcome.Refused : StudioActionOutcome.Failed;
+        : Outcome == DeleteOutcome.Refused && !ConflictsWithState ? StudioActionOutcome.Refused : StudioActionOutcome.Failed;
 
     /// <summary>Whether the database actually changed.</summary>
     public bool Changed => Outcome is DeleteOutcome.HardDeleted or DeleteOutcome.SoftDeleted or DeleteOutcome.Undeleted;
@@ -166,6 +190,17 @@ internal sealed record DeleteResult(DeleteOutcome Outcome, string Alias, string 
     /// <summary>There was nothing there.</summary>
     public static DeleteResult NotFound(string alias, string id) =>
         new(DeleteOutcome.NotFound, alias, id, $"No document with id '{id}' is in '{alias}'.");
+
+    /// <summary>
+    /// Nothing was written because the data was in a state the delete could not act on (already deleted, moved under the write): the screen reads it as a refusal, and the audit tells it as a
+    /// failure (<see cref="ConflictsWithState" />).
+    /// </summary>
+    /// <param name="alias">The collection.</param>
+    /// <param name="id">The document id, as it was given.</param>
+    /// <param name="reason">Why, phrased for whoever asked.</param>
+    /// <param name="auditReason">What the audit records instead, when it has to differ.</param>
+    public static DeleteResult StateConflict(string alias, string id, string reason, string? auditReason = null) =>
+        Refused(alias, id, reason, auditReason) with { ConflictsWithState = true };
 
     /// <summary>Nothing was written, and this is why.</summary>
     /// <param name="alias">The collection.</param>

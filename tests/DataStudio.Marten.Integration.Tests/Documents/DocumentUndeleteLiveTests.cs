@@ -58,7 +58,7 @@ public class DocumentUndeleteLiveTests(PostgresFixture postgres) : DocumentWrite
 
         StudioActionLogEntry entry = Ring.GetLatest().Should()
             .ContainSingle(x => x.Action == "UndeleteDocument").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.DeleteDocuments));
         entry.User.Should().Be("ops");
 
@@ -91,7 +91,7 @@ public class DocumentUndeleteLiveTests(PostgresFixture postgres) : DocumentWrite
 
             (await IsDeletedAsync(MemoTable, id)).Should().BeTrue();
             Logs.EventIds.Should().Contain(9202);
-            Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && !x.Succeeded);
+            Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Outcome == StudioActionOutcome.Refused);
             Authorization.Calls.Should().NotContain(x => x.Resource.Capability == nameof(StudioCapability.DeleteDocuments),
                 "a capability that is off is answered before any policy is asked");
         }
@@ -144,7 +144,7 @@ public class DocumentUndeleteLiveTests(PostgresFixture postgres) : DocumentWrite
 
             (await IsDeletedAsync(MemoTable, id)).Should().BeTrue();
             Logs.EventIds.Should().Contain(9203);
-            Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && !x.Succeeded);
+            Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Outcome == StudioActionOutcome.Refused);
         }
         finally
         {

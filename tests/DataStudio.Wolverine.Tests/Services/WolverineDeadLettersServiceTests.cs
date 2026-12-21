@@ -348,7 +348,7 @@ public class WolverineDeadLettersServiceTests
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
         entry.Action.Should().Be("OpenDeadLetter");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Target.Should().Be(letter.Id.ToString("D"));
         entry.Scope.Value.Should().Be(new WolverineAuditScope(Main, "t1"));
         (entry.Message ?? string.Empty).Should().NotContain("secret-token").And.NotContain("orderId");
@@ -406,8 +406,8 @@ public class WolverineDeadLettersServiceTests
 
         StudioActionLogEntry[] entries = Audit(rig);
         entries.Should().HaveCount(2);
-        entries.Single(static x => x.Succeeded).Scope.Value.Should().Be(new WolverineAuditScope(Shared, "t1"));
-        StudioActionLogEntry denied = entries.Single(static x => !x.Succeeded);
+        entries.Single(static x => x.Outcome == StudioActionOutcome.Succeeded).Scope.Value.Should().Be(new WolverineAuditScope(Shared, "t1"));
+        StudioActionLogEntry denied = entries.Single(static x => x.Outcome == StudioActionOutcome.Refused);
         denied.Scope.Value.Should().Be(new WolverineAuditScope(Shared, "t2"));
         denied.Target.Should().Be(theirs.Id.ToString("D"));
         denied.Message.Should().Be("Refused by the store or write policy.");

@@ -56,7 +56,7 @@ public class OrphanProgressionRemovalTests
 
         harness.Policies.Calls.Should().BeEmpty("the capability guard refuses before any policy is asked");
 
-        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && !x.Succeeded);
+        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class OrphanProgressionRemovalTests
 
         await removing.Should().ThrowAsync<StudioNotAuthorizedException>();
 
-        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && !x.Succeeded);
+        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Refused);
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ public class OrphanProgressionRemovalTests
         (await removing.Should().ThrowAsync<Exception>("nothing is listening at these connection strings"))
             .Which.Should().NotBeOfType<StudioNotAuthorizedException>().And.NotBeOfType<StudioCapabilityDeniedException>();
 
-        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && !x.Succeeded);
+        harness.Ring.GetLatest().Should().ContainSingle(x => x.Action == ProjectionDataService.RemoveOrphanAction && x.Outcome == StudioActionOutcome.Failed);
     }
 
     [Theory]

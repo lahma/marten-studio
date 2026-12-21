@@ -106,7 +106,7 @@ public class ConnectionPageLiveTests(PostgresFixture postgres)
             IReadOnlyList<StudioActionLogEntry> ring = await circuit.Get<StudioActivity>()
                 .GetVisibleAsync(50, Token);
 
-            ring.Should().Contain(static x => x.Action == ConnectionInsightService.ApplicationsAction && x.Succeeded);
+            ring.Should().Contain(static x => x.Action == ConnectionInsightService.ApplicationsAction && x.Outcome == StudioActionOutcome.Succeeded);
 
             string recorded = string.Join('\n', host.Logs.Lines.Select(static x => x.Message)) + string.Join('\n', ring.Select(static x => x.Message));
             string everything = JsonSerializer.Serialize(view, Dump) + JsonSerializer.Serialize(applications, Dump) + recorded;

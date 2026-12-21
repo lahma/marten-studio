@@ -378,7 +378,7 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
         var ring = restricted.GetRequiredService<StudioActionLogService>();
 
         StudioActionLogEntry refusal = ring.GetLatest()
-            .Should().ContainSingle(x => x.Action == "PauseDaemon" && !x.Succeeded).Subject;
+            .Should().ContainSingle(x => x.Action == "PauseDaemon" && x.Outcome == StudioActionOutcome.Refused).Subject;
 
         // The database the visitor could not reach, not the one they asked for. The check that refuses
         // throws with the refused scope on it, and that is only worth anything because the catch records
@@ -445,7 +445,7 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
                 "Marten would run this against the secondary too, and this visitor may not address it");
 
             StudioActionLogEntry refusal = restricted.GetRequiredService<StudioActionLogService>().GetLatest()
-                .Should().ContainSingle(x => x.Action == action && !x.Succeeded).Subject;
+                .Should().ContainSingle(x => x.Action == action && x.Outcome == StudioActionOutcome.Refused).Subject;
 
             refusal.DatabaseScope()!.DatabaseId.Should().Be(hidden, "the audit names the database that was refused");
             logs.EventIds.Should().Contain(9203, "a scope denial is logged as one");
@@ -461,7 +461,7 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
             await RunCorrectionAsync(service, action, asked);
 
             allowed.GetRequiredService<StudioActionLogService>().GetLatest()
-                .Should().Contain(x => x.Action == action && x.Succeeded, "with every database allowed, the correction runs");
+                .Should().Contain(x => x.Action == action && x.Outcome == StudioActionOutcome.Succeeded, "with every database allowed, the correction runs");
         }
     }
 

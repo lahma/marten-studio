@@ -1,4 +1,5 @@
 using DataStudio.Sample.Marten.Domain.Documents;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -86,7 +87,7 @@ public class DocumentWriteVisibilityLiveTests(PostgresFixture postgres) : Docume
         (await RowExistsAsync(CustomerTable, id)).Should().BeTrue();
 
         Ring.GetLatest().Where(x => x.Target.StartsWith(CustomerAlias, StringComparison.Ordinal))
-            .Should().OnlyContain(x => !x.Succeeded);
+            .Should().OnlyContain(x => x.Outcome == StudioActionOutcome.Refused);
 
         Logs.EventIds.Should().Contain(9232, "a refused write is a refusal by the studio's own guard (#288)");
         Logs.EventIds.Should().NotContain(9202, "the capability is on; it is the type that is hidden");

@@ -56,7 +56,7 @@ public class ViewDefinitionsServiceTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be(DatabaseAccess.DefinitionAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDefinitions));
         entry.DatabaseScope()!.TenantId.Should().BeNull("the refused scope is the database as a whole");
         entry.Target.Should().Be("legacy.job_summary");
@@ -128,7 +128,7 @@ public class ViewDefinitionsServiceTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Capability.Should().Be(nameof(StudioCapability.BrowseDatabase));
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
 
         harness.Policies.Calls.Should().NotContain(static x => x.Resource.Capability != null,
             "a capability that is off is answered before anybody is asked who is asking");
@@ -151,7 +151,7 @@ public class ViewDefinitionsServiceTests
         DatabaseSequenceValue value = await harness.Objects.GetSequenceValueAsync(TenantScope, "legacy", "orders_id_seq", Token);
         value.Refusal.Should().Be(DatabaseRefusal.ReadOnly);
 
-        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        harness.Ring.GetLatest().Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class ViewDefinitionsServiceTests
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be(DatabaseObjectService.SequenceValueAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.BrowseDatabase));
 
         harness.Policies.Calls.Should().NotContain(static x => x.Resource.Capability == nameof(StudioCapability.ViewDefinitions));

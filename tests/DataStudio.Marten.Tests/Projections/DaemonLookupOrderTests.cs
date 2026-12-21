@@ -249,7 +249,7 @@ public class DaemonLookupOrderTests
             .Should().BeNull("only a Hosted answer hands a coordinator out");
 
         harness.Ring.GetLatest().Where(static x => x.Action is "PauseDaemon" or "ResumeDaemon")
-            .Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+            .Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>The anti-vacuity half: a Hosted answer does reach the coordinator's pause and resume.</summary>

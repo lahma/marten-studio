@@ -177,7 +177,7 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
 
         audit.GetLatest().Should().Contain(x =>
             x.Action == "Rewind subscription"
-            && x.Succeeded
+            && x.Outcome == StudioActionOutcome.Succeeded
             && x.Target.Contains(letter.ProjectionName, StringComparison.Ordinal)
             && x.Message!.Contains("progression set to", StringComparison.Ordinal));
     }
@@ -211,7 +211,7 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
 
         audit.GetLatest().Should().Contain(x =>
             x.Action == "Rewind subscription"
-            && x.Succeeded
+            && x.Outcome == StudioActionOutcome.Succeeded
             && x.Target.EndsWith("#" + sequence, StringComparison.Ordinal)
             && x.Message!.Contains("progression set to #" + floor, StringComparison.Ordinal));
     }
@@ -249,7 +249,7 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
 
         audit.GetLatest().Should().Contain(x =>
             x.Action == "Rewind subscription"
-            && x.Succeeded
+            && x.Outcome == StudioActionOutcome.Succeeded
             && x.Target.EndsWith("#" + sequence, StringComparison.Ordinal)
             && x.Message!.Contains("progression set to", StringComparison.Ordinal));
 
@@ -291,7 +291,7 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
         StudioActionLogService audit = host.Services.GetRequiredService<StudioActionLogService>();
 
         StudioActionLogEntry refusal = audit.GetLatest().First(x =>
-            x.Action == "Rewind subscription" && !x.Succeeded && x.Target.StartsWith("NoSuchProjection", StringComparison.Ordinal));
+            x.Action == "Rewind subscription" && x.Outcome == StudioActionOutcome.Refused && x.Target.StartsWith("NoSuchProjection", StringComparison.Ordinal));
 
         refusal.Message.Should().NotContain(nameof(PoisonProjection),
             "a refusal must not answer with the list of projections this store has (D5)");

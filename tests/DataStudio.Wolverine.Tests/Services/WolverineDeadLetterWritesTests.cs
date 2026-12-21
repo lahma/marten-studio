@@ -102,7 +102,7 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Writes.Should().BeEmpty();
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        (entry.Succeeded, entry.Capability, entry.Action).Should().Be((false, "ReplayDeadLetters", "ReplayDeadLetters"));
+        (entry.Outcome, entry.Capability, entry.Action).Should().Be((StudioActionOutcome.Refused, "ReplayDeadLetters", "ReplayDeadLetters"));
         rig.Context.Log.Entries.Where(static x => x.EventId.Id == 9702).Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
     }
 
@@ -236,7 +236,7 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Queries.Should().ContainSingle().Which.PageSize.Should().Be(1, "the recount is the list's own query, one row");
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(WolverineText.AuditCountChanged);
         string line = LogLines(rig, 9701).Should().ContainSingle().Which;
         line.Should().Contain("NotRun").And.Contain("count changed").And.Contain("confirmed 2");
@@ -265,7 +265,7 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Items.Single(x => x.Id == neighbour.Id).Replayable.Should().BeFalse("its neighbour is untouched");
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        (entry.Succeeded, entry.Action, entry.Capability, entry.Target).Should().Be((true, "ReplayDeadLetters", "ReplayDeadLetters", letter.Id.ToString("D")));
+        (entry.Outcome, entry.Action, entry.Capability, entry.Target).Should().Be((StudioActionOutcome.Succeeded, "ReplayDeadLetters", "ReplayDeadLetters", letter.Id.ToString("D")));
         entry.Scope.Value.Should().Be(new WolverineAuditScope(Shared, "t1"));
 
         string line = LogLines(rig, 9700).Should().ContainSingle().Which;
@@ -293,7 +293,7 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Items.Select(static x => x.MessageType).Should().Equal("T0", "T3");
 
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        (entry.Action, entry.Target, entry.Succeeded).Should().Be(("DiscardDeadLetters", "2 selected", true));
+        (entry.Action, entry.Target, entry.Outcome).Should().Be(("DiscardDeadLetters", "2 selected", StudioActionOutcome.Succeeded));
         LogLines(rig, 9701).Should().ContainSingle().Which.Should().Contain("scope selected").And.Contain("affected 2");
     }
 
@@ -311,7 +311,7 @@ public class WolverineDeadLetterWritesTests
         result.Sentence.Should().Be(count == 0 ? WolverineText.NothingSelected : WolverineText.TooManySelected("50"));
         rig.Letters.Writes.Should().BeEmpty();
         rig.Letters.Items.Should().ContainSingle("a discard with no ids would have deleted everything");
-        Audit(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         LogLines(rig, 9701).Should().ContainSingle().Which.Should().Contain("NotRun").And.Contain("rejected");
     }
 
@@ -380,7 +380,7 @@ public class WolverineDeadLetterWritesTests
         result.Status.Should().Be(WolverineWriteStatus.Failed, "a server's refusal (a SQLSTATE) proves the statement did not run");
         result.Sentence.Should().StartWith("Replaying did not finish.").And.Contain("changed either none or all");
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Be("Replaying failed: Failed.");
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("Failed").And.NotContain("secret-connection-detail");
     }
@@ -414,7 +414,7 @@ public class WolverineDeadLetterWritesTests
         result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 1 dead letter for replay.", 1));
         rig.Letters.Items.Single().Replayable.Should().BeTrue();
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle("a write that ran is audited whatever the visitor did").Which;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be("Replayed: 1 affected.");
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("Succeeded");
     }
@@ -450,7 +450,7 @@ public class WolverineDeadLetterWritesTests
         result.Status.Should().Be(WolverineWriteStatus.Unknown);
         result.Sentence.Should().Be($"{gerund} may have run: the store did not answer, so it is not known whether it changed the dead letters.");
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Be($"{gerund} may have run: the operation did not answer (TimedOut).");
         LogLines(rig, eventId).Should().ContainSingle().Which.Should().Contain("Unknown").And.Contain("TimedOut");
     }
@@ -484,7 +484,7 @@ public class WolverineDeadLetterWritesTests
 
         result.Status.Should().Be(WolverineWriteStatus.Failed);
         rig.Letters.Writes.Should().BeEmpty();
-        Audit(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         LogLines(rig, 9701).Should().ContainSingle();
     }
 
@@ -701,7 +701,7 @@ public class WolverineDeadLetterWritesTests
         replay.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst));
         rig.Letters.Writes.Should().BeEmpty("Wolverine skips an archived dead letter by id and would mark nothing");
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        (entry.Succeeded, entry.Message).Should().Be((false, WolverineText.AuditArchivedRowsNotReplayed));
+        (entry.Outcome, entry.Message).Should().Be((StudioActionOutcome.Refused, WolverineText.AuditArchivedRowsNotReplayed));
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("NotRun");
 
         WolverineWriteResult discard = await One(rig, WolverineCapability.DiscardDeadLetters, letter.Id);
@@ -789,7 +789,7 @@ public class WolverineDeadLetterWritesTests
 
         rig.Letters.Writes.Should().BeEmpty("the operation never started");
         StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        (entry.Succeeded, entry.Message).Should().Be((false, WolverineText.AuditAbandoned));
+        (entry.Outcome, entry.Message).Should().Be((StudioActionOutcome.Failed, WolverineText.AuditAbandoned));
         LogLines(rig, 9701).Should().ContainSingle().Which.Should().Contain("abandoned");
     }
 }

@@ -209,7 +209,7 @@ public class KafkaCorrelationServiceTests
         rig.BrokerCalls.Should().Be(callsBefore, "a refused request is not narrowed to the allowed topics and read: nothing is read at all");
 
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(KafkaText.RefusedEntry);
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603);
     }
@@ -228,7 +228,7 @@ public class KafkaCorrelationServiceTests
         (await related.PrepareAsync(rig.RelatedInput(["orders"], Keys("c-1")) with { From = KafkaSearchRig.T0.AddHours(2) }, Ct)).Should().BeOfType<KafkaRelatedPrepareResult.Refused>().Which.Text.Should().Be("The window must start before it ends.");
 
         rig.Studio.Authorization.Calls.Should().BeEmpty("a bound is checked before any policy is asked");
-        rig.Ring.Should().HaveCount(4).And.OnlyContain(static x => !x.Succeeded);
+        rig.Ring.Should().HaveCount(4).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -277,7 +277,7 @@ public class KafkaCorrelationServiceTests
         await RunAsync(related, planned);
 
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Action.Should().Be("SearchRecords");
         entry.Target.Should().StartWith("records related to orders/0/0, 2 topics, ");
         entry.Message.Should().Contain("2 records").And.Contain("predicate: orders, payments: header.correlation-id = 'c-1'", "topics that share a search are grouped");
@@ -339,7 +339,7 @@ public class KafkaCorrelationServiceTests
         KafkaRelatedPlanResult plan = await rig.Correlation().PlanAsync(rig.RelatedInput(["bare"], Keys("c-1")), Ct);
 
         plan.Should().BeOfType<KafkaRelatedPlanResult.Refused>().Which.Text.Should().Be(KafkaText.RelatedNothingToSearch);
-        rig.Ring.Should().ContainSingle(static x => !x.Succeeded);
+        rig.Ring.Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused);
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9601);
     }
 

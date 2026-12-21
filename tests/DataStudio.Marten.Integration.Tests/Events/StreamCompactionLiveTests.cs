@@ -531,7 +531,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         StudioActionLogEntry entry = Latest(studio);
         entry.Action.Should().Be(EventDataService.CompactStreamAction);
         entry.Target.Should().Be(id.ToString());
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
         entry.Message.Should().Be("compacted through version 3 into one Compacted<OrderSummary> event",
             "the outcome is read back from compacted_version, and names no tenant on a single-tenanted store");
@@ -638,7 +638,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         (await fixture.CountEventsAsync(fixture.PlainSchema)).Should().Be(before, "nothing anywhere in the log changed");
         (await fixture.EventsAsync(fixture.PlainSchema, Guid.Empty)).Should().HaveCount(3);
         (await fixture.EventsAsync(fixture.PlainSchema, other)).Should().HaveCount(3);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Refused);
 
         AggregateSnapshot replay = await events.AggregateAtVersionAsync(Everyone, empty, typeof(OrderSummary).FullName!, 0, Token);
         replay.Found.Should().BeFalse();
@@ -684,7 +684,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         await compact.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not at*");
         (await fixture.EventsAsync(fixture.PlainSchema, id)).Should().HaveCount(3);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     /// <summary>EV-fix 7: the studio never writes a hidden aggregate's state into an event.</summary>
@@ -702,7 +702,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         (await compact.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().NotContain(nameof(OrderSummary));
         (await fixture.EventsAsync(fixture.PlainSchema, id)).Should().HaveCount(3);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     /// <summary>
@@ -747,7 +747,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         (await fixture.CompactedVersionAsync(fixture.SkippingSchema, id)).Should().Be(3);
 
         StudioActionLogEntry entry = Latest(studio);
-        entry.Succeeded.Should().BeTrue("events 1 and 2 are gone and 3 was rewritten: that is a compaction");
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded, "events 1 and 2 are gone and 3 was rewritten: that is a compaction");
         entry.Message.Should().Be(outcome);
 
         // Again: by version the stream still holds two events past its watermark, but the only one Marten's fetch
@@ -760,7 +760,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
             .Should().Contain("Nothing was compacted").And.Contain("still 3").And.Contain("skipped");
 
         (await fixture.EventsAsync(fixture.SkippingSchema, id)).Should().Equal(after);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     /// <summary>
@@ -790,7 +790,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         (await fixture.CompactedVersionAsync(fixture.StandbyReadsSchema, id)).Should().Be(3);
 
         StudioActionLogEntry entry = Latest(studio);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be(outcome);
     }
 
@@ -864,7 +864,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         StudioActionLogEntry entry = Latest(studio);
         entry.Action.Should().Be(EventDataService.CompactStreamAction);
         entry.Target.Should().Be(id.ToString());
-        entry.Succeeded.Should().BeTrue("Marten leaving the stream alone is not a failure");
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded, "Marten leaving the stream alone is not a failure");
         entry.Message.Should().Be(outcome, "the audit says why nothing was compacted");
     }
 
@@ -965,7 +965,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
             StudioActionLogEntry entry = Latest(studio);
             entry.Action.Should().Be(EventDataService.CompactStreamAction);
             entry.Target.Should().Be(id.ToString());
-            entry.Succeeded.Should().BeFalse();
+            entry.Outcome.Should().Be(StudioActionOutcome.Failed);
             entry.Message.Should().Be(message);
             entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
         }
@@ -991,7 +991,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         await compact.Should().ThrowAsync<InvalidOperationException>().WithMessage("*exactly one tenant*");
         (await fixture.EventsAsync(fixture.ConjoinedSchema, id, StreamCompactionFixture.TenantA)).Should().HaveCount(3);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [PostgresFact]
@@ -1009,7 +1009,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         StudioActionLogEntry entry = Latest(studio);
         entry.Action.Should().Be(EventDataService.CompactStreamAction);
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(StreamCompactionRules.ConfirmationMismatch);
     }
 
@@ -1026,7 +1026,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         (await compact.Should().ThrowAsync<StudioCapabilityDeniedException>())
             .Which.Capability.Should().Be(StudioCapability.CompactStreams);
         (await fixture.EventsAsync(fixture.PlainSchema, id)).Should().HaveCount(3);
-        Latest(studio).Succeeded.Should().BeFalse();
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     /// <summary>
@@ -1073,7 +1073,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
             "the folded event's tag row is deleted with it, and the snapshot keeps the last event's");
 
         entry = Latest(studio);
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().StartWith("compacted through version 4");
     }
 

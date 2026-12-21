@@ -752,7 +752,7 @@ public class FisherEventReadsTests
             await FluentActions.Awaiting(() => events.SkipDeadLetterGroupAsync(Plain, key, "1", Token)).Should().ThrowAsync<StudioCapabilityDeniedException>();
             await FluentActions.Awaiting(() => events.RewindSubscriptionAsync(Plain, "Orders", 1, Token)).Should().ThrowAsync<StudioCapabilityDeniedException>();
 
-            StudioActionLogEntry[] refused = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => !x.Succeeded)];
+            StudioActionLogEntry[] refused = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => x.Outcome == StudioActionOutcome.Refused)];
 
             foreach (string action in new[] { FisherEventDataService.DiscardAction, FisherEventDataService.SkipEventAction, FisherEventDataService.SkipGroupAction, FisherEventDataService.RewindAction })
             {

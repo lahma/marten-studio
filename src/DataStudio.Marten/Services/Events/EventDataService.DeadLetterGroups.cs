@@ -6,6 +6,7 @@ using DataStudio.Marten.Internal.Sql;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Events;
 
@@ -224,7 +225,7 @@ internal sealed partial class EventDataService
                     // not skipped differently from what was confirmed.
                     if (confirmed != sequences.Length)
                     {
-                        throw new InvalidOperationException(ConfirmationMismatch(sequences.Length));
+                        throw new StudioRefusedException(ConfirmationMismatch(sequences.Length));
                     }
 
                     // ...and the tenant proof, of every sequence, before any is handed over (hard rule 15).

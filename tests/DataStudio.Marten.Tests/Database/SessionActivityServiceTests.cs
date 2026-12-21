@@ -177,7 +177,7 @@ public class SessionActivityServiceTests
         details.Sessions.Should().BeEmpty();
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
         harness.Policies.Calls.Should().BeEmpty("a capability that is off is answered before anybody is asked who is asking");
         harness.Reader.Reads.Should().Be(0);
@@ -231,7 +231,7 @@ public class SessionActivityServiceTests
         SessionActivityDetails details = await harness.Service.GetDetailsAsync(Scope, Token);
 
         details.Refusal.Should().Be(DatabaseRefusal.ReadOnly);
-        harness.Ring.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public class SessionActivityServiceTests
         SessionActivityDetails details = await harness.Service.GetDetailsAsync(Scope, Token);
 
         details.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
-        harness.Ring.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -294,7 +294,7 @@ public class SessionActivityServiceTests
         await harness.Service.GetDetailsAsync(Scope, Token);
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle("the page's interval reads and Refresh repeat the signature").Subject;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Action.Should().Be(SessionActivityService.DetailsAction);
         entry.Message.Should().Contain("3 sessions").And.NotContain("4242", "the ring is readable by more people than the page");
         entry.Capability.Should().Be(nameof(StudioCapability.ViewDatabaseActivity));
@@ -303,7 +303,7 @@ public class SessionActivityServiceTests
         await using AsyncServiceScope other = harness.Provider.CreateAsyncScope();
         await other.ServiceProvider.GetRequiredService<ISessionActivityService>().GetDetailsAsync(Scope, Token);
 
-        harness.Ring.Where(static x => x.Succeeded).Should().HaveCount(2);
+        harness.Ring.Where(static x => x.Outcome == StudioActionOutcome.Succeeded).Should().HaveCount(2);
     }
 
     /// <summary>
@@ -380,7 +380,7 @@ public class SessionActivityServiceTests
         harness.Reader.Reads.Should().Be(0);
 
         StudioActionLogEntry entry = harness.Ring.Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.DatabaseScope()!.DatabaseId.Should().Be(identity);
     }
 

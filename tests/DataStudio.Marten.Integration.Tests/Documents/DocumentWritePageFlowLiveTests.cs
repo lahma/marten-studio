@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Services.Json;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -229,7 +230,7 @@ public class DocumentWritePageFlowLiveTests(PostgresFixture postgres) : Document
         (await IsDeletedAsync(OrderTable, first)).Should().BeTrue();
         (await IsDeletedAsync(OrderTable, second)).Should().BeTrue();
 
-        Ring.GetLatest().Should().Contain(x => x.Action == "BulkDeleteDocuments" && x.Succeeded && x.User == "ops");
+        Ring.GetLatest().Should().Contain(x => x.Action == "BulkDeleteDocuments" && x.Outcome == StudioActionOutcome.Succeeded && x.User == "ops");
     }
 
     /// <summary>

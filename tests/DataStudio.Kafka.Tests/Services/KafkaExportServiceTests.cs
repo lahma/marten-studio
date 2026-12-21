@@ -122,7 +122,7 @@ public class KafkaExportServiceTests
         Encoding.UTF8.GetString(capture.Bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(3);
 
         StudioActionLogEntry entry = Exports(rig).Should().ContainSingle("one entry per call, whatever the file holds").Which;
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Capability.Should().Be("ExportRecords");
         entry.Target.Should().StartWith("export of orders (search ");
         entry.Message.Should().Contain("3 records").And.Contain("saved as JSON Lines").And.Contain("predicate: ");
@@ -191,7 +191,7 @@ public class KafkaExportServiceTests
         outcome.Delivered.Should().BeFalse();
         outcome.Text.Should().Be("Exporting records is not available here.");
         capture.Calls.Should().Be(0);
-        Exports(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Exports(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         rig.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9602);
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606);
     }
@@ -243,7 +243,7 @@ public class KafkaExportServiceTests
             .And.Be("This cluster's profile does not allow exporting records.").And.NotContain("KafkaClusterBuilder");
         capture.Calls.Should().Be(0, "nothing was written, so nothing was delivered");
         rig.Studio.Authorization.KafkaCalls.Should().BeEmpty("the profile is judged before a policy is asked");
-        Exports(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Exports(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         rig.Logs.Entries.Where(static x => x.EventId.Id == 9609).Should().ContainSingle();
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606);
         rig.Export().ForbiddenByProfile(rig.Entry).Should().BeTrue();
@@ -446,7 +446,7 @@ public class KafkaExportServiceTests
         outcome.Delivered.Should().BeFalse();
         outcome.Text.Should().Be(KafkaText.ExportNotDelivered);
         StudioActionLogEntry entry = Exports(rig).Should().ContainSingle().Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Be(KafkaText.ExportNotDelivered);
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606);
         rig.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9609);
@@ -482,7 +482,7 @@ public class KafkaExportServiceTests
             Ct);
 
         outcome.Text.Should().Be(KafkaText.ExportFailed);
-        Exports(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Exports(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     // ---- every ending is audited
@@ -501,7 +501,7 @@ public class KafkaExportServiceTests
 
         await export.Should().ThrowAsync<OperationCanceledException>();
         StudioActionLogEntry entry = Exports(rig).Should().ContainSingle("the browser may have saved the file, so the export is not left unaudited").Which;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Be(KafkaText.ExportAbandoned);
         entry.Capability.Should().Be("ExportRecords");
         rig.Logs.Entries.Where(static x => x.EventId.Id == 9609).Should().ContainSingle();
@@ -523,7 +523,7 @@ public class KafkaExportServiceTests
         outcome.Delivered.Should().BeFalse();
         outcome.Text.Should().Be(KafkaText.RequestRefused).And.NotContain("host's policy");
         capture.Calls.Should().Be(0);
-        Exports(rig).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Exports(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         rig.Logs.Entries.Where(static x => x.EventId.Id == 9603).Should().ContainSingle("the refusal path wrote its audit entry, as for any refused cluster");
         rig.Logs.Entries.Should().NotContain(static x => x.EventId.Id == 9606, "nothing was exported");
     }

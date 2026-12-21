@@ -257,7 +257,7 @@ public class PerTenantGroupSkipLiveTests(PerTenantGroupSkipFixture fixture) : IC
 
             outcome.Should().BeNull();
             (await fixture.IsSkippedAsync(PerTenantGroupSkipFixture.Acme, sequence)).Should().BeTrue();
-            entry.Succeeded.Should().BeTrue();
+            entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
             entry.Message.Should().Be("1 event marked as skipped in tenant " + PerTenantGroupSkipFixture.Acme);
         }
         finally

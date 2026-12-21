@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Marten;
+using DataStudio.Services;
 
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
@@ -262,7 +263,7 @@ public class DocumentWriteHierarchyLiveTests(PostgresFixture postgres) : Documen
         (await StoredJsonAsync(NoteTable, id)).Should().Be(
             before, "an undelete that touches `data` at all is an undelete that can lose data");
 
-        Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Succeeded && x.User == "ops");
+        Ring.GetLatest().Should().Contain(x => x.Action == "UndeleteDocument" && x.Outcome == StudioActionOutcome.Succeeded && x.User == "ops");
     }
 
     /// <summary>

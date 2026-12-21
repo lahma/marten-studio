@@ -73,7 +73,7 @@ public class FisherEventWriteServiceTests
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
         entry.Action.Should().Be("Archive stream");
         entry.Capability.Should().Be("ArchiveStreams");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Be(FisherWords.ArchiveOutcome);
     }
 
@@ -88,7 +88,7 @@ public class FisherEventWriteServiceTests
 
         (await StreamAsync(scope, Plain, "acct-2")).IsArchived.Should().BeTrue();
         (await StreamAsync(scope, Plain, "acct-1")).IsArchived.Should().BeFalse();
-        Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeTrue();
+        Entries(scope).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class FisherEventWriteServiceTests
             .WithMessage(FisherWords.ArchiveAlreadyArchived(file.ArchivedTallyId.ToString()));
 
         StudioActionLogEntry[] entries = Entries(scope, "Archive stream");
-        entries.Should().HaveCount(3).And.OnlyContain(static x => !x.Succeeded, "a refusal is never audited as an archive");
+        entries.Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused, "a refusal is never audited as an archive");
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
 
@@ -131,7 +131,7 @@ public class FisherEventWriteServiceTests
         (await file.ScalarAsync<long>("select is_archived from fi_streams where id = 'acct-1' and tenant_id = $t", ("$t", FisherEventWriteFile.Acme))).Should().Be(1);
         (await file.ScalarAsync<long>("select is_archived from fi_streams where id = 'acct-1' and tenant_id = $t", ("$t", FisherEventWriteFile.Globex))).Should().Be(0, "the other tenant's stream of the same id is untouched");
         (await file.ScalarAsync<long>("select count(*) from fi_events where stream_id = 'acct-1' and is_archived = 1")).Should().Be(4, "only Acme's four events");
-        Entries(scope).Select(static x => x.Succeeded).Should().Equal(false, true);
+        Entries(scope).Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Refused, StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class FisherEventWriteServiceTests
         (await FluentActions.Awaiting(() => Events(scope).CompactStreamAsync(fileB, "acct-1", "acct-1", 3, ct)).Should().ThrowAsync<InvalidOperationException>())
             .WithMessage(FisherWords.WriteNeedsTheTenantOfThisFile("b", "b.db", "default"));
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(files.Path));
-        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
 
         await Events(scope).ArchiveStreamAsync(tenantB, "acct-1", ct);
 
@@ -227,7 +227,7 @@ public class FisherEventWriteServiceTests
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
         entry.Action.Should().Be("Compact stream");
         entry.Capability.Should().Be("CompactStreams");
-        entry.Succeeded.Should().BeTrue();
+        entry.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         entry.Message.Should().Contain("compacted through version 4");
     }
 
@@ -283,7 +283,7 @@ public class FisherEventWriteServiceTests
         outcome.Should().Contain("in tenant " + FisherEventWriteFile.Globex);
         (await file.EventsAsync("acct-1", FisherEventWriteFile.Globex)).Select(static x => x.Version).Should().Equal(4);
         (await file.EventsAsync("acct-1", FisherEventWriteFile.Acme)).Select(static x => x.Version).Should().Equal(new long[] { 1, 2, 3, 4 }, "the other tenant's stream of the same id is untouched");
-        Entries(scope).Select(static x => x.Succeeded).Should().Equal(false, false, true);
+        Entries(scope).Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Refused, StudioActionOutcome.Refused, StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public class FisherEventWriteServiceTests
         }
 
         StudioActionLogEntry[] entries = Entries(scope, "Compact stream");
-        entries.Should().HaveCount(calls.Length).And.OnlyContain(static x => !x.Succeeded);
+        entries.Should().HaveCount(calls.Length).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
         entries[0].Message.Should().Be(StreamCompactionRules.ConfirmationMismatch);
         entries[5].Message.Should().Be(FisherStoreText.Instance.CompactionArchivedReason);
         (await file.EventsAsync("acct-1")).Should().HaveCount(4);
@@ -336,7 +336,7 @@ public class FisherEventWriteServiceTests
         refused.Message.Should().StartWith(FisherWords.CompactionRefusedByFisher(string.Empty));
         (await file.EventsAsync("acct-1")).Should().HaveCount(4);
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(FisherWords.CompactionRefusedByFisherAudit(nameof(InvalidOperationException)), "the log says the type of Fisher's refusal, never its words");
     }
 
@@ -355,7 +355,7 @@ public class FisherEventWriteServiceTests
         await FluentActions.Awaiting(() => Events(scope).CompactStreamAsync(Plain, "acct-1", "acct-1", 4, ct)).Should().ThrowAsync<StudioCapabilityDeniedException>();
 
         StudioActionLogEntry[] entries = Entries(scope);
-        entries.Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        entries.Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
         entries.Select(static x => x.Capability).Should().BeEquivalentTo("ArchiveStreams", "CompactStreams");
         FisherFileProof.Of(file.Folder).Hashes.Should().Equal(before.Hashes);
     }
@@ -386,7 +386,7 @@ public class FisherEventWriteServiceTests
         await FluentActions.Awaiting(() => Events(scope).ArchiveStreamAsync(Plain, "acct-2", ct)).Should().ThrowAsync<StudioNotAuthorizedException>();
         await FluentActions.Awaiting(() => Events(scope).CompactStreamAsync(Plain, "acct-1", "acct-1", 4, ct)).Should().ThrowAsync<StudioNotAuthorizedException>();
 
-        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused);
         (await file.ScalarAsync<long>("select is_archived from fi_streams where id = 'acct-2'")).Should().Be(0);
         (await file.EventsAsync("acct-1")).Should().HaveCount(4);
     }
@@ -407,6 +407,6 @@ public class FisherEventWriteServiceTests
         await FluentActions.Awaiting(() => Events(scope).CompactStreamAsync(gone, "acct-1", "acct-1", 4, ct)).Should().ThrowAsync<KeyNotFoundException>();
 
         File.Exists(missing).Should().BeFalse("a file that does not exist is never opened, so never created");
-        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+        Entries(scope).Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
     }
 }

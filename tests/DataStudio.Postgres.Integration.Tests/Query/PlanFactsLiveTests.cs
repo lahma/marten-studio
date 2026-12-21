@@ -483,12 +483,12 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
         StudioActionLogEntry values = ring.Should().ContainSingle(static x => x.Action == PlanFactsService.ValuesAction).Subject;
         values.Target.Should().Be("public.orders");
         values.Capability.Should().Be(nameof(StudioCapability.BrowseDatabase));
-        values.Succeeded.Should().BeTrue();
+        values.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         values.DatabaseScope()!.TenantId.Should().BeNull();
 
         StudioActionLogEntry read = ring.Should().ContainSingle(static x => x.Action == PlanFactsService.FactsAction).Subject;
         read.Capability.Should().Be(nameof(StudioCapability.RunSql));
-        read.Succeeded.Should().BeTrue();
+        read.Outcome.Should().Be(StudioActionOutcome.Succeeded);
         read.Target.Should().Be("plan facts", "the read names no relation");
         read.Message.Should().Be("read for 1 relation");
     }
@@ -561,7 +561,7 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
         Func<Task> read = () => circuit.Get<IPlanFactsService>().ReadAsync(Scope, plan, Token);
 
         await read.Should().ThrowAsync<StudioCapabilityDeniedException>();
-        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == PlanFactsService.FactsAction && !x.Succeeded && x.Capability == nameof(StudioCapability.RunSql));
+        host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == PlanFactsService.FactsAction && x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.RunSql));
     }
 
     [PostgresFact]
@@ -632,11 +632,11 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
 
         IReadOnlyList<StudioActionLogEntry> ring = host.Ring.GetLatest();
         StudioActionLogEntry values = ring.Should().ContainSingle(static x => x.Action == PlanFactsService.ValuesAction).Subject;
-        values.Succeeded.Should().BeFalse();
+        values.Outcome.Should().Be(StudioActionOutcome.Failed);
         values.Target.Should().Be("public.orders");
         values.Capability.Should().Be(nameof(StudioCapability.BrowseDatabase));
         values.Message.Should().Contain("SQLSTATE 42501").And.NotContain("permission denied", "the studio's sentence, never Postgres' words");
 
-        ring.Should().ContainSingle(static x => x.Action == PlanFactsService.FactsAction && !x.Succeeded);
+        ring.Should().ContainSingle(static x => x.Action == PlanFactsService.FactsAction && x.Outcome == StudioActionOutcome.Failed);
     }
 }
