@@ -76,6 +76,16 @@ public partial class StylesheetTests
             Regex.Matches(text, @"(?<selector>[^{}@]+)\{", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static m => m.Groups["selector"].Value.Trim()).Where(static x => x.Length > 0 && !x.StartsWith("media", StringComparison.Ordinal));
     }
     [Fact]
+    public void A_hints_note_resets_what_a_table_header_would_pass_on_to_it()
+    {
+        // A note in a header cell (.ms-table thead th: uppercase, letter-spaced, semibold, unselectable) is a sentence and reads as one.
+        Declaration(".ms-hint-popover", "text-transform").Should().Be("none");
+        Declaration(".ms-hint-popover", "letter-spacing").Should().Be("normal");
+        Declaration(".ms-hint-popover", "font-weight").Should().Be("var(--ms-font-weight-normal)");
+        Declaration(".ms-hint-popover", "user-select").Should().Be("text");
+    }
+
+    [Fact]
     public void The_WM_16_rule_changes_only_the_key_column_of_a_detail_panels_rows_and_the_dead_wolverine_rules_are_gone()
     {
         string section = SectionAt(Wm16Banner);

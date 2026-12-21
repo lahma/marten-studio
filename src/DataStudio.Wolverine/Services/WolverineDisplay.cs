@@ -340,6 +340,15 @@ internal static class WolverineDisplay
         return element.Length == 0 || element.Length == typeName.Length ? null : element;
     }
 
+    /// <summary>The short name of what a batch handler is handed in batches: the array type with its last <c>[]</c> removed (<c>Item[]</c>: <c>Item</c>; a jagged <c>Item[][]</c>: <c>Item[]</c>), shortened as <see cref="ShortName(string)" /> does, or <see langword="null" /> when the name is not an array's.</summary>
+    /// <param name="typeName">The message type's full name as Wolverine stores it.</param>
+    public static string? BatchElementName(string typeName)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+
+        return ArrayElement(typeName) is null ? null : ShortName(typeName[..^2]);
+    }
+
     /// <summary>
     /// A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; an array is its element's short name and the brackets (<c>Item[]</c>, #290), and any other shape (generic, nested) is shown whole. A name whose last segment is a version
     /// (<see cref="VersionSegment" />: <c>v1</c>, <c>V2</c>, <c>v1beta1</c>), as a CloudEvent type's is (<c>com.example.session.reserved.v1</c>), keeps the segment before it too (<c>reserved.v1</c>), so that two names that differ only before
