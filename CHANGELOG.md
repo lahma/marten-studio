@@ -1,3 +1,45 @@
+# 3.1.3
+
+3.1.3 is the third patch release of the 3.1 line: the chips look alike on purpose, Activity tells a refusal by the studio's own guard from a
+failure, and the issues filed after 3.1.2. No public API changes, and the fifteen packages are at 3.1.3.
+
+- **Changed, every module, the chips look alike:** the stylesheet's chips, badges and flags now share one base (#207). Five visible changes come with it.
+  - **One border colour,** the strong border, where some chips drew a hairline.
+  - **One tone recipe:** a toned chip draws its border, fill and text from its tone, where some drew page text on the tint. Every tone's text is at
+    least 4.5:1 on its fill in both themes, and a stylesheet test holds that.
+  - **One small padding,** and **one height per density:** a one-line chip is 22 px in comfortable and 20 px in compact, where chips came in eight heights
+    between 20 and 27.5 px. A chip that wraps grows instead of clipping. In compact, a stream list's rows are 29 px, where an event chip held them at 30.
+  - **Badges are chips:** a tenant, subclass, deleted or warning label is drawn in the chip's box, padded and rounded, not as bare tinted text. It
+    takes the chip's 12 px text at weight 500 (from 13 px, at 400 or 600), proportional figures (a tab's count keeps tabular ones), no wrapping, and,
+    untoned, the chip's secondary text colour.
+  - **The Stores page's Health chips** take the chip's tones and height.
+- **Fix, Marten module, event types:** an event-type chip that is a link in a table, on Event flow and Event types, is no longer underlined on hover.
+- **Changed, Activity and the log, a refusal is not a failure (#288):** every audited action is succeeded, failed or refused.
+  - **Refused** is the studio's own guard saying no before the operation is handed to the database, the store or the daemon: a capability that is
+    off, a policy, or a rule of the studio's own, such as a where clause that reads outside the collection, or a typed confirmation that does not
+    match. **Failed** is an operation that ran or was attempted and failed, a state of the daemon or the engine that stopped it, or data that changed
+    under it.
+  - **On Activity,** a refusal is a warning chip, its Capability column names the capability that refused it, and the filter matches "refused".
+  - **The log:** a refusal is a new event, **9232** `ActionRefused`, at Information, with the capability. **Refusals that were logged as 9201 are now
+    9232**, and 9201 keeps failures: a log alert on 9201 sees fewer events.
+- **Fix, Marten and Fisher modules, a store no longer reads as unbuildable when a visitor leaves:** a visitor whose page closed while a store was
+  still being resolved no longer marks it "could not be built" for every visitor for ten seconds.
+- **Fix, Wolverine module, Message handlers:**
+  - **Endpoints (#287):** a local queue reads Listener "yes", like its Listening, and Sending "not a sender: a local queue", where it read "no" and
+    an empty cell that the note explained as not started.
+  - **Batch handlers (#290):** a batch handler's message type is shown by its short name, `LabelQueueItemsAdded[]`, with a "batch" chip that names
+    the type it batches, where it was the whole namespace and an unexplained `[]`.
+- **Fix, Wolverine module, Dead letters (#289):** the grouped views' first and last failure say, in a note on each column, that a dead letter
+  recorded before Wolverine kept failure times counts there with its sent time. Wolverine's summary does not say which kind a group's time is,
+  so a single time cannot be marked as the list marks it.
+- **Fix, Wolverine module, Message stores (#293):** the Outgoing count says, in a note, that it is Wolverine's count of the outbox and that
+  Wolverine's store API has no list of it by destination or node, and links to Stuck messages for the messages no node owns.
+- **Fix, Postgres and SQLite modules, sizes (#291):** every size of a database, file, table or index reads in binary units up to PiB, where the Overview
+  read a 65 GiB database as "~66902.6 MB". The Postgres Overview's estimate says what it counts (the catalog's page counts of the tables listed,
+  without their indexes or TOAST) and links to Storage's database size.
+- **Fix, Postgres, Marten, SQLite and Fisher modules, the Tables page (#292):** an object no store claims reads "not a store's", where it read
+  "other" while Storage called the same table the application's. Links with `owner=other` keep working.
+
 # 3.1.2
 
 3.1.2 is the second patch release of the 3.1 line: what the first hosts of the Wolverine module asked for after 3.1.1, and a fix in the Marten
