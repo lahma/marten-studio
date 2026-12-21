@@ -40,6 +40,9 @@ internal sealed record WolverineHandlerChain(string MessageType, IReadOnlyList<W
 /// <param name="AgentOnly">Whether the row is an agent of this node that matches no endpoint Wolverine lists: it has an address and its state and nothing else.</param>
 internal sealed record WolverineEndpointInfo(string Uri, string Name, string Transport, string BrokerRole, bool IsSystem, string Mode, bool IsListener, string DeadLetterStorage, string? ExternalSystem, WolverineSendingAgentInfo? Sender = null, WolverineListenerInfo? Listener = null, bool AgentOnly = false)
 {
+    /// <summary>Whether the endpoint listens, as the Listening column reads it: Wolverine says so (<c>IsListener</c>), or this node reports a listener for it. A local queue is the second case only: Wolverine leaves its <c>IsListener</c> false.</summary>
+    public bool ListensOnThisNode => IsListener || Listener is not null;
+
     /// <summary>
     /// Whether the name says nothing the address does not: it is the whole address or the address's last segment (a local queue's name is its path, a stub's too; the path's trailing slash and a slash before a query are not part of a segment).
     /// The endpoints' table then has no column for names, so that the two columns of this node's agents fit beside the rest at 1440 px. A row of an agent has no name.

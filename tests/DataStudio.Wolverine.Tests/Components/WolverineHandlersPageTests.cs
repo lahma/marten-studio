@@ -304,6 +304,29 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
+    public void A_local_queue_listens_and_is_not_a_sender_so_its_columns_agree_and_its_empty_sending_says_why()
+    {
+        // The sample's queues, as Wolverine builds them: IsListener is false on a local queue, and the node reports the queue as the listener it is.
+        WolverineAgentsSnapshot agents = WolverineRuntimeAgentParts.Map([new FakeLocalQueue("local://default/", ListeningStatus.Accepting, queue: 0)], []);
+        WolverineHandlersSnapshot snapshot = new(
+            [],
+            [FakeHandlerParts.Endpoint("local://default/", listener: false), FakeHandlerParts.Endpoint("kafka://topic/in"), FakeHandlerParts.Endpoint("kafka://topic/out", listener: false)],
+            ["Orders.Api"]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot, agents: agents);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+        string[][] rows = EndpointRows(page);
+
+        // Columns: address, transport, kind, listener, sending, listening.
+        rows.Select(static x => (x[0], x[3], x[4], x[5])).Should().Equal(
+            ("kafka://topic/in", "yes", "", ""),
+            ("kafka://topic/out", "no", "", ""),
+            ("local://default/", "yes", "not a sender: a local queue", "accepting, 0 queued"));
+        Text(page.Find("details.ms-collapsible")).Should().Contain("an endpoint this node has not started shows nothing").And.Contain("A local queue is a listener and never a sender");
+    }
+
+    [Fact]
     public void A_latched_sender_that_is_not_durable_says_what_it_would_send_waits_in_this_nodes_memory()
     {
         (WolverineShellContext context, FakeHandlerParts _) = Rig(AgentEndpoints(), agents: new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("kafka://topic/orders", true, false)], []));
@@ -395,7 +418,7 @@ public class WolverineHandlersPageTests
         IRenderedComponent<WolverineHandlers> page = Open(context);
         IElement panel = page.Find("details.ms-collapsible");
 
-        EndpointRows(page).Should().ContainSingle().Which.Skip(4).Take(2).Should().Equal("", "paused, 7 queued");
+        EndpointRows(page).Should().ContainSingle().Which.Skip(4).Take(2).Should().Equal("not a sender: a local queue", "paused, 7 queued");
         panel.QuerySelector("tbody td .ms-chip").Should().BeNull();
         panel.HasAttribute("open").Should().BeFalse();
         Text(panel.QuerySelector("summary")!).Should().NotContain("latched").And.Contain("1 endpoint");

@@ -265,7 +265,7 @@
                                         @* An agent of this node that matches no endpoint is an address and its state: the endpoint's own columns are empty. *@
                                         <td class="ms-table-cell ms-table-cell-mono">@endpoint.Transport</td>
                                         <td class="ms-table-cell">@endpoint.BrokerRole</td>
-                                        <td class="ms-table-cell">@(endpoint.AgentOnly ? null : endpoint.IsListener ? WolverineText.YesOption : WolverineText.NoOption)</td>
+                                        <td class="ms-table-cell">@(endpoint.AgentOnly ? null : endpoint.ListensOnThisNode ? WolverineText.YesOption : WolverineText.NoOption)</td>
                                         <td class="ms-table-cell">
                                             @if (endpoint.Sender is { } sender)
                                             {
@@ -277,6 +277,10 @@
                                                 {
                                                     <span>@WolverineText.SenderSending</span>
                                                 }
+                                            }
+                                            else if (endpoint.Listener is { IsLocalQueue: true })
+                                            {
+                                                <span class="ms-muted" title="@WolverineText.SenderLocalQueueTitle">@WolverineText.SenderLocalQueue</span>
                                             }
                                         </td>
                                         <td class="ms-table-cell">
