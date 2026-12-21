@@ -1,6 +1,10 @@
 using Bunit;
 
+using Microsoft.Extensions.DependencyInjection;
+
+using DataStudio.Database.Services;
 using DataStudio.Sqlite.Components.Pages;
+using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Pages;
@@ -86,5 +90,28 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
             (string singular, string plural) = nouns.Single(x => x.Singular == label || x.Plural == label);
             label.Should().Be(value == "1" ? singular : plural, $"a fact of {value} is named in the {(value == "1" ? "singular" : "plural")}");
         }
+    }
+
+    /// <summary>#291: the file's and the write-ahead log's sizes read in binary units up to PiB - 3.0 GiB, never "3072 MB" - as the Storage page says them.</summary>
+    [Fact]
+    public async Task The_file_and_the_write_ahead_log_read_GiB_above_one_GiB()
+    {
+        const long Gib = 1L << 30;
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(database.Path))),
+            services => services.AddScoped<ISqliteOverviewReader>(_ => new BigOverviewReader(new SqliteOverviewRead("C:/data/big.db", false, 3 * Gib, 2 * Gib, null, null)))).ReadyAsync();
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-sqlite-overview-facts .ms-kv-row").Should().NotBeEmpty(), Wait);
+
+        string Row(string key) => page.FindAll(".ms-sqlite-overview-facts .ms-kv-row").Single(x => x.QuerySelector(".ms-kv-key")!.TextContent.Trim() == key).QuerySelector(".ms-kv-value")!.TextContent.Trim();
+
+        Row("File size").Should().Be("3.0 GiB");
+        Row("Write-ahead log size").Should().Be("2.0 GiB");
+    }
+
+    private sealed class BigOverviewReader(SqliteOverviewRead read) : ISqliteOverviewReader
+    {
+        public Task<SqliteOverviewRead> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(read);
     }
 }

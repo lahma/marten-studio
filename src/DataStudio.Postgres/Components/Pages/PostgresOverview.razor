@@ -3,6 +3,7 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Schema
 @using DataStudio.Database.Services.Settings
 @using System.Globalization
 @using DataStudio.Postgres.Components.Pages.Database
@@ -15,6 +16,7 @@
 @using DataStudio.Postgres.Services.Live
 @using DataStudio.Postgres.Services.Postgres
 @using DataStudio.Postgres.Services.Server
+@using DataStudio.Postgres.Services.Storage
 @using DataStudio.Postgres.Services.Settings
 @implements IAsyncDisposable
 @inject IPostgresServerReader Server
@@ -78,7 +80,8 @@
             }
 
             <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@CountValue(static x => x.Tables)" Label="@Noun(overview is { Truncated: false } ? TableTotal : null, "table", "tables")" />
-            <Fact Href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, kind: DatabaseObjectCategory.Tables)" Value="@SizeValue" Label="estimated size" />
+            @* #291: the size is the tables' own pages by the catalog's page counts, and Storage is where the database's own size is. *@
+            <Fact Href="@HealthLinks.To(Descriptor.SourceQueryParameter, StorageLinks.Route, State.ActiveScope)" Value="@SizeValue" Label="estimated size" Note="@PostgresText.OverviewSizeNote" NoteLabel="About the estimated size" />
         </FactLine>
 
         <section class="ms-section ms-overview-region ms-pg-overview-tables" data-ms-main>
@@ -126,7 +129,7 @@
                                         <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, table.Schema, table.Name)">@DatabaseLinks.QualifiedName(table.Schema, table.Name)</a>
                                     </td>
                                     <td class="ms-num">@(table.EstimatedRows is { } rows ? "~" + rows.ToString("N0", CultureInfo.InvariantCulture) : "not analysed")</td>
-                                    <td class="ms-num">~@SqlCellFormat.Bytes(table.SizeBytes ?? 0)</td>
+                                    <td class="ms-num">~@SchemaFormat.Bytes(table.SizeBytes ?? 0)</td>
                                 </tr>
                             }
                         </tbody>
@@ -383,7 +386,7 @@
             }
 
             long total = read.Items.OfType<DatabaseRelationSummary>().Sum(static x => x.SizeBytes ?? 0);
-            return (read.Truncated ? "≥ " : "~") + SqlCellFormat.Bytes(total);
+            return (read.Truncated ? "≥ " : "~") + SchemaFormat.Bytes(total);
         }
     }
 

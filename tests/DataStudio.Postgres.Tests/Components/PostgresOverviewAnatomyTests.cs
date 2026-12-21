@@ -94,6 +94,43 @@ public class PostgresOverviewAnatomyTests
         atLeast.Should().HaveCount(2).And.OnlyContain(static x => x.StartsWith("≥ ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// #291: the size of a database above 1 GiB reads GiB, as Storage says it - never five-digit megabytes - and the estimate says what it counts, in Storage's own
+    /// words, and leads to Storage, where the database's exact size is.
+    /// </summary>
+    [Fact]
+    public async Task A_database_above_one_GiB_reads_GiB_on_the_fact_and_in_the_largest_tables()
+    {
+        const long Gib = 1L << 30;
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        DatabaseObjectList list = FakeDatabaseObjects.List(new DatabaseObjectQuery(DatabaseObjectCategory.Tables));
+        context.DatabaseObjects.List = list with
+        {
+            Items = [.. list.Items.OfType<DatabaseRelationSummary>().Select(static (x, i) => x with { SizeBytes = i == 0 ? 30 * Gib : 0 })],
+        };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "estimated size").QuerySelector(".ms-fact-value")!.TextContent
+            .Should().Be("~30.0 GiB");
+        page.FindAll(".ms-pg-overview-table tbody tr td:last-child").Select(static x => x.TextContent.Trim()).Should().Contain("~30.0 GiB");
+        page.FindAll(".ms-pg-overview-table tbody tr td:last-child").Select(static x => x.TextContent.Trim()).Should().NotContain(static x => x.Contains(" MB", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_estimated_size_says_what_it_counts_in_the_words_Storage_uses_and_links_to_Storage()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
+        var fact = page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "estimated size");
+        fact.QuerySelector("a")!.GetAttribute("href").Should().StartWith("postgres/storage");
+        fact.TextContent.Should().Contain("by the catalog's page counts").And.Contain("indexes").And.Contain("TOAST");
+    }
+
     [Fact]
     public async Task A_complete_count_says_nothing_of_the_kind()
     {

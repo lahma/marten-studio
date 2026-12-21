@@ -85,6 +85,33 @@ public class StoragePageTests
         page.FindAll("button").Select(static x => x.TextContent).Should().NotContain(["VACUUM", "Vacuum"], "the page offers no action but Refresh and, where it can, Measure tables");
     }
 
+    /// <summary>
+    /// #291: a size of a database, a file or a table is in binary units up to PiB, as Postgres' Storage page says it: a database above 1 GiB reads
+    /// GiB, never thousands of megabytes, and the units are the ones <c>pg_size_pretty</c> uses.
+    /// </summary>
+    [Fact]
+    public async Task A_size_above_one_GiB_reads_GiB_in_the_files_the_pages_and_the_tables()
+    {
+        const long Gib = 1L << 30;
+        SqliteStorageRead read = new(
+            null, "C:/data/big.db", false, 8 * Gib, 2 * Gib, 1L << 20,
+            new SqliteStorageFacts(4096, 2 * Gib / 1024, Gib / 4096, "none", "3.50.4", HasDbstat: true), null, DateTimeOffset.UnixEpoch);
+        FakeStorageReader reader = new(read, Sizes(new SqliteTableSize("big", 3 * Gib, Gib, 2, IsSqliteOwn: false, IsShadow: false, IsVirtual: false)));
+        (SqliteComponentContext context, IRenderedComponent<SqliteStoragePage> page) = await With(reader);
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForAssertion(() => Fact(page, "in use"), Wait);
+        Value(page, "database file").Should().Be("8.0 GiB");
+        Value(page, "write-ahead log").Should().Be("2.0 GiB");
+        Value(page, "shared memory").Should().Be("1.0 MiB");
+        Value(page, "in use").Should().StartWith("7.0 GiB");
+        Value(page, "free").Should().StartWith("1.0 GiB");
+
+        await page.InvokeAsync(() => page.Find("[data-action='measure']").Click());
+        page.WaitForElement(".ms-storage-table", Wait);
+        page.FindAll(".ms-storage-table tbody tr td.ms-storage-number").Select(static x => x.TextContent.Trim()).Should().Equal("3.0 GiB", "1.0 GiB", "4.0 GiB");
+    }
+
     [Fact]
     public async Task A_library_without_dbstat_says_so_and_offers_no_measurement()
     {
