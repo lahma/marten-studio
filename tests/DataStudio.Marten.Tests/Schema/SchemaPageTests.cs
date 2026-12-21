@@ -92,6 +92,7 @@ public class SchemaPageTests
         schema.Previews.Should().Be(0);
         page.Markup.Should().Contain("Not checked yet");
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("Not checked");
+        ChipTones.Of(page.Find(".ms-drift-badge")).Should().BeEmpty("nothing is checked yet, so the badge has no tone");
     }
 
     [Fact]
@@ -106,6 +107,7 @@ public class SchemaPageTests
         schema.Checks.Should().Be(1);
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("In sync");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-ok");
+        ChipTones.Of(page.Find(".ms-drift-badge")).Should().Be("success", "a schema that matches is drawn in the success tone");
         page.KeyValue("Marten says").Should().Contain("matches its configuration");
         page.KeyValue("Schemas").Should().Be("studio, studio_events");
     }
@@ -127,6 +129,7 @@ public class SchemaPageTests
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("2 differences");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-warn");
+        ChipTones.Of(page.Find(".ms-drift-badge")).Should().Be("warning", "a schema that differs is drawn in the warning tone");
         page.Markup.Should().Contain("studio.mt_doc_customer");
         page.Markup.Should().Contain("studio.mt_upsert_customer");
     }
@@ -143,6 +146,7 @@ public class SchemaPageTests
 
         page.Find(".ms-drift-badge").TextContent.Trim().Should().Be("Cannot report");
         page.Find(".ms-drift-badge").ClassList.Should().Contain("ms-drift-badge-unknown");
+        ChipTones.Of(page.Find(".ms-drift-badge")).Should().BeEmpty("a check that cannot report is the quiet chip, with no tone");
         page.KeyValue("Could not report").Should().Contain("28P01");
     }
 
@@ -341,6 +345,7 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
 
         page.TextOfAll(".ms-index-flag-warn").Should().Contain("never used");
+        page.FindAll(".ms-index-flag-warn").Should().OnlyContain(static x => ChipTones.Of(x) == "warning", "a hint is drawn in the warning tone");
         page.Markup.Should().Contain("pg_stat_reset()");
         page.Markup.Should().Contain("opts.Schema.For&lt;Note&gt;().Index(x =&gt; x.Text);");
     }
@@ -564,6 +569,7 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
 
         page.TextOfAll(".ms-index-flag-danger").Should().Contain("would be dropped");
+        page.FindAll(".ms-index-flag-danger").Should().OnlyContain(static x => ChipTones.Of(x) == "danger", "a loss is drawn in the danger tone");
         page.Markup.Should().Contain("1 index would be dropped");
         page.Markup.Should().Contain("IgnoreIndex");
     }

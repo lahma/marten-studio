@@ -4,6 +4,7 @@ using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -58,6 +59,7 @@ public class FeedTagsAndNaturalKeyPageTests
         page.Find("#ms-feed-tag").GetAttribute("value").Should().Be("customer=acme-1");
         page.Find(".ms-event-tag-filter .ms-verdict-badge").TextContent.Should().Be("indexed");
         page.Find(".ms-event-tag-filter .ms-verdict-badge").ClassList.Should().Contain("ms-verdict-badge-green");
+        ChipTones.Of(page.Find(".ms-event-tag-filter .ms-verdict-badge")).Should().Be("success", "an indexed tag filter is the success tone");
     }
 
     [Fact]
@@ -74,6 +76,7 @@ public class FeedTagsAndNaturalKeyPageTests
         page.WaitForAssertion(() =>
             page.Find(".ms-event-tag-filter-reason").TextContent.Should().Contain("No index leads with value"));
         page.Find(".ms-event-tag-filter .ms-verdict-badge").TextContent.Should().Be("full scan");
+        ChipTones.Of(page.Find(".ms-event-tag-filter .ms-verdict-badge")).Should().Be("danger", "a full scan is the danger tone");
     }
 
     /// <summary>Text that is not type=value is an answer, not "no filter" - the whole feed would be a lie.</summary>

@@ -6,6 +6,7 @@ using JasperFx.Events;
 
 using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Tests.Components;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -130,6 +131,7 @@ public class StreamsPageTests
         IRenderedComponent<Streams> page = context.Render<Streams>();
 
         page.FindAll(".ms-event-flag-archived").Should().NotBeEmpty();
+        page.FindAll(".ms-event-flag-archived").Should().OnlyContain(static x => ChipTones.Of(x) == "warning", "an archived stream is drawn in the warning tone");
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Reflection;
+using DataStudio.Marten.Tests.Support;
 
 using Bunit;
 
@@ -46,6 +47,7 @@ public class FisherSchemaPageTests
         page.Find("[data-note='lead']").TextContent.Should().Be(FisherWords.SchemaLead);
         page.Find("[data-state='not-checked'] .ms-empty-description").TextContent.Should().Be(FisherWords.SchemaCheckNote);
         page.Find("[data-badge='status']").TextContent.Should().Be("Not checked");
+        ChipTones.Of(page.Find("[data-badge='status']")).Should().BeEmpty("nothing is checked yet, so the badge has no tone");
         page.FindAll("[data-section='compare']").Should().BeEmpty();
         page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply");
         page.Find("[data-note='preview-first']").TextContent.Should().Contain("Preview the migration first");
@@ -64,6 +66,7 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-section='compare']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Matches the options");
+        ChipTones.Of(page.Find("[data-badge='status']")).Should().Be("success", "a file that matches is drawn in the success tone");
         page.Find("[data-fact='verdict'] .ms-kv-value").TextContent.Should().Be(FisherWords.SchemaMatches);
         page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
         page.Find("[data-fact='size'] .ms-kv-value").TextContent.Should().EndWith("bytes");
@@ -90,6 +93,7 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-table='differences']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");
+        ChipTones.Of(page.Find("[data-badge='status']")).Should().Be("warning", "a file that differs is drawn in the warning tone");
         page.FindAll("[data-table='differences'] tbody tr").Select(static x => x.TextContent).Should().Contain(static x => x.Contains("ghost", StringComparison.OrdinalIgnoreCase) && x.Contains(FisherWords.SchemaObjectMissing, StringComparison.Ordinal));
 
         await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
@@ -141,6 +145,7 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-note='preview']", Wait);
 
         page.Find("[data-badge='status']").TextContent.Should().Be("Not created");
+        ChipTones.Of(page.Find("[data-badge='status']")).Should().BeEmpty("a file that is not created cannot be compared, so the badge has no tone");
         page.Find("[data-note='check']").TextContent.Should().Be(FisherWords.SchemaNotCreated("store.db"));
         page.Find("[data-note='preview']").TextContent.Should().Be(FisherWords.SchemaPreviewNotCreated);
         page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue();

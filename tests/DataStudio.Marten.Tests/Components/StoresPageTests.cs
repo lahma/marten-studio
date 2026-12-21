@@ -9,6 +9,7 @@ using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -330,6 +331,7 @@ public class StoresPageTests
 
         chips["crit"].TextContent.Trim().Should().Be("2 critical");
         chips["crit"].ClassList.Should().Contain("ms-health-severity-critical");
+        ChipTones.Of(chips["crit"]).Should().BeEmpty("a severity takes its fill and text from ms-health-severity-*, not from a chip tone");
         chips["warn"].TextContent.Trim().Should().Be("1 warning");
         chips["warn"].ClassList.Should().Contain("ms-health-severity-warning");
 
@@ -339,9 +341,15 @@ public class StoresPageTests
         chips["tips"].TextContent.Trim().Should().Be("1 suggestion");
         chips["clean"].TextContent.Trim().Should().Be("nothing to report");
         chips["clean"].ClassList.Should().Contain("ms-stores-chip-ok");
+        ChipTones.Of(chips["clean"]).Should().Be("success", "nothing to report is the success tone, with the text colour kept (ms-chip-ink)");
+        chips["clean"].ClassList.Should().Contain(["ms-chip", "ms-chip-flat", "ms-chip-ink"]);
 
         chips["stale"].TextContent.Trim().Should().Be("not checked recently");
         chips["stale"].ClassList.Should().Contain("ms-stores-chip-muted");
+        ChipTones.Of(chips["stale"]).Should().BeEmpty("a muted chip is the chip as it is, with its border");
+        chips["stale"].ClassList.Should().Contain("ms-chip").And.NotContain("ms-chip-flat");
+        ChipTones.Of(chips["warn"]).Should().BeEmpty();
+        ChipTones.Of(chips["hidden"]).Should().BeEmpty("never green while anything is withheld");
     }
 
     [Fact]

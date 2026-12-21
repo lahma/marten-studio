@@ -7,6 +7,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -99,6 +100,36 @@ public class MaintenancePageTests
         page.FindAll("[data-ms-main]").Should().ContainSingle();
     }
 
+    /// <summary>
+    /// A table that is due and not yet behind wears the information tone, one that is behind the warning tone and one with autovacuum off the danger tone: the tone is a class
+    /// the page builds from the state, and the hook class (<c>ms-maint-badge-due</c>) has no rule.
+    /// </summary>
+    [Fact]
+    public async Task A_due_table_is_in_the_information_tone_a_behind_one_in_the_warning_tone_and_one_with_autovacuum_off_in_the_danger_tone()
+    {
+        MaintenanceView view = View();
+        MaintenanceTableView only = view.Tables[0] with { Key = "public.due", Table = "due", Behind = false, Due = true };
+        (PostgresComponentContext context, _) = await ContextAsync(view with { Tables = [only, view.Tables[0], view.Tables[1]] });
+        await using PostgresComponentContext disposing = context;
+
+        var page = context.Render<Maintenance>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-maint-table tbody tr").Should().HaveCount(3));
+        var rows = page.FindAll(".ms-maint-table tbody tr");
+
+        AngleSharp.Dom.IElement due = rows[0].QuerySelector(".ms-maint-badge-due")!;
+        due.TextContent.Should().Be("due");
+        ChipTones.Of(due).Should().Be("info");
+        rows[0].QuerySelector(".ms-maint-badge-behind").Should().BeNull("a table that is only due is not behind");
+
+        ChipTones.Of(rows[1].QuerySelector(".ms-maint-badge-behind")!).Should().Be("warning");
+        rows[1].QuerySelector(".ms-maint-badge-due").Should().BeNull("behind is said instead of due");
+
+        ChipTones.Of(rows[2].QuerySelector(".ms-maint-badge-off")!).Should().Be("danger");
+
+        page.FindAll(".ms-maint-badge").Should().OnlyContain(static x => x.ClassList.Contains("ms-chip") && x.ClassList.Contains("ms-chip-flat"));
+    }
+
     [Fact]
     public async Task Each_table_is_drawn_against_its_own_triggers_with_its_badges_worst_first()
     {
@@ -113,11 +144,13 @@ public class MaintenancePageTests
         var first = page.FindAll(".ms-maint-table tbody tr")[0];
         first.TextContent.Should().Contain("public.orders").And.Contain("behind").And.Contain("40,000 of 10,050").And.Contain("autovacuum_vacuum_scale_factor=0.01");
         first.QuerySelector(".ms-maint-bar")!.ClassName.Should().Contain("ms-maint-bar-behind");
+        ChipTones.Of(first.QuerySelector(".ms-maint-badge-behind")!).Should().Be("warning", "behind is the warning tone");
         first.QuerySelector(".ms-maint-bar")!.GetAttribute("aria-label").Should().Be("Dead rows: 40,000 against a trigger of 10,050, past twice the trigger");
         first.TextContent.Should().Contain("3.2 s", "PostgreSQL 18 reports the time spent vacuuming");
 
         var second = page.FindAll(".ms-maint-table tbody tr")[1];
         second.TextContent.Should().Contain("autovacuum off").And.Contain("12 partitions").And.Contain("per partition");
+        ChipTones.Of(second.QuerySelector(".ms-maint-badge-off")!).Should().Be("danger", "autovacuum off is the danger tone");
 
         page.Find(".ms-maint-withheld").TextContent.Should().Contain("1 table in schemas the database browser does not show you");
     }
