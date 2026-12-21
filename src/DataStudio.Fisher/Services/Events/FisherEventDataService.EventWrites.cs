@@ -207,7 +207,7 @@ internal sealed partial class FisherEventDataService
 
         if (StreamCompactionRules.CutoffProblem(expectedVersion, stream) is { } cutoff)
         {
-            // A version the stream has not reached, or one an earlier compaction already folded, is the stream's state as it now stands, not a rule of the studio's: a failure, as in the Marten module.
+            // A version the stream has not reached, or one an earlier compaction already folded, is the stream's state as it now stands, not a rule of the studio's: a failure, as in every event-store module (docs/maintainers/authorization.md).
             throw new EventWriteFailed(cutoff);
         }
 
