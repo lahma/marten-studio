@@ -361,7 +361,8 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (ArgumentException exception)
         {
-            return WriteResult.Refused(FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), preview, FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
+            // The writer was called and refused the argument: the store was called, so the audit says failed.
+            return WriteResult.StoreDeclined(FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), preview, FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
         }
 
         return written.Status switch
@@ -446,14 +447,15 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (ArgumentException exception)
         {
-            return DeleteResult.Refused(alias, id, FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
+            // The writer was called and refused the argument: the store was called, so the audit says failed.
+            return DeleteResult.StoreDeclined(alias, id, FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
         }
 
         return written.Status switch
         {
             DocumentWriteStatus.Undeleted => DeleteResult.Undeleted(alias, id),
             DocumentWriteStatus.NotFound => DeleteResult.NotFound(alias, id),
-            DocumentWriteStatus.NotSupported => DeleteResult.Refused(alias, id, FisherWords.WriteUndeleteNotSupported(WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength))),
+            DocumentWriteStatus.NotSupported => DeleteResult.StoreDeclined(alias, id, FisherWords.WriteUndeleteNotSupported(WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength))),
             _ => DeleteResult.StateConflict(alias, id, FisherWords.WriteMovedUnderTheWrite),
         };
     }
@@ -475,7 +477,8 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (ArgumentException exception)
         {
-            return DeleteResult.Refused(alias, id, FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
+            // The writer was called and refused the argument: the store was called, so the audit says failed.
+            return DeleteResult.StoreDeclined(alias, id, FisherWords.WriteRefusedByTheStore(exception.GetType().Name, Bounded(exception.Message)), FisherWords.WriteRefusedByTheStoreAudit(exception.GetType().Name));
         }
 
         return written.Status switch

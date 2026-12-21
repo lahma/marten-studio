@@ -555,7 +555,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
 
         StudioActionLogEntry refused = fixture.Audit.GetLatest()[0];
         refused.Action.Should().Be(EventDataService.SkipGroupAction);
-        refused.Outcome.Should().Be(StudioActionOutcome.Failed);
+        refused.Outcome.Should().Be(StudioActionOutcome.Refused);
     }
 
     /// <summary>A typed count that is not the count now is refused, audited with the count that was typed, and skips nothing.</summary>

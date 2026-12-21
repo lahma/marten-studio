@@ -173,6 +173,7 @@ public class RewindFloorTests
         refused.Message.Should().Be(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, "OrderSummary", perTenant ? "acme" : null));
         refused.Message.Should().NotContain("SecretLedger").And.NotContain("PayrollAudit").And.NotContain("Available options");
         refused.InnerException.Should().BeNull("an inner exception's message is one ToString() away from a page");
+        refused.Should().NotBeOfType<DataStudio.Services.StudioRefusedException>("the daemon was called and declined the name: the audit tells it as a failure, never a refusal");
 
         // What Marten said is kept where only the host's own log sees it: event 9320, with Marten's exception whole.
         (LogLevel Level, EventId EventId, Exception? Exception, string Message) line = log.Lines.Should().ContainSingle().Subject;

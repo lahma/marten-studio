@@ -234,7 +234,10 @@ internal sealed partial class EventDataService
 
                 if (!plan.IsOffered || aggregate is null)
                 {
-                    throw new StudioRefusedException(plan.Explanation ?? "This stream cannot be compacted.");
+                    string explanation = plan.Explanation ?? "This stream cannot be compacted.";
+
+                    // An archived stream is the data's state, which the action does not apply to as it now stands: a failure. Every other reason is the studio's own rule: a refusal.
+                    throw plan.Reason == CompactionUnavailableReason.Archived ? new InvalidOperationException(explanation) : new StudioRefusedException(explanation);
                 }
 
                 // 2. One tenant or none. A conjoined store's session always has exactly one tenant, and the

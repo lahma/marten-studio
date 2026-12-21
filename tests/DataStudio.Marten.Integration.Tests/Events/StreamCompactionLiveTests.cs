@@ -1080,7 +1080,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
     }
 
     [PostgresFact]
-    public async Task An_archived_stream_is_not_offered_and_is_refused_if_asked_anyway()
+    public async Task An_archived_stream_is_not_offered_and_fails_audited_as_a_failure_if_asked_anyway()
     {
         IServiceProvider studio = fixture.Studio(fixture.Plain, capabilities: true);
         IEventDataService events = studio.GetRequiredService<IEventDataService>();
@@ -1093,6 +1093,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         Func<Task> compact = () => events.CompactStreamAsync(Everyone, id.ToString(), id.ToString(), 3, Token);
         await compact.Should().ThrowAsync<InvalidOperationException>().WithMessage("*archived*");
+        Latest(studio).Outcome.Should().Be(StudioActionOutcome.Failed, "an archived stream is the data's state, which the compaction does not apply to as it now stands: a failure, not a refusal");
     }
 
     /// <summary>

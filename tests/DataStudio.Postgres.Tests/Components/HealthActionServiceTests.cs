@@ -635,6 +635,15 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
             shown.Outcome.Should().Be(result.Outcome, "the screen reads the result as it always did");
             Audited()[0].Outcome.Should().Be(audited, result.Reason);
         }
+
+        // A scope that names no store here is the host's state, not a rule of the studio's: refused to the screen, failed in the audit, as every other gate records it.
+        TestAction unresolved = new("a.applies", "T01") { Gate = HealthGate.None };
+
+        HealthActionResult missing = await Service(unresolved).RunAsync(new StudioScope("nosuchstore", "default", null), Finding("T01"), "a.applies", Token);
+
+        missing.Outcome.Should().Be(HealthActionOutcome.Refused);
+        unresolved.Runs.Should().Be(0);
+        Audited()[0].Outcome.Should().Be(StudioActionOutcome.Failed);
     }
 
     private StudioActionLogEntry[] Audited() =>
