@@ -238,6 +238,37 @@ public class RelationshipsTablesPageTests
         page.ShouldPutEveryTableInALabelledScrollRegion();
     }
 
+    /// <summary>
+    /// The state of a key is a flat chip in the tone the state has (task mczr): declared-only and NOT VALID are warnings, physical-only is information in the code font, and
+    /// an enforced key is the plain chip in the code font. The hook class it kept (<c>ms-badge-*</c>) says the same.
+    /// </summary>
+    [Fact]
+    public void The_state_of_a_key_is_a_chip_in_the_tone_of_the_state()
+    {
+        using var context = NewContext(out _);
+        context.Navigate("studio/postgres/relationships?view=both");
+
+        var page = context.Render<RelationshipsPage>();
+
+        List<IElement> badges = [.. page.FindAll(".ms-graph-row .ms-badge")];
+        badges.Should().NotBeEmpty();
+        foreach (IElement badge in badges)
+        {
+            badge.ClassList.Should().Contain(["ms-chip", "ms-chip-flat"]);
+            string state = badge.TextContent.Trim();
+            (string Tone, string Hook, bool Mono) expected = state switch
+            {
+                "declared" or "not valid" => ("warning", "ms-badge-warning", false),
+                "physical" => ("info", "ms-badge-tenant", true),
+                _ => ("", "ms-badge-subclass", true),
+            };
+
+            ChipTones.Of(badge).Should().Be(expected.Tone, state + " is drawn in its tone");
+            badge.ClassList.Should().Contain(expected.Hook);
+            badge.ClassList.Contains("ms-chip-mono").Should().Be(expected.Mono, state);
+        }
+    }
+
     [Fact]
     public void A_row_for_a_table_links_to_the_same_object_detail_as_its_node()
     {

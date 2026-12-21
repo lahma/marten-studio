@@ -63,11 +63,11 @@ else if (Referenced.Entries.Count > 0 || Referenced.Withheld > 0 || Referenced.T
                         <span class="ms-referenced-column ms-mono" title="@(entry.AllColumns ?? entry.Column)">@entry.Column</span>
                         @if (entry.Error is { Length: > 0 } rowError)
                         {
-                            <span class="ms-badge ms-badge-warning" title="@rowError">not counted</span>
+                            <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="@rowError">not counted</span>
                         }
                         else if (entry.NotCounted is { Length: > 0 } notCounted)
                         {
-                            <span class="ms-badge ms-referenced-notcounted" title="@notCounted">not counted</span>
+                            <span class="ms-chip ms-chip-muted ms-badge ms-referenced-notcounted" title="@notCounted">not counted</span>
                         }
                         <span class="ms-referenced-ondelete" title="What deleting this document does to these rows">on delete @OnDeleteText(entry.OnDelete)</span>
                     </li>
@@ -82,16 +82,16 @@ else if (Referenced.Entries.Count > 0 || Referenced.Withheld > 0 || Referenced.T
                         <span class="ms-referenced-column ms-mono">@(entry.Member ?? entry.Column)</span>
                         @if (entry.Error is { Length: > 0 } rowError)
                         {
-                            <span class="ms-badge ms-badge-warning" title="@rowError">not counted</span>
+                            <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="@rowError">not counted</span>
                         }
                         else if (!entry.Physical)
                         {
-                            <span class="ms-badge ms-badge-warning"
+                            <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning"
                                   title="StoreOptions declares this key but the database has no such constraint.">declared only</span>
                         }
                         else if (!entry.Declared)
                         {
-                            <span class="ms-badge ms-badge-tenant"
+                            <span class="ms-chip ms-chip-flat ms-chip-info ms-chip-mono ms-badge ms-badge-tenant"
                                   title="The database has this constraint and StoreOptions does not declare it.">database only</span>
                         }
                         <span class="ms-referenced-ondelete" title="What deleting this document does to these documents">on delete @OnDeleteText(entry.OnDelete)</span>

@@ -73,7 +73,7 @@
                         <td class="ms-table-cell ms-table-cell-mono">@(edge.Member ?? "-")</td>
                     }
                     <td class="ms-table-cell">
-                        <span class="ms-badge @BadgeClass(edge)" title="@StateTitle(edge)">@edge.State</span>
+                        <span class="ms-chip ms-chip-flat ms-badge @BadgeClass(edge)" title="@StateTitle(edge)">@edge.State</span>
                     </td>
                     <td class="ms-table-cell">@edge.OnDelete</td>
                 </tr>
@@ -135,10 +135,10 @@
 
     private static string BadgeClass(RelationshipEdge edge) => RelationshipViews.StyleOf(edge) switch
     {
-        "declared" => "ms-badge-warning",
-        "physical" => "ms-badge-tenant",
-        "notvalid" => "ms-badge-warning",
-        _ => "ms-badge-subclass",
+        "declared" => "ms-chip-warning ms-badge-warning",
+        "physical" => "ms-chip-info ms-chip-mono ms-badge-tenant",
+        "notvalid" => "ms-chip-warning ms-badge-warning",
+        _ => "ms-chip-mono ms-badge-subclass",
     };
 
     private string StateTitle(RelationshipEdge edge) => RelationshipViews.StyleOf(edge) switch

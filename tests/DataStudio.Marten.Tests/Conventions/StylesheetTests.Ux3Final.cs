@@ -15,7 +15,6 @@ public partial class StylesheetTests
     private static readonly string[] Ux3FinalRestyled =
     [
         "ms-event-chip", // a chip that is a link in a table cell keeps its own colour, which the table's link rule outweighed
-        "ms-badge", // named with the alias, to outweigh the badge's own reset
         "ms-event-filter", "ms-event-filter-label", "ms-input", // the Dead letters page's filters: the label beside its box, one line, from 1200 px
     ];
 
@@ -108,15 +107,20 @@ public partial class StylesheetTests
         css.IndexOf(":where(.ms-studio) :where(button", StringComparison.Ordinal).Should().BeLessThan(css.IndexOf(".ms-layout {", StringComparison.Ordinal), "they are edits in place of the base rules, where .ms-studio sets its font");
     }
 
-    /// <summary>2: the alias badge of an example takes the quiet badge's tokens, which reach 4.5:1 in both themes.</summary>
+    /// <summary>
+    /// 2: the alias badge of an example sits in a button, whose own text colour is the browser's (it was black on the dark surface). It is the plain flat chip, which says its own
+    /// text colour and fill (task mczr), and those reach 4.5:1 in both themes.
+    /// </summary>
     [Theory]
     [InlineData("light")]
     [InlineData("dark")]
     public void The_alias_badge_of_an_example_reaches_4_5_to_1_in_the_theme(string theme)
     {
-        string section = Ux3FinalSection();
-        Declaration(".ms-badge.ms-query-example-alias", "color", section).Should().Be("var(--ms-color-text-secondary)");
-        Declaration(".ms-badge.ms-query-example-alias", "background-color", section).Should().Be("var(--ms-color-surface-alt)");
+        Matches(".ms-badge.ms-query-example-alias").Should().BeEmpty("the alias badge is a chip: ms-chip ms-chip-flat ms-chip-square ms-chip-mono, and has no rule of its own");
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Components", "Pages", "Query", "ExamplesPanel.razor"))
+            .Should().Contain("class=\"ms-chip ms-chip-flat ms-chip-square ms-chip-mono ms-badge ms-query-example-alias\"");
+        Declaration(".ms-chip", "color").Should().Be("var(--ms-color-text-secondary)");
+        Declaration(".ms-chip", "background").Should().Be("var(--ms-color-surface-alt)");
 
         Dictionary<string, string> tokens = ThemeTokens()[theme + "-explicit"];
         ContrastRatio(tokens["text-secondary"], tokens["surface-alt"]).Should().BeGreaterThanOrEqualTo(4.5, "the badge's text on its fill in the {0} theme", theme);

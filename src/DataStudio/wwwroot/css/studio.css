@@ -706,16 +706,6 @@ body {
    8. BADGE (copy badge)
    ========================================================================== */
 
-.ms-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    font-family: var(--ms-font-mono);
-    font-size: var(--ms-font-size-sm);
-    line-height: 1;
-    max-width: 100%;
-}
-
 .ms-copy-badge {
     display: inline-flex;
     align-items: stretch;
@@ -3172,6 +3162,11 @@ a.ms-json-url {
     font-size: 0.6875rem;
 }
 
+/* A pause reason is a sentence, and takes its wrapping from the cell it stands in rather than the chip's nowrap. */
+.ms-shard-pause {
+    white-space: inherit;
+}
+
 .ms-shard-failure {
     display: inline-block;
     max-width: 24rem;
@@ -4791,11 +4786,6 @@ a.ms-event-chip:focus-visible {
     color: var(--ms-color-text-muted);
     font-size: var(--ms-font-size-xs);
 }
-
-.ms-badge-deleted { background: var(--ms-color-danger-bg); color: var(--ms-color-danger); }
-.ms-badge-tenant { background: var(--ms-color-info-bg); color: var(--ms-color-info); }
-.ms-badge-subclass { background: var(--ms-color-surface-alt); color: var(--ms-color-text-secondary); }
-.ms-badge-warning { background: var(--ms-color-warning-bg); color: var(--ms-color-warning); }
 
 .ms-doc-preview-row > .ms-doc-preview-cell {
     background: var(--ms-color-surface-alt);
@@ -7850,12 +7840,6 @@ a.ms-db-name:hover {
     white-space: nowrap;
 }
 
-.ms-referenced-notcounted {
-    border: 1px solid var(--ms-color-border);
-    background: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-muted);
-}
-
 .ms-referenced-withheld {
     margin: var(--ms-space-sm) 0 0;
     color: var(--ms-color-text-muted);
@@ -9451,10 +9435,6 @@ a.ms-row-ref-key:hover {
 .ms-shard-rebuilding,
 .ms-projection-rebuilding {
     margin-left: var(--ms-space-xs);
-    padding: 1px var(--ms-space-xs);
-    border-radius: var(--ms-radius-sm);
-    background: var(--ms-color-info-bg);
-    color: var(--ms-color-info);
 }
 
 .ms-rebuild-drain-note {
@@ -14493,39 +14473,6 @@ a.ms-schema-health-mark:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.ms-shape-kind {
-    padding: 3px 6px;
-    border-radius: var(--ms-radius-sm);
-    background: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
-    font-weight: var(--ms-font-weight-medium);
-    white-space: nowrap;
-}
-
-.ms-shape-kind-unreadable,
-.ms-shape-kind-readasnothing,
-.ms-shape-kind-notwritable,
-.ms-shape-kind-unknownsubclass,
-.ms-shape-kind-unregisteredeventtype,
-.ms-shape-kind-unknowneventtype {
-    background: var(--ms-color-danger-bg);
-    color: var(--ms-color-danger);
-}
-
-.ms-shape-kind-dropped,
-.ms-shape-kind-nulled,
-.ms-shape-kind-retyped,
-.ms-shape-kind-rewritten {
-    background: var(--ms-color-warning-bg);
-    color: var(--ms-color-warning);
-}
-
-.ms-shape-kind-respelled,
-.ms-shape-kind-defaulted {
-    background: var(--ms-color-info-bg);
-    color: var(--ms-color-info);
-}
-
 @media (max-width: 640px) {
     .ms-shape-panel {
         padding: var(--ms-space-sm);
@@ -19346,14 +19293,6 @@ dialog.ms-modal::backdrop {
     text-decoration: none;
 }
 
-/* The alias badge of an example (UX3-FINAL 2) sits in a button, whose own text colour is the browser's and was black on the dark surface: it takes the quiet badge's tokens. */
-.ms-badge.ms-query-example-alias {
-    padding: 2px var(--ms-space-sm);
-    border-radius: var(--ms-radius-sm);
-    background-color: var(--ms-color-surface-alt);
-    color: var(--ms-color-text-secondary);
-}
-
 /* A header's or an attribute's name is never broken (UX3-FINAL 4): its column is as wide as its longest name, the value takes the rest and wraps, and an extreme name scrolls in the
    table's scroll region (D25). The heading of the second table has the 16 px above it that the heading of the first table has. */
 .ms-k-attr-name {
@@ -19910,7 +19849,6 @@ dialog.ms-modal::backdrop {
 
 .ms-stat-tile-value,
 .ms-fact-value,
-.ms-badge,
 .ms-tab-count,
 .ms-menu-item-detail,
 .ms-event-card-version,
@@ -19928,14 +19866,6 @@ dialog.ms-modal::backdrop {
 .ms-stepper-step-version {
     font-family: var(--ms-font-family);
     font-variant-numeric: tabular-nums;
-}
-
-/* A badge that names something (a tenant, a subclass, an alias) names an identifier, so it keeps the code font the badge's reset took. */
-.ms-badge-tenant,
-.ms-shard-tenant,
-.ms-badge-subclass,
-.ms-query-example-alias {
-    font-family: var(--ms-font-mono);
 }
 
 /* --- 5. A row is 32 px --- */

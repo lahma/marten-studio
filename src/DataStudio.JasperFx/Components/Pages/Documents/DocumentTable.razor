@@ -122,15 +122,15 @@
 
                                 @if (row.IsDeleted)
                                 {
-                                    <span class="ms-badge ms-badge-deleted" title="@Settings.StoreText.SoftDeletedBadgeTitle">deleted</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-danger ms-badge ms-badge-deleted" title="@Settings.StoreText.SoftDeletedBadgeTitle">deleted</span>
                                 }
                                 @if (row.TenantId is { Length: > 0 } tenant)
                                 {
-                                    <span class="ms-badge ms-badge-tenant" title="tenant_id">@tenant</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-info ms-chip-mono ms-badge ms-badge-tenant" title="tenant_id">@tenant</span>
                                 }
                                 @if (row.DocumentTypeAlias is { Length: > 0 } subclass)
                                 {
-                                    <span class="ms-badge ms-badge-subclass" title="@Settings.StoreText.DocTypeColumn">@subclass</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-mono ms-badge ms-badge-subclass" title="@Settings.StoreText.DocTypeColumn">@subclass</span>
                                 }
                             }
                             else if (IsTimestamp(header))

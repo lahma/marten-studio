@@ -144,19 +144,19 @@ else
             case RowReferenceState.Missing:
                 @Parent(reference)
                 <span class="ms-mono ms-related-missing" title="No row with these values exists in the parent table">@Values(reference)</span>
-                <span class="ms-badge ms-badge-warning" title="@(reference.Validated ? "The parent row is gone - the key's check was deferred or disabled" : $"A NOT VALID key: {Settings.Text.EngineName} never checked the rows that were there when it was added")">missing</span>
+                <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="@(reference.Validated ? "The parent row is gone - the key's check was deferred or disabled" : $"A NOT VALID key: {Settings.Text.EngineName} never checked the rows that were there when it was added")">missing</span>
                 break;
 
             case RowReferenceState.NotChecked:
                 @Parent(reference)
                 <span class="ms-mono">@Values(reference)</span>
-                <span class="ms-badge" title="@reference.Reason">not checked</span>
+                <span class="ms-chip ms-chip-flat ms-badge" title="@reference.Reason">not checked</span>
                 break;
 
             default:
                 @Parent(reference)
                 <span class="ms-mono">@Values(reference)</span>
-                <span class="ms-badge ms-badge-warning" title="@reference.Reason">check failed</span>
+                <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="@reference.Reason">check failed</span>
                 break;
         }
     };
@@ -219,12 +219,12 @@ else
 
             case RowInboundState.NotChecked:
                 <TableChip Schema="@reference.Schema" Name="@reference.Table" Hue="@RelationshipTableNode.SchemaHue(reference.Schema)" Small="true" />
-                <span class="ms-badge ms-referenced-notcounted" title="@reference.Reason">not counted</span>
+                <span class="ms-chip ms-chip-muted ms-badge ms-referenced-notcounted" title="@reference.Reason">not counted</span>
                 break;
 
             default:
                 <TableChip Schema="@reference.Schema" Name="@reference.Table" Hue="@RelationshipTableNode.SchemaHue(reference.Schema)" Small="true" />
-                <span class="ms-badge ms-badge-warning" title="@reference.Reason">not counted</span>
+                <span class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-badge-warning" title="@reference.Reason">not counted</span>
                 break;
         }
     };

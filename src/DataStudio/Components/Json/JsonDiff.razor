@@ -31,7 +31,7 @@
                 <h4 class="ms-diff-title">
                     <span class="@("ms-diff-marker ms-diff-" + bucket.Kind)" aria-hidden="true">@bucket.Marker</span>
                     @bucket.Title
-                    <span class="ms-badge">@bucket.Entries.Length</span>
+                    <span class="ms-chip ms-chip-flat ms-badge">@bucket.Entries.Length</span>
                 </h4>
                 <ul class="ms-diff-list">
                     @foreach (var entry in bucket.Entries)

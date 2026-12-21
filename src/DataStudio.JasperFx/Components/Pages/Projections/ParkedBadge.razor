@@ -5,7 +5,7 @@
 
 @if (Count > 0)
 {
-    <a class="ms-badge ms-chip-warning ms-parked-badge" href="@Href" title="@Title" data-parked-count="@Count">
+    <a class="ms-chip ms-chip-flat ms-chip-warning ms-badge ms-parked-badge" href="@Href" title="@Title" data-parked-count="@Count">
         @Count.ToString("N0", CultureInfo.InvariantCulture) parked
     </a>
 }
