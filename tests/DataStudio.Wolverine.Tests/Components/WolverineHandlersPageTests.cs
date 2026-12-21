@@ -109,7 +109,7 @@ public class WolverineHandlersPageTests
         Text(rows[1].QuerySelectorAll("td")[0]).Should().StartWith("LabelQueueItemsAdded[]").And.EndWith("batch");
         rows[1].QuerySelectorAll("td")[0].GetAttribute("title").Should().Be("Some.Namespace.LabelQueueItemsAdded[]");
         IElement chip = rows[1].QuerySelector("td .ms-chip")!;
-        chip.ClassList.Should().Contain(["ms-chip", "ms-chip-sm", "ms-wm-batch"]).And.NotContain(["ms-chip-quiet", "ms-chip-ink", "ms-chip-xs"]);
+        chip.ClassList.Should().Contain(["ms-chip", "ms-wm-batch"]).And.NotContain(["ms-chip-sm", "ms-chip-quiet", "ms-chip-ink", "ms-chip-xs"]);
         chip.TextContent.Should().Be("batch");
         chip.GetAttribute("title").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
         chip.GetAttribute("aria-label").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
