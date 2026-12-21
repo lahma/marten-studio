@@ -113,7 +113,7 @@ public partial class HeaderStylesheetTests
             .And.Contain("border-radius: var(--ms-radius-full)").And.Contain("background: var(--ms-color-text-muted)");
     }
 
-    /// <summary>The badge's own rule keeps what the chip cannot say: it does not shrink, is capped and cut with an ellipsis, is bolder and a taller line.</summary>
+    /// <summary>The badge's own rule keeps what the chip cannot say: it does not shrink, is capped and cut with an ellipsis, is bolder.</summary>
     [Fact]
     public void The_env_badge_keeps_only_what_the_chip_cannot_say()
     {
@@ -121,7 +121,7 @@ public partial class HeaderStylesheetTests
         List<string> names = [.. Regex.Matches(badge, @"(?:^|;)\s*(?<p>[a-z-]+)\s*:", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(static x => x.Groups["p"].Value)];
         names.Sort(StringComparer.Ordinal);
 
-        names.Should().Equal("flex-shrink", "font-weight", "line-height", "max-width", "overflow", "text-overflow");
+        names.Should().Equal("flex-shrink", "font-weight", "max-width", "overflow", "text-overflow");
 
         Rule(Section(), ".ms-header .ms-env-badge").Should().Contain("order: 2").And.Contain("margin-right: auto");
     }

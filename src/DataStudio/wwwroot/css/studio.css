@@ -83,7 +83,7 @@
 
    Edited in place for #206 (a density preference, D26): --ms-control-height is a layout token below, and the
    .ms-studio[data-density="compact"] block after the dark theme override sets the spacing steps, the row, the
-   control height and the header height down one step. Comfortable is the :root values, which are today's.
+   control height, the chip height (--ms-chip-height, task mczr) and the header height down one step. Comfortable is the :root values, which are today's.
    ========================================================================== */
 
 :root {
@@ -166,6 +166,7 @@
     --ms-sidebar-collapsed-width: 56px;
     --ms-header-height: 56px;
     --ms-control-height: 32px;
+    --ms-chip-height: 22px;
 }
 
 /* --- Dark mode --- */
@@ -313,6 +314,7 @@ body {
     --ms-row-height: 28px;
     --ms-row-pad: 2px;
     --ms-control-height: 28px;
+    --ms-chip-height: 20px;
     --ms-header-height: 48px;
 }
 
@@ -1721,7 +1723,8 @@ body {
     display: inline-flex;
     align-items: center;
     gap: var(--ms-space-xs);
-    padding: 2px var(--ms-space-sm);
+    min-height: var(--ms-chip-height);
+    padding: 0 var(--ms-space-sm);
     border: 1px solid var(--ms-color-border-strong);
     border-radius: var(--ms-radius-full);
     background: var(--ms-color-surface-alt);
@@ -1779,10 +1782,6 @@ body {
 
 .ms-chip-flat {
     border-width: 0;
-}
-
-.ms-chip-sm {
-    padding: 1px var(--ms-space-sm);
 }
 
 .ms-chip-square {
@@ -3326,7 +3325,8 @@ a.ms-json-url {
     align-items: center;
     gap: var(--ms-space-xs);
     max-width: 100%;
-    padding: 2px var(--ms-space-sm);
+    min-height: var(--ms-chip-height);
+    padding: 0 var(--ms-space-sm);
     border-radius: var(--ms-radius-full);
     border: 1px solid hsl(var(--ms-event-hue, 210) var(--ms-event-chip-saturation) 50% / var(--ms-event-chip-border-alpha));
     background-color: hsl(var(--ms-event-hue, 210) var(--ms-event-chip-saturation) var(--ms-event-chip-bg-lightness));
@@ -3334,7 +3334,6 @@ a.ms-json-url {
     font-family: var(--ms-font-mono);
     font-size: var(--ms-font-size-xs);
     font-weight: var(--ms-font-weight-medium);
-    line-height: 1.6;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3807,9 +3806,9 @@ a.ms-event-chip:focus-visible {
    Drift badge
    -------------------------------------------------------------------------- */
 
-/* ms-chip, and -success for a schema that matches or -warning for one that differs (unknown is the plain chip as it is); a drift badge is a size larger than a chip. */
+/* ms-chip, and -success for a schema that matches or -warning for one that differs (unknown is the plain chip as it is); a drift badge is a size larger than a chip in its text and its width, and takes the chip's height. */
 .ms-drift-badge {
-    padding: 3px 10px;
+    padding-inline: 10px;
     font-size: var(--ms-font-size-sm);
     font-weight: var(--ms-font-weight-semibold);
     white-space: inherit;
@@ -3936,9 +3935,8 @@ a.ms-event-chip:focus-visible {
    Indexes tab
    -------------------------------------------------------------------------- */
 
-/* ms-chip ms-chip-flat ms-chip-sm ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag is a block that takes its wrapping from where it stands, with room after it. */
+/* ms-chip ms-chip-flat ms-chip-sm ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag takes its wrapping from where it stands, with room after it. */
 .ms-index-flag {
-    display: inline-block;
     margin-right: var(--ms-space-xs);
     white-space: inherit;
 }
@@ -7181,11 +7179,10 @@ a.ms-db-name:hover {
     vertical-align: middle;
 }
 
-/* ms-chip ms-chip-sm ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
+/* ms-chip ms-chip-sm ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font and the help cursor. */
 .ms-db-badge {
     gap: 3px;
     font-family: var(--ms-font-family);
-    line-height: 1.4;
     cursor: help;
 }
 
@@ -10350,12 +10347,7 @@ a.ms-schema-health-mark:focus-visible {
     margin-top: var(--ms-space-xs);
 }
 
-/* ms-chip ms-chip-flat and the tone (-info for due, -warning for behind, -danger for off); the badge is in the line of its text and takes no padding above or below it. */
-.ms-maint-badge {
-    display: inline;
-    padding-block: 0;
-}
-
+/* A maintenance badge is ms-chip ms-chip-flat and the tone (-info for due, -warning for behind, -danger for off), and has no rule of its own: it takes the chip's height like any other. */
 /* One decision: a bar of the counter against twice its trigger - the trigger marked at the middle - and the numbers. */
 .ms-maint-decision {
     display: flex;
@@ -14787,11 +14779,9 @@ a.ms-schema-health-mark:focus-visible {
   align-self: center;
 }
 
-/* ms-chip; the flat ones take ms-chip-flat, "ok" is ms-chip-success, "muted" is the chip as it is, and a severity brings its fill and its text from .ms-health-severity-*. What the chip cannot say is a line as tall as a row's. */
+/* ms-chip; the flat ones take ms-chip-flat, "ok" is ms-chip-success, "muted" is the chip as it is, and a severity brings its fill and its text from .ms-health-severity-*. What the chip cannot say is its weight. */
 .ms-stores-chip {
-  padding-block: 0;
   font-weight: var(--ms-font-weight-semibold);
-  line-height: 1.5rem;
 }
 
 .ms-stores-health {
@@ -15105,12 +15095,11 @@ dialog.ms-modal::backdrop {
 
 /* The environment badge is ms-chip and the chip tone of its kind (-danger for production, -warning for staging, -success for development; any other name is the chip as it
    is, in the chip's own text colour): the colour is the cue (the token's border, text and dot) and the name is the text. What the chip cannot say is
-   here: the badge does not shrink, is capped at 10 rem and cut with an ellipsis, is bolder and a taller line, and has its dot. */
+   here: the badge does not shrink, is capped at 10 rem and cut with an ellipsis, is bolder, and has its dot. */
 .ms-env-badge {
     flex-shrink: 0;
     max-width: 10rem;
     font-weight: var(--ms-font-weight-semibold);
-    line-height: 1.4;
     overflow: hidden;
     text-overflow: ellipsis;
 }
