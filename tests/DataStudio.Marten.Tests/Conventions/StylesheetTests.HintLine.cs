@@ -21,7 +21,8 @@ public partial class StylesheetTests
 
         Declaration(IconHint, "margin-block").Should().Be("calc((1lh - 1.5rem) / 2)", "half the line's shortfall against the 1.5rem button, so the hint's margin box is exactly one line");
         Declaration(IconHint, "vertical-align").Should().Be("top", "the box is one line and starts at the line's top, so the line box does not grow, as a baseline-aligned 24 px box made it grow");
-        RuleProperties(Rule(IconHint)).Should().Equal("margin-block", "vertical-align");
+        Declaration(IconHint, "align-self").Should().Be("center", "in a flex container (a fact, a section title) the hint is centred on the line, not aligned by baseline");
+        RuleProperties(Rule(IconHint)).Should().Equal("align-self", "margin-block", "vertical-align");
     }
 
     /// <summary>
@@ -56,7 +57,7 @@ public partial class StylesheetTests
     [Fact]
     public void A_facts_note_is_centred_on_its_line_and_its_dot_is_anchored_to_the_line()
     {
-        Declaration(".ms-fact > .ms-hint", "align-self").Should().Be("center");
+        Matches(".ms-fact > .ms-hint").Should().BeEmpty("a fact's note is centred by the hint's own rule, which holds in every flex container");
 
         Declaration(".ms-fact::before", "position").Should().Be("absolute");
         Declaration(".ms-fact::before", "top").Should().Be("0", "anchored to the top of the fact's first line, not to wherever a taller sibling leaves the box");
