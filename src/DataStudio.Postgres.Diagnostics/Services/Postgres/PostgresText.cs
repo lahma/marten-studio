@@ -29,13 +29,6 @@ internal static class PostgresText
     /// <summary>The options type's name, as a host's registration spells it.</summary>
     public const string OptionsTypeName = "PostgresOptions";
 
-    /// <summary>
-    /// What the Overview's estimated size counts (#291), in the words Storage says its own estimate in: the catalog's page counts (<c>relpages</c> of each table, times the block size), the
-    /// tables' own pages alone, so neither their indexes nor their TOAST. Storage is where the database's own size is.
-    /// </summary>
-    public const string OverviewSizeNote =
-        "Estimated by the catalog's page counts, over the tables alone: their indexes and TOAST are not in it. Storage has the database's own size.";
-
     /// <summary>The options type a host with no studio configures: the engine's own.</summary>
     public const string DiagnosticsOptionsTypeName = "PostgresDiagnosticsOptions";
 

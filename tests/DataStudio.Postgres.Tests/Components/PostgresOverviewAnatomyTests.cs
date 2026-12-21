@@ -128,7 +128,7 @@ public class PostgresOverviewAnatomyTests
         page.WaitForAssertion(() => page.FindAll(".ms-pg-overview-table").Should().ContainSingle());
         var fact = page.FindAll(".ms-fact").Single(static x => x.QuerySelector(".ms-fact-label")!.TextContent == "estimated size");
         fact.QuerySelector("a")!.GetAttribute("href").Should().StartWith("postgres/storage");
-        fact.TextContent.Should().Contain("by the catalog's page counts").And.Contain("indexes").And.Contain("TOAST");
+        fact.TextContent.Should().Contain("by the catalog's page counts").And.Contain("over the tables listed here").And.Contain("indexes").And.Contain("TOAST");
     }
 
     [Fact]

@@ -27,6 +27,16 @@ internal sealed class StudioText : DatabaseText
     // The nouns every computed sentence is written over (the options type's name and the module's pages are DatabaseText's).
 
     /// <summary>
+    /// What the Overview's estimated size counts (#291), in the words Storage says its own estimate in: the catalog's page counts (<c>relpages</c> of each table, times the block size) over the tables
+    /// the Overview lists, so neither their indexes nor their TOAST, and only the schemas the studio browses. Storage is where the database's own size is.
+    /// </summary>
+    public string OverviewSizeNote { get; init; } =
+        "Estimated by the catalog's page counts, over the tables listed here: their indexes and TOAST are not in it. Storage has the database's own size.";
+
+    /// <summary>The accessible name of the button of <see cref="OverviewSizeNote" />.</summary>
+    public string OverviewSizeNoteLabel { get; init; } = "About the estimated size";
+
+    /// <summary>
     /// Whether the host has a studio, and so visitors a capability is granted to. <see langword="false" /> only for the engine's own
     /// words (a host with <c>AddPostgresDiagnostics()</c> and no studio), where there is no <c>Capabilities</c> to name and no page to
     /// point at: activity-grade evidence is returned to the host's own code when the call sets <c>IncludeActivity = true</c> (D31).

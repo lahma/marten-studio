@@ -68,8 +68,8 @@ internal sealed class SqliteText : DatabaseText
             static name => "Only what " + name + " owns: its document tables, its event store, its projections' tables and its own bookkeeping"),
         OwnerFilterOtherTitle = Say(
             store,
-            "Everything else: this application's objects. " + OwnerJudgedOnStorage,
-            static name => "Only what " + name + " does not own: this application's own objects, and other libraries'. " + OwnerJudgedOnStorage),
+            "Everything else: this application's objects",
+            static name => "Only what " + name + " does not own: this application's own objects, and other libraries'"),
         StoreDependencyDenial = Say(
             store,
             "This view reads a table a store library keeps for itself, whose rows are never read here.",
