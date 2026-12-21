@@ -30,7 +30,8 @@ its own. Neither belongs in a patch release's critical path. #207 lands on main 
   `ms-verdict-badge` and `ms-stores-chip`, then `ms-event-flag`, `ms-drift-badge`, `ms-db-badge` and `ms-env-badge`. Tests pin the tone each
   component chooses, not only its hook. `ms-follow-pill`'s residual became `white-space: inherit`, the identity, where S2b-1's `normal` would
   have wrapped it inside a no-wrap parent (no page has one).
-- [ ] S2b-3. **The count badge** as a new `ms-count`, with solid tones and a dot. `ms-nav-badge` becomes a layout hook.
+- [x] S2b-3. **The count badge** as a new `ms-count`, with solid tones and a dot. `ms-nav-badge` becomes a layout hook. `StudioNavBadge` carries
+  a tone, not a class string, so no C# code names a class of either family.
 - [ ] S3, task `mczr`. **The visible normalization** (below), after S2b-3.
 
 Each S2 step is proven by the capture script S2b-1 builds outside the repository. It records computed styles keyed by route, theme, density and a
