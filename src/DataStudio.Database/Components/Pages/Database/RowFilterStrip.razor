@@ -23,7 +23,7 @@
 
 <div class="ms-search-strip ms-verdict-@level ms-row-filter-strip" role="status">
     <div class="ms-search-strip-row">
-        <span class="ms-verdict-badge ms-verdict-badge-@level" title="@VerdictTitle(verdict, predicates.Count)">@VerdictText(verdict, predicates.Count)</span>
+        <span class="ms-chip ms-chip-flat ms-chip-sm ms-verdict-badge ms-verdict-badge-@level ms-chip-@(IndexVerdictTone.Of(level))" title="@VerdictTitle(verdict, predicates.Count)">@VerdictText(verdict, predicates.Count)</span>
 
         @* Keyed by position, never by the chip: two identical terms are equal records, and a duplicate @key
            takes the circuit down. *@

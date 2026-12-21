@@ -185,19 +185,19 @@
     {
         if (glance is null)
         {
-            return ("not checked recently", "ms-stores-chip ms-stores-chip-muted");
+            return ("not checked recently", "ms-chip ms-stores-chip ms-stores-chip-muted");
         }
 
         if (glance.Critical > 0)
         {
-            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", "ms-stores-chip ms-health-severity ms-health-severity-critical");
+            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-critical");
         }
 
         if (glance.Warning > 0)
         {
             return (
                 glance.Warning.ToString(CultureInfo.InvariantCulture) + (glance.Warning == 1 ? " warning" : " warnings"),
-                "ms-stores-chip ms-health-severity ms-health-severity-warning");
+                "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-warning");
         }
 
         if (glance.FailedChecks > 0)
@@ -205,17 +205,17 @@
             // Never an all-clear while a check could not run: the sweep is incomplete, and green would say it is not.
             return (
                 glance.FailedChecks.ToString(CultureInfo.InvariantCulture) + (glance.FailedChecks == 1 ? " check could not run" : " checks could not run"),
-                "ms-stores-chip ms-health-severity ms-health-severity-warning");
+                "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-warning");
         }
 
         if (glance.Withheld > 0)
         {
-            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", "ms-stores-chip ms-health-severity ms-health-severity-info");
+            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", "ms-chip ms-chip-flat ms-stores-chip ms-health-severity ms-health-severity-info");
         }
 
         return glance.Suggestions > 0
-            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-stores-chip ms-stores-chip-ok")
-            : ("nothing to report", "ms-stores-chip ms-stores-chip-ok");
+            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-chip ms-chip-flat ms-chip-success ms-chip-ink ms-stores-chip ms-stores-chip-ok")
+            : ("nothing to report", "ms-chip ms-chip-flat ms-chip-success ms-chip-ink ms-stores-chip ms-stores-chip-ok");
     }
 
     public ValueTask DisposeAsync()
