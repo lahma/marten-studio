@@ -19495,7 +19495,8 @@ dialog.ms-modal::backdrop {
 /* The font rules (item 1) are edits in place of the base rules where .ms-studio sets its font, and are not here. */
 
 /* A chip that is a link in a table cell keeps the chip's own colours and no underline (UX3-FINAL 3): ".ms-table td > a" (accent text) outweighed the chip's colour and drew the accent on the chip's
-   tinted fill, 3.6:1 in the dark theme, and ".ms-table td > a:hover" underlined it. The class is repeated to outweigh both, without naming the table. The colour is the chip's own, from the themed lightness
+   tinted fill, 3.6:1 in the dark theme, and ".ms-table td > a:hover" underlined it. The class is repeated to outweigh both, without naming the table. The repeated class also outweighs UX3-LOOK 6's underline on hover of a link in a table
+   (".ms-table a:not(.ms-btn):hover", (0,3,1), and the four like it): the hover is (0,4,0), so the chip is not underlined. The colour is the chip's own, from the themed lightness
    tokens. */
 .ms-event-chip.ms-event-chip.ms-event-chip {
     color: hsl(var(--ms-event-hue, 210) var(--ms-event-chip-saturation) var(--ms-event-chip-text-lightness));
