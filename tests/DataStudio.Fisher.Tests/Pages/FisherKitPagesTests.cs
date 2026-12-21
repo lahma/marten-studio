@@ -43,9 +43,9 @@ public sealed class FisherKitPagesTests
 
         page.FindAll(".ms-db-relations thead th").Select(static x => x.TextContent.Trim()).Should().Contain("Owner");
 
-        // A document table is a collection chip; a flat table the store's, browsable; bookkeeping is the store's own; the application's is "other".
+        // A document table is a collection chip; a flat table the store's, browsable; bookkeeping is the store's own; the application's is "not a store's" (#292: whose design it is is Storage's to say).
         RowOf(page, "doc_customer").QuerySelector(".ms-db-owner-document").Should().NotBeNull();
-        RowOf(page, ClassifiedFisherFile.ApplicationTable).QuerySelector(".ms-db-owner")!.TextContent.Trim().Should().Be("other");
+        RowOf(page, ClassifiedFisherFile.ApplicationTable).QuerySelector(".ms-db-owner")!.TextContent.Trim().Should().Be("not a store's");
         RowOf(page, file.FlatTable).QuerySelector(".ms-db-owner-managed")!.TextContent.Trim().Should().Be("Fisher-managed");
 
         IElement[] internals = [.. page.FindAll(".ms-db-relations .ms-db-owner-internal")];

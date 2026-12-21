@@ -176,7 +176,7 @@ internal static class DatabasePresentation
             DatabaseObjectOwner.StoreEventStore => "event store",
             DatabaseObjectOwner.StoreProjectionOrExtended => text.StoreName + "-managed",
             DatabaseObjectOwner.StoreInfrastructure => text.StoreName + " internal",
-            _ => ownership.RecognisedAs ?? "other",
+            _ => ownership.RecognisedAs ?? text.OwnerNotAStore,
         };
     }
 

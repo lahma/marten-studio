@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Services;
@@ -113,7 +114,7 @@ internal static class MartenText
         StoreInternalTitle = "Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.",
         StoreNotice = null,
         OwnerFilterStoreTitle = "Only what Marten owns: document tables, the event store, projections and its own bookkeeping",
-        OwnerFilterOtherTitle = "Only what Marten does not own: this application's own objects, and other libraries'",
+        OwnerFilterOtherTitle = "Only what Marten does not own: this application's own objects, and other libraries'. " + DatabaseText.OwnerJudgedOnStorage,
         RunSqlUnavailable = "Running SQL is not available here.",
         ConsoleNote =
             "One statement at a time, inside `BEGIN; SET TRANSACTION READ ONLY` with a statement timeout, and the transaction is always rolled back. "

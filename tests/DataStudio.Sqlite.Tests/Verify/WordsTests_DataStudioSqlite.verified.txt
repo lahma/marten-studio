@@ -175,11 +175,17 @@ A store's document: open it in the store's own screens.
 [OwnSchemaFlagTitle]
 (null)
 
+[OwnerFilterNotAStoreLabel]
+Not a store's
+
 [OwnerFilterOtherTitle]
-Everything else: this application's objects
+Everything else: this application's objects. Whether it is the application's, a library's or neither is judged on Storage.
 
 [OwnerFilterStoreTitle]
 Only the objects a store library keeps in this database, whose rows are never read here
+
+[OwnerNotAStore]
+not a store's
 
 [RelationshipCountSource]
 sqlite_stat1

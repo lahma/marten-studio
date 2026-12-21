@@ -105,6 +105,18 @@ internal class DatabaseText
     /// <summary>The owner filter's tooltip on its "Other" side.</summary>
     public required string OwnerFilterOtherTitle { get; init; }
 
+    /// <summary>
+    /// What the Tables page's owner column says of an object no store claims and no library is recognised by (#292). That page knows only whether a store claims an
+    /// object; whose design it is (the application's, a library's) is Storage's to judge, so the word is never "other" or "application" here.
+    /// </summary>
+    public string OwnerNotAStore { get; init; } = "not a store's";
+
+    /// <summary>The owner filter's label on its side of the objects no store claims (#292): <see cref="OwnerNotAStore" />, capitalised as the filter's other labels are. The link token for it stays <c>other</c>.</summary>
+    public string OwnerFilterNotAStoreLabel { get; init; } = "Not a store's";
+
+    /// <summary>The sentence a module's <see cref="OwnerFilterOtherTitle" /> ends with: the filter only knows what a store claims, and Storage judges whose design the rest is.</summary>
+    public const string OwnerJudgedOnStorage = "Whether it is the application's, a library's or neither is judged on Storage.";
+
     /// <summary>What a view reading one of the store's own tables says about its rows.</summary>
     public required string StoreDependencyDenial { get; init; }
 

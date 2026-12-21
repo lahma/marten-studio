@@ -332,11 +332,17 @@ M
 [OwnSchemaFlagTitle]
 Declared by this Marten store. Its structure is shown whether or not Capabilities.BrowseDatabase is on.
 
+[OwnerFilterNotAStoreLabel]
+Not a store's
+
 [OwnerFilterOtherTitle]
-Only what Marten does not own: this application's own objects, and other libraries'
+Only what Marten does not own: this application's own objects, and other libraries'. Whether it is the application's, a library's or neither is judged on Storage.
 
 [OwnerFilterStoreTitle]
 Only what Marten owns: document tables, the event store, projections and its own bookkeeping
+
+[OwnerNotAStore]
+not a store's
 
 [PageRowsExamples]
 documents, events, index entries
