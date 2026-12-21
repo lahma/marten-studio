@@ -69,12 +69,12 @@ public class ProgressionAheadOfSequenceLiveTests(PostgresFixture postgres)
         HealthRemedy oneRepair = ahead.Finding.Remedy!;
         oneRepair.Kind.Should().Be(HealthRemedyKind.Repair);
         oneRepair.Code.Should().NotContain("TryCorrectProgressInDatabaseAsync").And.StartWith("-- One repair for both of D09's findings");
-        oneRepair.Explanation.Should().StartWith("Do not run Correct progression here")
+        oneRepair.Explanation.Should().StartWith("Do not run Marten's correction (TryCorrectProgressInDatabaseAsync) here")
             .And.Contain("Run it in the database this finding is about - " + database + ", as the studio names it");
         string repair = StatementOf(oneRepair);
         StatementOf(behind.Finding.Remedy!).Should().Be(repair);
         repair.Should().NotContain("not q.is_called");
-        ahead.Finding.Link.Should().BeNull("no shard is past the mark, so nothing sends anybody to Correct progression");
+        ahead.Finding.Link.Should().BeNull("no shard is past the mark, so nothing sends anybody to the projections screen");
 
         // What the correction does - what the remedy says not to do, run here to show why: every row but its own bookkeeping
         // to the sequence's last_value, 1, the number handed out next. 29 events the daemon had processed sit above it.
@@ -96,7 +96,7 @@ public class ProgressionAheadOfSequenceLiveTests(PostgresFixture postgres)
         // reads its target - the greater of the mark and max(seq_id) - when it runs (the G1M-fix delta review's N1 and N2).
         exhausted.Finding.Remedy!.Code.Should().NotContain("TryCorrectProgressInDatabaseAsync")
             .And.StartWith("-- One repair for both of D09's findings");
-        exhausted.Finding.Remedy.Explanation.Should().StartWith("Correct progression has done what it can")
+        exhausted.Finding.Remedy.Explanation.Should().StartWith("Marten's correction has done what it can")
             .And.Contain("The events reach " + Events + ", at or past the mark").And.Contain("one repair for both findings, not two");
         StatementOf(exhausted.Finding.Remedy).Should().Be(repair);
         StatementOf(stillBehind.Finding.Remedy!).Should().Be(repair);
@@ -135,7 +135,7 @@ public class ProgressionAheadOfSequenceLiveTests(PostgresFixture postgres)
         lone.Finding.Subject.Should().Be(shard);
         lone.Finding.Title.Should().StartWith("Shard " + shard + " (" + (Events + 50) + ") is ahead of the event sequence, which hands out "
             + (Events + 2) + " next");
-        lone.Finding.Remedy!.Explanation.Should().StartWith("Correct progression does nothing here");
+        lone.Finding.Remedy!.Explanation.Should().StartWith("Marten's correction does nothing here");
         lone.Finding.Remedy.Code.Should().EndWith("rewind the subscription to " + (Events + 1) + ".");
 
         await WriteProgressionAsync(events, ("HighWaterMark", 20));

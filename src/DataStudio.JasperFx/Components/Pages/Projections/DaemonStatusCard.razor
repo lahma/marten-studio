@@ -2,13 +2,12 @@
 
    "Not hosted in this process" is a value, not a failure (AGENTS.md hard rule 11): an application whose
    daemon runs elsewhere is a supported deployment, and the page still renders every progress row out of
-   the database. Only the buttons go away. "External" is the same kind of value with a different owner:
-   the store's AsyncMode is ExternallyManaged, so another system - Wolverine's managed distribution,
-   typically - runs these projections, and starting, stopping and rebuilding are that system's. *@
+   the database. "External" is the same kind of value with a different owner: the store's AsyncMode is
+   ExternallyManaged, so another system - Wolverine's managed distribution, typically - runs these projections. *@
 
 <section class="ms-daemon-card ms-daemon-line ms-daemon-@StateClass" aria-label="Async daemon">
-    @* D55: one status line. The state, the mode and the facts the card shows are the line; the notices that change how to read the page
-       stay visible under it, and everything else - the topology, the explanations and the controls - folds into one panel the browser remembers. *@
+    @* D55: one status line. The state, the mode and the facts the card shows are the line; everything else - the topology and the
+       explanations - folds into one panel the browser remembers. *@
     <div class="ms-daemon-status">
         <span class="ms-state-indicator">
             <span class="ms-state-dot ms-state-@StateClass" aria-hidden="true"></span>
@@ -47,32 +46,6 @@
         </FactLine>
     </div>
 
-    @if (IsPausedByStudio)
-    {
-        @* The coordinator has no public paused flag, so this line is the studio reporting what the
-           studio did - never an inference from "no agents have been running for a while". *@
-        <p class="ms-daemon-explanation ms-daemon-paused-by">
-            <strong>Paused by Data Studio</strong>
-            <span class="ms-muted">(@PausedByUser, @PausedAtText)</span>
-        </p>
-
-        @if (PauseNoLongerInEffect)
-        {
-            @* The record and the daemon disagree, and the daemon is the one that is true now: something
-               outside this studio resumed the coordinator, so its leadership loop is back and the
-               per-agent controls are gone with it. *@
-            <p class="ms-daemon-explanation ms-daemon-pause-lifted" role="status">
-                <strong>but this daemon reports that it is running.</strong>
-                <span class="ms-muted">
-                    Something outside Data Studio resumed it. Pause it again before starting or
-                    stopping one agent.
-                </span>
-            </p>
-        }
-    }
-
-    @Notices
-
     @if (HasDetails)
     {
         <div class="ms-daemon-folded">
@@ -89,20 +62,11 @@
                 </div>
             }
 
-            @if (IsPausedByStudio && !PauseNoLongerInEffect)
-            {
-                <p class="ms-muted ms-daemon-explanation ms-daemon-pause-effect">@ControlExplanation</p>
-            }
-
             @if (!IsHostedHere)
             {
                 <p class="ms-muted ms-daemon-explanation">@Explanation</p>
             }
 
-            @if (HasControls)
-            {
-                <div class="ms-daemon-card-content">@Controls</div>
-            }
         </Collapsible>
         </div>
     }
@@ -159,29 +123,6 @@
     [Parameter]
     public string? Topology { get; set; }
 
-    /// <summary>
-    /// Whether Data Studio itself paused this store's projection coordinator.
-    /// </summary>
-    /// <remarks>
-    /// Only ever what this process recorded doing. There is no public "is paused" on
-    /// <c>IProjectionCoordinator</c>, so a daemon paused by something else - or by a studio in another
-    /// process - draws as "hosted, stopped" and says nothing it cannot know.
-    /// </remarks>
-    [Parameter]
-    public bool IsPausedByStudio { get; set; }
-
-    /// <summary>Who paused it, as the audit entry names them.</summary>
-    [Parameter]
-    public string? PausedByUser { get; set; }
-
-    /// <summary>When they paused it, already formatted in the visitor's selected time zone.</summary>
-    [Parameter]
-    public string? PausedAtText { get; set; }
-
-    /// <summary>One sentence on what pausing actually reaches, shown while it is paused.</summary>
-    [Parameter]
-    public string ControlExplanation { get; set; } = string.Empty;
-
     /// <summary>How many shard rows are paused or have failed, as the table draws them.</summary>
     [Parameter]
     public int PausedOrFailed { get; set; }
@@ -194,58 +135,31 @@
     [Parameter]
     public EventCallback OnPausedOrFailed { get; set; }
 
-    /// <summary>The title of the folded panel the controls and explanations are in, in the module's words.</summary>
+    /// <summary>The title of the folded panel the topology and explanations are in, in the module's words.</summary>
     [Parameter]
     public string DetailsTitle { get; set; } = string.Empty;
 
-    /// <summary>The notices that change how to read the page, which stay visible under the status line (a refused control, a capability that is off, the outcome of an action).</summary>
-    [Parameter]
-    public RenderFragment? Notices { get; set; }
-
-    /// <summary>Whether the page offers controls at all (not in a read-only studio): the folded panel holds them, and is not drawn for a card with nothing else to fold.</summary>
-    [Parameter]
-    public bool HasControls { get; set; }
-
-    /// <summary>The controls the page puts inside the folded panel, so the card owns no gating of its own.</summary>
-    [Parameter]
-    public RenderFragment? Controls { get; set; }
-
-    /// <summary>
-    /// Whether the studio's recorded pause and the daemon's own answer disagree.
-    /// </summary>
-    /// <remarks>
-    /// <c>JasperFxAsyncDaemon.IsRunning</c> is its high-water agent's, and the coordinator's
-    /// <c>PauseAsync()</c> stops that agent - so a pause that still holds reports
-    /// <see cref="IsRunning" /> <see langword="false" />. Both true at once means somebody resumed the
-    /// coordinator outside this studio, and the card must say that rather than keep claiming a pause
-    /// which no longer stops anything.
-    /// </remarks>
-    private bool PauseNoLongerInEffect => IsHostedHere && IsPausedByStudio && IsRunning;
-
     /// <summary>Whether the folded panel has anything to hold: a card with nothing in it draws no panel.</summary>
-    private bool HasDetails => Topology is { Length: > 0 } || (IsPausedByStudio && !PauseNoLongerInEffect) || !IsHostedHere || HasControls;
+    private bool HasDetails => Topology is { Length: > 0 } || !IsHostedHere;
 
     private string HostingText => IsHostedHere
         ? "This process"
         : IsExternallyManaged ? "External" : "Not this process";
 
-    private string Headline => (IsHostedHere, IsPausedByStudio, IsRunning, HasAnyPaused) switch
+    private string Headline => (IsHostedHere, IsRunning, HasAnyPaused) switch
     {
-        (false, _, _, _) when IsExternallyManaged => "External: run by another system",
-        (false, _, _, _) => "Not hosted in this process",
-        (true, true, true, _) => "Hosted and running - the studio's pause is no longer in effect",
-        (true, true, false, _) => "Hosted, paused by Data Studio",
-        (true, false, false, _) => "Hosted, stopped",
-        (true, false, true, true) => "Hosted, running, paused shards",
+        (false, _, _) when IsExternallyManaged => "External: run by another system",
+        (false, _, _) => "Not hosted in this process",
+        (true, false, _) => "Hosted, stopped",
+        (true, true, true) => "Hosted, running, paused shards",
         _ => "Hosted and running"
     };
 
-    private string StateClass => (IsHostedHere, IsPausedByStudio, IsRunning, HasAnyPaused) switch
+    private string StateClass => (IsHostedHere, IsRunning, HasAnyPaused) switch
     {
-        (false, _, _, _) => "info",
-        (true, true, _, _) => "paused",
-        (true, false, false, _) => "error",
-        (true, false, true, true) => "paused",
+        (false, _, _) => "info",
+        (true, false, _) => "error",
+        (true, true, true) => "paused",
         _ => "success"
     };
 }

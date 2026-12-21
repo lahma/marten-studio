@@ -107,8 +107,8 @@ public partial class RefusalLogValuesTests
     }
 
     /// <summary>
-    /// 9209 is written before the daemon looks the shard up, so a shard name a circuit typed reached the log raw: the Marten
-    /// wrappers cap the operation, its target and 9207's projection as they cap the user and the scope (H1).
+    /// 9209 is written before the daemon looks the projection up, so a name a circuit typed reached the log raw: the Marten
+    /// wrapper caps the operation and its target as it caps the user and the scope (H1).
     /// </summary>
     [Fact]
     public void The_Marten_wrappers_write_a_target_the_circuit_named_escaped_and_bounded()
@@ -116,14 +116,9 @@ public partial class RefusalLogValuesTests
         CapturingLoggerProvider captured = new();
         ILogger logger = captured.CreateFactory().CreateLogger("marten");
 
-        logger.DaemonControlRequested("ops", "StopAgent", HostileStatement, "default", "db");
-        logger.ProjectionRebuildStarted("ops", HostileStatement, "default", "db");
+        logger.DaemonControlRequested("ops", "RewindSubscription", HostileStatement, "default", "db");
 
-        // 1.2-PROJ: the row a circuit names reaches 9225 before the service has looked it up in the table, and 9226 on the way out.
-        logger.OrphanedProgressionRemovalRequested("ops", HostileStatement, "default", "db");
-        logger.OrphanedProgressionRemovalRefused("ops", HostileStatement, "default", "db", "refused");
-
-        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9209, 9207, 9225, 9226);
+        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9209);
 
         foreach (CapturedLogEntry entry in captured.Entries)
         {
@@ -132,12 +127,9 @@ public partial class RefusalLogValuesTests
             entry.Message.Length.Should().BeLessThan(2 * StudioLogValue.MaxLength + 200, "event {0} is bounded whatever was named", entry.EventId.Id);
         }
 
-        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")))
-            + SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "Services", "StoreLog.cs")));
+        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")));
         Regex.IsMatch(martenLog, @"public static void DaemonControlRequested\([^{]*\{[^}]*StudioLogValue\.Cap\(operation\)[^}]*StudioLogValue\.Cap\(target\)")
             .Should().BeTrue("9209's wrapper caps the operation and the target");
-        Regex.IsMatch(martenLog, @"public static void ProjectionRebuildStarted\([^{]*\{[^}]*StudioLogValue\.Cap\(projection\)")
-            .Should().BeTrue("9207's wrapper caps the projection");
     }
 
     /// <summary>The top-level arguments of the call whose list starts at <paramref name="start" />.</summary>

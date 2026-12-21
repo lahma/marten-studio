@@ -72,7 +72,7 @@ internal enum MarkAheadRemedy
 /// </para>
 /// <para>
 /// <b>A mark ahead gets one of three remedies</b> (<see cref="RemedyFor" />). <c>store.Advanced.TryCorrectProgressInDatabaseAsync</c>
-/// - the projections screen's Correct progression - sets every progression row but the allocation fence and the stuck-gap
+/// - Marten's own correction, which the host runs - sets every progression row but the allocation fence and the stuck-gap
 /// clock to the sequence's <c>last_value</c>, and only while the <c>HighWaterMark</c> row is above it
 /// (<c>HighWaterDetector</c> and <c>AdvancedOperations</c>, identical at V9.39.0, v9.51.0 and V9.54.1). It is the remedy
 /// only while the sequence is not also behind the events: when it is - the commonest state, a <c>RESTART</c> under a
@@ -304,7 +304,7 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
                 "The next append then takes the number after the highest event, or after the mark where that is further on. Stop "
                 + "appends first: one that commits between reading the maximum and moving the sequence would be overtaken. "
                 + ComputedWhenRun + " Because it moves the sequence past the high-water mark too, a mark-ahead finding beside this "
-                + "one needs nothing more for the mark - and not Correct progression, which would set progression back to the "
+                + "one needs nothing more for the mark - and not Marten's correction, which would set progression back to the "
                 + "sequence's position, behind the events; a shard still past the mark keeps the rebuild or rewind D09 gives it. "
                 + WhereToRun(facts.Database)),
         };
@@ -352,9 +352,9 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
             Evidence = evidence,
             Caveat = SnapshotCaveat,
 
-            // The projections screen is where Correct progression, a rebuild and a rewind are; a repair that needs none of
-            // them does not send anybody to the button it says not to press.
-            Link = remedy.Kind != HealthRemedyKind.Repair || remedy.Code.Contains("Capabilities.RebuildProjections", StringComparison.Ordinal)
+            // The projections screen shows the shards a rebuild or a rewind is for; a repair that needs neither does not send
+            // anybody there.
+            Link = remedy.Kind != HealthRemedyKind.Repair || remedy.Code.Contains("RebuildProjectionAsync", StringComparison.Ordinal)
                 ? new HealthLink("Open the projections screen", EventLinks.ProjectionsRoute)
                 : null,
             Remedy = remedy,
@@ -389,18 +389,18 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
             Caveat = SnapshotCaveat,
             Link = new HealthLink("Open the projections screen", EventLinks.ProjectionsRoute),
             Remedy = new HealthRemedy(
-                "// Rebuild this projection on the projections screen (Capabilities.RebuildProjections),\n"
-                + "// or rewind the subscription to " + DaemonCheckConfiguration.Number(floor) + ".",
-                "Correct progression does nothing here: Marten corrects progression only while the high-water mark itself is "
+                "// Rebuild this projection from the application's own code (IProjectionDaemon.RebuildProjectionAsync, or JasperFx's\n"
+                + "// projections command), or rewind the subscription to " + DaemonCheckConfiguration.Number(floor) + ".",
+                "Marten's correction does nothing here: Marten corrects progression only while the high-water mark itself is "
                 + "ahead of the sequence (TryCorrectProgressInDatabaseAsync), and the mark is not. The rewind's floor is the "
                 + "high-water mark - no shard is rightly past it - or the highest number the sequence has handed out, where that "
                 + "is lower or there is no mark. " + RewindExplanation(floor)),
         };
     }
 
-    /// <summary>Marten's correction, as the projections screen runs it - offered only while the sequence is not behind the events.</summary>
+    /// <summary>Marten's correction, from the host's own code - offered only while the sequence is not behind the events.</summary>
     private static HealthRemedy Correction => new(
-        "// The projections screen's Correct progression (Capabilities.CorrectProgression) runs exactly this:\n"
+        "// Marten's own correction, from the application's own code:\n"
         + "await store.Advanced.TryCorrectProgressInDatabaseAsync(cancellationToken);",
         "Marten sets the high-water mark and every shard's progression back to the sequence's last_value - its own "
         + "bookkeeping rows aside - and does so only while the mark is above it. Every event appended since the reset at a "
@@ -425,18 +425,18 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
         long highest = facts.Reading.HighestCommitted ?? mark;
 
         string code =
-            "-- One repair for both of D09's findings, with appends stopped - not Correct progression: the sequence-behind\n"
+            "-- One repair for both of D09's findings, with appends stopped - not Marten's correction: the sequence-behind\n"
             + "-- repair moves mt_events_sequence past the highest seq_id and past the high-water mark alike, both read when\n"
             + "-- this runs. It never moves the sequence back.\n"
             + Repair(facts.Configuration, onlyWhileNeverCalled: false);
 
         string explanation =
             (corrects
-                ? "Do not run Correct progression here. Marten's correction would set the high-water mark and every shard back to "
+                ? "Do not run Marten's correction (TryCorrectProgressInDatabaseAsync) here: it would set the high-water mark and every shard back to "
                   + "the sequence's last_value" + (facts.Reading.SequenceLastValue is { } lastValue ? " (" + DaemonCheckConfiguration.Number(lastValue) + ")" : string.Empty)
                   + ", and every event above it up to the mark - events the daemon has already processed - would be processed "
                   + "again. "
-                : "Correct progression has done what it can: Marten moves progression only while the mark is above the sequence's "
+                : "Marten's correction has done what it can: it moves progression only while the mark is above the sequence's "
                   + "last_value, and the mark is at it - the number the sequence hands out next, because nothing has drawn from it "
                   + "since it was reset. ")
             + "The events reach " + DaemonCheckConfiguration.Number(highest) + ", at or past the mark, so moving the sequence past "
@@ -466,7 +466,7 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
             + Repair(facts.Configuration, onlyWhileNeverCalled: true);
 
         string explanation =
-            "Correct progression has done what it can: Marten moves progression only while the mark is above the sequence's "
+            "Marten's correction has done what it can: it moves progression only while the mark is above the sequence's "
             + "last_value, and the mark is at it - the number the sequence hands out next, because nothing has drawn from it since "
             + "it was reset. Left as it is, the next event appended takes " + markText + ", which the daemon treats as already "
             + "processed: no async projection or subscription sees it, and nothing reports it lost. The statement moves the "
@@ -489,7 +489,7 @@ internal sealed class ProgressionAheadOfSequenceCheck : HealthCheck<ProgressionA
         bool one = aboveMark.Count == 1;
 
         return "\n-- Then, for the " + (one ? "shard" : "shards") + " past the mark, which no sequence repair brings back: rebuild "
-            + (one ? "its projection" : "their projections") + "\n-- on the projections screen (Capabilities.RebuildProjections), or rewind "
+            + (one ? "its projection" : "their projections") + "\n-- from the application's own code (IProjectionDaemon.RebuildProjectionAsync), or rewind "
             + (one ? "the subscription" : "each subscription") + " to " + DaemonCheckConfiguration.Number(floor) + ".";
     }
 

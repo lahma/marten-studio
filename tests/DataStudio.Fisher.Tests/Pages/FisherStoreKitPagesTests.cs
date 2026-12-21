@@ -267,7 +267,54 @@ public sealed class FisherStoreKitPagesTests
         IRenderedComponent<Projections> page = Page<Projections>(context, "studio/fisher/projections");
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("Not hosted in this process").And.Contain("No projection coordinator is registered"));
-        page.Markup.Should().Contain("FisherOptions.Capabilities.ControlDaemon", "a control that is off names the property that turns it on");
+        page.Markup.Should().NotContain("FisherOptions.Capabilities.", "3.2.0: the page has no control, so there is no capability to name");
+    }
+
+    /// <summary>The classes the controls that 3.2.0 removed were drawn with: the daemon card's, a shard's, an orphan's and the row's menu.</summary>
+    private static readonly string[] RemovedControls =
+    [
+        ".ms-daemon-pause",
+        ".ms-daemon-resume",
+        ".ms-daemon-restart-high-water",
+        ".ms-daemon-advance-high-water",
+        ".ms-daemon-correct-progression",
+        ".ms-shard-start",
+        ".ms-shard-stop",
+        ".ms-orphan-remove",
+        ".ms-menu-item",
+    ];
+
+    /// <summary>
+    /// 3.2.0: the page shows the daemon and leaves operating it to the application. With every capability on, Fisher's own coordinator
+    /// running in this process and an orphaned progression row, there is no control to pause, resume, restart, advance, correct, start,
+    /// stop, rebuild or remove, and no notice names a capability that once turned one on.
+    /// </summary>
+    [Fact]
+    public async Task With_every_capability_and_the_daemon_hosted_here_the_projections_page_draws_no_daemon_control()
+    {
+        using FisherProjectionFile file = await FisherProjectionFile.CreateAsync();
+        await file.InsertProgressionAsync("Retired:All", 1);
+        await using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options => FisherProjectionFile.Configure(options, file.FilePath),
+            options => options.Capabilities = FisherCapabilities.All(),
+            daemon: true).ReadyAsync();
+        await using RunningDaemon running = await RunningDaemon.StartAsync(context.Services, Xunit.TestContext.Current.CancellationToken);
+
+        IRenderedComponent<Projections> page = Page<Projections>(context, "studio/fisher/projections");
+
+        page.WaitForAssertion(() => page.Find(".ms-daemon-headline").TextContent.Trim().Should().Be("Hosted and running"));
+        page.Find("[data-shard='" + FisherProjectionFile.Shard + "']").Should().NotBeNull();
+        page.Find("[data-orphaned-row='Retired:All']").Should().NotBeNull();
+
+        foreach (string control in RemovedControls)
+        {
+            page.FindAll(control).Should().BeEmpty("{0} operated the daemon, and the page no longer does", control);
+        }
+
+        page.FindAll(".ms-operations, [data-operation], .ms-confirm-dialog").Should().BeEmpty();
+        page.FindAll(".ms-capability-disabled, .ms-write-refusal").Should().BeEmpty();
+        page.FindAll(".ms-daemon-card button, .ms-projections-table button, .ms-orphaned-progression button").Should().BeEmpty();
+        page.Markup.Should().NotContainAny("ControlDaemon", "RebuildProjections", "CorrectProgression", "RebuildShardTimeout");
     }
 
     /// <summary>

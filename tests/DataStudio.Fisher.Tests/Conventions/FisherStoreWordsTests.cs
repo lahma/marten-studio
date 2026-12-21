@@ -25,7 +25,7 @@ public class FisherStoreWordsTests
     [
         nameof(StoreText.HStoreTagIndexName), nameof(StoreText.KnownTenantIdsName), nameof(StoreText.ProjectionThresholdsOption), nameof(StoreText.UpsertFunctionTitle),
         nameof(StoreText.ColumnJsonDisagree), nameof(StoreText.TagStorageHStore), nameof(StoreText.HStoreIndexBacked), nameof(StoreText.HStoreNoIndex), nameof(StoreText.DeadLettersHidden),
-        nameof(StoreText.SkippingOffMessage), nameof(StoreText.CompactionSkippedStay), nameof(StoreText.TenantPartitionedMarkAll), nameof(StoreText.TenantPartitionedMark),
+        nameof(StoreText.SkippingOffMessage), nameof(StoreText.CompactionSkippedStay),
         nameof(StoreText.TenantRowWithoutPartitioning), nameof(StoreText.ExplainHighWaterTitle), nameof(StoreText.RuledOutLabel), nameof(StoreText.HighWaterNoReserver),
         nameof(StoreText.CompactionEmptyStreamIdReason),
         nameof(StoreText.ParkedIdentitiesUnsupported),
@@ -64,7 +64,6 @@ public class FisherStoreWordsTests
         ["CompactionBoundedAt"] = [["<version>"]],
         ["CompactionOneTenant"] = [["<tenant>"]],
         ["CompactionSkippedStay"] = [["<version>"]],
-        ["StopDrainBounded"] = [["<drain>"]],
         ["ParkedBadgeTitle"] = [["<count>"]],
         ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
         ["ParkedRowsRange"] = [["<first>", "<last>"]],
@@ -78,15 +77,7 @@ public class FisherStoreWordsTests
             [FailureHandling.Pause, FailureHandling.Park],
             [FailureHandling.Park, FailureHandling.Pause],
         ],
-        ["CorrectionReachTenant"] = [["<tenantId>"]],
-        ["CorrectionReachEveryDatabase"] = [[""], [": <a>, <b>"]],
-        ["TenantPartitionedMark"] = [["<tenant>"]],
-        ["TenantReachMark"] = [["<tenant>"]],
-        ["StorageEnsureTenant"] = [["<mode>"]],
-        ["StorageEnsureEveryDatabase"] = [["<mode>"]],
         ["OrphanRemovalCall"] = [["<name>"], ["a\"b\\c"]],
-        ["RemoveOrphanMessage"] = [["<name>", null, null], ["<name>", "<databaseAutoCreate>", "<lastWritten>"]],
-        ["RemovalAlreadyGone"] = [["<name>"]],
         ["TenantRowWithoutPartitioning"] = [["<projection>"]],
         ["ExplicitCoordination"] = [["<running>"]],
         ["ForeignCoordination"] = [["<running>"]],
@@ -151,7 +142,6 @@ public class FisherStoreWordsTests
         text.HStoreTagIndexName.Should().StartWith("fi_event_tag_");
         text.TagStorageHStore.Should().Contain("tag tables").And.NotContain("hstore");
         text.NoSkipColumnMessage.Should().Contain("fi_events");
-        text.TenantPartitionedMarkAll.Should().Contain("across every tenant");
     }
 
     /// <summary>
@@ -186,7 +176,6 @@ public class FisherStoreWordsTests
         text.TooLargeNotice.Should().Contain("IndexLastModified()");
         text.ShapeUnregisteredEventLoaded("1", "t", "l", "C").Should().Contain("opts.AddEventType<C>()");
         text.RegistrationCall.Should().Be("AddFisher(...)");
-        text.RebuildShardTimeoutOption.Should().Be("FisherOptions.RebuildShardTimeout");
         text.ScopePolicyOption.Should().Be("FisherOptions.StoreAuthorizationPolicy");
         text.ServerLabel.Should().Be("SQLite");
     }

@@ -116,10 +116,7 @@ public static class FisherDataStudioBuilderExtensions
             .AddOptions<FisherOptions>()
             .ValidateBounds(FisherText.OptionsName, nameof(FisherOptions.MaxInlineValueBytes), Shape)
             .ValidateExactCountThreshold(FisherText.OptionsName, Shape)
-            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape)
-            .Validate(
-                static options => options.RebuildShardTimeout >= TimeSpan.FromMinutes(1),
-                "FisherOptions.RebuildShardTimeout must be at least one minute: it is the per-shard replay budget, and a rebuild that exceeds it stops with the projection's tables already emptied");
+            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape);
 
         if (configure is not null)
         {

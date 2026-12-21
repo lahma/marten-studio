@@ -1,11 +1,8 @@
-using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;
 
 using DataStudio.Marten.Tests.Components;
-
-using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.StoreKit.Components.Pages.Projections;
 
@@ -15,70 +12,14 @@ using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Project
 namespace DataStudio.Marten.Tests.Events;
 
 /// <summary>
-/// 1.2, M6: the cross-links into the Event flow - the Rebuild dialog's "Event types read" row, "Show its flow" on each
-/// Projections row and Event types row, and the row anchor the flow links to.
+/// 1.2, M6: the cross-links into the Event flow - "Show its flow" on each Projections row and Event types row, and the row
+/// anchor the flow links to.
 /// </summary>
 public class EventFlowLinksTests
 {
-    private const string ConfirmDialog = ".ms-confirm-dialog";
-
-    private static EventFlowModel ModelWith(FlowSource source, params (string Alias, bool Own)[] reads)
-    {
-        FlowEventType[] events = [.. reads.Select(static x => EventFlowFixtures.Event(x.Alias, own: x.Own))];
-
-        return new EventFlowModel(events, [source], [.. events.Select(x => new FlowRead(x.Key, source.Name, null))], [], [], [], null);
-    }
-
     // ---------------------------------------------------------------------------------------------
-    // The sentence and the anchors
+    // The anchors
     // ---------------------------------------------------------------------------------------------
-
-    [Fact]
-    public void The_rebuild_row_names_the_event_types_read_and_Martens_own_after_them()
-    {
-        EventFlowModel model = ModelWith(
-            EventFlowFixtures.Source("Orders"),
-            ("order_placed", false), ("item_added", false), ("archived", true), ("Compacted<Order>", true));
-
-        model.ReadsOf("orders").Describe(MartenStoreText.Instance).Should().Be("order_placed, item_added (and Marten's own archived, Compacted<Order>)");
-    }
-
-    [Fact]
-    public void A_projection_that_declares_none_reads_every_event_type()
-    {
-        EventFlowModel model = ModelWith(EventFlowFixtures.Source("Bare", FlowSourceKind.Custom, input: FlowInput.Everything));
-
-        model.ReadsOf("Bare").Describe(MartenStoreText.Instance).Should().Be("every event type (it declares none)");
-    }
-
-    [Fact]
-    public void The_sentence_has_a_form_for_only_Martens_own_and_for_none()
-    {
-        ModelWith(EventFlowFixtures.Source("Own"), ("archived", true)).ReadsOf("Own").Describe(MartenStoreText.Instance).Should().Be("Marten's own archived");
-        ModelWith(EventFlowFixtures.Source("Nothing")).ReadsOf("Nothing").Describe(MartenStoreText.Instance).Should().Be("none listed");
-    }
-
-    [Fact]
-    public void A_composites_row_is_the_union_of_its_members_through_nested_composites()
-    {
-        FlowEventType a = EventFlowFixtures.Event("a");
-        FlowEventType b = EventFlowFixtures.Event("b");
-        EventFlowModel model = new(
-            [a, b],
-            [
-                EventFlowFixtures.Source("Outer", FlowSourceKind.Composite),
-                EventFlowFixtures.Source("Inner", FlowSourceKind.Composite, composite: "Outer"),
-                EventFlowFixtures.Source("First", composite: "Inner"),
-                EventFlowFixtures.Source("Second", composite: "Outer"),
-            ],
-            [new("a", "First", null), new("b", "Second", null)],
-            [],
-            [],
-            [],
-            null);
-
-        model.ReadsOf("Outer").Describe(MartenStoreText.Instance).Should().Be("a, b");
-    }
 
     [Theory]
     [InlineData("DailySales", "projection-DailySales")]
@@ -115,60 +56,6 @@ public class EventFlowLinksTests
         IElement link = row.QuerySelector("a.ms-projection-flow-link")!;
         link.TextContent.Should().Be("Show its flow");
         link.GetAttribute("href").Should().StartWith("marten/events/flow?projection=DailySales").And.Contain("store=default");
-    }
-
-    [Fact]
-    public async Task The_rebuild_dialog_says_which_event_types_the_projection_reads_from_the_event_flow()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        context.EventData.EventFlow = new EventFlowResult(
-            ModelWith(EventFlowFixtures.Source("DailySales"), ("order_placed", false), ("archived", true)), null);
-        await context.ReadyAsync();
-
-        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-menu-item").Click();
-
-        IElement row = page.WaitForElement(ConfirmDialog + " .ms-rebuild-event-types");
-        row.TextContent.Should().Contain("Event types read").And.Contain("order_placed (and Marten's own archived)");
-        row.QuerySelector("a.ms-rebuild-flow-link")!.GetAttribute("href").Should().StartWith("marten/events/flow?projection=DailySales");
-        context.EventData.EventFlowReads.Should().Be(1, "it comes from the flow's cached model, read once for the one dialog opened");
-        context.EventData.EventFlowScopes.Single().Should().Be(context.Services.GetRequiredService<DataStudio.Database.Services.StudioState>().ActiveScope, "the scope the page is on");
-    }
-
-    [Fact]
-    public async Task A_projection_that_declares_none_says_it_reads_every_event_type_in_the_dialog()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        context.EventData.EventFlow = new EventFlowResult(
-            ModelWith(EventFlowFixtures.Source("DailySales", FlowSourceKind.Custom, input: FlowInput.Everything)), null);
-        await context.ReadyAsync();
-
-        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-menu-item").Click();
-
-        page.WaitForElement(ConfirmDialog + " .ms-rebuild-event-types").TextContent.Should().Contain("every event type (it declares none)");
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task When_the_flow_cannot_say_the_dialog_has_no_such_row_and_still_opens(bool unlisted)
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales");
-        context.EventData.EventFlow = unlisted
-            ? new EventFlowResult(ModelWith(EventFlowFixtures.Source("Other"), ("a", false)), null)
-            : EventFlowResult.Failed("the store is not available");
-        await context.ReadyAsync();
-
-        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
-        page.Find(".ms-menu-item").Click();
-
-        IElement dialog = page.WaitForElement(ConfirmDialog);
-        dialog.QuerySelector(".ms-rebuild-event-types").Should().BeNull();
-        dialog.TextContent.Should().Contain("Rebuild projection DailySales");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -229,7 +116,7 @@ public class EventFlowLinksTests
         IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
         page.WaitForElement("tr[data-projection='DailySales']");
 
-        context.EventData.EventFlowReads.Should().Be(0, "the flow is read when a Rebuild dialog opens, never to draw the rows");
+        context.EventData.EventFlowReads.Should().Be(0, "the flow is read on the Event flow page, never to draw the rows");
     }
 
     [Fact]
@@ -323,46 +210,5 @@ public class EventFlowLinksTests
         page.Find("tr[data-source='Inner'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");
         page.Find("tr[data-source='Plain'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Plain");
         page.Find("tr[data-source='Outer'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // The sentence's edges
-    // ---------------------------------------------------------------------------------------------
-
-    [Fact]
-    public void A_shared_alias_is_named_once()
-    {
-        FlowReads reads = new(FlowInput.Declared, ["a", "a", "b"], []);
-
-        reads.Describe(MartenStoreText.Instance).Should().Be("a, b");
-    }
-
-    [Fact]
-    public void A_long_list_is_cut_at_twenty_with_how_many_more()
-    {
-        string[] many = [.. Enumerable.Range(0, 25).Select(static i => "e" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture))];
-
-        string sentence = new FlowReads(FlowInput.Declared, many, ["archived"]).Describe(MartenStoreText.Instance);
-
-        sentence.Should().StartWith("e00, e01").And.Contain("e19").And.NotContain("e20").And.Contain("and 5 more").And.EndWith("(and Marten's own archived)");
-    }
-
-    [Fact]
-    public void A_composite_with_a_member_that_declares_none_says_the_member_does()
-    {
-        EventFlowModel model = new(
-            [EventFlowFixtures.Event("a")],
-            [
-                EventFlowFixtures.Source("Bundle", FlowSourceKind.Composite),
-                EventFlowFixtures.Source("Bare", FlowSourceKind.Custom, input: FlowInput.Everything, composite: "Bundle"),
-            ],
-            [],
-            [],
-            [],
-            [],
-            null);
-
-        model.ReadsOf("Bundle").Describe(MartenStoreText.Instance).Should().Be("every event type (a member declares none)");
-        model.ReadsOf("Bare").Describe(MartenStoreText.Instance).Should().Be("every event type (it declares none)");
     }
 }

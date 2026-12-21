@@ -2462,12 +2462,10 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
 
             e.GetProperty("mains").GetInt32().Should().Be(1, "one main content");
             top.Should().BeLessThanOrEqualTo(300, "the table starts in the first screen");
-            e.GetProperty("panelOpen").GetBoolean().Should().BeFalse("the daemon's controls are folded until the visitor opens them");
+            e.GetProperty("panelOpen").GetBoolean().Should().BeFalse("the daemon's details are folded until the visitor opens them");
 
-            // The rare action is in the row's menu, and opens the confirmation it always did.
-            await page.Locator(".ms-projection-row .ms-menu-button > button").First.ClickAsync();
-            (await page.Locator(".ms-projection-row .ms-menu-item").First.IsVisibleAsync()).Should().BeTrue("the menu opens");
-            await page.Keyboard.PressAsync("Escape");
+            // 3.2.0: a row has no menu, because the page operates nothing.
+            (await page.Locator(".ms-projection-row .ms-menu-button").CountAsync()).Should().Be(0, "the page shows the daemon and does not operate it");
 
             await page.SetViewportSizeAsync(390, 900);
             await page.WaitForFunctionAsync("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth", null, Wait);

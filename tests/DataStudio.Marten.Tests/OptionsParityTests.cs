@@ -39,7 +39,6 @@ public class OptionsParityTests
 
         // 1.2-PROJ: projection lag thresholds by projection name - a projection is a Marten idea.
         nameof(MartenOptions.ProjectionThresholds),
-        nameof(MartenOptions.RebuildShardTimeout),
     ];
 
     private static PropertyInfo[] Public(Type type) =>

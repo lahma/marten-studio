@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
@@ -15,8 +14,8 @@ namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
 /// UX3-PROJECTIONS (D55): the Projections and the parked identities pages. Each page has a header with its explanations in an About (the words it said on the
-/// page, moved); the daemon is one status line whose controls and explanations fold into a panel the browser remembers, while what changes how to read the
-/// page stays visible; a rebuild is an item of its row's menu; and the table is the page's one main content.
+/// page, moved); the daemon is one status line whose topology and explanations fold into a panel the browser remembers, while what changes how to read the
+/// page stays visible; and the table is the page's one main content. Since 3.2.0 the page has no control of the daemon at all.
 /// </summary>
 public class ProjectionsAnatomyTests
 {
@@ -105,7 +104,7 @@ public class ProjectionsAnatomyTests
     }
 
     [Fact]
-    public async Task The_controls_and_the_explanations_are_in_a_panel_that_starts_closed_and_is_remembered_under_its_key()
+    public async Task The_explanations_are_in_a_panel_that_starts_closed_and_is_remembered_under_its_key()
     {
         await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
         context.ProjectionData.WithNoDaemonHere().WithProjection("DailySales");
@@ -117,35 +116,8 @@ public class ProjectionsAnatomyTests
         panel.GetAttribute("data-ms-remember").Should().Be("projections/daemon");
         panel.HasAttribute("open").Should().BeFalse();
         panel.QuerySelector("summary .ms-collapsible-title")!.TextContent.Should().Be("Daemon details");
-
-        foreach (string control in new[] { ".ms-daemon-pause", ".ms-daemon-resume", ".ms-daemon-restart-high-water", ".ms-daemon-advance-high-water", ".ms-daemon-correct-progression" })
-        {
-            panel.QuerySelector(control).Should().NotBeNull($"'{control}' is folded into the panel");
-        }
-
-        panel.QuerySelector(".ms-daemon-explanation")!.TextContent.Should().Contain("AddAsyncDaemon", "the explanation of the state is folded with the controls");
-    }
-
-    [Fact]
-    public async Task The_notices_that_change_how_to_read_the_page_stay_visible_outside_the_panel()
-    {
-        await using StudioComponentContext context = new StudioComponentContext(); // no capability on: every control says which option to set
-        context.ProjectionData.WithNoDaemonHere().WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement panel = page.Find("details.ms-collapsible");
-
-        foreach (string notice in new[] { ".ms-daemon-unavailable", ".ms-capability-disabled" })
-        {
-            IReadOnlyList<IElement> found = [.. page.FindAll(notice)];
-            found.Should().NotBeEmpty($"'{notice}' is drawn");
-            found.Should().OnlyContain(x => !panel.Contains(x), $"'{notice}' stays visible, outside the folded panel");
-        }
-
-        page.Find(".ms-daemon-unavailable").TextContent.Should().Contain("Start, stop and rebuild are unavailable because no async daemon is hosted");
-        page.FindAll(".ms-capability-disabled").Select(static x => x.TextContent).Should().Contain(x => x.Contains("ControlDaemon", StringComparison.Ordinal));
+        panel.QuerySelector(".ms-daemon-explanation")!.TextContent.Should().Contain("AddAsyncDaemon", "the explanation of the state is folded");
+        panel.QuerySelectorAll("button").Should().BeEmpty("since 3.2.0 the panel folds explanations, and no control");
     }
 
     /// <summary>A notice that changes how to read the page is not inside the folded panel, a hidden element or the About, whatever the visitor folded.</summary>
@@ -158,49 +130,13 @@ public class ProjectionsAnatomyTests
     }
 
     [Fact]
-    public async Task The_write_policys_refusal_stays_visible()
+    public async Task The_notice_that_nothing_runs_the_projections_stays_visible_outside_the_panel()
     {
         await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.Options.WriteAuthorizationPolicy = "MartenWriter";
-        context.AuthorizationService.Allow(static resource => resource.Capability is null);
-        context.ProjectionData.WithProjection("DailySales").WithStudioPause();
+        context.ProjectionData.WithNoDaemonHere().WithProjection("DailySales", sequence: 0, hasProgressRow: false);
         await context.ReadyAsync();
 
-        AssertStaysVisible(context.Render<Page>(), ".ms-write-refusal");
-    }
-
-    [Fact]
-    public async Task The_hint_on_why_the_shard_controls_are_disabled_stays_visible()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales"); // the coordinator is running: Start and Stop say to pause the daemon first
-        await context.ReadyAsync();
-
-        AssertStaysVisible(context.Render<Page>(), ".ms-shard-control-hint");
-    }
-
-    [Fact]
-    public async Task A_pause_that_was_lifted_outside_the_studio_stays_visible()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithStudioPauseThatWasLifted().WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        AssertStaysVisible(context.Render<Page>(), ".ms-daemon-pause-lifted");
-    }
-
-    [Fact]
-    public async Task The_outcome_of_an_agent_control_the_service_refused_stays_visible()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithStudioPause().AgentControl = DaemonControlResult.Refused("pause the daemon first");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-        page.Find(".ms-shard-start").Click();
-
-        page.WaitForAssertion(() => page.FindAll(".ms-agent-refusal").Should().ContainSingle());
-        AssertStaysVisible(page, ".ms-agent-refusal");
+        AssertStaysVisible(context.Render<Page>(), ".ms-no-daemon-banner");
     }
 
     [Theory]
@@ -218,35 +154,6 @@ public class ProjectionsAnatomyTests
 
         page.FindAll(".ms-daemon-status li.ms-fact").Select(static x => x.TextContent).Should().NotContain(x => x.Contains("Paused or failed shards", StringComparison.Ordinal), scenario);
         page.Find(".ms-daemon-status li.ms-fact").TextContent.Should().Contain("Hosting", "the rest of the line is there");
-    }
-
-    [Fact]
-    public async Task A_cancel_the_policy_hides_leaves_one_notice_by_the_running_operation()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.Options.WriteAuthorizationPolicy = "MartenWriter";
-        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
-        context.ProjectionData.WithProjection("DailySales").WithRunningOperation("abc123", "DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        page.FindAll(".ms-operation-cancel").Should().BeEmpty("a refused Cancel is not drawn");
-        page.FindAll(".ms-write-refusal").Should().ContainSingle().Which.TextContent.Should().Contain("rebuild");
-        AssertStaysVisible(page, ".ms-write-refusal");
-        page.Find(".ms-operations .ms-write-refusal").Should().NotBeNull("the notice is in the operations section, beside what it refuses");
-    }
-
-    [Fact]
-    public async Task With_no_running_operation_there_is_no_notice_about_Cancel()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.Options.WriteAuthorizationPolicy = "MartenWriter";
-        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        context.Render<Page>().FindAll(".ms-write-refusal").Should().BeEmpty();
     }
 
     // ---- The status line's count of paused or failed shards ----
@@ -299,149 +206,6 @@ public class ProjectionsAnatomyTests
 
         page.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.scroll.intoView"]
             .Should().Contain(x => (string?) x.Arguments[0] == "shard-Stuck-All"));
-    }
-
-    [Fact]
-    public async Task A_pause_the_studio_made_is_said_on_the_status_line_and_what_it_reaches_is_folded()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithStudioPause("admin").WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement panel = page.Find("details.ms-collapsible");
-        IElement pausedBy = page.Find(".ms-daemon-paused-by");
-        pausedBy.TextContent.Should().Contain("Paused by Data Studio");
-        panel.Contains(pausedBy).Should().BeFalse("who paused it is a state, and stays visible");
-        panel.Contains(page.Find(".ms-daemon-pause-effect")).Should().BeTrue("what the pause reaches is an explanation of the controls");
-    }
-
-    // ---- The rows' menu ----
-
-    [Fact]
-    public async Task Rebuild_is_an_item_of_the_rows_More_actions_menu_which_opens_the_confirmation_it_always_did()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ShellOptions.RefreshInterval = TimeSpan.FromHours(1);
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement row = page.Find("[data-projection='DailySales']");
-        row.QuerySelector(".ms-projection-rebuild").Should().BeNull("the danger button is gone from the row");
-
-        IElement button = row.QuerySelector(".ms-menu-button > button")!;
-        button.TextContent.Trim().Should().Be("More actions");
-        button.ClassList.Should().NotContain("ms-btn-danger", "the control that opens the dialog is neutral");
-
-        IReadOnlyList<IElement> items = [.. row.QuerySelectorAll("[role='menuitem']")];
-        items.Select(static x => x.QuerySelector(".ms-menu-item-label")!.TextContent).Should().Equal("Rebuild");
-        row.QuerySelector(".ms-menu-item-detail").Should().BeNull("a usable item has nothing to excuse");
-
-        // Awaited: the sync Click() returns when the menu's handler has started, not when the page's work behind it is done.
-        await page.Find("[data-projection='DailySales'] [role='menuitem']").ClickAsync(new());
-
-        // The refresh interval is an hour and nothing is waited for: the menu's owner is drawn for the click, so the dialog is there when the click returns.
-        page.Find(".ms-rebuild-scope").TextContent.Should().Contain("DailySales:All");
-        context.ProjectionData.Calls.Should().Contain("Describe:DailySales", "the call the refused item's test looks for under this name");
-    }
-
-    [Fact]
-    public async Task A_subscription_has_no_menu_because_it_has_nothing_to_rebuild_and_a_read_only_studio_has_none_at_all()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.ProjectionData.WithProjection("DailySales").WithSubscription("Feed");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        page.FindAll("[data-projection='DailySales'] .ms-menu-button").Should().ContainSingle();
-        page.FindAll("[data-projection='Feed'] .ms-menu-button").Should().BeEmpty();
-
-        await using StudioComponentContext readOnly = new StudioComponentContext().WithReadOnly();
-        readOnly.ProjectionData.WithProjection("DailySales");
-        await readOnly.ReadyAsync();
-
-        readOnly.Render<Page>().FindAll(".ms-menu-button").Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("capability", "Capabilities.RebuildProjections")]
-    [InlineData("policy", "may not rebuild projections here")]
-    [InlineData("no daemon", "No async daemon is hosted")]
-    [InlineData("already running", "already running")]
-    public async Task An_item_that_cannot_be_used_is_disabled_with_its_reason_as_its_second_line_and_chosen_it_opens_nothing(string scenario, string reason)
-    {
-        await using StudioComponentContext context = new();
-
-        switch (scenario)
-        {
-            case "capability":
-                break;
-
-            case "policy":
-                context.WithAllCapabilities();
-                context.Options.WriteAuthorizationPolicy = "MartenWriter";
-                context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
-                break;
-
-            case "no daemon":
-                context.WithAllCapabilities();
-                context.ProjectionData.WithNoDaemonHere();
-                break;
-
-            default:
-                context.WithAllCapabilities();
-                context.ProjectionData.WithRunningOperation("abc123", "DailySales");
-                break;
-        }
-
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement item = page.Find("[data-projection='DailySales'] [role='menuitem']");
-        item.GetAttribute("aria-disabled").Should().Be("true", scenario);
-        item.QuerySelector(".ms-menu-item-detail")!.TextContent.Should().Contain(reason, scenario);
-
-        item.Click();
-
-        page.FindAll(".ms-rebuild-scope").Should().BeEmpty("a disabled item opens no dialog");
-        context.ProjectionData.Calls.Should().NotContain("Describe:DailySales", "a disabled item asks the service nothing");
-    }
-
-    [Fact]
-    public async Task A_usable_item_is_not_aria_disabled_and_the_menu_says_no_refusal_beside_it()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.Options.WriteAuthorizationPolicy = "MartenWriter";
-        context.AuthorizationService.Allow(static _ => true);
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        IElement item = page.Find("[data-projection='DailySales'] [role='menuitem']");
-        item.HasAttribute("aria-disabled").Should().BeFalse();
-        item.QuerySelector(".ms-menu-item-detail").Should().BeNull();
-    }
-
-    [Fact]
-    public async Task A_refused_rebuild_is_said_once_in_the_menu_and_not_again_as_a_line_of_the_page()
-    {
-        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
-        context.Options.WriteAuthorizationPolicy = "MartenWriter";
-        context.AuthorizationService.Allow(static resource => resource.Capability != nameof(StudioCapability.RebuildProjections));
-        context.ProjectionData.WithProjection("DailySales");
-        await context.ReadyAsync();
-
-        IRenderedComponent<Page> page = context.Render<Page>();
-
-        page.FindAll(".ms-write-refusal").Should().BeEmpty("the item's second line is the refusal's notice (D55), so a standing copy would show it twice");
-        page.Find(".ms-menu-item-detail").TextContent.Should().Contain("may not rebuild projections here");
     }
 
     // ---- The main content ----

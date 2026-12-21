@@ -87,14 +87,8 @@ internal sealed class ProjectionsFixture : IAsyncDisposable
     /// <summary>The in-process shard tracker's latest states, as the studio holds them.</summary>
     public StudioLiveState LiveState => host.Services.GetRequiredService<StudioLiveState>();
 
-    /// <summary>The detached operations the studio started.</summary>
-    public StudioOperationTracker Operations => host.Services.GetRequiredService<StudioOperationTracker>();
-
     /// <summary>The process's audit ring.</summary>
     public StudioActionLogService ActionLog => host.Services.GetRequiredService<StudioActionLogService>();
-
-    /// <summary>The pauses this process issued, which is the only paused state anybody can report.</summary>
-    public DaemonControlState ControlState => host.Services.GetRequiredService<DaemonControlState>();
 
     /// <summary>The event schema, which is where <c>mt_event_progression</c> lives.</summary>
     public string EventSchema => Schema + "_events";

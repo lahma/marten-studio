@@ -669,13 +669,6 @@ body {
     border-bottom: 1px solid var(--ms-color-border);
 }
 
-.ms-actions {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--ms-space-sm);
-}
-
 .ms-muted {
     color: var(--ms-color-text-muted);
     margin: 0;
@@ -988,8 +981,7 @@ body {
     font-family: var(--ms-font-mono);
 }
 
-.ms-table-cell-actions,
-.ms-actions {
+.ms-table-cell-actions {
     text-align: right;
     white-space: normal;
 }
@@ -3061,58 +3053,12 @@ a.ms-json-url {
     font-weight: 600;
 }
 
-.ms-daemon-explanation,
-.ms-daemon-unavailable {
+.ms-daemon-explanation {
     margin: 0.5rem 0 0;
     max-width: 68ch;
     font-size: 0.8125rem;
 }
 
-.ms-daemon-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-}
-
-/* A disabled control on this page always says why: hover text names the exact option (D4). */
-.ms-daemon-actions .ms-btn[disabled],
-.ms-projections-table .ms-btn[disabled] {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-/* --- operations --------------------------------------------------------------------------------- */
-
-.ms-operations {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-}
-
-.ms-operation {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--ms-color-border, #e2e8f0);
-    border-radius: 6px;
-    background: var(--ms-color-surface, #fff);
-}
-
-.ms-operation-detail {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    font-size: 0.8125rem;
-}
-
-.ms-operation-running { border-left: 3px solid var(--ms-lag-warning); }
-.ms-operation-succeeded { border-left: 3px solid var(--ms-lag-ok); }
-.ms-operation-failed { border-left: 3px solid var(--ms-lag-critical); }
-.ms-operation-cancelled { border-left: 3px solid var(--ms-color-border-strong, #cbd5e1); }
 
 /* --- the table ---------------------------------------------------------------------------------- */
 
@@ -3227,16 +3173,6 @@ a.ms-json-url {
 
 .ms-shard-progress-separator {
     margin: 0 0.125rem;
-}
-
-/* --- the rebuild dialog ------------------------------------------------------------------------- */
-
-.ms-rebuild-scope {
-    margin: 0.75rem 0;
-}
-
-.ms-rebuild-inline-warning {
-    margin: 0.75rem 0;
 }
 
 .ms-no-daemon-banner {
@@ -5451,12 +5387,6 @@ a.ms-event-chip:focus-visible {
     width: 100%;
 }
 
-/* The rebuild dialog renders its scope table inside the shared confirm dialog (P5-fix); the
-   default 420px is too tight for a table list. */
-.ms-confirm-dialog:has(.ms-rebuild-scope) {
-    max-width: 44rem;
-}
-
 /* ==========================================================================
    DOCUMENT WRITES (P3)
    ========================================================================== */
@@ -5779,8 +5709,8 @@ a.ms-event-chip:focus-visible {
 /* --------------------------------------------------------------------------
    Dead letters: the rewind dialog
 
-   Same reason as the rebuild dialog - the confirm dialog's default 420px is
-   too tight for a list of tables and shard names.
+   The confirm dialog's default 420px is too tight for a list of tables and
+   shard names.
    -------------------------------------------------------------------------- */
 
 .ms-confirm-dialog:has(.ms-rewind-scope) {
@@ -9438,10 +9368,6 @@ a.ms-row-ref-key:hover {
 .ms-shard-rebuilding,
 .ms-projection-rebuilding {
     margin-left: var(--ms-space-xs);
-}
-
-.ms-rebuild-drain-note {
-    font-size: var(--ms-font-size-sm);
 }
 
 /* ==========================================================================
@@ -14862,12 +14788,11 @@ a.ms-schema-health-mark:focus-visible {
 
 /* ===== 1.2-FLOW-LINKS Show its flow ===== */
 
-/* The link from a projection's row, an event type's row and the Rebuild dialog to the Event flow: small, under or beside the name it
+/* The link from a projection's row and an event type's row to the Event flow: small, under or beside the name it
    belongs to. A linked row is scrolled to the top by the page once its rows are drawn, with this margin to spare. */
 
 .ms-projection-flow-link,
-.ms-event-flow-link,
-.ms-rebuild-flow-link {
+.ms-event-flow-link {
     font-size: var(--ms-font-size-xs);
 }
 
@@ -14877,10 +14802,6 @@ a.ms-schema-health-mark:focus-visible {
 
 .ms-event-flow-link {
     display: block;
-}
-
-.ms-rebuild-flow-link {
-    margin-left: var(--ms-space-sm);
 }
 
 .ms-projection-row {
@@ -15483,8 +15404,7 @@ dialog.ms-modal::backdrop {
 
 /* Projections at 1280 px. The table is nine columns, and its Type (an assembly-qualified name), Version and Shards columns took the room
    of Last progress and Actions, which sat out of sight in the region. Type is narrow and clipped (the full name is its title), Version and
-   Shards are as wide as their numbers, a long projection name wraps after an underscore or a dot, and a shard's Start and Stop stack so
-   the column is as wide as one button. The region stays the floor (D25). */
+   Shards are as wide as their numbers, and a long projection name wraps after an underscore or a dot. The region stays the floor (D25). */
 .ms-projections-table th,
 .ms-projections-table td {
     padding-inline: var(--ms-space-sm);
@@ -15505,20 +15425,6 @@ dialog.ms-modal::backdrop {
 .ms-projections-table .ms-projection-row > td:nth-child(4) {
     width: 1%;
     white-space: nowrap;
-}
-
-.ms-projections-table .ms-shard-row .ms-table-cell-actions {
-    width: 1%;
-}
-
-.ms-projections-table .ms-shard-start,
-.ms-projections-table .ms-shard-stop {
-    display: block;
-    margin: 0 0 var(--ms-space-xs) auto;
-}
-
-.ms-projections-table .ms-shard-stop {
-    margin-bottom: 0;
 }
 
 .ms-projections-table .ms-shard-progress {
@@ -15582,9 +15488,8 @@ dialog.ms-modal::backdrop {
 /* Fixes from the final review (1.2-FINAL-FIX). A later rule of an earlier selector wins on purpose (D26). */
 
 /* Projections at 1280 px, with slack. The fit of 1.2-UX-FIX had none: ubuntu-latest's fonts are wider than Windows', and Actions ran 15 px out of
-   the region there (reproduced here with 5 % letter spacing). The Actions cell now wraps its buttons - Start and Stop sit side by side when
-   there is room and stack when there is not, so the column's least width is its widest single button - and what else can give does: the Type
-   column (clipped, the full name is its title), the progress bar and the name column's least width. */
+   the region there (reproduced here with 5 % letter spacing). What can give does: the Type column (clipped, the full name is its title), the
+   progress bar and the name column's least width. */
 .ms-projections-table .ms-projection-type {
     width: 7rem;
     max-width: 7rem;
@@ -15601,16 +15506,6 @@ dialog.ms-modal::backdrop {
 
 .ms-projections-table .ms-shard-progress-bar {
     min-width: 3rem;
-}
-
-.ms-projections-table .ms-shard-start,
-.ms-projections-table .ms-shard-stop {
-    display: inline-block;
-    margin: 0 0 var(--ms-space-xs) var(--ms-space-xs);
-}
-
-.ms-projections-table .ms-shard-stop {
-    margin-bottom: var(--ms-space-xs);
 }
 
 /* Schema › Drift: air above the Apply heading, which sat flush against the drift table or the preview above it. */
@@ -19709,11 +19604,6 @@ dialog.ms-modal::backdrop {
 .ms-daemon-success,
 .ms-daemon-info {
     border-left-color: var(--ms-color-border);
-}
-
-.ms-operation-succeeded,
-.ms-operation-cancelled {
-    border-left: 1px solid var(--ms-color-border);
 }
 
 .ms-search-strip.ms-verdict-green,

@@ -26,18 +26,17 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
     }
 
     [BrowserFact]
-    public async Task A_viewer_cannot_steer_the_daemon_rebuild_archive_or_apply_a_schema_and_is_told_why()
+    public async Task A_viewer_cannot_archive_or_apply_a_schema_and_is_told_why()
     {
         await RunAsync("fisher-viewer-operations", "viewer", async studio =>
         {
+            // 3.2.0: the projections page has no control of the daemon for anybody, so there is nothing to refuse there.
             await OpenAsync(studio, "projections");
             await ShowsAsync(Content(studio), "Hosted and running");
-            await ShowsAsync(Content(studio), "Your account may not control the daemon here.");
-            await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Pause daemon" }));
-
-            // Rebuild is an item of the row's menu: disabled, with the refusal as its second line, which is the notice for it (UX3-PROJECTIONS).
-            await Assertions.Expect(studio.Page.Locator(".ms-projection-row [role='menuitem']").First).ToHaveAttributeAsync("aria-disabled", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
-            await ShowsAsync(studio.Page.Locator(".ms-projection-row .ms-menu-item-detail").First, "Your account may not rebuild projections here.");
+            await HasCountAsync(studio.Page.Locator(".ms-projection-row").First, 1);
+            await HasCountAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Pause daemon" }), 0);
+            await HasCountAsync(studio.Page.Locator(".ms-projection-row [role='menuitem']"), 0);
+            await ShowsNotAsync(Content(studio), "Your account may not control the daemon here.");
 
             await OpenAsync(studio, "events/streams/s?id=00000033-0001-0001-0000-000000000001");
             await ShowsAsync(studio.Page.Locator("#ms-stream-more-item-0 .ms-menu-item-detail"), "Your account may not archive streams here.");

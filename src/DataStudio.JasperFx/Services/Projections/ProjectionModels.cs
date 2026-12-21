@@ -1,97 +1,7 @@
 using System.Globalization;
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Health;
 using JasperFx.Events.Projections;
 
 namespace DataStudio.StoreKit.Services.Projections;
-
-/// <summary>
-/// What the Advance high water mark button and its confirm dialog say the advance does - pure text, so the words are a
-/// unit test.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>What it does</b> (v9.51.0 <c>HighWaterDetector.AdvanceHighWaterMarkToLatest</c>, V9.54.1
-/// <c>AdvanceToCommittedCeilingAsync</c>): the mark moves to the highest <em>committed</em> <c>seq_id</c> (#4953), and
-/// every sequence number below it with no committed event - a gap, or an append still in flight that commits later - is
-/// skipped for good by every async projection on that mark. Events that are committed and not yet processed are still
-/// processed: the shards' own progress does not move.
-/// </para>
-/// <para>
-/// <b>Since Marten 9.52</b> (#5738): the advance opens with <c>EnsureStorageExistsAsync(typeof(IEvent))</c>, so under the
-/// database's <c>AutoCreate</c> the first press in a process may create or migrate the event store's tables; and under
-/// <c>UseTenantPartitionedEvents</c> it moves each tenant's own mark - the selected tenant's, or every managed tenant's.
-/// </para>
-/// </remarks>
-internal static class HighWaterAdvanceWording
-{
-    /// <summary>The confirm dialog's message, before the sentence about which databases it reaches.</summary>
-    /// <param name="text">The module's words for how its store moves the mark.</param>
-    /// <param name="tenantPartitionedEvents"><c>Events.UseTenantPartitionedEvents</c>.</param>
-    /// <param name="tenantId">The tenant the scope selector is on, or <see langword="null" />.</param>
-    /// <param name="autoCreate">The resolved database's <c>AutoCreate</c>, by name, or <see langword="null" /> when not read.</param>
-    public static string Message(StoreText text, bool tenantPartitionedEvents, string? tenantId, string? autoCreate)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        string what =
-            "This moves the high water mark to the highest committed event sequence. Every sequence number below the new "
-            + "mark that has no committed event is skipped for good by every async projection - an append still in flight "
-            + "that commits afterwards included. This exists for retrofitting projections onto a very large event store, and "
-            + "it is not reversible.";
-
-        string marks = !tenantPartitionedEvents
-            ? string.Empty
-            : tenantId is { Length: > 0 } tenant
-                ? text.TenantPartitionedMark(tenant)
-                : text.TenantPartitionedMarkAll;
-
-        return what + marks + StorageSentence(text, autoCreate, tenantId);
-    }
-
-    /// <summary>What the enabled button's hover text says it may create.</summary>
-    /// <param name="text">The module's words for how its store moves the mark.</param>
-    /// <param name="autoCreate">The resolved database's <c>AutoCreate</c>, by name.</param>
-    /// <param name="tenantId">The tenant the scope selector is on, or <see langword="null" />: without one the advance reaches every database.</param>
-    public static string ButtonNote(StoreText text, string? autoCreate, string? tenantId = null) =>
-        StorageSentence(text, autoCreate, tenantId).TrimStart();
-
-    /// <summary>
-    /// The reach sentence for an advance with a tenant selected on a store that numbers its events per tenant - where it
-    /// moves that tenant's mark alone - or <see langword="null" />, where the shared progression-correction sentence
-    /// applies.
-    /// </summary>
-    /// <param name="text">The module's words for how its store moves the mark.</param>
-    /// <param name="tenantPartitionedEvents"><c>Events.UseTenantPartitionedEvents</c>.</param>
-    /// <param name="tenantId">The tenant the scope selector is on, or <see langword="null" />.</param>
-    /// <remarks>
-    /// The authorization does not narrow with it: the service still asks about the tenant's database as a whole, as for
-    /// every correction (D27), and a per-tenant authorization for the advance is 0.6's, with the per-database overload.
-    /// </remarks>
-    public static string? TenantReach(StoreText text, bool tenantPartitionedEvents, string? tenantId) =>
-        tenantPartitionedEvents && tenantId is { Length: > 0 } tenant
-            ? text.TenantReachMark(tenant)
-            : null;
-
-    /// <summary>
-    /// What the advance's storage check may do. With a tenant selected it runs in that tenant's database alone, under
-    /// that database's <c>AutoCreate</c>. Without one it runs in every database of the store
-    /// (<c>Tenancy.BuildDatabases()</c>), each under its own <c>AutoCreate</c>, and the selected database's mode says
-    /// nothing about the others - so it is quoted as this database's, and "creates nothing" is never said for all of them.
-    /// </summary>
-    private static string StorageSentence(StoreText text, string? autoCreate, string? tenantId)
-    {
-        string mode = autoCreate is { Length: > 0 } named ? named : "not reported";
-        bool none = string.Equals(autoCreate, nameof(JasperFx.AutoCreate.None), StringComparison.Ordinal);
-
-        if (tenantId is { Length: > 0 })
-        {
-            return none ? text.StorageEnsureNone : text.StorageEnsureTenant(mode);
-        }
-
-        return text.StorageEnsureEveryDatabase(mode);
-    }
-}
 
 /// <summary>
 /// One projection as the store was <em>configured</em>, before anything is known about what it has
@@ -301,9 +211,7 @@ internal enum DaemonHostingState
     /// </summary>
     /// <remarks>
     /// Its own state rather than a flavour of <see cref="NotHostedInThisProcess" />, because the card says
-    /// something different - "External", and that starting, stopping and rebuilding belong to that
-    /// system - and because the projections page hides the daemon controls outright instead of disabling
-    /// them: there is no option a host could set to make them work here.
+    /// something different: "External", and that which node runs each agent is that system's to say.
     /// </remarks>
     ExternallyManaged
 }
@@ -314,28 +222,6 @@ internal enum DaemonHostingState
 /// <param name="Position">The sequence the agent has reached.</param>
 /// <param name="HighWaterMark">The high-water mark the agent last saw.</param>
 internal sealed record DaemonAgentInfo(string ShardName, string Status, long Position, long HighWaterMark);
-
-/// <summary>
-/// What a per-agent control did, or the reason it did nothing.
-/// </summary>
-/// <remarks>
-/// A result rather than an exception, because "the coordinator would undo this within a second" is not
-/// a failure and must not be rendered as one. It is not a capability refusal either - the visitor may
-/// well hold <c>ControlDaemon</c>, and the operation is available the moment the daemon is paused - so
-/// it is neither <see cref="StudioCapabilityDeniedException" /> nor
-/// <see cref="StudioDaemonNotHostedException" />. The page renders <see cref="Reason" /> as a hint next
-/// to a disabled button; the service refuses regardless of what was rendered (AGENTS.md hard rule 5).
-/// </remarks>
-/// <param name="Applied">Whether the daemon was actually asked.</param>
-/// <param name="Reason">Why it was not, in words a page can show. <see langword="null" /> when it was.</param>
-internal sealed record DaemonControlResult(bool Applied, string? Reason)
-{
-    /// <summary>The daemon was asked and it accepted.</summary>
-    public static DaemonControlResult Done { get; } = new(true, null);
-
-    /// <summary>The daemon was not asked, and this is why.</summary>
-    public static DaemonControlResult Refused(string reason) => new(false, reason);
-}
 
 /// <summary>
 /// JasperFx's own daemon defaults, used only where a store's real setting could not be read.
@@ -351,82 +237,6 @@ internal static class DaemonDefaults
     /// Verified against JasperFx.Events 2.69.3.
     /// </summary>
     public const int LeadershipPollingMilliseconds = 5_000;
-
-    /// <summary>
-    /// <c>DaemonSettings.AgentPauseTime</c>'s default: a <c>TimeSpan</c> of one second. Verified against
-    /// JasperFx.Events 2.69.3.
-    /// </summary>
-    public const int AgentPauseMilliseconds = 1_000;
-
-    /// <summary>
-    /// <c>DaemonSettings.StopAndDrainTimeout</c>'s default: five seconds. Verified at JasperFx.Events 2.74.0 and 2.87.1.
-    /// </summary>
-    public const int StopAndDrainMilliseconds = 5_000;
-}
-
-/// <summary>
-/// The sentences the daemon controls explain themselves with, in one place so the service's refusal and
-/// the page's hint cannot drift apart.
-/// </summary>
-internal static class DaemonControlMessages
-{
-    /// <summary>
-    /// What pausing actually does, said in one sentence because it is bigger than the page it is on.
-    /// </summary>
-    /// <remarks>
-    /// <c>IProjectionCoordinator.PauseAsync()</c> stops the leadership runner and then calls
-    /// <c>StopAllAsync()</c> on <em>every</em> daemon that coordinator has resolved - which is every
-    /// database of this store that this process is running projections for, not the one the scope
-    /// selector names.
-    /// </remarks>
-    public const string PauseIsProcessWide =
-        "Pausing stops the projection agents of every database this process hosts for this store until " +
-        "somebody resumes them.";
-
-    /// <summary>What a resume reaches, which is the same set the pause did.</summary>
-    /// <remarks>
-    /// Its own sentence rather than <see cref="PauseIsProcessWide" /> reused: an audit entry that told
-    /// the reader a resume "stops the projection agents … until somebody resumes them" describes the
-    /// opposite of what happened, and the ring is read long after the button was pressed.
-    /// </remarks>
-    public const string ResumeIsProcessWide =
-        "Resuming restarts the projection agents of every database this process hosts for this store.";
-
-    /// <summary>
-    /// Why a per-agent start or stop is pointless while the coordinator's leadership loop is running.
-    /// </summary>
-    /// <remarks>
-    /// <b>Two intervals, and the loop uses whichever applies.</b> <c>ProjectionCoordinatorBase</c>'s loop
-    /// ends each pass with <c>Task.Delay(leadershipPollingTime)</c> - unless any resolved daemon reports
-    /// a paused agent, in which case it is <c>Task.Delay(agentPauseTime)</c>, which defaults to one
-    /// second and is therefore five times shorter (verified against JasperFx.Events 2.69.3). Quoting the
-    /// leadership interval alone told somebody watching a paused shard that they had five seconds when
-    /// they had one, so the sentence names the smaller and says when the other applies.
-    /// </remarks>
-    /// <param name="leadershipPollingTime">The store's own <c>LeadershipPollingTime</c>.</param>
-    /// <param name="agentPauseTime">The store's own <c>AgentPauseTime</c>.</param>
-    public static string AgentControlNeedsPause(TimeSpan leadershipPollingTime, TimeSpan agentPauseTime) =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"The projection coordinator restarts agents as often as every {Sooner(leadershipPollingTime, agentPauseTime).TotalSeconds:0.#} s (LeadershipPollingTime {leadershipPollingTime.TotalSeconds:0.#} s, or AgentPauseTime {agentPauseTime.TotalSeconds:0.#} s while any shard is paused); pause the daemon first.");
-
-    /// <summary>
-    /// Why per-agent controls are refused although the studio's pause is still on the record.
-    /// </summary>
-    /// <remarks>
-    /// The studio recorded a pause and the daemon says it is running, which means somebody resumed the
-    /// coordinator without going through this studio - the host's own code, another process, a restart.
-    /// The leadership loop is therefore back, and a stop issued now would be undone by it; saying so is
-    /// the only honest thing to render, because the recorded pause is real and so is the running daemon.
-    /// </remarks>
-    /// <param name="leadershipPollingTime">The store's own <c>LeadershipPollingTime</c>.</param>
-    /// <param name="agentPauseTime">The store's own <c>AgentPauseTime</c>.</param>
-    public static string PauseNoLongerInEffect(TimeSpan leadershipPollingTime, TimeSpan agentPauseTime) =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"Data Studio's pause is still on the record, but this daemon reports that it is running - something outside the studio resumed it. Its leadership loop restarts agents as often as every {Sooner(leadershipPollingTime, agentPauseTime).TotalSeconds:0.#} s, so pause it again before starting or stopping one.");
-
-    private static TimeSpan Sooner(TimeSpan left, TimeSpan right) => left <= right ? left : right;
 }
 
 /// <summary>
@@ -439,32 +249,11 @@ internal static class DaemonControlMessages
 /// <param name="HasAnyPaused">Whether the daemon reports any paused shard.</param>
 /// <param name="HighWaterLastPolledAt">When the high-water agent last polled, when the daemon says.</param>
 /// <param name="Explanation">Plain words for whoever is reading the card, especially when it is not hosted here.</param>
-/// <param name="PausedByStudio">
-/// The pause this process issued through Data Studio, or <see langword="null" /> when it has issued
-/// none. The coordinator has no public paused flag at all, so this is the only honest answer available:
-/// it says what the studio did, and never guesses at what somebody else did.
-/// </param>
 /// <param name="LeadershipPollingMilliseconds">
-/// The store's own <c>LeadershipPollingTime</c>, which is how often the coordinator restarts every agent
-/// it finds missing. The number the refusal hint quotes, so the hint is about this store rather than
-/// about the default.
-/// </param>
-/// <param name="CoordinatedDatabases">
-/// Every database of this store that a pause would reach <em>and</em> that this visitor is allowed to
-/// see. Named in the confirm dialog because pausing is not scoped to the database the selector is on -
-/// and filtered through the store policy for the same reason the operation itself is: a dialog that
-/// listed a database the visitor may not address would be telling them it exists.
-/// </param>
-/// <param name="AgentPauseMilliseconds">
-/// The store's own <c>AgentPauseTime</c>, which is what the coordinator's loop sleeps for instead while
-/// any shard is paused - one second by default, against five for the leadership interval. Both are
-/// carried because the refusal hint has to name whichever applies.
+/// The store's own <c>LeadershipPollingTime</c>, which is how often the coordinator restarts every agent it finds missing:
+/// the card's topology sentence quotes it, so the sentence is about this store rather than about the default.
 /// </param>
 /// <param name="RebuildingProjections">The projections the daemon here says it is rebuilding right now (JasperFx 2.86+).</param>
-/// <param name="StopAndDrainMilliseconds">
-/// The store's <c>StopAndDrainTimeout</c>, which the Pause, Stop and Rebuild wording quotes - <c>0</c> when it is not
-/// positive (zero, negative, or <c>Timeout.InfiniteTimeSpan</c>), for which JasperFx applies no bound at all.
-/// </param>
 internal sealed record DaemonStatus(
     DaemonHostingState Hosting,
     bool IsRunning,
@@ -473,12 +262,8 @@ internal sealed record DaemonStatus(
     bool HasAnyPaused,
     DateTimeOffset? HighWaterLastPolledAt,
     string Explanation,
-    StudioDaemonPause? PausedByStudio = null,
     int LeadershipPollingMilliseconds = DaemonDefaults.LeadershipPollingMilliseconds,
-    IReadOnlyList<string>? CoordinatedDatabases = null,
-    int AgentPauseMilliseconds = DaemonDefaults.AgentPauseMilliseconds,
-    IReadOnlyList<string>? RebuildingProjections = null,
-    int StopAndDrainMilliseconds = DaemonDefaults.StopAndDrainMilliseconds)
+    IReadOnlyList<string>? RebuildingProjections = null)
 {
     /// <summary>
     /// Whether the daemon here says it is rebuilding <paramref name="projection" /> (JasperFx 2.86+). A no proves nothing:
@@ -506,15 +291,6 @@ internal sealed record DaemonStatus(
     public bool IsHotCold =>
         Coordination == DaemonCoordination.LeadershipLoop && Distribution is DaemonDistribution.PerShard or DaemonDistribution.PerDatabase;
 
-    /// <summary>Whether the daemon here has an agent for <paramref name="shardName" />, in any status.</summary>
-    public bool RunsHere(string shardName) =>
-        Agents.Any(x => string.Equals(x.ShardName, shardName, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Whether the daemon here has a running agent for <paramref name="shardName" />, which a Start would leave as it is.</summary>
-    public bool IsRunningHere(string shardName) =>
-        Agents.Any(x => string.Equals(x.ShardName, shardName, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(x.Status, "Running", StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Whether this node holds the leadership lock <paramref name="shardName" /> runs under - always, under Solo; per lock,
     /// under HotCold - or <see langword="null" /> where there is no such lock to hold or it could not be told.
@@ -540,82 +316,14 @@ internal sealed record DaemonStatus(
         return Leadership.TryGetValue(neutral, out bool leads) ? leads : null;
     }
 
-    /// <summary>How long a stopping shard may take to finish the page it is processing.</summary>
-    public TimeSpan StopAndDrainTimeout => TimeSpan.FromMilliseconds(StopAndDrainMilliseconds);
-
-    /// <summary>Whether a stop is bounded at all: JasperFx cancels a drain only after a timeout greater than zero.</summary>
-    public bool IsDrainBounded => StopAndDrainMilliseconds > 0;
-
-    /// <summary>Whether this process can be asked to start, stop or rebuild anything.</summary>
+    /// <summary>Whether a daemon of this process answers for this database.</summary>
     public bool IsHostedHere => Hosting == DaemonHostingState.Hosted;
 
-    /// <summary>
-    /// Whether an external system runs this store's async projections, so that starting, stopping and
-    /// rebuilding belong to it and are not offered here at all.
-    /// </summary>
+    /// <summary>Whether an external system runs this store's async projections.</summary>
     public bool IsExternallyManaged => Hosting == DaemonHostingState.ExternallyManaged;
-
-    /// <summary>Whether Data Studio is the reason this store's agents are not running.</summary>
-    public bool IsPausedByStudio => PausedByStudio is not null;
 
     /// <summary>How often the coordinator restarts agents it finds missing.</summary>
     public TimeSpan LeadershipPollingTime => TimeSpan.FromMilliseconds(LeadershipPollingMilliseconds);
-
-    /// <summary>What that loop sleeps for instead while any shard is paused.</summary>
-    public TimeSpan AgentPauseTime => TimeSpan.FromMilliseconds(AgentPauseMilliseconds);
-
-    /// <summary>Every database a pause or resume of this store would reach.</summary>
-    public IReadOnlyList<string> Databases => CoordinatedDatabases ?? [];
-
-    /// <summary>
-    /// Whether the studio's recorded pause and the daemon's own answer disagree.
-    /// </summary>
-    /// <remarks>
-    /// The studio recorded a pause, and this daemon says it is running. That is not a studio bug and not
-    /// a stale record: <c>PauseAsync</c> stops the leadership runner and then every resolved daemon, and
-    /// <c>JasperFxAsyncDaemon.IsRunning</c> is its high-water agent's <c>IsRunning</c>, which
-    /// <c>StopAllAsync</c> stops - so a pause that is still in effect reports
-    /// <see cref="IsRunning" /> <see langword="false" />. Seeing it <see langword="true" /> means
-    /// somebody resumed the coordinator outside this studio: the host's own code, another process, a
-    /// restart. The leadership loop is back, so the controls that only make sense while it is stopped go
-    /// away and the card says why rather than continuing to claim the pause holds.
-    /// </remarks>
-    public bool PauseNoLongerInEffect => IsHostedHere && IsPausedByStudio && IsRunning;
-
-    /// <summary>
-    /// Whether one agent may be started or stopped from here right now.
-    /// </summary>
-    /// <remarks>
-    /// Only while the studio's own pause is in effect <em>and</em> the daemon agrees it is stopped. With
-    /// the coordinator running, its leadership loop starts every shard missing from
-    /// <c>CurrentAgents()</c> on its next pass, so a stop is undone within
-    /// <see cref="LeadershipPollingTime" /> - or within <see cref="AgentPauseTime" /> when any shard is
-    /// paused - and the control would be a lie. The recorded pause alone is not enough for that promise,
-    /// because the record says what the studio did and not what is true now.
-    /// <para>
-    /// <b>Except where there is no loop</b> (M7): <c>MartenDaemonModeIsSolo()</c>'s <c>ExplicitProjectionCoordinator</c>
-    /// starts an agent only when asked and never restarts one, so a Start or a Stop there means what it says without a
-    /// pause (<see cref="DaemonCoordination.Explicit" />).
-    /// </para>
-    /// </remarks>
-    public bool CanControlAgents =>
-        IsHostedHere && (Coordination == DaemonCoordination.Explicit || (IsPausedByStudio && !IsRunning));
-
-    /// <summary>
-    /// Why a per-agent start or stop is refused right now, or <see langword="null" /> when it is not.
-    /// </summary>
-    /// <remarks>
-    /// <see langword="null" /> when no daemon is hosted here as well, because that case already has its
-    /// own explanation on the card and two reasons for one disabled button is one too many.
-    /// </remarks>
-    public string? AgentControlRefusal => (IsHostedHere, IsPausedByStudio, IsRunning) switch
-    {
-        (false, _, _) => null,
-        _ when Coordination == DaemonCoordination.Explicit => null,
-        (true, true, true) => DaemonControlMessages.PauseNoLongerInEffect(LeadershipPollingTime, AgentPauseTime),
-        (true, false, _) => DaemonControlMessages.AgentControlNeedsPause(LeadershipPollingTime, AgentPauseTime),
-        _ => null,
-    };
 
     /// <summary>How long ago the high-water mark was polled, against <paramref name="now" />.</summary>
     public TimeSpan? HighWaterAge(DateTimeOffset now) =>
@@ -670,9 +378,6 @@ internal sealed record ProjectionsView(
     /// </summary>
     public IReadOnlyDictionary<string, ShardTrend> Trends { get; init; } = NoTrends;
 
-    /// <summary>The advisor's samples as this visitor may read them, for the rebuild dialog's estimate.</summary>
-    public HealthHistoryView HealthHistory { get; init; } = HealthHistoryView.Empty;
-
     private static readonly IReadOnlyDictionary<string, ShardLagHistory> NoLagHistories =
         new Dictionary<string, ShardLagHistory>(StringComparer.OrdinalIgnoreCase);
 
@@ -686,18 +391,6 @@ internal sealed record ProjectionsView(
 
     /// <summary>The studio's own thresholds that apply to this store's shards, or <see langword="null" /> when not read.</summary>
     public ProjectionThresholds? Thresholds { get; init; }
-
-    /// <summary>
-    /// <c>Events.UseTenantPartitionedEvents</c>: each tenant numbers its events and keeps its own high-water mark, which
-    /// is what the Advance high water mark dialog has to say from Marten 9.52 (<see cref="HighWaterAdvanceWording" />).
-    /// </summary>
-    public bool TenantPartitionedEvents { get; init; }
-
-    /// <summary>
-    /// The resolved database's <c>AutoCreate</c>, by name - what the advance's storage check runs under from Marten 9.52 -
-    /// or <see langword="null" /> when it was not read.
-    /// </summary>
-    public string? DatabaseAutoCreate { get; init; }
 
     /// <summary>
     /// Whether to warn that nothing anywhere appears to be running these projections.
@@ -791,12 +484,6 @@ internal sealed record OrphanedProgressionRow(
     string? RemovalSql,
     string? RemovalCall = null);
 
-/// <summary>What <c>RemoveOrphanedProgressionAsync</c> did: the row was removed, or the studio declined at the click and says why.</summary>
-/// <param name="Name">The row's name, as the table holds it.</param>
-/// <param name="Removed">Whether Marten was asked to remove it and did.</param>
-/// <param name="Message">The sentence the page shows - the refusal, or what was removed.</param>
-internal sealed record OrphanRemoval(string Name, bool Removed, string Message);
-
 /// <summary>
 /// What the projections screen and D10 say about orphaned progression rows - pure text, so each sentence is a unit test.
 /// </summary>
@@ -815,35 +502,9 @@ internal static class OrphanWording
 
     /// <summary>
     /// The heading the removal <em>statements</em> alone are drawn under - the health advisor's own
-    /// (<c>HealthRemedy.MigrationHeading</c>). Marten's call is not under it: the Remove button runs that one.
+    /// (<c>HealthRemedy.MigrationHeading</c>). The store's call is not under it: it is for the host's own code.
     /// </summary>
     public const string SqlHeading = "For your own migrations - the studio never runs this";
-
-    /// <summary>The Remove dialog's title.</summary>
-    public const string RemoveTitle = "Remove this progression row?";
-
-    /// <summary>The refusal at the click for a name that is no row of the table any more, or no longer an orphan.</summary>
-    public const string RemovalNoLongerOrphan =
-        "That row is no longer an orphaned progression row (it was removed, or a registered projection claims it now), so nothing was removed.";
-
-    /// <summary>The refusal at the click for a row the daemon may still read, or a name that cannot be shown as what it is.</summary>
-    public const string RemovalNotOffered =
-        "That row is not offered for removal: the daemon may still read it, or its name cannot be shown as what it is. Nothing was removed.";
-
-    /// <summary>
-    /// What the Remove dialog says: the store's call first ensures the event store's storage under the store's <c>AutoCreate</c>, removes this one row, and leaves what the projection wrote.
-    /// </summary>
-    /// <param name="text">The module's words for how its store removes a progression row.</param>
-    /// <param name="name">The row's name.</param>
-    /// <param name="databaseAutoCreate">The database's <c>AutoCreate</c>, when it was read.</param>
-    /// <param name="lastWritten">When the row was last written (<c>last_updated</c>, server time), already formatted, or <see langword="null" />.</param>
-    public static string RemoveMessage(StoreText text, string name, string? databaseAutoCreate, string? lastWritten = null) =>
-        text.RemoveOrphanMessage(name, databaseAutoCreate, lastWritten);
-
-    /// <summary>The message for a row that was in the table at the re-check and not at the call.</summary>
-    /// <param name="text">The module's words for how its store removes a progression row.</param>
-    /// <param name="name">The row's name.</param>
-    public static string RemovalAlreadyGone(StoreText text, string name) => text.RemovalAlreadyGone(name);
 
     /// <summary>"1 row" or "3 rows".</summary>
     public static string Count(int count) =>
@@ -870,7 +531,7 @@ internal static class OrphanWording
                 + (row.ReadByDaemon
                     ? " Version " + Version(row.RegisteredVersion) + " gates its side effects behind the prior version "
                       + "(GateSideEffectsBehindPriorVersion): the daemon reads this row each time that version starts, and "
-                      + "suppresses side effects for events up to its position, so it is not offered for removal."
+                      + "suppresses side effects for events up to its position, so no removal call is shown for it."
                     : string.Empty),
             OrphanReason.OtherVersion =>
                 projection + " is registered at version " + Version(row.RegisteredVersion) + ", and this row is version "
@@ -962,283 +623,44 @@ internal sealed record ProjectionSummary(
 }
 
 /// <summary>
-/// What a rebuild would cost, shown before the confirm box is typed into.
+/// What replaying a projection touches, for the dead letters' rewind dialog.
 /// </summary>
-/// <param name="ProjectionName">The projection that would be rebuilt.</param>
+/// <param name="ProjectionName">The projection.</param>
 /// <param name="EventsToReplay">
-/// The events a rebuild replays: the high-water mark - every event up to it - below Marten 9.52, and from 9.52 the
-/// high-water mark less the projection's stored start floor, where one is stored (<see cref="Floor" />). A floor
+/// The events a replay from its start reaches: the high-water mark - every event up to it - below Marten 9.52, and from 9.52
+/// the high-water mark less the projection's stored start floor, where one is stored (<see cref="RebuildFloor" />). A floor
 /// configured in code is invisible to the studio and is not taken off.
 /// </param>
 /// <param name="ShardNames">The shards that would restart.</param>
-/// <param name="TablesAffected">The tables Marten would rewrite, by name.</param>
-/// <param name="Lifecycle">The projection's lifecycle, because rebuilding an inline projection is a different question.</param>
-/// <param name="ShardTimeout">
-/// The per-shard replay budget this rebuild will be given - <c>MartenOptions.RebuildShardTimeout</c>.
-/// Stated in the dialog because Marten applies it <em>after</em> the projection's tables have been torn
-/// down, so a replay that overruns leaves them empty.
-/// </param>
+/// <param name="TablesAffected">The tables the projection writes, by name.</param>
+/// <param name="Lifecycle">The projection's lifecycle.</param>
 internal sealed record RebuildScope(
     string ProjectionName,
     long EventsToReplay,
     IReadOnlyList<string> ShardNames,
     IReadOnlyList<string> TablesAffected,
-    ProjectionLifecycle Lifecycle,
-    TimeSpan ShardTimeout)
-{
-    /// <summary>
-    /// What the rebuild replays from: Marten replays from start floors, and the service always reads them. Null only for
-    /// a dialog not yet loaded.
-    /// </summary>
-    public RebuildFloor? Floor { get; init; }
-
-    /// <summary>
-    /// The error policy the rebuild runs under, from the store's <c>Projections.RebuildErrors</c>: <see langword="null" /> only
-    /// for a dialog not yet loaded.
-    /// </summary>
-    public RebuildErrorPolicy? ErrorPolicy { get; init; }
-}
+    ProjectionLifecycle Lifecycle);
 
 /// <summary>
-/// What a rebuild does with an event that fails, from the store's <c>Projections.RebuildErrors</c> - and what the continuous
-/// agents do, from <c>Projections.Errors</c>, because the two differ by default and a host that set only the second sees a
-/// rebuild stop where the live agent did not.
+/// The start floor a replay from a projection's start begins at, from Marten 9.52 (JasperFx.Events 2.93's
+/// <c>DetermineRebuildFloorAsync</c>): the store-global floor stored for it, where one is stored. A floor the projection's code
+/// configures (<c>SubscribeFromSequence</c>, <c>SubscribeFromTime</c>) is invisible to the studio, and a store that numbers its
+/// events per tenant reads each tenant's own floor, which no one number stands for.
 /// </summary>
-/// <remarks>
-/// Marten 10's continuous agents <em>park</em> a failing identity on an apply or a serialization error (JasperFx 3's
-/// <c>ProjectionErrorAction.Park</c>, which Marten 10 sets on <c>Projections.Errors</c> until <c>RestoreV9Defaults()</c> puts <c>Skip</c> back)
-/// and skip unknown events, where Marten 9's skipped all three; <c>RebuildErrors</c> skips none ("the defaults are to not skip any
-/// errors"), and a rebuild never parks. <c>SkipApplyErrors</c> reads false for a parked kind, so the studio also reads which kinds
-/// park, and says "park", not "stop", of them. Memory only: both are read off <c>StoreOptions</c>, never the database.
-/// </remarks>
-/// <param name="RebuildSkips">What a rebuild skips: <c>RebuildErrors</c>.</param>
-/// <param name="ContinuousSkips">What a continuous agent skips: <c>Errors</c>.</param>
-internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErrors ContinuousSkips)
-{
-    /// <summary>
-    /// Which kinds the continuous agents park rather than stop on - <c>ApplyErrors</c> and <c>SerializationErrors</c> are
-    /// <c>ProjectionErrorAction.Park</c> by default on Marten 10 - when they do not skip them.
-    /// </summary>
-    public SkippedErrors ContinuousParks { get; init; }
-
-    /// <summary>"Runs under RebuildErrors: apply errors stop the rebuild; unknown events are skipped."</summary>
-    public string Sentence()
-    {
-        List<string> stopping = [];
-        List<string> skipped = [];
-
-        foreach ((string what, bool skips) in RebuildSkips.Kinds)
-        {
-            (skips ? skipped : stopping).Add(what);
-        }
-
-        List<string> clauses = [];
-
-        if (stopping.Count > 0)
-        {
-            clauses.Add(Join(stopping) + " stop the rebuild");
-        }
-
-        if (skipped.Count > 0)
-        {
-            clauses.Add(Join(skipped) + " are skipped");
-        }
-
-        return "Runs under RebuildErrors: " + string.Join("; ", clauses) + ".";
-    }
-
-    /// <summary>
-    /// The second clause when the rebuild's policy differs from the continuous agents' (<c>Projections.Errors</c>), or
-    /// <see langword="null" /> when they agree.
-    /// </summary>
-    public string? DifferenceSentence()
-    {
-        List<string> liveSkipsRebuildStops = [];
-        List<string> liveStopsRebuildSkips = [];
-        List<string> liveParksRebuildSkips = [];
-
-        foreach ((((string what, bool rebuild), (_, bool continuous)), (_, bool parks)) in RebuildSkips.Kinds.Zip(ContinuousSkips.Kinds).Zip(ContinuousParks.Kinds))
-        {
-            if (continuous && !rebuild)
-            {
-                liveSkipsRebuildStops.Add(what);
-            }
-            else if (!continuous && rebuild)
-            {
-                (parks ? liveParksRebuildSkips : liveStopsRebuildSkips).Add(what);
-            }
-        }
-
-        List<string> clauses = [];
-
-        if (liveSkipsRebuildStops.Count > 0)
-        {
-            clauses.Add("the continuous agents skip " + Join(liveSkipsRebuildStops) + ", where this rebuild stops on them");
-        }
-
-        if (liveStopsRebuildSkips.Count > 0)
-        {
-            clauses.Add("the continuous agents stop on " + Join(liveStopsRebuildSkips) + ", where this rebuild skips them");
-        }
-
-        if (liveParksRebuildSkips.Count > 0)
-        {
-            clauses.Add("the continuous agents park the failing identity on " + Join(liveParksRebuildSkips) + " or pause the projection, where this rebuild skips them ("
-                + "only a single-stream projection, or a multi-stream one grouped with IdentityFromStream<TEvent>(), IdentityFromTag<TTag>() or kept with UseSliceIndex(), parks; "
-                + "any other projection pauses, Identity() and Identities() and custom grouping included)");
-        }
-
-        if (clauses.Count == 0)
-        {
-            return null;
-        }
-
-        return "Differs from Projections.Errors: " + string.Join("; ", clauses) + "."
-            + (liveSkipsRebuildStops.Count > 0 ? " A rebuild can therefore fail on an event the live agent got past." : string.Empty);
-    }
-
-    private static string Join(List<string> items) => items.Count switch
-    {
-        1 => items[0],
-        2 => items[0] + " and " + items[1],
-        _ => string.Join(", ", items[..^1]) + " and " + items[^1],
-    };
-}
-
-/// <summary>Which kinds of failing event an <c>ErrorHandlingOptions</c> skips rather than stopping on.</summary>
-/// <param name="ApplyErrors"><c>SkipApplyErrors</c>: an exception from the projection's own code.</param>
-/// <param name="UnknownEvents"><c>SkipUnknownEvents</c>: an event type the store has no mapping for.</param>
-/// <param name="SerializationErrors"><c>SkipSerializationErrors</c>: an event that will not deserialize.</param>
-internal readonly record struct SkippedErrors(bool ApplyErrors, bool UnknownEvents, bool SerializationErrors)
-{
-    /// <summary>Each kind, in the order the dialog names them, with whether it is skipped.</summary>
-    public IEnumerable<(string What, bool Skips)> Kinds
-    {
-        get
-        {
-            yield return ("apply errors", ApplyErrors);
-            yield return ("unknown events", UnknownEvents);
-            yield return ("serialization errors", SerializationErrors);
-        }
-    }
-}
-
-/// <summary>
-/// The start floor a rebuild replays from, from Marten 9.52 (JasperFx.Events 2.93's <c>DetermineRebuildFloorAsync</c>): a
-/// stored floor first, then a floor the projection's code configures (<c>SubscribeFromSequence</c>,
-/// <c>SubscribeFromTime</c>), else the first event.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The teardown is still the whole database's, so a rebuild of a floored projection deletes every document it wrote and
-/// rebuilds only those the events above the floor reach. That is what the dialog has to say.
-/// </para>
-/// <para>
-/// Per-tenant floors are counted, never named: the dialog is shown to a visitor whose scope may be one tenant, and the
-/// floors' keys are the tenant list (D27's rule for per-tenant partitions and sequences).
-/// </para>
-/// </remarks>
 /// <param name="Stored">
 /// The store-global floor stored for the projection (<c>tenant_id</c> the empty string), or <see langword="null" /> when
-/// none is stored.
+/// none is stored, or the store numbers its events per tenant.
 /// </param>
-/// <param name="TableExists">
-/// Whether <c>mt_event_projection_floors</c> exists in this database. A store migrated by Marten below 9.52 has none, so it stores no
-/// floor - and the first start of a <c>SubscribeFromFirstRun</c> projection there fails with <c>42P01</c>.
-/// </param>
-/// <param name="TenantFloorCount">How many tenants have a floor of their own (under <c>UseTenantPartitionedEvents</c>).</param>
-/// <param name="LowestTenantFloor">The lowest of those floors, or <see langword="null" />.</param>
-/// <param name="HighestTenantFloor">The highest of those floors, or <see langword="null" />.</param>
-internal sealed record RebuildFloor(
-    long? Stored,
-    bool TableExists = true,
-    int TenantFloorCount = 0,
-    long? LowestTenantFloor = null,
-    long? HighestTenantFloor = null)
+internal sealed record RebuildFloor(long? Stored)
 {
-    /// <summary>No floor stored, in a database that has the table.</summary>
-    public static RebuildFloor None { get; } = new(Stored: null);
+    /// <summary>The floor read from the start-floor table's rows for one projection.</summary>
+    /// <param name="rows">The rows for one projection, every tenant's, or <see langword="null" /> when the table does not exist.</param>
+    /// <param name="tenantPartitionedEvents"><c>Events.UseTenantPartitionedEvents</c>, under which the store-global row is not read.</param>
+    public static RebuildFloor From(IReadOnlyList<ProjectionFloorRow>? rows, bool tenantPartitionedEvents = false) =>
+        new(rows is null || tenantPartitionedEvents ? null : rows.FirstOrDefault(static x => x.TenantId.Length == 0)?.Floor);
 
-    /// <summary>The floors read from <c>mt_event_projection_floors</c>, or <see langword="null" /> when it does not exist.</summary>
-    /// <param name="rows">The rows for one projection, every tenant's.</param>
-    /// <param name="tenantPartitionedEvents">
-    /// <c>Events.UseTenantPartitionedEvents</c>, which decides which rows the daemon reads: a rebuild asks for the floor of
-    /// each agent's own <c>ShardName.TenantId</c> - every tenant's under per-tenant partitioning, and otherwise none, so
-    /// the store-global row. The other kind is never read by this store's rebuild, and is not counted.
-    /// </param>
-    public static RebuildFloor From(IReadOnlyList<ProjectionFloorRow>? rows, bool tenantPartitionedEvents = false)
-    {
-        if (rows is null)
-        {
-            return new RebuildFloor(null, TableExists: false);
-        }
-
-        long? stored = tenantPartitionedEvents ? null : rows.FirstOrDefault(static x => x.TenantId.Length == 0)?.Floor;
-        long[] tenants = tenantPartitionedEvents ? [.. rows.Where(static x => x.TenantId.Length > 0).Select(static x => x.Floor)] : [];
-
-        return new RebuildFloor(
-            stored,
-            TableExists: true,
-            tenants.Length,
-            tenants.Length > 0 ? tenants.Min() : null,
-            tenants.Length > 0 ? tenants.Max() : null);
-    }
-
-    /// <summary>The events a rebuild replays below <paramref name="highWaterMark" />: all of them less the stored floor.</summary>
+    /// <summary>The events a replay reaches below <paramref name="highWaterMark" />: all of them less the stored floor.</summary>
     /// <param name="highWaterMark">The database's high-water mark.</param>
     public long EventsToReplay(long highWaterMark) =>
         Stored is { } floor ? Math.Max(0, highWaterMark - floor) : highWaterMark;
-}
-
-/// <summary>
-/// What the rebuild dialog says about where a replay starts - pure text, from the <see cref="RebuildFloor" /> the service
-/// read, so each Marten's wording is a unit test rather than a render.
-/// </summary>
-/// <remarks>
-/// With no floor read yet the words are the ones the dialog always had: "from the beginning", and no row or note of its
-/// own.
-/// </remarks>
-internal static class RebuildWording
-{
-    /// <summary>How the dialog's one-sentence summary ends: where the replay starts.</summary>
-    /// <param name="floor">The floor, or <see langword="null" /> when none was read.</param>
-    public static string ReplayPhrase(RebuildFloor? floor) => floor switch
-    {
-        null => "from the beginning",
-        { Stored: { } stored } => "from its stored start floor, after sequence " + Number(stored) + " - not from the beginning",
-        { TenantFloorCount: > 0 } => "from each tenant's stored start floor, where it has one",
-        _ => "from the beginning, unless its code configures a start floor",
-    };
-
-    /// <summary>The "Replays from" row, or <see langword="null" /> when no floor was read, where the dialog has none.</summary>
-    /// <param name="text">The module's words for its start-floor table.</param>
-    /// <param name="floor">The floor, or <see langword="null" />.</param>
-    public static string? ReplaysFrom(StoreText text, RebuildFloor? floor) => floor switch
-    {
-        null => null,
-        { Stored: { } stored } => "after sequence " + Number(stored) + ": the start floor stored for it",
-        { TenantFloorCount: > 0 and var count } =>
-            "each tenant's own start floor: " + count.ToString(CultureInfo.InvariantCulture)
-            + (count == 1 ? " tenant has one" : " tenants have one")
-            + (floor.LowestTenantFloor == floor.HighestTenantFloor
-                ? ", after sequence " + Number(floor.LowestTenantFloor ?? 0)
-                : ", after sequences " + Number(floor.LowestTenantFloor ?? 0) + " to " + Number(floor.HighestTenantFloor ?? 0)),
-        { TableExists: false } => text.FloorsTableMissing,
-        _ => "the first event, unless its code configures a start floor",
-    };
-
-    /// <summary>What a floor does to the projection's documents, or <see langword="null" /> when no floor was read.</summary>
-    /// <param name="text">The module's words for its start-floor table.</param>
-    /// <param name="floor">The floor, or <see langword="null" />.</param>
-    public static string? FloorNote(StoreText text, RebuildFloor? floor) => floor switch
-    {
-        null => null,
-        { Stored: not null } or { TenantFloorCount: > 0 } =>
-            "The tables are emptied for the whole database, and only the events above the floor are replayed: a document "
-            + "that only events at or below it built is deleted and not rebuilt. A projection whose code subscribes from the "
-            + "present ignores a stored floor and replays from the first event.",
-        _ => text.FloorNoneNote,
-    };
-
-    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }

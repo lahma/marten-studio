@@ -295,7 +295,8 @@ packages are compared with at `Pack`: `Pack` restores that version of each packa
 public surface (a removed or changed member, an interface member without a default body). `Directory.Build.props`' element is the same
 for every package that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
 compared with the last one shipped (2.0.0 had none: its ids were new, and restore refuses a baseline it cannot find, NU1101). A
-deliberate break is a major version, and its `CompatibilitySuppressions.xml` is a reviewed file like a Verify baseline. A change to a Razor
+deliberate break, which `docs/stability.md` lets a release of any size make (3.2.0 removed public members), is suppressed in the
+project's `CompatibilitySuppressions.xml`, a reviewed file like a Verify baseline. A change to a Razor
 component's members is not a break: components are public only because Razor makes them so, and no baseline lists them
 (D20, `docs/stability.md`). Package validation still reports one, so suppress it in the project's
 `CompatibilitySuppressions.xml` (generate it with `-p:ApiCompatGenerateSuppressionFile=true`, then make it LF without a

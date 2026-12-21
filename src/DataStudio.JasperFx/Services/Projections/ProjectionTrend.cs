@@ -119,7 +119,7 @@ internal sealed record ShardTrend(
 
 /// <summary>
 /// Lag trends and throughput from <c>HealthHistory</c>'s samples: pure arithmetic over what the advisor
-/// recorded, shared by D04, the projections screen and the rebuild dialog.
+/// recorded, shared by D04 and the projections screen.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -219,7 +219,6 @@ internal static class ProjectionTrend
     /// </summary>
     /// <param name="text">The module's words for the store's tables, columns and behaviour.</param>
     /// <param name="trend">The arithmetic.</param>
-    /// <param name="pausedByStudio">Data Studio's coordinator pause is recorded for the store: every lag grows, by design.</param>
     /// <param name="rebuilding">
     /// The shard's projection is known to be being rebuilt: its position restarted from zero - from Marten 9.52, from its
     /// start floor, which the daemon seeds the progression row at before the replay.
@@ -231,14 +230,13 @@ internal static class ProjectionTrend
     /// grows the handed-out ceiling's lag with nothing reaching any shard (D01). A steady lag needs the shard to have
     /// moved for the same reason. A drain is a fact whatever the mark does, and is stated.
     /// </remarks>
-    public static ShardTrend Judged(StoreText text, ShardTrend trend, bool pausedByStudio, bool rebuilding, string? agentStatusHere)
+    public static ShardTrend Judged(StoreText text, ShardTrend trend, bool rebuilding, string? agentStatusHere)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(trend);
 
         string? reason =
-            pausedByStudio ? "not judged: Data Studio paused the projection coordinator, and every lag grows until it is resumed"
-            : rebuilding ? text.RebuildingNotJudged
+            rebuilding ? text.RebuildingNotJudged
             : agentStatusHere is { Length: > 0 } status && !string.Equals(status, "Running", StringComparison.OrdinalIgnoreCase)
                 ? "not judged: its agent here is " + status + " (D05)"
             : trend.Direction is LagDirection.Growing or LagDirection.Steady && trend.ProcessedPerSecond is not > 0
@@ -352,55 +350,6 @@ internal static class ProjectionTrend
 
     /// <summary>A step between two samples longer than this is a gap in the watching, not a page.</summary>
     internal static readonly TimeSpan MaxSampleStep = TimeSpan.FromMinutes(5);
-
-    /// <summary>
-    /// The fastest any of <paramref name="shards" /> was measured processing events, in events per second, or
-    /// <see langword="null" /> when none was seen to move: what the rebuild dialog divides by.
-    /// </summary>
-    /// <remarks>
-    /// Measured while the shards were catching up in continuous mode, which is not the same code path as a rebuild's
-    /// replay; the dialog says so beside the number rather than pretending it is a rebuild's rate.
-    /// </remarks>
-    public static double? Throughput(HealthHistoryView history, IEnumerable<string> shards)
-    {
-        ArgumentNullException.ThrowIfNull(history);
-        ArgumentNullException.ThrowIfNull(shards);
-
-        double? best = null;
-
-        foreach (string shard in shards)
-        {
-            if (For(history, shard).ProcessedPerSecond is { } rate && rate > 0 && (best is null || rate > best))
-            {
-                best = rate;
-            }
-        }
-
-        return best;
-    }
-
-    /// <summary>"About 12 min at the 140 ev/s ...", or the honest "no estimate yet".</summary>
-    public static string EstimateRebuild(long eventsToReplay, double? throughput, HealthHistoryView history)
-    {
-        ArgumentNullException.ThrowIfNull(history);
-
-        if (eventsToReplay <= 0)
-        {
-            return "Nothing to replay.";
-        }
-
-        if (throughput is not { } rate || rate <= 0)
-        {
-            return history.Samples.Count < 2
-                ? "No estimate yet: the health advisor has not watched this database for long enough to measure how fast this projection processes events. It samples while the Health page or the Overview is open."
-                : "No estimate yet: the health advisor has not seen this projection's shards process events while it watched.";
-        }
-
-        TimeSpan estimate = TimeSpan.FromSeconds(Math.Min(eventsToReplay / rate, TimeSpan.FromDays(365).TotalSeconds));
-
-        return "About " + DaemonFigures.Format(estimate) + ", at the " + ShardTrend.Rate(rate)
-            + " this projection was measured processing while it caught up. A rebuild replays in batches and is often faster; a busy database makes it slower.";
-    }
 
     private static long LagOf(double position, double highest) => (long) Math.Max(0, highest - position);
 

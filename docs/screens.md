@@ -141,21 +141,13 @@ the database.
 
 **Projections** — every registered projection with its shards, their state and progression against the
 high-water mark, refreshed from a lazy observer on `ShardStateTracker` where the daemon is hosted in
-this process and from polling where it is not. With the capabilities on: pause and resume the projection
-daemon, restart the high-water agent (`ControlDaemon`), rebuild a projection behind a typed confirmation
-(`RebuildProjections`), and advance or correct progression (`CorrectProgression`). Pausing is
-process-wide — it stops the coordinator's leadership runner and then every agent of every database this
-process hosts for that store — and it is the only stop that holds: with the coordinator running, it
-restarts any agent it finds missing within `LeadershipPollingTime`, so per-agent Start and Stop are
-offered only while the daemon is paused (or, under `MartenDaemonModeIsSolo()`'s coordinator, which has no leadership
-loop, always), and each says when it would do nothing: an agent already running, no agent here to stop, or under
-HotCold a shard another node leads, which it refuses, as it refuses a Rewind from such a node. The card says which
-agents this node runs, and under what mode. Progression rows nothing registered advances are listed as orphaned
-progression rows, with Marten's own removal call and the equivalent statement for the host and, under `CorrectProgression`, a
-Remove button on each row the daemon does not still read. A rebuild
-outlives the circuit that started it and is tracked by name. A composite projection's members, whose
-progression rows its own shard advances in one batch, are listed under it and offer no Start or Stop of their
-own. Where no daemon is hosted in this process,
+this process and from polling where it is not. The page shows the daemon and changes nothing in it: pausing,
+rebuilding or correcting progression is the application's own code's, or JasperFx's `projections` command's
+([`upgrading.md`](upgrading.md#upgrading-to-32) shows the calls). The card says which agents this node runs, and under what
+mode, and under HotCold which shards it leads. Progression rows nothing registered advances are listed as orphaned
+progression rows, with Marten's own removal call and the equivalent statement for the host, on each row the daemon
+does not still read. A composite projection's members, whose progression rows its own shard advances in one batch,
+are listed under it. Where no daemon is hosted in this process,
 the page says so — that is a value, not an error, and the studio never starts a daemon of its own. A projection or shard
 that has identities parked (Marten 10's default for a failing apply or serialization: the failing identity is recorded in
 `mt_parked_identities` and the projection runs on) carries a warning badge with the count, which opens *Parked identities* for it: the identities with their
@@ -167,10 +159,9 @@ tenants. A database whose event schema has no such table yet gets one sentence t
 no badge though identities are parked there. Replaying or discarding an identity is Marten's, not the studio's: the application's own code does it or, where the application runs JasperFx's command line, `projections parked` with `--projection`, `--replay` or `--discard`, and `--identity`. Health check D11 raises a warning
 for each projection that has some. Each
 shard also shows when it last progressed and a small chart of its position against the high water, drawn from the
-screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while it is rebuilt,
-when the rebuild should finish, measured from the rebuild's own samples; a rebuild in progress is a state on its row,
-Pause, Stop and Rebuild quote the store's `StopAndDrainTimeout`, and Start is refused during a rebuild started outside
-the studio, which the daemon says it is running.
+screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while the daemon
+says it is rebuilding the projection, when the rebuild should finish, measured from the rebuild's own samples; a
+rebuild in progress is a state on its row.
 
 **Schema** — five tabs: *Drift* (what Marten would change), *Tables*, *Indexes*, *Functions* and *DDL*.
 *Tables* shows each table's TOAST size, dead and HOT percentages, last autovacuum and storage parameters

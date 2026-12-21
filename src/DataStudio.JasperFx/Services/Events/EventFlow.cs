@@ -93,47 +93,6 @@ internal sealed record EventFlowModel(
 
         return members;
     }
-
-    private List<FlowSource> SelfAndMembers(string name)
-    {
-        List<FlowSource> selected = [];
-        FlowSource? named = Source(name);
-
-        if (named is not null)
-        {
-            selected.Add(named);
-        }
-
-        selected.AddRange(MembersOf(name));
-
-        return selected;
-    }
-
-    /// <summary>
-    /// The event types a projection reads - for a composite, the union of its members' - or <see cref="FlowInput.Everything" />.
-    /// A rebuild replays every event through the shard's filter, so this is what a rebuild of it would read (the Rebuild
-    /// dialog's row, 1.2).
-    /// </summary>
-    /// <param name="source">The projection's name, ignoring case.</param>
-    public FlowReads ReadsOf(string source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-
-        List<FlowSource> selected = SelfAndMembers(source);
-        HashSet<string> names = new(selected.Select(static x => x.Name), StringComparer.OrdinalIgnoreCase);
-
-        if (selected.Any(static x => x.Input == FlowInput.Everything))
-        {
-            return new FlowReads(FlowInput.Everything, [], []) { ThroughMember = Source(source)?.IsComposite == true };
-        }
-
-        HashSet<string> keys = new(Reads.Where(x => names.Contains(x.Source)).Select(static x => x.EventAlias), StringComparer.Ordinal);
-
-        return new FlowReads(
-            FlowInput.Declared,
-            [.. EventTypes.Where(x => !x.IsStoreOwn && keys.Contains(x.Key)).Select(static x => x.Alias)],
-            [.. EventTypes.Where(x => x.IsStoreOwn && keys.Contains(x.Key)).Select(static x => x.Alias)]);
-    }
 }
 
 /// <summary>One event type the store knows.</summary>
@@ -299,52 +258,6 @@ internal sealed record FlowOutput(string Key, FlowOutputKind Kind, string Title,
 /// <param name="OutputKey">The output's <see cref="FlowOutput.Key" />.</param>
 /// <param name="Subclass">The published subclass's CLR name when the node is its root, or <see langword="null" />.</param>
 internal sealed record FlowWrite(string Source, string OutputKey, string? Subclass);
-
-/// <summary>What <see cref="EventFlowModel.ReadsOf" /> answers.</summary>
-/// <param name="Input">Whether the projection declares event types.</param>
-/// <param name="Aliases">The user's event types it reads, by alias.</param>
-/// <param name="StoreOwnAliases">Marten's own event types it reads (<c>Archived</c>, <c>Compacted&lt;T&gt;</c>).</param>
-internal sealed record FlowReads(FlowInput Input, IReadOnlyList<string> Aliases, IReadOnlyList<string> StoreOwnAliases)
-{
-    /// <summary>The most event types the sentence names before "and N more".</summary>
-    public const int SentenceLimit = 20;
-
-    /// <summary>Whether <see cref="FlowInput.Everything" /> is a member's: the projection is a composite and one of its members declares none.</summary>
-    public bool ThroughMember { get; init; }
-
-    internal static string Names(IReadOnlyList<string> aliases)
-    {
-        string[] distinct = [.. aliases.Distinct(StringComparer.Ordinal)];
-
-        return distinct.Length <= SentenceLimit
-            ? string.Join(", ", distinct)
-            : string.Join(", ", distinct.Take(SentenceLimit)) + " and " + (distinct.Length - SentenceLimit) + " more";
-    }
-
-    /// <summary>
-    /// What the Rebuild dialog's "Event types read" row says: the event types the projection reads, by alias, and the store's own after them - or that it declares none and so reads every event.
-    /// </summary>
-    /// <param name="text">The module's words for the event types its store declares itself.</param>
-    public string Describe(StoreText text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        if (Input == FlowInput.Everything)
-        {
-            return ThroughMember ? "every event type (a member declares none)" : "every event type (it declares none)";
-        }
-
-        string own = StoreOwnAliases.Count == 0 ? string.Empty : text.OwnEventsPrefix + Names(StoreOwnAliases);
-
-        return (Aliases.Count, StoreOwnAliases.Count) switch
-        {
-            (0, 0) => "none listed",
-            (0, _) => own,
-            (_, 0) => Names(Aliases),
-            _ => Names(Aliases) + " (and " + own + ")",
-        };
-    }
-}
 
 /// <summary>What the data service answers: the model, or why it could not be built.</summary>
 /// <param name="Model">The model; <see cref="EventFlowModel.None" /> when it failed.</param>

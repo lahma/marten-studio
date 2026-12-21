@@ -1,5 +1,4 @@
 using DataStudio.Marten.Services;
-using DataStudio.Database.Services.Health;
 using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Services.Projections;
@@ -20,7 +19,6 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
 {
     private readonly List<ProjectionInfo> projections = [];
     private readonly List<ShardProgress> progress = [];
-    private readonly List<StudioOperation> running = [];
 
     /// <summary>The daemon card the page is handed.</summary>
     public DaemonStatus Daemon { get; set; } =
@@ -38,19 +36,7 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
     /// </summary>
     public bool HasEventStore { get; set; } = true;
 
-    /// <summary>What a mutating call throws, when a test is about a refusal.</summary>
-    public Exception? ActionFailure { get; set; }
-
-    /// <summary>
-    /// What a per-agent Start or Stop answers.
-    /// </summary>
-    /// <remarks>
-    /// Applied by default. A refusal is a <em>result</em> and not an exception, because the coordinator
-    /// restarting the agent a second later is not a failure - nothing was changed and nothing threw.
-    /// </remarks>
-    public DaemonControlResult AgentControl { get; set; } = DaemonControlResult.Done;
-
-    /// <summary>Every mutating call the page made, in order.</summary>
+    /// <summary>Every call a page made that a test asserts on, in order.</summary>
     public List<string> Calls { get; } = [];
 
     /// <summary>How many live-state leases the page took.</summary>
@@ -58,15 +44,6 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
 
     /// <summary>How many of those it gave back.</summary>
     public int Releases { get; private set; }
-
-    /// <summary>The per-shard replay budget the rebuild dialog is handed.</summary>
-    public TimeSpan ShardTimeout { get; set; } = TimeSpan.FromHours(1);
-
-    /// <summary>What <see cref="RebuildAsync" /> answers: whether this call is what started it.</summary>
-    public bool RebuildStarts { get; set; } = true;
-
-    /// <summary>When set, <see cref="RebuildAsync" /> answers "already rebuilding elsewhere" with this reason.</summary>
-    public string? RebuildRefusal { get; set; }
 
     /// <summary>What the Explain answers.</summary>
     public HighWaterExplanation Explanation { get; set; } = HighWaterExplanation.Refused("Not scripted.");
@@ -258,23 +235,6 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
     }
 
     /// <summary>
-    /// Says Data Studio itself paused this store's coordinator, which is what makes the per-agent
-    /// controls meaningful.
-    /// </summary>
-    public FakeProjectionDataService WithStudioPause(string user = "admin", DateTimeOffset? at = null)
-    {
-        Daemon = Daemon with
-        {
-            IsRunning = false,
-            Agents = [],
-            PausedByStudio = new StudioDaemonPause(
-                "default", user, at ?? DateTimeOffset.UnixEpoch, "localhost.marten", null)
-        };
-
-        return this;
-    }
-
-    /// <summary>
     /// Says the daemon here has an agent for <paramref name="shardName" /> in <paramref name="status" /> - one started by
     /// hand during a pause, or one an error paused (M7: what Stop has to stop, and what Start would leave as it is).
     /// </summary>
@@ -300,47 +260,11 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
         return this;
     }
 
-    /// <summary>
-    /// Says Data Studio paused this store's coordinator and that the daemon is running anyway - the
-    /// state a host resuming the coordinator itself leaves behind.
-    /// </summary>
-    public FakeProjectionDataService WithStudioPauseThatWasLifted(string user = "admin")
-    {
-        Daemon = WithStudioPause(user).Daemon with { IsRunning = true };
-        return this;
-    }
-
     /// <summary>Says how often this store's coordinator restarts the agents it finds missing.</summary>
     /// <param name="milliseconds">The store's <c>LeadershipPollingTime</c>.</param>
-    /// <param name="agentPauseMilliseconds">
-    /// Its <c>AgentPauseTime</c>, which is the interval the loop uses instead while any shard is paused
-    /// and therefore the one the hint quotes when it is the smaller of the two.
-    /// </param>
-    public FakeProjectionDataService WithLeadershipPollingTime(int milliseconds, int? agentPauseMilliseconds = null)
+    public FakeProjectionDataService WithLeadershipPollingTime(int milliseconds)
     {
-        Daemon = Daemon with
-        {
-            LeadershipPollingMilliseconds = milliseconds,
-            AgentPauseMilliseconds = agentPauseMilliseconds ?? Daemon.AgentPauseMilliseconds,
-        };
-
-        return this;
-    }
-
-    /// <summary>Says which databases a pause of this store would reach.</summary>
-    public FakeProjectionDataService WithDatabases(params string[] databases)
-    {
-        Daemon = Daemon with { CoordinatedDatabases = databases };
-        return this;
-    }
-
-    /// <summary>Adds a running operation for the page to watch.</summary>
-    public FakeProjectionDataService WithRunningOperation(string id, string target)
-    {
-        running.Add(new StudioOperation(
-            id, "Rebuild", target, "default", "localhost.marten", "admin",
-            DateTimeOffset.UnixEpoch, null, StudioOperationState.Running, null, 1_500));
-
+        Daemon = Daemon with { LeadershipPollingMilliseconds = milliseconds };
         return this;
     }
 
@@ -371,11 +295,8 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
             new ProjectionsView(projections, sorted, Daemon, HighWaterMark, DateTimeOffset.UnixEpoch, HasEventStore, DatabaseId)
             {
                 Trends = Trends,
-                HealthHistory = HealthHistory,
                 LagHistories = LagHistories,
                 Thresholds = Thresholds,
-                TenantPartitionedEvents = TenantPartitionedEvents,
-                DatabaseAutoCreate = DatabaseAutoCreate,
                 Orphans = Orphans,
             });
     }
@@ -386,20 +307,11 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
     /// <summary>The thresholds that apply, as the view carries them; <see langword="null" /> draws no list.</summary>
     public ProjectionThresholds? Thresholds { get; set; }
 
-    /// <summary>What the view says of <c>UseTenantPartitionedEvents</c>.</summary>
-    public bool TenantPartitionedEvents { get; set; }
-
-    /// <summary>The resolved database's <c>AutoCreate</c>, as the view carries it.</summary>
-    public string? DatabaseAutoCreate { get; set; } = "CreateOrUpdate";
-
     /// <summary>The start floor <see cref="DescribeRebuildAsync" /> reports - <see langword="null" />, a Marten below 9.52.</summary>
     public RebuildFloor? RebuildFloor { get; set; }
 
     /// <summary>The trends the view carries - what the real service judges from the advisor's samples behind the database gate.</summary>
     public Dictionary<string, ShardTrend> Trends { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The advisor's samples the view carries, for the rebuild estimate.</summary>
-    public HealthHistoryView HealthHistory { get; set; } = HealthHistoryView.Empty;
 
     /// <inheritdoc />
     /// <remarks>
@@ -449,18 +361,8 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
             RebuildFloor?.EventsToReplay(HighWaterMark) ?? HighWaterMark,
             projection.ShardNames,
             ["studio_sample.mt_doc_" + projectionName.ToLowerInvariant()],
-            projection.Lifecycle,
-            ShardTimeout)
-        {
-            Floor = RebuildFloor,
-            ErrorPolicy = RebuildErrors,
-        });
+            projection.Lifecycle));
     }
-
-    /// <summary>The error policy <see cref="DescribeRebuildAsync" /> reports: JasperFx's defaults unless a test sets another.</summary>
-    public RebuildErrorPolicy RebuildErrors { get; set; } = new(
-        RebuildSkips: new SkippedErrors(false, false, false),
-        ContinuousSkips: new SkippedErrors(true, true, true));
 
     /// <inheritdoc />
     public async Task<IDisposable> SubscribeToLiveStateAsync(StudioScope scope, CancellationToken cancellationToken = default)
@@ -477,93 +379,6 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
 
     /// <summary>When set, <see cref="SubscribeToLiveStateAsync" /> waits for it: a test that leaves the page during the subscription.</summary>
     public TaskCompletionSource? SubscribeGate { get; set; }
-
-    /// <inheritdoc />
-    public async Task<DaemonControlResult> StartAgentAsync(StudioScope scope, string shardName, CancellationToken cancellationToken = default)
-    {
-        await Record("StartAgent:" + shardName);
-        return AgentControl;
-    }
-
-    /// <inheritdoc />
-    public async Task<DaemonControlResult> StopAgentAsync(StudioScope scope, string shardName, CancellationToken cancellationToken = default)
-    {
-        await Record("StopAgent:" + shardName);
-        return AgentControl;
-    }
-
-    /// <inheritdoc />
-    public Task PauseDaemonAsync(StudioScope scope, CancellationToken cancellationToken = default) => Record("PauseDaemon");
-
-    /// <inheritdoc />
-    public Task ResumeDaemonAsync(StudioScope scope, CancellationToken cancellationToken = default) => Record("ResumeDaemon");
-
-    /// <inheritdoc />
-    public Task RestartHighWaterAgentAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        Record("RestartHighWater");
-
-    /// <inheritdoc />
-    public async Task<OperationStart> RebuildAsync(StudioScope scope, string projectionName, CancellationToken cancellationToken = default)
-    {
-        await Record("Rebuild:" + projectionName);
-
-        return RebuildRefusal is { } refusal
-            ? OperationStart.Refused("Rebuild", projectionName, refusal)
-            : new OperationStart(new OperationHandle("op1", "Rebuild", projectionName), RebuildStarts);
-    }
-
-    /// <inheritdoc />
-    public Task AdvanceHighWaterMarkAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        Record("AdvanceHighWaterMark");
-
-    /// <inheritdoc />
-    public Task CorrectProgressionAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        Record("CorrectProgression");
-
-    /// <summary>What <see cref="RemoveOrphanedProgressionAsync" /> answers: a removal unless set to a refusal.</summary>
-    public string? OrphanRemovalRefusal { get; set; }
-
-    /// <inheritdoc />
-    public async Task<OrphanRemoval> RemoveOrphanedProgressionAsync(StudioScope scope, string rowName, CancellationToken cancellationToken = default)
-    {
-        await Record("RemoveOrphan:" + rowName);
-
-        return OrphanRemovalRefusal is { } refusal
-            ? new OrphanRemoval(rowName, false, refusal)
-            : new OrphanRemoval(rowName, true, "Removed the progression row " + rowName + ".");
-    }
-
-    /// <inheritdoc />
-    public StudioOperation? FindOperation(string? operationId) =>
-        running.Concat(finished).FirstOrDefault(x => x.Id == operationId);
-
-    private readonly List<StudioOperation> finished = [];
-
-    /// <summary>Ends a running operation the way the tracker would: it leaves the running list and its final record says how it ended.</summary>
-    public FakeProjectionDataService FinishOperation(string id, StudioOperationState state, string message)
-    {
-        StudioOperation operation = running.Single(x => x.Id == id);
-        running.Remove(operation);
-        finished.Add(operation with { State = state, Message = message, FinishedAt = DateTimeOffset.UnixEpoch.AddSeconds(2) });
-        return this;
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> CancelOperationAsync(StudioScope scope, string operationId, CancellationToken cancellationToken = default)
-    {
-        await Record("CancelOperation:" + operationId);
-        return true;
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<StudioOperation>> RunningOperationsAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<StudioOperation>>(running);
-
-    private Task Record(string call)
-    {
-        Calls.Add(call);
-        return ActionFailure is null ? Task.CompletedTask : Task.FromException(ActionFailure);
-    }
 
     private sealed class Lease : IDisposable
     {

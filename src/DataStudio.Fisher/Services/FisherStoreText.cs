@@ -47,9 +47,6 @@ internal sealed class FisherStoreText : StoreText
     public override string OwnEventsLabel => "Fisher's own events";
 
     /// <inheritdoc />
-    public override string OwnEventsPrefix => "Fisher's own ";
-
-    /// <inheritdoc />
     public override string EventsTable => "fi_events";
 
     /// <inheritdoc />
@@ -115,9 +112,6 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override bool HasProjectionThresholdsOption => false;
-
-    /// <inheritdoc />
-    public override string RebuildShardTimeoutOption => "FisherOptions.RebuildShardTimeout";
 
     /// <inheritdoc />
     public override string DaemonModeTitle => "FisherOptions cannot change this: it is the host's AddAsyncDaemon setting";
@@ -517,49 +511,10 @@ internal sealed class FisherStoreText : StoreText
     public override string RuledOutLabel => "Ruled out, as Fisher rules them out";
 
     /// <inheritdoc />
-    public override string StopDrainUnbounded => "Stopping waits for each agent to finish what it is processing, with no time limit: DaemonSettings.StopAndDrainTimeout is not positive, so a page that never finishes holds the stop with it. Delivery is at-least-once, so a side effect outside Fisher's session can happen twice.";
+    public override string OrphanHandOver => "These rows are in fi_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision, made in its own code or migrations: Data Studio lists them and removes none. Fisher's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not, and also deletes the parked identities and the slice-index rows of the projection version the name belongs to, for every tenant: the call is not shown for a row whose projection is registered here at that version. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
 
     /// <inheritdoc />
-    public override string StopDrainBounded(string drain) =>
-        "Stopping gives each agent up to " + drain + " (DaemonSettings.StopAndDrainTimeout) to finish what it is processing; whatever is still running then is cancelled, and its events are processed again when the shard next starts. Delivery is at-least-once, so a side effect outside Fisher's session can happen twice.";
-
-    /// <inheritdoc />
-    public override string CorrectionReachTenant(string tenantId) =>
-        $" With tenant {tenantId} selected, Fisher does this in that tenant's file, and it is not limited to that tenant: the high water mark and the progression rows belong to the file, so every tenant stored in it is affected. It is refused unless you may change that database as a whole, or it holds this tenant and no other.";
-
-    /// <inheritdoc />
-    public override string CorrectionReachEveryDatabase(string names) =>
-        " With no tenant selected, Fisher does this in every database of this store, not only the " + $"one selected{names}. It is refused unless you may change every one of them.";
-
-    /// <inheritdoc />
-    /// <remarks>Not reached: Fisher numbers its events store-wide.</remarks>
-    public override string TenantPartitionedMarkAll => " This store numbers its events across every tenant, so there is one mark per database and no tenant has a mark of its own.";
-
-    /// <inheritdoc />
-    /// <remarks>Not reached: Fisher numbers its events store-wide.</remarks>
-    public override string TenantPartitionedMark(string tenant) =>
-        " This store numbers its events across every tenant, so tenant " + tenant + " has no mark of its own.";
-
-    /// <inheritdoc />
-    public override string TenantReachMark(string tenant) =>
-        " With tenant " + tenant + " selected, Fisher does this in that tenant's file. It is still refused unless you may change that database as a whole, or it holds this tenant and no other.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureNone => " Fisher first ensures the event store's storage, which under this database's AutoCreate (None) creates nothing.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureTenant(string mode) =>
-        " Fisher first ensures the event store's storage under this database's AutoCreate (" + mode + "): the first time this process asks, that may create the event store's tables, or migrate them to what the store declares, before the mark is written.";
-
-    /// <inheritdoc />
-    public override string StorageEnsureEveryDatabase(string mode) =>
-        " Fisher first ensures the event store's storage in each database it reaches, under each database's own AutoCreate (this one's is " + mode + "): the first time this process asks, wherever that is not None, it may create the event store's tables, or migrate them to what the store declares, before the mark is written.";
-
-    /// <inheritdoc />
-    public override string OrphanHandOver => "These rows are in fi_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision: Data Studio removes one only where the host enabled Capabilities.CorrectProgression and the write policy allows this visitor to change this database as a whole, after a confirmation. Fisher's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not, and also deletes the parked identities and the slice-index rows of the projection version the name belongs to, for every tenant: Data Studio does not offer a row whose projection is registered here at that version. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
-
-    /// <inheritdoc />
-    public override string OrphanCallLead => "From the host's own code, through Fisher - database is this database's FisherDatabase. This is the call the Remove button runs, where CorrectProgression is on:";
+    public override string OrphanCallLead => "From the host's own code, through Fisher - database is this database's FisherDatabase:";
 
     /// <inheritdoc />
     public override string OrphanSqlNote => "It removes one progression row in this database, and with it the parked identities and slice-index rows of the projection version the name belongs to, for every tenant: the documents and tables the projection wrote stay. Fisher's call runs on the file's own connection and leaves a missing table as it is. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.";
@@ -573,26 +528,12 @@ internal sealed class FisherStoreText : StoreText
             : null;
 
     /// <inheritdoc />
-    public override string RemoveOrphanMessage(string name, string? databaseAutoCreate, string? lastWritten) =>
-        "This removes the row " + name + " from fi_event_progression in this database, and with it the parked identities and slice-index rows of the projection version the name belongs to, for every tenant: the documents and tables the projection wrote stay. Fisher's call runs on the file's own connection and leaves a missing table as it is. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + ". " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.";
-
-    /// <inheritdoc />
-    public override string RemovalAlreadyGone(string name) =>
-        "The row " + name + " was already gone when Fisher's call was about to be made, so nothing was removed.";
-
-    /// <inheritdoc />
     /// <remarks>Not reached: Fisher numbers its events store-wide, so no projection has a row per tenant.</remarks>
     public override string TenantRowWithoutPartitioning(string projection) =>
         "One tenant's row of " + projection + ", and Fisher keeps no progression row per tenant: its daemon runs the store-wide agent only.";
 
     /// <inheritdoc />
     public override string UnclaimedShardName => "Not a shard name Fisher writes, so nothing this store registers claims it.";
-
-    /// <inheritdoc />
-    public override string FloorsTableMissing => "the first event, unless its code configures a start floor: this database has no fi_projection_floors, so none is stored";
-
-    /// <inheritdoc />
-    public override string FloorNoneNote => "Fisher replays from a start floor when one is stored for the projection - none is - or when its code subscribes from a sequence or a time, which Data Studio cannot see. Then fewer events are replayed, and a document that only events at or below the floor built is deleted and not rebuilt.";
 
     /// <inheritdoc />
     public override string RebuildingNotJudged => "not judged: being rebuilt, which starts the shard again from the beginning (or from its start floor)";
@@ -604,7 +545,7 @@ internal sealed class FisherStoreText : StoreText
     /// <inheritdoc />
     /// <remarks>Reached on a host whose coordinator is Fisher's own (<c>FisherDaemonHostedService</c>), which the module reports as <c>DaemonCoordination.Explicit</c>: it has no leadership loop.</remarks>
     public override string ExplicitCoordination(string running) =>
-        "Fisher's own coordinator, which has no leadership loop. An agent runs once something starts it, nothing restarts one that stops, and Start and Stop act at once. It runs " + running + " now.";
+        "Fisher's own coordinator, which has no leadership loop. An agent runs once something starts it, and nothing restarts one that stops. It runs " + running + " now.";
 
     /// <inheritdoc />
     public override string ForeignCoordination(string running) =>

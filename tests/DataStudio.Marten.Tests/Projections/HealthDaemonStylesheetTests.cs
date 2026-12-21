@@ -28,7 +28,6 @@ public class HealthDaemonStylesheetTests
     [InlineData(".ms-shard-trend {")]
     [InlineData(".ms-shard-trend-growing {")]
     [InlineData(".ms-shard-eta {")]
-    [InlineData(".ms-rebuild-drain-note {")]
     public void HEALTH_2_carries_the_rules_the_screen_uses(string rule)
     {
         int section = Stylesheet.Value.IndexOf("HEALTH-2.", StringComparison.Ordinal);

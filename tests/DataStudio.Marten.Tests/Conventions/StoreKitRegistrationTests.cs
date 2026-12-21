@@ -49,8 +49,6 @@ public class StoreKitRegistrationTests
         [
             (typeof(StoreSlots), ServiceLifetime.Singleton),
             (typeof(HealthDatabaseBound), ServiceLifetime.Singleton),
-            (typeof(StudioOperationTracker), ServiceLifetime.Singleton),
-            (typeof(DaemonControlState), ServiceLifetime.Singleton),
             (typeof(ProjectionLagHistory), ServiceLifetime.Singleton),
             (typeof(DeadLetterGroupCache), ServiceLifetime.Singleton),
             (typeof(EventTypeListingCache), ServiceLifetime.Singleton),

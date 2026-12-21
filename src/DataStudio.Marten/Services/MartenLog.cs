@@ -10,9 +10,10 @@ namespace DataStudio.Marten.Services;
 /// <remarks>
 /// <para>
 /// Moved out of <c>StudioLog.cs</c> by 0.5's split with their ids, levels and message templates unchanged: the schema
-/// apply (9206), projection rebuilds and daemon control (9209; 9207 and 9208, the rebuild's start and end, are the store kit's <c>StoreLog</c>), the document round trip (9211), and the
+/// apply (9206), the dead letters' rewind, which asks the daemon (9209), the document round trip (9211), and the
 /// operational anomalies of the daemon, the shard tracker, the projection summary and the event store (9212,
-/// 9215-9218). The LINQ events (9260-9264) are in <c>MartenLog.Query.cs</c>.
+/// 9215-9218). The LINQ events (9260-9264) are in <c>MartenLog.Query.cs</c>. 9207, 9208, 9225 and 9226 were the projection
+/// daemon's controls' and are retired in 3.2.0: an id is never reused (<c>docs/stability.md</c>).
 /// </para>
 /// <para>
 /// Every rule of <see cref="StudioLog" /> applies here too: an anomaly takes its level as a parameter, and every call
@@ -21,23 +22,17 @@ namespace DataStudio.Marten.Services;
 /// </remarks>
 internal static partial class MartenLog
 {
-    // Wave 6: 9206, 9207 and 9209 name the user, whose name is the host's identity's and can be shaped by a visitor, and the
+    // Wave 6: 9206, 9209 and 9265 name the user, whose name is the host's identity's and can be shaped by a visitor, and the
     // scope, so a site writes them only through the wrappers below, which escape and bound both (StudioLogValue.Cap) as the
     // shared audit dispatchers do; the generated templates are the *Raw methods, which RefusalLogValuesTests lets nothing
-    // but these wrappers call. H1: 9207's projection and 9209's operation and target too - a shard a circuit names reaches
-    // 9209 before the daemon has looked it up.
+    // but these wrappers call. H1: 9209's operation and target too - a projection a circuit names reaches 9209 before the
+    // daemon has looked it up.
 
     [LoggerMessage(EventId = 9206, Level = LogLevel.Information, Message = "Data Studio user {User} applied schema changes to store {StoreKey}, database {DatabaseId}: {Summary}")]
     public static partial void SchemaChangeAppliedRaw(this ILogger logger, string user, string storeKey, string databaseId, string summary);
 
     [LoggerMessage(EventId = 9209, Level = LogLevel.Information, Message = "Data Studio user {User} requested daemon control {Operation} on {Target} in store {StoreKey}, database {DatabaseId}")]
     public static partial void DaemonControlRequestedRaw(this ILogger logger, string user, string operation, string target, string storeKey, string databaseId);
-
-    [LoggerMessage(EventId = 9225, Level = LogLevel.Information, Message = "Data Studio user {User} is removing the orphaned progression row {Row} from store {StoreKey}, database {DatabaseId}")]
-    public static partial void OrphanedProgressionRemovalRequestedRaw(this ILogger logger, string user, string row, string storeKey, string databaseId);
-
-    [LoggerMessage(EventId = 9226, Level = LogLevel.Information, Message = "Data Studio refused user {User}'s removal of the progression row {Row} from store {StoreKey}, database {DatabaseId}: {Reason}")]
-    public static partial void OrphanedProgressionRemovalRefusedRaw(this ILogger logger, string user, string row, string storeKey, string databaseId, string reason);
 
     [LoggerMessage(EventId = 9265, Level = LogLevel.Information, Message = "Data Studio user {User} read the per-tenant row estimates and last events of {Tenants} tenants in store {StoreKey}, database {DatabaseId}")]
     public static partial void TenantVolumesReadRaw(this ILogger logger, string user, int tenants, string storeKey, string databaseId);
@@ -51,26 +46,6 @@ internal static partial class MartenLog
     {
         (user, storeKey, databaseId) = (StudioLogValue.Cap(user), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
         logger.TenantVolumesReadRaw(user, tenants, storeKey, databaseId);
-    }
-
-    /// <summary>9225, with the user's name, the row's name and the scope escaped and bounded.</summary>
-    /// <remarks>
-    /// Written after the service has read the table again and found the row, immediately before Marten's call. The name is still
-    /// the circuit's - the page sends the name of the row it drew - so it is the visitor's text, and is capped (H1).
-    /// </remarks>
-    public static void OrphanedProgressionRemovalRequested(this ILogger logger, string user, string row, string storeKey, string databaseId)
-    {
-        (user, row, storeKey, databaseId) =
-            (StudioLogValue.Cap(user), StudioLogValue.Cap(row), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
-        logger.OrphanedProgressionRemovalRequestedRaw(user, row, storeKey, databaseId);
-    }
-
-    /// <summary>9226, with the user's name, the row's name and the scope escaped and bounded.</summary>
-    public static void OrphanedProgressionRemovalRefused(this ILogger logger, string user, string row, string storeKey, string databaseId, string reason)
-    {
-        (user, row, storeKey, databaseId) =
-            (StudioLogValue.Cap(user), StudioLogValue.Cap(row), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
-        logger.OrphanedProgressionRemovalRefusedRaw(user, row, storeKey, databaseId, reason);
     }
 
     /// <summary>9206, with the user's name and the scope escaped and bounded.</summary>
@@ -94,8 +69,8 @@ internal static partial class MartenLog
 
     /// <summary>9209, with the user's name, the operation, its target and the scope escaped and bounded.</summary>
     /// <remarks>
-    /// The target is what the circuit named: a shard an agent control was asked for is the visitor's text until the daemon
-    /// has looked it up, and the line is written before it does - so it is bounded and escaped like the scope (H1).
+    /// The target is what the circuit named: a projection the dead letters' rewind was asked for is the visitor's text until
+    /// the daemon has looked it up, and the line is written before it does - so it is bounded and escaped like the scope (H1).
     /// </remarks>
     public static void DaemonControlRequested(this ILogger logger, string user, string operation, string target, string storeKey, string databaseId)
     {

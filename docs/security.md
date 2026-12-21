@@ -111,10 +111,8 @@ it rather than let it through. Anything that is not tenant-scoped is asked that 
 visitor has selected: `BrowseDatabase` and `ViewDefinitions` are always authorized against `TenantId = null` (with
 `Capability = "BrowseDatabase"` or `"ViewDefinitions"`), because no tenant filters a Quartz or legacy table, and a handler that
 confines people to their own tenant therefore refuses them the database browser — which is the point.
-`RunSql`, the dead-letter rewind, the progression corrections, rebuilds and a schema apply are asked the
-same way, because each of them reaches every tenant in the database (the operations are narrowed to the
-tenant only when the database holds that tenant alone; removing an orphaned progression row never is, and is always asked
-and audited as the database with no tenant). One rewind is the exception: on a store with
+`RunSql`, the dead-letter rewind and a schema apply are asked the same way, because each of them reaches every
+tenant in the database (the operations are narrowed to the tenant only when the database holds that tenant alone). One rewind is the exception: on a store with
 `Events.UseTenantPartitionedEvents`, since Marten 9.51 with JasperFx 2.91, the dead-letter rewind is the daemon's
 per-tenant one - it stops, rewinds and restarts only that tenant's agents and deletes only that tenant's dead
 letters - so it is asked about the dead letter's tenant, and it is offered only where the daemon in this process
@@ -136,9 +134,7 @@ the group and the count.
 The database-wide rewind has the same shape under HotCold: the daemon's `RewindSubscriptionAsync` restarts every agent
 of the subscription in the daemon it is asked of, whether or not that daemon ran them (JasperFx 2.74 and 2.95). So it is
 refused on a node that does not hold the leadership lock of every one of the projection's shards - asked of the
-coordinator's own distributor, in memory - and made from the node that leads it; a Start of a shard another node leads
-is refused the same way. The Marten module's pause keeps a node's locks, so a lock it does not hold while paused is another
-node's, or nobody's.
+coordinator's own distributor, in memory - and made from the node that leads it.
 
 `BrowsableSchemas` limits what the database browser's screens show, not what can be read: the SQL console
 reads whatever the connection's role can, in any schema. `SqlConsoleRole` is the real boundary for both,
@@ -165,18 +161,17 @@ application is being built.
 
 ## The capability model
 
-Fourteen flags on `MartenCapabilities`, every one `false` by default:
+Eleven flags on `MartenCapabilities`, every one `false` by default:
 
-`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `ManageDeadLetters`, `ControlDaemon`,
-`RebuildProjections`, `CorrectProgression`, `ApplySchemaChanges`, `RunSql`, `BrowseDatabase`, `ViewDefinitions`,
-`ViewDatabaseActivity`, `CompactStreams`, `RunLinqQueries`.
+`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `ManageDeadLetters`, `ApplySchemaChanges`, `RunSql`,
+`BrowseDatabase`, `ViewDefinitions`, `ViewDatabaseActivity`, `CompactStreams`, `RunLinqQueries`.
 
 Five of them are reads rather than writes — `RunSql`, `BrowseDatabase` and `ViewDefinitions` read beyond what Marten
 declares, `ViewDatabaseActivity` reads other sessions and their statements, and `RunLinqQueries` evaluates an
 expression somebody typed — and they are treated as writes for authorization, because they are the dangerous
 reads. `CompactStreams` is a write that deletes events: what it does is in [`compaction.md`](compaction.md).
 
-`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all fourteen whatever
+`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all eleven whatever
 they say, and so does `DataStudioOptions.ReadOnly`, which overrides every module's capabilities alike. A module's switch
 turns off that module's only: it never turns another module's capabilities off, so a host that wants the Kafka module read-only
 sets the shell's.
@@ -498,8 +493,8 @@ nothing audited, and its model shared by every visitor of the store.
 ### What `IsDocumentTypeVisible` hides
 
 `IsDocumentTypeVisible` hides document types: their collections, rows, counts, findings and plans, and the Event flow's
-outputs. It does not hide projections or events. A projection is named by its own name on Projections, in its rebuild
-dialog, in the daemon's findings and in Events › Event flow even when every document it writes is hidden, and the flow names
+outputs. It does not hide projections or events. A projection is named by its own name on Projections, in a dead letter's
+rewind dialog, in the daemon's findings and in Events › Event flow even when every document it writes is hidden, and the flow names
 the event types such a projection declares; a snapshot or single-stream projection is often named after its aggregate type.
 The event screens - Streams, a stream's events and their JSON, Event types with each type's .NET name (`Compacted<T>` names
 its `T`), LINQ over events and an event type's shape check - show every event the store holds, a hidden aggregate's streams
@@ -651,7 +646,7 @@ What differs from the Marten module is the engine under it:
 
 - **A read never provisions (D54).** The module reads Fisher's tables with its own statements on the SQLite module's connection, which is the guard (D52, above), and calls nothing of Fisher, JasperFx or
   Weasel that creates a file or a table, migrates, opens a session or registers a tenant. A tenant whose file does not exist is listed and never opened.
-- **A change is a capability's and Fisher's.** An edit, a delete, an archive, a compaction, a daemon control, a rebuild, a progression correction and a schema change each pass the capability, the scope
+- **A change is a capability's and Fisher's.** An edit, a delete, an archive, a compaction and a schema change each pass the capability, the scope
   and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page applies one file at a time, behind a typed confirmation, and Fisher's migration
   can rebuild a table or drop a column: it is not additive. The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
 - **Dead letters are read-only**, because Fisher 2.0.0 has no operation for them.
@@ -958,17 +953,13 @@ A checklist for a deployment that is not a demo:
 6. **`SqlConsoleRole`**, if `RunSql` is on at all.
 7. **`QueryTimeout`, `MaxPageSize`, `MaxSqlConsoleRows`, `ExactCountThreshold`** — the limits that keep
    an admin UI from becoming a denial of service against the database it exists to help you understand.
-8. **`RebuildShardTimeout`**, if `RebuildProjections` is on. A rebuild drops the projection's tables
-   *before* the timeout starts applying to the replay, so a timeout that is too short leaves the tables
-   empty and the operation failed.
-9. **Log retention for event ids 9200–9299, 9300–9329 and 9400–9519.** The Activity page is a 500-entry
+8. **Log retention for event ids 9200–9299, 9300–9329 and 9400–9519.** The Activity page is a 500-entry
    in-memory ring that dies with the process; your own `ILogger` is the copy that survives a deployment.
-10. **Browser security headers** — CSP, HSTS, frame options — are your application's, as they are for
+9. **Browser security headers** — CSP, HSTS, frame options — are your application's, as they are for
     every other page it serves. The studio sets none and would be wrong to. Its stylesheet and script are
     served under `{Path}/_content/DataStudio/`; a policy that names assets must name that path.
 
-In the Postgres module, item 3 is `SourceAuthorizationPolicy`, item 8 does not apply, and the capabilities of item 5 are
-its four reads.
+In the Postgres module, item 3 is `SourceAuthorizationPolicy`, and the capabilities of item 5 are its four reads.
 
 ## Audit events
 
@@ -995,13 +986,13 @@ a statement out of the record.
 | 9204 | `SqlExecuted` — the statement, elapsed milliseconds, row count | Information |
 | 9205 | `SqlRejected` — the statement and why it was refused | Information |
 | 9206 | `SchemaChangeApplied` — the summary of what was applied | Information |
-| 9207 | `ProjectionRebuildStarted` | Information |
-| 9208 | `ProjectionRebuildFinished` — elapsed milliseconds and the outcome | Information |
-| 9209 | `DaemonControlRequested` — the operation and its target | Information |
+| 9207 | Retired in 3.2.0 (`ProjectionRebuildStarted`); never reused | - |
+| 9208 | Retired in 3.2.0 (`ProjectionRebuildFinished`); never reused | - |
+| 9209 | `DaemonControlRequested` — the operation (a dead letter's rewind) and its target | Information |
 | 9210 | `StoreUnavailable` — a registered store that would not build, and why | Warning |
 | 9211 | `DocumentWriteRoundTripDropped` — a save whose round trip dropped properties, counted and named | Warning |
-| 9225 | `OrphanedProgressionRemovalRequested` — the row being removed, its store and database | Information |
-| 9226 | `OrphanedProgressionRemovalRefused` — the re-check declined the row, and why | Information |
+| 9225 | Retired in 3.2.0 (`OrphanedProgressionRemovalRequested`); never reused | - |
+| 9226 | Retired in 3.2.0 (`OrphanedProgressionRemovalRefused`); never reused | - |
 | 9232 | `ActionRefused` — user, action, target, store, database, tenant, the capability the refusal names (or `(none)`) and the reason: the studio's own guard said no before the operation ran | Information |
 | 9235 | `TableRowsRead` — the first read of a relation's rows per signature: the relation, the filter as typed and the sort | Information |
 | 9236 | `TableRowOpened` — a row opened, a cell expanded or a key followed: the relation and the row's key | Information |

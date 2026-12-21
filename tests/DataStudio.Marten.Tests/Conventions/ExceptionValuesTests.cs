@@ -22,7 +22,6 @@ public class ExceptionValuesTests
     {
         { "UnknownProjection", ProjectionDataService.UnknownProjection(Hostile).Message },
         { "UnknownAsyncProjection", EventDataService.UnknownAsyncProjection(Hostile).Message },
-        { "UnprovisionedTenant", ProjectionDataService.UnprovisionedTenant("default", Hostile).Message },
         { "ParseId uuid", DocumentQueryBuilder.ParseId(DocumentIdColumnType.Uuid, Hostile).Error! },
         { "ParseId int4", DocumentQueryBuilder.ParseId(DocumentIdColumnType.Int4, Hostile).Error! },
         { "ParseId int8", DocumentQueryBuilder.ParseId(DocumentIdColumnType.Int8, Hostile).Error! },

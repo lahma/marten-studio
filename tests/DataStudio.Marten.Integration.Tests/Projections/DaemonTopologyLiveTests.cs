@@ -1,7 +1,6 @@
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Services;
 using JasperFx.Events.Daemon;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,9 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
 /// <summary>
-/// M7 under Solo, live: the card says this process runs every shard itself, and while Data Studio's pause holds, a Stop
-/// with no agent here and a Start of an agent already running are refused as the no-ops they are - while the Start that
-/// starts something is made.
+/// M7 under Solo, live: the card says this process runs every shard itself.
 /// </summary>
 public class DaemonTopologySoloLiveTests(PostgresFixture postgres) : ProjectionsTestBase(postgres)
 {
@@ -20,7 +17,7 @@ public class DaemonTopologySoloLiveTests(PostgresFixture postgres) : Projections
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [PostgresFact]
-    public async Task Solo_runs_every_shard_here_and_a_paused_node_refuses_the_starts_and_stops_that_would_do_nothing()
+    public async Task Solo_runs_every_shard_here()
     {
         ProjectionsView view = await Fixture.UseAsync(service => service.GetProjectionsAsync(Fixture.Scope, Token));
 
@@ -29,40 +26,12 @@ public class DaemonTopologySoloLiveTests(PostgresFixture postgres) : Projections
         view.Daemon.IsHotCold.Should().BeFalse();
         view.Daemon.LeadsHere(Shard).Should().BeTrue("Solo holds every set, with no lock");
         DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon).Should().StartWith("Solo: this process runs every async shard of this database itself");
-
-        try
-        {
-            await Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token));
-
-            await ProjectionsFixture.WaitForAsync(
-                async () => (await Fixture.UseAsync(service => service.GetProjectionsAsync(Fixture.Scope, Token))).Daemon.Agents.Count == 0,
-                "the paused coordinator to leave no agents running",
-                cancellationToken: Token);
-
-            DaemonControlResult stop = await Fixture.UseAsync(service => service.StopAgentAsync(Fixture.Scope, Shard, Token));
-            stop.Applied.Should().BeFalse();
-            stop.Reason.Should().Be(DaemonTopologyWording.NothingToStop(Shard, hotCold: false), "the pause stopped every agent");
-
-            DaemonControlResult start = await Fixture.UseAsync(service => service.StartAgentAsync(Fixture.Scope, Shard, Token));
-            start.Applied.Should().BeTrue(start.Reason);
-
-            DaemonControlResult again = await Fixture.UseAsync(service => service.StartAgentAsync(Fixture.Scope, Shard, Token));
-            again.Applied.Should().BeFalse();
-            again.Reason.Should().Be(DaemonTopologyWording.AlreadyRunning(Shard), "JasperFx's start is idempotent, and started nothing");
-
-            Fixture.ActionLog.GetLatest().Where(static x => x.Action is "StartAgent" or "StopAgent")
-                .Select(static x => x.Outcome).Should().BeEquivalentTo([StudioActionOutcome.Failed, StudioActionOutcome.Succeeded, StudioActionOutcome.Failed], "two refusals and one start, each audited");
-        }
-        finally
-        {
-            await Fixture.UseAsync(service => service.ResumeDaemonAsync(Fixture.Scope, Token));
-        }
     }
 }
 
 /// <summary>
-/// M7 under HotCold, external management and no daemon, live: which agents this node runs, and what Start, Stop and Rewind
-/// do here - from the leadership the coordinator's own distributor holds, at the floor and at the latest-tested Marten.
+/// M7 under HotCold, external management and no daemon, live: which agents this node runs, and what a rewind does here -
+/// from the leadership the coordinator's own distributor holds, at the floor and at the latest-tested Marten.
 /// </summary>
 /// <param name="postgres">The assembly's container.</param>
 public class DaemonTopologyLiveTests(PostgresFixture postgres)
@@ -73,11 +42,10 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
     /// <summary>
     /// Two HotCold nodes over one database: the leader holds every shard's lock and says so, the follower holds none and
-    /// says that - and with Data Studio's pause in effect on the follower, a Start there is refused as an agent beside the
-    /// leader's, a Stop as one that stops nothing, and a rewind as one that would restart the agents beside the leader's.
+    /// says that - and a rewind asked of the follower is refused as one that would restart the agents beside the leader's.
     /// </summary>
     [PostgresFact]
-    public async Task Under_HotCold_the_leader_leads_and_the_follower_refuses_to_run_an_agent_beside_it()
+    public async Task Under_HotCold_the_leader_leads_and_the_follower_refuses_to_rewind_beside_it()
     {
         const string schema = "m7_topology_hotcold";
 
@@ -113,21 +81,6 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
         long before = await leader.ShardPositionAsync(Shard, postgres);
 
-        // The per-agent controls are offered, under a loop, only while Data Studio's pause holds - so the follower is paused.
-        await follower.ProjectionsAsync(async x =>
-        {
-            await x.PauseDaemonAsync(follower.Scope, Token);
-            return true;
-        });
-
-        DaemonControlResult start = await follower.ProjectionsAsync(x => x.StartAgentAsync(follower.Scope, Shard, Token));
-        start.Applied.Should().BeFalse();
-        start.Reason.Should().Be(DaemonTopologyWording.LedElsewhere(Shard), "the leader runs it, and a pause keeps the follower's locks as they were");
-
-        DaemonControlResult stop = await follower.ProjectionsAsync(x => x.StopAgentAsync(follower.Scope, Shard, Token));
-        stop.Applied.Should().BeFalse();
-        stop.Reason.Should().Be(DaemonTopologyWording.NothingToStop(Shard, hotCold: true));
-
         await using (AsyncServiceScope circuit = follower.Services.CreateAsyncScope())
         {
             IEventDataService events = circuit.ServiceProvider.GetRequiredService<IEventDataService>();
@@ -139,8 +92,8 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
         (await leader.ShardPositionAsync(Shard, postgres)).Should().BeGreaterThanOrEqualTo(before, "the follower rewound nothing");
         follower.Services.GetRequiredService<StudioActionLogService>().GetLatest()
-            .Where(static x => x.Action is "StartAgent" or "StopAgent" or EventDataService.RewindSubscriptionAction)
-            .Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed, "a start the leader's loop would undo, a stop of nothing and a rewind the leader holds are the daemon's state, never a refusal");
+            .Where(static x => x.Action == EventDataService.RewindSubscriptionAction)
+            .Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed, "a rewind the leader holds is the daemon's state, never a refusal");
     }
 
     /// <summary>An externally managed store's card says which system decides, and that the studio does not ask it.</summary>
@@ -156,10 +109,6 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
         view.Daemon.IsExternallyManaged.Should().BeTrue();
         view.Daemon.Coordination.Should().Be(DaemonCoordination.None, "the studio asks an external system's coordinator nothing");
         DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon).Should().StartWith("An external system - Wolverine's managed distribution, typically");
-
-        DaemonControlResult start = await host.ProjectionsAsync(x => x.StartAgentAsync(host.Scope, Shard, Token));
-        start.Applied.Should().BeFalse();
-        start.Reason.Should().Be(DaemonAccessor.ExternallyManagedExplanation);
     }
 
     /// <summary>A process that hosts no daemon says so in the card's own words, and adds no topology of its own.</summary>

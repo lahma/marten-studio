@@ -23,7 +23,14 @@ namespace DataStudio.Fisher.Tests.Support;
 /// </summary>
 internal sealed class FisherComponentContext : BunitContext
 {
-    public FisherComponentContext(Action<StoreOptions> store, Action<FisherOptions>? configure = null, Action<IServiceCollection>? register = null)
+    /// <param name="store">Configures the Fisher store the host registers.</param>
+    /// <param name="configure">Configures the module's options.</param>
+    /// <param name="register">The host's own registrations, before the module's.</param>
+    /// <param name="daemon">
+    /// Whether the application registers Fisher's own coordinator (<c>AddAsyncDaemon()</c>), which is not started: a test starts it
+    /// (<see cref="RunningDaemon" />) or leaves it as a host that has not started yet.
+    /// </param>
+    public FisherComponentContext(Action<StoreOptions> store, Action<FisherOptions>? configure = null, Action<IServiceCollection>? register = null, bool daemon = false)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
 
@@ -34,7 +41,12 @@ internal sealed class FisherComponentContext : BunitContext
         Services.AddAuthorization();
         Services.AddSingleton<AuthenticationStateProvider>(new TestAuthenticationStateProvider());
         register?.Invoke(Services);
-        Services.AddFisher(store);
+        FisherConfigurationExpression fisher = Services.AddFisher(store);
+        if (daemon)
+        {
+            fisher.AddAsyncDaemon();
+        }
+
         Services.AddDataStudio().AddFisher(configure);
 
         // The shell registers the circuit's own navigation manager and JavaScript runtime, which no one initialized here: bUnit's are the ones a test can read and answer.

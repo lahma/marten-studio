@@ -7,11 +7,8 @@ namespace DataStudio.Fisher
         public bool ArchiveStreams { get; set; }
         public bool BrowseDatabase { get; set; }
         public bool CompactStreams { get; set; }
-        public bool ControlDaemon { get; set; }
-        public bool CorrectProgression { get; set; }
         public bool DeleteDocuments { get; set; }
         public bool EditDocuments { get; set; }
-        public bool RebuildProjections { get; set; }
         public bool RunSql { get; set; }
         public bool ViewDefinitions { get; set; }
         public static DataStudio.Fisher.FisherCapabilities All() { }
@@ -27,7 +24,6 @@ namespace DataStudio.Fisher
         public int MaxSqlConsoleRows { get; set; }
         public System.TimeSpan QueryTimeout { get; set; }
         public bool ReadOnly { get; set; }
-        public System.TimeSpan RebuildShardTimeout { get; set; }
         public string? StoreAuthorizationPolicy { get; set; }
         public string? WriteAuthorizationPolicy { get; set; }
     }

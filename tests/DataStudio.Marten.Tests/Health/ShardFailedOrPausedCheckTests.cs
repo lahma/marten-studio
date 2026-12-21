@@ -94,27 +94,11 @@ public class ShardFailedOrPausedCheckTests
     [Fact]
     public void A_shard_being_rebuilt_is_stopped_on_purpose()
     {
-        DaemonInProcess rebuilding = DaemonInProcess.NotHosted with { StudioRebuilds = ["ShipmentTracker"] };
+        // The daemon's own IsRebuilding (3.2.0: the only source, the studio no longer rebuilds).
+        DaemonInProcess rebuilding = DaemonInProcess.NotHosted with { Rebuilding = ["ShipmentTracker:All"] };
 
         Evaluate([new DaemonShardRow("ShipmentTracker:All", 10, Now, Now, "Stopped", "boom", "ApplyEvent")], rebuilding)
             .Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_start_the_studio_saw_refused_is_evidence_with_its_classified_reason()
-    {
-        DaemonInProcess refused = DaemonInProcess.NotHosted with
-        {
-            StartRefusals = new Dictionary<string, StudioStartRefusal>
-            {
-                ["DailySales:All"] = new("default", "db", "DailySales:All", "AgentPaused", false, "refused", Now),
-            },
-        };
-
-        HealthFinding finding = Evaluate([new DaemonShardRow("DailySales:All", 10, Now, Now, "Paused", "boom")], refused).Findings.Single();
-
-        finding.Evidence.Should().Contain(x => x.Label == "Last start from Data Studio"
-            && x.Value.Contains(": AgentPaused, which a retry will not resolve on its own", StringComparison.Ordinal));
     }
 
     [Fact]

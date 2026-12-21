@@ -214,14 +214,13 @@ public class DaemonLookupOrderTests
     // ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// "Not hosted here" is also what a lookup that faulted answers. DB-0-fix refused pause and resume
-    /// only on "external", so a coordinator the accessor had just failed to get an answer from was paused
-    /// anyway. Both are refused now, and the coordinator's own pause and resume are never called.
+    /// "Not hosted here" is also what a lookup that faulted answers: a coordinator that threw, or one that answered with a
+    /// daemon not provably built against this database.
     /// </summary>
     [Theory]
     [InlineData("throws")]
     [InlineData("stray")]
-    public async Task Pause_and_resume_fail_as_failures_when_the_lookup_did_not_answer_Hosted(string fault)
+    public async Task A_lookup_that_did_not_answer_Hosted_is_not_hosted_here(string fault)
     {
         var coordinator = new CountingForeignCoordinator
         {
@@ -232,42 +231,8 @@ public class DaemonLookupOrderTests
 
         await using Harness harness = await Harness.CreateAsync(twoDatabases: true, coordinator: coordinator);
 
-        StudioScope scope = harness.ScopeFor(harness.Databases[0]).Scope;
-
         DaemonHosting hosting = await harness.Accessor.ForScopeAsync(harness.ScopeFor(harness.Databases[0]), Token);
         hosting.State.Should().Be(DaemonHostingState.NotHostedInThisProcess, "the lookup faulted");
-
-        await FluentActions.Invoking(() => harness.ProjectionData.PauseDaemonAsync(scope, Token))
-            .Should().ThrowAsync<StudioDaemonNotHostedException>();
-        await FluentActions.Invoking(() => harness.ProjectionData.ResumeDaemonAsync(scope, Token))
-            .Should().ThrowAsync<StudioDaemonNotHostedException>();
-
-        coordinator.PauseCalls.Should().Be(0, "a coordinator the lookup could not get a straight answer from is not paused blind");
-        coordinator.ResumeCalls.Should().Be(0);
-
-        harness.Accessor.CoordinatorForScope(harness.ScopeFor(harness.Databases[0]), hosting, out _)
-            .Should().BeNull("only a Hosted answer hands a coordinator out");
-
-        harness.Ring.GetLatest().Where(static x => x.Action is "PauseDaemon" or "ResumeDaemon")
-            .Should().HaveCount(2).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Failed);
-    }
-
-    /// <summary>The anti-vacuity half: a Hosted answer does reach the coordinator's pause and resume.</summary>
-    [Fact]
-    public async Task Pause_and_resume_reach_a_coordinator_whose_lookup_answered_Hosted()
-    {
-        var coordinator = new CountingForeignCoordinator();
-
-        await using Harness harness = await Harness.CreateAsync(twoDatabases: true, coordinator: coordinator);
-        coordinator.Lookup = () => TrackerOnlyDaemon.For(harness.Databases[0].Tracker);
-
-        StudioScope scope = harness.ScopeFor(harness.Databases[0]).Scope;
-
-        await harness.ProjectionData.PauseDaemonAsync(scope, Token);
-        await harness.ProjectionData.ResumeDaemonAsync(scope, Token);
-
-        coordinator.PauseCalls.Should().Be(1);
-        coordinator.ResumeCalls.Should().Be(1);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -408,17 +373,9 @@ public class ObservedTenancy : DispatchProxy
     private ITenancy? inner;
     private bool masterTableShape;
     private int findOrCreateDatabaseCalls;
-    private int getTenantCalls;
 
     /// <summary>How many times anything asked the tenancy to find or create a database by name.</summary>
     public int FindOrCreateDatabaseCalls => Volatile.Read(ref findOrCreateDatabaseCalls);
-
-    /// <summary>
-    /// How many times anything asked the tenancy for a tenant by id - <c>GetTenant</c> or
-    /// <c>GetTenantAsync</c> - which on a sharded or single-server tenancy provisions a tenant it does not
-    /// have.
-    /// </summary>
-    public int GetTenantCalls => Volatile.Read(ref getTenantCalls);
 
     /// <summary>
     /// Runs before every <c>BuildDatabases()</c> is forwarded - which is what <c>AllDatabases()</c> is - so
@@ -443,10 +400,6 @@ public class ObservedTenancy : DispatchProxy
         {
             case "FindOrCreateDatabase":
                 Interlocked.Increment(ref findOrCreateDatabaseCalls);
-                break;
-
-            case "GetTenant" or "GetTenantAsync":
-                Interlocked.Increment(ref getTenantCalls);
                 break;
 
             case "BuildDatabases":
@@ -477,27 +430,15 @@ internal sealed class CountingForeignCoordinator : MartenCoordinator
     /// <summary>What <see cref="AllDaemonsAsync" /> answers.</summary>
     public Func<IReadOnlyList<IProjectionDaemon>> Set { get; set; } = static () => [];
 
-    public int PauseCalls { get; private set; }
-
-    public int ResumeCalls { get; private set; }
-
     public IProjectionDaemon DaemonForMainDatabase() => Lookup();
 
     public ValueTask<IProjectionDaemon> DaemonForDatabase(string databaseIdentifier) => ValueTask.FromResult(Lookup());
 
     public ValueTask<IReadOnlyList<IProjectionDaemon>> AllDaemonsAsync() => ValueTask.FromResult(Set());
 
-    public Task PauseAsync()
-    {
-        PauseCalls++;
-        return Task.CompletedTask;
-    }
+    public Task PauseAsync() => Task.CompletedTask;
 
-    public Task ResumeAsync()
-    {
-        ResumeCalls++;
-        return Task.CompletedTask;
-    }
+    public Task ResumeAsync() => Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

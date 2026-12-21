@@ -7,25 +7,16 @@
 @inject IParkedIdentityDataService ParkedData
 @inject StudioState State
 @inject StudioPreferences Preferences
-@inject StudioCapabilityGuard Capabilities
-@inject StudioAuthorization Authorization
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject ToastService Toasts
 @inject IStoreSettings Settings
 @inject StoreSlots Slots
-@inject IEventDataService EventData
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 
 <PageTitle>Projections</PageTitle>
 
 <div class="ms-page ms-projections">
-    @* D08 for the rebuild dialog: the same slot, drawing nothing - it only reads the advisor's cache and says what it found, and the page words the warning itself. *@
-    @if (Slots.HealthBanner is { } rebuildHealth)
-    {
-        <DynamicComponent Type="rebuildHealth" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, RebuildCodes, StoreHealthBannerSlot.Silent, null, bannerTick, RebuildFindingsCallback(State.ActiveScope))" />
-    }
-
     @* D55: the legend and the explanations are the header's About, word for word; the status line, the table and what changes how to read them are the page. *@
     <PageHeader Title="Projections" AboutKey="store/projections" About="@AboutFragment()">
         <Actions>
@@ -135,135 +126,10 @@
                           HighWaterMark="view.HighWaterMark"
                           Explanation="@view.Daemon.Explanation"
                           Topology="@DaemonTopologyWording.Describe(Text, view.Daemon)"
-                          IsPausedByStudio="view.Daemon.IsPausedByStudio"
-                          PausedByUser="@view.Daemon.PausedByStudio?.User"
-                          PausedAtText="@PausedAtText"
-                          ControlExplanation="@DaemonControlMessages.PauseIsProcessWide"
                           PausedOrFailed="needAttention.Length"
                           PausedOrFailedHref="@(firstAttention is null ? null : ShardHref(firstAttention))"
                           OnPausedOrFailed="@(() => RevealRowAsync(firstAttention is null ? null : EventLinks.ShardAnchor(firstAttention)))"
-                          DetailsTitle="@Text.DaemonDetails"
-                          HasControls="!Capabilities.ReadOnly">
-            <Notices>
-                @* What changes how to read the page stays visible under the status line whatever the visitor folds (D55): why a control is refused, the capability that is off, the
-                   write policy's refusal and the outcome of the visitor's own action. Nothing for a read-only studio. *@
-                @if (!Capabilities.ReadOnly)
-                {
-                    @if (ControlEnabled && AgentControlRefusal is { Length: > 0 })
-                    {
-                        @* Why the per-shard Start and Stop buttons below are disabled. On the page rather
-                           than only in hover text, because it names the thing to do about it. *@
-                        <p class="ms-muted ms-daemon-explanation ms-shard-control-hint">@AgentControlRefusal</p>
-                    }
-
-                    @if (agentRefusal is { Length: > 0 })
-                    {
-                        @* A refusal that came back from the service after the button was clicked anyway. A
-                           hint and not an error toast: nothing failed, and nothing was changed. *@
-                        <p class="ms-muted ms-daemon-explanation ms-agent-refusal" role="status">@agentRefusal</p>
-                    }
-
-                    @if (!ExternallyManaged && !Capabilities.IsEnabled(StudioCapability.ControlDaemon))
-                    {
-                        <CapabilityDisabled Capability="@nameof(StudioCapability.ControlDaemon)"
-                                            Action="Pausing and resuming the projection daemon" />
-                    }
-
-                    @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
-                    {
-                        <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
-                                            Action="Advancing the high water mark and correcting progression" />
-                    }
-
-                    @* One sentence per capability the policy refused this visitor, under the controls it
-                       disabled. Each is its own line because a policy is free to allow a pause and refuse a
-                       rebuild, and a reader has to be able to tell which button the sentence is about. *@
-                    <WriteRefusal Refused="@(!ExternallyManaged && RefusedByPolicy(StudioCapability.ControlDaemon))"
-                                  Capability="@nameof(StudioCapability.ControlDaemon)" />
-                    <WriteRefusal Refused="RefusedByPolicy(StudioCapability.CorrectProgression)"
-                                  Capability="@nameof(StudioCapability.CorrectProgression)" />
-
-                    @if (!DaemonHostedHere && !ExternallyManaged)
-                    {
-                        <p class="ms-muted ms-daemon-unavailable">
-                            Start, stop and rebuild are unavailable because no async daemon is hosted in this
-                            process. Progress below is read from the database and is current either way.
-                        </p>
-                    }
-                }
-            </Notices>
-            <Controls>
-                @if (!Capabilities.ReadOnly)
-                {
-                    <div class="ms-daemon-actions ms-actions">
-                        @* Hidden rather than disabled for an externally managed store: there is no option a
-                           host could set to make them work here - they belong to the system that runs the
-                           projections - and the card has already said so. The progression corrections stay:
-                           they are writes against the progression table and need no daemon. *@
-                        @if (!ExternallyManaged)
-                        {
-                            <button type="button"
-                                    class="ms-btn ms-daemon-pause"
-                                    disabled="@(!ControlEnabled)"
-                                    title="@ControlTitle"
-                                    @onclick="() => AskAsync(PendingAction.PauseDaemon)">
-                                Pause daemon
-                            </button>
-                            <button type="button"
-                                    class="ms-btn ms-daemon-resume"
-                                    disabled="@(!ControlEnabled)"
-                                    title="@ControlTitle"
-                                    @onclick="() => AskAsync(PendingAction.ResumeDaemon)">
-                                Resume daemon
-                            </button>
-                            <button type="button"
-                                    class="ms-btn ms-daemon-restart-high-water"
-                                    disabled="@(!ControlEnabled)"
-                                    title="@ControlTitle"
-                                    @onclick="RestartHighWaterAsync">
-                                Restart high water
-                            </button>
-                        }
-                        <button type="button"
-                                class="ms-btn ms-daemon-advance-high-water"
-                                disabled="@(!CorrectEnabled)"
-                                title="@AdvanceTitle"
-                                @onclick="() => AskAsync(PendingAction.AdvanceHighWaterMark)">
-                            Advance high water mark
-                        </button>
-                        <button type="button"
-                                class="ms-btn ms-daemon-correct-progression"
-                                disabled="@(!CorrectEnabled)"
-                                title="@CorrectTitle"
-                                @onclick="() => AskAsync(PendingAction.CorrectProgression)">
-                            Correct progression
-                        </button>
-                    </div>
-                }
-            </Controls>
-        </DaemonStatusCard>
-
-        @if (operations.Count > 0)
-        {
-            <section class="ms-operations" aria-label="Running operations">
-                @foreach (StudioOperation operation in operations)
-                {
-                    <OperationStatus @key="operation.Id"
-                                     Id="@operation.Id"
-                                     Kind="@operation.Kind"
-                                     Target="@operation.Target"
-                                     State="@operation.State.ToString()"
-                                     IsRunning="operation.IsRunning"
-                                     Message="@operation.Message"
-                                     ElapsedMilliseconds="operation.ElapsedMilliseconds"
-                                     OnCancel="CancelCallback" />
-                }
-
-                @* A running operation's Cancel is gated as a rebuild is, and is not drawn when refused: its notice is this line (the rebuild's own is its menu item's). *@
-                <WriteRefusal Refused="@(!Capabilities.ReadOnly && Capabilities.IsEnabled(StudioCapability.RebuildProjections) && !mayRebuild && operations.Any(static x => x.IsRunning))"
-                              Capability="@nameof(StudioCapability.RebuildProjections)" />
-            </section>
-        }
+                          DetailsTitle="@Text.DaemonDetails" />
 
         @if (view.Projections.Count == 0)
         {
@@ -307,7 +173,6 @@
                             <th scope="col">Lag</th>
                             <th scope="col">Status</th>
                             <th scope="col" title="When the shard last advanced, from its progression row's last_updated, in the database server's time">Last progress</th>
-                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -326,22 +191,7 @@
                                            FlowHref="@FlowHref(projection.Name)"
                                            ParkedCount="ParkedOf(projection.Name, null)"
                                            ParkedHref="@ParkedHref(projection.Name, null, null)"
-                                           ParkedTitle="@ParkedTitle(ParkedOf(projection.Name, null))">
-                                <Actions>
-                                    @* A subscription registered with Events.Subscribe(...) has no projection to rebuild: the
-                                       service refuses one by name, so it is not offered. *@
-                                    @if (!Capabilities.ReadOnly && !ExternallyManaged && !projection.IsSubscription)
-                                    {
-                                        @* D55 rule 5: a rebuild is rare and destructive, so it is an item of the row's menu, which opens the same confirmation (whose confirming button keeps the danger style).
-                                           An item that cannot be used is drawn and says why, never left out. *@
-                                        <MenuButton Text="@Text.MoreActions"
-                                                    Label="@(Text.MoreActions + ": " + projection.Name)"
-                                                    Items="@RowMenu(projection.Name)"
-                                                    Owner="this"
-                                                    DisabledItems="@(RebuildEnabledFor(projection.Name) ? null : OnlyItemDisabled)" />
-                                    }
-                                </Actions>
-                            </ProjectionRow>
+                                           ParkedTitle="@ParkedTitle(ParkedOf(projection.Name, null))" />
 
                             @foreach (ShardProgress shard in ShardsOf(projection))
                             {
@@ -364,8 +214,7 @@
                                             <span class="ms-chip ms-chip-flat ms-badge ms-shard-composite-member"
                                                   title="@($"A member of the composite projection {shard.ProjectionName}: its agent advances this row in its own batch")">member</span>
                                         }
-                                        @* M7: under HotCold a shard runs on whichever node holds its leadership lock - said per row,
-                                           because it decides what Start and Stop on this row can do from here. *@
+                                        @* M7: under HotCold a shard runs on whichever node holds its leadership lock - said per row. *@
                                         @if (view.Daemon.IsHotCold && !shard.IsCompositeMember && view.Daemon.LeadsHere(shard.ShardName) is { } leads)
                                         {
                                             <span class="@(leads ? "ms-chip ms-chip-flat ms-badge ms-shard-node ms-shard-node-here" : "ms-chip ms-chip-flat ms-badge ms-shard-node ms-shard-node-elsewhere")"
@@ -468,29 +317,6 @@
                                             <span class="ms-chip ms-chip-flat ms-chip-info ms-chip-square ms-badge ms-shard-rebuilding" title="@RebuildingBy(shard.ProjectionName)">rebuilding</span>
                                         }
                                     </td>
-                                    <td class="ms-table-cell ms-table-cell-actions">
-                                        @* A composite's member has no agent of its own: the composite's shard, above it, is what starts and stops. *@
-                                        @if (!Capabilities.ReadOnly && !ExternallyManaged && !shard.IsCompositeMember)
-                                        {
-                                            @* Disabled, never hidden, while the coordinator is running: the
-                                               option has to stay discoverable, and the hover text - like the
-                                               hint on the card - says exactly what would make it work. *@
-                                            <button type="button"
-                                                    class="ms-btn ms-btn-sm ms-shard-start"
-                                                    disabled="@(!AgentControlEnabled || IsRebuilding(shard.ProjectionName) || StartNoOp(shard) is not null)"
-                                                    title="@StartTitle(shard)"
-                                                    @onclick="() => StartAgentAsync(shard.ShardName)">
-                                                Start
-                                            </button>
-                                            <button type="button"
-                                                    class="ms-btn ms-btn-sm ms-shard-stop"
-                                                    disabled="@(!AgentControlEnabled || StopNoOp(shard) is not null)"
-                                                    title="@StopTitle(shard)"
-                                                    @onclick="() => StopAgentAsync(shard.ShardName)">
-                                                Stop
-                                            </button>
-                                        }
-                                    </td>
                                 </tr>
                             }
                         }
@@ -591,9 +417,8 @@
             @* M4: progression rows nothing this store registers advances - 0.5's "Unregistered shards", less the rows that
                were never orphans (a subscription's, and each tenant's row of a registered shard), which are drawn under
                their projection above. Counted for everyone the scope admits, named only for a visitor the store policy
-               allows for the whole database. 1.2-PROJ: a row the daemon may not read can be removed with Marten's own
-               DeleteProjectionProgressByShardNameAsync under CorrectProgression - the studio writes no DML of its own (D6) -
-               and the statements stay as text for the host's own migrations. *@
+               allows for the whole database. The store's own call that removes a row the daemon may not read, and the statement
+               for the host's own migrations, are shown as text: the studio runs neither. *@
             <section class="ms-orphaned-progression" aria-labelledby="ms-orphaned-progression-title">
                 <h2 class="ms-section-title" id="ms-orphaned-progression-title">@OrphanWording.Heading</h2>
                 <p class="ms-orphaned-progression-count"><strong>@OrphanWording.Count(view.Orphans.Count)</strong></p>
@@ -611,7 +436,6 @@
                                     <th scope="col">Position</th>
                                     <th scope="col" title="@(Text.ProgressionTable + ".last_updated, in the database server's time")">Last written</th>
                                     <th scope="col">Why nothing advances it</th>
-                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -638,20 +462,6 @@
                                             @(orphan.LastUpdated is { } updated ? Preferences.FormatInSelectedTimeZone(updated) : "not recorded")
                                         </td>
                                         <td class="ms-table-cell ms-orphaned-progression-reason">@orphan.Explanation</td>
-                                        <td class="ms-table-cell ms-table-cell-actions">
-                                            @* Beside Marten's call, and only where that call is shown: a row the daemon may still read, or
-                                               whose name cannot be shown as what it is, is not offered. The service checks all of it again. *@
-                                            @if (orphan.RemovalCall is not null)
-                                            {
-                                                <button type="button"
-                                                        class="ms-btn ms-btn-sm ms-orphan-remove"
-                                                        disabled="@(!RemoveOrphanEnabled)"
-                                                        title="@RemoveOrphanTitle"
-                                                        @onclick="() => AskRemoveOrphanAsync(orphan.Name)">
-                                                    Remove
-                                                </button>
-                                            }
-                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -660,21 +470,7 @@
 
                     @if (view.Orphans.RemovalCalls.Count > 0)
                     {
-                        @if (!Capabilities.IsEnabled(StudioCapability.CorrectProgression))
-                        {
-                            <CapabilityDisabled Capability="@nameof(StudioCapability.CorrectProgression)"
-                                                Action="Removing an orphaned progression row" />
-                        }
-
-                        @* Asked at the database as a whole, as the service asks it: not the URL's tenant-scoped answer the Advance buttons use. *@
-                        <WriteRefusal Refused="@(Capabilities.IsEnabled(StudioCapability.CorrectProgression) && !mayRemoveOrphan)"
-                                      Capability="@nameof(StudioCapability.CorrectProgression)" />
-                    }
-
-                    @if (view.Orphans.RemovalCalls.Count > 0)
-                    {
-                        @* Marten's call is what the Remove button runs, so it is not under the heading that says the studio never
-                           runs what is under it - that is the SQL's alone. *@
+                        @* The store's own call, for the host's own code: the studio runs neither it nor the SQL below. *@
                         <div class="ms-orphaned-progression-call">
                             <p class="ms-muted">@Text.OrphanCallLead</p>
                             <pre class="ms-orphaned-progression-statements ms-orphaned-progression-calls"><code>@string.Join("\n", view.Orphans.RemovalCalls)</code></pre>
@@ -693,50 +489,9 @@
             </section>
         }
     }
-
-    <RebuildDialog IsOpen="rebuild is not null"
-                   ProjectionName="@(rebuild?.ProjectionName ?? string.Empty)"
-                   EventsToReplay="rebuild?.EventsToReplay ?? 0"
-                   ReplayPhrase="@RebuildWording.ReplayPhrase(rebuild?.Floor)"
-                   ReplaysFrom="@RebuildWording.ReplaysFrom(Text, rebuild?.Floor)"
-                   FloorNote="@RebuildWording.FloorNote(Text, rebuild?.Floor)"
-                   Shards="rebuild?.ShardNames ?? []"
-                   Tables="rebuild?.TablesAffected ?? []"
-                   Lifecycle="@(rebuild?.Lifecycle.ToString() ?? string.Empty)"
-                   IsAsync="@(rebuild?.Lifecycle == JasperFx.Events.Projections.ProjectionLifecycle.Async)"
-                   Tenant="@State.ActiveScope?.TenantId"
-                   ShardTimeout="@(rebuild?.ShardTimeout ?? Settings.RebuildShardTimeout)"
-                   TimeoutOption="@Text.RebuildShardTimeoutOption"
-                   Estimate="@RebuildEstimate"
-                   EventTypesRead="@rebuildEventTypes"
-                   EventTypesHref="@(rebuild is null ? null : FlowHref(rebuild.ProjectionName))"
-                   ErrorPolicy="@rebuild?.ErrorPolicy?.Sentence()"
-                   ErrorPolicyDifference="@rebuild?.ErrorPolicy?.DifferenceSentence()"
-                   DrainNote="@DrainSentence"
-                   Warnings="rebuildWarnings"
-                   OnConfirm="ConfirmRebuildAsync"
-                   OnCancel="CancelRebuild" />
-
-    <ConfirmDialog IsOpen="pending is not PendingAction.None"
-                   Title="@PendingTitle"
-                   Message="@PendingMessage"
-                   OnConfirm="ConfirmPendingAsync"
-                   OnCancel="CancelPending" />
 </div>
 
 @code {
-    /// <summary>The actions that are confirmed but not typed out.</summary>
-    private enum PendingAction
-    {
-        None,
-        AdvanceHighWaterMark,
-        CorrectProgression,
-        CancelOperation,
-        PauseDaemon,
-        ResumeDaemon,
-        RemoveOrphan
-    }
-
     private readonly CancellationTokenSource pageCancellation = new();
 
     /// <summary>
@@ -798,40 +553,8 @@
         </text>;
     }
 
-    /// <summary>The set that disables a row menu's one item (Rebuild).</summary>
-    private static readonly IReadOnlySet<int> OnlyItemDisabled = new HashSet<int> { 0 };
-
-    /// <summary>
-    /// A projection row's menu of rare actions (D55 rule 5): Rebuild, and why it cannot be used when it cannot - the capability's option, the write policy's
-    /// refusal, no daemon here, or a rebuild already running. A refused item is disabled (<c>DisabledItems</c>) and its reason is its second line, which is the
-    /// refusal's notice; the guard stays here as well, because the state can change between drawing the menu and choosing the item, and the service refuses it
-    /// independently either way.
-    /// </summary>
-    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> RowMenu(string projectionName)
-    {
-        string reason = RebuildTitleFor(projectionName);
-
-        return
-        [
-            ("Rebuild", reason.Length > 0 ? reason : null, () => RebuildEnabledFor(projectionName) ? OpenRebuildAsync(projectionName) : Task.CompletedTask),
-        ];
-    }
-
     /// <summary>The identities the scope's projections parked, counted per projection and shard; a value of its own, so a failed or unsupported read never hides the projections.</summary>
     private ParkedCounts? parked;
-    private IReadOnlyList<StudioOperation> operations = [];
-    private RebuildScope? rebuild;
-    private PendingAction pending = PendingAction.None;
-    private string? pendingOperationId;
-
-    /// <summary>The orphaned progression row the Remove dialog is about, by the name the page drew.</summary>
-    private string? pendingOrphan;
-
-    /// <summary>The scope the Rebuild dialog was opened under: its confirmation acts on this and on nothing else (1.2-FINAL-FIX).</summary>
-    private StudioScope? rebuildDialogScope;
-
-    /// <summary>The scope the pending action's dialog was opened under: its confirmation acts on this and on nothing else (1.2-FINAL-FIX).</summary>
-    private StudioScope? pendingDialogScope;
     private IDisposable? liveLease;
     private bool loading = true;
     private bool started;
@@ -839,40 +562,6 @@
     /// <summary>Whether the page has been disposed: a lease taken after that is released at once, nothing else would release it.</summary>
     private bool disposed;
     private string? loadError;
-
-    /// <summary>
-    /// The reason a per-agent control did nothing, when one came back from the service.
-    /// </summary>
-    /// <remarks>
-    /// Kept apart from <c>loadError</c> and from the toasts on purpose: a refusal is not a failure.
-    /// Nothing was changed, nothing threw, and the visitor is being told what to do instead.
-    /// </remarks>
-    private string? agentRefusal;
-
-    /// <summary>
-    /// Whether the module's <c>WriteAuthorizationPolicy</c> lets <em>this</em> visitor use
-    /// each of the three mutating capabilities this page offers, in the scope on screen.
-    /// </summary>
-    /// <remarks>
-    /// Three questions and not one: a policy is free to allow a pause and refuse a rebuild, and they are
-    /// three capabilities. They default to <see langword="true" /> because the common case is a host that
-    /// configured no write policy at all; fail-open is safe because this is not the enforcement - the
-    /// service resolves the scope with the same capability and throws (AGENTS.md hard rule 5).
-    /// </remarks>
-    private bool mayControl = true;
-
-    /// <inheritdoc cref="mayControl" />
-    private bool mayRebuild = true;
-
-    /// <inheritdoc cref="mayControl" />
-    private bool mayCorrect = true;
-
-    /// <summary>
-    /// Whether the policies let this visitor remove an orphaned progression row: <c>CorrectProgression</c> asked about the
-    /// database as a whole, <c>TenantId = null</c>, whatever tenant is selected - the row is the database's bookkeeping - and
-    /// not <see cref="mayCorrect" />'s answer for the scope in the URL. Fail-open for the same reason as the others.
-    /// </summary>
-    private bool mayRemoveOrphan = true;
 
     /// <summary>The module's words for the store's tables, options and behaviour.</summary>
     private StoreText Text => Settings.StoreText;
@@ -898,37 +587,16 @@
     /// </summary>
     private bool BannerSettled => Slots.HealthBanner is null || IsForScreen(bannerScope);
 
-    /// <summary>The findings the D08 read last reported, which the rebuild dialog filters by its projection - for the scope in <see cref="rebuildScope" />.</summary>
-    private IReadOnlyList<(string Code, string Title, string? Subject)> rebuildFindings = [];
-
-    /// <summary>The scope the D08 read's last answer is for.</summary>
-    private StudioScope? rebuildScope;
-
     private bool IsForScreen(StudioScope? answeredFor) => answeredFor is not null && answeredFor == State.ActiveScope;
 
     /// <summary>Raised on every poll, so the banner slot reads the advisor's cache again.</summary>
     private long bannerTick;
-
-    /// <summary>The health finding the rebuild dialog reads: D08, H6's - unknown to this build until H6 lands.</summary>
-    private static readonly string[] RebuildCodes = ["D08"];
-
-    /// <summary>D08's titles for the projection whose rebuild dialog is open; empty when there are none.</summary>
-    private IReadOnlyList<string> rebuildWarnings = [];
-
-    /// <summary>What the Rebuild dialog says the projection reads, from the Event flow's model; <see langword="null" /> when it cannot say.</summary>
-    private string? rebuildEventTypes;
 
     /// <summary>What the D01 Explain found, once asked; cleared when the scope changes.</summary>
     private HighWaterExplanation? explanation;
 
     /// <summary>Whether the Explain is being asked right now.</summary>
     private bool explaining;
-
-    /// <summary>
-    /// The advisor's samples as this visitor may read them, for the rebuild estimate - from the view, which reads them
-    /// behind the database gate; empty without them.
-    /// </summary>
-    private HealthHistoryView history => view?.HealthHistory ?? HealthHistoryView.Empty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -937,43 +605,7 @@
         live = LiveFactory.Create();
         live.Failed += OnRefreshFailedAsync;
 
-        // Before the load, and for the same reason it is not part of it: a read that throws must not
-        // leave the write controls showing the last visitor's answer.
-        await UpdateWritePolicyAsync(pageCancellation.Token);
         await LoadAsync(pageCancellation.Token);
-    }
-
-    /// <summary>
-    /// Asks the write policy about this visitor, once per load of the page and once per scope change.
-    /// </summary>
-    /// <remarks>
-    /// Deliberately not part of <see cref="LoadAsync" />, which is also the polling tick: three policy
-    /// evaluations per second per circuit would be a load nobody asked for, and the answer cannot change
-    /// between ticks - it is about a principal and a scope, and the scope moving is its own event.
-    /// Nothing is memoised across circuits either; a cache that outlived one would be how one person's
-    /// answer gets shown to another.
-    /// </remarks>
-    private async Task UpdateWritePolicyAsync(CancellationToken cancellationToken)
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null)
-        {
-            return;
-        }
-
-        try
-        {
-            mayControl = await Authorization.IsAuthorizedAsync(scope, StudioCapability.ControlDaemon, cancellationToken);
-            mayRebuild = await Authorization.IsAuthorizedAsync(scope, StudioCapability.RebuildProjections, cancellationToken);
-            mayCorrect = await Authorization.IsAuthorizedAsync(scope, StudioCapability.CorrectProgression, cancellationToken);
-
-            StudioScope wholeDatabase = new(scope.StoreKey, scope.DatabaseId, null);
-            mayRemoveOrphan = await Authorization.IsAuthorizedAsync(wholeDatabase, null, cancellationToken)
-                && await Authorization.IsAuthorizedAsync(wholeDatabase, StudioCapability.CorrectProgression, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-        }
     }
 
     /// <summary>The row id an address's fragment names, until the page has scrolled to it once.</summary>
@@ -1080,9 +712,7 @@
         try
         {
             view = await ProjectionData.GetProjectionsAsync(scope, cancellationToken);
-            operations = await ProjectionData.RunningOperationsAsync(scope, cancellationToken);
             parked = await ParkedData.GetCountsAsync(scope, cancellationToken);
-            await ReportFinishedOperationsAsync();
             loadError = null;
 
             // Both read what the health advisor already has - its cache and its in-memory history - and neither asks
@@ -1105,47 +735,6 @@
         }
     }
 
-    /// <summary>The operations this page last drew as running, by id (1.2-FINAL-FIX-3).</summary>
-    private readonly HashSet<string> shownRunning = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// An operation the page showed as running and no longer lists is read once more, and its last word is a toast: the rebuild's result
-    /// line (what was handed back, what the pause left, that a cancelled or failed one handed nothing back) is otherwise only in the
-    /// Activity log.
-    /// </summary>
-    private async Task ReportFinishedOperationsAsync()
-    {
-        HashSet<string> now = [.. operations.Where(static x => x.IsRunning).Select(static x => x.Id)];
-
-        foreach (string id in shownRunning.Where(x => !now.Contains(x)).ToArray())
-        {
-            shownRunning.Remove(id);
-
-            if (ProjectionData.FindOperation(id) is not { IsRunning: false } finished)
-            {
-                continue;
-            }
-
-            string text = $"{finished.Kind} of {finished.Target}: {finished.Message ?? finished.State.ToString()}";
-            switch (finished.State)
-            {
-                case StudioOperationState.Succeeded:
-                    await Toasts.Success(text);
-                    break;
-
-                case StudioOperationState.Failed:
-                    await Toasts.Error(text);
-                    break;
-
-                default:
-                    await Toasts.Info(text);
-                    break;
-            }
-        }
-
-        shownRunning.UnionWith(now);
-    }
-
     private async Task RefreshAsync()
     {
         loading = view is null;
@@ -1154,26 +743,12 @@
 
     private async Task OnScopeChangedAsync()
     {
-        // The refusal was about the daemon of the scope being left: a different store or database has a
-        // different coordinator, a pause of its own or none, and carrying the sentence across would
-        // explain the new scope with the old one's facts. The Explain was about that database's sessions.
-        agentRefusal = null;
+        // The Explain was about the last database's sessions.
         explanation = null;
-
-        // A confirmation opened under the last scope's header confirms nothing about this one: an intercepted Back or Forward moves the
-        // scope and keeps this page, with its dialogs (1.2-FINAL-FIX).
-        CancelPending();
-        CancelRebuild();
-
-        // What was running under the last scope is not this scope's to report.
-        shownRunning.Clear();
 
         ReleaseLease();
         await SubscribeToLiveStateAsync();
 
-        // The policy is resource-based: it answers about a store, a database and a tenant, so a scope
-        // change is exactly the event that can change its answer.
-        await UpdateWritePolicyAsync(pageCancellation.Token);
         await LoadAsync(pageCancellation.Token);
         await InvokeAsync(StateHasChanged);
     }
@@ -1221,197 +796,14 @@
         liveLease = null;
     }
 
-    // ------------------------------------------------------------------------------------------------
-    // Gating. The service refuses regardless of what is rendered; this decides what is offered.
-    // ------------------------------------------------------------------------------------------------
-
-    private bool DaemonHostedHere => view?.Daemon.IsHostedHere == true;
-
     /// <summary>
-    /// Whether an external system runs this store's async projections, so that the daemon controls are
-    /// not offered here at all. The service refuses them regardless (AGENTS.md hard rule 5), from the
-    /// same answer this reads: every control - pause and resume included - asks
-    /// <c>DaemonAccessor.ForScopeAsync</c> and refuses on <c>ExternallyManaged</c>, whether that came
-    /// from <c>AsyncMode</c> or from a coordinator whose lookup said <c>NotSupportedException</c>.
+    /// Whether the daemon here says this projection is being rebuilt. A daemon that says nothing proves nothing, so "no" is
+    /// "not known to be".
     /// </summary>
-    private bool ExternallyManaged => view?.Daemon.IsExternallyManaged == true;
+    private bool IsRebuilding(string projectionName) => view?.Daemon.IsRebuildingHere(projectionName) == true;
 
-    private bool ControlEnabled =>
-        Capabilities.IsEnabled(StudioCapability.ControlDaemon) && DaemonHostedHere && mayControl;
-
-    private bool RebuildEnabled =>
-        Capabilities.IsEnabled(StudioCapability.RebuildProjections) && DaemonHostedHere && mayRebuild;
-
-    private bool CorrectEnabled =>
-        Capabilities.IsEnabled(StudioCapability.CorrectProgression) && mayCorrect;
-
-    /// <summary>
-    /// Whether an orphaned row may be removed: the capability, and the policies' yes for the database as a whole
-    /// (<see cref="mayRemoveOrphan" />) rather than for the scope in the URL, because that is the question the service asks.
-    /// </summary>
-    private bool RemoveOrphanEnabled =>
-        Capabilities.IsEnabled(StudioCapability.CorrectProgression) && mayRemoveOrphan;
-
-    /// <summary>The Remove button's hover text: the option that is off, the policy that refuses, or nothing.</summary>
-    private string RemoveOrphanTitle =>
-        !Capabilities.IsEnabled(StudioCapability.CorrectProgression) ? CorrectTitle
-        : !mayRemoveOrphan ? WritePolicyRefusal.For(StudioCapability.CorrectProgression)
-        : string.Empty;
-
-    /// <summary>
-    /// Whether one agent may be started or stopped right now.
-    /// </summary>
-    /// <remarks>
-    /// The capability, a daemon here, <em>and</em> the studio's own pause being in effect. With the
-    /// coordinator running, its leadership loop restarts every agent missing from
-    /// <c>CurrentAgents()</c> within <c>LeadershipPollingTime</c>, so the button would appear to work and
-    /// then silently undo itself. The service refuses this independently (AGENTS.md hard rule 5); this is
-    /// only what stops the button being offered.
-    /// </remarks>
-    private bool AgentControlEnabled => ControlEnabled && view?.Daemon.CanControlAgents == true;
-
-    /// <summary>Why the per-agent controls are disabled, when the reason is the coordinator.</summary>
-    private string? AgentControlRefusal => view?.Daemon.AgentControlRefusal;
-
-    /// <summary>Whether a running operation may be asked to stop from here.</summary>
-    private bool CancelEnabled =>
-        !Capabilities.ReadOnly && Capabilities.IsEnabled(StudioCapability.RebuildProjections) && mayRebuild;
-
-    /// <summary>
-    /// The Cancel button on a running operation, or nothing.
-    /// </summary>
-    /// <remarks>
-    /// An <c>EventCallback</c> without a delegate is how <c>OperationStatus</c> is told not to offer the
-    /// button at all: a control that is rendered and then refused is worse than one that was never there,
-    /// and the service refuses either way (AGENTS.md hard rule 5).
-    /// </remarks>
-    private EventCallback<string> CancelCallback =>
-        CancelEnabled ? EventCallback.Factory.Create<string>(this, AskCancelAsync) : default;
-
-    private string ControlTitle => Title(StudioCapability.ControlDaemon, needsDaemon: true);
-
-    /// <summary>
-    /// The hover text of a per-agent control: the capability, then the daemon, then the coordinator.
-    /// </summary>
-    private string AgentControlTitle
-    {
-        get
-        {
-            string common = Title(StudioCapability.ControlDaemon, needsDaemon: true);
-            return common.Length > 0 ? common : AgentControlRefusal ?? string.Empty;
-        }
-    }
-
-    private string CorrectTitle => Title(StudioCapability.CorrectProgression, needsDaemon: false);
-
-    /// <summary>
-    /// The advance button's hover text: why it is disabled, or - from Marten 9.52, where the advance ensures the event
-    /// store's storage first - what pressing it may create (<see cref="HighWaterAdvanceWording.ButtonNote" />).
-    /// </summary>
-    private string AdvanceTitle => CorrectTitle is { Length: > 0 } refused
-        ? refused
-        : HighWaterAdvanceWording.ButtonNote(Text, view?.DatabaseAutoCreate, State.ActiveScope?.TenantId);
-
-    /// <summary>
-    /// Whether this projection may be rebuilt right now.
-    /// </summary>
-    /// <remarks>
-    /// One rebuild per projection at a time. The tracker is the singleton that actually enforces it - so
-    /// a second circuit is refused even though it rendered its own button - and this is the half that
-    /// stops the button being offered in the first place.
-    /// </remarks>
-    private bool RebuildEnabledFor(string projectionName) =>
-        RebuildEnabled && !IsRebuilding(projectionName);
-
-    private string RebuildTitleFor(string projectionName)
-    {
-        if (IsRebuilding(projectionName))
-        {
-            return $"A rebuild of {projectionName} is already running ({RebuildingBy(projectionName)}). Only one rebuild of a projection runs at a time.";
-        }
-
-        return Title(StudioCapability.RebuildProjections, needsDaemon: true);
-    }
-
-    /// <summary>
-    /// Whether this projection is being rebuilt: by Data Studio, anywhere in this process - or, where the daemon here
-    /// can say so, by anything. A daemon that says nothing proves nothing, so "no" is "not known to be".
-    /// </summary>
-    private bool IsRebuilding(string projectionName) =>
-        IsRebuildingByStudio(projectionName) || view?.Daemon.IsRebuildingHere(projectionName) == true;
-
-    private bool IsRebuildingByStudio(string projectionName) =>
-        operations.Any(x => x.IsRunning
-            && string.Equals(x.Kind, "Rebuild", StringComparison.Ordinal)
-            && string.Equals(x.Target, projectionName, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Who is rebuilding it, for the row's badge and the buttons' hover text.</summary>
-    private string? RebuildingBy(string projectionName) =>
-        IsRebuildingByStudio(projectionName) ? "by Data Studio"
-        : view?.Daemon.IsRebuildingHere(projectionName) == true ? "on this daemon, by something other than Data Studio"
-        : null;
-
-    /// <summary>
-    /// The hover text of a shard's Start: the controls' own refusal first, then a rebuild of its projection, then what the
-    /// daemon topology makes of it here (M7).
-    /// </summary>
-    private string StartTitle(ShardProgress shard)
-    {
-        if (AgentControlTitle is { Length: > 0 } refused)
-        {
-            return refused;
-        }
-
-        if (IsRebuilding(shard.ProjectionName))
-        {
-            return $"{shard.ProjectionName} is being rebuilt {RebuildingBy(shard.ProjectionName)}. A continuous agent started now would run beside the replay; start it once the rebuild has finished.";
-        }
-
-        if (StartNoOp(shard) is { } topology)
-        {
-            return topology;
-        }
-
-        return string.Empty;
-    }
-
-    /// <summary>The hover text of a shard's Stop: the controls' own refusal, then a stop that would stop nothing here, then the drain.</summary>
-    private string StopTitle(ShardProgress shard) =>
-        AgentControlTitle is { Length: > 0 } refused ? refused
-        : StopNoOp(shard) is { } topology ? topology
-        : DrainSentence;
-
-    /// <summary>
-    /// M7: why a Start would do nothing here or is refused - the agent runs here already, or under HotCold another node leads
-    /// the shard - once the controls are offered at all; the service refuses the same regardless (hard rule 5).
-    /// </summary>
-    private string? StartNoOp(ShardProgress shard) =>
-        AgentControlEnabled && view is not null ? DaemonTopologyWording.StartRefusal(view.Daemon, shard.ShardName) : null;
-
-    /// <summary>M7: why a Stop would do nothing here - no agent of this node runs the shard - once the controls are offered.</summary>
-    private string? StopNoOp(ShardProgress shard) =>
-        AgentControlEnabled && view is not null ? DaemonTopologyWording.StopRefusal(view.Daemon, shard.ShardName) : null;
-
-    /// <summary>
-    /// What stopping an agent does: it gets <c>StopAndDrainTimeout</c> to
-    /// finish what it is processing, and whatever is still running then is cancelled and processed again at the next
-    /// start (the page in flight is also rolled back). Said on Pause, Stop and Rebuild, because the
-    /// screen must not promise a clean finish Marten does not make.
-    /// </summary>
-    private string DrainSentence
-    {
-        get
-        {
-            if (view?.Daemon is { IsDrainBounded: false })
-            {
-                return Text.StopDrainUnbounded;
-            }
-
-            TimeSpan drain = view?.Daemon.StopAndDrainTimeout ?? TimeSpan.FromMilliseconds(DaemonDefaults.StopAndDrainMilliseconds);
-
-            return Text.StopDrainBounded(DaemonFigures.Format(drain));
-        }
-    }
+    /// <summary>Who is rebuilding it, for the row's badge.</summary>
+    private string? RebuildingBy(string projectionName) => IsRebuilding(projectionName) ? "on this daemon" : null;
 
     // ------------------------------------------------------------------------------------------------
     // The health advisor's half: banners, trends and the Explain. Read from what the advisor already has.
@@ -1421,27 +813,14 @@
         IsForScreen(bannerScope) && bannerCodes.Contains(code);
 
     /// <summary>The banner slot's callback for the scope the page gave it: the answer is kept with that scope, whichever scope is on screen when it arrives.</summary>
-    private EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> BannerFindingsCallback(StudioScope? drawnFor) =>
-        EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, found => OnBannerFindings(drawnFor, found));
-
-    /// <summary>The D08 read's callback for the scope the page gave it.</summary>
-    private EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> RebuildFindingsCallback(StudioScope? drawnFor) =>
-        EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, found => OnRebuildFindings(drawnFor, found));
+    private EventCallback<IReadOnlyList<string>> BannerFindingsCallback(StudioScope? drawnFor) =>
+        EventCallback.Factory.Create<IReadOnlyList<string>>(this, found => OnBannerFindings(drawnFor, found));
 
     /// <summary>The banner slot read the cache: remember which codes it drew, and for which scope, for what stands down for them.</summary>
-    private Task OnBannerFindings(StudioScope? drawnFor, IReadOnlyList<(string Code, string Title, string? Subject)> found)
+    private Task OnBannerFindings(StudioScope? drawnFor, IReadOnlyList<string> found)
     {
-        bannerCodes = [.. found.Select(static x => x.Code)];
+        bannerCodes = [.. found];
         bannerScope = drawnFor;
-
-        return Task.CompletedTask;
-    }
-
-    /// <summary>The D08 read arrived: remember what it found and for which scope, for the rebuild dialog to filter by its projection.</summary>
-    private Task OnRebuildFindings(StudioScope? drawnFor, IReadOnlyList<(string Code, string Title, string? Subject)> found)
-    {
-        rebuildFindings = found;
-        rebuildScope = drawnFor;
 
         return Task.CompletedTask;
     }
@@ -1546,9 +925,9 @@
                             }
 
                             <p class="ms-muted ms-high-water-remedy">
-                                End the transaction that holds it, or use <strong>Advance high water mark</strong> above:
-                                it moves the mark to the latest committed event, and anything that commits inside the
-                                gap afterwards is never projected.
+                                End the transaction that holds it, or advance the mark from the application's own code: it
+                                moves the mark to the latest committed event, and anything that commits inside the gap
+                                afterwards is never projected.
                             </p>
                         }
 
@@ -1628,24 +1007,6 @@
         : suspect.HasTransactionId ? "possibly - it has written in its transaction"
         : "possibly - its transaction was open before the mark was pinned";
 
-    /// <summary>The rebuild dialog's duration estimate: events to replay over the throughput the advisor measured.</summary>
-    private string? RebuildEstimate => rebuild is null
-        ? null
-        : ProjectionTrend.EstimateRebuild(rebuild.EventsToReplay, ProjectionTrend.Throughput(history, rebuild.ShardNames), history);
-
-    /// <summary>
-    /// What the advisor's last sweep says about rebuilding this projection: D08 ("being rebuilt somewhere, or a rebuild
-    /// stopped half-way", H6) from what the cache-only read last reported - nothing, when no such finding exists or no sweep is cached.
-    /// </summary>
-    private IReadOnlyList<string> RebuildWarnings(string projectionName) =>
-    [
-        .. (IsForScreen(rebuildScope) ? rebuildFindings : [])
-            .Where(x => x.Subject is not { } subject
-                || string.Equals(subject, projectionName, StringComparison.OrdinalIgnoreCase)
-                || subject.StartsWith(projectionName + ":", StringComparison.OrdinalIgnoreCase))
-            .Select(static x => x.Title),
-    ];
-
     /// <summary>D01's Explain: asks the database once, on this click, who could be holding the mark.</summary>
     private async Task ExplainHighWaterAsync()
     {
@@ -1674,152 +1035,6 @@
         }
 
         await InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// The hover text of one control: the capability, then the visitor, then the daemon.
-    /// </summary>
-    /// <remarks>
-    /// In that order because that is the order the refusals bind in. A capability that is off makes the
-    /// policy moot - the guard refuses before a scope is ever resolved - and names something a host can
-    /// act on, so it is said first. The policy comes next, because a visitor it refuses does not need to
-    /// be told where the daemon is: that is advice about a button they cannot press either way.
-    /// </remarks>
-    private string Title(StudioCapability capability, bool needsDaemon)
-    {
-        if (!Capabilities.IsEnabled(capability))
-        {
-            return $"Set {Capabilities.OptionFor(capability)} to true to enable this.";
-        }
-
-        if (!MayUse(capability))
-        {
-            return WritePolicyRefusal.For(capability);
-        }
-
-        return needsDaemon && !DaemonHostedHere
-            ? "No async daemon is hosted in this process, so there is nothing here to ask."
-            : string.Empty;
-    }
-
-    /// <summary>Whether the write policy let this visitor have <paramref name="capability" />.</summary>
-    private bool MayUse(StudioCapability capability) => capability switch
-    {
-        StudioCapability.ControlDaemon => mayControl,
-        StudioCapability.RebuildProjections => mayRebuild,
-        StudioCapability.CorrectProgression => mayCorrect,
-        _ => true,
-    };
-
-    /// <summary>
-    /// Whether the controls behind <paramref name="capability" /> are disabled by the write policy rather
-    /// than by the capability being off - which is what decides whether the visitor is told about their
-    /// account or about the host's configuration.
-    /// </summary>
-    private bool RefusedByPolicy(StudioCapability capability) =>
-        Capabilities.IsEnabled(capability) && !MayUse(capability);
-
-    // ------------------------------------------------------------------------------------------------
-    // Actions
-    // ------------------------------------------------------------------------------------------------
-
-    private Task StartAgentAsync(string shardName) =>
-        ControlAgentAsync(
-            $"Started {shardName}",
-            (scope, token) => ProjectionData.StartAgentAsync(scope, shardName, token));
-
-    private Task StopAgentAsync(string shardName) =>
-        ControlAgentAsync(
-            $"Stopped {shardName}",
-            (scope, token) => ProjectionData.StopAgentAsync(scope, shardName, token));
-
-    /// <summary>
-    /// One per-agent control, whose "no" is not an error.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="RunAsync" /> reports every non-success as a red toast, which is right for a throw and
-    /// wrong for this: a refused agent control changed nothing, failed at nothing, and its answer is a
-    /// sentence telling the visitor to pause the daemon first. It goes on the page as a hint.
-    /// </remarks>
-    private async Task ControlAgentAsync(
-        string success,
-        Func<StudioScope, CancellationToken, Task<DaemonControlResult>> action)
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null)
-        {
-            return;
-        }
-
-        try
-        {
-            DaemonControlResult result = await action(scope, pageCancellation.Token);
-
-            if (result.Applied)
-            {
-                agentRefusal = null;
-                await Toasts.Success(success);
-            }
-            else
-            {
-                agentRefusal = result.Reason;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            await Toasts.Error(exception.Message);
-        }
-
-        await LoadAsync(pageCancellation.Token);
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private Task RestartHighWaterAsync() =>
-        RunAsync("Restarted the high water agent", (scope, token) => ProjectionData.RestartHighWaterAgentAsync(scope, token));
-
-    private async Task OpenRebuildAsync(string projectionName)
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null)
-        {
-            return;
-        }
-
-        try
-        {
-            RebuildScope described = await ProjectionData.DescribeRebuildAsync(scope, projectionName, pageCancellation.Token);
-            IReadOnlyList<string> warnings = RebuildWarnings(described.ProjectionName);
-            string? eventTypes = await EventTypesReadAsync(scope, described.ProjectionName);
-
-            // The scope moved while this was read: the answer is about a scope the page has left, and opens no dialog.
-            if (scope != State.ActiveScope)
-            {
-                return;
-            }
-
-            rebuildWarnings = warnings;
-            rebuildEventTypes = eventTypes;
-            rebuildDialogScope = scope;
-            rebuild = described;
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            await Toasts.Error(exception.Message);
-        }
-    }
-
-    private void CancelRebuild()
-    {
-        rebuild = null;
-        rebuildWarnings = [];
-        rebuildEventTypes = null;
-        rebuildDialogScope = null;
     }
 
     /// <summary>How many identities a projection holds parked, in the visitor's scope and at its current version, over every shard and tenant; zero where the store does not park or the list is not there.</summary>
@@ -1858,354 +1073,6 @@
     /// <summary>The Event flow drawn for one projection (1.2).</summary>
     private string FlowHref(string projectionName) =>
         EventLinks.ToFlow(State.ActiveScope, projectionName);
-
-    /// <summary>
-    /// What the projection reads, from the Event flow's cached model: StoreOptions and the projection graph, no read of the database.
-    /// Absent when the flow could not be built or does not list the projection - the dialog then has no such row.
-    /// </summary>
-    private async Task<string?> EventTypesReadAsync(StudioScope scope, string projectionName)
-    {
-        try
-        {
-            DataStudio.StoreKit.Services.Events.EventFlowResult flow = await EventData.GetEventFlowAsync(scope, pageCancellation.Token);
-
-            return flow.Error is null && flow.Model.Source(projectionName) is not null
-                ? flow.Model.ReadsOf(projectionName).Describe(Text)
-                : null;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return null;
-        }
-    }
-
-    private async Task ConfirmRebuildAsync()
-    {
-        RebuildScope? scope = rebuild;
-        if (scope is null)
-        {
-            return;
-        }
-
-        StudioScope? studioScope = rebuildDialogScope;
-        CancelRebuild();
-
-        // The scope the dialog was opened under, and only if it is still the page's (the scope change closes the dialog; this is the
-        // second line of defence).
-        if (studioScope is null || studioScope != State.ActiveScope)
-        {
-            return;
-        }
-
-        try
-        {
-            OperationStart start = await ProjectionData.RebuildAsync(studioScope, scope.ProjectionName, pageCancellation.Token);
-
-            if (start.Refusal is { } refusal)
-            {
-                // "Already rebuilding" is a state, not a failure: nothing was started, and nothing went wrong.
-                await Toasts.Info(refusal);
-            }
-            else if (start.Started)
-            {
-                await Toasts.Success($"Rebuild of {scope.ProjectionName} started");
-                await Toasts.Info($"Rebuild {start.Id} runs in the background; it will finish even if you leave this page.");
-            }
-            else
-            {
-                await Toasts.Info(
-                    $"{scope.ProjectionName} is already being rebuilt, as operation {start.Id}. Nothing was started.");
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            await Toasts.Error(exception.Message);
-        }
-
-        await LoadAsync(pageCancellation.Token);
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private Task AskAsync(PendingAction action)
-    {
-        pending = action;
-        pendingOperationId = null;
-        pendingDialogScope = State.ActiveScope;
-        return Task.CompletedTask;
-    }
-
-    /// <summary>Asks before cancelling: a half-replayed projection is worse than a slow one.</summary>
-    private Task AskCancelAsync(string operationId)
-    {
-        pending = PendingAction.CancelOperation;
-        pendingOperationId = operationId;
-        pendingDialogScope = State.ActiveScope;
-        return Task.CompletedTask;
-    }
-
-    /// <summary>Asks before removing an orphaned progression row: the dialog names it and what Marten's call does.</summary>
-    private Task AskRemoveOrphanAsync(string rowName)
-    {
-        pending = PendingAction.RemoveOrphan;
-        pendingOperationId = null;
-        pendingOrphan = rowName;
-        pendingDialogScope = State.ActiveScope;
-        return Task.CompletedTask;
-    }
-
-    private void CancelPending()
-    {
-        pending = PendingAction.None;
-        pendingOperationId = null;
-        pendingOrphan = null;
-        pendingDialogScope = null;
-    }
-
-    private async Task ConfirmPendingAsync()
-    {
-        PendingAction action = pending;
-        string? operationId = pendingOperationId;
-        string? orphan = pendingOrphan;
-        StudioScope? openedUnder = pendingDialogScope;
-
-        CancelPending();
-
-        // The scope the dialog was opened under, and only if it is still the page's (the scope change closes the dialog; this is the
-        // second line of defence, and every action below runs on the page's scope, which is then that one).
-        if (openedUnder is null || openedUnder != State.ActiveScope)
-        {
-            return;
-        }
-
-        switch (action)
-        {
-            case PendingAction.RemoveOrphan when orphan is { Length: > 0 }:
-                await RemoveOrphanAsync(orphan);
-                break;
-
-            case PendingAction.AdvanceHighWaterMark:
-                await RunAsync(
-                    "High water mark advanced to the latest event",
-                    (scope, token) => ProjectionData.AdvanceHighWaterMarkAsync(scope, token));
-                break;
-
-            case PendingAction.CorrectProgression:
-                await RunAsync(
-                    "Progression corrected",
-                    (scope, token) => ProjectionData.CorrectProgressionAsync(scope, token));
-                break;
-
-            case PendingAction.CancelOperation when operationId is { Length: > 0 }:
-                await RunAsync(
-                    $"Asked operation {operationId} to stop",
-                    (scope, token) => ProjectionData.CancelOperationAsync(scope, operationId, token));
-                break;
-
-            case PendingAction.PauseDaemon:
-                await RunAsync(
-                    "The projection daemon is paused",
-                    (scope, token) => ProjectionData.PauseDaemonAsync(scope, token));
-                break;
-
-            case PendingAction.ResumeDaemon:
-                agentRefusal = null;
-                await RunAsync(
-                    "The projection daemon is resuming",
-                    (scope, token) => ProjectionData.ResumeDaemonAsync(scope, token));
-                break;
-
-            default:
-                break;
-        }
-    }
-
-    private string PendingTitle => pending switch
-    {
-        PendingAction.AdvanceHighWaterMark => "Advance the high water mark?",
-        PendingAction.CorrectProgression => "Correct the progression?",
-        PendingAction.CancelOperation => "Stop this operation?",
-        PendingAction.PauseDaemon => "Pause the projection daemon?",
-        PendingAction.ResumeDaemon => "Resume the projection daemon?",
-        PendingAction.RemoveOrphan => OrphanWording.RemoveTitle,
-        _ => string.Empty
-    };
-
-    /// <summary>
-    /// The databases a pause or resume reaches, named in the dialog.
-    /// </summary>
-    /// <remarks>
-    /// The coordinator is per store, not per database: it stops its leadership runner and then every
-    /// daemon it has resolved. So the dialog names every database of this store rather than the one the
-    /// scope selector is on, because that is the set the operation is actually about.
-    /// </remarks>
-    private string AffectedDatabases
-    {
-        get
-        {
-            IReadOnlyList<string> databases = view?.Daemon.Databases ?? [];
-
-            return databases.Count > 0
-                ? string.Join(", ", databases)
-                : (State.ActiveScope?.DatabaseId ?? "this store's database");
-        }
-    }
-
-    /// <summary>
-    /// What the confirm dialog of a progression correction adds about where it lands, or nothing.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Marten 9.31 has no per-database form of either correction: asked without a tenant, it runs
-    /// against every database of the store (the service's <c>AdvancedAsync</c> says where that was
-    /// read), so on a store with more than one database the dialog says so - the same way the pause
-    /// dialog says a pause reaches every database - and names the ones this visitor can see. The
-    /// service refuses the correction unless the visitor may change every one of them; this sentence is
-    /// what makes that refusal unsurprising.
-    /// </para>
-    /// <para>
-    /// The names come from the scope selector's own listing, which is already filtered through the store
-    /// policy, so the dialog never names a database the visitor may not address - nor says how many
-    /// others there are.
-    /// </para>
-    /// <para>
-    /// <b>With a tenant selected it is still not that tenant's correction.</b> Marten finds the tenant's
-    /// database and then runs the same untenanted correction over it: the high-water mark it advances and
-    /// the progression rows it rewrites are the database's, and every tenant stored there is read against
-    /// them. The dialog says so, because "that tenant's database only" read as "that tenant only", and the
-    /// service refuses it unless the visitor may change the database as a whole - or the database holds
-    /// no one else (<c>DatabaseReachAuthorization.RequireWholeDatabaseAsync</c>).
-    /// </para>
-    /// </remarks>
-    private string CorrectionReach
-    {
-        get
-        {
-            if (State.ActiveScope?.TenantId is { Length: > 0 } tenantId)
-            {
-                return Text.CorrectionReachTenant(tenantId);
-            }
-
-            bool several = State.Cardinality is DataStudio.Database.Services.Sources.StudioDatabaseCardinality.StaticMultiple
-                or DataStudio.Database.Services.Sources.StudioDatabaseCardinality.DynamicMultiple;
-
-            if (!several)
-            {
-                return string.Empty;
-            }
-
-            string names = State.AvailableDatabases.Count > 0
-                ? ": " + string.Join(", ", State.AvailableDatabases.Select(static x => x.Identity))
-                : string.Empty;
-
-            return Text.CorrectionReachEveryDatabase(names);
-        }
-    }
-
-    /// <summary>When the row the Remove dialog is about was last written, as the page drew it - or <see langword="null" /> when not recorded.</summary>
-    private string? PendingOrphanLastWritten =>
-        view?.Orphans.Rows.FirstOrDefault(x => string.Equals(x.Name, pendingOrphan, StringComparison.Ordinal))?.LastUpdated is { } updated
-            ? Preferences.FormatInSelectedTimeZone(updated)
-            : null;
-
-    private string PendingMessage => pending switch
-    {
-        PendingAction.RemoveOrphan =>
-            OrphanWording.RemoveMessage(Text, pendingOrphan ?? string.Empty, view?.DatabaseAutoCreate, PendingOrphanLastWritten)
-            + " It is the database's bookkeeping, not one tenant's, so it is refused unless you may change this database as a "
-            + "whole, whatever tenant is selected.",
-        PendingAction.PauseDaemon =>
-            DaemonControlMessages.PauseIsProcessWide
-            + $" That is every database this store has here: {AffectedDatabases}. Nothing projects "
-            + "asynchronously while it is paused - inline projections are unaffected - and it stays "
-            + "paused after you close this page, until somebody resumes it. "
-            + DrainSentence,
-        PendingAction.ResumeDaemon =>
-            "This restarts the projection coordinator, which brings the agents of every database this "
-            + $"store has here back up: {AffectedDatabases}. Any agent you started or stopped by hand "
-            + "while it was paused goes back to whatever the coordinator decides.",
-        PendingAction.AdvanceHighWaterMark =>
-            HighWaterAdvanceWording.Message(Text,
-                view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId, view?.DatabaseAutoCreate)
-            + (HighWaterAdvanceWording.TenantReach(Text, view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
-                ?? CorrectionReach),
-        PendingAction.CorrectProgression =>
-            "This pulls the high water mark and every shard's progression back to the highest real event "
-            + "sequence. It only does anything if progression somehow ran ahead of the events themselves."
-            + CorrectionReach,
-        PendingAction.CancelOperation =>
-            "Cancelling a replay leaves the projection partial: its tables were emptied before the replay "
-            + "started, so what is in them is whatever had been rewritten when it stopped. Nothing will "
-            + "finish it - the projection stays half built until it is rebuilt again.",
-        _ => string.Empty
-    };
-
-    /// <summary>
-    /// Removes one orphaned progression row. The service reads the table again at the click, so "no longer an orphan" comes
-    /// back as a value - an info toast, not a red one: nothing failed, and nothing was removed.
-    /// </summary>
-    private async Task RemoveOrphanAsync(string rowName)
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null)
-        {
-            return;
-        }
-
-        try
-        {
-            OrphanRemoval removal = await ProjectionData.RemoveOrphanedProgressionAsync(scope, rowName, pageCancellation.Token);
-
-            if (removal.Removed)
-            {
-                await Toasts.Success(removal.Message);
-            }
-            else
-            {
-                await Toasts.Info(removal.Message);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            await Toasts.Error(exception.Message);
-        }
-
-        await LoadAsync(pageCancellation.Token);
-        await InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// Runs one action: report it, refresh, and put any refusal on the screen rather than in the log.
-    /// </summary>
-    private async Task RunAsync(string success, Func<StudioScope, CancellationToken, Task> action)
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await action(scope, pageCancellation.Token);
-            await Toasts.Success(success);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            await Toasts.Error(exception.Message);
-        }
-
-        await LoadAsync(pageCancellation.Token);
-        await InvokeAsync(StateHasChanged);
-    }
 
     // ------------------------------------------------------------------------------------------------
     // Shaping
@@ -2266,11 +1133,6 @@
     private string FreshnessTitle => view is null
         ? string.Empty
         : string.Create(CultureInfo.InvariantCulture, $"Read {Preferences.FormatInSelectedTimeZone(view.ReadAt)}; refreshed every {Settings.RefreshInterval.TotalSeconds:0.#} s and paused while this tab is hidden.");
-
-    /// <summary>When the studio paused this store's coordinator, in the visitor's selected time zone.</summary>
-    private string PausedAtText => view?.Daemon.PausedByStudio is { } pause
-        ? Preferences.FormatInSelectedTimeZone(pause.PausedAt)
-        : string.Empty;
 
     private string HighWaterAgeText
     {

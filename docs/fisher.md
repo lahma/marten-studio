@@ -89,9 +89,8 @@ name or a mapped drive is another name for a path the studio cannot see through.
 the cut may share a listed file and be missing from it; where the registry is not created or not readable, or the tenants come from a source of the application's own, only the default tenant's file is named, from
 memory; and a tenant a runtime tenant source has moved to another file, or dropped, since this process resolved it is still written to the file it was resolved to (the studio asks the tenancy only for the databases
 it has already resolved, and resolves nothing). Another process of the application that resolved the tenant before the move can still write to the old file too, which the studio cannot see. In those cases the file
-concerned does not count as exclusively one tenant's: a pinned visitor is asked the whole-file question for every operation that changes the whole file's bookkeeping (a rebuild, a high-water advance, a
-correction, an agent's controls) as for a shared file, the parked identities of a store whose events are not conjoined are answered as not attributable, and the Tenants page calls a file that lists one tenant
-"A database whose other tenants are not all listed" and does not count the whole file against the tenant. Orphan removal is always asked of the whole file. The directory and in-memory sources, and tenancies
+concerned does not count as exclusively one tenant's: the parked identities of a store whose events are not conjoined are answered as not attributable, and the Tenants page calls a file that lists one tenant
+"A database whose other tenants are not all listed" and does not count the whole file against the tenant. The directory and in-memory sources, and tenancies
 named once with each file spelled one way, list every tenant they hold.
 
 ## Authorization
@@ -116,9 +115,6 @@ write policy by name and is written to the audit log whether it succeeds, fails 
 | `DeleteDocuments` | Delete, soft-delete and undelete a document, and delete the selection. |
 | `ArchiveStreams` | Archive an event stream. |
 | `CompactStreams` | Compact a long stream into a snapshot of its aggregate, through Fisher's own `CompactStreamAsync`, behind a typed confirmation. It changes what a stream's events are. |
-| `ControlDaemon` | Pause and resume the async daemon this process hosts, restart its high-water agent, and start and stop agents. |
-| `RebuildProjections` | Rebuild a projection, behind a typed confirmation. |
-| `CorrectProgression` | Advance the high-water mark, pull progression back to the highest real sequence, and remove an orphaned progression row. |
 | `ApplySchemaChanges` | Apply a store's pending schema changes to one file, behind a typed confirmation. |
 | `BrowseDatabase` | A read authorized like a write: the rows of the file's browsable tables and views, their definitions, the sizes the Storage page measures, and the per-tenant volumes. |
 | `ViewDefinitions` | A read authorized like a write: the definitions alone, with no row. `BrowseDatabase` implies it. |
@@ -202,12 +198,12 @@ where the parked identities are listed (see [Projections](#projections)).
 ### Projections
 
 Every registered projection with its shards, their state and progression against the high-water mark, read from the file and, where the daemon is hosted in this
-process, from the daemon. With the capabilities on: pause and resume the daemon, restart the high-water agent and start and stop agents (`ControlDaemon`),
-rebuild a projection behind a typed confirmation, with each shard's replay budget `RebuildShardTimeout` (`RebuildProjections`), and advance the high-water mark, correct
-progression or remove an orphaned progression row (`CorrectProgression`; the removal is refused for a row a registered projection reads). The daemon is the one
+process, from the daemon. The page changes nothing in the daemon: pausing, rebuilding or correcting progression is the application's own code's
+([upgrading.md](upgrading.md#upgrading-to-32)), and an orphaned progression row is listed with Fisher's own call that removes it, which is not shown for a row a
+registered projection reads. The daemon is the one
 your application's own **`IProjectionCoordinator`** hosts, found in the container and never started by the studio; where there is none (no `AddAsyncDaemon()`, an
 externally managed daemon, or a runtime tenant's file the studio does not look for a daemon of), the page says so, as a value and not an error, and reads the progress
-from the file either way. A rebuild outlives the circuit that started it and is tracked by name.
+from the file either way.
 
 **Parked identities.** A projection or shard that has identities parked in `fi_parked_identities` (Fisher's default for a failing apply or serialization: the failing identity is
 recorded and the projection runs on without it) carries a warning badge with the count, which opens *Parked identities* for it: the identities with their exception, first failing
@@ -254,14 +250,13 @@ Query is in the rail while `RunSql` is effectively on, as the SQLite module's ow
 | `StoreAuthorizationPolicy` | `null` | Policy evaluated against `FisherStoreResource` before a store, database or tenant is listed or read. |
 | `WriteAuthorizationPolicy` | `null` | Policy evaluated against `FisherStoreResource` with the capability named. Falls back to `StoreAuthorizationPolicy`. |
 | `ReadOnly` | `false` | Turns this module's capabilities off, whatever `Capabilities` says. `DataStudioOptions.ReadOnly` does the same for every module. |
-| `Capabilities` | all off | The eleven in [Capabilities](#capabilities). |
+| `Capabilities` | all off | The eight in [Capabilities](#capabilities). |
 | `QueryTimeout` | 30 s | The longest any one read runs before the studio interrupts it. 1 second … 10 minutes. |
 | `DefaultPageSize` | `50` | Rows per page when a grid is first shown. 1 … `MaxPageSize`. |
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
 | `MaxInlineValueBytes` | 512 KiB | The largest value rendered inline before it is offered on demand. 1 byte … 64 MiB. |
 | `MaxSqlConsoleRows` | `500` | The most rows the console returns. 1 … 10000. |
 | `ExactCountThreshold` | `100000` | Above this many rows (SQLite keeps no estimate, so a count is exact) a count is offered on demand. Never negative. |
-| `RebuildShardTimeout` | 1 hour | How long a projection rebuild gives each shard to replay before the studio stops it. At least one minute. A rebuild that exceeds it stops with the projection's tables already emptied. |
 
 There is no connection-string option, on purpose: the studio renders what the application configured.
 
@@ -269,7 +264,7 @@ There is no connection-string option, on purpose: the studio renders what the ap
 
 Everything a visitor does that changes a store, or that is authorized like a write, is in the Activity log with its scope, whether it succeeded and the reason it
 failed or was refused, and logged. A value a visitor could shape reaches the log only escaped and bounded. The module's own events, in the studio's one id
-space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210 and 9235-9237, are the same as in the other modules):
+space (the shared database and store events, such as 9200-9205, 9210 and 9235-9237, are the same as in the other modules):
 
 | Id | Level | What |
 |---|---|---|
@@ -277,9 +272,9 @@ space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210
 | 9801 | Debug | The tenant ids of a database could not be read (the exception's type only). |
 | 9802 | Information | A user applied schema changes to one file of a store (the Schema page). |
 | 9803 | Warning | A saved document dropped properties its type has no member for. |
-| 9804 | Information | A user asked for a daemon control (pause, resume, start or stop an agent, restart the high-water agent). |
-| 9805 | Information | A user is removing an orphaned progression row. |
-| 9806 | Information | A removal of an orphaned progression row was refused, with the reason. |
+| 9804 | - | Retired in 3.2.0 (a daemon control); never reused. |
+| 9805 | - | Retired in 3.2.0 (an orphaned progression row's removal); never reused. |
+| 9806 | - | Retired in 3.2.0 (a refused removal of an orphaned progression row); never reused. |
 | 9807 | Information | A user read the per-tenant volumes of a store's tenants. |
 
 ## Limits

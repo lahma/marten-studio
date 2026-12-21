@@ -29,12 +29,11 @@ public class FisherStoreKitSeamsTests
     [Fact]
     public void The_kits_settings_are_the_one_object_that_answers_the_database_settings()
     {
-        using ServiceProvider host = FisherHost.Build(options => options.RebuildShardTimeout = TimeSpan.FromMinutes(90));
+        using ServiceProvider host = FisherHost.Build();
 
         IStoreSettings store = host.GetRequiredService<IStoreSettings>();
 
         store.Should().BeSameAs(host.GetRequiredService<IDatabaseSettings>()).And.BeOfType<FisherSettings>();
-        store.RebuildShardTimeout.Should().Be(TimeSpan.FromMinutes(90));
         store.ProjectionLagThresholds.Should().BeEmpty("the page's colours follow the thresholds Fisher stores per shard");
         store.StoreText.Should().BeSameAs(FisherStoreText.Instance);
     }
@@ -43,21 +42,6 @@ public class FisherStoreKitSeamsTests
     public void A_shared_fisher_file_holds_no_untenanted_collection_so_the_tenants_page_never_says_where_those_are_counted()
     {
         FisherStoreText.Instance.SharedDatabaseHoldsUntenantedCollections.Should().BeFalse("Fisher refuses a collection with no tenant column in a file several tenants share (fisher#257)");
-    }
-
-    [Fact]
-    public void The_rebuild_timeout_defaults_to_an_hour_and_is_at_least_a_minute()
-    {
-        using (ServiceProvider host = FisherHost.Build())
-        {
-            host.GetRequiredService<IStoreSettings>().RebuildShardTimeout.Should().Be(TimeSpan.FromHours(1));
-        }
-
-        using ServiceProvider tooShort = FisherHost.Build(options => options.RebuildShardTimeout = TimeSpan.FromSeconds(59));
-
-        FluentActions.Invoking(() => tooShort.GetRequiredService<Microsoft.Extensions.Options.IOptions<FisherOptions>>().Value)
-            .Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>()
-            .Which.Message.Should().Contain("FisherOptions.RebuildShardTimeout must be at least one minute");
     }
 
     /// <summary>
@@ -99,8 +83,6 @@ public class FisherStoreKitSeamsTests
         using IServiceScope scope = host.CreateScope();
 
         host.GetRequiredService<ShapeCheckCache>().Should().BeSameAs(host.GetRequiredService<ShapeCheckCache>());
-        host.GetRequiredService<StudioOperationTracker>().Should().NotBeNull();
-        host.GetRequiredService<DaemonControlState>().Should().NotBeNull();
         host.GetRequiredService<ProjectionLagHistory>().Should().NotBeNull();
         host.GetRequiredService<EventFlowCache>().Should().NotBeNull();
         host.GetRequiredService<EventTypeListingCache>().Should().NotBeNull();
@@ -130,7 +112,7 @@ public class FisherStoreKitSeamsTests
 
         services.Count(static x => x.ServiceType == typeof(ShapeCheckCache)).Should().Be(1);
         services.Count(static x => x.ServiceType == typeof(EventFlowCache)).Should().Be(1);
-        services.Count(static x => x.ServiceType == typeof(StudioOperationTracker)).Should().Be(1);
+        services.Count(static x => x.ServiceType == typeof(ProjectionLagHistory)).Should().Be(1);
         services.Count(static x => x.ServiceType == typeof(INavIndicatorContributor) && x.ImplementationType == typeof(StoreNavIndicatorContributor)).Should().Be(1);
     }
 

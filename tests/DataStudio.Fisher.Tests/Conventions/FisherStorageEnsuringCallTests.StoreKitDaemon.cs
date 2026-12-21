@@ -4,8 +4,8 @@ public partial class FisherStorageEnsuringCallTests
 {
     /// <summary>
     /// The calls the store kit (<c>DataStudio.JasperFx</c>) makes on the daemon (<c>IProjectionDaemon</c>) and the coordinator (<c>IProjectionCoordinator</c>), which every store module's projections
-    /// page goes through: the one question whether the daemon here is rebuilding a shard (<c>DaemonLightUp.IsRebuilding</c>), which the Fisher module reaches only from its start and rebuild guards
-    /// and the daemon card, after its scope has resolved. This fence reads the kit's assembly as well as the module's, as the document-diagnostics one does, because the kit's call is the one the module's
+    /// page goes through: the one question whether the daemon here is rebuilding a shard (<c>DaemonLightUp.IsRebuilding</c>), which the Fisher module reaches only from the daemon card, after its
+    /// scope has resolved. This fence reads the kit's assembly as well as the module's, as the document-diagnostics one does, because the kit's call is the one the module's
     /// own IL does not contain: a kit that learned to start, stop or rebuild through the daemon by itself would be a write the module's allow-list never saw.
     /// </summary>
     internal static readonly (string Type, string Member, string Target, string Needs)[] AllowedKitDaemonCalls =

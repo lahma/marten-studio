@@ -69,7 +69,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
             var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
 
             policy.Calls.Clear();
-            await reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.RebuildProjections, Token);
+            await reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.ManageDeadLetters, Token);
 
             policy.Calls.Should().NotBeEmpty("the tenant question is asked");
             policy.Calls.Should().NotContain(static x => x.TenantId == null, "no untenanted session reaches this database, so there is nothing wider to ask about");
@@ -110,7 +110,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
                 .ResolveAsync(new StudioScope(Store, acmeDatabase.Id.Identity, Acme), null, Token);
             var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
 
-            Func<Task> asking = () => reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.RebuildProjections, Token);
+            Func<Task> asking = () => reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.ManageDeadLetters, Token);
 
             (await asking.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.TenantId.Should().BeNull("the database-wide grant is asked for, and refused");
         }
@@ -168,7 +168,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
                 var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
 
                 policy.Calls.Clear();
-                await reach.RequireWholeDatabaseAsync(resolved, database, StudioCapability.RebuildProjections, Token);
+                await reach.RequireWholeDatabaseAsync(resolved, database, StudioCapability.ManageDeadLetters, Token);
 
                 policy.Calls.Should().NotBeEmpty("the tenant question is asked");
                 policy.Calls.Should().NotContain(static x => x.TenantId == null, "no untenanted session reaches this database, so there is nothing wider to ask about");

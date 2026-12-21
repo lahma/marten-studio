@@ -657,12 +657,6 @@
         return "Rewinds the subscription so the daemon re-applies this event and everything after it";
     }
 
-    /// <summary>
-    /// M7: what the confirm dialog adds while Data Studio's pause is in effect - the rewind restarts the projection's agents
-    /// on this node at once, pause or not (JasperFx's <c>RewindSubscriptionAsync</c> starts them itself).
-    /// </summary>
-    private string PausedNote => projections is { Daemon.IsPausedByStudio: true } ? DaemonTopologyWording.RewindWhilePaused : string.Empty;
-
     /// <summary>The floor the rewind would write: one below the dead letter's own sequence.</summary>
     private long RewindFloor => pendingRewind is { } row
         ? Math.Max(0, row.EventSequence - 1)
@@ -733,13 +727,13 @@
             $"The daemon stops tenant {pendingRewind?.TenantId}'s agents of '{pendingRewind?.ProjectionName}', moves "
             + "that tenant's progression of every one of its shards back and starts them again from there, so the event "
             + "it failed on is re-applied along with everything after it in that tenant - and in no other. If the "
-            + "projection still throws, the same failure comes back as a new dead letter." + PausedNote,
+            + "projection still throws, the same failure comes back as a new dead letter.",
         DialogKind.Rewind =>
             $"The daemon stops every agent of '{pendingRewind?.ProjectionName}' in this database, moves the "
             + "progression of every one of its shards back and starts them again from there, so the event it "
             + "failed on is re-applied along with everything after it - for every tenant in this database, "
             + "not only the one on screen. If the projection still throws, the same failure comes back as a "
-            + "new dead letter." + PausedNote,
+            + "new dead letter.",
         _ => string.Empty,
     };
 
@@ -977,9 +971,9 @@
     /// Opens the rewind confirmation, having first asked the projections service what it would touch.
     /// </summary>
     /// <remarks>
-    /// The facts come from <c>DescribeRebuildAsync</c>, which is where the studio already works out a
-    /// projection's shards, its tables and the high-water mark a replay runs to - the same numbers the
-    /// rebuild dialog shows, for an operation that costs the same kind of work. A projection it cannot
+    /// The facts come from <c>DescribeRebuildAsync</c>, which is where the studio works out a projection's
+    /// shards, its tables and the high-water mark a replay runs to - a rewind costs the same kind of work as
+    /// a replay from the start. A projection it cannot
     /// describe still opens the dialog, saying so: the service is what refuses the rewind, not this.
     /// <c>DescribeRebuildAsync</c> reads the high-water mark, which is a Marten call that would apply the
     /// event store's migration (hard rule 14), so it is asked only where there is an event store. Belt and

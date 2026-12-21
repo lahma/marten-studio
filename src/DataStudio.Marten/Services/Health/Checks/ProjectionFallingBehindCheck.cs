@@ -80,7 +80,6 @@ internal sealed class ProjectionFallingBehindCheck : HealthCheck<ProjectionFalli
         {
             ShardTrend trend = ProjectionTrend.Judged(MartenStoreText.Instance,
                 LagThresholdResolver.Apply(ProjectionTrend.For(evaluation.History, shard), facts.Configuration.ThresholdOptionFor(shard)),
-                pausedByStudio: inProcess.PausedByStudio is not null,
                 rebuilding: inProcess.IsKnownRebuilding(shard),
                 agentStatusHere: inProcess.Agent(shard)?.Status);
 

@@ -11,9 +11,6 @@ namespace DataStudio.StoreKit.Services.Settings;
 /// </remarks>
 internal interface IStoreSettings : IDatabaseSettings
 {
-    /// <summary>How long a rebuild gives each shard to replay (the module's <c>RebuildShardTimeout</c>).</summary>
-    TimeSpan RebuildShardTimeout { get; }
-
     /// <summary>The host's lag thresholds by projection name, as frozen at startup; empty when the host set none.</summary>
     IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds { get; }
 

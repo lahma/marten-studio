@@ -27,15 +27,6 @@ internal enum StudioCapability
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     ManageDeadLetters,
 
-    /// <summary>Start and stop projection agents and the async daemon hosted in this process.</summary>
-    ControlDaemon,
-
-    /// <summary>Rebuild projections.</summary>
-    RebuildProjections,
-
-    /// <summary>Advance the high-water mark or correct projection progression in the database.</summary>
-    CorrectProgression,
-
     /// <summary>Apply pending schema migrations to the database.</summary>
     ApplySchemaChanges,
 

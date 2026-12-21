@@ -295,15 +295,6 @@ public class ShardStalledCheckTests
             .Findings.Should().BeEmpty();
     }
 
-    [Fact]
-    public void A_shard_the_studio_is_rebuilding_is_moving_in_its_replay()
-    {
-        DaemonInProcess rebuilding = HealthyHere with { StudioRebuilds = ["DailySales"] };
-
-        Evaluate(Reading(TimeSpan.FromSeconds(1)), StillSince(TimeSpan.FromMinutes(10)), [AheadSixMinutesAgo, Current()], rebuilding)
-            .Findings.Should().BeEmpty();
-    }
-
     /// <summary>A finding names a projection, so it carries what that projection writes: one of a hidden type is dropped.</summary>
     [Fact]
     public void A_finding_carries_the_document_types_its_projection_writes()

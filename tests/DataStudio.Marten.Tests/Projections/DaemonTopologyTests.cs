@@ -1,4 +1,3 @@
-using DataStudio.Services;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 
@@ -7,15 +6,11 @@ using Marten.Storage;
 
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Projections;
-using DataStudio.Marten.Tests.Support;
 
-using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using DataStudio.Database.Services;
 
-using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 using MartensCoordinator = Marten.Events.Daemon.Coordination.ProjectionCoordinator;
 using MartensExplicitCoordinator = Marten.Events.Daemon.Coordination.ExplicitProjectionCoordinator;
 
@@ -37,28 +32,22 @@ public class DaemonTopologyTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// INT-W1, H1's rule: a shard or projection the circuit named is the visitor's text - a Stop of a shard no agent runs for
-    /// never has it looked up - so every topology refusal carries it escaped and bounded, as H1 has a refusal carry a
-    /// projection or shard name, and 9209 log its target.
+    /// INT-W1, H1's rule: a projection the circuit named is the visitor's text until the daemon has looked it up, so the
+    /// rewind's topology refusal carries it escaped and bounded, as H1 has a refusal carry a projection name, and 9209 log
+    /// its target.
     /// </summary>
     [Fact]
-    public void A_shard_or_projection_the_circuit_named_reaches_each_refusal_escaped_and_bounded()
+    public void A_projection_the_circuit_named_reaches_the_rewind_refusal_escaped_and_bounded()
     {
         const string Hostile = "Ghost\r\n\u001b[2J:All";
         string capped = StudioLogValue.Cap(Hostile)!;
 
-        string[] refusals =
-        [
-            DaemonTopologyWording.AlreadyRunning(Hostile),
-            DaemonTopologyWording.NothingToStop(Hostile, hotCold: true),
-            DaemonTopologyWording.LedElsewhere(Hostile),
-            DaemonTopologyWording.RewindLedElsewhere(Hostile),
-        ];
+        string refusal = DaemonTopologyWording.RewindLedElsewhere(Hostile);
 
-        refusals.Should().OnlyContain(x => x.Contains(capped, StringComparison.Ordinal) && !x.Contains('\r') && !x.Contains('\u001b'));
-        DaemonTopologyWording.NothingToStop(new string('x', 5_000), hotCold: false).Should()
+        refusal.Should().Contain(capped).And.NotContain("\r").And.NotContain("\u001b");
+        DaemonTopologyWording.RewindLedElsewhere(new string('x', 5_000)).Should()
             .NotContain(new string('x', 300), "a name is bounded at 256 characters");
-        DaemonTopologyWording.NothingToStop("Trips:All", hotCold: false).Should().StartWith("No agent for Trips:All runs on this node",
+        DaemonTopologyWording.RewindLedElsewhere("Trips").Should().StartWith("Under HotCold, Trips runs on the node",
             "an ordinary name reads as it always did");
     }
 
@@ -180,11 +169,11 @@ public class DaemonTopologyTests
     }
 
     /// <summary>
-    /// Start and Stop say when they would do nothing here: an agent already running, no agent to stop - and under HotCold a
-    /// shard another node leads, a tenant's shard included through its store-global lock.
+    /// Under HotCold, whether this node leads a shard - a tenant's shard included through its store-global lock - and no
+    /// answer where none can be given.
     /// </summary>
     [Fact]
-    public void Start_and_Stop_say_when_they_would_do_nothing_here_or_are_refused()
+    public void Under_HotCold_the_card_knows_which_shards_this_node_leads()
     {
         DaemonStatus status = new(DaemonHostingState.Hosted, false, "HotCold", [new DaemonAgentInfo("Mine:All", "Running", 1, 1)], false, null, "hosted")
         {
@@ -193,72 +182,12 @@ public class DaemonTopologyTests
             Leadership = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase) { ["Mine:All"] = true, ["Theirs:All"] = false },
         };
 
-        DaemonTopologyWording.StartRefusal(status, "Mine:All").Should().Be(DaemonTopologyWording.AlreadyRunning("Mine:All"));
-        DaemonTopologyWording.StartRefusal(status, "Theirs:All").Should().Be(DaemonTopologyWording.LedElsewhere("Theirs:All"));
-        DaemonTopologyWording.StartRefusal(status, "Theirs:All:acme").Should().Be(DaemonTopologyWording.LedElsewhere("Theirs:All:acme"));
-        DaemonTopologyWording.StopRefusal(status, "Mine:All").Should().BeNull();
-        DaemonTopologyWording.StopRefusal(status, "Theirs:All")
-            .Should().Be("No agent for Theirs:All runs on this node, so Stop would do nothing: nothing was stopped. Under HotCold it runs "
-                + "on whichever node holds its leadership lock.");
-
+        status.LeadsHere("Mine:All").Should().BeTrue();
+        status.LeadsHere("Theirs:All").Should().BeFalse();
+        status.LeadsHere("Theirs:All:acme").Should().BeFalse("a tenant's shard runs under its store-global lock");
         status.LeadsHere("Unknown:All").Should().BeNull("a shard the probe could not answer for is not called another node's");
         (status with { Coordination = DaemonCoordination.Explicit }).LeadsHere("Theirs:All").Should().BeNull();
         (status with { Distribution = DaemonDistribution.Solo }).LeadsHere("Theirs:All").Should().BeTrue();
-    }
-
-    /// <summary>With no leadership loop there is nothing to pause first: per-agent controls are offered and refuse nothing for it.</summary>
-    [Fact]
-    public void With_no_leadership_loop_per_agent_controls_need_no_pause()
-    {
-        DaemonStatus running = new(DaemonHostingState.Hosted, true, "Solo", [], false, null, "hosted");
-
-        running.CanControlAgents.Should().BeFalse("the loop would undo them");
-        running.AgentControlRefusal.Should().NotBeNull();
-
-        DaemonStatus explicitOne = running with { Coordination = DaemonCoordination.Explicit };
-        explicitOne.CanControlAgents.Should().BeTrue();
-        explicitOne.AgentControlRefusal.Should().BeNull();
-    }
-
-    /// <summary>
-    /// The service refuses the same, whatever was rendered (hard rule 5): under <c>MartenDaemonModeIsSolo()</c> a Stop needs
-    /// no pause - the coordinator has no loop - and a Stop of a shard no agent runs here is refused as the no-op it is,
-    /// audited as not done.
-    /// </summary>
-    [Fact]
-    public async Task Under_the_explicit_coordinator_a_Stop_needs_no_pause_and_a_Stop_of_nothing_is_refused_as_a_value()
-    {
-        var users = new TestAuthenticationStateProvider();
-        users.SignIn("tester");
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddMarten(static options =>
-        {
-            options.Connection(Unreachable);
-            options.Projections.Add(new SoloProjection(), ProjectionLifecycle.Async);
-        });
-        services.MartenDaemonModeIsSolo();
-        services.AddDataStudio().AddMarten(static options => options.Capabilities = MartenCapabilities.All());
-        services.AddScoped<AuthenticationStateProvider>(_ => users);
-
-        await using ServiceProvider provider = services.BuildServiceProvider();
-        provider.GetRequiredService<MartenCoordinator>().Should().BeOfType<MartensExplicitCoordinator>("the premise");
-
-        IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
-        StudioScope scope = new(MartenStoreRegistry.DefaultStoreKey, store.Storage.Database.Id.Identity, null);
-
-        using IServiceScope circuit = provider.CreateScope();
-        IProjectionDataService projections = circuit.ServiceProvider.GetRequiredService<IProjectionDataService>();
-
-        DaemonControlResult result = await projections.StopAgentAsync(scope, "Solo:All", Token);
-
-        result.Applied.Should().BeFalse();
-        result.Reason.Should().Be(DaemonTopologyWording.NothingToStop("Solo:All", hotCold: false),
-            "no pause was asked for - there is no loop to undo it - and no agent runs here to stop");
-
-        provider.GetRequiredService<StudioActionLogService>().GetLatest()
-            .Should().ContainSingle(static x => x.Action == "StopAgent" && x.Outcome == StudioActionOutcome.Failed);
     }
 
     /// <summary>A host's own subclass of Marten's coordinator.</summary>

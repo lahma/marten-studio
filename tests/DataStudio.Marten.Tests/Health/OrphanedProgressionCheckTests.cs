@@ -60,7 +60,8 @@ public class OrphanedProgressionCheckTests
         finding.Link!.Route.Should().Be("marten/projections");
         finding.Link.Label.Should().Be("Open the projections screen");
         finding.Caveat.Should().StartWith("Whether to remove one is the host's decision, and this check removes nothing.")
-            .And.Contain("Capabilities.CorrectProgression");
+            .And.Contain("each with Marten's call and the statement that removes it.")
+            .And.NotContain("Capabilities.");
         finding.DocumentTypes.Should().BeEmpty("a projection no longer registered has no published types to read");
 
         // The remedy is Marten's own removal by name, for the host's code: the store-global row by name, the tenants' in words.

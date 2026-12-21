@@ -121,9 +121,9 @@ public class ProgressionAheadOfSequenceCheckTests
         finding.Severity.Should().Be(HealthSeverity.Critical);
         finding.DocumentTypes.Should().Equal([typeof(HealthOrderDoc)], "a finding naming a projection carries what it writes");
         finding.Title.Should().StartWith("Shard DailySales:All (40) is ahead of the event sequence, which hands out 21 next");
-        finding.Remedy!.Explanation.Should().StartWith("Correct progression does nothing here",
+        finding.Remedy!.Explanation.Should().StartWith("Marten's correction does nothing here",
             "Marten corrects progression only while the mark itself is ahead");
-        finding.Remedy.Code.Should().EndWith("// or rewind the subscription to 20.", "the mark, which is the highest number handed out too");
+        finding.Remedy.Code.Should().EndWith(", or rewind the subscription to 20.", "the mark, which is the highest number handed out too");
     }
 
     /// <summary>
@@ -149,8 +149,8 @@ public class ProgressionAheadOfSequenceCheckTests
 
         trailing.Variant.Should().Be("shard-ahead");
         trailing.Remedy!.Code.Should().Be(
-            "// Rebuild this projection on the projections screen (Capabilities.RebuildProjections),\n"
-            + "// or rewind the subscription to 60.");
+            "// Rebuild this projection from the application's own code (IProjectionDaemon.RebuildProjectionAsync, or JasperFx's\n"
+            + "// projections command), or rewind the subscription to 60.");
         trailing.Remedy.Explanation.Should().Contain("A rewind replays from the number after the one it is given - from 61 - so "
             + "events appended since the reset at or below 60 are not replayed by it; a rebuild is the way to those.");
 
@@ -181,7 +181,7 @@ public class ProgressionAheadOfSequenceCheckTests
             .And.EndWith(HealthDaemonQueries.SequenceRepair("studio_events", onlyWhileNeverCalled: true)!)
             .And.NotContain("rewind", "no shard is past the mark");
         done.Remedy.Code.Should().EndWith("\n  and not q.is_called;", "the same guard as the words");
-        done.Remedy.Explanation.Should().StartWith("Correct progression has done what it can")
+        done.Remedy.Explanation.Should().StartWith("Marten's correction has done what it can")
             .And.Contain("the next event appended takes 1, which the daemon treats as already processed")
             .And.Contain("It does nothing once anything has drawn from the sequence")
             .And.Contain("Run it in the database this finding is about - Marten, as the studio names it - and in no other")
@@ -211,13 +211,13 @@ public class ProgressionAheadOfSequenceCheckTests
         HealthRemedy done = verdict.Findings.Single(static x => x.Variant == "mark-ahead").Remedy!;
 
         behind.Code.Should().EndWith(repair);
-        done.Code.Should().StartWith("-- One repair for both of D09's findings, with appends stopped - not Correct progression:")
+        done.Code.Should().StartWith("-- One repair for both of D09's findings, with appends stopped - not Marten's correction:")
             .And.EndWith(repair, "the same statement as the sequence-behind finding's")
             .And.NotContain("not q.is_called", "the sequence-behind repair is not limited to a sequence nothing has drawn from");
-        done.Explanation.Should().StartWith("Correct progression has done what it can", "the mark is at last_value: it would do nothing")
+        done.Explanation.Should().StartWith("Marten's correction has done what it can", "the mark is at last_value: it would do nothing")
             .And.Contain("The events reach " + highest.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", at or past the mark")
             .And.Contain("one repair for both findings, not two");
-        behind.Explanation.Should().Contain("a mark-ahead finding beside this one needs nothing more for the mark - and not Correct progression");
+        behind.Explanation.Should().Contain("a mark-ahead finding beside this one needs nothing more for the mark - and not Marten's correction");
         new[] { behind, done }.Should().OnlyContain(static x => x.Kind == HealthRemedyKind.Repair);
     }
 
@@ -259,7 +259,7 @@ public class ProgressionAheadOfSequenceCheckTests
                 remedy.Code.Should().StartWith("-- One repair for both of D09's findings", state)
                     .And.NotContain("TryCorrectProgressInDatabaseAsync", state)
                     .And.EndWith(HealthDaemonQueries.SequenceRepair("studio_events", onlyWhileNeverCalled: false)!, state);
-                remedy.Explanation.Should().StartWith(corrects ? "Do not run Correct progression here" : "Correct progression has done what it can", state)
+                remedy.Explanation.Should().StartWith(corrects ? "Do not run Marten's correction (TryCorrectProgressInDatabaseAsync) here" : "Marten's correction has done what it can", state)
                     .And.Contain("one repair for both findings, not two", state);
                 break;
 
@@ -312,18 +312,18 @@ public class ProgressionAheadOfSequenceCheckTests
         done.Remedy!.Code.Should().Contain(HealthDaemonQueries.SequenceRepair("studio_events", onlyWhileNeverCalled: true)!)
             .And.EndWith(
                 "\n-- Then, for the shard past the mark, which no sequence repair brings back: rebuild its projection\n"
-                + "-- on the projections screen (Capabilities.RebuildProjections), or rewind the subscription to 1.",
+                + "-- from the application's own code (IProjectionDaemon.RebuildProjectionAsync), or rewind the subscription to 1.",
                 "the rewind follows the repair, which leaves the sequence at the mark at least - so the floor is the mark");
         done.Remedy.Explanation.Should().Contain("Past the mark itself: DailySales:All at 80.", "a shard at the mark is not past it")
             .And.Contain("from 2 - so events appended since the reset at or below 1 are not replayed by it")
             .And.Contain("A floor below what a subscription has already processed repeats its side effects");
-        done.Link!.Route.Should().Be("marten/projections", "the rebuild and the rewind are on the projections screen");
+        done.Link!.Route.Should().Be("marten/projections", "the projections screen shows the shards the rebuild or the rewind is for");
 
         // The commonest state, the review's: mark 30, a RESTART, events 1 to 30. Before the repair the sequence has handed
         // out nothing, and a rewind to 0 would replay 1 to 30 to a shard that has processed them; after it, the floor is 30.
         HealthRemedy one = MarkAheadRemedyOf(Evaluate(
             Reading(0, mark: 30, highest: 30, lastValue: 1), null, Shard("DailySales:All", 80), Shard("ShipmentTracker:All", 90)));
-        one.Code.Should().EndWith("rebuild their projections\n-- on the projections screen (Capabilities.RebuildProjections), or rewind each "
+        one.Code.Should().EndWith("rebuild their projections\n-- from the application's own code (IProjectionDaemon.RebuildProjectionAsync), or rewind each "
             + "subscription to 30.", "the one repair still leaves the shards past the mark");
         one.Explanation.Should().Contain("Past the mark itself: DailySales:All at 80, ShipmentTracker:All at 90.")
             .And.Contain("so the floor is the mark: 30.");
@@ -435,10 +435,10 @@ public class ProgressionAheadOfSequenceCheckTests
         // below events the daemon has already processed - so it is not offered, and the one repair is.
         HealthFinding ahead = verdict.Findings.Single(static x => x.Subject == "HighWaterMark");
         ahead.Remedy!.Code.Should().NotContain("TryCorrectProgressInDatabaseAsync").And.StartWith("-- One repair for both of D09's findings");
-        ahead.Remedy.Explanation.Should().StartWith("Do not run Correct progression here. Marten's correction would set the high-water "
-            + "mark and every shard back to the sequence's last_value, and every event above it up to the mark - events the daemon "
-            + "has already processed - would be processed again.");
-        ahead.Link.Should().BeNull("nothing past the mark needs the projections screen, whose Correct progression it says not to press");
+        ahead.Remedy.Explanation.Should().StartWith("Do not run Marten's correction (TryCorrectProgressInDatabaseAsync) here: it would set "
+            + "the high-water mark and every shard back to the sequence's last_value, and every event above it up to the mark - events "
+            + "the daemon has already processed - would be processed again.");
+        ahead.Link.Should().BeNull("nothing past the mark needs the projections screen");
     }
 
     [Fact]

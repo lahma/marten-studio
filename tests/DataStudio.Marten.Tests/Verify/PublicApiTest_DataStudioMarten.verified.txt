@@ -7,12 +7,9 @@ namespace DataStudio.Marten
         public bool ArchiveStreams { get; set; }
         public bool BrowseDatabase { get; set; }
         public bool CompactStreams { get; set; }
-        public bool ControlDaemon { get; set; }
-        public bool CorrectProgression { get; set; }
         public bool DeleteDocuments { get; set; }
         public bool EditDocuments { get; set; }
         public bool ManageDeadLetters { get; set; }
-        public bool RebuildProjections { get; set; }
         public bool RunLinqQueries { get; set; }
         public bool RunSql { get; set; }
         public bool ViewDatabaseActivity { get; set; }
@@ -43,7 +40,6 @@ namespace DataStudio.Marten
         public System.Collections.Generic.IDictionary<string, DataStudio.Marten.ProjectionLagThreshold> ProjectionThresholds { get; }
         public System.TimeSpan QueryTimeout { get; set; }
         public bool ReadOnly { get; set; }
-        public System.TimeSpan RebuildShardTimeout { get; set; }
         public string? SqlConsoleRole { get; set; }
         public string? StoreAuthorizationPolicy { get; set; }
         public string? StudioApplicationName { get; set; }

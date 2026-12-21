@@ -51,7 +51,7 @@ internal enum DaemonDistribution
 
 /// <summary>
 /// What the projections screen and the dead-letter page say about the daemon topology - which agents this node runs, under
-/// what mode, and why a Start, a Stop or a Rewind does nothing here or is refused (M7). Pure text over a
+/// what mode, and why a Rewind is refused here (M7). Pure text over a
 /// <see cref="DaemonStatus" />, so each sentence is a unit test.
 /// </summary>
 internal static class DaemonTopologyWording
@@ -90,62 +90,14 @@ internal static class DaemonTopologyWording
         };
     }
 
-    /// <summary>Why Start on <paramref name="shard" /> would do nothing here, or be refused - <see langword="null" /> when neither.</summary>
-    /// <param name="daemon">The daemon card's state.</param>
-    /// <param name="shard">The shard's identity.</param>
-    public static string? StartRefusal(DaemonStatus daemon, string shard)
-    {
-        ArgumentNullException.ThrowIfNull(daemon);
-
-        if (daemon.IsRunningHere(shard))
-        {
-            return AlreadyRunning(shard);
-        }
-
-        return daemon.LeadsHere(shard) == false ? LedElsewhere(shard) : null;
-    }
-
-    /// <summary>Why Stop on <paramref name="shard" /> would do nothing here - <see langword="null" /> when it would stop something.</summary>
-    /// <param name="daemon">The daemon card's state.</param>
-    /// <param name="shard">The shard's identity.</param>
-    public static string? StopRefusal(DaemonStatus daemon, string shard)
-    {
-        ArgumentNullException.ThrowIfNull(daemon);
-
-        return daemon.RunsHere(shard) ? null : NothingToStop(shard, daemon.IsHotCold);
-    }
-
-    // The shard and projection below are what the circuit named - a visitor's text until the daemon has looked it up, and a
-    // Stop of a shard no agent runs for never does - so each refusal carries it escaped and bounded, as H1 has every
-    // refusal carry a projection or shard name and 9209 log its target (INT-W1).
-
-    /// <summary>Start of a shard whose agent already runs here: the daemon's start is idempotent, and starts nothing.</summary>
-    public static string AlreadyRunning(string shard) =>
-        StudioLogValue.Cap(shard) + " is already running on this node, so Start would do nothing: nothing was started.";
-
-    /// <summary>Stop of a shard no agent runs for here.</summary>
-    /// <param name="shard">The shard.</param>
-    /// <param name="hotCold">Whether the daemon runs HotCold, where the shard may run on another node.</param>
-    public static string NothingToStop(string shard, bool hotCold) =>
-        "No agent for " + StudioLogValue.Cap(shard) + " runs on this node, so Stop would do nothing: nothing was stopped."
-        + (hotCold ? " Under HotCold it runs on whichever node holds its leadership lock." : string.Empty);
-
-    /// <summary>Start, under HotCold, of a shard whose leadership lock this node does not hold.</summary>
-    public static string LedElsewhere(string shard) =>
-        "Under HotCold, " + StudioLogValue.Cap(shard) + " runs on the node that holds its leadership lock, and this node does not hold it: an "
-        + "agent started here would run beside that node's, and the two would write the same progression row. Nothing was "
-        + "started. Resume the daemon here, and the coordinators start it wherever the lock is held.";
+    // The projection below is what the circuit named - a visitor's text until the daemon has looked it up - so the refusal
+    // carries it escaped and bounded, as H1 has every refusal carry a projection or shard name.
 
     /// <summary>A rewind, under HotCold, of a projection whose leadership lock this node does not hold.</summary>
     public static string RewindLedElsewhere(string projection) =>
         "Under HotCold, " + StudioLogValue.Cap(projection) + " runs on the node that holds its leadership lock, and this node does not hold it: a "
         + "rewind here would restart its agents on this node, beside that node's. Rewind it from the node that runs it - its "
         + "projections screen says it leads the shards.";
-
-    /// <summary>What a rewind does while Data Studio's pause is in effect, said in its confirm dialog.</summary>
-    public const string RewindWhilePaused =
-        " Data Studio's pause of this store's daemon is in effect, and a rewind restarts this projection's agents on this "
-        + "node now: they run while the rest stay paused.";
 
     private static string HotCold(DaemonStatus daemon, string running)
     {

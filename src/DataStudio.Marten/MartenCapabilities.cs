@@ -24,18 +24,6 @@ public sealed class MartenCapabilities
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     public bool ManageDeadLetters { get; set; }
 
-    /// <summary>Start and stop projection agents and the async daemon hosted in this process.</summary>
-    public bool ControlDaemon { get; set; }
-
-    /// <summary>Rebuild projections.</summary>
-    public bool RebuildProjections { get; set; }
-
-    /// <summary>
-    /// Advance the high-water mark, correct projection progression in the database, or remove an orphaned progression row
-    /// (Marten's own <c>DeleteProjectionProgressByShardNameAsync</c>, asked for the database as a whole).
-    /// </summary>
-    public bool CorrectProgression { get; set; }
-
     /// <summary>Apply pending schema migrations to the database.</summary>
     public bool ApplySchemaChanges { get; set; }
 
@@ -110,9 +98,6 @@ public sealed class MartenCapabilities
         DeleteDocuments = true,
         ArchiveStreams = true,
         ManageDeadLetters = true,
-        ControlDaemon = true,
-        RebuildProjections = true,
-        CorrectProgression = true,
         ApplySchemaChanges = true,
         RunSql = true,
         BrowseDatabase = true,

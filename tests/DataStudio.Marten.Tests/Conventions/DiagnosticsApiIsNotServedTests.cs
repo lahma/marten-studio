@@ -131,9 +131,9 @@ public partial class DiagnosticsApiIsNotServedTests
         Type[] logs =
         [
             .. postgres.GetTypes().Concat(core.GetTypes()).Concat(marten.GetTypes()).Concat(kit.GetTypes())
-                .Where(static x => x.IsAbstract && x.IsSealed && x.Name is "StudioLog" or "DatabaseLog" or "MartenLog" or "StoreLog"),
+                .Where(static x => x.IsAbstract && x.IsSealed && x.Name is "StudioLog" or "DatabaseLog" or "MartenLog"),
         ];
-        logs.Should().HaveCountGreaterThanOrEqualTo(4);
+        logs.Should().HaveCountGreaterThanOrEqualTo(3);
 
         foreach (MethodInfo method in logs.SelectMany(static x => x.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)))
         {

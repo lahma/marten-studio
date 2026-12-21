@@ -17,7 +17,6 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
@@ -27,8 +26,7 @@ using DataStudio.Services;
 namespace DataStudio.Marten.Services.Projections;
 
 /// <summary>
-/// Reads what the store was configured to project and what it has actually projected, and asks the
-/// host's own daemon to change it.
+/// Reads what the store was configured to project and what it has actually projected.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -51,8 +49,7 @@ namespace DataStudio.Marten.Services.Projections;
 /// </para>
 /// <para>
 /// Every method resolves its scope first (plan section 4.3), so a store, database or tenant the visitor
-/// may not have is refused before Marten is touched, and every mutating method is
-/// <c>Require</c> → resolve with the capability → do → audit, written on failure as well as on success.
+/// may not have is refused before Marten is touched.
 /// </para>
 /// <para>
 /// The running daemon is only ever reached through <see cref="DaemonAccessor" />, never through
@@ -88,15 +85,12 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     private readonly DaemonAccessor daemons;
     private readonly StudioSnapshotCache cache;
     private readonly StudioLiveState liveState;
-    private readonly StudioOperationTracker operations;
-    private readonly DaemonControlState controlState;
     private readonly HighWaterExplainCache explainCache;
     private readonly ColumnCatalog catalog;
     private readonly IOptions<MartenOptions> options;
     private readonly IStudioSettings settings;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<ProjectionDataService> logger;
-    private readonly DatabaseReachAuthorization reach;
     private readonly DatabaseAccess databaseAccess;
     private readonly HealthHistory healthHistory;
     private readonly ProjectionLagHistory lagHistory;
@@ -109,8 +103,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         DaemonAccessor daemons,
         StudioSnapshotCache cache,
         StudioLiveState liveState,
-        StudioOperationTracker operations,
-        DaemonControlState controlState,
         HighWaterExplainCache explainCache,
         ColumnCatalog catalog,
         IOptions<MartenOptions> options,
@@ -131,15 +123,12 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         this.daemons = daemons;
         this.cache = cache;
         this.liveState = liveState;
-        this.operations = operations;
-        this.controlState = controlState;
         this.explainCache = explainCache;
         this.catalog = catalog;
         this.options = options;
         this.settings = settings;
         this.throttle = throttle;
         this.logger = logger;
-        reach = new DatabaseReachAuthorization(authorization, logger);
     }
 
     /// <summary>The budget every read here runs under - <c>MartenOptions.QueryTimeout</c>.</summary>
@@ -180,8 +169,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         // The orphans are not shards: their lag only grows, so they are carried apart and never sort to the top (M4).
         IReadOnlyList<ShardProgress> progress = [.. merged.Where(static x => x.IsRegistered)];
 
-        (IReadOnlyDictionary<string, ShardTrend> trends, HealthHistoryView history) =
-            await TrendsAsync(resolved, daemon, progress, cancellationToken).ConfigureAwait(false);
+        IReadOnlyDictionary<string, ShardTrend> trends = await TrendsAsync(resolved, daemon, progress, cancellationToken).ConfigureAwait(false);
 
         OrphanedProgression orphans = await OrphansAsync(resolved, merged, cancellationToken).ConfigureAwait(false);
 
@@ -190,11 +178,8 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             resolved.Database.Id.Identity)
         {
             Trends = trends,
-            HealthHistory = history,
             LagHistories = withLagHistories ? LagHistoriesOf(resolved, daemon, progress) : ProjectionsView.Empty.LagHistories,
             Thresholds = withLagHistories ? ThresholdsOf(resolved.Store) : null,
-            TenantPartitionedEvents = resolved.Store.Options.Events.UseTenantPartitionedEvents,
-            DatabaseAutoCreate = Read<string?>(() => resolved.Database.AutoCreate.ToString(), null),
             Orphans = orphans,
         };
     }
@@ -212,13 +197,12 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     /// Under <c>UseTenantPartitionedEvents</c> a tenant-scoped read sees only that tenant's rows, as every row here.
     /// </para>
     /// <para>
-    /// <b>Listing is a read; removing is <see cref="RemoveOrphanedProgressionAsync" />'s.</b> The studio writes no DML of its own
-    /// (D6): Marten removes one row by its exact name - registered or not - with
+    /// <b>Listing is a read, and the studio removes nothing.</b> Marten removes one row by its exact name - registered or not - with
     /// <c>IEventDatabase.DeleteProjectionProgressByShardNameAsync</c> (marten#4785, public at <c>V9.39.0</c> and
     /// <c>v9.54.2</c>), while <c>IEventStore.DeleteProjectionProgressAsync</c> looks the name up among the registered
     /// projections and throws <see cref="ArgumentOutOfRangeException" /> for any other. Each row it may name carries that call,
     /// for the host's own code, and the statement, for its migrations, built in <c>MigrationSqlText</c> - except a row the daemon
-    /// may still read, which is also the row the studio will not remove.
+    /// may still read.
     /// </para>
     /// </remarks>
     private async Task<OrphanedProgression> OrphansAsync(
@@ -270,6 +254,10 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                     }),
             ]);
     }
+
+    /// <summary>The progression rows that nothing this store registers advances: the rows <see cref="OrphansAsync" /> lists.</summary>
+    private static IEnumerable<ShardProgress> OrphanRowsOf(IReadOnlyList<ShardProgress> merged) =>
+        merged.Where(static x => !x.IsRegistered && x.Classification is null or { Kind: ProgressionRowKind.Orphan });
 
     /// <inheritdoc />
     public async Task<ProjectionSummary> GetSummaryAsync(StudioScope scope, CancellationToken cancellationToken = default)
@@ -370,7 +358,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         ISubscriptionSource? source = FindSource(resolved.Store, projectionName)
             ?? throw UnknownProjection(projectionName);
 
-        // The same read the page's own numbers come from, and for the same reason: describing a rebuild
+        // The same read the page's own numbers come from, and for the same reason: describing a replay
         // must not be the thing that creates an event store (hard rule 14). A database that has none has
         // nothing to replay, which is honestly zero.
         await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
@@ -378,7 +366,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         long highWaterMark = await ReadHighWaterMarkAsync(resolved, connection, cancellationToken)
             .ConfigureAwait(false) ?? 0;
 
-        // A rebuild replays from the projection's start floor, not from the first event. The stored floors are read
+        // A replay from the start begins at the projection's start floor, not at the first event. The stored floors are read
         // with the studio's own SQL, never through IEventDatabase.FetchProjectionFloorAsync, which ensures the event
         // storage first (hard rule 14).
         RebuildFloor floor = RebuildFloor.From(
@@ -392,12 +380,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             floor.EventsToReplay(highWaterMark),
             [.. ShardIdentities(source)],
             TablesFor(resolved.Store, source),
-            source.Lifecycle,
-            options.Value.RebuildShardTimeout)
-        {
-            Floor = floor,
-            ErrorPolicy = Read<RebuildErrorPolicy?>(() => RebuildErrorPolicy.Read(resolved.Store), null),
-        };
+            source.Lifecycle);
     }
 
     /// <inheritdoc />
@@ -414,419 +397,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             ? liveState.Subscribe(resolved.Registration.Key, resolved.Database)
             : NullLease.Instance;
     }
-
-    /// <inheritdoc />
-    public Task<DaemonControlResult> StartAgentAsync(StudioScope scope, string shardName, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(shardName);
-
-        return AgentControlAsync(
-            scope, "StartAgent", shardName,
-            (daemon, hosting, resolved, token) => StartAgentCheckedAsync(daemon, hosting, resolved, shardName, token),
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<DaemonControlResult> StopAgentAsync(StudioScope scope, string shardName, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(shardName);
-
-        return AgentControlAsync(
-            scope, "StopAgent", shardName,
-            async (daemon, hosting, _, _) =>
-            {
-                // JasperFx's StopAgentAsync does nothing for a shard this daemon runs no agent for - after a pause, every
-                // shard; under HotCold, every shard another node leads - so that is refused as the no-op it is (M7).
-                if (!RunsAgent(daemon, shardName))
-                {
-                    return DaemonTopologyWording.NothingToStop(shardName, hosting.Leadership?.IsHotCold == true);
-                }
-
-                // StopAgentAsync takes the exception that stopped it rather than a token: null means "asked to".
-                await daemon.StopAgentAsync(shardName, null).ConfigureAwait(false);
-                return null;
-            },
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task PauseDaemonAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        CoordinatorControlAsync(
-            scope, "PauseDaemon", DaemonControlMessages.PauseIsProcessWide,
-            static async (coordinator, context) =>
-            {
-                await coordinator.PauseAsync().ConfigureAwait(false);
-
-                context.ControlState.RecordPause(new StudioDaemonPause(
-                    context.Resolved.Registration.Key,
-                    context.User,
-                    DateTimeOffset.UtcNow,
-                    context.Resolved.Database.Id.Identity,
-                    context.Resolved.TenantId));
-            },
-            cancellationToken);
-
-    /// <inheritdoc />
-    public Task ResumeDaemonAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        CoordinatorControlAsync(
-            scope, "ResumeDaemon", DaemonControlMessages.ResumeIsProcessWide,
-            static async (coordinator, context) =>
-            {
-                await coordinator.ResumeAsync().ConfigureAwait(false);
-
-                // Cleared after the resume rather than before it: a ResumeAsync that throws leaves the
-                // recorded pause standing, which is what the card should keep saying.
-                context.ControlState.ClearPause(context.Resolved.Registration.Key);
-            },
-            cancellationToken);
-
-    /// <inheritdoc />
-    public Task RestartHighWaterAgentAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        ControlAsync(
-            scope, StudioCapability.ControlDaemon, "RestartHighWaterAgent", HighWaterMarkRowName,
-            static (daemon, token) => daemon.RestartHighWaterAgentAsync(token),
-            cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<OperationStart> RebuildAsync(
-        StudioScope scope,
-        string projectionName,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        ArgumentException.ThrowIfNullOrWhiteSpace(projectionName);
-
-        const string action = "RebuildProjection";
-
-        try
-        {
-            capabilities.Require(StudioCapability.RebuildProjections);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, nameof(StudioCapability.RebuildProjections), cancellationToken)
-                .ConfigureAwait(false);
-
-            // A rebuild empties the projection's storage for the whole database and replays every event in
-            // it - every tenant's, whatever tenant the selector is on (DatabaseReach).
-            await reach.RequireWholeDatabaseAsync(resolved, resolved.Database, StudioCapability.RebuildProjections, cancellationToken)
-                .ConfigureAwait(false);
-
-            // As in ControlAsync: an externally managed store - however the accessor learned it - has no
-            // daemon here to rebuild with, and is refused with that explanation.
-            DaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
-            if (!hosting.TryGetDaemon(out IProjectionDaemon daemon))
-            {
-                throw new StudioDaemonNotHostedException(hosting.Explanation);
-            }
-
-            ISubscriptionSource source = FindSource(resolved.Store, projectionName)
-                ?? throw UnknownProjection(projectionName);
-
-            // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not (JasperFx 2.86+). The daemon's own state, not a rule of the studio's: failed.
-            if (RebuildRefusal(daemon, resolved, source) is { } refusal)
-            {
-                audit.Record(action, source.Name, StudioActionOutcome.Failed, refusal, StudioCapability.RebuildProjections, scope);
-                return OperationStart.Refused("Rebuild", source.Name, refusal);
-            }
-
-            string user = await authorization.UserNameAsync().ConfigureAwait(false);
-            string storeKey = resolved.Registration.Key;
-            string databaseId = resolved.Database.Id.Identity;
-            string name = source.Name;
-            TimeSpan shardTimeout = options.Value.RebuildShardTimeout;
-
-            // Detached, with a cancellation token the tracker owns. A rebuild that a closing browser tab
-            // could cancel would leave a projection's tables neither the old shape nor the new one.
-            bool coordinatorRestarts = hosting.Coordination == DaemonCoordination.LeadershipLoop;
-            OperationStart start = operations.StartReporting(
-                "Rebuild", name, storeKey, databaseId, user, StudioCapability.RebuildProjections,
-                async token =>
-                {
-                    try
-                    {
-                        return await RebuildAndHandBackAsync(
-                            daemon, name, shardTimeout, coordinatorRestarts, () => controlState.Find(storeKey) is not null, token)
-                            .ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        cache.InvalidatePrefix(CachePrefix(resolved));
-                    }
-                });
-
-            audit.Record(
-                action,
-                name,
-                StudioActionOutcome.Succeeded,
-                start.Started
-                    ? $"Started as operation {start.Id}; per-shard timeout {shardTimeout}."
-                    : $"Already running as operation {start.Id}; nothing was started.",
-                StudioCapability.RebuildProjections,
-                scope);
-
-            cache.InvalidatePrefix(CachePrefix(resolved));
-
-            return start;
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, projectionName);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            audit.RecordScopeDenied(denied.Scope, PolicyName(StudioCapability.RebuildProjections), action, projectionName);
-            throw;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // A projection name the store does not have is the studio's own check before the daemon is called: refused. Anything else the rebuild threw failed.
-            audit.Record(action, projectionName, exception is IStudioRefusal ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, exception.Message, StudioCapability.RebuildProjections, scope);
-            throw;
-        }
-    }
-
-    /// <inheritdoc />
-    public Task AdvanceHighWaterMarkAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        AdvancedAsync(
-            scope, "AdvanceHighWaterMark",
-            static (advanced, tenantId, token) => tenantId is null
-                ? advanced.AdvanceHighWaterMarkToLatestAsync(token)
-                : advanced.AdvanceHighWaterMarkToLatestAsync(tenantId, token),
-            cancellationToken);
-
-    /// <inheritdoc />
-    public Task CorrectProgressionAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        AdvancedAsync(
-            scope, "CorrectProgression",
-            static (advanced, tenantId, token) => tenantId is null
-                ? advanced.TryCorrectProgressInDatabaseAsync(token)
-                : advanced.TryCorrectProgressInDatabaseAsync(tenantId, token),
-            cancellationToken);
-
-    /// <inheritdoc />
-    public StudioOperation? FindOperation(string? operationId) => operations.Find(operationId);
-
-    /// <inheritdoc />
-    public async Task<bool> CancelOperationAsync(
-        StudioScope scope,
-        string operationId,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
-
-        const string action = "CancelOperation";
-        const StudioCapability capability = StudioCapability.RebuildProjections;
-
-        try
-        {
-            capabilities.Require(capability);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, capability.ToString(), cancellationToken)
-                .ConfigureAwait(false);
-
-            // The only operation there is to cancel is a rebuild, and a rebuild half-done is every tenant's
-            // problem: its tables were emptied for the whole database before the replay started. So
-            // stopping one is authorized as the rebuild itself was.
-            await reach.RequireWholeDatabaseAsync(resolved, resolved.Database, capability, cancellationToken).ConfigureAwait(false);
-
-            // An operation is addressed by where it runs: a visitor authorized for one database must not
-            // be able to stop a rebuild running against another.
-            StudioOperation? operation = operations.Find(operationId);
-            if (operation is null
-                || !string.Equals(operation.StoreKey, resolved.Registration.Key, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(operation.DatabaseId, resolved.Database.Id.Identity, StringComparison.OrdinalIgnoreCase))
-            {
-                audit.Record(action, operationId, StudioActionOutcome.Refused, "No such operation in this scope.", capability, scope);
-                return false;
-            }
-
-            bool cancelled = operations.Cancel(operationId);
-
-            audit.Record(
-                action,
-                operation.Kind + " " + operation.Target,
-                cancelled ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
-                cancelled ? $"Asked operation {operationId} to stop." : $"Operation {operationId} was no longer running.",
-                capability,
-                scope);
-
-            return cancelled;
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, operationId);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            audit.RecordScopeDenied(denied.Scope, PolicyName(capability), action, operationId);
-            throw;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<StudioOperation>> RunningOperationsAsync(
-        StudioScope scope,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        // Resolved like every sibling, so the store, database and tenant a visitor may address is decided
-        // in one place rather than trusted from the three strings in a URL.
-        ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-
-        return operations.RunningFor(resolved.Registration.Key, resolved.Database.Id.Identity);
-    }
-
-    /// <summary>
-    /// The one call that starts a replay, and the only place the per-shard timeout is chosen.
-    /// </summary>
-    /// <remarks>
-    /// <c>RebuildProjectionAsync(name, token)</c> looks like the plain overload and is not: JasperFx
-    /// 2.69.3 forwards it to <c>RebuildProjectionAsync(name, 5.Minutes(), token)</c>. The teardown of the
-    /// projection's tables happens <em>before</em> that budget starts applying to the replay, so on a
-    /// production-sized store the five minutes expire with the tables already emptied and the operation
-    /// recorded as failed. The studio therefore always names its own budget
-    /// (<c>MartenOptions.RebuildShardTimeout</c>, one hour by default), and the rebuild dialog
-    /// states it next to the number of events.
-    /// </remarks>
-    internal static Task RebuildWithTimeoutAsync(
-        IProjectionDaemon daemon,
-        string projectionName,
-        TimeSpan shardTimeout,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(daemon);
-        return daemon.RebuildProjectionAsync(projectionName, shardTimeout, cancellationToken);
-    }
-
-    /// <summary>
-    /// A rebuild, and then the shards it stopped handed back to the coordinator that starts them (1.2-FINAL-FIX-2). Answers the
-    /// operation's result line, or <see langword="null" /> when there was nothing to say.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>The cause.</b> JasperFx's rebuild stops the projection's running agents, replays through transient agents, and
-    /// <c>rebuildAgent</c> registers each transient agent in the daemon's own table under the shard's name
-    /// (<c>_agents.AddOrUpdate</c>, JasperFx V2.98.0); the daemon then drains and disposes it, which leaves a <em>Stopped</em> agent
-    /// under that name. The coordinator's <c>startAgentsIfNecessaryAsync</c> starts a shard only when it has no agent, or when its
-    /// agent is Paused for longer than <c>HealthCheckPollingTime</c>, so it leaves a Stopped one alone and the shard stays down. The
-    /// daemon's own contract (jasperfx#535) is that the driving caller restarts what a rebuild stopped; this is that caller.
-    /// Stopping the registered agent removes it, and the coordinator then sees none and starts the shard.
-    /// </para>
-    /// <para>
-    /// Only through the daemon the DI-registered coordinator hands out (hard rule 11), for every shard of the projection that is
-    /// Stopped after a rebuild that succeeded, whatever its status was before (the studio's own Stop removes the agent, so a Stopped
-    /// agent left behind is the rebuild's or a failure's leftover, never an operator's choice; a Paused one the coordinator restarts
-    /// by itself), and only when a leadership loop exists to start it again. While the studio's own pause is in effect the same agents
-    /// are cleared but nothing is started, and the result line says so. A rebuild that failed or was cancelled hands nothing back, and
-    /// says what state it leaves the shards in. Each stop re-reads the daemon's agents and stops only the same instance, still Stopped,
-    /// so an agent the coordinator started in the meantime is never touched.
-    /// </para>
-    /// </remarks>
-    internal static async Task<string?> RebuildAndHandBackAsync(
-        IProjectionDaemon daemon,
-        string projectionName,
-        TimeSpan shardTimeout,
-        bool coordinatorRestartsShards,
-        Func<bool> studioPauseInEffect,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(daemon);
-        ArgumentNullException.ThrowIfNull(studioPauseInEffect);
-
-        string notHandedBack =
-            $" Nothing was handed back to the coordinator: the shards of {projectionName} are as the rebuild left them.";
-
-        try
-        {
-            await RebuildWithTimeoutAsync(daemon, projectionName, shardTimeout, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException cancelled)
-        {
-            throw new StudioOperationCancelledException("Cancelled." + notHandedBack, cancelled);
-        }
-        catch (Exception failure)
-        {
-            // A separator between the failure and the sentence after it, whatever punctuation the failure ended with.
-            throw new InvalidOperationException(failure.Message.TrimEnd().TrimEnd('.', ':', ';') + "." + notHandedBack, failure);
-        }
-
-        // JasperFx returns without an error when the token is cancelled mid-rebuild, leaving the replay partial: that is a cancelled
-        // operation, not a completed one, and nothing is handed back.
-        if (cancellationToken.IsCancellationRequested)
-        {
-            throw new StudioOperationCancelledException("Cancelled." + notHandedBack);
-        }
-
-        if (!coordinatorRestartsShards)
-        {
-            return $"Completed. This daemon has no coordinator loop to start {projectionName}'s shards again; start them from the Start buttons.";
-        }
-
-        // While the studio's pause is in effect the coordinator starts nothing, so removing the Stopped agent the rebuild registered starts
-        // nothing either: the shard is as an operator's stop leaves it (no agent). It is still removed, because otherwise resuming the daemon
-        // would leave the shard down exactly as the rebuild did (measured: RebuildResumesLiveTests).
-        bool paused = studioPauseInEffect();
-
-        List<string> handedBack = [];
-        List<string> failed = [];
-
-        foreach (ISubscriptionAgent seen in daemon.CurrentAgents()
-            .Where(x => string.Equals(x.Name.Name, projectionName, StringComparison.Ordinal) && x.Status == JasperFx.AgentStatus.Stopped)
-            .ToArray())
-        {
-            string shard = seen.Name.Identity;
-
-            // Re-read just before the stop: the coordinator may have replaced the agent since, and a running one is never stopped.
-            ISubscriptionAgent? now = daemon.CurrentAgents().FirstOrDefault(x => string.Equals(x.Name.Identity, shard, StringComparison.Ordinal));
-            if (!ReferenceEquals(now, seen) || seen.Status != JasperFx.AgentStatus.Stopped)
-            {
-                continue;
-            }
-
-            try
-            {
-                // Removes the Stopped agent the rebuild registered; the coordinator then finds none and starts the shard.
-                await daemon.StopAgentAsync(shard, null).ConfigureAwait(false);
-                handedBack.Add(shard);
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                failed.Add(shard);
-            }
-        }
-
-        List<string> sentences = [];
-        if (handedBack.Count > 0 && paused)
-        {
-            sentences.Add(
-                "Data Studio's pause is in effect, so nothing was started; cleared the Stopped agent the rebuild left for "
-                + ShardList(handedBack) + ", which resuming the daemon starts.");
-        }
-        else if (handedBack.Count > 0)
-        {
-            sentences.Add(
-                "Handed " + ShardList(handedBack) + " back to the coordinator, which starts "
-                + (handedBack.Count == 1 ? "it" : "them") + " again.");
-        }
-
-        if (failed.Count > 0)
-        {
-            sentences.Add("Could not hand " + ShardList(failed) + " back; start it from the Start button.");
-        }
-
-        return sentences.Count == 0 ? null : "Completed. " + string.Join(' ', sentences);
-    }
-
-    /// <summary>Up to five shard names, then "and N more": a composite or a per-tenant projection has hundreds, and the line is logged and kept.</summary>
-    private static string ShardList(List<string> shards) =>
-        shards.Count <= 5
-            ? string.Join(", ", shards)
-            : string.Join(", ", shards.Take(5)) + " and " + (shards.Count - 5).ToString(System.Globalization.CultureInfo.InvariantCulture) + " more";
 
     // ------------------------------------------------------------------------------------------------
     // Reading
@@ -957,7 +527,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         string storeKey = resolved.Registration.Key;
         string databaseId = resolved.Database.Id.Identity;
         TimeSpan spacing = lagHistory.SpacingFor(settings.RefreshInterval);
-        IReadOnlyList<StudioOperation> running = operations.RunningFor(storeKey, databaseId);
 
         foreach (ShardProgress shard in progress)
         {
@@ -973,15 +542,9 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                 continue;
             }
 
-            StudioOperation? rebuild = running.FirstOrDefault(x =>
-                string.Equals(x.Kind, "Rebuild", StringComparison.Ordinal)
-                && string.Equals(x.Target, shard.ProjectionName, StringComparison.OrdinalIgnoreCase));
-
             ShardLagContext context = new(
                 spacing,
-                Rebuilding: rebuild is not null || daemon.IsRebuildingHere(shard.ProjectionName),
-                RebuildStartedAt: rebuild?.StartedAt,
-                PausedByStudio: daemon.IsPausedByStudio,
+                Rebuilding: daemon.IsRebuildingHere(shard.ProjectionName),
                 AgentStatusHere: daemon.IsHostedHere
                     ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
                     : null,
@@ -1346,19 +909,8 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     {
         string mode = ModeOf(resolved.Store);
         int pollingMilliseconds = LeadershipPollingMillisecondsOf(resolved.Store);
-        int agentPauseMilliseconds = AgentPauseMillisecondsOf(resolved.Store);
-
-        // What this process itself paused, which is the only pause anybody can honestly report: the
-        // coordinator has PauseAsync and ResumeAsync and no public flag between them.
-        StudioDaemonPause? pause = controlState.Find(resolved.Registration.Key);
 
         DaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
-
-        // The dialog names the databases a pause would reach, and it must never name one this visitor may
-        // not address: the list comes from IMartenStorage.AllDatabases() and is therefore the store's
-        // whole set, while StoreAuthorizationPolicy is per database (D5).
-        IReadOnlyList<string> databases = await VisibleDatabasesAsync(
-            resolved, hosting.Databases ?? [], cancellationToken).ConfigureAwait(false);
 
         if (!hosting.TryGetDaemon(out IProjectionDaemon daemon))
         {
@@ -1366,11 +918,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             // through as it is, so the card can tell the two apart.
             return new DaemonStatus(
                 hosting.State, false, mode, [], false, null, hosting.Explanation,
-                PausedByStudio: null,
-                LeadershipPollingMilliseconds: pollingMilliseconds,
-                CoordinatedDatabases: databases,
-                AgentPauseMilliseconds: agentPauseMilliseconds,
-                StopAndDrainMilliseconds: StopAndDrainMillisecondsOf(resolved.Store));
+                LeadershipPollingMilliseconds: pollingMilliseconds);
         }
 
         // Several IProjectionDaemon members are default interface methods in JasperFx whose default
@@ -1400,12 +948,8 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             hasAnyPaused,
             lastPolled,
             hosting.Explanation,
-            pause,
             pollingMilliseconds,
-            databases,
-            agentPauseMilliseconds,
-            RebuildingProjectionsOf(daemon, resolved.Store),
-            StopAndDrainMillisecondsOf(resolved.Store))
+            RebuildingProjectionsOf(daemon, resolved.Store))
         {
             Coordination = hosting.Coordination,
             Distribution = hosting.Leadership?.Distribution ?? DaemonDistribution.Unknown,
@@ -1436,49 +980,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
 
         return leads;
-    }
-
-    /// <summary>
-    /// The databases of this store the visitor may address, of those a coordinator control would reach.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The same question <see cref="StudioScopeResolver" /> asks when a scope is resolved, asked once per
-    /// database rather than once for the one in the URL - because a coordinator pause is not scoped to
-    /// the database the selector is on. The same per-database question, with the write form added, is
-    /// what <see cref="DatabaseReachAuthorization.RequireEveryDatabaseOfTheStoreAsync" /> asks to decide
-    /// whether the pause may happen at all.
-    /// </para>
-    /// <para>
-    /// The read form of the policy (a <see langword="null" /> capability), because listing a database is
-    /// a read. The control itself asks both forms.
-    /// </para>
-    /// </remarks>
-    private async Task<IReadOnlyList<string>> VisibleDatabasesAsync(
-        ResolvedScope resolved,
-        IReadOnlyList<string> databases,
-        CancellationToken cancellationToken)
-    {
-        if (databases.Count == 0 || !authorization.IsEnabled)
-        {
-            return databases;
-        }
-
-        List<string> visible = [];
-
-        foreach (string databaseId in databases)
-        {
-            bool allowed = await authorization
-                .IsAuthorizedAsync(new StudioScope(resolved.Registration.Key, databaseId, null), null, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (allowed)
-            {
-                visible.Add(databaseId);
-            }
-        }
-
-        return visible;
     }
 
     /// <summary>
@@ -1524,496 +1025,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         TimeSpan.FromMilliseconds(LeadershipPollingMillisecondsOf(store));
 
     /// <summary>
-    /// How long the coordinator's leadership loop sleeps between passes while any shard is paused.
-    /// </summary>
-    /// <remarks>
-    /// Read off the store by the same route and with the same fallback as
-    /// <see cref="LeadershipPollingMillisecondsOf" />, and quoted for the same reason: it is the number
-    /// that actually applies to somebody looking at a paused shard, and it is five times smaller than the
-    /// leadership interval by default. <c>ProjectionCoordinatorBase</c>'s loop ends each pass with
-    /// <c>Task.Delay(agentPauseTime)</c> rather than the leadership interval whenever any resolved daemon
-    /// answers <c>HasAnyPaused()</c> - verified against JasperFx.Events 2.69.3.
-    /// </remarks>
-    internal static int AgentPauseMillisecondsOf(IDocumentStore store)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-
-        try
-        {
-            return store.Options.Events.Daemon is DaemonSettings { AgentPauseTime.TotalMilliseconds: > 0 } settings
-                ? (int) Math.Ceiling(settings.AgentPauseTime.TotalMilliseconds)
-                : DaemonDefaults.AgentPauseMilliseconds;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return DaemonDefaults.AgentPauseMilliseconds;
-        }
-    }
-
-    /// <inheritdoc cref="AgentPauseMillisecondsOf" />
-    internal static TimeSpan AgentPauseTimeOf(IDocumentStore store) =>
-        TimeSpan.FromMilliseconds(AgentPauseMillisecondsOf(store));
-
-    // ------------------------------------------------------------------------------------------------
-    // Writing
-    // ------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// One daemon control: require the capability, resolve with it, ask the daemon, write the audit entry
-    /// either way.
-    /// </summary>
-    private async Task ControlAsync(
-        StudioScope scope,
-        StudioCapability capability,
-        string action,
-        string target,
-        Func<IProjectionDaemon, CancellationToken, Task> operation,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        try
-        {
-            capabilities.Require(capability);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, capability.ToString(), cancellationToken)
-                .ConfigureAwait(false);
-
-            // The one control through here is a high-water restart, and the high-water agent is the
-            // database's - every tenant's, or under per-tenant partitioning every tenant's own (DatabaseReach).
-            await reach.RequireWholeDatabaseAsync(resolved, resolved.Database, capability, cancellationToken).ConfigureAwait(false);
-
-            // Only a Hosted answer carries a daemon: ExternallyManaged - by AsyncMode, or by a coordinator
-            // whose lookup said NotSupported - is refused here with its own explanation, exactly as the
-            // coordinator controls refuse it.
-            DaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
-            if (!hosting.TryGetDaemon(out IProjectionDaemon daemon))
-            {
-                throw new StudioDaemonNotHostedException(hosting.Explanation);
-            }
-
-            string user = await authorization.UserNameAsync().ConfigureAwait(false);
-            logger.DaemonControlRequested(user, action, target, resolved.Registration.Key, resolved.Database.Id.Identity);
-
-            await operation(daemon, cancellationToken).ConfigureAwait(false);
-
-            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
-            cache.InvalidatePrefix(CachePrefix(resolved));
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, target);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            // The scope the refusal names, not the one that was asked for - see CoordinatorControlAsync.
-            audit.RecordScopeDenied(denied.Scope, PolicyName(capability), action, target);
-            throw;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// One per-agent control: everything <see cref="ControlAsync" /> does, plus the check that makes the
-    /// control mean what it says.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The coordinator's leadership loop starts every shard of every set it holds the lock for that is
-    /// missing from <c>daemon.CurrentAgents()</c>, every <c>LeadershipPollingTime</c> - and
-    /// <c>JasperFxAsyncDaemon.StopAgentAsync</c> removes the agent from that map. So stopping one agent
-    /// while the coordinator runs is undone within a poll, and starting one is a no-op the coordinator
-    /// was about to do anyway. Both are therefore refused rather than performed: a control that reverts
-    /// itself a second later is worse than no control, because the person watching believes it worked.
-    /// </para>
-    /// <para>
-    /// A refusal is <b>not</b> a capability denial and is not recorded as one - the capability is on, the
-    /// policy passed, and the operation is available the moment the daemon is paused. It is audited as an
-    /// action that did not succeed, carrying the reason, so the ring shows the attempt and shows that
-    /// nothing was done.
-    /// </para>
-    /// </remarks>
-    private async Task<DaemonControlResult> AgentControlAsync(
-        StudioScope scope,
-        string action,
-        string target,
-        Func<IProjectionDaemon, DaemonHosting, ResolvedScope, CancellationToken, Task<string?>> operation,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        const StudioCapability capability = StudioCapability.ControlDaemon;
-
-        try
-        {
-            capabilities.Require(capability);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, capability.ToString(), cancellationToken)
-                .ConfigureAwait(false);
-
-            // What this one agent processes: its tenant's events if the shard name carries one, every
-            // tenant's in the database otherwise.
-            await RequireAgentReachAsync(resolved, target, capability, cancellationToken).ConfigureAwait(false);
-
-            DaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
-
-            if (hosting.State == DaemonHostingState.ExternallyManaged)
-            {
-                // Refused as a value, like the coordinator refusal below and for the same reason: nothing
-                // failed, nothing was changed, and there is nothing here the visitor could do about it.
-                // The system that runs these projections is the one that starts and stops them. A state of the daemon's hosting, not a rule of the studio's: failed.
-                audit.Record(action, target, StudioActionOutcome.Failed, hosting.Explanation, capability, scope);
-
-                return DaemonControlResult.Refused(hosting.Explanation);
-            }
-
-            if (!hosting.TryGetDaemon(out IProjectionDaemon daemon))
-            {
-                throw new StudioDaemonNotHostedException(hosting.Explanation);
-            }
-
-            // The leadership loop is what undoes a single agent's start or stop, so it is what the pause is for. A coordinator
-            // with no loop - MartenDaemonModeIsSolo()'s ExplicitProjectionCoordinator - starts and stops nothing on its own,
-            // and its Start and Stop mean what they say without one (M7).
-            if (hosting.Coordination != DaemonCoordination.Explicit && controlState.Find(resolved.Registration.Key) is null)
-            {
-                string reason = DaemonControlMessages.AgentControlNeedsPause(
-                    LeadershipPollingTimeOf(resolved.Store),
-                    AgentPauseTimeOf(resolved.Store));
-
-                audit.Record(action, target, StudioActionOutcome.Refused, reason, capability, scope);
-
-                return DaemonControlResult.Refused(reason);
-            }
-
-            string user = await authorization.UserNameAsync().ConfigureAwait(false);
-            logger.DaemonControlRequested(user, action, target, resolved.Registration.Key, resolved.Database.Id.Identity);
-
-            // A control the daemon did not do is refused, not done: audited as such, with the daemon's reason, and shown
-            // as a hint rather than a success toast. From JasperFx 2.86 a start during a rebuild returned quietly and was
-            // audited here as a success - StartAgentCheckedAsync is what reads whether anything started. The daemon was called, so what it declined is failed, never refused.
-            string? declined;
-
-            try
-            {
-                declined = await operation(daemon, hosting, resolved, cancellationToken).ConfigureAwait(false);
-            }
-            catch (StudioRefusedException refused)
-            {
-                // The studio's own rule refused the name before the daemon was called: refused, and still a value to the page.
-                audit.Record(action, target, StudioActionOutcome.Refused, refused.Message, capability, scope);
-
-                return DaemonControlResult.Refused(refused.Message);
-            }
-
-            if (declined is { } refusal)
-            {
-                audit.Record(action, target, StudioActionOutcome.Failed, refusal, capability, scope);
-                cache.InvalidatePrefix(CachePrefix(resolved));
-
-                return DaemonControlResult.Refused(refusal);
-            }
-
-            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
-            cache.InvalidatePrefix(CachePrefix(resolved));
-
-            return DaemonControlResult.Done;
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, target);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            // The scope the refusal names, not the one that was asked for - see CoordinatorControlAsync.
-            audit.RecordScopeDenied(denied.Scope, PolicyName(capability), action, target);
-            throw;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// One coordinator control - a pause or a resume - gated, audited and recorded exactly like the
-    /// daemon controls, but aimed at the store rather than at one database.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The target of the audit entry is the store key, because that is the granularity the operation
-    /// actually has: <c>PauseAsync()</c> stops the coordinator's leadership runner and then stops every
-    /// daemon it has resolved, across every database of that store. Recording one database's identity as
-    /// the target would make the entry narrower than the thing that happened.
-    /// </para>
-    /// <para>
-    /// <b>Which is exactly why one resolved scope is not enough to authorize it.</b>
-    /// <see cref="StudioScopeResolver" /> authorizes the store, database and tenant in the URL; the
-    /// operation reaches <em>every</em> database of the store. A host whose
-    /// <see cref="MartenOptions.StoreAuthorizationPolicy" /> scopes by database - which the scope
-    /// selector honours, so it is a shape hosts are expected to have - would otherwise let a visitor
-    /// allowed only database A stop the projections of database B, and the confirm dialog would name B
-    /// while doing it. So the policies are asked for every coordinated database before the coordinator
-    /// is touched (<see cref="DatabaseReachAuthorization.RequireEveryDatabaseOfTheStoreAsync" />), and the
-    /// first refusal is a scope denial: the same exception, the same 9203 audit entry, and nothing paused.
-    /// </para>
-    /// </remarks>
-    private async Task CoordinatorControlAsync(
-        StudioScope scope,
-        string action,
-        string outcome,
-        Func<MartenCoordinator, DaemonControlContext, Task> operation,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        const StudioCapability capability = StudioCapability.ControlDaemon;
-        string target = StoreTarget(scope);
-
-        try
-        {
-            capabilities.Require(capability);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, capability.ToString(), cancellationToken)
-                .ConfigureAwait(false);
-
-            // Everything the pause would reach is authorized first, whatever the daemon's state: a visitor
-            // who may not address every database of the store is refused as such, and learns nothing about
-            // where the daemon runs.
-            await reach.RequireEveryDatabaseOfTheStoreAsync(resolved, capability, action, cancellationToken).ConfigureAwait(false);
-
-            // Then the accessor's answer, and not a second opinion formed here: before the coordinator is
-            // handed out, anything but Hosted is refused. An externally managed store's pause and resume
-            // belong to the system that runs its projections - and on Wolverine, PauseAsync and ResumeAsync
-            // are StopAllAsync and StartAllAsync on this node, behind the back of the distribution that
-            // assigned those agents. And "not hosted here" is also what a lookup that faulted answers - a
-            // coordinator that threw, databases that could not be listed, no daemon provably this
-            // database's - which is no basis for stopping a coordinator either: the studio would be pausing
-            // something it just failed to get a straight answer from.
-            DaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
-            if (hosting.State != DaemonHostingState.Hosted)
-            {
-                throw new StudioDaemonNotHostedException(hosting.Explanation);
-            }
-
-            MartenCoordinator coordinator = daemons.CoordinatorForScope(resolved, hosting, out string missing)
-                ?? throw new StudioDaemonNotHostedException(missing);
-
-            string user = await authorization.UserNameAsync().ConfigureAwait(false);
-            logger.DaemonControlRequested(user, action, target, resolved.Registration.Key, resolved.Database.Id.Identity);
-
-            await operation(coordinator, new DaemonControlContext(resolved, user, controlState)).ConfigureAwait(false);
-
-            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
-
-            // A coordinator control reaches every database of the store, so every one's cached reads go.
-            cache.InvalidatePrefix(StorePrefix(resolved));
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, target);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            // The scope the refusal names, and not the one that was asked for. They are the same thing
-            // when the scope resolver refused, and they are deliberately different when
-            // RequireEveryDatabaseOfTheStoreAsync did: the entry then says which database the visitor
-            // could not reach, which is the one fact this refusal knows and the requested scope does not.
-            audit.RecordScopeDenied(denied.Scope, PolicyName(capability), action, target);
-            throw;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Refuses a per-agent control unless the visitor may address what that one agent processes.
-    /// </summary>
-    /// <remarks>
-    /// An agent whose shard name carries a tenant - the per-tenant partitioning form,
-    /// <c>{Name}:{ShardKey}:{tenant}</c> - processes that tenant's events and no one else's, and is asked
-    /// about as that tenant: a visitor scoped to <c>acme</c> may stop <c>acme</c>'s agent, and is asked
-    /// separately about <c>globex</c>'s. Every other shard name - a store-global shard, including one
-    /// whose own identity happens to parse with a tenant
-    /// (<see cref="DatabaseReach.TenantOfShard(IDocumentStore, string)" />), or a bare projection name,
-    /// which <c>StartAgentAsync</c> expands to every shard of it - reaches every tenant in the database,
-    /// and is <see cref="DatabaseReachAuthorization.RequireWholeDatabaseAsync" />.
-    /// </remarks>
-    private async Task RequireAgentReachAsync(
-        ResolvedScope resolved,
-        string shardName,
-        StudioCapability capability,
-        CancellationToken cancellationToken)
-    {
-        if (DatabaseReach.TenantOfShard(resolved.Store, shardName) is not { } shardTenant)
-        {
-            await reach.RequireWholeDatabaseAsync(resolved, resolved.Database, capability, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        // A scope with no tenant was authorized for the database as a whole, which holds this tenant; the
-        // scope's own tenant was authorized by the resolver. Anything else is a different tenant's agent.
-        if (resolved.TenantId is { Length: > 0 } scoped
-            && !string.Equals(scoped, shardTenant, StringComparison.Ordinal)
-            && reach.AnyPolicyAnswersFor(capability))
-        {
-            await reach.RequireDatabaseAsync(resolved, resolved.Database.Id.Identity, shardTenant, capability, cancellationToken)
-                .ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// One progression correction: advance the high-water mark, or pull progression back to the highest
-    /// real sequence. These do not need a daemon - they are writes against the progression table - which
-    /// is why they are gated on <c>CorrectProgression</c> and offered even when the daemon runs somewhere
-    /// else.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Neither reaches only the database in the URL, and Marten 9.31 has no call that would.</b>
-    /// <c>AdvancedOperations.AdvanceHighWaterMarkToLatestAsync(token)</c> and
-    /// <c>TryCorrectProgressInDatabaseAsync(token)</c> - the overloads without a tenant - loop over
-    /// <c>Tenancy.BuildDatabases()</c> and run a <c>HighWaterDetector</c> against <em>every</em> database
-    /// of the store (read at tag <c>V9.31.0</c>, <c>src/Marten/AdvancedOperations.cs</c>). The overloads
-    /// with a tenant run one against <c>Tenancy.GetTenantAsync(tenantId).Database</c>. The per-database
-    /// type underneath, <c>Marten.Events.Daemon.HighWater.HighWaterDetector</c>, is internal, and
-    /// re-implementing what it does - the committed-sequence reading, the allocation fence and the
-    /// stuck-gap rows - in the studio's own SQL would be the one way to make these corrections wrong.
-    /// <c>MartenApiSurfaceTest</c> pins all of that, so a Marten that grows a per-database overload fails
-    /// there and says to use it.
-    /// </para>
-    /// <para>
-    /// So the studio authorizes what the call reaches rather than what the URL names. Without a tenant,
-    /// that is every database of the store
-    /// (<see cref="DatabaseReachAuthorization.RequireEveryDatabaseOfTheStoreAsync" />, the same check a
-    /// coordinator pause gets), and the confirm dialog says the correction reaches all of them.
-    /// Before that, a visitor whose store policy allowed database A could advance database B's
-    /// high-water mark, which makes every async projection in B treat the events it has not processed as
-    /// already gone.
-    /// </para>
-    /// <para>
-    /// <b>With a tenant it is still not only that tenant.</b> The tenant overloads find the tenant's
-    /// database - through the tenancy, so normally the one the scope resolved but not provably so: a
-    /// host's <c>KnownTenantIds</c> are one list for every database and the resolver accepts any of them
-    /// for any database - and then run the same untenanted <c>HighWaterDetector</c> over it: the advance
-    /// marks the store-global <c>HighWaterMark</c> row and the correction rewrites every row of
-    /// <c>mt_event_progression</c>, both for every tenant stored there (read at <c>V9.31.0</c>,
-    /// <c>HighWaterDetector.AdvanceHighWaterMarkToLatest</c> and
-    /// <c>TryCorrectProgressInDatabaseAsync</c>). Authorizing <c>(store, database, tenant)</c> alone let a
-    /// visitor allowed one tenant of a conjoined database advance the mark every other tenant's async
-    /// projections are read against, and those projections then skipped their unprocessed events for
-    /// good. So the tenant's database is asked about as a whole
-    /// (<see cref="DatabaseReachAuthorization.RequireWholeDatabaseAsync" />), unless it is exclusively that
-    /// tenant's.
-    /// </para>
-    /// <para>
-    /// <b>And the tenant's database is found without asking the tenancy to find the tenant</b>
-    /// (<see cref="DatabaseReach.FindTenantDatabaseAsync" />). On a sharded tenancy
-    /// <c>GetTenantAsync</c> assigns and partitions a tenant it does not know, and on a single-server
-    /// tenancy it creates a database - and that call used to come first, so a <c>KnownTenantIds</c> entry
-    /// nobody had provisioned yet ran DDL before the whole-database question was asked, let alone
-    /// answered. A tenant no database of the store holds yet is refused with nothing provisioned.
-    /// </para>
-    /// <para>
-    /// The audit target is what was corrected: the store key for a correction that reached every
-    /// database - as <see cref="CoordinatorControlAsync" /> records a pause - and the tenant's database
-    /// for one that reached that database.
-    /// </para>
-    /// </remarks>
-    private async Task AdvancedAsync(
-        StudioScope scope,
-        string action,
-        Func<AdvancedOperations, string?, CancellationToken, Task> operation,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        const StudioCapability capability = StudioCapability.CorrectProgression;
-        string target = scope.TenantId is { Length: > 0 }
-            ? (scope.DatabaseId is { Length: > 0 } id ? id : "(default database)")
-            : StoreTarget(scope);
-
-        try
-        {
-            capabilities.Require(capability);
-
-            ResolvedScope resolved = await resolver
-                .ResolveAsync(scope, capability.ToString(), cancellationToken)
-                .ConfigureAwait(false);
-
-            if (resolved.TenantId is not { Length: > 0 } tenantId)
-            {
-                await reach.RequireEveryDatabaseOfTheStoreAsync(resolved, capability, action, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                // The database Marten is about to reach, so the one named in the audit entry and authorized
-                // here is the one the correction then writes to - found without provisioning anything.
-                IMartenDatabase tenantDatabase =
-                    await DatabaseReach.FindTenantDatabaseAsync(resolved.Store, tenantId, cancellationToken).ConfigureAwait(false)
-                    ?? throw UnprovisionedTenant(resolved.Registration.Key, tenantId);
-
-                target = tenantDatabase.Id.Identity;
-
-                await reach.RequireWholeDatabaseAsync(resolved, tenantDatabase, capability, cancellationToken).ConfigureAwait(false);
-            }
-
-            string user = await authorization.UserNameAsync().ConfigureAwait(false);
-            logger.DaemonControlRequested(user, action, target, resolved.Registration.Key, resolved.Database.Id.Identity);
-
-            await operation(resolved.Store.Advanced, resolved.TenantId, cancellationToken).ConfigureAwait(false);
-
-            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
-
-            // Without a tenant a correction reaches every database of the store, and with one the tenant's database,
-            // which need not be the one in the scope: every database's cached reads go.
-            cache.InvalidatePrefix(StorePrefix(resolved));
-        }
-        catch (StudioCapabilityDeniedException denial)
-        {
-            audit.RecordCapabilityDenied(denial, action, target);
-            throw;
-        }
-        catch (StudioNotAuthorizedException denied)
-        {
-            // The scope the refusal names, not the one that was asked for - see CoordinatorControlAsync.
-            audit.RecordScopeDenied(denied.Scope, PolicyName(capability), action, target);
-            throw;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// The refusal a tenant correction gets for a tenant no database of the store holds yet.
-    /// </summary>
-    /// <remarks>
-    /// Not a policy refusal - nothing was asked, and nothing was provisioned - so it is audited as a
-    /// failed action with this message rather than as a 9203 scope denial.
-    /// </remarks>
-    internal static KeyNotFoundException UnprovisionedTenant(string storeKey, string tenantId) =>
-        new($"No database of Marten store '{storeKey}' holds tenant '{StudioLogValue.Cap(tenantId)}' yet. Data Studio does not " +
-            "ask the tenancy to find it, because on a sharded or single-server tenancy finding a tenant " +
-            "provisions one.");
-
-    /// <summary>
     /// The refusal for a projection name this store has none of: the name as it was asked for - a visitor's text, from the
     /// page or a circuit - escaped and bounded, because the message is audited and rendered whole (H1).
     /// </summary>
@@ -2025,17 +1036,9 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     // Helpers
     // ------------------------------------------------------------------------------------------------
 
-    private string PolicyName(StudioCapability capability) =>
-        authorization.PolicyFor(capability.ToString()) ?? "(none configured)";
-
-    /// <summary>The audit target of an operation that reaches the whole store: its key.</summary>
-    private static string StoreTarget(StudioScope scope) =>
-        scope.StoreKey is { Length: > 0 } key ? key : "(default store)";
-
     /// <summary>
     /// Every cached read of one database, every tenant's: the store's registered key and the database's own identity, as
-    /// the scope resolved to them (H1). A write invalidates this prefix, so it reaches every tenant's entry and every
-    /// spelling's - there is only one spelling.
+    /// the scope resolved to them (H1) - there is only one spelling.
     /// </summary>
     private static string CachePrefix(ResolvedScope resolved) =>
         StorePrefix(resolved) + resolved.Database.Id.Identity + "|";
@@ -2241,17 +1244,6 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             return fallback;
         }
     }
-
-    /// <summary>
-    /// What a coordinator control needs besides the coordinator, so its body can stay a static lambda.
-    /// </summary>
-    /// <param name="Resolved">The scope, already authorized.</param>
-    /// <param name="User">Who asked, for the pause record.</param>
-    /// <param name="ControlState">Where the pause this process issued is remembered.</param>
-    private readonly record struct DaemonControlContext(
-        ResolvedScope Resolved,
-        string User,
-        DaemonControlState ControlState);
 
     /// <summary>What the database said, before the tracker and the daemon are consulted.</summary>
     /// <param name="Projections">The static model, from the store's own options.</param>

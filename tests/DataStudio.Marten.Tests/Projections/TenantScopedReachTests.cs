@@ -21,21 +21,16 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Marten 9.31's tenant overloads of the two progression corrections find the tenant's database and then
-/// run an untenanted <c>HighWaterDetector</c> over it: the advance marks the store-global
-/// <c>HighWaterMark</c> row, the correction rewrites <c>mt_event_progression</c> with no <c>where</c>.
-/// On a conjoined database both reach every tenant in it. DB-0-fix authorized only
-/// <c>(store, database, tenant)</c>, so a visitor holding <c>CorrectProgression</c> for <c>acme</c> could
-/// advance the mark <c>globex</c>'s async projections are read against, and those projections then skipped
-/// their unprocessed events for good. A rebuild, a high-water restart, a store-global agent and the
-/// cancelling of a rebuild are database-wide in the same way (<c>DatabaseReach</c> says where each was
-/// read), and got the same fix.
+/// The fix was made for Marten 9.31's tenant overloads of the two progression corrections, which find the tenant's
+/// database and then act on every tenant in it; the rebuild, the high-water restart, a store-global agent and the
+/// cancelling of a rebuild were database-wide in the same way. Those controls went in 3.2.0. What is left that reaches
+/// the whole database is the dead letters' rewind: Marten rewrites every shard's progression row of the projection and
+/// deletes its dead letters for every tenant (R1).
 /// </para>
 /// <para>
 /// No database: the store is a connection string that is never opened, every refusal happens before
 /// Marten is touched, and each refusal has a positive control that lets the same call through - to fail
 /// later for a reason that is not authorization, which is how "refused" is known to be the check's.
-/// The live half is <c>TenantScopedCorrectionLiveTests</c>.
 /// </para>
 /// </remarks>
 public partial class TenantScopedReachTests
@@ -62,26 +57,15 @@ public partial class TenantScopedReachTests
     /// <summary>Every operation that reaches the whole database, by the action name the audit records.</summary>
     /// <remarks>
     /// The dead-letter page's rewind is here since DB-0-fix-3: Marten rewrites every shard's progression row
-    /// of the projection and deletes its dead letters for every tenant (R1).
+    /// of the projection and deletes its dead letters for every tenant (R1). Since 3.2.0 it is the only one.
     /// </remarks>
-    public static TheoryData<string> DatabaseWideOperations =>
-    [
-        "AdvanceHighWaterMark",
-        "CorrectProgression",
-        "RebuildProjection",
-        "RestartHighWaterAgent",
-        "StartAgent",
-        "StopAgent",
-        "CancelOperation",
-        EventDataService.RewindSubscriptionAction,
-    ];
+    public static TheoryData<string> DatabaseWideOperations => [EventDataService.RewindSubscriptionAction];
 
     /// <summary>
     /// The operations whose whole-database question is left out on a database that is exclusively the
-    /// tenant's: the two corrections, and the rewind.
+    /// tenant's: the rewind (the two corrections were too, until 3.2.0).
     /// </summary>
-    public static TheoryData<string> TenantOrDatabaseOperations =>
-        ["AdvanceHighWaterMark", "CorrectProgression", EventDataService.RewindSubscriptionAction];
+    public static TheoryData<string> TenantOrDatabaseOperations => [EventDataService.RewindSubscriptionAction];
 
     // ------------------------------------------------------------------------------------------------
     // A conjoined database: the tenant is not the database
@@ -167,41 +151,8 @@ public partial class TenantScopedReachTests
     }
 
     // ------------------------------------------------------------------------------------------------
-    // Per-agent controls: an agent that is one tenant's
+    // An agent that is one tenant's: the parse the Tenants overview counts by
     // ------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Under per-tenant partitioning an agent's shard name carries its tenant, and that agent processes
-    /// that tenant's events alone: the visitor's own tenant's agent needs no more than the tenant.
-    /// </summary>
-    [Theory]
-    [InlineData("StartAgent")]
-    [InlineData("StopAgent")]
-    public async Task The_visitors_own_tenants_agent_needs_only_the_tenant(string action)
-    {
-        await using Harness harness = await Harness.ConjoinedAsync();
-        harness.Policies.Allow(static resource => resource.TenantId == Acme);
-
-        Func<Task> running = () => harness.RunAsync(action, harness.Scope(Acme), shardName: "DailySales:All:acme");
-
-        // Past the check, to the daemon this process does not host.
-        await running.Should().ThrowAsync<StudioDaemonNotHostedException>();
-    }
-
-    /// <summary>And another tenant's agent is asked about as that tenant, and refused.</summary>
-    [Theory]
-    [InlineData("StartAgent")]
-    [InlineData("StopAgent")]
-    public async Task Another_tenants_agent_is_asked_about_as_that_tenant(string action)
-    {
-        await using Harness harness = await Harness.ConjoinedAsync();
-        harness.Policies.Allow(static resource => resource.TenantId == Acme);
-
-        Func<Task> running = () => harness.RunAsync(action, harness.Scope(Acme), shardName: "DailySales:All:globex");
-
-        StudioNotAuthorizedException refused = (await running.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
-        refused.Scope.TenantId.Should().Be(Globex);
-    }
 
     [Theory]
     [InlineData("DailySales:All:acme", "acme")]
@@ -364,21 +315,12 @@ public partial class TenantScopedReachTests
 
         public StudioActionLogService Ring => provider.GetRequiredService<StudioActionLogService>();
 
-        private IProjectionDataService Service => scope.ServiceProvider.GetRequiredService<IProjectionDataService>();
-
         private IEventDataService Events => scope.ServiceProvider.GetRequiredService<IEventDataService>();
 
         public StudioScope Scope(string? tenantId) => new(MartenStoreRegistry.DefaultStoreKey, Database, tenantId);
 
-        public Task RunAsync(string action, StudioScope on, string shardName = "DailySales:All") => action switch
+        public Task RunAsync(string action, StudioScope on) => action switch
         {
-            "AdvanceHighWaterMark" => Service.AdvanceHighWaterMarkAsync(on, Token),
-            "CorrectProgression" => Service.CorrectProgressionAsync(on, Token),
-            "RebuildProjection" => Service.RebuildAsync(on, "DailySales", Token),
-            "RestartHighWaterAgent" => Service.RestartHighWaterAgentAsync(on, Token),
-            "StartAgent" => Service.StartAgentAsync(on, shardName, Token),
-            "StopAgent" => Service.StopAgentAsync(on, shardName, Token),
-            "CancelOperation" => Service.CancelOperationAsync(on, "op-1", Token),
             EventDataService.RewindSubscriptionAction => Events.RewindSubscriptionAsync(on, "DailySales", 5, Token),
             EventDataService.SkipEventAction => Events.SkipEventAsync(on, 5, Token),
             EventDataService.DiscardDeadLetterAction => Events.DiscardDeadLetterAsync(on, Guid.Parse("11111111-2222-3333-4444-555555555555"), Token),

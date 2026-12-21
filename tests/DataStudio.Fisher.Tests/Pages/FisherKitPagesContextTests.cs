@@ -23,7 +23,7 @@ public class FisherKitPagesContextTests
 
         context.Services.GetRequiredService<IStoreSettings>().Should().BeOfType<FisherSettings>();
         context.Services.GetRequiredService<StoreSlots>().Should().BeSameAs(StoreSlots.None);
-        context.Services.GetRequiredService<DaemonControlState>().Should().NotBeNull();
+        context.Services.GetRequiredService<ProjectionLagHistory>().Should().NotBeNull();
         context.Services.GetRequiredService<ShapeCheckCache>().Should().NotBeNull();
         StoreRoutes.DocumentsRoute.Should().Be("fisher/documents");
         StoreRoutes.QueryRoute.Should().Be("sqlite/query");

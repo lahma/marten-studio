@@ -17,6 +17,11 @@ internal static class FisherKitPagesContext
     /// <param name="store">Configures the Fisher store the host registers.</param>
     /// <param name="configure">Configures the module's options.</param>
     /// <param name="register">The host's own registrations, and the fakes a page is rendered over, before the module's.</param>
-    public static FisherComponentContext Create(Action<StoreOptions> store, Action<FisherOptions>? configure = null, Action<IServiceCollection>? register = null) =>
-        new(store, configure, register);
+    /// <param name="daemon">Whether the application registers Fisher's own coordinator, not started (<see cref="RunningDaemon" /> starts it).</param>
+    public static FisherComponentContext Create(
+        Action<StoreOptions> store,
+        Action<FisherOptions>? configure = null,
+        Action<IServiceCollection>? register = null,
+        bool daemon = false) =>
+        new(store, configure, register, daemon);
 }

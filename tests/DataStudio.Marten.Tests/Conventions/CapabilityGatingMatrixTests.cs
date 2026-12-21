@@ -31,7 +31,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// <remarks>
 /// <para>
 /// <b>What this adds to the per-area tests.</b> Every area already proves its own refusals —
-/// <c>DocumentWriteServiceTests</c>, <c>ProjectionsWritePolicyTests</c>, <c>SchemaWritePolicyTests</c>
+/// <c>DocumentWriteServiceTests</c>, <c>SchemaWritePolicyTests</c>
 /// and the live suites. What none of them can do is fail when a <em>new</em> mutating method appears:
 /// a method nobody wrote a test for is a method with no test, and the gap is silent. So the roster below
 /// names every member of every data seam interface with a verdict, and
@@ -100,16 +100,6 @@ public class CapabilityGatingMatrixTests
         new(typeof(IEventDataService), nameof(IEventDataService.RewindSubscriptionAsync), StudioCapability.ManageDeadLetters),
         new(typeof(IEventDataService), nameof(IEventDataService.CompactStreamAsync), StudioCapability.CompactStreams),
 
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.StartAgentAsync), StudioCapability.ControlDaemon),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.StopAgentAsync), StudioCapability.ControlDaemon),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.PauseDaemonAsync), StudioCapability.ControlDaemon),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.ResumeDaemonAsync), StudioCapability.ControlDaemon),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.RestartHighWaterAgentAsync), StudioCapability.ControlDaemon),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.RebuildAsync), StudioCapability.RebuildProjections),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.CancelOperationAsync), StudioCapability.RebuildProjections),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.AdvanceHighWaterMarkAsync), StudioCapability.CorrectProgression),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.CorrectProgressionAsync), StudioCapability.CorrectProgression),
-        new(typeof(IProjectionDataService), nameof(IProjectionDataService.RemoveOrphanedProgressionAsync), StudioCapability.CorrectProgression),
 
         new(typeof(ISchemaDataService), nameof(ISchemaDataService.ApplyAsync), StudioCapability.ApplySchemaChanges),
 
@@ -246,10 +236,9 @@ public class CapabilityGatingMatrixTests
         ],
         [typeof(IProjectionDataService)] =
         [
-            // FindOperation is the one synchronous member on any of these interfaces: an in-memory
-            // lookup of a running operation by its handle, which reads the tracker and touches nothing.
-            "DescribeRebuildAsync", "FindOperation", "GetProjectionsAsync", "GetSummaryAsync",
-            "RunningOperationsAsync", "SubscribeToLiveStateAsync",
+            // 3.2.0: the page shows the daemon and operates nothing, so every member left is a read. DescribeRebuildAsync is
+            // what the dead letters' rewind dialog reads about a projection.
+            "DescribeRebuildAsync", "GetProjectionsAsync", "GetSummaryAsync", "SubscribeToLiveStateAsync",
 
             // H2: D01's "Explain". ViewDatabaseActivity decides whether the sessions that could hold the mark are
             // named, as the health report's evidence is - a redaction, never a refusal (see Reserved).

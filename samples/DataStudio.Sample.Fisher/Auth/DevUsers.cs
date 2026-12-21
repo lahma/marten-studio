@@ -27,7 +27,7 @@ internal static class DevUsers
     /// <summary>May change documents and event streams (<c>EditDocuments</c>, <c>DeleteDocuments</c>, <c>ArchiveStreams</c>, <c>CompactStreams</c>).</summary>
     public const string WriteScope = "studio:write";
 
-    /// <summary>May steer the daemon and the schema (<c>ControlDaemon</c>, <c>RebuildProjections</c>, <c>CorrectProgression</c>, <c>ApplySchemaChanges</c>).</summary>
+    /// <summary>May apply schema changes (<c>ApplySchemaChanges</c>).</summary>
     public const string OperateScope = "studio:operate";
 
     private static readonly Dictionary<string, string[]> Users = new(StringComparer.OrdinalIgnoreCase)

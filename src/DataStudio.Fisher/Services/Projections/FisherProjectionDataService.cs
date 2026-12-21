@@ -6,7 +6,6 @@ using JasperFx.Events.Projections;
 using JasperFx.Events.Subscriptions;
 
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
@@ -18,8 +17,8 @@ using DataStudio.StoreKit.Services.Settings;
 namespace DataStudio.Fisher.Services.Projections;
 
 /// <summary>
-/// What the projections screen reads about a Fisher store and what it can ask of the application's own daemon: the static model, the progress, the daemon card, the rebuild dialog, the controls and
-/// the progression corrections.
+/// What the projections screen reads about a Fisher store: the static model, the progress, the daemon card and the orphaned rows, and what the dead letters' rewind dialog reads about a
+/// projection.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,9 +32,8 @@ namespace DataStudio.Fisher.Services.Projections;
 /// create the event tables of a file that never had any (D54). A file with no event tables is <see cref="ProjectionsView.HasEventStore" /> false, which is a value.
 /// </para>
 /// <para>
-/// Every method resolves its scope first, so a store, file or tenant the visitor may not have is refused before anything is touched, and every mutating method is
-/// <c>Require</c> → resolve with the capability → do → audit, written on failure as well as on success (<see cref="FisherWriteGate" />, hard rule 5). The daemon is only reached through
-/// <see cref="FisherDaemonAccessor" />, and only the calls of <see cref="FisherProjectionControl" /> and <see cref="FisherProgressionService" /> change anything.
+/// Every method resolves its scope first, so a store, file or tenant the visitor may not have is refused before anything is touched. The daemon is only reached through
+/// <see cref="FisherDaemonAccessor" />, and nothing here changes anything.
 /// </para>
 /// </remarks>
 internal sealed partial class FisherProjectionDataService : IProjectionDataService
@@ -50,70 +48,42 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     private static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(60);
 
     private readonly FisherScope scopes;
-    private readonly FisherWriteGate gate;
     private readonly FisherReadSession reads;
-    private readonly FisherReach reach;
     private readonly FisherDaemonAccessor daemons;
     private readonly FisherLiveState liveState;
     private readonly StudioSnapshotCache cache;
     private readonly IStoreSettings settings;
     private readonly StudioAuthorization authorization;
-    private readonly StudioActionLog audit;
-    private readonly IServiceProvider services;
-    private readonly ILogger<FisherProjectionDataService> logger;
 
-    // The kit's singletons: the detached operations, the pause this process issued and the lag samples.
-    private readonly StudioOperationTracker operations;
-    private readonly DaemonControlState controlState;
+    // The kit's lag samples.
     private readonly ProjectionLagHistory lagHistory;
 
     /// <param name="scopes">The typed resolver.</param>
-    /// <param name="gate">The write front door.</param>
     /// <param name="reads">The guarded read.</param>
-    /// <param name="reach">What a call that changes a whole file reaches.</param>
     /// <param name="daemons">The way to the application's coordinator.</param>
     /// <param name="liveState">The latest shard states the daemon published.</param>
     /// <param name="cache">The single-flight snapshot cache.</param>
     /// <param name="settings">The module's settings.</param>
     /// <param name="authorization">The policies.</param>
-    /// <param name="audit">The audit ring and log.</param>
-    /// <param name="operations">The kit's detached operations: a rebuild outlives the circuit that started it.</param>
-    /// <param name="controlState">The kit's record of which coordinators this process has paused.</param>
     /// <param name="lagHistory">The kit's lag samples.</param>
-    /// <param name="services">The container the store's event store is found in.</param>
-    /// <param name="logger">The log.</param>
     public FisherProjectionDataService(
         FisherScope scopes,
-        FisherWriteGate gate,
         FisherReadSession reads,
-        FisherReach reach,
         FisherDaemonAccessor daemons,
         FisherLiveState liveState,
         StudioSnapshotCache cache,
         IStoreSettings settings,
         StudioAuthorization authorization,
-        StudioActionLog audit,
-        StudioOperationTracker operations,
-        DaemonControlState controlState,
-        ProjectionLagHistory lagHistory,
-        IServiceProvider services,
-        ILogger<FisherProjectionDataService> logger)
+        ProjectionLagHistory lagHistory)
     {
         this.scopes = scopes;
-        this.gate = gate;
         this.reads = reads;
-        this.reach = reach;
         this.daemons = daemons;
         this.liveState = liveState;
         this.cache = cache;
         this.settings = settings;
         this.authorization = authorization;
-        this.audit = audit;
-        this.operations = operations;
-        this.controlState = controlState;
         this.lagHistory = lagHistory;
-        this.services = services;
-        this.logger = logger;
     }
 
     /// <inheritdoc />
@@ -147,8 +117,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         {
             LagHistories = withLagHistories ? LagHistoriesOf(resolved, daemon, progress) : ProjectionsView.Empty.LagHistories,
             Thresholds = withLagHistories ? ThresholdsOf(resolved.Store) : null,
-            TenantPartitionedEvents = false,
-            DatabaseAutoCreate = AutoCreateOf(resolved),
             Orphans = orphans,
         };
     }
@@ -200,7 +168,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         ISubscriptionSource source = FisherProjectionModel.FindSource(resolved.Store, projectionName)
             ?? throw UnknownProjection(projectionName);
 
-        // The same reads the page's own numbers come from, and for the same reason: describing a rebuild must not be the thing that creates an event store (D54). A file that has none has nothing
+        // The same reads the page's own numbers come from, and for the same reason: describing a replay must not be the thing that creates an event store (D54). A file that has none has nothing
         // to replay, which is honestly zero.
         (long highWaterMark, IReadOnlyList<ProjectionFloorRow>? floors) = await reads
             .ReadAsync(
@@ -226,12 +194,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             floor.EventsToReplay(highWaterMark),
             [.. FisherProjectionModel.ShardIdentities(source)],
             [.. FisherProjectionModel.TablesFor(resolved.Store, source, settings.IsDocumentTypeVisible)],
-            source.Lifecycle,
-            settings.RebuildShardTimeout)
-        {
-            Floor = floor,
-            ErrorPolicy = FisherDaemonAccessor.Read(() => ErrorPolicyOf(resolved.Store), null),
-        };
+            source.Lifecycle);
     }
 
     /// <inheritdoc />
@@ -258,19 +221,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
 
         // A refusal is a value: Fisher numbers its events from the table's own key and a SQLite file has no sessions or locks to ask, so there is nothing to put to anybody.
         return new HighWaterExplanation { Unavailable = FisherWords.HighWaterNotExplained };
-    }
-
-    /// <inheritdoc />
-    public StudioOperation? FindOperation(string? operationId) => operations.Find(operationId);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<StudioOperation>> RunningOperationsAsync(StudioScope scope, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        FisherResolvedScope resolved = await scopes.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-
-        return operations.RunningFor(resolved.StoreKey, resolved.File.Identity);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -542,7 +492,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
                                 + (reachesAProjection ? " " + FisherWords.OrphanNotOfferedLiveProjection(StudioLogValue.Cap(row.Projection) ?? string.Empty) : string.Empty),
                             row.TenantId,
                             row.ReadByDaemon,
-                            // The statements for a migration are the host's own to write; the studio prints the call, which is what its Remove button runs.
+                            // The statements for a migration are the host's own to write; the studio prints Fisher's call.
                             null,
                             row.ReadByDaemon || reachesAProjection ? null : FisherStoreText.Instance.OrphanRemovalCall(x.ShardName));
                     }),
@@ -560,7 +510,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         string storeKey = resolved.StoreKey;
         string databaseId = resolved.File.Identity;
         TimeSpan spacing = lagHistory.SpacingFor(settings.RefreshInterval);
-        IReadOnlyList<StudioOperation> running = operations.RunningFor(storeKey, databaseId);
 
         foreach (ShardProgress shard in progress)
         {
@@ -576,15 +525,9 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
                 continue;
             }
 
-            StudioOperation? rebuild = running.FirstOrDefault(x =>
-                string.Equals(x.Kind, "Rebuild", StringComparison.Ordinal)
-                && string.Equals(x.Target, shard.ProjectionName, StringComparison.OrdinalIgnoreCase));
-
             ShardLagContext context = new(
                 spacing,
-                Rebuilding: rebuild is not null || daemon.IsRebuildingHere(shard.ProjectionName),
-                RebuildStartedAt: rebuild?.StartedAt,
-                PausedByStudio: daemon.IsPausedByStudio,
+                Rebuilding: daemon.IsRebuildingHere(shard.ProjectionName),
                 AgentStatusHere: daemon.IsHostedHere
                     ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
                     : null,
@@ -604,44 +547,16 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             HealthInterval >= settings.RefreshInterval ? HealthInterval : settings.RefreshInterval,
             lagHistory.SpacingFor(settings.RefreshInterval));
 
-    /// <summary>The file's <c>AutoCreate</c>, by name - what an advance's or a correction's storage check runs under - or <see langword="null" /> when it was not read.</summary>
-    private static string? AutoCreateOf(FisherResolvedScope resolved) =>
-        FisherDaemonAccessor.Read<string?>(
-            () => (resolved.File.FixedDatabase?.AutoCreate ?? resolved.Store.Options.AutoCreateSchemaObjects).ToString(),
-            null);
-
-    /// <summary>What a rebuild and the continuous agents do with an event that fails, from the store's options; memory only.</summary>
-    private static RebuildErrorPolicy ErrorPolicyOf(IDocumentStore store)
-    {
-        ErrorHandlingOptions rebuild = store.Options.Projections.RebuildErrors;
-        ErrorHandlingOptions continuous = store.Options.Projections.Errors;
-
-        return new RebuildErrorPolicy(
-            new SkippedErrors(rebuild.SkipApplyErrors, rebuild.SkipUnknownEvents, rebuild.SkipSerializationErrors),
-            new SkippedErrors(continuous.SkipApplyErrors, continuous.SkipUnknownEvents, continuous.SkipSerializationErrors))
-        {
-            ContinuousParks = new SkippedErrors(
-                FisherErrorParking.ParksApply(continuous),
-                false,
-                FisherErrorParking.ParksSerialization(continuous)),
-        };
-    }
-
     private async Task<DaemonStatus> DescribeDaemonAsync(FisherResolvedScope resolved, IReadOnlyList<ProjectionInfo> projections, CancellationToken cancellationToken)
     {
         FisherDaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
 
         string mode = ModeOf(resolved.Store, hosting);
-        int drain = StopAndDrainMillisecondsOf(resolved.Store);
-        IReadOnlyList<string> databases = await VisibleDatabasesAsync(resolved, cancellationToken).ConfigureAwait(false);
-
-        // What this process itself paused, which is the only pause anybody can honestly report: the coordinator has PauseAsync and ResumeAsync and no public flag between them.
-        StudioDaemonPause? pause = controlState.Find(resolved.StoreKey);
 
         if (!hosting.TryGetDaemon(out IProjectionDaemon? daemon))
         {
             // Not hosted here, or run by an external system: the state the accessor settled on, carried through as it is, so the card can tell the two apart.
-            return new DaemonStatus(hosting.State, false, mode, [], false, null, hosting.Explanation, PausedByStudio: null, CoordinatedDatabases: databases, StopAndDrainMilliseconds: drain);
+            return new DaemonStatus(hosting.State, false, mode, [], false, null, hosting.Explanation);
         }
 
         (bool isRunning, bool hasAnyPaused, DateTimeOffset? lastPolled, List<DaemonAgentInfo> agents) = FisherDaemonAccessor.CardOf(daemon, out List<string> rebuilding, projections);
@@ -654,10 +569,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             hasAnyPaused,
             lastPolled,
             hosting.Explanation,
-            pause,
-            CoordinatedDatabases: databases,
-            RebuildingProjections: rebuilding,
-            StopAndDrainMilliseconds: drain)
+            RebuildingProjections: rebuilding)
         {
             Coordination = hosting.Coordination,
             Distribution = DaemonDistribution.Unknown,
@@ -668,46 +580,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         hosting.Coordinator is not null && FisherDaemonAccessor.IsFisherCoordinator(hosting.Coordinator)
             ? nameof(DaemonMode.Solo)
             : FisherDaemonAccessor.ModeOf(store)?.ToString() ?? "Unknown";
-
-    /// <summary>How long a stopping shard may take to finish its page, in milliseconds; zero when the daemon applies no bound.</summary>
-    private static int StopAndDrainMillisecondsOf(IDocumentStore store)
-    {
-        TimeSpan timeout = FisherDaemonAccessor.Read(() => store.Options.Projections.StopAndDrainTimeout, TimeSpan.FromSeconds(5));
-
-        return timeout > TimeSpan.Zero ? (int) Math.Clamp(Math.Ceiling(timeout.TotalMilliseconds), 1, int.MaxValue) : 0;
-    }
-
-    /// <summary>The files of this store the visitor may address, of those a pause would reach: a dialog that named a file the visitor may not address would be telling them it exists.</summary>
-    private async Task<IReadOnlyList<string>> VisibleDatabasesAsync(FisherResolvedScope resolved, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<FisherFile> files;
-
-        try
-        {
-            files = await reach.FilesOfAsync(resolved, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return [resolved.File.Identity];
-        }
-
-        if (!authorization.IsEnabled)
-        {
-            return [.. files.Select(static x => x.Identity)];
-        }
-
-        List<string> visible = [];
-
-        foreach (FisherFile file in files)
-        {
-            if (await authorization.IsAuthorizedAsync(new StudioScope(resolved.StoreKey, file.Identity, null), null, cancellationToken).ConfigureAwait(false))
-            {
-                visible.Add(file.Identity);
-            }
-        }
-
-        return visible;
-    }
 
     // ------------------------------------------------------------------------------------------------
     // Helpers

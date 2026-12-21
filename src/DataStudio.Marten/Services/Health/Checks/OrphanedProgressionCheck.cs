@@ -195,8 +195,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
                     : string.Empty),
             Evidence = evidence,
             Caveat = "Whether to remove one is the host's decision, and this check removes nothing. The projections screen lists the rows, "
-                + "each with Marten's call and the statement that removes it, and removes one for a visitor whose host enabled "
-                + "Capabilities.CorrectProgression and whose write policy allows it."
+                + "each with Marten's call and the statement that removes it."
                 + (facts.Truncated
                     ? " The read stopped at " + DaemonCheckConfiguration.Number(HealthDaemonQueries.MaxShardRows) + " rows, so there may be more."
                     : string.Empty),

@@ -407,10 +407,10 @@ the same documents, events, dead letters, projections, tenants and stores as the
 a place that names neither store. So the pages and services both modules show were lifted out of the Marten module, with no change in behaviour, into **`DataStudio.JasperFx`**, the
 store kit (the thirteenth package; its namespace is `DataStudio.StoreKit`, because a namespace `DataStudio.JasperFx` would shadow `JasperFx.*` for every file under `DataStudio.*`). It holds:
 
-- the **pages**: documents, events, dead letters and the event flow, projections (the screen, the daemon card, the rows, the lag chart and the rebuild dialog), the overview, the stores, the tenants and
+- the **pages**: documents, events, dead letters and the event flow, projections (the screen, the daemon card, the rows and the lag chart), the overview, the stores, the tenants and
   the configuration;
 - their **service interfaces and models** (`IDocumentDataService`, `IEventDataService`, `IProjectionDataService`, the tenant overview's service, and the records they return);
-- the **logic that depends on no store**: the daemon's topology, thresholds and control state, the lag history and trend, dead-letter grouping, the operation tracker, the shape-check core and
+- the **logic that depends on no store**: the daemon's topology and thresholds, the lag history and trend, dead-letter grouping, the shape-check core and
   the route links.
 
 The Marten module keeps what names Marten or Weasel: its SQL (hard rule 4), the implementations of the kit's service interfaces, its store registry and tenancy discovery, its daemon accessor (over
@@ -427,8 +427,6 @@ host a Marten module and a Fisher module at once.
 - **`StoreRoutes`**: the kit's links and addresses. The module's registration assigns it once per process, after its one-module refusal; a second assignment with other values throws.
 - **`StoreSlots`**: components the module fills, with their parameter contracts in the kit. A slot the module leaves null draws nothing. The Postgres health tile, the stores' Health column, the
   what-if (the document list's write preview), the accepted checks and the connection link are Marten's slots, because each names a Postgres engine page or a Marten check.
-- **`StoreLog`**: events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), with their id, level, template and property names unchanged. Their **log category is now
-  `DataStudio.StoreKit.*`**, as the database kit's moved services log under `DataStudio.Database.*` (D51), and so does the error log of the operation tracker (a rebuild that failed among them).
 - **`StoreKitRegistration.AddStoreKit`**: the kit's one registration, called by the module's `AddMarten()`.
 
 The health history's pure types are in `DataStudio.Database.Core` (`DataStudio.Database.Services.Health`, D51), so the kit reads the lag history without the Postgres engine; `AddStoreKit` registers the
@@ -442,5 +440,5 @@ taken out of its compilation, as the Marten module's is. Its package takes `Jasp
 (Wolverine 7 asks for 3.24.1); and it is packed with an exact pin on the shell, `DataStudio.Database.Core` and `DataStudio.Database` (D30), which `Pack` asserts. The Marten module is packed with an exact pin on
 the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s guard checks it (D30).
 
-*What did not move.* No address, word, event id, level or template, audit entry or `.verified.txt` of the Marten module moved. The one thing a host can see is the log category of 9207, 9208 and the
-tracker's error log (`docs/upgrading.md`).
+*What did not move.* No address, word, event id, level or template, audit entry or `.verified.txt` of the Marten module moved. The one thing a host could see was the log category of 9207, 9208 and
+the rebuild tracker's error log (`docs/upgrading.md`); the projection daemon's controls that raised them went in 3.2.0.

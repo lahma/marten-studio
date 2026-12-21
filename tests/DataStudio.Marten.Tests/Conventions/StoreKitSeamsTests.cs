@@ -137,21 +137,42 @@ public class StoreKitSeamsTests
         StoreSlots.None.Contracts().Should().OnlyContain(static x => x.Component == null);
     }
 
-    /// <summary>The Marten settings answer the kit's: the rebuild timeout, the host's lag thresholds mapped onto the kit's record, and the module's own store words.</summary>
+    /// <summary>The Marten settings answer the kit's: the host's lag thresholds mapped onto the kit's record, and the module's own store words.</summary>
     [Fact]
     public void The_Marten_settings_answer_the_store_kits_seam()
     {
-        MartenOptions options = new() { RebuildShardTimeout = TimeSpan.FromMinutes(7) };
+        MartenOptions options = new();
         options.ProjectionThresholds["Orders"] = new ProjectionLagThreshold(10, 20);
 
         MartenSettings settings = MartenSettings.Of(options);
 
         settings.Should().BeAssignableTo<IStoreSettings>();
 
-        settings.RebuildShardTimeout.Should().Be(TimeSpan.FromMinutes(7));
         settings.ProjectionLagThresholds.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, StoreLagThreshold>("Orders", new StoreLagThreshold(10, 20)));
         settings.ProjectionLagThresholds.Should().BeSameAs(settings.ProjectionLagThresholds, "the mapping is made once for the frozen thresholds");
         settings.StoreText.Should().BeSameAs(MartenStoreText.Instance);
+    }
+
+    /// <summary>
+    /// 3.2.0: the projections seam keeps its five reads and nothing that operates the daemon - the page shows it and the
+    /// application runs it. A member added here is a control coming back, which is a decision of its own, not a refactoring;
+    /// and the seam inherits nothing, so no member can arrive through a base interface either.
+    /// </summary>
+    [Fact]
+    public void The_projections_seam_declares_its_five_reads_and_nothing_else()
+    {
+        Type seam = typeof(IProjectionDataService);
+
+        seam.GetInterfaces().Should().BeEmpty();
+        seam.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Select(static x => x.Name)
+            .Order(StringComparer.Ordinal)
+            .Should().Equal(
+                nameof(IProjectionDataService.DescribeRebuildAsync),
+                nameof(IProjectionDataService.ExplainHighWaterAsync),
+                nameof(IProjectionDataService.GetProjectionsAsync),
+                nameof(IProjectionDataService.GetSummaryAsync),
+                nameof(IProjectionDataService.SubscribeToLiveStateAsync));
     }
 
     /// <summary>The kit cannot name the engine's health history, so the number of samples a window is counted in is written once in the kit and held equal to the engine's here.</summary>

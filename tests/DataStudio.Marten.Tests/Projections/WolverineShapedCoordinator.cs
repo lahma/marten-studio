@@ -23,9 +23,7 @@ namespace DataStudio.Marten.Tests.Projections;
 /// <para>
 /// Every member counts its calls, because the property the studio has to keep is stronger than "does not
 /// log a warning": for a store whose <c>AsyncMode</c> is <c>ExternallyManaged</c> it must not ask this
-/// coordinator anything at all, and for any store it reads as externally managed it must never reach
-/// <see cref="PauseAsync" /> or <see cref="ResumeAsync" /> - which on Wolverine would stop and start the
-/// agents on this node behind the distribution's back.
+/// coordinator anything at all.
 /// </para>
 /// </remarks>
 internal sealed class WolverineShapedCoordinator : MartenCoordinator
@@ -37,20 +35,8 @@ internal sealed class WolverineShapedCoordinator : MartenCoordinator
     /// <summary>How many times any member was called.</summary>
     public int Calls { get; private set; }
 
-    /// <summary>How many times <see cref="PauseAsync" /> was called.</summary>
-    public int PauseCalls { get; private set; }
-
-    /// <summary>How many times <see cref="ResumeAsync" /> was called.</summary>
-    public int ResumeCalls { get; private set; }
-
     /// <summary>What <see cref="AllDaemonsAsync" /> answers. Empty unless a test says otherwise.</summary>
     public IReadOnlyList<IProjectionDaemon> Daemons { get; set; } = [];
-
-    /// <summary>
-    /// Whether <see cref="AllDaemonsAsync" /> throws <c>NotSupportedException</c> as well, for "every
-    /// daemon call refuses".
-    /// </summary>
-    public bool SetRefuses { get; set; }
 
     public IProjectionDaemon DaemonForMainDatabase()
     {
@@ -67,23 +53,18 @@ internal sealed class WolverineShapedCoordinator : MartenCoordinator
     public ValueTask<IReadOnlyList<IProjectionDaemon>> AllDaemonsAsync()
     {
         Calls++;
-
-        return SetRefuses
-            ? throw new NotSupportedException(NotSupportedMessage)
-            : ValueTask.FromResult(Daemons);
+        return ValueTask.FromResult(Daemons);
     }
 
     public Task PauseAsync()
     {
         Calls++;
-        PauseCalls++;
         return Task.CompletedTask;
     }
 
     public Task ResumeAsync()
     {
         Calls++;
-        ResumeCalls++;
         return Task.CompletedTask;
     }
 

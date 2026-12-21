@@ -27,8 +27,8 @@ namespace DataStudio.Marten.Services.Projections;
 /// database (<c>DaemonCheckConfiguration.LockKeysFor</c> names the same set).
 /// </para>
 /// <para>
-/// <b>A studio pause keeps it.</b> <c>PauseAsync</c> stops the loop and the agents and releases no lock - only
-/// <c>StopAsync</c> does - so while Data Studio's pause is in effect the answer is still what this node led when it
+/// <b>A pause keeps it.</b> <c>PauseAsync</c> (the application's own) stops the loop and the agents and releases no
+/// lock - only <c>StopAsync</c> does - so while a pause is in effect the answer is still what this node led when it
 /// paused, which is what decides whether an agent started here would run beside another node's.
 /// </para>
 /// <para>

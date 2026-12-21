@@ -11,8 +11,8 @@ namespace DataStudio.Postgres.Services;
 /// <para>
 /// <b>One class, one template per event (2.0).</b> Event ids <c>9200-9299</c> belong to the shell's studio, and one id
 /// space is shared by the events every host logs - here, in <c>StudioLog</c> and its partial files - and the events only
-/// the Marten module logs, in its <c>MartenLog</c>: the schema apply (9206), projection rebuilds and daemon control
-/// (9207-9209), the document round trip (9211), the daemon, tracker, projection and event-store anomalies (9212,
+/// the Marten module logs, in its <c>MartenLog</c>: the schema apply (9206), the dead letters' rewind (9209), the document
+/// round trip (9211), the daemon, tracker, projection and event-store anomalies (9212,
 /// 9215-9218) and LINQ mode (9260-9264). A shared event is here, and a Marten one is in <c>MartenLog</c>; a later feature
 /// adds its events in a partial file of its own (<c>StudioLog.Storage.cs</c>, <c>MartenLog.Query.cs</c>), never by
 /// renumbering. Every shared template says <b>Data Studio</b> and calls a Marten store or a plain data source a
