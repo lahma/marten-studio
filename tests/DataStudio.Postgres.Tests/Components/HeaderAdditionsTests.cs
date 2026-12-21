@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.JSInterop;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -26,11 +27,11 @@ public class HeaderAdditionsTests
     });
 
     [Theory]
-    [InlineData("Production", "ms-env-badge-production")]
-    [InlineData("Staging", "ms-env-badge-staging")]
-    [InlineData("Development", "ms-env-badge-development")]
-    [InlineData("QA", "ms-env-badge-other")]
-    public void The_header_shows_the_environment_in_the_colour_of_its_kind(string name, string expectedClass)
+    [InlineData("Production", "ms-env-badge-production", "danger")]
+    [InlineData("Staging", "ms-env-badge-staging", "warning")]
+    [InlineData("Development", "ms-env-badge-development", "success")]
+    [InlineData("QA", "ms-env-badge-other", "")]
+    public void The_header_shows_the_environment_in_the_colour_of_its_kind(string name, string expectedClass, string expectedTone)
     {
         using PostgresComponentContext context = Context(name);
 
@@ -39,6 +40,7 @@ public class HeaderAdditionsTests
         IElement badge = layout.Find(".ms-header-left > .ms-env-badge");
         badge.TextContent.Trim().Should().Be(name);
         badge.ClassList.Should().Contain(expectedClass);
+        ChipTones.Of(badge).Should().Be(expectedTone, "the colour of the kind is the chip's tone; a name that is none of the three has none");
     }
 
     [Fact]

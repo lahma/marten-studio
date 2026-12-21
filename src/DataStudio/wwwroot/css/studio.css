@@ -3553,10 +3553,10 @@ a.ms-event-chip:focus-visible {
     margin-bottom: var(--ms-space-sm);
 }
 
-/* ms-chip ms-chip-accent, and what the chip cannot say: a wider inline padding, a label that wraps (the chip's does not) and a pointer without a hover fill. */
+/* ms-chip ms-chip-accent, and what the chip cannot say: a wider inline padding, a label that takes its wrapping from where it stands (the chip's does not wrap) and a pointer without a hover fill. */
 .ms-follow-pill {
     padding-inline: var(--ms-space-md);
-    white-space: normal;
+    white-space: inherit;
     cursor: pointer;
 }
 

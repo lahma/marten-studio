@@ -5,6 +5,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -39,6 +40,7 @@ public class StreamDetailTests
         page.TextOfAll(".ms-event-chip").Should().Contain("Order");
         page.TextOfAll(".ms-event-flag").Should().Contain("version 3");
         page.TextOfAll(".ms-event-flag").Should().Contain("tenant acme");
+        page.FindAll(".ms-event-flag").Where(static x => !x.ClassList.Contains("ms-event-flag-archived")).Should().OnlyContain(static x => ChipTones.Of(x).Length == 0, "a version or a tenant flag has no tone");
         page.Find(".ms-alert-warning").TextContent.Should().Contain("This stream is archived.");
     }
 
@@ -170,7 +172,9 @@ public class StreamDetailTests
         context.EventData.StreamWindows.Enqueue(new EventPage(
             [FakeEventDataService.Event(1, isSkipped: true)], 1, false));
 
-        Render(context).FindAll(".ms-event-flag-skipped").Should().NotBeEmpty();
+        var skipped = Render(context).FindAll(".ms-event-flag-skipped");
+        skipped.Should().NotBeEmpty();
+        skipped.Should().OnlyContain(static x => ChipTones.Of(x) == "danger", "a skipped event is drawn in the danger tone");
     }
 
     /// <summary>

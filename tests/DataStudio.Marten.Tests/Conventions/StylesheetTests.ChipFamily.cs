@@ -193,6 +193,20 @@ public partial class StylesheetTests
         string.Join(',', RuleProperties(own[0])).Should().Be(properties);
     }
 
+    /// <summary>
+    /// A rider undoes the base where its old rule set nothing: the pill never set its wrapping, so it takes it from where it stands (<c>inherit</c>), which is the identity;
+    /// <c>normal</c> would be a change inside a parent that does not wrap. The same holds for the flags and the verdict badge.
+    /// </summary>
+    [Theory]
+    [InlineData(".ms-follow-pill")]
+    [InlineData(".ms-index-flag")]
+    [InlineData(".ms-verdict-badge")]
+    [InlineData(".ms-drift-badge")]
+    public void A_rider_that_never_set_its_wrapping_takes_it_from_where_it_stands(string selector)
+    {
+        Declaration(selector, "white-space").Should().Be("inherit");
+    }
+
     /// <summary>A rule that only repeated the base, or that the later UI-font rule overrode, is gone; the class stays in the markup as a hook.</summary>
     [Theory]
     [InlineData(".ms-plan-chip")]

@@ -1,4 +1,5 @@
 using Bunit;
+using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Components.Json;
 using DataStudio.Database.Services.Database;
@@ -297,6 +298,7 @@ public class PgVectorViewerTests
         var summary = context.Render<VectorIndexSummary>(parameters => parameters.Add(x => x.Model, index));
 
         summary.Find(".ms-vector-index-method").TextContent.Should().Be("pgvector HNSW");
+        ChipTones.Of(summary.Find(".ms-vector-index-method")).Should().Be("info", "a pgvector index method is the information tone");
         summary.Find(".ms-vector-index-key").TextContent.Should().Be("embedding");
         summary.Find(".ms-vector-index-opclass").TextContent.Should().Be("vector_cosine_ops");
         summary.Find(".ms-vector-index-distance").TextContent.Should().Be("cosine distance, <=>");
@@ -353,6 +355,7 @@ public class PgVectorViewerTests
 
         tab.FindAll(".ms-vector-index").Should().ContainSingle();
         tab.Find(".ms-vector-index-method").TextContent.Should().Be("pgvector IVFFlat");
+        ChipTones.Of(tab.Find(".ms-vector-index-method")).Should().Be("info", "a pgvector index method is the information tone");
         tab.Find(".ms-vector-param").TextContent.Should().Be("lists = 100 (default)");
         tab.Find(".ms-vector-index-distance").TextContent.Should().Be("L2 distance, <->");
     }
@@ -404,6 +407,7 @@ public class PgVectorViewerTests
         var indexes = context.Render<SchemaPage>();
 
         indexes.Find(".ms-vector-index-method").TextContent.Should().Be("pgvector HNSW");
+        ChipTones.Of(indexes.Find(".ms-vector-index-method")).Should().Be("info", "a pgvector index method is the information tone");
         indexes.FindAll(".ms-vector-param").Select(static x => x.TextContent).Should().Equal("m = 16", "ef_construction = 64");
     }
 

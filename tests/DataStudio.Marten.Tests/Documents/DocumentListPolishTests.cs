@@ -92,6 +92,7 @@ public class DocumentListPolishTests
             "ms-verdict-red",
             "nothing was filtered, so there is no filter to call a full scan");
         page.Find(".ms-verdict-badge").TextContent.Trim().Should().Be("no filter");
+        ChipTones.Of(page.Find(".ms-verdict-badge")).Should().Be("success", "a sort alone filters nothing, so the badge is not alarming");
         page.FindAll(".ms-verdict-reason").Should().BeEmpty("the sort's reason belongs beside its column");
 
         IElement hint = page.Find(".ms-doc-sort-hint");
@@ -135,6 +136,7 @@ public class DocumentListPolishTests
 
         page.Find(".ms-search-strip").ClassList.Should().Contain("ms-verdict-red");
         page.Find(".ms-verdict-badge").TextContent.Trim().Should().Be("full scan");
+        ChipTones.Of(page.Find(".ms-verdict-badge")).Should().Be("danger", "a full scan is the danger tone");
         page.TextOfAll(".ms-search-chip").Should().Equal(
             ["Nickname = bob"],
             "the sort is not a term somebody typed into the search box");
@@ -142,6 +144,32 @@ public class DocumentListPolishTests
 
         page.FindAll(".ms-doc-sort-hint").Should().ContainSingle(
             "the sort's own verdict is still said, beside the column it is about");
+    }
+
+    /// <summary>The strip's badge is drawn in the tone of the filter's level: green is success, amber warning and red danger (the tone the component builds from the level).</summary>
+    [Theory]
+    [InlineData("Green", "indexed", "success")]
+    [InlineData("Amber", "partly indexed", "warning")]
+    [InlineData("Red", "full scan", "danger")]
+    public void The_verdict_badge_is_drawn_in_the_tone_of_its_level(string levelName, string words, string tone)
+    {
+        IndexVerdictLevel level = Enum.Parse<IndexVerdictLevel>(levelName);
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Page = FakeDocuments.Page(rows: [FakeDocuments.Row(Guid1)], verdict: new SearchVerdict
+        {
+            Level = level,
+            FilterLevel = level,
+            Chips = [new SearchChip(SearchChipKind.Predicate, "Nickname = bob", level, "A reason.", null), SortChip()],
+        });
+
+        var page = Render(context, "customer");
+
+        IElement badge = page.Find(".ms-verdict-badge");
+        badge.TextContent.Trim().Should().Be(words);
+        badge.ClassList.Should().Contain("ms-verdict-badge-" + level.ToString().ToLowerInvariant(), "the old class stays as the hook");
+        badge.ClassList.Should().Contain(["ms-chip", "ms-chip-flat", "ms-chip-sm"]);
+        ChipTones.Of(badge).Should().Be(tone);
     }
 
     /// <summary>

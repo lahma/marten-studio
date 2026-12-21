@@ -37,16 +37,16 @@ public class HeaderAdditionsTests
     // -----------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("Production", "ms-env-badge-production")]
-    [InlineData("production", "ms-env-badge-production")]
-    [InlineData("Staging", "ms-env-badge-staging")]
-    [InlineData("STAGING", "ms-env-badge-staging")]
-    [InlineData("Development", "ms-env-badge-development")]
-    [InlineData("development", "ms-env-badge-development")]
-    [InlineData("QA", "ms-env-badge-other")]
-    [InlineData("Preview-EU", "ms-env-badge-other")]
-    [InlineData("Test", "ms-env-badge-other")]
-    public void The_badge_shows_the_environment_name_in_the_colour_of_its_kind(string name, string expectedClass)
+    [InlineData("Production", "ms-env-badge-production", "danger")]
+    [InlineData("production", "ms-env-badge-production", "danger")]
+    [InlineData("Staging", "ms-env-badge-staging", "warning")]
+    [InlineData("STAGING", "ms-env-badge-staging", "warning")]
+    [InlineData("Development", "ms-env-badge-development", "success")]
+    [InlineData("development", "ms-env-badge-development", "success")]
+    [InlineData("QA", "ms-env-badge-other", "")]
+    [InlineData("Preview-EU", "ms-env-badge-other", "")]
+    [InlineData("Test", "ms-env-badge-other", "")]
+    public void The_badge_shows_the_environment_name_in_the_colour_of_its_kind(string name, string expectedClass, string expectedTone)
     {
         using StudioComponentContext context = Context(name);
 
@@ -57,6 +57,8 @@ public class HeaderAdditionsTests
         element.ClassList.Should().Contain(expectedClass);
         element.ClassList.Where(static x => x.StartsWith("ms-env-badge-", StringComparison.Ordinal)).Should().ContainSingle(
             "one kind and no other, so a name is never drawn in two colours");
+        element.ClassList.Should().Contain(["ms-chip", "ms-chip-ink"], "the badge is the chip, and its text keeps the page's text colour");
+        ChipTones.Of(element).Should().Be(expectedTone, "the colour of the kind is the chip's tone, which the hook class does not carry; a name that is none of the three has none");
         element.GetAttribute("data-ms-environment").Should().Be(name);
     }
 

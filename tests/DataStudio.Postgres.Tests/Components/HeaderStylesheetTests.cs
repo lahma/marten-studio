@@ -45,6 +45,26 @@ public partial class HeaderStylesheetTests
         return match.Success ? match.Groups["body"].Value : null;
     }
 
+    /// <summary>Every selector of the section, in any rule, selector list or at-rule block, that names <paramref name="kind" /> (a class, as a whole class name), comments removed.</summary>
+    private static List<string> SelectorsNaming(string section, string kind)
+    {
+        string css = Regex.Replace(section, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline, TimeSpan.FromSeconds(5));
+        List<string> found = [];
+        foreach (Match rule in Regex.Matches(css, @"(?<selectors>[^{};]+)\{", RegexOptions.None, TimeSpan.FromSeconds(5)))
+        {
+            foreach (string candidate in rule.Groups["selectors"].Value.Split(','))
+            {
+                string selector = candidate.Trim();
+                if (Regex.IsMatch(selector, Regex.Escape(kind) + @"(?![\w-])", RegexOptions.None, TimeSpan.FromSeconds(5)))
+                {
+                    found.Add(selector);
+                }
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>
     /// The environment badge is the chip (<c>ms-chip ms-chip-ink</c>) in the chip tone of its kind, and its own rules are the badge's residuals: the dot of its kind
     /// is this section's, the tone is the chip's, and Production is the danger token, Staging the warning token and Development the success token in both.
@@ -59,7 +79,9 @@ public partial class HeaderStylesheetTests
         string css = Stylesheet_();
 
         Rule(section, selector + "::before").Should().Contain("var(--ms-color-" + token + ")");
-        RuleOrNull(section, selector).Should().BeNull("the tone of " + selector + " is the chip's, set by the class the component gives the badge");
+        SelectorsNaming(section, selector).Should().OnlyContain(
+            static x => x.EndsWith("::before", StringComparison.Ordinal),
+            "the tone of " + selector + " is the chip's, set by the class the component gives the badge: only its dot is this section's, in whatever rule or list or block it is written");
 
         string tone = RuleOrNull(css, ".ms-chip-" + token) ?? throw new InvalidOperationException("The chip has no ." + "ms-chip-" + token + " tone.");
         tone.Should().Contain("border-color: var(--ms-color-" + token + ")").And.Contain("background: var(--ms-color-" + token + "-bg)");
@@ -79,6 +101,16 @@ public partial class HeaderStylesheetTests
         badge.Should().NotContain("color:").And.NotContain("background").And.NotContain("border");
         RuleOrNull(css, ".ms-chip-ink").Should().Contain("color: var(--ms-color-text)");
         section.Should().NotContain(".ms-env-badge-other", "an unnamed kind adds no colour of its own");
+    }
+
+    /// <summary>The badge's dot, before its name: an 8 px circle that does not shrink, in the muted colour until its kind says another.</summary>
+    [Fact]
+    public void The_env_badge_draws_its_dot()
+    {
+        string dot = Rule(Section(), ".ms-env-badge::before");
+
+        dot.Should().Contain("content: \"\"").And.Contain("width: 8px").And.Contain("height: 8px").And.Contain("flex: none")
+            .And.Contain("border-radius: var(--ms-radius-full)").And.Contain("background: var(--ms-color-text-muted)");
     }
 
     /// <summary>The badge's own rule keeps what the chip cannot say: it does not shrink, is capped and cut with an ellipsis, is bolder and a taller line.</summary>
