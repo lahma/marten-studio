@@ -78,7 +78,7 @@
                     @(Detail.IdColumnTypeText ?? Detail.IdColumnType.ToString().ToLowerInvariant())
                     @if (Detail.IdNote is { } idNote)
                     {
-                        <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge" title="@idNote.Title">@idNote.Label</span>
+                        <span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge" title="@idNote.Title">@idNote.Label</span>
                     }
                 </span>
             </div>

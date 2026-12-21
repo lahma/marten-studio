@@ -1785,10 +1785,6 @@ body {
     padding: 1px var(--ms-space-sm);
 }
 
-.ms-chip-xs {
-    padding: 1px 6px;
-}
-
 .ms-chip-square {
     border-radius: var(--ms-radius-sm);
 }
@@ -3940,7 +3936,7 @@ a.ms-event-chip:focus-visible {
    Indexes tab
    -------------------------------------------------------------------------- */
 
-/* ms-chip ms-chip-flat ms-chip-xs ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag is a block that takes its wrapping from where it stands, with room after it. */
+/* ms-chip ms-chip-flat ms-chip-sm ms-chip-square and a tone (-info, -warning or -danger); what the chip cannot say is that a flag is a block that takes its wrapping from where it stands, with room after it. */
 .ms-index-flag {
     display: inline-block;
     margin-right: var(--ms-space-xs);
@@ -7185,7 +7181,7 @@ a.ms-db-name:hover {
     vertical-align: middle;
 }
 
-/* ms-chip ms-chip-xs ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
+/* ms-chip ms-chip-sm ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
 .ms-db-badge {
     gap: 3px;
     font-family: var(--ms-font-family);
