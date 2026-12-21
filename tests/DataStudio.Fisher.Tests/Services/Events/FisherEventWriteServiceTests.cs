@@ -92,7 +92,7 @@ public class FisherEventWriteServiceTests
     }
 
     [Fact]
-    public async Task A_stream_that_is_not_there_an_id_that_is_not_one_and_one_already_archived_are_refused_audited_once_and_write_nothing()
+    public async Task A_stream_that_is_not_there_and_an_id_that_is_not_one_are_refused_and_one_already_archived_fails_each_audited_once_and_write_nothing()
     {
         await using FisherEventWriteFile file = await FisherEventWriteFile.CreateAsync(FisherEventWriteFile.Mode.Guid);
         using ServiceProvider host = Host(file);
@@ -109,7 +109,9 @@ public class FisherEventWriteServiceTests
             .WithMessage(FisherWords.ArchiveAlreadyArchived(file.ArchivedTallyId.ToString()));
 
         StudioActionLogEntry[] entries = Entries(scope, "Archive stream");
-        entries.Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused, "a refusal is never audited as an archive");
+        entries.Select(static x => x.Outcome).Should().BeEquivalentTo(
+            [StudioActionOutcome.Refused, StudioActionOutcome.Refused, StudioActionOutcome.Failed],
+            "the studio's rules refused the missing stream and the id that is not one; a stream already archived is a conflict with the file's state, which is a failure - and none is audited as an archive");
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
 
@@ -324,7 +326,7 @@ public class FisherEventWriteServiceTests
     }
 
     [Fact]
-    public async Task Compaction_beneath_an_async_view_that_has_not_run_is_refused_by_fisher_and_nothing_is_compacted()
+    public async Task Compaction_beneath_an_async_view_that_has_not_run_fails_in_fisher_and_nothing_is_compacted()
     {
         await using FisherEventWriteFile file = await FisherEventWriteFile.CreateAsync(FisherEventWriteFile.Mode.Behind);
         using ServiceProvider host = Host(file);
@@ -336,7 +338,7 @@ public class FisherEventWriteServiceTests
         refused.Message.Should().StartWith(FisherWords.CompactionRefusedByFisher(string.Empty));
         (await file.EventsAsync("acct-1")).Should().HaveCount(4);
         StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
-        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed, "Fisher's own guard answered after Fisher's compaction was called: the store was called, so it is never a refusal");
         entry.Message.Should().Be(FisherWords.CompactionRefusedByFisherAudit(nameof(InvalidOperationException)), "the log says the type of Fisher's refusal, never its words");
     }
 

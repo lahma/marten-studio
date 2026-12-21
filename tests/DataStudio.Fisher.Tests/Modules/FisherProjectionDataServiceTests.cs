@@ -251,9 +251,10 @@ public class FisherProjectionDataServiceTests
         (await service.StartAgentAsync(Scope, "Booking", Token)).Applied.Should().BeTrue();
 
         StudioActionLogEntry[] starts = Entries(scope, FisherWords.StartAgentAction);
-        starts.Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Refused, StudioActionOutcome.Succeeded, StudioActionOutcome.Succeeded);
+        // The first start finds the agent running already: the daemon's state, not a rule of the studio's, so a failure.
+        starts.Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Failed, StudioActionOutcome.Succeeded, StudioActionOutcome.Succeeded);
         starts.Should().OnlyContain(static x => x.Capability == "ControlDaemon");
-        Entries(scope, FisherWords.StopAgentAction).Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Succeeded, StudioActionOutcome.Refused, StudioActionOutcome.Succeeded);
+        Entries(scope, FisherWords.StopAgentAction).Select(static x => x.Outcome).Should().Equal(StudioActionOutcome.Succeeded, StudioActionOutcome.Failed, StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -629,6 +630,29 @@ public class FisherProjectionDataServiceTests
         entry.Message.Should().Be(FisherWords.OrphanRemoved);
         string requested = logged.Should().ContainSingle(static x => x.Id == 9805).Subject.Text;
         requested.Should().StartWith("Data Studio user ").And.EndWith(" is removing the orphaned progression row Ghost:All from Fisher store default, database store.db");
+    }
+
+    /// <summary>
+    /// The delete ran, and its read-back finds the row still there: the store was called, so it is audited as a failure and never as a refusal (Marten's identical case already was).
+    /// A trigger that ignores the delete is how a call that did not throw leaves a row in a file.
+    /// </summary>
+    [Fact]
+    public async Task A_removal_that_leaves_the_row_in_the_file_is_audited_as_a_failure_and_never_a_refusal()
+    {
+        using FisherProjectionFile file = await FisherProjectionFile.CreateAsync();
+        await file.InsertProgressionAsync("Ghost:All", 2);
+        await file.ExecuteAsync("create trigger keep_the_ghost before delete on fi_event_progression begin select raise(ignore); end");
+        using ServiceProvider host = file.Host(daemon: false);
+        using IServiceScope scope = host.CreateScope();
+
+        Func<Task> remove = () => ServiceOf(scope).RemoveOrphanedProgressionAsync(Scope, "Ghost:All", Token);
+
+        (await remove.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(FisherWords.OrphanStillThere);
+        (await file.ProgressionAsync()).Should().ContainKey("Ghost:All", "the trigger kept it");
+
+        StudioActionLogEntry entry = Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Subject;
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed, "the delete was called; a refusal is only the studio's own guard saying no before anything ran");
+        entry.Message.Should().Be(FisherWords.OrphanStillThere);
     }
 
     [Fact]

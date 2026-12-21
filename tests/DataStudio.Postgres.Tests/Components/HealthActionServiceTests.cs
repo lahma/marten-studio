@@ -608,6 +608,35 @@ public sealed class HealthActionServiceTests : IAsyncDisposable
 
     private async Task<ResolvedSource> ResolveAsync() => await Resolver().ResolveAsync(Scope, null, Token);
 
+    /// <summary>
+    /// #288: once the database has been called the press is never audited as refused. A result carries how the audit tells it: a role that may not read after the SELECT is a
+    /// failure though the screen says refused, a plan that ran and was only withheld succeeded, and a press the studio did not run is refused.
+    /// </summary>
+    [Fact]
+    public async Task A_result_says_how_the_audit_tells_it_whatever_the_screen_reads()
+    {
+        context.Options.Capabilities.ViewDatabaseActivity = true;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        List<(HealthActionResult Result, StudioActionOutcome Audited)> cases =
+        [
+            (HealthActionResult.Refused("The studio's own rule.", now), StudioActionOutcome.Refused),
+            (HealthActionResult.Refused("The role may not read it.", now) with { AuditedAs = StudioActionOutcome.Failed }, StudioActionOutcome.Failed),
+            (HealthActionResult.Refused("A plan that ran and was withheld.", now) with { AuditedAs = StudioActionOutcome.Succeeded, AuditMessage = "Planned, and not shown." }, StudioActionOutcome.Succeeded),
+            (HealthActionResult.TimedOut("Out of time.", now), StudioActionOutcome.Failed),
+            (HealthActionResult.Failed("It failed.", now), StudioActionOutcome.Failed),
+        ];
+
+        foreach ((HealthActionResult result, StudioActionOutcome audited) in cases)
+        {
+            TestAction action = new("a.applies", "T01") { Gate = HealthGate.None, Return = result };
+
+            HealthActionResult shown = await Service(action).RunAsync(Scope, Finding("T01"), "a.applies", Token);
+
+            shown.Outcome.Should().Be(result.Outcome, "the screen reads the result as it always did");
+            Audited()[0].Outcome.Should().Be(audited, result.Reason);
+        }
+    }
+
     private StudioActionLogEntry[] Audited() =>
         [.. context.ActionLog.GetLatest().Where(static x => x.Action == "Find the test rows")];
 

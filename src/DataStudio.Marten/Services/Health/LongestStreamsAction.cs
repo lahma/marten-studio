@@ -20,6 +20,7 @@ using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Health;
 
@@ -134,8 +135,9 @@ internal sealed class LongestStreamsAction(IOptions<MartenOptions> options, Colu
 
             if (!streams.Exists)
             {
+                // The database's state, read after it was called: failed, though the screen reads it as a refusal.
                 return HealthActionResult.Refused(
-                    "The event store's tables do not exist in this database yet, so there are no streams to measure.", now);
+                    "The event store's tables do not exist in this database yet, so there are no streams to measure.", now) with { AuditedAs = StudioActionOutcome.Failed };
             }
 
             EventTableInfo table = EventTableInfo.FromColumns(schema, storeOptions.Events.StreamIdentity, events, streams);
@@ -211,7 +213,8 @@ internal sealed class LongestStreamsAction(IOptions<MartenOptions> options, Colu
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
         {
-            return HealthActionResult.Refused("The role the studio reads as may not select from mt_streams.", now);
+            // 42501 after the SELECT was sent: a failure, though the screen reads it as the role's refusal.
+            return HealthActionResult.Refused("The role the studio reads as may not select from mt_streams.", now) with { AuditedAs = StudioActionOutcome.Failed };
         }
         catch (Exception exception) when (PostgresFailure.IsTimeout(exception))
         {

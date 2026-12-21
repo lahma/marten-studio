@@ -992,6 +992,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         await compact.Should().ThrowAsync<InvalidOperationException>().WithMessage("*exactly one tenant*");
         (await fixture.EventsAsync(fixture.ConjoinedSchema, id, StreamCompactionFixture.TenantA)).Should().HaveCount(3);
         Latest(studio).Outcome.Should().Be(StudioActionOutcome.Refused);
+        Latest(studio).Capability.Should().Be(nameof(StudioCapability.CompactStreams), "the refusal names the capability the compaction is gated on");
     }
 
     [PostgresFact]
@@ -1010,6 +1011,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         StudioActionLogEntry entry = Latest(studio);
         entry.Action.Should().Be(EventDataService.CompactStreamAction);
         entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams), "the refusal names the capability the compaction is gated on");
         entry.Message.Should().Be(StreamCompactionRules.ConfirmationMismatch);
     }
 

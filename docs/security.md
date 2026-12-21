@@ -1013,7 +1013,7 @@ a statement out of the record.
 | 9265 | `TenantVolumesRead` — Tenants' first read in a circuit of a database's per-tenant estimates and last events: how many tenants | Information |
 | 9452 | `StatementsRead` — Operations › Statements' first read in a circuit, per store and database: how many statements it showed | Information |
 
-The Activity ring also records, under 9200 and 9201, the reads that reveal other people's details for the first time
+The Activity ring also records, under 9200 (it worked), 9201 (it ran, or was attempted, and failed) and 9232 (the studio's own guard refused it before it ran), the reads that reveal other people's details for the first time
 in a circuit - "Read replication names", "Read Aurora session waits", the Health page's first evidence behind the
 activity gate - and every "Measure bloat", every press of a finding's action on the Health page ("Find the longest streams",
 "What-if foreign key lookup", "Try indexes for a table"), every run of the index advisor ("Advise indexes for database
@@ -1022,7 +1022,9 @@ if? ("RunSql what-if", "ExplainQuery what-if", "LinqWhatIf", "DocumentsWhatIf" a
 mode over events records "LinqEventQuery" (a run, success and failure) and "LinqEventExplain" (a refused plan). "Read
 tenant volumes" (`ViewDatabaseActivity`, 9265) is Tenants' first read in a circuit, per store and database, of the row
 estimates and newest events that compare tenants; Tenants shows tenant ids at the picker's gate and its estimates and
-last events at the activity gate, and reads nothing for a visitor below it. A diagnostics API call is not audited
+last events at the activity gate, and reads nothing for a visitor below it. A press, a run or a plan the studio refuses before it calls the database - a gate the visitor does not pass, a name
+the studio's own rule refuses - is a refusal and is 9232; one that reached the database and was cut, rejected or refused by it (a role that may not read, a missing extension, a timeout) is a failure and
+is 9201. A diagnostics API call is not audited
 (event 9250, at Debug, codes and counts only).
 
 ## The Wolverine module

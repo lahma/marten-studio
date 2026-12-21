@@ -53,14 +53,6 @@ internal static partial class DatabaseLog
     private static partial void SqlRejectedRaw(this ILogger logger, string user, string storeKey, string databaseId, string reason, string sql);
 
     /// <remarks>
-    /// Warning rather than Error: a store that will not build is the application's own configuration
-    /// answering, and the studio goes on serving every other store. It is logged because the studio
-    /// renders it as one disabled row in a picker, which nobody is watching. The level is the caller's:
-    /// the registry caches a failure for ten seconds, and every polling page asks again after that, so
-    /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
-    /// between.
-    /// </remarks>
-    /// <remarks>
     /// 9232: the studio's own guard said no before the operation ran - a capability that is off, a policy that refused, or a rule of the studio's own that
     /// refuses an input - where 9201 is an operation that ran, or was attempted, and failed. At the level 9201 has. <c>{Capability}</c> is the capability the
     /// refusal names, or <c>(none)</c> when it names none; it is a constant, never a visitor's text.
@@ -68,6 +60,14 @@ internal static partial class DatabaseLog
     [LoggerMessage(EventId = 9232, Level = LogLevel.Information, Message = "Data Studio user {User} attempted {Action} on {Target} in source {StoreKey}, database {DatabaseId}, tenant {TenantId} and was refused by the studio's own guard (capability {Capability}): {Reason}")]
     private static partial void ActionRefusedRaw(this ILogger logger, string user, string action, string target, string storeKey, string databaseId, string tenantId, string capability, string? reason);
 
+    /// <remarks>
+    /// Warning rather than Error: a store that will not build is the application's own configuration
+    /// answering, and the studio goes on serving every other store. It is logged because the studio
+    /// renders it as one disabled row in a picker, which nobody is watching. The level is the caller's:
+    /// the registry caches a failure for ten seconds, and every polling page asks again after that, so
+    /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
+    /// between.
+    /// </remarks>
     [LoggerMessage(EventId = 9210, Message = "Data Studio could not resolve source {StoreKey} ({ServiceType}): {Reason}")]
     public static partial void StoreUnavailable(this ILogger logger, LogLevel level, string storeKey, string serviceType, string reason);
 

@@ -121,6 +121,25 @@ public class EventMutationScopeAuditTests
             .Should().NotBe(EventDataService.ArchiveTenantRequiredMessage, "with a tenant selected it reaches the stream read, which this host fails");
     }
 
+    /// <summary>
+    /// #288: a studio rule that refuses an input inside the compaction - here a stream id the store cannot use, checked before anything is read - is audited as refused, under the
+    /// capability the compaction is gated on, where an error the operation hit stays a failure.
+    /// </summary>
+    [Fact]
+    public async Task A_compaction_the_studios_own_rule_refuses_is_refused_under_the_capability_it_is_gated_on()
+    {
+        await using Harness harness = await Harness.CreateAsync();
+
+        Func<Task> compact = () => harness.Events.CompactStreamAsync(harness.Scope, "not-a-guid", "not-a-guid", 3, Token);
+
+        await compact.Should().ThrowAsync<InvalidOperationException>();
+
+        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
+        entry.Action.Should().Be(EventDataService.CompactStreamAction);
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
+    }
+
     /// <summary>A studio over a store with an active event store that is never connected to.</summary>
     private sealed class Harness : IAsyncDisposable
     {

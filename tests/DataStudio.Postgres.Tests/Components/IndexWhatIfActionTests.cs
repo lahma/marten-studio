@@ -186,6 +186,7 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
         HealthActionResult unavailable = await service.RunAsync(Scope, Finding("T01", "public.orders"), SequentialScanWhatIfAction.ActionId, Token);
         unavailable.Outcome.Should().Be(HealthActionOutcome.Refused);
         unavailable.Reason.Should().Be(HypotheticalIndexAvailability.NotInstalledSentence);
+        Audited("Try indexes for a table").Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed, "hypopg's absence is the database's state, read after it was called: never a refusal");
 
         statements.View = new IndexAdviceView { Reason = IndexAdvisor.AlreadyRunningForDatabase };
         (await service.RunAsync(Scope, Finding("T01", "public.orders"), SequentialScanWhatIfAction.ActionId, Token)).Outcome.Should().Be(HealthActionOutcome.Refused);

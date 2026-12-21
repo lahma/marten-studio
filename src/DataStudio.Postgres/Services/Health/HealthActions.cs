@@ -2,6 +2,7 @@ using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -144,6 +145,21 @@ internal sealed record HealthActionResult
 
     /// <summary>The capability the audit entry is filed under, when it differs from the action's own.</summary>
     public StudioCapability? AuditCapability { get; init; }
+
+    /// <summary>
+    /// How the audit tells the press, when it differs from what <see cref="Outcome" /> says about the screen: <see langword="null" /> to use <see cref="AuditOutcome" />'s default
+    /// (a done press succeeded, a press the studio did not run is refused, a timeout or a failure failed). An action sets it when the database was called and still answered a
+    /// refusal to the screen - a role that may not read, a plan that could not be drawn - which is a failure, never a refusal, or when a plan ran and was only withheld, which succeeded.
+    /// </summary>
+    public StudioActionOutcome? AuditedAs { get; init; }
+
+    /// <summary>How the audit tells this press: <see cref="AuditedAs" />, else by <see cref="Outcome" />.</summary>
+    public StudioActionOutcome AuditOutcome => AuditedAs ?? Outcome switch
+    {
+        HealthActionOutcome.Done => StudioActionOutcome.Succeeded,
+        HealthActionOutcome.Refused => StudioActionOutcome.Refused,
+        _ => StudioActionOutcome.Failed,
+    };
 
     /// <summary>A refusal.</summary>
     /// <param name="reason">Why, in words.</param>
