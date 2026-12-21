@@ -14,10 +14,14 @@ its own. Neither belongs in a patch release's critical path. #207 lands on main 
 
 ## Order of work
 
-- [ ] S2a. **Buttons.** `ms-button` is a strict alias of `ms-btn` today:
-  `StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either` enforces it. Rename `ms-button`, `ms-button-primary` and
-  `ms-button-danger` to their `ms-btn` names in every component and test. Delete the alias selectors, and replace the alias test with one that no
-  `ms-button` class remains. Nothing visible changes, by construction. This step runs after packet W7 of 3.1.2 merges.
+- [x] S2a. **Buttons.** `ms-button` was a strict alias of `ms-btn`:
+  `StylesheetTests.Ms_button_is_an_alias_of_ms_btn_in_every_rule_that_names_either` enforced it. `ms-button`, `ms-button-primary` and
+  `ms-button-danger` are renamed to their `ms-btn` names in every component and test. The alias selectors are deleted, and a test holds that no
+  `ms-button` class remains.
+  - **One visible change, accepted as a fix.** UX3-LOOK 6's `:not(.ms-button)` gave its underline-on-hover selectors the weight to beat UX3-FINAL 3's
+    "a chip that is a link in a table cell is not underlined on hover". Without it, an event-type chip in a table on Event flow and Event types is no
+    longer underlined on hover, as UX3-FINAL 3 meant. This is the capture's only difference: 112 hover states. A stylesheet test pins the order of weight.
+  - **For the next release's CHANGELOG:** "Fix: an event-type chip that is a link in a table is no longer underlined on hover."
 - [x] S2b-1. **The chip base and the chips that already ride on it, then the single-page chips** (the inventory's steps 0 to 2).
   - Step 2 moved `ms-follow-pill` only; the six it left are below.
   - The link chip in a table cell takes the plain chip's text colour. A toned or inked link chip in a cell needs a rule of its own, which the
