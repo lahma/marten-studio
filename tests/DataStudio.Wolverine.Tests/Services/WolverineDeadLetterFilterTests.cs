@@ -98,6 +98,12 @@ public class WolverineDeadLetterFilterTests
     [InlineData("Orders.Version1", "Version1")]
     [InlineData("Orders.v", "v")]
     [InlineData("Orders.vNext", "vNext")]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded[]", "LabelQueueItemsAdded[]")]
+    [InlineData("Some.Namespace.LabelQueueItemsAdded[][]", "LabelQueueItemsAdded[][]")]
+    [InlineData("Orders.Placed.v1[]", "Placed.v1[]")]
+    [InlineData("Some.Namespace.Envelope`1[[System.Int32, System.Private.CoreLib]][]", "Some.Namespace.Envelope`1[[System.Int32, System.Private.CoreLib]][]")]
+    [InlineData("Some.Namespace.Outer+Inner[]", "Some.Namespace.Outer+Inner[]")]
+    [InlineData("[]", "[]")]
     [InlineData("Orders.v1-beta", "v1-beta")]
     [InlineData("com.example.Outer+reserved.v1", "com.example.Outer+reserved.v1")]
     public void A_type_is_shown_by_its_short_name_only_when_the_shape_is_plain(string name, string shown) =>

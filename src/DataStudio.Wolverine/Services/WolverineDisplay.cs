@@ -326,14 +326,34 @@ internal static class WolverineDisplay
         return result;
     }
 
+    /// <summary>The element type of an array type's full name (<c>Some.Namespace.Item[]</c>: <c>Some.Namespace.Item</c>; a jagged array's innermost one), or <see langword="null" /> when the name is not that of a one-dimensional array.</summary>
+    /// <param name="typeName">The type's full name as Wolverine stores it.</param>
+    public static string? ArrayElement(string typeName)
+    {
+        string element = typeName;
+
+        while (element.EndsWith("[]", StringComparison.Ordinal))
+        {
+            element = element[..^2];
+        }
+
+        return element.Length == 0 || element.Length == typeName.Length ? null : element;
+    }
+
     /// <summary>
-    /// A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; any other shape (generic, array, nested) is shown whole. A name whose last segment is a version
+    /// A type's name without its namespace (the full name stays in a title), for a name of the plain <c>Namespace.Type</c> shape; an array is its element's short name and the brackets (<c>Item[]</c>, #290), and any other shape (generic, nested) is shown whole. A name whose last segment is a version
     /// (<see cref="VersionSegment" />: <c>v1</c>, <c>V2</c>, <c>v1beta1</c>), as a CloudEvent type's is (<c>com.example.session.reserved.v1</c>), keeps the segment before it too (<c>reserved.v1</c>), so that two names that differ only before
     /// their version do not both read <c>v1</c> (#275).
     /// </summary>
     /// <param name="typeName">The type's full name as Wolverine stores it.</param>
     public static string ShortName(string typeName)
     {
+        // An array is its element's short name and the brackets, which is how a batch handler's message type reads (#290); the element is shortened by the same rules, so a generic or nested one stays whole.
+        if (ArrayElement(typeName) is { } element)
+        {
+            return ShortName(element) + typeName[element.Length..];
+        }
+
         if (typeName.IndexOfAny(['`', '<', '[', '+']) >= 0)
         {
             return typeName;

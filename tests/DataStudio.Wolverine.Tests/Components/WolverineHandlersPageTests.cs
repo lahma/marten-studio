@@ -87,6 +87,34 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
+    public void A_batch_handlers_message_type_is_shown_by_its_short_name_with_a_batch_chip_and_a_plain_handlers_has_none()
+    {
+        WolverineHandlersSnapshot snapshot = new(
+            [
+                FakeHandlerParts.Chain("Some.Namespace.LabelQueueItemsAdded[]", "Some.Namespace.LabelQueueItemsAddedBatchHandler"),
+                FakeHandlerParts.Chain("Some.Namespace.LabelQueueItemsRemoved", "Some.Namespace.LabelQueueItemsRemovedHandler"),
+            ],
+            [],
+            ["Orders.Api"]);
+        (WolverineShellContext context, FakeHandlerParts _) = Rig(snapshot);
+        using WolverineShellContext owner = context;
+
+        IRenderedComponent<WolverineHandlers> page = Open(context);
+        IElement[] rows = [.. page.Find("[data-ms-main] table.ms-table").QuerySelectorAll("tbody tr")];
+
+        Text(rows[0].QuerySelectorAll("td")[0]).Should().StartWith("LabelQueueItemsAdded[]").And.EndWith("batch");
+        rows[0].QuerySelectorAll("td")[0].GetAttribute("title").Should().Be("Some.Namespace.LabelQueueItemsAdded[]");
+        IElement chip = rows[0].QuerySelector("td .ms-chip")!;
+        chip.ClassList.Should().Contain(["ms-chip", "ms-chip-sm", "ms-wm-batch"]).And.NotContain(["ms-chip-quiet", "ms-chip-ink", "ms-chip-xs"]);
+        chip.TextContent.Should().Be("batch");
+        chip.GetAttribute("title").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
+        chip.GetAttribute("aria-label").Should().Be("Wolverine hands this handler the messages of type LabelQueueItemsAdded in batches.");
+
+        Text(rows[1].QuerySelectorAll("td")[0]).Should().Be("LabelQueueItemsRemoved");
+        rows[1].QuerySelectorAll("td")[0].QuerySelector(".ms-chip").Should().BeNull();
+    }
+
+    [Fact]
     public void The_endpoints_are_a_folded_panel_below_with_wolverines_own_folded_away_until_asked_for()
     {
         (WolverineShellContext context, FakeHandlerParts _) = Rig();

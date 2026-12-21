@@ -1551,6 +1551,13 @@ internal static class WolverineText
 
     // ---- Message handlers: this node's sending agents and listeners (3.1.2, issue #267)
 
+    /// <summary>The chip after the message type of a batch handler: Wolverine hands it the messages in arrays (#290).</summary>
+    public const string BatchChip = "batch";
+
+    /// <summary>The tooltip and accessible name of <see cref="BatchChip" />.</summary>
+    /// <param name="elementType">The short name of the single message type the batch is built from.</param>
+    public static string BatchTitle(string elementType) => $"Wolverine hands this handler the messages of type {elementType} in batches.";
+
     /// <summary>The header of what this node's sending agent for an endpoint is doing.</summary>
     public const string ColumnSending = "Sending";
 
