@@ -6,6 +6,7 @@ using DataStudio.Marten.Internal.Sql;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 
@@ -98,7 +99,7 @@ internal sealed partial class ProjectionDataService
             if (refusal is not null)
             {
                 logger.OrphanedProgressionRemovalRefused(user, rowName, storeKey, databaseId, refusal);
-                audit.Record(RemoveOrphanAction, target, false, refusal, capability, auditScope);
+                audit.Record(RemoveOrphanAction, target, StudioActionOutcome.Refused, refusal, capability, auditScope);
 
                 return new OrphanRemoval(rowName, false, refusal);
             }
@@ -117,7 +118,7 @@ internal sealed partial class ProjectionDataService
             if (!await RowExistsAsync(resolved, name, cancellationToken).ConfigureAwait(false))
             {
                 string gone = OrphanWording.RemovalAlreadyGone(MartenStoreText.Instance, name);
-                audit.Record(RemoveOrphanAction, name, false, gone, capability, auditScope);
+                audit.Record(RemoveOrphanAction, name, StudioActionOutcome.Failed, gone, capability, auditScope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
                 return new OrphanRemoval(name, false, gone);
@@ -137,7 +138,7 @@ internal sealed partial class ProjectionDataService
             audit.Record(
                 RemoveOrphanAction,
                 name,
-                true,
+                StudioActionOutcome.Succeeded,
                 "Removed one row of mt_event_progression (Marten first ensured the event store's storage).",
                 capability,
                 auditScope);
@@ -159,7 +160,7 @@ internal sealed partial class ProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(RemoveOrphanAction, target, false, exception.Message, capability, auditScope);
+            audit.Record(RemoveOrphanAction, target, StudioActionOutcome.Failed, exception.Message, capability, auditScope);
             throw;
         }
     }

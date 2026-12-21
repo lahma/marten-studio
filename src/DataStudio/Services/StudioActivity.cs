@@ -50,14 +50,14 @@ internal sealed class StudioActivity
     /// <param name="scope">The module's scope: its kind, the label the Activity page shows and its own value for its gate.</param>
     /// <param name="action">What was done.</param>
     /// <param name="target">What it was done to.</param>
-    /// <param name="succeeded">Whether it worked.</param>
-    /// <param name="message">The outcome, or the reason it failed.</param>
-    /// <param name="capability">The capability it required, when it required one.</param>
+    /// <param name="outcome">How it ended: it worked, it ran and failed, or the studio's own guard refused it.</param>
+    /// <param name="message">The outcome, or the reason it failed or was refused.</param>
+    /// <param name="capability">The capability it required, or that its refusal names, when there is one.</param>
     public void Record(
         StudioAuditScope scope,
         string action,
         string target,
-        bool succeeded,
+        StudioActionOutcome outcome,
         string? message = null,
         string? capability = null)
     {
@@ -69,7 +69,7 @@ internal sealed class StudioActivity
             Scope: scope,
             Action: action,
             Target: target,
-            Succeeded: succeeded,
+            Outcome: outcome,
             Message: message,
             Capability: capability));
     }

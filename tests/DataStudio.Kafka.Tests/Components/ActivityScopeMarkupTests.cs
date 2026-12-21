@@ -42,7 +42,7 @@ public class ActivityScopeMarkupTests
 
         ring.Record(new StudioActionLogEntry(
             at.AddMinutes(2), "ops", new StudioAuditScope("kafka", ["Primary · tenant-a"], "Primary · tenant-a", new KafkaAuditScope("primary", "tenant-a", ["orders.v1"])),
-            "SearchRecords", "orders.v1", true, "done", null));
+            "SearchRecords", "orders.v1", StudioActionOutcome.Succeeded, "done", null));
 
         IRenderedComponent<Activity> page = harness.Context.Render<Activity>();
 

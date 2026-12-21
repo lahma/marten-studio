@@ -22,6 +22,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 
@@ -524,7 +525,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not (JasperFx 2.86+).
             if (RebuildRefusal(daemon, resolved, source) is { } refusal)
             {
-                audit.Record(action, source.Name, false, refusal, StudioCapability.RebuildProjections, scope);
+                audit.Record(action, source.Name, StudioActionOutcome.Refused, refusal, StudioCapability.RebuildProjections, scope);
                 return OperationStart.Refused("Rebuild", source.Name, refusal);
             }
 
@@ -556,7 +557,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             audit.Record(
                 action,
                 name,
-                true,
+                StudioActionOutcome.Succeeded,
                 start.Started
                     ? $"Started as operation {start.Id}; per-shard timeout {shardTimeout}."
                     : $"Already running as operation {start.Id}; nothing was started.",
@@ -579,7 +580,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, projectionName, false, exception.Message, StudioCapability.RebuildProjections, scope);
+            audit.Record(action, projectionName, StudioActionOutcome.Failed, exception.Message, StudioCapability.RebuildProjections, scope);
             throw;
         }
     }
@@ -637,7 +638,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                 || !string.Equals(operation.StoreKey, resolved.Registration.Key, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(operation.DatabaseId, resolved.Database.Id.Identity, StringComparison.OrdinalIgnoreCase))
             {
-                audit.Record(action, operationId, false, "No such operation in this scope.", capability, scope);
+                audit.Record(action, operationId, StudioActionOutcome.Refused, "No such operation in this scope.", capability, scope);
                 return false;
             }
 
@@ -646,7 +647,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             audit.Record(
                 action,
                 operation.Kind + " " + operation.Target,
-                cancelled,
+                cancelled ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
                 cancelled ? $"Asked operation {operationId} to stop." : $"Operation {operationId} was no longer running.",
                 capability,
                 scope);
@@ -1596,7 +1597,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
             await operation(daemon, cancellationToken).ConfigureAwait(false);
 
-            audit.Record(action, target, true, null, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
             cache.InvalidatePrefix(CachePrefix(resolved));
         }
         catch (StudioCapabilityDeniedException denial)
@@ -1612,7 +1613,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }
@@ -1667,7 +1668,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                 // Refused as a value, like the coordinator refusal below and for the same reason: nothing
                 // failed, nothing was changed, and there is nothing here the visitor could do about it.
                 // The system that runs these projections is the one that starts and stops them.
-                audit.Record(action, target, false, hosting.Explanation, capability, scope);
+                audit.Record(action, target, StudioActionOutcome.Refused, hosting.Explanation, capability, scope);
 
                 return DaemonControlResult.Refused(hosting.Explanation);
             }
@@ -1686,7 +1687,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                     LeadershipPollingTimeOf(resolved.Store),
                     AgentPauseTimeOf(resolved.Store));
 
-                audit.Record(action, target, false, reason, capability, scope);
+                audit.Record(action, target, StudioActionOutcome.Refused, reason, capability, scope);
 
                 return DaemonControlResult.Refused(reason);
             }
@@ -1699,13 +1700,13 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             // audited here as a success - StartAgentCheckedAsync is what reads whether anything started.
             if (await operation(daemon, hosting, resolved, cancellationToken).ConfigureAwait(false) is { } refusal)
             {
-                audit.Record(action, target, false, refusal, capability, scope);
+                audit.Record(action, target, StudioActionOutcome.Refused, refusal, capability, scope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
                 return DaemonControlResult.Refused(refusal);
             }
 
-            audit.Record(action, target, true, null, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
             cache.InvalidatePrefix(CachePrefix(resolved));
 
             return DaemonControlResult.Done;
@@ -1723,7 +1724,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }
@@ -1798,7 +1799,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
             await operation(coordinator, new DaemonControlContext(resolved, user, controlState)).ConfigureAwait(false);
 
-            audit.Record(action, target, true, outcome, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
 
             // A coordinator control reaches every database of the store, so every one's cached reads go.
             cache.InvalidatePrefix(StorePrefix(resolved));
@@ -1819,7 +1820,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }
@@ -1961,7 +1962,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
 
             await operation(resolved.Store.Advanced, resolved.TenantId, cancellationToken).ConfigureAwait(false);
 
-            audit.Record(action, target, true, null, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, null, capability, scope);
 
             // Without a tenant a correction reaches every database of the store, and with one the tenant's database,
             // which need not be the one in the scope: every database's cached reads go.
@@ -1980,7 +1981,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }

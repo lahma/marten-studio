@@ -373,7 +373,7 @@ internal sealed class KafkaExportService(
                 : null;
             string target = KafkaText.ExportTarget(input.Source, input.Topics, input.From, input.To, place);
 
-            actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, succeeded: false, KafkaText.ExportAbandoned, KafkaCapability.ExportRecords);
+            actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, StudioActionOutcome.Failed, KafkaText.ExportAbandoned, KafkaCapability.ExportRecords);
             audited.Mark();
             logger.ActionNotRun(user, "export", string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, KafkaText.ExportAbandoned, input.AuditText);
         }
@@ -387,7 +387,7 @@ internal sealed class KafkaExportService(
     {
         string user = await authorization.UserNameAsync().ConfigureAwait(false);
 
-        actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, succeeded: false, reason, KafkaCapability.ExportRecords);
+        actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, StudioActionOutcome.Refused, reason, KafkaCapability.ExportRecords);
         audited.Mark();
         logger.ActionNotRun(user, "export", string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, reason, input.AuditText);
 
@@ -400,7 +400,7 @@ internal sealed class KafkaExportService(
 
         if (!delivered)
         {
-            actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, succeeded: false, KafkaText.ExportNotDelivered, KafkaCapability.ExportRecords);
+            actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, StudioActionOutcome.Failed, KafkaText.ExportNotDelivered, KafkaCapability.ExportRecords);
             audited.Mark();
             logger.ActionNotRun(user, "export", string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, KafkaText.ExportNotDelivered, input.AuditText);
             return new KafkaExportOutcome(false, KafkaText.ExportNotDelivered, fileName, file.Written, file.LeftOut);
@@ -417,7 +417,7 @@ internal sealed class KafkaExportService(
             input.SourceBytes,
             input.AuditText);
 
-        actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, succeeded: true, message, KafkaCapability.ExportRecords);
+        actionLog.Record(input.Cluster, input.Topics, KafkaText.ExportAction, target, StudioActionOutcome.Succeeded, message, KafkaCapability.ExportRecords);
         audited.Mark();
         logger.RecordsExported(
             user,

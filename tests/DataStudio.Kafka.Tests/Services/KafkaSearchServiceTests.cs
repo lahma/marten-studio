@@ -45,7 +45,7 @@ public class KafkaSearchServiceTests
         KafkaSearchStartResult refused = await search.StartAsync(plan.Value, confirmed: false, Ct);
 
         refused.Should().BeOfType<KafkaSearchStartResult.Refused>().Which.Text.Should().Be("Searching records is not available here.");
-        rig.Ring.Should().Contain(static x => !x.Succeeded && x.Capability == "SearchRecords" && x.Action == "SearchRecords");
+        rig.Ring.Should().Contain(static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "SearchRecords" && x.Action == "SearchRecords");
         rig.Logs.Entries.Should().Contain(static x => x.EventId.Id == 9602);
     }
 

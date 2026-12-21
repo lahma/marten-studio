@@ -226,14 +226,14 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(PreviewAction, target, succeeded: false, AuditLine(ex), StudioCapability.EditDocuments, scope);
+            audit.Record(PreviewAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.EditDocuments, scope);
             throw;
         }
 
         audit.Record(
             PreviewAction,
             target,
-            preview.Status == WritePreviewStatus.Ready,
+            preview.AuditOutcome,
             preview.Summary(),
             StudioCapability.EditDocuments,
             scope);
@@ -268,14 +268,14 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(SaveAction, target, succeeded: false, AuditLine(ex), StudioCapability.EditDocuments, scope);
+            audit.Record(SaveAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.EditDocuments, scope);
             throw;
         }
 
         audit.Record(
             SaveAction,
             target,
-            result.IsSaved,
+            result.AuditOutcome,
             result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(),
             StudioCapability.EditDocuments,
             scope);
@@ -317,11 +317,11 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(DeleteAction, target, succeeded: false, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.Record(DeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
-        audit.Record(DeleteAction, target, result.Changed, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        audit.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
         return result;
     }
 
@@ -347,11 +347,11 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(UndeleteAction, target, succeeded: false, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.Record(UndeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
-        audit.Record(UndeleteAction, target, result.Changed, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        audit.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
         return result;
     }
 
@@ -381,14 +381,14 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(BulkDeleteAction, target, succeeded: false, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
+            audit.Record(BulkDeleteAction, target, StudioActionOutcome.Failed, AuditLine(ex), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
         audit.Record(
             BulkDeleteAction,
             target,
-            result.Accepted,
+            result.AuditOutcome,
             result.Summary(),
             StudioCapability.DeleteDocuments,
             scope);
@@ -1231,7 +1231,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            audit.Record(action, target, succeeded: false, AuditLine(ex), capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, AuditLine(ex), capability, scope);
             throw;
         }
     }

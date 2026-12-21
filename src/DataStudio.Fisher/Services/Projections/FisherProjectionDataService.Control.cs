@@ -9,6 +9,7 @@ using JasperFx.Events.Subscriptions;
 using DataStudio.Database.Services;
 using DataStudio.Fisher.Internal.Sql;
 using DataStudio.StoreKit.Services.Projections;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Projections;
 
@@ -127,7 +128,7 @@ internal sealed partial class FisherProjectionDataService
                 // "Already rebuilding" is a state: the daemon here is rebuilding it and the studio is not.
                 if (RebuildRefusal(daemon, resolved, source) is { } refusal)
                 {
-                    gate.Record(action, StudioLogValue.Cap(source.Name) ?? string.Empty, false, refusal, capability, scope);
+                    gate.Record(action, StudioLogValue.Cap(source.Name) ?? string.Empty, StudioActionOutcome.Refused, refusal, capability, scope);
                     return OperationStart.Refused("Rebuild", source.Name, refusal);
                 }
 
@@ -161,7 +162,7 @@ internal sealed partial class FisherProjectionDataService
                 gate.Record(
                     action,
                     StudioLogValue.Cap(name) ?? string.Empty,
-                    true,
+                    StudioActionOutcome.Succeeded,
                     start.Started ? FisherWords.RebuildStarted(start.Id, shardTimeout.ToString()) : FisherWords.RebuildAlreadyRunning(start.Id),
                     capability,
                     scope);
@@ -201,7 +202,7 @@ internal sealed partial class FisherProjectionDataService
                     || !string.Equals(operation.StoreKey, resolved.StoreKey, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(operation.DatabaseId, resolved.File.Identity, StringComparison.OrdinalIgnoreCase))
                 {
-                    gate.Record(action, target, false, FisherWords.NoSuchOperation, capability, scope);
+                    gate.Record(action, target, StudioActionOutcome.Refused, FisherWords.NoSuchOperation, capability, scope);
                     return false;
                 }
 
@@ -210,7 +211,7 @@ internal sealed partial class FisherProjectionDataService
                 gate.Record(
                     action,
                     StudioLogValue.Cap(operation.Kind + " " + operation.Target) ?? string.Empty,
-                    cancelled,
+                    cancelled ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
                     cancelled ? FisherWords.OperationAsked(target) : FisherWords.OperationNoLongerRunning(target),
                     capability,
                     scope);
@@ -254,7 +255,7 @@ internal sealed partial class FisherProjectionDataService
                 gate.Record(
                     action,
                     target,
-                    true,
+                    StudioActionOutcome.Succeeded,
                     FisherWords.HighWaterAdvanceOutcome(advance.Outcome.ToString(), advance.PreviousMark, advance.NewMark, advance.SkippedSequences),
                     capability,
                     scope);
@@ -321,7 +322,7 @@ internal sealed partial class FisherProjectionDataService
 
                 await FisherProgressionService.CorrectProgressionAsync(resolved.Store, tenantId, cancellationToken).ConfigureAwait(false);
 
-                gate.Record(action, target, true, FisherWords.CorrectionOutcome(reaches), capability, scope);
+                gate.Record(action, target, StudioActionOutcome.Succeeded, FisherWords.CorrectionOutcome(reaches), capability, scope);
 
                 // A correction that reached every file leaves every file's cached reads stale.
                 cache.InvalidatePrefix(StorePrefix(resolved));
@@ -359,7 +360,7 @@ internal sealed partial class FisherProjectionDataService
                 OrphanRemoval Refuse(string reason)
                 {
                     logger.OrphanedProgressionRemovalRefused(user, rowName, resolved.StoreKey, resolved.File.Identity, reason);
-                    gate.Record(action, target, false, reason, capability, auditScope);
+                    gate.Record(action, target, StudioActionOutcome.Refused, reason, capability, auditScope);
 
                     return new OrphanRemoval(rowName, false, reason);
                 }
@@ -406,7 +407,7 @@ internal sealed partial class FisherProjectionDataService
                 {
                     string gone = OrphanWording.RemovalAlreadyGone(FisherStoreText.Instance, name);
                     logger.OrphanedProgressionRemovalRefused(user, name, resolved.StoreKey, resolved.File.Identity, gone);
-                    gate.Record(action, named, false, gone, capability, auditScope);
+                    gate.Record(action, named, StudioActionOutcome.Failed, gone, capability, auditScope);
                     cache.InvalidatePrefix(CachePrefix(resolved));
 
                     return new OrphanRemoval(name, false, gone);
@@ -422,7 +423,7 @@ internal sealed partial class FisherProjectionDataService
                     throw new FisherControlRefusedException(FisherWords.OrphanStillThere);
                 }
 
-                gate.Record(action, named, true, FisherWords.OrphanRemoved, capability, auditScope);
+                gate.Record(action, named, StudioActionOutcome.Succeeded, FisherWords.OrphanRemoved, capability, auditScope);
 
                 // The file's own bookkeeping changed, for every tenant's view of it.
                 cache.InvalidatePrefix(CachePrefix(resolved));
@@ -466,7 +467,8 @@ internal sealed partial class FisherProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(action, target, false, OutcomeOf(exception), capability, failuresFiledUnderTheResolvedScope ? resolved.Scope with { TenantId = null } : scope);
+            // A control the studio's own precondition refused (FisherControlRefusedException) is refused; the rest ran, or was attempted, and failed.
+            gate.Record(action, target, exception is FisherControlRefusedException ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, OutcomeOf(exception), capability, failuresFiledUnderTheResolvedScope ? resolved.Scope with { TenantId = null } : scope);
             throw;
         }
     }
@@ -515,7 +517,7 @@ internal sealed partial class FisherProjectionDataService
 
                 await operation(daemon, cancellationToken).ConfigureAwait(false);
 
-                gate.Record(action, target, true, FisherWords.ControlDone, capability, scope);
+                gate.Record(action, target, StudioActionOutcome.Succeeded, FisherWords.ControlDone, capability, scope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
                 return true;
@@ -554,7 +556,7 @@ internal sealed partial class FisherProjectionDataService
                 if (hosting.State == DaemonHostingState.ExternallyManaged)
                 {
                     // Refused as a value: nothing failed, nothing was changed, and the system that runs these projections is the one that starts and stops them.
-                    gate.Record(action, target, false, hosting.Explanation, capability, scope);
+                    gate.Record(action, target, StudioActionOutcome.Refused, hosting.Explanation, capability, scope);
                     return DaemonControlResult.Refused(hosting.Explanation);
                 }
 
@@ -568,7 +570,7 @@ internal sealed partial class FisherProjectionDataService
                         TimeSpan.FromMilliseconds(FisherDaemonAccessor.Read(() => resolved.Store.Options.Projections.LeadershipPollingTime, DaemonDefaults.LeadershipPollingMilliseconds)),
                         FisherDaemonAccessor.Read(() => resolved.Store.Options.Projections.AgentPauseTime, TimeSpan.FromMilliseconds(DaemonDefaults.AgentPauseMilliseconds)));
 
-                    gate.Record(action, target, false, reason, capability, scope);
+                    gate.Record(action, target, StudioActionOutcome.Refused, reason, capability, scope);
                     return DaemonControlResult.Refused(reason);
                 }
 
@@ -578,13 +580,13 @@ internal sealed partial class FisherProjectionDataService
                 // A control the daemon did not do is refused, not done: audited as such, with the daemon's reason, and shown as a hint rather than a success.
                 if (await operation(daemon, resolved, cancellationToken).ConfigureAwait(false) is { } refusal)
                 {
-                    gate.Record(action, target, false, StudioLogValue.CapText(refusal) ?? string.Empty, capability, scope);
+                    gate.Record(action, target, StudioActionOutcome.Refused, StudioLogValue.CapText(refusal) ?? string.Empty, capability, scope);
                     cache.InvalidatePrefix(CachePrefix(resolved));
 
                     return DaemonControlResult.Refused(refusal);
                 }
 
-                gate.Record(action, target, true, FisherWords.ControlDone, capability, scope);
+                gate.Record(action, target, StudioActionOutcome.Succeeded, FisherWords.ControlDone, capability, scope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
                 return DaemonControlResult.Done;
@@ -634,7 +636,7 @@ internal sealed partial class FisherProjectionDataService
 
                 await operation(coordinator, resolved, user).ConfigureAwait(false);
 
-                gate.Record(action, target, true, outcome, capability, scope);
+                gate.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
 
                 // A coordinator control reaches every file of the store, so every one's cached reads go.
                 cache.InvalidatePrefix(StorePrefix(resolved));

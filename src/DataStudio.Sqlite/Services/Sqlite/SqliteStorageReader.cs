@@ -6,6 +6,7 @@ using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
 
@@ -159,7 +160,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
         if (grant.Resolved.Target is not SqliteDatabase database)
         {
-            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Refused, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.BrowseDatabase, tenantless);
             return Refused(SqliteWords.ReadsOnlyItsOwnDatabases);
         }
 
@@ -185,18 +186,18 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
             if (tables is null)
             {
-                audit.Record(SqliteWords.MeasureAction, target, succeeded: false, SqliteWords.NoDbstat, StudioCapability.BrowseDatabase, tenantless);
+                audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, SqliteWords.NoDbstat, StudioCapability.BrowseDatabase, tenantless);
                 return new SqliteTableSizesRead(null, null, SqliteWords.NoDbstat, timeProvider.GetUtcNow());
             }
 
-            audit.Record(SqliteWords.MeasureAction, target, succeeded: true, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Succeeded, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, tenantless);
             return new SqliteTableSizesRead(null, tables, null, timeProvider.GetUtcNow());
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The visitor left mid-measurement and part of the file has been read: audited like any other outcome (hard rule 5), then rethrown for the page to ignore. The text is the
             // consoles' own literal.
-            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, "cancelled", StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.BrowseDatabase, tenantless);
             throw;
         }
         catch (StudioSourceTimeoutException exception)
@@ -204,7 +205,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             Debug(exception, "table sizes", database);
 
             string sentence = SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(settings.QueryTimeout), settings.OptionsTypeName);
-            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, tenantless);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
@@ -213,7 +214,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             Debug(exception, "table sizes", database);
 
             string sentence = SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception));
-            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(SqliteWords.MeasureAction, target, StudioActionOutcome.Failed, sentence, StudioCapability.BrowseDatabase, tenantless);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }

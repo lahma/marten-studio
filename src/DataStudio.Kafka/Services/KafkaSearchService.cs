@@ -7,6 +7,7 @@ using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
 
 using Microsoft.Extensions.Logging;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Services;
 
@@ -173,7 +174,7 @@ internal sealed class KafkaSearchService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Data Studio could not plan a search");
-            await NotRunAsync(input, KafkaText.SearchFailed, PredicateNotRecorded(input)).ConfigureAwait(false);
+            await NotRunAsync(input, KafkaText.SearchFailed, PredicateNotRecorded(input), StudioActionOutcome.Failed).ConfigureAwait(false);
             return new KafkaSearchPlanResult.Refused(KafkaText.SearchFailed);
         }
     }
@@ -229,7 +230,7 @@ internal sealed class KafkaSearchService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Data Studio could not start a search");
-            await NotRunAsync(input, KafkaText.SearchFailed, plan.AuditText).ConfigureAwait(false);
+            await NotRunAsync(input, KafkaText.SearchFailed, plan.AuditText, StudioActionOutcome.Failed).ConfigureAwait(false);
             return new KafkaSearchStartResult.Refused(KafkaText.SearchFailed);
         }
     }
@@ -359,12 +360,12 @@ internal sealed class KafkaSearchService(
         string.Create(CultureInfo.InvariantCulture, $"(the search text is not recorded, {input.PredicateText?.Length ?? 0} characters)");
 
     /// <summary>Records a search that did not run: the ring entry and event 9601.</summary>
-    private async Task NotRunAsync(KafkaSearchInput input, string reason, string predicate)
+    private async Task NotRunAsync(KafkaSearchInput input, string reason, string predicate, StudioActionOutcome outcome = StudioActionOutcome.Refused)
     {
         string user = await authorization.UserNameAsync().ConfigureAwait(false);
         string target = KafkaText.SearchTarget(input.Topics, input.From, input.To);
 
-        actionLog.Record(input.Cluster, input.Topics, Action, target, succeeded: false, reason, KafkaCapability.SearchRecords);
+        actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, reason, KafkaCapability.SearchRecords);
         logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, reason, predicate);
     }
 
@@ -376,18 +377,21 @@ internal sealed class KafkaSearchService(
         if (result is null)
         {
             const string Reason = "The search ended without a result.";
-            actionLog.Record(input.Cluster, input.Topics, Action, target, succeeded: false, Reason, KafkaCapability.SearchRecords);
+            actionLog.Record(input.Cluster, input.Topics, Action, target, StudioActionOutcome.Failed, Reason, KafkaCapability.SearchRecords);
             logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, Reason, plan.AuditText);
             return;
         }
 
-        bool succeeded = result.StopReason is not (KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized);
+        // The broker's own refusal of READ (NotAuthorized) is a scan that ran and failed: the studio's own guards answered before it started.
+        StudioActionOutcome outcome = result.StopReason is KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized
+            ? StudioActionOutcome.Failed
+            : StudioActionOutcome.Succeeded;
         bool readValues = plan.ReadsValues && plan.Request.Grant.HasFlag(KafkaReadGrant.Payload);
         string message = string.Create(
             CultureInfo.InvariantCulture,
             $"{KafkaDisplay.Count(result.Records, "record")} and {KafkaDisplay.Bytes(result.Bytes)} read; stopped by {result.StopReason}{result.PruningAuditText}{result.IndexAuditText}; predicate: {plan.AuditText}{(readValues ? "; values read" : string.Empty)}");
 
-        actionLog.Record(input.Cluster, input.Topics, Action, target, succeeded, message, readValues ? KafkaCapability.ReadPayloads : KafkaCapability.SearchRecords);
+        actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, message, readValues ? KafkaCapability.ReadPayloads : KafkaCapability.SearchRecords);
         logger.SearchRan(
             user,
             string.Join(", ", input.Topics),

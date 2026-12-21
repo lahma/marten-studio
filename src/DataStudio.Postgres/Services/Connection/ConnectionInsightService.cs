@@ -285,7 +285,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(ApplicationsAction, ApplicationsTarget, succeeded: false, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
+            audit.Record(ApplicationsAction, ApplicationsTarget, StudioActionOutcome.Failed, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
             return ConnectionApplicationsView.Refused(DatabaseRefusal.Unavailable, exception.Message);
         }
 
@@ -435,7 +435,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
             return;
         }
 
-        audit.Record(ApplicationsAction, target, succeeded: true, message, StudioCapability.ViewDatabaseActivity, whole);
+        audit.Record(ApplicationsAction, target, StudioActionOutcome.Succeeded, message, StudioCapability.ViewDatabaseActivity, whole);
     }
 
     private string StorePolicyDenial() => StorePolicyDenial(settings);

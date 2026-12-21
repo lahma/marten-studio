@@ -31,10 +31,10 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     /// <param name="tenantId">The tenant the action named, or <see langword="null" />.</param>
     /// <param name="action">What was done (<c>ReplayDeadLetters</c>).</param>
     /// <param name="target">What it was done to; bounded here.</param>
-    /// <param name="succeeded">Whether it worked.</param>
-    /// <param name="message">The outcome, or the reason it failed.</param>
+    /// <param name="outcome">How it ended: it worked, it ran and failed, or the module's own guard refused it before it ran.</param>
+    /// <param name="message">The outcome, or the reason it failed or was refused.</param>
     /// <param name="capability">The capability it required, when it required one.</param>
-    public void Record(string store, string? tenantId, string action, string target, bool succeeded, string? message = null, WolverineCapability? capability = null)
+    public void Record(string store, string? tenantId, string action, string target, StudioActionOutcome outcome, string? message = null, WolverineCapability? capability = null)
     {
         ArgumentNullException.ThrowIfNull(store);
 
@@ -43,7 +43,7 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
             new StudioAuditScope(WolverineText.Key, [label], label, new WolverineAuditScope(store, tenantId)),
             action,
             Bounded(target),
-            succeeded,
+            outcome,
             message,
             capability?.ToString());
     }
@@ -58,7 +58,7 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     {
         ArgumentNullException.ThrowIfNull(denial);
 
-        Record(store, tenantId, action, target, succeeded: false, denial.Message, denial.Capability);
+        Record(store, tenantId, action, target, StudioActionOutcome.Refused, denial.Message, denial.Capability);
         logger.CapabilityDenied(StudioVisitor.NameOf(authenticationStateProvider), action, target, store, denial.Capability.ToString(), denial.CapabilityOption);
     }
 
@@ -81,7 +81,17 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
 
         string action = write.Capability.ToString();
 
-        Record(write.Store, write.TenantId, action, write.Target, outcome == WolverineWriteOutcome.Succeeded, message, write.Capability);
+        // The ring tells it as the host's audit sinks do: a replay gate's refusal is Refused, and so is a write the studio's own checks did not run (the count had
+        // changed, nothing or too much was named, archived rows); a write that was tried and did not finish, or whose answer is unknown, is Failed, and so is one the visitor abandoned.
+        StudioActionOutcome ring = outcome switch
+        {
+            WolverineWriteOutcome.Succeeded => StudioActionOutcome.Succeeded,
+            WolverineWriteOutcome.Refused => StudioActionOutcome.Refused,
+            WolverineWriteOutcome.NotRun when kind != "abandoned" => StudioActionOutcome.Refused,
+            _ => StudioActionOutcome.Failed,
+        };
+
+        Record(write.Store, write.TenantId, action, write.Target, ring, message, write.Capability);
 
         string user = StudioVisitor.NameOf(authenticationStateProvider);
         string count = outcome == WolverineWriteOutcome.NotRun ? WolverineText.NotReported : affected?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? WolverineText.NotReported;
@@ -123,7 +133,7 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     /// <param name="capability">The capability tried, if any.</param>
     public void RecordStoreDenied(string store, string? tenantId, string action, string target, WolverineCapability? capability = null)
     {
-        Record(store, tenantId, action, target, succeeded: false, WolverineText.RefusedEntry, capability);
+        Record(store, tenantId, action, target, StudioActionOutcome.Refused, WolverineText.RefusedEntry, capability);
         logger.StoreDenied(StudioVisitor.NameOf(authenticationStateProvider), action, target, store, tenantId);
     }
 
@@ -136,7 +146,7 @@ internal sealed class WolverineActionLog(StudioActivity activity, Authentication
     {
         string target = id.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
 
-        Record(store, tenantId, WolverineDeadLettersService.OpenAction, target, succeeded: true);
+        Record(store, tenantId, WolverineDeadLettersService.OpenAction, target, StudioActionOutcome.Succeeded);
         logger.DeadLetterOpened(StudioVisitor.NameOf(authenticationStateProvider), target, store, tenantId);
 
         return await sinks.RecordAsync(WolverineAuditAction.Open, store, tenantId, WolverineAuditTarget.One, [id], null, null, null, WolverineAuditOutcome.Succeeded, null).ConfigureAwait(false);

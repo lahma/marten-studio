@@ -131,7 +131,7 @@ public partial class RefusalLogValuesTests
             .And.Contain(new string('z', 9_000), "its end is in the record");
     }
 
-    /// <summary>The audit itself: a refused scope from the address goes into 9203 and its 9201 escaped and bounded.</summary>
+    /// <summary>The audit itself: a refused scope from the address goes into 9203 and its 9232 escaped and bounded.</summary>
     [Fact]
     public void A_refused_scope_the_visitor_typed_is_logged_escaped_and_bounded()
     {
@@ -164,7 +164,7 @@ public partial class RefusalLogValuesTests
             "Run SQL",
             HostileStatement);
 
-        captured.Entries.Select(static x => x.EventId.Id).Should().Contain([9201, 9202, 9203]);
+        captured.Entries.Select(static x => x.EventId.Id).Should().Contain([9232, 9202, 9203]);
         captured.Entries.Should().OnlyContain(static x => !HasRawControl(x.Message), "no refusal writes a raw line break or escape");
         captured.Entries.Single(static x => x.EventId.Id == 9203).Message.Should()
             .Contain(StudioLogValue.Cap(HostileStoreKey)).And.Contain(StudioLogValue.Cap(HostileDatabaseId)).And.Contain("acme\\nforged");

@@ -8,6 +8,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -66,7 +67,7 @@ public class SampleWalkLeftoversTests
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
         context.AuthenticationState.SignIn("ops");
         using IServiceScope scope = context.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<StudioActionLog>().Record("OpenRow", "public.orders", succeeded: true, "done");
+        scope.ServiceProvider.GetRequiredService<StudioActionLog>().Record("OpenRow", "public.orders", StudioActionOutcome.Succeeded, "done");
 
         IRenderedComponent<Activity> page = context.Render<Activity>();
 

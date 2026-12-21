@@ -311,7 +311,7 @@ internal sealed class StudioOperationTracker : IDisposable
 
         logger.ProjectionRebuildStarted(user, target, storeKey, databaseId);
         actionLog.Record(new StudioActionLogEntry(
-            startedAt, user, new DatabaseAuditScope(storeKey, databaseId, null).ToAuditScope(ModuleKey, hasTenants: true), kind + "Started", target, true,
+            startedAt, user, new DatabaseAuditScope(storeKey, databaseId, null).ToAuditScope(ModuleKey, hasTenants: true), kind + "Started", target, StudioActionOutcome.Succeeded,
             "Started; it runs in the background and survives this page.", capability.ToString()));
 
         // Detached on purpose: nothing awaits this task, and its exceptions are observed in the
@@ -515,7 +515,7 @@ internal sealed class StudioOperationTracker : IDisposable
             new DatabaseAuditScope(completed.StoreKey, completed.DatabaseId, null).ToAuditScope(ModuleKey, hasTenants: true),
             completed.Kind + "Finished",
             completed.Target,
-            state == StudioOperationState.Succeeded,
+            state == StudioOperationState.Succeeded ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
             message ?? outcome,
             entry.Capability.ToString()));
 

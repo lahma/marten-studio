@@ -7,6 +7,7 @@ using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
 
 using Microsoft.Extensions.Logging;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Services;
 
@@ -119,7 +120,7 @@ internal sealed class KafkaTailService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Data Studio could not plan a live tail");
-            await NotRunAsync(input, session, KafkaText.TailFailed, PredicateNotRecorded(input)).ConfigureAwait(false);
+            await NotRunAsync(input, session, KafkaText.TailFailed, PredicateNotRecorded(input), StudioActionOutcome.Failed).ConfigureAwait(false);
             return new KafkaTailPlanResult.Refused(KafkaText.TailFailed);
         }
     }
@@ -185,7 +186,7 @@ internal sealed class KafkaTailService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Data Studio could not start a live tail");
-            await NotRunAsync(input, session, KafkaText.TailFailed, plan.AuditText).ConfigureAwait(false);
+            await NotRunAsync(input, session, KafkaText.TailFailed, plan.AuditText, StudioActionOutcome.Failed).ConfigureAwait(false);
             return new KafkaTailStartResult.Refused(KafkaText.TailFailed);
         }
     }
@@ -347,7 +348,7 @@ internal sealed class KafkaTailService(
     /// Records a segment that did not run. For a tail's first segment that is the ring entry and event 9609; for a resume it is counted in the session's
     /// one entry (D-M5 decision 3.9), so a visitor who clicks Resume through a spent allowance leaves one line, not one per click.
     /// </summary>
-    private async Task NotRunAsync(KafkaTailInput input, KafkaTailSession? session, string reason, string predicate)
+    private async Task NotRunAsync(KafkaTailInput input, KafkaTailSession? session, string reason, string predicate, StudioActionOutcome outcome = StudioActionOutcome.Refused)
     {
         if (session is not null)
         {
@@ -357,7 +358,7 @@ internal sealed class KafkaTailService(
 
         string user = await authorization.UserNameAsync().ConfigureAwait(false);
 
-        actionLog.Record(input.Cluster, input.Topics, KafkaText.TailAction, KafkaText.TailTarget(input.Topics), succeeded: false, reason, KafkaCapability.LiveTail);
+        actionLog.Record(input.Cluster, input.Topics, KafkaText.TailAction, KafkaText.TailTarget(input.Topics), outcome, reason, KafkaCapability.LiveTail);
         logger.ActionNotRun(user, KafkaText.LiveTailAction.ToLowerInvariant(), string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, reason, predicate);
     }
 
@@ -365,14 +366,16 @@ internal sealed class KafkaTailService(
     private void RecordEnd(KafkaTailSession session, KafkaScanStopReason reason)
     {
         KafkaTailInput input = session.Input;
-        bool succeeded = reason is not (KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized);
+        StudioActionOutcome outcome = reason is KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized
+            ? StudioActionOutcome.Failed
+            : StudioActionOutcome.Succeeded;
 
         actionLog.Record(
             input.Cluster,
             input.Topics,
             KafkaText.TailAction,
             KafkaText.TailTarget(input.Topics),
-            succeeded,
+            outcome,
             session.AuditMessage(reason),
             KafkaCapability.LiveTail);
         logger.TailEnded(

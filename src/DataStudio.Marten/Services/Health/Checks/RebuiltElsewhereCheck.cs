@@ -677,7 +677,7 @@ internal sealed class RebuiltElsewhereCheck : HealthCheck<RebuildFacts>
 
         foreach (StudioActionLogEntry entry in log.GetLatest())
         {
-            if (entry.Succeeded
+            if (entry.Outcome == StudioActionOutcome.Succeeded
                 && string.Equals(entry.Action, EventDataService.RewindSubscriptionAction, StringComparison.Ordinal)
                 && entry.DatabaseScope() is { } scope
                 && Same(scope.StoreKey, context.StoreKey)

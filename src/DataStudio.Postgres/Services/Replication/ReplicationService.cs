@@ -12,6 +12,7 @@ using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Replication;
 
@@ -657,7 +658,7 @@ internal sealed class ReplicationService : IReplicationService
             return;
         }
 
-        audit.Record(NamesAction, NamesTarget, succeeded: true, "Replication names shown.", StudioCapability.ViewDatabaseActivity, whole);
+        audit.Record(NamesAction, NamesTarget, StudioActionOutcome.Succeeded, "Replication names shown.", StudioCapability.ViewDatabaseActivity, whole);
     }
 
     /// <summary>

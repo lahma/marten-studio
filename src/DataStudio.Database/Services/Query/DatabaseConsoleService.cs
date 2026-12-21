@@ -260,7 +260,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (Exception exception) when (refusalsAsValues && exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(action, target, succeeded: false, exception.Message, StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.RunSql, sqlScope);
 
             return new ConsoleAdmission(ConsoleAdmissionKind.Unavailable, null, sqlScope, null, exception);
         }
@@ -271,7 +271,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         {
             SqlRejection refusal = new(unable.Reason, unable.Message, null, 0);
 
-            audit.Record(action, target, succeeded: false, unable.Message, StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Refused, unable.Message, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, refusalsAsValues ? unable.Message : unable.Reason, sent);
 
             return new ConsoleAdmission(ConsoleAdmissionKind.Rejected, resolved, sqlScope, refusal, null);
@@ -288,7 +288,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
 
         if (refused is { } rejection)
         {
-            audit.Record(action, target, succeeded: false, rejection.Message, StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Refused, rejection.Message, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, refusalsAsValues ? rejection.Message : rejection.Reason, sent);
 
             return new ConsoleAdmission(ConsoleAdmissionKind.Rejected, resolved, sqlScope, rejection, null);
@@ -333,7 +333,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(action, target, succeeded: false, "cancelled", StudioCapability.RunSql, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, scope);
             throw;
         }
 
@@ -343,7 +343,7 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
             // engine's error. An engine that says so and gives no error is still a failure - never a success of no rows (REVIEW-2G, B1).
             SqlError failure = outcome.Error ?? new SqlError(ConnectionFailedState, ConnectionFailedMessage, 0, null, null);
 
-            audit.Record(action, target, succeeded: false, failure.MessageText, StudioCapability.RunSql, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, failure.MessageText, StudioCapability.RunSql, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, failure.MessageText, statement);
 
             return new SqlConsoleResult([], [], false, maxRows, TimeSpan.Zero, outcome.Notices, failure, null) { ConnectionFailed = true };
@@ -355,14 +355,14 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
         {
             string reason = QuerySqlErrors.Summarize(error);
 
-            audit.Record(action, target, succeeded: false, reason, StudioCapability.RunSql, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, reason, StudioCapability.RunSql, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, reason, statement);
         }
         else
         {
             string summary = Outcome(outcome.Rows.Count, outcome.Duration);
 
-            audit.Record(action, target, succeeded: true, summary, StudioCapability.RunSql, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, summary, StudioCapability.RunSql, scope);
             logger.SqlExecuted(user, scope.StoreKey, scope.DatabaseId, elapsed, outcome.Rows.Count, statement);
         }
 

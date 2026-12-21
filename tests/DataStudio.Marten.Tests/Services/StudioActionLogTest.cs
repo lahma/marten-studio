@@ -63,7 +63,7 @@ public class StudioActionLogTest
         using var harness = CreateHarness();
         harness.Users.SignIn("ops");
 
-        harness.Log.Record("DeleteDocument", "customer/42", succeeded: true, "deleted", StudioCapability.DeleteDocuments);
+        harness.Log.Record("DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted", StudioCapability.DeleteDocuments);
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.User.Should().Be("ops");
@@ -89,10 +89,61 @@ public class StudioActionLogTest
         using var harness = CreateHarness();
         harness.Users.SignIn("viewer");
 
-        harness.Log.Record("ArchiveStream", "order-1", succeeded: false, "the stream was already archived");
+        harness.Log.Record("ArchiveStream", "order-1", StudioActionOutcome.Failed, "the stream was already archived");
 
-        harness.Ring.GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         harness.Captured.Entries.Should().ContainSingle().Which.EventId.Id.Should().Be(9201);
+        harness.Captured.Entries.Should().NotContain(static x => x.EventId.Id == 9232, "an operation that ran and failed is not a refusal");
+    }
+
+    /// <summary>
+    /// #288: a refusal by the studio's own guard is its own outcome and its own event, 9232, at the level 9201 has, with one template that names the capability
+    /// - not an operation the database ran and rejected.
+    /// </summary>
+    [Fact]
+    public void A_refused_action_is_recorded_as_refused_with_its_capability_and_logged_as_9232()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        harness.Log.Record("MartenQuery", "exists (select 1)", StudioActionOutcome.Refused, "'select' makes this clause read outside the collection", StudioCapability.RunSql);
+
+        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
+        entry.Succeeded.Should().BeFalse();
+        entry.Capability.Should().Be("RunSql");
+
+        CapturedLogEntry logged = harness.Captured.Entries.Should().ContainSingle().Which;
+        logged.EventId.Id.Should().Be(9232);
+        logged.Level.Should().Be(LogLevel.Information, "the level 9201 has");
+        logged.Message.Should().Be(
+            "Data Studio user viewer attempted MartenQuery on exists (select 1) in source (unknown), database (unknown), tenant (all) and was refused by the studio's own guard (capability RunSql): 'select' makes this clause read outside the collection");
+    }
+
+    [Fact]
+    public void A_refusal_that_names_no_capability_says_so_in_the_one_template()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        harness.Log.Record("MartenQuery", "alias", StudioActionOutcome.Refused, "no such collection");
+
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Capability.Should().BeNull();
+        harness.Captured.Entries.Should().ContainSingle().Which.Message.Should().Contain("(capability (none))");
+    }
+
+    /// <summary>The visitor's text reaches 9232 only escaped and bounded, as it reaches 9201.</summary>
+    [Fact]
+    public void A_refusal_logs_the_visitors_text_escaped_and_bounded()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        harness.Log.Record("MartenQuery", "a\nforged line", StudioActionOutcome.Refused, new string('x', 10_000), StudioCapability.RunSql);
+
+        string message = harness.Captured.Entries.Should().ContainSingle().Which.Message;
+        message.Should().NotContain("\n");
+        message.Length.Should().BeLessThan(5_000);
     }
 
     [Fact]
@@ -100,7 +151,7 @@ public class StudioActionLogTest
     {
         using var harness = CreateHarness();
 
-        harness.Log.Record("RunSql", "select 1", succeeded: true);
+        harness.Log.Record("RunSql", "select 1", StudioActionOutcome.Succeeded);
 
         harness.Ring.GetLatest().Should().ContainSingle().Which.User.Should().Be("anonymous");
     }
@@ -114,7 +165,11 @@ public class StudioActionLogTest
         var denial = MartenSpine.Denied(StudioCapability.EditDocuments, CapabilityDenialReason.Disabled);
         harness.Log.RecordCapabilityDenied(denial, "EditDocument", "customer/42");
 
-        harness.Ring.GetLatest().Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the capability guard is the studio's own");
+        entry.Capability.Should().Be(nameof(StudioCapability.EditDocuments), "the refusal carries its capability as data");
+        harness.Captured.Entries.Should().ContainSingle(x => x.EventId.Id == 9232).Which.Message.Should().Contain("capability EditDocuments");
+        harness.Captured.Entries.Should().NotContain(x => x.EventId.Id == 9201);
 
         var warning = harness.Captured.Entries.Should().ContainSingle(x => x.EventId.Id == 9202).Which;
         warning.Level.Should().Be(LogLevel.Warning);
@@ -156,6 +211,9 @@ public class StudioActionLogTest
         warning.Message.Should().Contain("invoicing").And.Contain("srv/db").And.Contain("acme").And.Contain("store-policy");
 
         harness.Ring.GetLatest().Should().ContainSingle().Which.DatabaseScope()!.StoreKey.Should().Be("invoicing");
+        harness.Ring.GetLatest()[0].Outcome.Should().Be(StudioActionOutcome.Refused, "a policy refusal is the studio's own guard saying no");
+        harness.Captured.Entries.Should().Contain(x => x.EventId.Id == 9232);
+        harness.Captured.Entries.Should().NotContain(x => x.EventId.Id == 9201);
     }
 
     [Fact]
@@ -167,7 +225,7 @@ public class StudioActionLogTest
         {
             ring.Record(new StudioActionLogEntry(
                 DateTimeOffset.UnixEpoch.AddSeconds(i), "ops", new DatabaseAuditScope("default", "db", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true),
-                "Action" + i, "target", true, null, null));
+                "Action" + i, "target", StudioActionOutcome.Succeeded, null, null));
         }
 
         var latest = ring.GetLatest();
@@ -184,7 +242,7 @@ public class StudioActionLogTest
         for (var i = 0; i < 10; i++)
         {
             ring.Record(new StudioActionLogEntry(
-                DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "db", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "Action" + i, "target", true, null, null));
+                DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "db", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "Action" + i, "target", StudioActionOutcome.Succeeded, null, null));
         }
 
         ring.GetLatest(0).Should().HaveCount(1);
@@ -205,7 +263,7 @@ public class StudioActionLogTest
     {
         var ring = new StudioActionLogService();
         var entry = new StudioActionLogEntry(
-            DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "db", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "DeleteDocument", "customer/42", true, "deleted", null);
+            DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "db", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "DeleteDocument", "customer/42", StudioActionOutcome.Succeeded, "deleted", null);
 
         ring.Record(entry);
         ring.Record(entry);
@@ -242,7 +300,7 @@ public class StudioActionLogTest
             .ToArray();
 
         // 9212-9220 are DB-0's throttled anomalies and 9221 DB-0-fix-2's (a store policy that threw while the
-        // tenant listing was filtered); 9231 is 960-H's (the source or write policy threw while one scope was asked about);
+        // tenant listing was filtered); 9231 is 960-H's (the source or write policy threw while one scope was asked about); 9232 is #288's (an action the studio's own guard refused);
         // 9230 is the database browser's startup warning (DB-1, 9230-9234);
         // 9235-9237 are its row reads (DB-3, 9235-9239): the filter and key values the ring never holds, and
         // the throttled read failure. 9222 is the health advisor's throttled check failure (H1). 9245 and 9246
@@ -273,7 +331,7 @@ public class StudioActionLogTest
         // retired check, accepted and ignored, once per code at Information.
         declared.Should().Equal(
             9200, 9201, 9202, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211,
-            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9235, 9236, 9237, 9245,
+            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9235, 9236, 9237, 9245,
             9246, 9250, 9251, 9260, 9261, 9262, 9263, 9264, 9265, 9270, 9280, 9281, 9290, 9320, 9410, 9420, 9421, 9430, 9431, 9440,
             9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464, 9490, 9500, 9501);
     }
@@ -300,7 +358,7 @@ public class StudioActionLogTest
             9245, 9246, 9250, 9251, 9270, 9280, 9281, 9290, 9410, 9420, 9421, 9430, 9431, 9440, 9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464,
             9490, 9500, 9501);
 
-        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9231, 9235, 9236, 9237);
+        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9231, 9232, 9235, 9236, 9237);
 
         Ids(typeof(DataStudio.StoreKit.Services.StoreLog)).Should().Equal(9207, 9208);
 

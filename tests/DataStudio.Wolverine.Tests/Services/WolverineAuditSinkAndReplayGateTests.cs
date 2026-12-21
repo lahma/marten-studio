@@ -115,6 +115,15 @@ public class WolverineAuditSinkAndReplayGateTests
             (WolverineAuditAction.Discard, WolverineAuditTarget.Selected, WolverineAuditOutcome.Unknown),
             (WolverineAuditAction.Open, WolverineAuditTarget.One, WolverineAuditOutcome.Succeeded));
 
+        // The Activity ring tells it as the sink does (#288): a write the studio's own checks did not run is refused, a write that was tried and did not finish or whose answer is unknown failed.
+        rig.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Reverse().Select(static x => x.Outcome).Should().Equal(
+            StudioActionOutcome.Succeeded,
+            StudioActionOutcome.Succeeded,
+            StudioActionOutcome.Refused,
+            StudioActionOutcome.Failed,
+            StudioActionOutcome.Failed,
+            StudioActionOutcome.Succeeded);
+
         WolverineAuditRecord replayed = records[0];
         replayed.User.Identity!.Name.Should().Be("alice");
         replayed.Resource.Should().Be(new WolverineStoreResource(rig.Entry.Store, null, "ReplayDeadLetters"));
@@ -225,6 +234,7 @@ public class WolverineAuditSinkAndReplayGateTests
 
         WolverineAuditRecord record = rig.Sink.Records.Should().ContainSingle().Which;
         record.Outcome.Should().Be(WolverineAuditOutcome.Refused);
+        rig.Context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused, "the replay gate's refusal and the Activity ring agree");
         record.Reason.Should().Be("Payments.ChargeCard: it calls the payment provider");
         record.Ids.Should().BeEquivalentTo([fine.Id, paid.Id]);
         LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("Refused").And.NotContain("payment provider");

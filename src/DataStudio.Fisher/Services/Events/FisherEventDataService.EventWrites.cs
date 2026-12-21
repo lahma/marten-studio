@@ -9,6 +9,7 @@ using DataStudio.StoreKit.Services.Events;
 
 using FisherSessionFactory = JasperFx.Events.IEventStore<global::Fisher.IDocumentSession, global::Fisher.IQuerySession>;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Events;
 
@@ -74,16 +75,16 @@ internal sealed partial class FisherEventDataService
         }
         catch (EventWriteRefused refused)
         {
-            gate.Record(action, target, false, WriteAuditText.Sanitize(refused.AuditText), capability, scope);
+            gate.Record(action, target, StudioActionOutcome.Refused, WriteAuditText.Sanitize(refused.AuditText), capability, scope);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(action, target, false, WriteAuditText.Sanitize(exception.GetType().Name + ": " + exception.Message), capability, scope);
+            gate.Record(action, target, StudioActionOutcome.Failed, WriteAuditText.Sanitize(exception.GetType().Name + ": " + exception.Message), capability, scope);
             throw;
         }
 
-        gate.Record(action, target, true, WriteAuditText.Sanitize(outcome), capability, scope);
+        gate.Record(action, target, StudioActionOutcome.Succeeded, WriteAuditText.Sanitize(outcome), capability, scope);
 
         return outcome;
     }

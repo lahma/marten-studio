@@ -25,6 +25,7 @@ using DataStudio.Database.Services.Database;
 using EventPage = DataStudio.StoreKit.Services.Events.EventPage;
 using EventTag = DataStudio.StoreKit.Services.Events.EventTag;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Events;
 
@@ -2497,14 +2498,14 @@ internal sealed partial class EventDataService : IEventDataService
             // (KeyNotFoundException), a store that will not build (StudioStoreUnavailableException), or an enumeration
             // that failed on the way: the write was refused before it began, and an audit that skipped it would not
             // say what somebody tried (hard rule 5). Still thrown - it fails closed, and the page says why.
-            audit.Record(action, target, succeeded: false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
 
         try
         {
             string outcome = await operation(resolved, cancellationToken).ConfigureAwait(false);
-            audit.Record(action, target, succeeded: true, outcome, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Succeeded, outcome, capability, scope);
             return outcome;
         }
         catch (StudioNotAuthorizedException denied)
@@ -2522,7 +2523,7 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            audit.Record(action, target, succeeded: false, exception.Message, capability, scope);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, capability, scope);
             throw;
         }
     }

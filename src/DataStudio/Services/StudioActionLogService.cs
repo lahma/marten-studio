@@ -8,16 +8,16 @@ namespace DataStudio.Services;
 /// <param name="Scope">What the action was aimed at, in the words of the module that recorded it.</param>
 /// <param name="Action">What was done, named the way the page names it (for example <c>DeleteDocument</c>).</param>
 /// <param name="Target">What it was done to - an alias and an id, a stream, a projection.</param>
-/// <param name="Succeeded">Whether it worked. Failures are recorded too, which is the point.</param>
-/// <param name="Message">The outcome, or the reason it failed.</param>
-/// <param name="Capability">The capability it required, or <see langword="null" /> for something that needed none.</param>
+/// <param name="Outcome">How it ended: it worked, it ran and failed, or the studio's own guard refused it. Failures and refusals are recorded too, which is the point.</param>
+/// <param name="Message">The outcome, or the reason it failed or was refused.</param>
+/// <param name="Capability">The capability it required, or that its refusal names, or <see langword="null" /> for something that needed none.</param>
 internal sealed record StudioActionLogEntry(
     DateTimeOffset Timestamp,
     string User,
     StudioAuditScope Scope,
     string Action,
     string Target,
-    bool Succeeded,
+    StudioActionOutcome Outcome,
     string? Message,
     string? Capability)
 {
@@ -33,6 +33,28 @@ internal sealed record StudioActionLogEntry(
     /// a timestamp, and the ring is already ordered by insertion.
     /// </remarks>
     public long Sequence { get; init; }
+
+    /// <summary>
+    /// Whether it worked: <see langword="true" /> only for <see cref="StudioActionOutcome.Succeeded" />. A failure and a refusal are both <see langword="false" />; read
+    /// <see cref="Outcome" /> to tell them apart.
+    /// </summary>
+    public bool Succeeded => Outcome == StudioActionOutcome.Succeeded;
+
+    /// <summary>The outcome as the Activity page and the filter's text say it: <c>succeeded</c>, <c>failed</c> or <c>refused</c>.</summary>
+    public string OutcomeText => Outcome switch
+    {
+        StudioActionOutcome.Succeeded => "succeeded",
+        StudioActionOutcome.Refused => "refused",
+        _ => "failed",
+    };
+
+    /// <summary>The state-dot class a one-line list draws for the outcome: success, the warning tone for a refusal, error for a failure.</summary>
+    public string StateClass => Outcome switch
+    {
+        StudioActionOutcome.Succeeded => "ms-state-success",
+        StudioActionOutcome.Refused => "ms-state-paused",
+        _ => "ms-state-error",
+    };
 }
 
 /// <summary>A module's scope as the audit records it (D34).</summary>

@@ -18,7 +18,7 @@ public class KafkaExportCapabilityTests
         harness.Context.ActivityRing.GetVisibleAsync(cancellationToken: Ct);
 
     private static void Record(KafkaHarness harness, string[] topics, KafkaCapability capability) =>
-        harness.ActionLog.Record(KafkaHarness.Primary, topics, capability.ToString(), string.Join(", ", topics), succeeded: true, "done", capability);
+        harness.ActionLog.Record(KafkaHarness.Primary, topics, capability.ToString(), string.Join(", ", topics), StudioActionOutcome.Succeeded, "done", capability);
 
     // ---- the flags and the guard
 

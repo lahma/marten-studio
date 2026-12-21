@@ -11,6 +11,7 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Fisher.Services.Projections;
 using DataStudio.StoreKit.Services.Tenants;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Tenants;
 
@@ -673,7 +674,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         gate.Record(
             FisherWords.VolumesAuditAction,
             FisherWords.VolumesAuditTarget,
-            succeeded,
+            succeeded ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed,
             succeeded ? outcome ?? FisherWords.VolumesRead(tenants) : FisherWords.VolumesReadFailed,
             StudioCapability.BrowseDatabase,
             whole);

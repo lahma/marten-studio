@@ -20,7 +20,7 @@ namespace DataStudio.Marten.Integration.Tests.Documents;
 /// <para>
 /// <b>It is not a 9202 and not a 9203.</b> Those two mean "this capability is off in this process" and
 /// "this visitor may not have this scope"; neither is true here — the capability is on and the scope is
-/// the visitor's. A hidden type is an ordinary failed action, which is event 9201, and the assertions
+/// the visitor's. A hidden type is a refusal by the studio's own guard, which is event 9232, and the assertions
 /// below pin that distinction in both directions so the Activity screen keeps telling the truth about
 /// which of the three refusals happened.
 /// </para>
@@ -88,7 +88,7 @@ public class DocumentWriteVisibilityLiveTests(PostgresFixture postgres) : Docume
         Ring.GetLatest().Where(x => x.Target.StartsWith(CustomerAlias, StringComparison.Ordinal))
             .Should().OnlyContain(x => !x.Succeeded);
 
-        Logs.EventIds.Should().Contain(9201, "a refused write is a failed action");
+        Logs.EventIds.Should().Contain(9232, "a refused write is a refusal by the studio's own guard (#288)");
         Logs.EventIds.Should().NotContain(9202, "the capability is on; it is the type that is hidden");
         Logs.EventIds.Should().NotContain(9203, "the scope was allowed; it is the type that is hidden");
     }

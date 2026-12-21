@@ -1,6 +1,7 @@
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services;
 
@@ -109,7 +110,7 @@ internal sealed class FisherWriteGate
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
             // Nothing was changed, and the entry says so: the sentence is the studio's own (FisherScope's and the resolver's), never the host's words.
-            audit.Record(action, target, succeeded: false, StudioLogValue.CapText(exception.Message), capability, effective);
+            audit.Record(action, target, StudioActionOutcome.Failed, StudioLogValue.CapText(exception.Message), capability, effective);
             throw;
         }
     }
@@ -117,12 +118,12 @@ internal sealed class FisherWriteGate
     /// <summary>One audit entry for a write, on success and on failure alike.</summary>
     /// <param name="action">The action's name.</param>
     /// <param name="target">What it was aimed at, escaped and bounded.</param>
-    /// <param name="succeeded">Whether it worked.</param>
-    /// <param name="outcome">The outcome, or the reason it failed: the studio's own sentence, never an exception's words.</param>
+    /// <param name="outcome">How it ended: it worked, it ran and failed, or the studio's own guard refused it before anything was written.</param>
+    /// <param name="message">The outcome, or the reason it failed or was refused: the studio's own sentence, never an exception's words.</param>
     /// <param name="capability">The capability the write needed.</param>
     /// <param name="scoped">The scope it was aimed at.</param>
-    public void Record(string action, string target, bool succeeded, string outcome, StudioCapability capability, StudioScope scoped) =>
-        audit.Record(action, target, succeeded, outcome, capability, scoped);
+    public void Record(string action, string target, StudioActionOutcome outcome, string message, StudioCapability capability, StudioScope scoped) =>
+        audit.Record(action, target, outcome, message, capability, scoped);
 
     /// <summary>
     /// Rule W-T: whether the file Fisher's diagnostic writer will pick for <paramref name="resolved" />'s tenant is the file the scope resolved to.

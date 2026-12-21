@@ -400,7 +400,7 @@ internal sealed class TableRowService : ITableRowService
             bool shortened = read.Shortened;
 
             string target = Target(relation);
-            audit.Record(RowAction, target, succeeded: true, rows.Count == 0 ? "No row with that key." : "Row opened.",
+            audit.Record(RowAction, target, StudioActionOutcome.Succeeded, rows.Count == 0 ? "No row with that key." : "Row opened.",
                 StudioCapability.BrowseDatabase, grant.Resolved.Scope);
             LogKey(grant, RowAction, matched);
 
@@ -1856,7 +1856,7 @@ internal sealed class TableRowService : ITableRowService
                                string.Join(", ", parse.Terms.Select(static x => x.Column).Distinct(StringComparer.Ordinal)) + ", sorted by " + sort)
                          + (request.IsFirstPage ? "." : ", starting past the first page.");
 
-        audit.Record(action, target, succeeded: true, message, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
+        audit.Record(action, target, StudioActionOutcome.Succeeded, message, StudioCapability.BrowseDatabase, grant.Resolved.Scope);
 
         if (!logger.IsEnabled(LogLevel.Information))
         {
@@ -1889,7 +1889,7 @@ internal sealed class TableRowService : ITableRowService
         audit.Record(
             CountAction,
             target,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "Rows counted with " + parse.Terms.Count.ToString(CultureInfo.InvariantCulture) + " filter term(s) on " +
             string.Join(", ", parse.Terms.Select(static x => x.Column).Distinct(StringComparer.Ordinal)) + ".",
             StudioCapability.BrowseDatabase,

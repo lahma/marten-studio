@@ -11,6 +11,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -341,10 +342,18 @@ internal sealed class HealthActionService : IHealthActionService
     {
         bool succeeded = result.Outcome == HealthActionOutcome.Done;
 
+        // Done worked; a press that was not run (the action's own refusal) is refused; one cut by a timeout or a lock, or that failed, is failed.
+        StudioActionOutcome outcome = result.Outcome switch
+        {
+            HealthActionOutcome.Done => StudioActionOutcome.Succeeded,
+            HealthActionOutcome.Refused => StudioActionOutcome.Refused,
+            _ => StudioActionOutcome.Failed,
+        };
+
         audit.Record(
             action.AuditAction,
             action.AuditTarget,
-            succeeded,
+            outcome,
             // Never the summary: it is what the action read. An action says what the ring may hold in AuditMessage, and without
             // one a refusal holds its reason (a studio sentence) and a done press holds nothing but that it was done.
             result.AuditMessage ?? result.Reason ?? (succeeded ? "Done." : null),

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Maintenance;
 
@@ -724,10 +725,10 @@ internal sealed class MaintenanceService : IMaintenanceService
 
             if (refusal is not null)
             {
-                return Refuse(whole, key, capability, refusal, now);
+                return Refuse(whole, key, capability, refusal, now, StudioActionOutcome.Failed);
             }
 
-            audit.Record(MeasureAction, key, succeeded: true,
+            audit.Record(MeasureAction, key, StudioActionOutcome.Succeeded,
                 "Measured: " + TableText.Percent(measure!.DeadPercent / 100) + " dead tuples, " + TableText.Percent(measure.FreePercent / 100) + " free space, "
                 + SessionText.Number(measure.Indexes.Count) + (measure.Indexes.Count == 1 ? " index" : " indexes")
                 + (measure.IndexesNotMeasured > 0 ? " (" + SessionText.Number(measure.IndexesNotMeasured) + " more not measured)" : string.Empty) + ".",
@@ -745,21 +746,25 @@ internal sealed class MaintenanceService : IMaintenanceService
                 _ => "Postgres refused the role a read the measure needs (SQLSTATE 42501).",
             };
 
-            return Refuse(whole, key, capability, why, now);
+            return Refuse(whole, key, capability, why, now, StudioActionOutcome.Failed);
         }
         catch (Exception exception)
         {
             logger.BloatMeasureFailed(exception, whole.Source.Key, whole.Target.Identity, (exception as PostgresException)?.SqlState);
-            audit.Record(MeasureAction, key, succeeded: false, "The measure failed: " + exception.GetType().Name + ".", capability, whole.Scope);
+            audit.Record(MeasureAction, key, StudioActionOutcome.Failed, "The measure failed: " + exception.GetType().Name + ".", capability, whole.Scope);
 
             return new BloatMeasureResult(key, null, "The measure failed (" + exception.GetType().Name + "); the server log has the details.", now);
         }
     }
 
-    /// <summary>A refusal: audited and logged at Debug, and returned in words.</summary>
-    private BloatMeasureResult Refuse(ResolvedSource whole, string key, StudioCapability? capability, string reason, DateTimeOffset now)
+    /// <summary>
+    /// A refusal: audited and logged at Debug, and returned in words. <see cref="StudioActionOutcome.Refused" /> when the studio's own rule said no before the measure
+    /// (a table this page does not judge, a partitioned table, another measure running); <see cref="StudioActionOutcome.Failed" /> when the database's state or
+    /// an error stopped it (the extension or the grant is missing, a timeout, a lock).
+    /// </summary>
+    private BloatMeasureResult Refuse(ResolvedSource whole, string key, StudioCapability? capability, string reason, DateTimeOffset now, StudioActionOutcome outcome = StudioActionOutcome.Refused)
     {
-        audit.Record(MeasureAction, key, succeeded: false, reason, capability, whole.Scope);
+        audit.Record(MeasureAction, key, outcome, reason, capability, whole.Scope);
         logger.BloatMeasureRefused(whole.Source.Key, whole.Target.Identity, reason);
         return new BloatMeasureResult(key, null, reason, now);
     }

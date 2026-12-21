@@ -271,8 +271,8 @@ public sealed class DatabaseModuleBesideAnotherModuleTests
         StudioActionLogService ring = context.Services.GetRequiredService<StudioActionLogService>();
         DateTimeOffset at = new(2026, 11, 14, 9, 30, 15, TimeSpan.Zero);
 
-        ring.Record(new StudioActionLogEntry(at, "ops", new DatabaseAuditScope("default", "main", "acme").ToAuditScope(MartenDescriptor.Key, hasTenants: true), "OpenRow", "public.orders", true, "done", null));
-        ring.Record(new StudioActionLogEntry(at.AddMinutes(1), "viewer", new DatabaseAuditScope("default", "main", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "OpenAll", "public.orders", false, "nope", null));
+        ring.Record(new StudioActionLogEntry(at, "ops", new DatabaseAuditScope("default", "main", "acme").ToAuditScope(MartenDescriptor.Key, hasTenants: true), "OpenRow", "public.orders", StudioActionOutcome.Succeeded, "done", null));
+        ring.Record(new StudioActionLogEntry(at.AddMinutes(1), "viewer", new DatabaseAuditScope("default", "main", null).ToAuditScope(MartenDescriptor.Key, hasTenants: true), "OpenAll", "public.orders", StudioActionOutcome.Failed, "nope", null));
 
         IRenderedComponent<Activity> page = context.Render<Activity>();
 

@@ -12,6 +12,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Query;
 
@@ -124,7 +125,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         // An index only the studio's builder wrote.
         if (!IsBuilt(index))
         {
-            audit.Record(action, target, succeeded: false, NotBuiltMessage, StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Refused, NotBuiltMessage, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, NotBuiltMessage, sent);
 
             return WhatIfResult.NotCompared(index, NotBuiltMessage);
@@ -162,7 +163,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(action, target, succeeded: false, "cancelled", StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, sqlScope);
             throw;
         }
         catch (PostgresException exception)
@@ -180,7 +181,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         }
 
         bool compared = result.Before is not null;
-        audit.Record(action, target, succeeded: compared, result.Outcome(), StudioCapability.RunSql, sqlScope);
+        audit.Record(action, target, compared ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, result.Outcome(), StudioCapability.RunSql, sqlScope);
 
         if (compared)
         {
@@ -244,7 +245,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
 
         if (refused is not null)
         {
-            audit.Record(action, target, succeeded: false, refused, StudioCapability.RunSql, sqlScope);
+            audit.Record(action, target, StudioActionOutcome.Refused, refused, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, refused, sent);
 
             return WhatIfResult.NotCompared(index, refused);
@@ -367,7 +368,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
 
         if (PlanRequests.Refusal(request, placeholders) is { } refused)
         {
-            audit.Record(RunSqlAction, target, succeeded: false, refused.Message, StudioCapability.RunSql, sqlScope);
+            audit.Record(RunSqlAction, target, StudioActionOutcome.Refused, refused.Message, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, refused.Reason, sent);
 
             return PlanRunResult.Refused(refused, placeholders);
@@ -428,12 +429,12 @@ internal sealed class SqlConsoleService : ISqlConsoleService
             {
                 string summary = QuerySqlErrors.Summarize(error);
 
-                audit.Record(RunSqlAction, target, succeeded: false, summary + changes, StudioCapability.RunSql, sqlScope);
+                audit.Record(RunSqlAction, target, StudioActionOutcome.Failed, summary + changes, StudioCapability.RunSql, sqlScope);
                 logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, summary + changesForLog, recorded);
             }
             else
             {
-                audit.Record(RunSqlAction, target, succeeded: true, PlanRunner.Outcome(request.Mode, result.Duration, request, overridden), StudioCapability.RunSql, sqlScope);
+                audit.Record(RunSqlAction, target, StudioActionOutcome.Succeeded, PlanRunner.Outcome(request.Mode, result.Duration, request, overridden), StudioCapability.RunSql, sqlScope);
                 logger.SqlExecuted(user, sqlScope.StoreKey, sqlScope.DatabaseId, (long) result.Duration.TotalMilliseconds, 1, recorded);
             }
 
@@ -443,7 +444,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         {
             // The connection itself, rather than the statement: nothing ran, and the page says so with the same shape it uses
             // for a SQLSTATE.
-            audit.Record(RunSqlAction, target, succeeded: false, exception.Message, StudioCapability.RunSql, sqlScope);
+            audit.Record(RunSqlAction, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.RunSql, sqlScope);
             logger.SqlRejected(user, sqlScope.StoreKey, sqlScope.DatabaseId, exception.Message, sent);
 
             return new PlanRunResult
@@ -455,7 +456,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(RunSqlAction, target, succeeded: false, "cancelled", StudioCapability.RunSql, sqlScope);
+            audit.Record(RunSqlAction, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunSql, sqlScope);
             throw;
         }
         finally

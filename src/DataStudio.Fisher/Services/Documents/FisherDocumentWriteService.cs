@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
 using DataStudio.Fisher.Internal.Sql;
 using DataStudio.StoreKit.Services.Documents;
+using DataStudio.Services;
 
 namespace DataStudio.Fisher.Services.Documents;
 
@@ -87,11 +88,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(PreviewAction, target, false, AuditLine(exception), StudioCapability.EditDocuments, scope);
+            gate.Record(PreviewAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.EditDocuments, scope);
             throw;
         }
 
-        gate.Record(PreviewAction, target, preview.Status == WritePreviewStatus.Ready, preview.Summary(), StudioCapability.EditDocuments, scope);
+        gate.Record(PreviewAction, target, preview.AuditOutcome, preview.Summary(), StudioCapability.EditDocuments, scope);
 
         return preview;
     }
@@ -121,11 +122,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(SaveAction, target, false, AuditLine(exception), StudioCapability.EditDocuments, scope);
+            gate.Record(SaveAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.EditDocuments, scope);
             throw;
         }
 
-        gate.Record(SaveAction, target, result.IsSaved, result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(), StudioCapability.EditDocuments, scope);
+        gate.Record(SaveAction, target, result.AuditOutcome, result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(), StudioCapability.EditDocuments, scope);
 
         // 9803: the save happened and it lost something. The dialog showed the paths before the click; this is the record that somebody accepted them.
         if (result.IsSaved && result.Preview is { HasDrops: true } preview)
@@ -159,11 +160,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(DeleteAction, target, false, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.Record(DeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
-        gate.Record(DeleteAction, target, result.Changed, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        gate.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
 
         return result;
     }
@@ -185,11 +186,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(UndeleteAction, target, false, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.Record(UndeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
-        gate.Record(UndeleteAction, target, result.Changed, result.Describe(), StudioCapability.DeleteDocuments, scope);
+        gate.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, scope);
 
         return result;
     }
@@ -211,7 +212,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(BulkDeleteAction, target, false, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
+            gate.Record(BulkDeleteAction, target, StudioActionOutcome.Failed, AuditLine(exception), StudioCapability.DeleteDocuments, scope);
             throw;
         }
 
@@ -220,7 +221,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         gate.Record(
             BulkDeleteAction,
             target,
-            outcome.Result.Accepted && outcome.Failure is null,
+            outcome.Result.Accepted && outcome.Failure is null ? StudioActionOutcome.Succeeded : outcome.Result.Accepted ? StudioActionOutcome.Failed : StudioActionOutcome.Refused,
             outcome.Result.Accepted ? summary + " " + FisherWords.WriteBulkNotAtomic + (outcome.Failure is null ? string.Empty : " " + outcome.Failure) : summary,
             StudioCapability.DeleteDocuments,
             scope);
@@ -578,7 +579,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                                                             or KeyNotFoundException or StudioStoreUnavailableException))
         {
             // The gate audits every refusal it makes, a file that is not there and a store that will not build included: only what it did not expect is recorded here.
-            gate.Record(action, target, false, AuditLine(exception), capability, scope);
+            gate.Record(action, target, StudioActionOutcome.Failed, AuditLine(exception), capability, scope);
             throw;
         }
     }

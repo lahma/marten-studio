@@ -5,6 +5,7 @@ using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Services;
 
 namespace DataStudio.Kafka.Tests.Services;
 
@@ -64,7 +65,7 @@ public class KafkaReadGrantsTests
         plan.Should().BeOfType<KafkaSearchPlanResult.Refused>().Which.Text.Should().Be(KafkaText.SearchValuesRefusedTopic).And.NotContain("secret");
         rig.BrokerCalls.Should().Be(callsBefore, "a refused search reads nothing, not even a window");
         rig.Ring.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(
-            static x => !x.Succeeded && x.Capability == "ReadPayloads" && x.Message == KafkaText.RefusedEntry);
+            static x => x.Outcome == StudioActionOutcome.Refused && x.Capability == "ReadPayloads" && x.Message == KafkaText.RefusedEntry);
         rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603);
     }
 

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Schema;
 
@@ -104,7 +105,7 @@ internal sealed partial class SchemaDataService
                 audit.Record(
                     ImpactSessionsAction,
                     Target(whole),
-                    succeeded: true,
+                    StudioActionOutcome.Succeeded,
                     string.Create(CultureInfo.InvariantCulture, $"Counted {counted} session lock group(s) on {tables.Length} table(s)."),
                     StudioCapability.ViewDatabaseActivity,
                     whole);
@@ -117,7 +118,7 @@ internal sealed partial class SchemaDataService
             {
                 LogImpactFailure(exception, identity, "sessions");
                 sessionsNotice = "Sessions on these tables could not be read (" + FailureKind(exception) + ").";
-                audit.Record(ImpactSessionsAction, Target(whole), succeeded: false, sessionsNotice, StudioCapability.ViewDatabaseActivity, whole);
+                audit.Record(ImpactSessionsAction, Target(whole), StudioActionOutcome.Failed, sessionsNotice, StudioCapability.ViewDatabaseActivity, whole);
             }
         }
         else if (shown)

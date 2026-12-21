@@ -11,6 +11,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Sqlite.Components.Pages;
 using DataStudio.Sqlite.Tests.Support;
+using DataStudio.Services;
 
 namespace DataStudio.Sqlite.Tests.Pages;
 
@@ -243,7 +244,7 @@ public sealed class SampleWalkPagesTests : IDisposable
         await using SqliteComponentContext context = await ContextAsync();
         using IServiceScope scope = context.Services.CreateScope();
         StudioActionLog log = scope.ServiceProvider.GetRequiredService<StudioActionLog>();
-        log.Record("MeasureTables", "main", succeeded: true, "done");
+        log.Record("MeasureTables", "main", StudioActionOutcome.Succeeded, "done");
 
         IRenderedComponent<Activity> page = context.Render<Activity>();
 

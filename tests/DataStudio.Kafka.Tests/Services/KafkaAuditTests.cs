@@ -20,7 +20,7 @@ public class KafkaAuditTests
         harness.Context.ActivityRing.GetVisibleAsync(cancellationToken: Ct);
 
     private static void Record(KafkaHarness harness, string[] topics, KafkaCapability? capability = null, KafkaClusterEntry? cluster = null) =>
-        harness.ActionLog.Record(cluster ?? KafkaHarness.Primary, topics, "SearchRecords", string.Join(", ", topics), succeeded: true, "done", capability);
+        harness.ActionLog.Record(cluster ?? KafkaHarness.Primary, topics, "SearchRecords", string.Join(", ", topics), StudioActionOutcome.Succeeded, "done", capability);
 
     [Fact]
     public async Task An_entry_is_written_under_the_module_scope_with_the_clusters_label()
@@ -130,7 +130,7 @@ public class KafkaAuditTests
     {
         using KafkaHarness harness = new();
         harness.Context.ActivityRing.Record(
-            new StudioAuditScope("removed-module", ["somewhere"], "somewhere", new object()), "Anything", "target", succeeded: true);
+            new StudioAuditScope("removed-module", ["somewhere"], "somewhere", new object()), "Anything", "target", StudioActionOutcome.Succeeded);
 
         (await Visible(harness)).Should().BeEmpty("fail closed");
     }
@@ -144,7 +144,7 @@ public class KafkaAuditTests
         IRenderedComponent<Activity> page = harness.Context.Render<Activity>();
 
         string footer = string.Join(' ', page.Find("#ms-about-shell-activity p").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
-        footer.Should().EndWith("under event ids 9200-9211 and Kafka's under 9600-9609.");
+        footer.Should().EndWith("under event ids 9200-9211 and 9232 and Kafka's under 9600-9609.");
     }
 
     [Fact]

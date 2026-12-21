@@ -225,7 +225,7 @@ public class ExternallyManagedHostLogLiveTests(PostgresFixture postgres) : Proje
 
     /// <summary>
     /// A client driving a control the page does not offer is refused with the explanation, and the
-    /// coordinator is still never asked; the only line above Debug is the audit's own (9201).
+    /// coordinator is still never asked; the only line above Debug is the audit's own (9201, or 9232 for a refusal returned as a value).
     /// </summary>
     [PostgresFact]
     public async Task Every_daemon_control_is_refused_without_a_Warning_and_without_asking_the_coordinator()
@@ -253,7 +253,7 @@ public class ExternallyManagedHostLogLiveTests(PostgresFixture postgres) : Proje
 
         logs.WarningsOrWorse.Should().BeEmpty(string.Join(" | ", logs.WarningsOrWorse));
         logs.Lines.Where(static x => x.Level == LogLevel.Information)
-            .Should().OnlyContain(static x => x.EventId.Id == 9201, "the audit records each refusal, and nothing else is said");
+            .Should().OnlyContain(static x => x.EventId.Id == 9201 || x.EventId.Id == 9232, "the audit records each refusal (9232 for the control the studio refused as a value, 9201 for a control that threw), and nothing else is said");
     }
 }
 

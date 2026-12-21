@@ -584,7 +584,7 @@ internal sealed class DatabaseAccess
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(action, target, succeeded: false, exception.Message, StudioCapability.BrowseDatabase, tenantless);
+            audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, StudioCapability.BrowseDatabase, tenantless);
             return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, exception.Message);
         }
     }
@@ -697,7 +697,7 @@ internal sealed class DatabaseAccess
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
-                audit.Record(action, target, succeeded: false, exception.Message, recorded, tenantless);
+                audit.Record(action, target, StudioActionOutcome.Failed, exception.Message, recorded, tenantless);
                 return new DatabaseBrowseGrant(null, DatabaseRefusal.Unavailable, exception.Message);
             }
         }
@@ -766,7 +766,7 @@ internal sealed class DatabaseAccess
         {
             if (record)
             {
-                audit.Record(action, target, succeeded: false, reason, StudioCapability.BrowseDatabase, tenantless);
+                audit.Record(action, target, OutcomeOf(refusal), reason, StudioCapability.BrowseDatabase, tenantless);
             }
 
             return DatabaseRowAccessResult.Refused(refusal, reason);
@@ -838,6 +838,15 @@ internal sealed class DatabaseAccess
             return Refuse(DatabaseRefusal.Unavailable, CatalogFailure(exception, known));
         }
     }
+
+    /// <summary>
+    /// How the audit tells a browser refusal: the studio's own guard said no (<see cref="StudioActionOutcome.Refused" />) for every refusal but
+    /// <see cref="DatabaseRefusal.Unavailable" />, which is the store or the catalog failing a read that was attempted
+    /// (<see cref="StudioActionOutcome.Failed" />).
+    /// </summary>
+    /// <param name="refusal">The refusal the read answered.</param>
+    internal static StudioActionOutcome OutcomeOf(DatabaseRefusal refusal) =>
+        refusal == DatabaseRefusal.Unavailable ? StudioActionOutcome.Failed : StudioActionOutcome.Refused;
 
     /// <summary>What the audit entry names as the target.</summary>
     internal static string Target(string? schema, string? name) => (schema ?? string.Empty) + "." + (name ?? string.Empty);

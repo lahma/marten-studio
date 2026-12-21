@@ -32,6 +32,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Query;
 
@@ -424,12 +425,13 @@ internal sealed class LinqQueryService : ILinqQueryService
             catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
             {
                 logger.LinqQueryUnexpected(exception, run.LoggedAlias, run.LoggedStoreKey);
-                return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, NoVisibleType(run)));
+                return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, NoVisibleType(run)), outcome: StudioActionOutcome.Failed);
             }
 
             if (found is not { } documents)
             {
-                return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, NoVisibleType(run)));
+                // An alias that is not there, or one the host's IsDocumentTypeVisible hides: the studio's own rule, and nothing was run.
+                return Refuse(run, new LinqRefusal(LinqStage.Unavailable, LinqClause.None, NoVisibleType(run)), outcome: StudioActionOutcome.Refused);
             }
 
             target = documents;
@@ -590,7 +592,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             // 1.1: What if? compares document indexes. Refused here, after the same gate as a run and audited as a failed what-if.
             if (run.WhatIf is { } eventIndex)
             {
-                audit.Record(run.Action, run.Target, succeeded: false, EventsWhatIfMessage, StudioCapability.RunLinqQueries, run.AuditScope);
+                audit.Record(run.Action, run.Target, StudioActionOutcome.Refused, EventsWhatIfMessage, StudioCapability.RunLinqQueries, run.AuditScope);
 
                 return new LinqQueryResult(run.Request.Alias, [], false, 0, run.PageSize, sql, parameters, TimeSpan.Zero)
                 {
@@ -664,7 +666,7 @@ internal sealed class LinqQueryService : ILinqQueryService
 
         if (!offered.Any(x => x.Same(index)))
         {
-            audit.Record(run.Action, run.Target, succeeded: false, NotOfferedMessage, StudioCapability.RunLinqQueries, planScope);
+            audit.Record(run.Action, run.Target, StudioActionOutcome.Refused, NotOfferedMessage, StudioCapability.RunLinqQueries, planScope);
             return Done(WhatIfResult.NotCompared(index, NotOfferedMessage));
         }
 
@@ -696,7 +698,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(run.Action, run.Target, succeeded: false, "cancelled", StudioCapability.RunLinqQueries, planScope);
+            audit.Record(run.Action, run.Target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunLinqQueries, planScope);
             throw;
         }
         catch (Exception exception) when (QueryService.FindPostgresException(exception) is { } postgres)
@@ -708,7 +710,7 @@ internal sealed class LinqQueryService : ILinqQueryService
             result = WhatIfResult.NotCompared(index, "Not compared: the what-if failed (" + exception.GetType().Name + ").");
         }
 
-        audit.Record(run.Action, run.Target, succeeded: result.Before is not null, result.Outcome(), StudioCapability.RunLinqQueries, planScope);
+        audit.Record(run.Action, run.Target, result.Before is not null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, result.Outcome(), StudioCapability.RunLinqQueries, planScope);
         return Done(result);
     }
 
@@ -767,7 +769,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
         catch (OperationCanceledException)
         {
-            audit.Record(run.Action, run.Target, succeeded: false, "cancelled", StudioCapability.RunLinqQueries, run.AuditScope);
+            audit.Record(run.Action, run.Target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunLinqQueries, run.AuditScope);
             throw;
         }
         catch (Exception exception) when (QueryService.FindPostgresException(exception) is { } postgres)
@@ -1460,16 +1462,26 @@ internal sealed class LinqQueryService : ILinqQueryService
         }
     }
 
-    private LinqQueryResult Refuse(Run run, LinqRefusal refusal, string sql = "", IReadOnlyList<LinqParameterInfo>? parameters = null)
+    /// <summary>
+    /// Answers the page with a refusal, and audits it. <paramref name="outcome" /> says how the audit tells it: unless the call says, the
+    /// studio's own guard refused it (<see cref="StudioActionOutcome.Refused" />) when it stopped at the text screen, the parse or the guard
+    /// - before Marten saw anything - and it failed (<see cref="StudioActionOutcome.Failed" />) when the scope could not be resolved, the mode is
+    /// not available in this process, Marten could not translate it or Postgres rejected it.
+    /// </summary>
+    private LinqQueryResult Refuse(Run run, LinqRefusal refusal, string sql = "", IReadOnlyList<LinqParameterInfo>? parameters = null, StudioActionOutcome? outcome = null)
     {
-        AuditFailure(run, refusal.Stage, refusal.Message);
+        AuditFailure(
+            run,
+            refusal.Stage,
+            refusal.Message,
+            outcome ?? (refusal.Stage is LinqStage.Screen or LinqStage.Parse or LinqStage.Guard ? StudioActionOutcome.Refused : StudioActionOutcome.Failed));
 
         return LinqQueryResult.Refused(run.Request.Alias, refusal, run.Request.Offset, run.PageSize, sql, parameters);
     }
 
-    private void AuditFailure(Run run, LinqStage stage, string reason)
+    private void AuditFailure(Run run, LinqStage stage, string reason, StudioActionOutcome outcome = StudioActionOutcome.Failed)
     {
-        audit.Record(run.Action, run.Target, succeeded: false, reason, StudioCapability.RunLinqQueries, run.AuditScope);
+        audit.Record(run.Action, run.Target, outcome, reason, StudioCapability.RunLinqQueries, run.AuditScope);
 
         if (logger.IsEnabled(LogLevel.Information))
         {
@@ -1508,7 +1520,7 @@ internal sealed class LinqQueryService : ILinqQueryService
                          (run.Request.Offset > 0 ? ", starting past the first page" : string.Empty) +
                          (string.Equals(plan?.UnavailableReason, PlanRefusedMessage, StringComparison.Ordinal) ? "; plan withheld" : string.Empty) + ".";
 
-        audit.Record(run.Action, run.Target, succeeded: true, outcome, StudioCapability.RunLinqQueries, run.AuditScope);
+        audit.Record(run.Action, run.Target, StudioActionOutcome.Succeeded, outcome, StudioCapability.RunLinqQueries, run.AuditScope);
         logger.LinqQueryExecuted(run.LoggedUser, run.LoggedAlias, run.LoggedStoreKey, run.LoggedDatabaseId, run.LoggedTenant,
             elapsed, rows, run.LoggedWhere, run.LoggedOrderBy);
     }

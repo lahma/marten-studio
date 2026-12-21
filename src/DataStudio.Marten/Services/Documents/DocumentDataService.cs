@@ -23,6 +23,7 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Database.Services.Database;
+using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Documents;
 
@@ -1200,7 +1201,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
 
         if (owned is not { } built || !offered.Any(x => x.Same(index)))
         {
-            audit.Record(WhatIfAction, target, succeeded: false, NotOfferedMessage, StudioCapability.RunLinqQueries, planScope);
+            audit.Record(WhatIfAction, target, StudioActionOutcome.Refused, NotOfferedMessage, StudioCapability.RunLinqQueries, planScope);
             return WhatIfResult.NotCompared(index, NotOfferedMessage);
         }
 
@@ -1224,7 +1225,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
         catch (OperationCanceledException)
         {
-            audit.Record(WhatIfAction, target, succeeded: false, "cancelled", StudioCapability.RunLinqQueries, planScope);
+            audit.Record(WhatIfAction, target, StudioActionOutcome.Failed, "cancelled", StudioCapability.RunLinqQueries, planScope);
             throw;
         }
         catch (PostgresException exception)
@@ -1236,7 +1237,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             result = WhatIfResult.NotCompared(index, "Not compared: the what-if failed (" + exception.GetType().Name + ").");
         }
 
-        audit.Record(WhatIfAction, target, succeeded: result.Before is not null, result.Outcome(), StudioCapability.RunLinqQueries, planScope);
+        audit.Record(WhatIfAction, target, result.Before is not null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, result.Outcome(), StudioCapability.RunLinqQueries, planScope);
         return result;
     }
 

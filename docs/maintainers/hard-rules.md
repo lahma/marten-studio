@@ -48,10 +48,10 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    Hiding a button is
    a UI convenience; the refusal has to live where the operation does, because a Blazor circuit is a
    long-lived object a client can drive. `StudioCapabilityGuard.Require(…)` → scope resolution (with
-   `WriteAuthorizationPolicy`) → the operation → `audit.Record`, written on failure as well as on success.
+   `WriteAuthorizationPolicy`) → the operation → `audit.Record`, written on failure as well as on success. **An audited action has one of three outcomes** (`StudioActionOutcome`, #288): *succeeded*; *failed*, when the operation ran, or was attempted, and the database or the store rejected it, it timed out or it was cancelled (event 9201); and *refused*, when the studio's own guard said no before the operation ran - a capability that is off, a policy that refused, or a rule of the studio's own that refuses an input (event 9232, `ActionRefused`, whose one template names the capability when there is one). A refusal carries its capability as data, never parsed from its message, and the Activity page draws *refused* in the chip family's warning tone, apart from *failed*.
    A value a visitor could shape reaches the log only through `StudioLogValue`: escaped, a backslash doubled, a name
-   bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9231, 9235, 9236,
-   9245 and 9452 (the one set of shared audit and refusal events: 9200–9205, 9235 and 9236 are `DatabaseLog`'s dispatchers, in `DataStudio.Database.Core`, shared by every database module, and 9223, 9224, 9245 and 9452 are `StudioLog`'s, in the Postgres engine, as 9230 and the Postgres-only events are); 9600–9609 (the Kafka module's audit and refusal events, through `KafkaLog`'s
+   bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9231, 9232, 9235, 9236,
+   9245 and 9452 (the one set of shared audit and refusal events: 9200–9205, 9232, 9235 and 9236 are `DatabaseLog`'s dispatchers, in `DataStudio.Database.Core`, shared by every database module, and 9223, 9224, 9245 and 9452 are `StudioLog`'s, in the Postgres engine, as 9230 and the Postgres-only events are); 9600–9609 (the Kafka module's audit and refusal events, through `KafkaLog`'s
    wrappers, `KafkaRefusalLogValuesTests`); 9206, 9207, 9209, 9225, 9226 and 9265 (`MartenLog`'s wrappers); 9260–9263
    (LINQ mode's `Logged*` values); and every Warning that carries a typed route value. 9231 (`ScopePolicyFailed`, a `DatabaseLog` template) names the scope
    as the visitor addressed it, before any registration is found, so its store and database are capped at its one call site, in `StudioAuthorization`, and are not

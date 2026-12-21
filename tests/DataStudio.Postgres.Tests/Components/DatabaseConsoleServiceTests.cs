@@ -96,7 +96,7 @@ public class DatabaseConsoleServiceTests
         await run.Should().ThrowAsync<StudioCapabilityDeniedException>();
 
         engine.Calls.Should().BeEmpty("the refusal comes first; the engine's own refusal is not told to a visitor who may not run SQL");
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction && x.Capability == nameof(StudioCapability.RunSql));
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == DatabaseConsoleService.RunSqlAction && x.Capability == nameof(StudioCapability.RunSql));
         log.Events.Should().Equal(9205);
     }
 
@@ -111,7 +111,7 @@ public class DatabaseConsoleServiceTests
         await run.Should().ThrowAsync<StudioCapabilityDeniedException>();
 
         engine.Calls.Should().BeEmpty();
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class DatabaseConsoleServiceTests
         await run.Should().ThrowAsync<StudioNotAuthorizedException>();
 
         engine.Calls.Should().BeEmpty();
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == DatabaseConsoleService.RunSqlAction);
         log.Events.Should().Equal(9205);
     }
 
@@ -145,7 +145,7 @@ public class DatabaseConsoleServiceTests
 
         refused.Scope.TenantId.Should().BeNull();
         engine.Calls.Should().BeEmpty();
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction);
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == DatabaseConsoleService.RunSqlAction);
     }
 
     /// <summary>Packet 960-H, decision 6: a write policy whose handler throws is the refusal above - refused before the engine, audited as one, nothing ran.</summary>
@@ -164,7 +164,7 @@ public class DatabaseConsoleServiceTests
 
         refused.Message.Should().NotContain("SENTINEL");
         engine.Calls.Should().BeEmpty("nothing ran");
-        Ring(context).Should().ContainSingle(static x => !x.Succeeded && x.Action == DatabaseConsoleService.RunSqlAction)
+        Ring(context).Should().ContainSingle(static x => x.Outcome == StudioActionOutcome.Refused && x.Action == DatabaseConsoleService.RunSqlAction)
             .Which.Message.Should().NotContain("SENTINEL");
         log.Events.Should().Equal(9205);
     }
@@ -186,7 +186,7 @@ public class DatabaseConsoleServiceTests
         engine.Calls.Should().Equal("refuse");
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Refused, "the engine's own refusal before the run is the studio's guard saying no");
         entry.Message.Should().Be(engine.Refusal.Message);
         entry.Capability.Should().Be(nameof(StudioCapability.RunSql));
         log.Events.Should().Equal(9205);
@@ -205,7 +205,7 @@ public class DatabaseConsoleServiceTests
         result.Rejection.Should().Be(new SqlRejection("DisallowedStatement", "Only reads are run here.", "delete", 0));
         engine.Calls.Should().Equal("refuse", "check");
 
-        Ring(context).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Ring(context).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused, "the advisory guard is the studio's own");
         log.Events.Should().Equal(9205);
         log.Messages.Should().ContainSingle().Which.Should().Contain("DisallowedStatement", "a run logs the guard's own name for its refusal");
     }
@@ -250,7 +250,7 @@ public class DatabaseConsoleServiceTests
         result.ConnectionFailed.Should().BeFalse("the engine answered the statement: the editor's box is what was refused");
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed, "the statement ran and the database rejected it");
         entry.Message.Should().Be("42601: syntax error");
         log.Events.Should().Equal(9205);
     }
@@ -272,7 +272,7 @@ public class DatabaseConsoleServiceTests
         result.Notices.Should().Equal("a notice");
         result.Duration.Should().Be(TimeSpan.Zero);
 
-        Ring(context).Should().ContainSingle().Which.Message.Should().Be("no route to host");
+        Ring(context).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(static x => x.Message == "no route to host" && x.Outcome == StudioActionOutcome.Failed);
         log.Events.Should().Equal(9205);
     }
 
@@ -288,7 +288,7 @@ public class DatabaseConsoleServiceTests
         await run.Should().ThrowAsync<OperationCanceledException>();
 
         StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
-        entry.Succeeded.Should().BeFalse();
+        entry.Outcome.Should().Be(StudioActionOutcome.Failed, "a cancelled run was attempted");
         entry.Message.Should().Be("cancelled");
         log.Events.Should().BeEmpty("a cancelled run is audited, as it always was, and not logged");
     }

@@ -37,15 +37,15 @@ internal sealed class KafkaActionLog(
     /// <param name="topics">The topics it named.</param>
     /// <param name="action">What was done (<c>SearchRecords</c>).</param>
     /// <param name="target">What it was done to; bounded here.</param>
-    /// <param name="succeeded">Whether it worked.</param>
-    /// <param name="message">The outcome, or the reason it failed.</param>
+    /// <param name="outcome">How it ended: it worked, it ran and failed, or the module's own guard refused it before it ran.</param>
+    /// <param name="message">The outcome, or the reason it failed or was refused.</param>
     /// <param name="capability">The capability it required, when it required one.</param>
     public void Record(
         KafkaClusterEntry cluster,
         IReadOnlyList<string> topics,
         string action,
         string target,
-        bool succeeded,
+        StudioActionOutcome outcome,
         string? message = null,
         KafkaCapability? capability = null)
     {
@@ -57,7 +57,7 @@ internal sealed class KafkaActionLog(
             new StudioAuditScope(KafkaText.Key, [label], label, new KafkaAuditScope(cluster.Cluster, cluster.TenantId, [.. topics])),
             action,
             Bounded(target),
-            succeeded,
+            outcome,
             message,
             capability?.ToString());
     }
@@ -79,7 +79,7 @@ internal sealed class KafkaActionLog(
     {
         ArgumentNullException.ThrowIfNull(denial);
 
-        Record(cluster, topics, action, target, succeeded: false, denial.Message, denial.Capability);
+        Record(cluster, topics, action, target, StudioActionOutcome.Refused, denial.Message, denial.Capability);
         logger.CapabilityRefused(UserName(), denial.Capability.ToString(), denial.CapabilityOption);
     }
 
@@ -105,7 +105,7 @@ internal sealed class KafkaActionLog(
     {
         ArgumentNullException.ThrowIfNull(cluster);
 
-        Record(cluster, topics, action, target, succeeded: false, KafkaText.RefusedEntry, capability);
+        Record(cluster, topics, action, target, StudioActionOutcome.Refused, KafkaText.RefusedEntry, capability);
         logger.ClusterRefused(UserName(), cluster.Cluster, cluster.TenantId, topic, policy);
     }
 

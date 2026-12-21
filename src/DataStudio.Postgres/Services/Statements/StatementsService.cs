@@ -16,6 +16,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+using DataStudio.Services;
 
 namespace DataStudio.Postgres.Services.Statements;
 
@@ -706,20 +707,20 @@ internal sealed class StatementsService : IStatementsService
                 ? "Not planned: " + PostgresFailure.CouldNotConnectClause(exception) + "."
                 : "Not planned: the plan failed (" + exception.GetType().Name + ").";
 
-            audit.Record(PlanAction, target, succeeded: false, failed, StudioCapability.ViewDatabaseActivity, whole);
+            audit.Record(PlanAction, target, StudioActionOutcome.Failed, failed, StudioCapability.ViewDatabaseActivity, whole);
             return view with { NoPlan = failed };
         }
 
         if (planned.Json is not { } json)
         {
-            audit.Record(PlanAction, target, succeeded: false, planned.NotPlanned, StudioCapability.ViewDatabaseActivity, whole);
+            audit.Record(PlanAction, target, planned.RefusedByStudio ? StudioActionOutcome.Refused : StudioActionOutcome.Failed, planned.NotPlanned, StudioCapability.ViewDatabaseActivity, whole);
             return view with { NoPlan = planned.NotPlanned, Statements = planned.Statements };
         }
 
         // 7. Shown only when it reads nothing the visitor may not see - and then masked as the text is.
         if (WithheldPlan(json, screen, withheld) is { } withholding)
         {
-            audit.Record(PlanAction, target, succeeded: true, "Planned, and not shown: it reads what this visitor may not see.", StudioCapability.ViewDatabaseActivity, whole);
+            audit.Record(PlanAction, target, StudioActionOutcome.Succeeded, "Planned, and not shown: it reads what this visitor may not see.", StudioCapability.ViewDatabaseActivity, whole);
             return view with { NoPlan = withholding, Statements = planned.Statements };
         }
 
@@ -728,7 +729,7 @@ internal sealed class StatementsService : IStatementsService
         audit.Record(
             PlanAction,
             target,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             parsed.Plan is { } plan ? "Planned: " + TableText.Count(plan.NodeCount) + (plan.NodeCount == 1 ? " node." : " nodes.") : parsed.Failure,
             StudioCapability.ViewDatabaseActivity,
             whole);
@@ -838,7 +839,7 @@ internal sealed class StatementsService : IStatementsService
                 : "Not compared: the what-if failed (" + exception.GetType().Name + ").");
         }
 
-        audit.Record(WhatIfAction, target, succeeded: result.Before is not null, result.Outcome(), StudioCapability.ViewDatabaseActivity, whole);
+        audit.Record(WhatIfAction, target, result.Before is not null ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, result.Outcome(), StudioCapability.ViewDatabaseActivity, whole);
         return result;
     }
 
@@ -899,7 +900,7 @@ internal sealed class StatementsService : IStatementsService
             {
                 const string Busy = "Not run: another run holds this database.";
 
-                RecordAdvice(recordAudit, request, selected: 0, succeeded: false, Busy, whole);
+                RecordAdvice(recordAudit, request, selected: 0, StudioActionOutcome.Refused, Busy, whole);
                 return new IndexAdviceView { Reason = IndexAdvisor.AlreadyRunningForDatabase, Table = request.Table, AuditOutcome = Busy };
             }
 
@@ -945,7 +946,7 @@ internal sealed class StatementsService : IStatementsService
         catch (OperationCanceledException)
         {
             // The tab left or Cancel was pressed: hypopg was reset and the connection cleaned up by the engine on the way out.
-            RecordAdvice(recordAudit, request, run.Selected, succeeded: false, "Stopped: the run was cancelled.", whole);
+            RecordAdvice(recordAudit, request, run.Selected, StudioActionOutcome.Failed, "Stopped: the run was cancelled.", whole);
             throw;
         }
         catch (Exception exception)
@@ -965,12 +966,12 @@ internal sealed class StatementsService : IStatementsService
 
         view = view with { RanAt = timeProvider.GetUtcNow(), Took = timeProvider.GetElapsedTime(started) };
 
-        RecordAdvice(recordAudit, request, run.Selected, succeeded, view.AuditOutcome ?? view.Reason ?? view.Unavailable, whole);
+        RecordAdvice(recordAudit, request, run.Selected, succeeded ? StudioActionOutcome.Succeeded : StudioActionOutcome.Failed, view.AuditOutcome ?? view.Reason ?? view.Unavailable, whole);
         return view;
     }
 
     /// <summary>The run's one audit entry: the table is named through <see cref="StudioLogValue" /> and nothing else read is.</summary>
-    private void RecordAdvice(bool recordAudit, IndexAdviceRequest request, int selected, bool succeeded, string? outcome, StudioScope whole)
+    private void RecordAdvice(bool recordAudit, IndexAdviceRequest request, int selected, StudioActionOutcome outcome, string? message, StudioScope whole)
     {
         if (!recordAudit)
         {
@@ -981,7 +982,7 @@ internal sealed class StatementsService : IStatementsService
             ? "statements on " + StudioLogValue.Cap(table)
             : selected > 0 ? "the top " + selected.ToString(CultureInfo.InvariantCulture) + " statements" : "the top statements";
 
-        audit.Record(IndexAdviceAction, target, succeeded, outcome, StudioCapability.ViewDatabaseActivity, whole);
+        audit.Record(IndexAdviceAction, target, outcome, message, StudioCapability.ViewDatabaseActivity, whole);
     }
 
     private async Task<(IndexAdviceView View, bool Succeeded)> RunAdviceAsync(
@@ -1876,7 +1877,7 @@ internal sealed class StatementsService : IStatementsService
         audit.Record(
             Action,
             Target,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "Statements read: " + TableText.Count(read.Statements.Count) + " statements.",
             StudioCapability.ViewDatabaseActivity,
             whole);

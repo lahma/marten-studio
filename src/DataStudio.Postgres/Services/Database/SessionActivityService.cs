@@ -437,7 +437,7 @@ internal sealed class SessionActivityService : ISessionActivityService
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            audit.Record(DetailsAction, DetailsTarget, succeeded: false, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
+            audit.Record(DetailsAction, DetailsTarget, StudioActionOutcome.Failed, exception.Message, StudioCapability.ViewDatabaseActivity, asked);
             return SessionActivityDetails.Refused(DatabaseRefusal.Unavailable, exception.Message);
         }
 
@@ -636,7 +636,7 @@ internal sealed class SessionActivityService : ISessionActivityService
         audit.Record(
             DetailsAction,
             DetailsTarget,
-            succeeded: true,
+            StudioActionOutcome.Succeeded,
             "Session details read: " + SessionText.Count(details.Sessions.Count, "session") + ", "
             + SessionText.Count(details.Locks.Count, "lock") + ", " + SessionText.Count(details.Prepared.Count, "prepared transaction") + ", "
             + SessionText.Count(details.Holders.Groups.Count, "group") + " of the server's connections.",

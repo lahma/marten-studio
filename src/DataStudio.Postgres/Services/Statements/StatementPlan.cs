@@ -59,6 +59,12 @@ internal sealed record StatementPlanRead
     /// <summary>Why there is no plan, in the studio's words, or <see langword="null" />.</summary>
     public string? NotPlanned { get; init; }
 
+    /// <summary>
+    /// Whether the studio's own rule said no before any plan was asked for or kept - a text that names a withheld schema, a statement it will not plan, a plan that reaches
+    /// one - which the audit tells as refused; otherwise a missing plan is a read that was attempted and failed.
+    /// </summary>
+    public bool RefusedByStudio { get; init; }
+
     /// <summary>The SQLSTATE Postgres refused the plan with, or <see langword="null" />.</summary>
     public string? SqlState { get; init; }
 
@@ -236,7 +242,7 @@ internal sealed class StatementPlanReader
         // text that names a withheld schema. Nothing ran, so there is nothing to show.
         if (StatementsService.TextNamesWithheld(text, withheld) is { } named)
         {
-            return new StatementPlanRead { NotPlanned = named };
+            return new StatementPlanRead { NotPlanned = named, RefusedByStudio = true };
         }
 
         int parameters = HealthStatementQueries.HighestParameter(text);
@@ -255,6 +261,7 @@ internal sealed class StatementPlanReader
             return new StatementPlanRead
             {
                 NotPlanned = Health.Checks.ExpensiveStatementsCheck.RefusalText(HealthStatementQueries.Refusal(text, truncated)),
+                RefusedByStudio = true,
                 Statements = shown,
             };
         }
@@ -312,7 +319,7 @@ internal sealed class StatementPlanReader
 
                 if (crosses)
                 {
-                    return new StatementPlanRead { NotPlanned = StatementsService.ReachesWithheldSchema, Statements = shown };
+                    return new StatementPlanRead { NotPlanned = StatementsService.ReachesWithheldSchema, RefusedByStudio = true, Statements = shown };
                 }
 
                 return new StatementPlanRead

@@ -63,7 +63,7 @@ public class AuditSweepQuestionsTests
     }
 
     private static void Entry(StudioComponentContext context, string action, StudioCapability? capability = null, StudioScope? scope = null) =>
-        context.ActionLog.Record(action, "target", succeeded: true, "done", capability, scope ?? new StudioScope("default", "localhost.marten", null));
+        context.ActionLog.Record(action, "target", StudioActionOutcome.Succeeded, "done", capability, scope ?? new StudioScope("default", "localhost.marten", null));
 
     private static async Task<(string Trace, string[] Kept)> SweepAsync(StudioComponentContext context)
     {
@@ -198,7 +198,7 @@ public class AuditSweepQuestionsTests
     {
         using var context = Context(storePolicy: true, writePolicy: false, on: []);
         context.AuthorizationService.AllowStores("default");
-        context.ActionLog.Record("Unsettled", "target", succeeded: true);
+        context.ActionLog.Record("Unsettled", "target", StudioActionOutcome.Succeeded);
 
         (string trace, string[] kept) = await SweepAsync(context);
 
@@ -210,7 +210,7 @@ public class AuditSweepQuestionsTests
     public async Task A_module_entry_asks_the_hosts_policies_nothing_and_fetches_the_principal_once_for_its_gate()
     {
         using var context = Context(storePolicy: true, writePolicy: true, on: []);
-        context.ActivityRing.Record(new StudioAuditScope("kafka", ["cluster"], "cluster", new object()), "Search", "topic", succeeded: true);
+        context.ActivityRing.Record(new StudioAuditScope("kafka", ["cluster"], "cluster", new object()), "Search", "topic", StudioActionOutcome.Succeeded);
 
         (string trace, string[] kept) = await SweepAsync(context);
 
@@ -223,7 +223,7 @@ public class AuditSweepQuestionsTests
     {
         using var context = Context(storePolicy: true, writePolicy: true, on: [StudioCapability.RunSql]);
         Entry(context, "Plain");
-        context.ActivityRing.Record(new StudioAuditScope("kafka", ["cluster"], "cluster", new object()), "Search", "topic", succeeded: true);
+        context.ActivityRing.Record(new StudioAuditScope("kafka", ["cluster"], "cluster", new object()), "Search", "topic", StudioActionOutcome.Succeeded);
         Entry(context, "Run SQL", StudioCapability.RunSql);
 
         (string trace, string[] kept) = await SweepAsync(context);
@@ -238,7 +238,7 @@ public class AuditSweepQuestionsTests
         // The fail-closed branch of the database's gate (REVIEW-A2c finding 2): the entry is of the database's kind, so the database's gate judges it,
         // and what it carries is not a DatabaseAuditScope, so there is nothing to ask a policy about and nothing to recognise it by.
         using var context = Context(storePolicy: true, writePolicy: true, on: [StudioCapability.RunSql]);
-        context.ActivityRing.Record(new StudioAuditScope(DataStudio.Marten.Services.MartenDescriptor.Key, ["x"], "x", new object()), "Foreign", "target", succeeded: true);
+        context.ActivityRing.Record(new StudioAuditScope(DataStudio.Marten.Services.MartenDescriptor.Key, ["x"], "x", new object()), "Foreign", "target", StudioActionOutcome.Succeeded);
 
         (string trace, string[] kept) = await SweepAsync(context);
 
