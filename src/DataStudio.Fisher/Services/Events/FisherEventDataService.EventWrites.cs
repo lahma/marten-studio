@@ -202,7 +202,8 @@ internal sealed partial class FisherEventDataService
         // 3b. What runs is bounded by what the dialog described: an event appended since stays after the snapshot.
         if (StreamCompactionRules.CutoffProblem(expectedVersion, stream) is { } cutoff)
         {
-            throw new EventWriteRefused(cutoff);
+            // A version the stream has not reached, or one an earlier compaction already folded, is the stream's state as it now stands, not a rule of the studio's: a failure, as in the Marten module.
+            throw new EventWriteFailed(cutoff);
         }
 
         (FisherDatabase database, FisherSessionFactory factory) = SessionTarget(resolved);

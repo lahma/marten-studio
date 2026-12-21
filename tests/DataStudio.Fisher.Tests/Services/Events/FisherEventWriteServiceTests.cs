@@ -289,7 +289,7 @@ public class FisherEventWriteServiceTests
     }
 
     [Fact]
-    public async Task What_the_kits_rules_refuse_is_refused_but_an_archived_stream_fails_in_the_service_audited_once_each_and_changes_nothing()
+    public async Task What_the_kits_rules_refuse_is_refused_but_a_version_not_at_and_an_archived_stream_fail_in_the_service_audited_once_each_and_change_nothing()
     {
         await using FisherEventWriteFile file = await FisherEventWriteFile.CreateAsync(FisherEventWriteFile.Mode.String);
         using ServiceProvider host = Host(file);
@@ -319,12 +319,13 @@ public class FisherEventWriteServiceTests
         StudioActionLogEntry[] entries = Entries(scope, "Compact stream");
         entries.Should().HaveCount(calls.Length);
 
-        // In the order of the calls: the studio's rules refuse every one but the stream that is archived, which is the data's state - the action does not apply to it as it now stands - and a failure.
+        // In the order of the calls: the studio's rules refuse the two confirmations, the stream that is not there and the one with nothing to fold. A version the stream has not reached or
+        // that was folded already, and the stream that is archived, are the stream's state - the action does not apply to it as it now stands - and failures.
         entries.Select(static x => x.Outcome).Should().Equal(
             StudioActionOutcome.Refused,
             StudioActionOutcome.Refused,
-            StudioActionOutcome.Refused,
-            StudioActionOutcome.Refused,
+            StudioActionOutcome.Failed,
+            StudioActionOutcome.Failed,
             StudioActionOutcome.Refused,
             StudioActionOutcome.Failed,
             StudioActionOutcome.Refused);
