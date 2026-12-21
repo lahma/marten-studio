@@ -1,5 +1,6 @@
 @page "/sqlite/storage"
 @using System.Globalization
+@using DataStudio.Database.Services.Schema
 @using DataStudio.Sqlite.Internal.Sql
 @implements IAsyncDisposable
 @inject ISqliteStorageReader Reader
@@ -85,13 +86,13 @@
             <FactLine Label="The files">
                 @if (read.InMemory)
                 {
-                    <Fact Value="@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))" Label="database" />
+                    <Fact Value="@(facts is null ? "not read" : SchemaFormat.Bytes(facts.PageBytes))" Label="database" />
                 }
                 else
                 {
-                    <Fact Value="@(read.FileBytes is { } file ? SqlCellFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")" Label="database file" />
-                    <Fact Value="@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")" Label="write-ahead log" />
-                    <Fact Value="@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")" Label="shared memory" />
+                    <Fact Value="@(read.FileBytes is { } file ? SchemaFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")" Label="database file" />
+                    <Fact Value="@(read.WalBytes is { } wal ? SchemaFormat.Bytes(wal) : "none")" Label="write-ahead log" />
+                    <Fact Value="@(read.ShmBytes is { } shm ? SchemaFormat.Bytes(shm) : "none")" Label="shared memory" />
                 }
             </FactLine>
         </div>
@@ -103,8 +104,8 @@
         else if (facts is not null)
         {
             <FactLine Label="The pages">
-                <Fact Value="@(SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes) + " (" + Percent(1 - FreeShare(facts)) + ")")" Label="in use" />
-                <Fact Value="@(SqlCellFormat.Bytes(facts.FreeBytes) + " (" + Percent(FreeShare(facts)) + ")")" Label="free" />
+                <Fact Value="@(SchemaFormat.Bytes(facts.PageBytes - facts.FreeBytes) + " (" + Percent(1 - FreeShare(facts)) + ")")" Label="in use" />
+                <Fact Value="@(SchemaFormat.Bytes(facts.FreeBytes) + " (" + Percent(FreeShare(facts)) + ")")" Label="free" />
                 <Fact Value="@Number(facts.PageCount)" Label="@(facts.PageCount == 1 ? "page" : "pages")" />
                 <Fact Value="@Number(facts.FreelistCount)" Label="on the freelist" />
                 <Fact Value="@(Number(facts.PageSize) + " bytes")" Label="page size" />
@@ -176,9 +177,9 @@
                                                         <span class="ms-muted"> · virtual</span>
                                                     }
                                                 </th>
-                                                <td class="ms-storage-number">@SqlCellFormat.Bytes(table.OwnBytes)</td>
-                                                <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SqlCellFormat.Bytes(table.IndexBytes)</td>
-                                                <td class="ms-storage-number">@SqlCellFormat.Bytes(table.TotalBytes)</td>
+                                                <td class="ms-storage-number">@SchemaFormat.Bytes(table.OwnBytes)</td>
+                                                <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SchemaFormat.Bytes(table.IndexBytes)</td>
+                                                <td class="ms-storage-number">@SchemaFormat.Bytes(table.TotalBytes)</td>
                                                 <td class="ms-storage-share">
                                                     <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
                                                     <span class="ms-storage-share-value">@Percent(share)</span>

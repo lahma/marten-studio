@@ -1,5 +1,6 @@
 @using System.Globalization
 @using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Schema
 @implements IAsyncDisposable
 @inject ISqliteOverviewReader Reader
 @inject StudioState State
@@ -69,14 +70,14 @@
                     {
                         <div class="ms-kv-row">
                             <dt class="ms-kv-key">File size</dt>
-                            <dd class="ms-kv-value">@SqlCellFormat.Bytes(fileBytes)</dd>
+                            <dd class="ms-kv-value">@SchemaFormat.Bytes(fileBytes)</dd>
                         </div>
                     }
                     @if (read.WalBytes is { } walBytes)
                     {
                         <div class="ms-kv-row">
                             <dt class="ms-kv-key">Write-ahead log size</dt>
-                            <dd class="ms-kv-value">@SqlCellFormat.Bytes(walBytes)</dd>
+                            <dd class="ms-kv-value">@SchemaFormat.Bytes(walBytes)</dd>
                         </div>
                     }
                 </dl>
