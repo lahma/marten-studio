@@ -55,8 +55,9 @@ public partial class StylesheetTests
         Declaration(".ms-fact-line", "gap", section).Should().Contain("var(--ms-space-md)", "the dot is centred in the column gap, which also keeps facts apart where the dot is not drawn");
         Declaration(".ms-fact-line", "overflow", section).Should().Be("hidden", "the dot at the start of a row is outside the padding box and clipped");
         Declaration(".ms-fact-line", "--ms-fact-ring-room", section).Should().Be("4px", "the room for a focus ring is one value");
-        Declaration(".ms-fact-line", "padding", section).Should().Be("var(--ms-fact-ring-room)");
-        Declaration(".ms-fact-line", "margin", section).Should().Be("calc(var(--ms-fact-ring-room) * -1)", "the padding leaves room for a focus ring and the margin takes it back");
+        Declaration(".ms-fact-line", "--ms-fact-ring-room-block", section).Should().Be("6px", "the room across the line holds the note button's ring: a 24 px button on a line of about 19 px overflows by up to 3 px, and the ring is 3 px more");
+        Declaration(".ms-fact-line", "padding", section).Should().Be("var(--ms-fact-ring-room-block) var(--ms-fact-ring-room)");
+        Declaration(".ms-fact-line", "margin", section).Should().Be("calc(var(--ms-fact-ring-room-block) * -1) calc(var(--ms-fact-ring-room) * -1)", "the padding leaves room for a focus ring and the margin takes it back, on each axis");
         Declaration(".ms-fact", "white-space", section).Should().Be("nowrap", "the label and the facts' own spaces stay whole");
         Declaration(".ms-fact", "max-width", section).Should().Be("100%", "a fact is never wider than its line");
         Declaration(".ms-fact", "min-width", section).Should().Be("0", "so it can shrink to its line");

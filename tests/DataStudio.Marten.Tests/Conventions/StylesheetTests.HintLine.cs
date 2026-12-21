@@ -44,6 +44,48 @@ public partial class StylesheetTests
         Matches(selector).Should().NotBeEmpty();
     }
 
+    /// <summary>
+    /// No rule after the hint's own says where the hint stands in its line: a later rule of the same weight undoes the hint's alignment and margin (the Connection page's said
+    /// <c>vertical-align: middle</c> and made a title a pixel taller). A rule whose last compound selector is <c>.ms-hint</c> or <c>.ms-hint-button</c> (not the text variant or the
+    /// popover) may not set <c>vertical-align</c>, <c>align-self</c> or a margin that reaches the line's height (the shorthand, or a block margin) once the hint's rule has been declared.
+    /// </summary>
+    [Fact]
+    public void No_later_rule_realigns_or_re_margins_the_hint()
+    {
+        string css = Css.Value;
+        int own = FirstRuleIndex(css, IconHint);
+        own.Should().BeGreaterThan(-1, "the hint's own rule is there");
+
+        // The margins that reach the line's height: the shorthand and the block ones. A left or right margin is the gap beside the hint (the Connection page puts one space between a name and its hint) and cannot change a line's height.
+        string[] forbidden = ["vertical-align", "align-self", "margin", "margin-block", "margin-top", "margin-bottom"];
+        List<string> offenders = [];
+        foreach (System.Text.RegularExpressions.Match rule in RuleExpression().Matches(css))
+        {
+            if (rule.Index <= own)
+            {
+                continue;
+            }
+
+            foreach (string selector in SplitSelectors(rule.Groups["selectors"].Value).Select(static x => x.Trim()))
+            {
+                string bare = selector;
+                for (string previous = string.Empty; previous != bare;)
+                {
+                    previous = bare;
+                    bare = System.Text.RegularExpressions.Regex.Replace(bare, @"\([^()]*\)", string.Empty, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5));
+                }
+
+                string last = System.Text.RegularExpressions.Regex.Split(bare, @"[\s>+~]+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Last(static x => x.Length > 0);
+                if (System.Text.RegularExpressions.Regex.IsMatch(last, @"\.ms-hint(-button)?(?![\w-])", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)))
+                {
+                    offenders.AddRange(RuleProperties(rule.Value).Intersect(forbidden, StringComparer.Ordinal).Select(x => selector + " sets " + x));
+                }
+            }
+        }
+
+        offenders.Should().BeEmpty("the hint's own rule says where it stands in its line, and a later rule of the same weight undoes it");
+    }
+
     /// <summary>The text variant already sits in its line, so no rule of the line is written for it.</summary>
     [Fact]
     public void The_text_hint_is_left_in_its_line_as_it_was()

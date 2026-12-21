@@ -18033,16 +18033,18 @@ dialog.ms-modal::backdrop {
 /* FactLine and Fact: numbers that link nowhere, on one line that wraps between facts and never inside one. The dot between facts is drawn before
    every fact, out of the flow and centred in the line's column gap, so a fact at the start of a row has its dot outside the line's padding box,
    where `overflow: hidden` clips it: a wrapped row never starts with a bullet. The padding and the negative margin leave room for a focus ring, and
-   that room is one custom property, so a wider ring changes one value. The dot's alternative text is empty, so nobody hears it, and the gap alone
+   that room is one custom property for each axis, so a wider ring changes one value: 4 px along the line (a linked fact's ring, and the dot's column) and 6 px across it (the note's
+   button is 24 px on a line of about 19, so it overflows its line by up to 3 px, and its ring, a 2 px outline at 1 px offset, needs 3 px more: task 8n3s). The dot's alternative text is empty, so nobody hears it, and the gap alone
    keeps the facts apart in a browser without that syntax. */
 .ms-fact-line {
     --ms-fact-ring-room: 4px;
+    --ms-fact-ring-room-block: 6px;
     display: flex;
     flex-flow: row wrap;
     align-items: baseline;
     gap: var(--ms-space-xs) var(--ms-space-md);
-    margin: calc(var(--ms-fact-ring-room) * -1);
-    padding: var(--ms-fact-ring-room);
+    margin: calc(var(--ms-fact-ring-room-block) * -1) calc(var(--ms-fact-ring-room) * -1);
+    padding: var(--ms-fact-ring-room-block) var(--ms-fact-ring-room);
     overflow: hidden;
     list-style: none;
     font-size: var(--ms-font-size-sm);
