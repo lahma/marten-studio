@@ -26,7 +26,6 @@ public partial class StylesheetTests
     {
         { ".ms-chip-muted", "color", "var(--ms-color-text-muted)" },
         { ".ms-chip-flat", "border-width", "0" },
-        { ".ms-chip-sm", "padding", "1px var(--ms-space-sm)" },
         { ".ms-chip-square", "border-radius", "var(--ms-radius-sm)" },
         { ".ms-chip-mono", "font-family", "var(--ms-font-mono)" },
         { ".ms-chip-dashed", "border-style", "dashed" },
@@ -46,16 +45,15 @@ public partial class StylesheetTests
         (".ms-query-json-chip", "appearance,cursor"),
         (".ms-plan-critical-flag", "border-color,color"),
         (".ms-follow-pill", "cursor,padding-inline,white-space"),
-        (".ms-index-flag", "display,margin-right,white-space"),
+        (".ms-index-flag", "margin-right,white-space"),
         (".ms-index-flag-danger", "font-weight"),
-        (".ms-maint-badge", "display,padding-block"),
         (".ms-verdict-badge", "font-weight,white-space"),
-        (".ms-stores-chip", "font-weight,line-height,padding-block"),
+        (".ms-stores-chip", "font-weight"),
         (".ms-event-flag", "font-weight"),
-        (".ms-drift-badge", "font-size,font-weight,padding,white-space"),
-        (".ms-db-badge", "cursor,font-family,gap,line-height"),
+        (".ms-drift-badge", "font-size,font-weight,padding-inline,white-space"),
+        (".ms-db-badge", "cursor,font-family,gap"),
         (".ms-db-badge-kind", "cursor"),
-        (".ms-env-badge", "flex-shrink,font-weight,line-height,max-width,overflow,text-overflow"),
+        (".ms-env-badge", "flex-shrink,font-weight,max-width,overflow,text-overflow"),
     ];
 
     /// <summary>The theory rows of <see cref="ChipRiderTable" />.</summary>
@@ -80,7 +78,7 @@ public partial class StylesheetTests
     [
         ".ms-chip",
         ".ms-chip-success", ".ms-chip-warning", ".ms-chip-danger", ".ms-chip-info", ".ms-chip-executing", ".ms-chip-accent",
-        ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-sm", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
+        ".ms-chip-muted", ".ms-chip-flat", ".ms-chip-square", ".ms-chip-mono", ".ms-chip-dashed",
         ".ms-chip-interactive", ".ms-chip-interactive:hover", "a.ms-chip-interactive",
         ".ms-table td > a.ms-chip-interactive", ".ms-table td > a.ms-chip-interactive:hover",
         "a.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive.ms-chip-interactive:hover",
@@ -130,6 +128,49 @@ public partial class StylesheetTests
         string[] outlines = [.. Matches(selector).Where(static x => x.Contains("border:", StringComparison.Ordinal))];
         outlines.Should().ContainSingle(selector + " draws its outline in one rule");
         Regex.Match(outlines[0], @"(?m)^\s*" + property + @"\s*:\s*(?<v>[^;]+);", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups["v"].Value.Should().Be("1px solid var(--ms-color-border-strong)");
+    }
+
+    /// <summary>
+    /// One chip height per density (task mczr, decision 4): <c>--ms-chip-height</c> is 22 px and 20 px compact, beside the control height, and the base is a centred
+    /// inline flex box with that <c>min-height</c> (a chip that wraps must not clip, so it is not <c>height</c>) and no vertical padding. <c>ms-event-chip</c>, which keeps
+    /// its own hue, takes the same height in its own rule.
+    /// </summary>
+    [Fact]
+    public void A_chip_has_one_height_a_density_and_the_base_takes_it_as_a_minimum()
+    {
+        Regex.Match(Matches(":root")[0], @"--ms-chip-height:\s*(?<v>[^;]+);", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups["v"].Value.Should().Be("22px");
+        Declaration(".ms-studio[data-density=\"compact\"]", "--ms-chip-height").Should().Be("20px");
+        Declaration(".ms-studio[data-density=\"compact\"]", "--ms-control-height").Should().Be("28px", "the chip height sits beside the control height it stays clear of");
+
+        Declaration(".ms-chip", "display").Should().Be("inline-flex");
+        Declaration(".ms-chip", "align-items").Should().Be("center");
+        Declaration(".ms-chip", "min-height").Should().Be("var(--ms-chip-height)");
+        Declaration(".ms-chip", "padding").Should().Be("0 var(--ms-space-sm)", "no vertical padding: the height is the token's");
+        RuleProperties(Rule(".ms-chip")).Should().NotContain(["height", "line-height", "padding-block"]);
+
+        Declaration(".ms-event-chip", "min-height").Should().Be("var(--ms-chip-height)");
+        Declaration(".ms-event-chip", "padding").Should().Be("0 var(--ms-space-sm)");
+        RuleProperties(Rule(".ms-event-chip")).Should().NotContain(["height", "line-height"]);
+    }
+
+    /// <summary>
+    /// A class that rides on the chip's base says nothing of its height: a residual that set a line height, a vertical padding or a block display only existed to keep the
+    /// old height, and it is gone. (A rider's own rule is the one that names only it, so a context's rule, <c>.ms-plan-table-node .ms-chip</c>, is not one.)
+    /// </summary>
+    [Fact]
+    public void No_chip_rider_sets_its_own_height()
+    {
+        string[] forbidden = ["height", "min-height", "max-height", "line-height", "padding", "padding-block", "padding-top", "padding-bottom"];
+        List<string> offenders = [];
+        foreach (string rider in ChipRidersInMarkup().Concat(ChipRiderTable.Select(static x => x.Selector)).Distinct(StringComparer.Ordinal))
+        {
+            foreach (string rule in OwnRules(rider))
+            {
+                offenders.AddRange(RuleProperties(rule).Intersect(forbidden, StringComparer.Ordinal).Select(x => rider + " " + x));
+            }
+        }
+
+        offenders.Should().BeEmpty("the base's height is the chip's: a rider that sets one of these is a chip of another height");
     }
 
     /// <summary>
@@ -305,6 +346,8 @@ public partial class StylesheetTests
     /// <summary>A rule that only repeated the base, or that the later UI-font rule overrode, is gone; the class stays in the markup as a hook.</summary>
     [Theory]
     [InlineData(".ms-plan-chip")]
+    [InlineData(".ms-chip-sm")]
+    [InlineData(".ms-maint-badge")]
     [InlineData(".ms-vector-chip")]
     [InlineData(".ms-index-flag-info")]
     [InlineData(".ms-index-flag-warn")]

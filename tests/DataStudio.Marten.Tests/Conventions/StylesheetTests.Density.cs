@@ -29,9 +29,10 @@ public partial class StylesheetTests
                 ("--ms-row-height", "28px"),
                 ("--ms-row-pad", "2px"),
                 ("--ms-control-height", "28px"),
+                ("--ms-chip-height", "20px"),
                 ("--ms-header-height", "48px"),
             ],
-            "compact moves the spacing steps above the smallest, the row, the control and the header, and nothing else");
+            "compact moves the spacing steps above the smallest, the row, the control, the chip and the header, and nothing else");
 
         declared.Should().NotContain(static x => x.Name.Contains("color", StringComparison.Ordinal) || x.Name.Contains("shadow", StringComparison.Ordinal) || x.Name.Contains("font", StringComparison.Ordinal),
             "a colour, a shadow and a font size are the themes' and the type scale's");

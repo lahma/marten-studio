@@ -24,7 +24,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
 
     /// <summary>
     /// The stores page: a plain <c>.ms-table</c> whose cells hold nothing taller than 24 px, so its row is the row token and nothing else holds it open.
-    /// (The streams list's own rows are 30 px in compact: its event chip is 25 px of padding the packet leaves for #207's sweep.)
+    /// (The streams list's own rows are 29 px in compact: the 24 px copy button and the cell's padding and rule. They were 30 until task mczr gave the event chip the chip height, 20 px.)
     /// </summary>
     private const string Stores = "marten/stores";
 
@@ -288,7 +288,7 @@ public class DensityScenarioTests(BrowserSuiteFixture fixture)
                     Record($"{width}x{height} {theme} compact {Streams}: row {streams.GetProperty("rowHeight").GetDouble():0.#} px, copy {streams.GetProperty("copyWidth").GetDouble():0.#}x{streams.GetProperty("copyHeight").GetDouble():0.#}, pagination [{string.Join(", ", Numbers(streams, "pagination"))}], main top {streams.GetProperty("mainTop").GetDouble():0.#}");
                     streams.GetProperty("copyWidth").GetDouble().Should().BeGreaterThanOrEqualTo(24, $"{width} {theme}: the copy button in a row keeps its 24 px");
                     streams.GetProperty("copyHeight").GetDouble().Should().BeGreaterThanOrEqualTo(24);
-                    streams.GetProperty("rowHeight").GetDouble().Should().BeLessThan(32, "a compact row of the streams list is lower than a comfortable one");
+                    streams.GetProperty("rowHeight").GetDouble().Should().BeApproximately(29, 0.6, $"{width} {theme}: a compact row of the streams list is its 24 px copy button and the cell's padding and rule (it was 30 while the event chip, 25 px, held it open; the chip is the chip height, 20 px, now)");
                     await studio.AssertNoSidewaysScrollAsync($"{Streams} at {width} px, compact, {theme}");
                     if (width == 1440)
                     {
