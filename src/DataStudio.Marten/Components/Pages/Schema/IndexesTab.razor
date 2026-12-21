@@ -219,34 +219,34 @@ else
                                 @(index.Schema + "." + index.Table)
                                 @if (index.CollectionAlias is { Length: > 0 } alias)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag">@alias</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag">@alias</span>
                                 }
                             </td>
                             <td class="ms-table-cell">
                                 @if (index.IsPrimaryKey)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag">primary key</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag">primary key</span>
                                 }
                                 @if (index.IsUnique && !index.IsPrimaryKey)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag">unique</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag">unique</span>
                                 }
                                 @if (index.WouldBeDropped)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-danger ms-index-flag-danger">would be dropped</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-danger ms-index-flag-danger">would be dropped</span>
                                 }
                                 else if (index.IgnoredByConfiguration)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info">ignored by config</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info">ignored by config</span>
                                 }
                                 else if (!index.DeclaredByMarten && !index.OnMartenTable)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                           title="This store's configuration does not declare the table, as far as the studio can see.">unmanaged table</span>
                                 }
                                 @if (index.NeverUsed && !index.IsConstraint)
                                 {
-                                    <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-warning ms-index-flag-warn">never used</span>
+                                    <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-warning ms-index-flag-warn">never used</span>
                                 }
                                 @foreach (IndexHealthMark mark in MarksFor(index))
                                 {
@@ -261,7 +261,7 @@ else
                                 @if (index.DeclaredKeys is { Length: > 0 } declaredKeys)
                                 {
                                     <div class="ms-index-definition ms-index-declared">
-                                        <span class="ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
+                                        <span class="ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-chip-info ms-index-flag-info"
                                               title="What the store's configuration declares for this index, from StoreOptions - not read from the database. Show definition reads what Postgres has.">declared</span>
                                         <code>@declaredKeys</code>
                                     </div>
@@ -350,7 +350,7 @@ else
     }
 
     private static string MarkClass(IndexHealthMark mark) =>
-        "ms-chip ms-chip-flat ms-chip-sm ms-chip-square ms-index-flag ms-schema-health-mark " + (mark.Severity == HealthSeverity.Critical ? "ms-chip-danger ms-index-flag-danger" : "ms-chip-warning ms-index-flag-warn");
+        "ms-chip ms-chip-flat ms-chip-square ms-index-flag ms-schema-health-mark " + (mark.Severity == HealthSeverity.Critical ? "ms-chip-danger ms-index-flag-danger" : "ms-chip-warning ms-index-flag-warn");
 
     /// <summary>
     /// The advisor's marks for this scope, from its last sweep only. A failure here is never the tab's: the marks

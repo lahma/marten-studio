@@ -525,7 +525,7 @@
             <Identity>
                 <div class="ms-db-object-meta">
                     <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
-                    <span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
+                    <span class="ms-chip ms-chip-square ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
                     <DatabaseOwnerBadge Model="relation.Ownership" />
                     <DatabaseRelationBadges Model="relation" />
                     <span class="ms-db-object-fact" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@RowsFact(relation)</span>

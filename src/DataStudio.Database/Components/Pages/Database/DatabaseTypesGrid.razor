@@ -37,7 +37,7 @@
                     <td class="ms-db-cell-name">
                         <span class="ms-db-name" title="@(type.Comment ?? DatabaseLinks.QualifiedName(type.Schema, type.Name))"><span class="ms-db-schema-prefix">@(ShowSchema ? type.Schema + "." : null)</span>@type.Name</span>
                     </td>
-                    <td><span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge">@DatabasePresentation.KindLabel(type.Kind)</span></td>
+                    <td><span class="ms-chip ms-chip-square ms-db-badge">@DatabasePresentation.KindLabel(type.Kind)</span></td>
                     <td class="ms-db-cell-definition"><DatabaseTypeDescription Model="type" /></td>
                     <td class="ms-db-cell-number">@(type.UsedByColumns == 1 ? "1 column" : DatabasePresentation.Number(type.UsedByColumns) + " columns")</td>
                     @if (Settings.Text.HasObjectOwners)

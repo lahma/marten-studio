@@ -68,19 +68,19 @@
                     <td class="ms-db-cell-name">
                         <span class="ms-db-name ms-db-signature" title="@(DatabaseLinks.QualifiedName(routine.Schema, routine.Name) + "(" + routine.IdentityArguments + ")")"><span class="ms-db-schema-prefix">@(ShowSchema ? routine.Schema + "." : null)</span>@routine.Name<span class="ms-db-arguments">(@routine.IdentityArguments)</span></span>
                     </td>
-                    <td><span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge" title="@DatabasePresentation.KindLabel(routine.Kind)">@DatabasePresentation.RoutineKindShort(routine.Kind)</span></td>
+                    <td><span class="ms-chip ms-chip-square ms-db-badge" title="@DatabasePresentation.KindLabel(routine.Kind)">@DatabasePresentation.RoutineKindShort(routine.Kind)</span></td>
                     <td class="ms-db-cell-type">@(routine.Result ?? "—")</td>
                     <td>@routine.Language</td>
                     <td>@routine.Volatility</td>
                     <td>
                         @if (routine.UnpinnedSecurityDefiner)
                         {
-                            <span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning ms-db-security-unpinned"
+                            <span class="ms-chip ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning ms-db-security-unpinned"
                                   title="@RoutineSecurity.UnpinnedReason">@UnpinnedText</span>
                         }
                         else if (routine.SecurityDefiner)
                         {
-                            <span class="ms-chip ms-chip-sm ms-chip-square ms-db-badge" title="Runs with its owner's privileges; search_path is pinned">SECURITY DEFINER</span>
+                            <span class="ms-chip ms-chip-square ms-db-badge" title="Runs with its owner's privileges; search_path is pinned">SECURITY DEFINER</span>
                         }
                         else
                         {
