@@ -438,7 +438,7 @@ public class FisherDocumentWriteServiceTests
     }
 
     [Fact]
-    public async Task A_file_that_does_not_exist_is_never_created_by_a_write_and_the_refusal_is_audited()
+    public async Task A_file_that_does_not_exist_is_never_created_by_a_write_and_the_failure_is_audited()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();

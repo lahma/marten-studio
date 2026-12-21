@@ -734,7 +734,7 @@ public class FisherProjectionDataServiceTests
     // ---- pause and resume need a hosted daemon ----
 
     [Fact]
-    public async Task A_coordinator_the_host_has_not_started_is_refused_a_pause_and_a_resume_and_the_studio_starts_none_of_its_daemons()
+    public async Task A_coordinator_the_host_has_not_started_fails_a_pause_and_a_resume_as_failures_and_the_studio_starts_none_of_its_daemons()
     {
         using FisherProjectionFile file = await FisherProjectionFile.CreateAsync();
         using ServiceProvider host = file.Host(daemon: true);

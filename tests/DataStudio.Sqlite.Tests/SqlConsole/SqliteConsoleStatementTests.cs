@@ -70,7 +70,7 @@ public sealed class SqliteConsoleStatementTests
     [InlineData("select 1; delete from t")]
     [InlineData("select 1; this is not sql")]
     [InlineData("select 1;\n-- c\ninsert into t (x) values ('y')")]
-    public async Task A_second_statement_is_refused_by_sqlites_own_tail_and_nothing_runs(string statement)
+    public async Task A_second_statement_fails_on_sqlites_own_tail_and_nothing_runs(string statement)
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
         (IReadOnlyDictionary<string, string> fingerprint, string[] files) = bed.Snapshot();
@@ -145,7 +145,7 @@ public sealed class SqliteConsoleStatementTests
     // file is created). The outcome is the same - SQLITE_AUTH, nothing written - which is what the test holds.
     [Theory]
     [MemberData(nameof(Writes))]
-    public async Task A_statement_that_writes_is_refused_so_nothing_is_written_and_the_file_is_byte_identical(string statement)
+    public async Task A_statement_that_writes_fails_so_nothing_is_written_and_the_file_is_byte_identical(string statement)
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
         (IReadOnlyDictionary<string, string> fingerprint, string[] files) = bed.Snapshot();

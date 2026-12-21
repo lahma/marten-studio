@@ -130,7 +130,7 @@ public class LinqQueryAuditTests
     [Theory]
     [InlineData("nosuchstore", "", "No Marten store is registered under 'nosuchstore'")]
     [InlineData("default", "nosuchdb", "has no database with identity 'nosuchdb'")]
-    public async Task A_scope_the_policies_passed_that_names_nothing_here_is_a_recorded_refusal(string storeKey, string databaseId, string said)
+    public async Task A_scope_the_policies_passed_that_names_nothing_here_is_a_recorded_failure(string storeKey, string databaseId, string said)
     {
         await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
 
@@ -152,7 +152,7 @@ public class LinqQueryAuditTests
     }
 
     [Fact]
-    public async Task A_store_that_will_not_build_is_a_recorded_refusal()
+    public async Task A_store_that_will_not_build_is_a_recorded_failure()
     {
         await using Harness harness = Harness.Create(
             static options => options.Capabilities = MartenCapabilities.All(),
@@ -180,7 +180,7 @@ public class LinqQueryAuditTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_visibility_delegate_that_throws_is_a_recorded_refusal_with_the_answer_a_missing_type_gets(bool forTheQueriedType)
+    public async Task A_visibility_delegate_that_throws_is_a_recorded_failure_with_the_answer_a_missing_type_gets(bool forTheQueriedType)
     {
         await using Harness harness = Harness.Create(options =>
         {

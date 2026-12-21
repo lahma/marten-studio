@@ -392,7 +392,7 @@ public class FisherEventWriteServiceTests
     }
 
     [Fact]
-    public async Task A_file_that_does_not_exist_is_never_created_by_either_write_and_the_refusal_is_audited()
+    public async Task A_file_that_does_not_exist_is_never_created_by_either_write_and_the_failure_is_audited()
     {
         using TempFiles files = new();
         string missing = files.FileNamed("gone.db");

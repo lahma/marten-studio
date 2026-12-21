@@ -296,7 +296,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task A_statement_postgres_refused_is_audited_with_its_sqlstate()
+    public async Task A_statement_postgres_rejected_is_audited_as_a_failure_with_its_sqlstate()
     {
         await harness.Console.RunSqlAsync(
             harness.Scope,

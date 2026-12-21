@@ -105,7 +105,7 @@ public class FisherWriteGateTests
     }
 
     [Fact]
-    public async Task A_file_that_does_not_exist_is_never_opened_and_the_gate_audits_the_refusal_itself()
+    public async Task A_file_that_does_not_exist_is_never_opened_and_the_gate_audits_the_failure_itself()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();

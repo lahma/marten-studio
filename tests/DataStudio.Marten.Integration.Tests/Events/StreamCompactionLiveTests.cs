@@ -673,7 +673,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
     }
 
     [PostgresFact]
-    public async Task A_version_the_stream_is_not_at_is_refused_and_nothing_changes()
+    public async Task A_version_the_stream_is_not_at_fails_audited_as_a_failure_and_nothing_changes()
     {
         IServiceProvider studio = fixture.Studio(fixture.Plain, capabilities: true);
         IEventDataService events = studio.GetRequiredService<IEventDataService>();

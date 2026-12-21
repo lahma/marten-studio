@@ -332,7 +332,7 @@ public class MaintenanceLiveTests(PostgresFixture postgres)
     /// The page's view of the same database reads the triggers, the workers and the freeze forecast from the sweep.
     /// </summary>
     [PostgresFact]
-    public async Task The_bloat_measure_refuses_without_pgstattuple_and_measures_the_table_and_its_index_with_it()
+    public async Task The_bloat_measure_fails_without_pgstattuple_and_measures_the_table_and_its_index_with_it()
     {
         string connectionString = await postgres.CreateDatabaseAsync("ps_maint_bloat", Token);
 

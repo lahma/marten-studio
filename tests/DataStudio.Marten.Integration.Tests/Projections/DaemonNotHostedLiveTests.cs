@@ -58,7 +58,7 @@ public class DaemonNotHostedLiveTests(PostgresFixture postgres) : ProjectionsTes
     /// visitor can change from this page.
     /// </remarks>
     [PostgresFact]
-    public async Task Controlling_a_daemon_that_is_not_here_is_refused_with_a_reason()
+    public async Task Controlling_a_daemon_that_is_not_here_is_audited_as_a_failure_with_a_reason()
     {
         Func<Task> pausing = () => Fixture.UseAsync(service => service.PauseDaemonAsync(Fixture.Scope, Token));
 
