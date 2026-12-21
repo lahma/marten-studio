@@ -123,6 +123,25 @@ public partial class StylesheetTests
     }
 
     /// <summary>
+    /// 3, the hover: an event chip that is a link in a table cell is not underlined on hover. UX3-LOOK 6 underlines a link on hover in a table, the document table, a key-value list,
+    /// the configuration grid and a finding (<c>X a:not(.ms-btn):hover</c>), so the repeated class of this section has to outweigh each of those, by specificity. It did only by
+    /// accident of an extra <c>:not()</c> until #207 retired the button alias, and then by design.
+    /// </summary>
+    [Fact]
+    public void The_event_chip_hover_outweighs_the_underline_of_a_link_in_a_table()
+    {
+        const string chipHover = ".ms-event-chip.ms-event-chip.ms-event-chip:hover";
+        string[] underlines = [.. Selectors().Where(static x => x.EndsWith("a:not(.ms-btn):hover", StringComparison.Ordinal) || x.EndsWith("a:not(.ms-btn):not(.ms-button):hover", StringComparison.Ordinal))];
+
+        underlines.Should().HaveCount(5, "the table, the document table, the key-value list, the configuration grid and a finding each underline a link on hover");
+        foreach (string underline in underlines)
+        {
+            Declaration(underline, "text-decoration").Should().Be("underline");
+            Specificity(chipHover).Should().BeGreaterThan(Specificity(underline), chipHover + " outweighs " + underline + ", so the chip is not underlined on hover");
+        }
+    }
+
+    /// <summary>
     /// 3: a chip's text is its own colour wherever the chip stands, with no underline on hover, and for every hue the ring gives an event type it reaches 4.5:1 on its own fill in every block that
     /// declares the chip's tokens: the light default, the <c>prefers-color-scheme: dark</c> block and the two explicit themes.
     /// </summary>
