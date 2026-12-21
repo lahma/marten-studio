@@ -97,7 +97,7 @@
                                     <span class="ms-state-label">@if (entry.Outcome == StudioActionOutcome.Refused) {<span class="ms-chip ms-chip-warning">@Outcome(entry)</span>} else {@Outcome(entry)}</span>
                                 </span>
                             </td>
-                            <td class="ms-table-cell">@(entry.Capability ?? "-")</td>
+                            <td class="ms-table-cell">@(entry.Capability ?? entry.RefusedBy ?? "-")</td>
                             <td class="ms-table-cell ms-activity-message">@entry.Message</td>
                         </tr>
                     }

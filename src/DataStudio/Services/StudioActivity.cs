@@ -52,14 +52,16 @@ internal sealed class StudioActivity
     /// <param name="target">What it was done to.</param>
     /// <param name="outcome">How it ended: it worked, it ran and failed, or the studio's own guard refused it.</param>
     /// <param name="message">The outcome, or the reason it failed or was refused.</param>
-    /// <param name="capability">The capability it required, or that its refusal names, when there is one.</param>
+    /// <param name="capability">The capability it required, when it required one: the entry is filed, and gated, under it.</param>
+    /// <param name="refusedBy">The capability a refusal names without being filed under it (<see cref="StudioActionLogEntry.RefusedBy" />): shown, never gated.</param>
     public void Record(
         StudioAuditScope scope,
         string action,
         string target,
         StudioActionOutcome outcome,
         string? message = null,
-        string? capability = null)
+        string? capability = null,
+        string? refusedBy = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -71,7 +73,10 @@ internal sealed class StudioActivity
             Target: target,
             Outcome: outcome,
             Message: message,
-            Capability: capability));
+            Capability: capability)
+        {
+            RefusedBy = refusedBy,
+        });
     }
 
     /// <summary>
