@@ -96,7 +96,7 @@
                         <td class="ms-db-cell-key">
                             @if (detail.RowKey is { } key && key.Columns.Contains(column.Name))
                             {
-                                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-chip-ink ms-db-badge-key"
+                                <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-info ms-db-badge-key"
                                       title="@(key.Source == DatabaseRowKeySource.PrimaryKey ? "Part of the primary key" : "Part of the row key: the unique index " + key.IndexName)">
                                     @(key.Source == DatabaseRowKeySource.PrimaryKey ? "PK" : "unique")
                                 </span>

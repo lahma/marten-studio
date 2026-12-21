@@ -42,7 +42,7 @@
             case DatabaseObjectKind.MaterializedView:
                 @if (!relation.Populated)
                 {
-                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning"
+                    <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning"
                           title="This materialized view has never been refreshed (REFRESH MATERIALIZED VIEW), so it has no rows to read.">
                         never refreshed
                     </span>
@@ -106,17 +106,17 @@
 
         @if (!relation.Quotable)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@(relation.Rows.Reason ?? "Its name cannot be put into SQL safely, so it is listed and never read.")">cannot browse</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="@(relation.Rows.Reason ?? "Its name cannot be put into SQL safely, so it is listed and never read.")">cannot browse</span>
         }
 
         @if (relation.Rows.Refusal == DatabaseRefusal.HiddenDependency)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">may read a hidden table</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="@relation.Rows.Reason">may read a hidden table</span>
         }
 
         @if (relation.Rows.Refusal == DatabaseRefusal.WithheldDependency)
         {
-            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-chip-ink ms-db-badge-warning" title="@relation.Rows.Reason">reads a withheld schema</span>
+            <span class="ms-chip ms-chip-xs ms-chip-square ms-db-badge ms-chip-warning ms-db-badge-warning" title="@relation.Rows.Reason">reads a withheld schema</span>
         }
     </span>
 }

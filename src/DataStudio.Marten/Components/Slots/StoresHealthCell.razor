@@ -214,8 +214,8 @@
         }
 
         return glance.Suggestions > 0
-            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-chip ms-chip-flat ms-chip-success ms-chip-ink ms-stores-chip ms-stores-chip-ok")
-            : ("nothing to report", "ms-chip ms-chip-flat ms-chip-success ms-chip-ink ms-stores-chip ms-stores-chip-ok");
+            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-chip ms-chip-flat ms-chip-success ms-stores-chip ms-stores-chip-ok")
+            : ("nothing to report", "ms-chip ms-chip-flat ms-chip-success ms-stores-chip ms-stores-chip-ok");
     }
 
     public ValueTask DisposeAsync()

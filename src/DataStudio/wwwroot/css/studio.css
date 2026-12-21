@@ -1732,10 +1732,11 @@ body {
 }
 
 /* The chip family (#207, D26). A page's chip is this base and the modifiers below, and its own class keeps only what these cannot say (a margin, a
-   position, a width). The modifiers are in cascade order and each sets one thing: the tones first; ink and
-   muted after them, so that the text colour wins over a tone's; interactive before mono, so that the code font wins over the font a button inherits. */
+   position, a width). The modifiers are in cascade order and each sets one thing: the tones first; muted
+   after them, so that the text colour wins over a tone's; interactive before mono, so that the code font wins over the font a button inherits. */
 
-/* The tones: a border, a fill and a text from one token pair. */
+/* The tones: a border, a fill and a text from one token pair, the full tint. Every pair is measured against 4.5:1 in both themes (StylesheetTests.ChipFamily), so a tone's text is
+   readable on its own fill and no chip keeps the page's text colour to be readable. */
 .ms-chip-success {
     border-color: var(--ms-color-success);
     background: var(--ms-color-success-bg);
@@ -1770,10 +1771,6 @@ body {
     border-color: var(--ms-color-primary);
     background: var(--ms-color-primary-light);
     color: var(--ms-color-primary);
-}
-
-.ms-chip-ink {
-    color: var(--ms-color-text);
 }
 
 .ms-chip-muted {
@@ -1817,7 +1814,7 @@ a.ms-chip-interactive {
 
 /* A link chip in a table cell keeps the chip's look: ".ms-table td > a" (accent text) and the later ".ms-table a:not(.ms-btn):hover" (UX3-LOOK 6: an underline on hover, and
    in the document table, the key-value list, the configuration grid and a finding as well; (0,3,1)) outweigh the rules above. The cell's own rule names the table; the hover rule repeats the class
-   instead, as UX3-FINAL 3 does, so that it outweighs all of them without naming one. A tone or the ink on a link chip in a cell needs a rule of its own when the first one is drawn. */
+   instead, as UX3-FINAL 3 does, so that it outweighs all of them without naming one. A tone on a link chip in a cell needs a rule of its own when the first one is drawn. */
 .ms-table td > a.ms-chip-interactive {
     color: var(--ms-color-text-secondary);
     text-decoration: none;
@@ -6847,9 +6844,9 @@ a.ms-event-chip:focus-visible {
    Marten's own rows are quieter by text colour and a tinted row, never by
    opacity: opacity takes every badge and link in the row down with it, and
    --ms-color-text-secondary keeps better than 6:1 against the surface in
-   both themes. Warning badges keep the body text colour on the warning
-   tint for the same reason - the warning hue alone is under 3:1 on its own
-   background in the light theme.
+   both themes. A warning badge is the chip's warning tone, its text the
+   token on its own tint: the pair is measured by StylesheetTests.ChipFamily
+   in both themes.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -7188,7 +7185,7 @@ a.ms-db-name:hover {
     vertical-align: middle;
 }
 
-/* ms-chip ms-chip-xs ms-chip-square; a warning is -warning, a key or a temporal key -info, each with ms-chip-ink, which keeps the text colour. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
+/* ms-chip ms-chip-xs ms-chip-square; a warning is -warning, a key or a temporal key -info. What the chip cannot say is its narrower gap, the UI font, a taller line and the help cursor. */
 .ms-db-badge {
     gap: 3px;
     font-family: var(--ms-font-family);
@@ -14031,7 +14028,7 @@ a.ms-schema-health-mark:focus-visible {
 .ms-mark-chip.ms-mark-chip-invalid {
     border-color: var(--ms-color-warning);
     background: var(--ms-color-warning-bg);
-    color: var(--ms-color-text);
+    color: var(--ms-color-warning);
 }
 
 .ms-mark-alert {
@@ -14794,7 +14791,7 @@ a.ms-schema-health-mark:focus-visible {
   align-self: center;
 }
 
-/* ms-chip; the flat ones take ms-chip-flat, "ok" is ms-chip-success ms-chip-ink, "muted" is the chip as it is, and a severity brings its fill and its text from .ms-health-severity-*. What the chip cannot say is a line as tall as a row's. */
+/* ms-chip; the flat ones take ms-chip-flat, "ok" is ms-chip-success, "muted" is the chip as it is, and a severity brings its fill and its text from .ms-health-severity-*. What the chip cannot say is a line as tall as a row's. */
 .ms-stores-chip {
   padding-block: 0;
   font-weight: var(--ms-font-weight-semibold);
@@ -15110,8 +15107,8 @@ dialog.ms-modal::backdrop {
    back link and the copy-link button are actions, so they sit with the capability chip and the gear. A later rule of an earlier
    selector wins on purpose (D26). */
 
-/* The environment badge is ms-chip ms-chip-ink and the chip tone of its kind (-danger for production, -warning for staging, -success for development; any other name is the chip as it
-   is): the colour is the cue (the token's border and dot) and the name is the text, which keeps the page's own text colour (ms-chip-ink) on the token's tint. What the chip cannot say is
+/* The environment badge is ms-chip and the chip tone of its kind (-danger for production, -warning for staging, -success for development; any other name is the chip as it
+   is, in the chip's own text colour): the colour is the cue (the token's border, text and dot) and the name is the text. What the chip cannot say is
    here: the badge does not shrink, is capped at 10 rem and cut with an ellipsis, is bolder and a taller line, and has its dot. */
 .ms-env-badge {
     flex-shrink: 0;
