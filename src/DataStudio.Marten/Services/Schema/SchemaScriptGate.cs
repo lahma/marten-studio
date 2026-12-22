@@ -2,7 +2,7 @@ using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Schema;
 
-/// <summary>What Marten would run against a database, in the four shapes the Schema screen shows it.</summary>
+/// <summary>What Marten would run against a database, in the three shapes the Schema screen shows it.</summary>
 internal enum SchemaScript
 {
     /// <summary><c>AssertDatabaseMatchesConfigurationAsync</c> and the migration's deltas.</summary>
@@ -13,9 +13,6 @@ internal enum SchemaScript
 
     /// <summary><c>IMartenDatabase.ToDatabaseScript()</c>: everything the store would create.</summary>
     Ddl,
-
-    /// <summary>The migration an apply runs, which the audit entry records.</summary>
-    Apply,
 }
 
 /// <summary>Why this visitor may not see what Marten would run against the database in scope.</summary>
@@ -42,7 +39,7 @@ internal sealed record SchemaScriptRefusal(DatabaseRefusal Kind, string Reason);
 /// DDL tab, and the hidden type's table was in all three outputs while the Tables tab withheld it.
 /// </para>
 /// <para>
-/// So the three outputs, and the apply that runs the fourth, need the store policy for the database as a
+/// So the three outputs need the store policy for the database as a
 /// whole - <c>scope with { TenantId = null }</c> - and, while the store hides any document type Marten knows,
 /// the database browser's gate as well: <c>Capabilities.BrowseDatabase</c> and the write policy asked with no
 /// tenant, exactly as a browser read asks it. A host with no policy and no hidden type sees no change.
@@ -55,8 +52,7 @@ internal static class SchemaScriptGate
     {
         SchemaScript.Check => "The drift check",
         SchemaScript.Preview => "The migration preview",
-        SchemaScript.Ddl => "The database script",
-        _ => "The migration an apply runs",
+        _ => "The database script",
     };
 
     /// <summary>What the tenant-less store policy's refusal says.</summary>
@@ -89,16 +85,4 @@ internal static class SchemaScriptGate
                 "whole, with no tenant selected.",
             _ => fallback ?? "The database browser's gate could not be read.",
         };
-
-    /// <summary>
-    /// What the audit entry of an apply says in place of the SQL, while the host hides document types.
-    /// </summary>
-    /// <remarks>
-    /// The Activity ring is read under the store policy alone, entry by entry, so a reader who may not browse
-    /// the database would otherwise read a hidden type's table in the SQL an administrator applied. The
-    /// application's log keeps the whole script under event 9206.
-    /// </remarks>
-    public const string RingSqlWithheld =
-        "(withheld from the Activity ring: it names the tables of document types the host hides from the " +
-        "studio; event 9206 in the application's log carries it)";
 }

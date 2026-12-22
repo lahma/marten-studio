@@ -9,7 +9,7 @@ using Npgsql;
 namespace DataStudio.Marten.Integration.Tests.Schema;
 
 /// <summary>
-/// 1.2-APPLY, live: the apply section says what a previewed migration will lock and rewrite - the table's estimated rows and size
+/// 1.2-APPLY, live: the migration preview says what the migration will lock and rewrite - the table's estimated rows and size
 /// from the catalog's statistics, and the sessions on it now for a visitor through the Activity gate and one withheld line for anyone
 /// else. Notes, never a refusal.
 /// </summary>

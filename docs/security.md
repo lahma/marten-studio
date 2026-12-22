@@ -2,7 +2,7 @@
 
 Data Studio is an admin UI that runs *inside* your application, with your application's own
 `IDocumentStore` and your application's own database credentials. With the Marten module it can read and edit every
-document in every Marten store in the process, apply schema migrations and run SQL. Nothing about that is incidental — it is what an admin UI is for — so the whole
+document in every Marten store in the process and run SQL. Nothing about that is incidental — it is what an admin UI is for — so the whole
 design is about making every one of those powers something you turned on deliberately, refused in the
 place where the operation happens, and recorded whether it succeeded or not.
 
@@ -110,8 +110,8 @@ it rather than let it through. Anything that is not tenant-scoped is asked that 
 visitor has selected: `BrowseDatabase` and `ViewDefinitions` are always authorized against `TenantId = null` (with
 `Capability = "BrowseDatabase"` or `"ViewDefinitions"`), because no tenant filters a Quartz or legacy table, and a handler that
 confines people to their own tenant therefore refuses them the database browser — which is the point.
-`RunSql`, the dead-letter rewind and a schema apply are asked the same way, because each of them reaches every
-tenant in the database (the operations are narrowed to the tenant only when the database holds that tenant alone). One rewind is the exception: on a store with
+`RunSql` and the dead-letter rewind are asked the same way, because each of them reaches every
+tenant in the database (the rewind is narrowed to the tenant only when the database holds that tenant alone). One rewind is the exception: on a store with
 `Events.UseTenantPartitionedEvents`, since Marten 9.51 with JasperFx 2.91, the dead-letter rewind is the daemon's
 per-tenant one - it stops, rewinds and restarts only that tenant's agents and deletes only that tenant's dead
 letters - so it is asked about the dead letter's tenant, and it is offered only where the daemon in this process
@@ -160,17 +160,17 @@ application is being built.
 
 ## The capability model
 
-Nine flags on `MartenCapabilities`, every one `false` by default:
+Eight flags on `MartenCapabilities`, every one `false` by default:
 
-`EditDocuments`, `DeleteDocuments`, `ManageDeadLetters`, `ApplySchemaChanges`, `RunSql`, `BrowseDatabase`,
-`ViewDefinitions`, `ViewDatabaseActivity`, `RunLinqQueries`.
+`EditDocuments`, `DeleteDocuments`, `ManageDeadLetters`, `RunSql`, `BrowseDatabase`, `ViewDefinitions`,
+`ViewDatabaseActivity`, `RunLinqQueries`.
 
 Five of them are reads rather than writes — `RunSql`, `BrowseDatabase` and `ViewDefinitions` read beyond what Marten
 declares, `ViewDatabaseActivity` reads other sessions and their statements, and `RunLinqQueries` evaluates an
 expression somebody typed — and they are treated as writes for authorization, because they are the dangerous
 reads.
 
-`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all nine whatever
+`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all eight whatever
 they say, and so does `DataStudioOptions.ReadOnly`, which overrides every module's capabilities alike. A module's switch
 turns off that module's only: it never turns another module's capabilities off, so a host that wants the Kafka module read-only
 sets the shell's.
@@ -645,9 +645,9 @@ What differs from the Marten module is the engine under it:
 
 - **A read never provisions (D54).** The module reads Fisher's tables with its own statements on the SQLite module's connection, which is the guard (D52, above), and calls nothing of Fisher, JasperFx or
   Weasel that creates a file or a table, migrates, opens a session or registers a tenant. A tenant whose file does not exist is listed and never opened.
-- **A change is a capability's and Fisher's.** An edit, a delete and a schema change each pass the capability, the scope
-  and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page applies one file at a time, behind a typed confirmation, and Fisher's migration
-  can rebuild a table or drop a column: it is not additive. The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
+- **A change is a capability's and Fisher's.** An edit and a delete each pass the capability, the scope
+  and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page only checks: it shows the statements Fisher's migration would run and runs none of them.
+  The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
 - **Dead letters are read-only**, because Fisher 2.0.0 has no operation for them.
 
 [fisher.md](fisher.md) is the long form.
@@ -893,13 +893,12 @@ should not have been typed is on the record either way. The Activity page record
   (9.50.3 made them describe the HiLo feature without applying it, and the floor is past that; the rule stands). Schema names, declared
   indexes, managed tables and installed functions come from `IReadOnlyStoreOptions`, `IDocumentType` and
   the event store's own feature schema, and touch no connection. `Check`, `Preview` and `DDL` are behind
-  buttons that say on the button what they may create. An apply is gated on `ApplySchemaChanges`, runs
-  under `AutoCreate.CreateOrUpdate` and never `AutoCreate.All`, lists its destructive statements, and
-  requires a typed confirmation that travels to the service rather than being re-supplied by the page. The preview's
-  apply section also reads, on the same button, each table the script locks: its estimated rows and size from `pg_class`
+  buttons that say on the button what they may create.
+- **Never runs a migration.** The preview is rendered under `AutoCreate.CreateOrUpdate`, never `AutoCreate.All`, and lists its
+  destructive statements; the application runs it. The preview also reads, on the same button, each table the script locks: its estimated rows and size from `pg_class`
   statistics (no size function, nothing that locks) and, only for a visitor through the `ViewDatabaseActivity` gate, how
   many sessions in this database hold or wait for a lock on it, as counts by state and never a statement, as one audited
-  read. Both reads run on the host the apply runs on (the primary, inside a read-only transaction), never a standby.
+  read. Both reads run on the primary, inside a read-only transaction, never on a standby.
   The one exception is Marten's, not the studio's: enumerating a master-table, sharded or single-server
   tenancy's databases builds them, and the first time a store instance does so it applies the tenancy's
   lookup table or creates a configured database that does not exist yet - and the studio's first
@@ -984,7 +983,7 @@ a statement out of the record.
 | 9203 | `ScopeAuthorizationDenied` — the scope and the policy that refused it | Warning |
 | 9204 | `SqlExecuted` — the statement, elapsed milliseconds, row count | Information |
 | 9205 | `SqlRejected` — the statement and why it was refused | Information |
-| 9206 | `SchemaChangeApplied` — the summary of what was applied | Information |
+| 9206 | Retired in 3.3.0 (`SchemaChangeApplied`); never reused | - |
 | 9207 | Retired in 3.2.0 (`ProjectionRebuildStarted`); never reused | - |
 | 9208 | Retired in 3.2.0 (`ProjectionRebuildFinished`); never reused | - |
 | 9209 | `DaemonControlRequested` — the operation (a dead letter's rewind) and its target | Information |

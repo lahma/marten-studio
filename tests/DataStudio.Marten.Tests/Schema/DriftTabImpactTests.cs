@@ -14,9 +14,9 @@ using DataStudio.Database.Services;
 namespace DataStudio.Marten.Tests.Schema;
 
 /// <summary>
-/// 1.2-APPLY: the apply section draws what a previewed migration will lock and rewrite - table by table, with the estimated rows and
+/// 1.2-APPLY: the preview draws what the migration will lock and rewrite - table by table, with the estimated rows and
 /// size, the sessions or the one line saying they are not shown, and the advice - and draws nothing for a script that locks no
-/// existing table. Notes, never a refusal: the Apply button's state is the same either way.
+/// existing table. Notes, never a refusal.
 /// </summary>
 public class DriftTabImpactTests
 {
@@ -57,7 +57,7 @@ public class DriftTabImpactTests
     }
 
     [Fact]
-    public async Task The_apply_section_says_what_each_table_is_locked_with_its_rows_size_and_the_advice()
+    public async Task The_preview_says_what_each_table_is_locked_with_its_rows_size_and_the_advice()
     {
         MigrationPreview preview = new(Sql, 2, [], "Update", null) { Impact = Impact(withSessions: true) };
         await using StudioComponentContext context = new();
@@ -88,12 +88,12 @@ public class DriftTabImpactTests
 
         summary.TextContent.Should().StartWith("Takes ACCESS EXCLUSIVE on 1 table");
         summary.NextElementSibling!.ClassList.Should().Contain("ms-schema-lock-advice");
-        summary.NextElementSibling.TextContent.Should().Contain("Apply at a quiet time").And.Contain("lock_timeout");
+        summary.NextElementSibling.TextContent.Should().Contain("Run the migration at a quiet time").And.Contain("lock_timeout");
         impact.InnerHtml.IndexOf("ms-schema-lock-summary", StringComparison.Ordinal)
             .Should().BeLessThan(impact.InnerHtml.IndexOf("<table", StringComparison.Ordinal), "above the per-table list");
 
         // It is moved, not repeated: the advice that is left under the list is the index build's.
-        impact.TextContent.Split("Apply at a quiet time").Should().HaveCount(2);
+        impact.TextContent.Split("Run the migration at a quiet time").Should().HaveCount(2);
         impact.QuerySelector(".ms-alert-content > ul.ms-destructive-list li")!.TextContent
             .Should().Contain("BuildIndexesConcurrentlyOnAlter").And.NotContain("lock_timeout");
 
@@ -114,12 +114,6 @@ public class DriftTabImpactTests
         string text = tab.Find(".ms-schema-impact").TextContent;
         text.Should().Contain("Sessions on these tables are not shown").And.Contain("ViewDatabaseActivity");
         text.Should().NotContain("Sessions now");
-
-        // The sample script changes a column type, so the apply waits for the destructive tick - and for nothing else: the notes
-        // add no gate of their own.
-        tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue("the destructive statement has not been acknowledged");
-        tab.Find(".ms-destructive-ack input").Change(true);
-        tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse("the notes never gate the apply");
     }
 
     /// <summary>1.2-FINAL-FIX: with index-only drift an index statement is printed once, in the lock table, and not again under "Worth knowing".</summary>
@@ -141,7 +135,7 @@ public class DriftTabImpactTests
         IRenderedComponent<DriftTab> tab = await RenderAsync(context, preview);
 
         tab.FindAll(".ms-schema-notes").Should().ContainSingle("the lock table is the one box; 'Worth knowing' has nothing left to say");
-        tab.Markup.Should().NotContain("Worth knowing before you apply");
+        tab.Markup.Should().NotContain("Worth knowing before you run it");
         tab.FindAll("code.ms-destructive-statement").Count(static x => x.TextContent.Contains("mt_doc_customer_idx_name", StringComparison.Ordinal))
             .Should().Be(1, "the statement is printed once, in the lock table");
     }
@@ -158,18 +152,6 @@ public class DriftTabImpactTests
     }
 
     [Fact]
-    public async Task The_Apply_heading_carries_the_class_that_gives_it_air_above()
-    {
-        MigrationPreview preview = new(Sql, 2, [], "Update", null) { Impact = Impact(withSessions: true) };
-        await using StudioComponentContext context = new();
-        context.Services.AddSingleton<ISchemaDataService>(new FakeSchemaData(preview));
-
-        IRenderedComponent<DriftTab> tab = await RenderAsync(context, preview);
-
-        tab.Find("h2.ms-schema-apply-heading").TextContent.Should().Be("Apply");
-    }
-
-    [Fact]
     public async Task A_script_that_locks_no_existing_table_draws_no_impact_block()
     {
         MigrationPreview preview = new("CREATE TABLE studio.mt_doc_new (id uuid not null);", 1, [], "Create", null);
@@ -178,7 +160,7 @@ public class DriftTabImpactTests
 
         IRenderedComponent<DriftTab> tab = await RenderAsync(context, preview);
 
-        tab.Markup.Should().NotContain("What applying this will lock");
+        tab.Markup.Should().NotContain("What running this will lock");
     }
 
     /// <summary>The schema service, answering the preview with a fixed value.</summary>
@@ -187,9 +169,6 @@ public class DriftTabImpactTests
         public Task<SchemaCheck> CheckAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(SchemaCheck.NotChecked);
 
         public Task<MigrationPreview> PreviewAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(preview);
-
-        public Task<SchemaApplyResult> ApplyAsync(StudioScope scope, string confirmation, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
 
         public Task<SchemaTables> TablesAsync(StudioScope scope, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

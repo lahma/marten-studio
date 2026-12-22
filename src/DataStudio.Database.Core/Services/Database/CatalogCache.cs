@@ -8,8 +8,8 @@ namespace DataStudio.Database.Services.Database;
 /// <remarks>
 /// <para>
 /// <b>Both things it does are corrections, not optimisations.</b> A cache with no expiry remembers a
-/// migration that has since happened: somebody adds a duplicated field, applies it from the Schema screen
-/// or from their own deployment, and every documents page in every circuit goes on selecting the old
+/// migration that has since happened: somebody adds a duplicated field, applies it from
+/// their own deployment, and every documents page in every circuit goes on selecting the old
 /// column set until the process restarts. A cache with no bound grows with the number of distinct tables
 /// a long-lived process is ever asked about — which on a multi-database, multi-tenant host is not a small
 /// number, and is attacker-influenced, because the table name comes from a URL.
@@ -67,9 +67,6 @@ internal sealed class CatalogCache<TValue>
 
         entries[key] = new Entry(value, Environment.TickCount64 + (long) Ttl.TotalMilliseconds);
     }
-
-    /// <summary>Forgets one key.</summary>
-    public void Remove(string key) => entries.TryRemove(key, out _);
 
     /// <summary>Forgets everything.</summary>
     public void Clear() => entries.Clear();

@@ -18,14 +18,14 @@ internal static partial class FisherWords
     /// <param name="alias">The alias, escaped and bounded.</param>
     /// <param name="file">The file's name, without its directory.</param>
     public static string WriteTableNotCreated(string alias, string file) =>
-        "The table of '" + alias + "' has not been created in file '" + file + "', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.";
+        "The table of '" + alias + "' has not been created in file '" + file + "', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema from the application first (the Schema page's preview shows what is missing). Nothing was written.";
 
     /// <summary>The table does not have the column the collection's concurrency is kept in.</summary>
     /// <param name="alias">The alias, escaped and bounded.</param>
     /// <param name="file">The file's name, without its directory.</param>
     /// <param name="column">The column's name.</param>
     public static string WriteVersionColumnMissing(string alias, string file, string column) =>
-        "The table of '" + alias + "' in file '" + file + "' has no '" + column + "' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema first (the Schema page). Nothing was written.";
+        "The table of '" + alias + "' in file '" + file + "' has no '" + column + "' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema from the application first (the Schema page's preview shows what is missing). Nothing was written.";
 
     /// <summary>A collection kept per tenant, reached with no tenant selected: Fisher would write the default tenant's row.</summary>
     /// <param name="alias">The alias, escaped and bounded.</param>

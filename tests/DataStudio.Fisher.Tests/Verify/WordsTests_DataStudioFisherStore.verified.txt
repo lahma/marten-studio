@@ -407,10 +407,10 @@ The document '<id>' is written by a projection from the events it reads: the stu
 Tenant <tenant>'s agents are named with its id, and with a ':' in it that name does not read back as this tenant's: the daemon would stop the tenant's agents and Fisher would then refuse the rewind, leaving them stopped. Data Studio does not rewind subscriptions for this tenant.
 
 [ShapeEventColumnsMissing("<schema>", ["<column>"])]
-<schema>_fi_events has no column <column>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>_fi_events has no column <column>, which this store's configuration reads. The Schema page's migration preview shows the pending change: apply it from the application, then check again.
 
 [ShapeEventColumnsMissing("<schema>", ["<column 1>", "<column 2>"])]
-<schema>_fi_events has no columns <column 1>, <column 2>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>_fi_events has no columns <column 1>, <column 2>, which this store's configuration reads. The Schema page's migration preview shows the pending change: apply it from the application, then check again.
 
 [ShapeUnknownSubclass("<head>", "<detail>", "<typeName>")]
 <head> name the subclass `<detail>`, which `<typeName>` no longer registers: Fisher cannot load them.

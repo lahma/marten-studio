@@ -132,8 +132,7 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
     /// <summary>
     /// One line over the per-table list (1.2-UX-FIX), built from the same notes: how many tables the migration takes
     /// <c>ACCESS EXCLUSIVE</c> on, how big they are by the catalog's estimates, and how many of them it rewrites - or
-    /// <see langword="null" /> when no table is locked that hard. A line of notes, like everything here: the apply, its confirmation and
-    /// its authorization do not read it.
+    /// <see langword="null" /> when no table is locked that hard.
     /// </summary>
     public string? LockSummary
     {

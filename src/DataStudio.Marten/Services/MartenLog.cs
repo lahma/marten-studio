@@ -9,11 +9,11 @@ namespace DataStudio.Marten.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Moved out of <c>StudioLog.cs</c> by 0.5's split with their ids, levels and message templates unchanged: the schema
-/// apply (9206), the dead letters' rewind, which asks the daemon (9209), the document round trip (9211), and the
+/// Moved out of <c>StudioLog.cs</c> by 0.5's split with their ids, levels and message templates unchanged: the dead
+/// letters' rewind, which asks the daemon (9209), the document round trip (9211), and the
 /// operational anomalies of the daemon, the shard tracker, the projection summary and the event store (9212,
 /// 9215-9218). The LINQ events (9260-9264) are in <c>MartenLog.Query.cs</c>. 9207, 9208, 9225 and 9226 were the projection
-/// daemon's controls' and are retired in 3.2.0: an id is never reused (<c>docs/stability.md</c>).
+/// daemon's controls' and are retired in 3.2.0, and 9206 was the schema apply's, retired in 3.3.0: an id is never reused (<c>docs/stability.md</c>).
 /// </para>
 /// <para>
 /// Every rule of <see cref="StudioLog" /> applies here too: an anomaly takes its level as a parameter, and every call
@@ -22,14 +22,11 @@ namespace DataStudio.Marten.Services;
 /// </remarks>
 internal static partial class MartenLog
 {
-    // Wave 6: 9206, 9209 and 9265 name the user, whose name is the host's identity's and can be shaped by a visitor, and the
+    // Wave 6: 9209 and 9265 name the user, whose name is the host's identity's and can be shaped by a visitor, and the
     // scope, so a site writes them only through the wrappers below, which escape and bound both (StudioLogValue.Cap) as the
     // shared audit dispatchers do; the generated templates are the *Raw methods, which RefusalLogValuesTests lets nothing
     // but these wrappers call. H1: 9209's operation and target too - a projection a circuit names reaches 9209 before the
     // daemon has looked it up.
-
-    [LoggerMessage(EventId = 9206, Level = LogLevel.Information, Message = "Data Studio user {User} applied schema changes to store {StoreKey}, database {DatabaseId}: {Summary}")]
-    public static partial void SchemaChangeAppliedRaw(this ILogger logger, string user, string storeKey, string databaseId, string summary);
 
     [LoggerMessage(EventId = 9209, Level = LogLevel.Information, Message = "Data Studio user {User} requested daemon control {Operation} on {Target} in store {StoreKey}, database {DatabaseId}")]
     public static partial void DaemonControlRequestedRaw(this ILogger logger, string user, string operation, string target, string storeKey, string databaseId);
@@ -46,13 +43,6 @@ internal static partial class MartenLog
     {
         (user, storeKey, databaseId) = (StudioLogValue.Cap(user), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
         logger.TenantVolumesReadRaw(user, tenants, storeKey, databaseId);
-    }
-
-    /// <summary>9206, with the user's name and the scope escaped and bounded.</summary>
-    public static void SchemaChangeApplied(this ILogger logger, string user, string storeKey, string databaseId, string summary)
-    {
-        (user, storeKey, databaseId) = (StudioLogValue.Cap(user), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
-        logger.SchemaChangeAppliedRaw(user, storeKey, databaseId, summary);
     }
 
     /// <remarks>

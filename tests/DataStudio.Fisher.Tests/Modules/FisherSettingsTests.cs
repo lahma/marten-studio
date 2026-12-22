@@ -25,7 +25,7 @@ public class FisherSettingsTests
         FisherCapabilities none = new();
         FisherCapabilities all = FisherCapabilities.All();
 
-        FisherSettings.Offered.Should().HaveCount(6).And.OnlyHaveUniqueItems();
+        FisherSettings.Offered.Should().HaveCount(5).And.OnlyHaveUniqueItems();
 
         foreach (StudioCapability offered in FisherSettings.Offered)
         {

@@ -14,7 +14,6 @@ public class SchemaScriptGateTests
     [InlineData(nameof(SchemaScript.Check), "The drift check")]
     [InlineData(nameof(SchemaScript.Preview), "The migration preview")]
     [InlineData(nameof(SchemaScript.Ddl), "The database script")]
-    [InlineData(nameof(SchemaScript.Apply), "The migration an apply runs")]
     public void The_store_policy_refusal_says_the_script_spans_every_tenant_and_names_the_option(string script, string noun)
     {
         string sentence = SchemaScriptGate.StorePolicyDenial(Enum.Parse<SchemaScript>(script));
@@ -76,7 +75,7 @@ public class SchemaScriptGateTests
     }
 
     [Fact]
-    public void A_refused_preview_has_no_SQL_no_deltas_and_nothing_to_apply()
+    public void A_refused_preview_has_no_SQL_no_deltas_and_no_notice()
     {
         MigrationPreview preview = MigrationPreview.Refused(new SchemaScriptRefusal(DatabaseRefusal.CapabilityOff, "no"));
 
@@ -95,16 +94,5 @@ public class SchemaScriptGateTests
         script.HasText.Should().BeFalse();
         script.Reason.Should().BeNull("a refusal is drawn as a note, not as an error with a retry");
         script.Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
-    }
-
-    [Fact]
-    public void A_refused_apply_did_not_succeed_and_says_why()
-    {
-        SchemaApplyResult result = SchemaApplyResult.Refused(new SchemaScriptRefusal(DatabaseRefusal.StorePolicy, "the sentence"));
-
-        result.Succeeded.Should().BeFalse();
-        result.ObjectCount.Should().Be(0);
-        result.Message.Should().Be("the sentence");
-        result.Withheld!.Kind.Should().Be(DatabaseRefusal.StorePolicy);
     }
 }

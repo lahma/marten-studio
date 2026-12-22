@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Services;
 using Bunit;
 
 using DataStudio.Marten.Services;
@@ -10,13 +9,12 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 using SchemaPage = DataStudio.Marten.Components.Pages.Schema.Schema;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Schema;
 
 /// <summary>
-/// The Schema page: five tabs, a drift badge that is three states rather than two, and an apply that is
-/// gone unless the host opted in.
+/// The Schema page: five tabs, a drift badge that is three states rather than two, and no write on any of
+/// them, whatever the host enabled.
 /// </summary>
 /// <remarks>
 /// The page component is reached through an alias because it is called <c>Schema</c> inside a namespace
@@ -151,7 +149,7 @@ public class SchemaPageTests
     }
 
     [Fact]
-    public void Previewing_renders_the_SQL_and_never_applies_it()
+    public void Previewing_renders_the_SQL()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview(
@@ -165,140 +163,14 @@ public class SchemaPageTests
         ClickPreview(page);
 
         schema.Previews.Should().Be(1);
-        schema.Applies.Should().Be(0);
         page.Markup.Should().Contain("mt_doc_customer_idx_email");
         page.FindAll(".ms-sql-keyword").Select(x => x.TextContent).Should().Contain("create");
-    }
-
-    /// <summary>D4: a freshly mapped studio is a read-only browser, and the control says which option to set.</summary>
-    [Fact]
-    public void Apply_is_absent_and_named_when_the_capability_is_off()
-    {
-        using var context = NewContext(out _);
-
-        var page = context.Render<SchemaPage>();
-
-        page.FindAll(".ms-capability-disabled").Should().ContainSingle();
-        page.Markup.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll(".ms-btn-danger").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Apply_is_present_but_does_nothing_until_a_migration_has_been_previewed()
-    {
-        using var context = NewContext(out _, capabilities: true);
-
-        var page = context.Render<SchemaPage>();
-
-        page.FindAll(".ms-capability-disabled").Should().BeEmpty();
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
-    }
-
-    [Fact]
-    public void Applying_asks_for_the_database_identity_and_passes_exactly_what_was_typed()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.DatabaseIdentity = "localhost.marten";
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-        page.Find(".ms-schema-apply").Click();
-
-        // The dialog is up, the confirm button is disabled, and the box says what to type.
-        page.Find(".ms-confirm-dialog").TextContent.Should().Contain("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-btn-danger").IsBlocked().Should().BeTrue();
-
-        page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
-
-        schema.Applies.Should().Be(1);
-        schema.LastConfirmation.Should().Be("localhost.marten");
-    }
-
-    /// <summary>
-    /// 1.2-UX-FIX-FU4: an apply refused because the tab is busy (a preview under way behind the dialog) closes the dialog all the same,
-    /// so a confirm is never dropped silently with the dialog left up. The confirm is handed to the page directly, as the dialog's own
-    /// guard would not let it through.
-    /// </summary>
-    [Fact]
-    public async Task A_confirm_refused_while_the_tab_is_busy_closes_the_dialog_and_applies_nothing()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.DatabaseIdentity = "localhost.marten";
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-        page.Find(".ms-schema-apply").Click();
-        page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is up");
-
-        schema.PreviewGate = new TaskCompletionSource<bool>();
-        ClickPreview(page);
-        page.WaitForAssertion(() => schema.Previews.Should().Be(2));
-
-        await page.InvokeAsync(() => page.FindComponent<DataStudio.Components.Shared.ConfirmDialog>().Instance.OnConfirm.InvokeAsync("localhost.marten"));
-
-        schema.Applies.Should().Be(0);
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("the dialog is closed, not left up over a dropped confirm");
-
-        schema.PreviewGate.SetResult(true);
-    }
-
-    [Fact]
-    public void Typing_the_wrong_identity_leaves_the_confirm_button_disabled()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-        page.Find(".ms-schema-apply").Click();
-        page.Find(".ms-confirm-input").Input("some other database");
-
-        page.Find(".ms-confirm-actions .ms-btn-danger").IsBlocked().Should().BeTrue();
-        schema.Applies.Should().Be(0);
     }
 
     /// <summary>
     /// The service refuses regardless of what was rendered, and the page has to say so rather than
     /// die silently (AGENTS.md hard rule 5).
     /// </summary>
-    [Fact]
-    public void A_capability_refusal_from_the_service_is_rendered_with_the_option_it_names()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.ApplyFailure = MartenSpine.Denied(
-            StudioCapability.ApplySchemaChanges,
-            CapabilityDenialReason.Disabled);
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-        page.Find(".ms-schema-apply").Click();
-        page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
-
-        page.Find(".ms-error-alert").TextContent.Should()
-            .Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-    }
-
-    [Fact]
-    public void An_insufficient_privilege_refusal_gets_a_sentence_rather_than_a_five_character_code()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.ApplyResult = new SchemaApplyResult(false, "Invalid", 1, "permission denied for schema studio", "42501");
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-        page.Find(".ms-schema-apply").Click();
-        page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
-
-        page.Markup.Should().Contain("may not change the schema");
-    }
-
     [Fact]
     public void The_Tables_tab_lists_the_document_tables_with_their_sizes_and_links_the_collection()
     {
@@ -486,17 +358,47 @@ public class SchemaPageTests
         schema.Checks.Should().Be(0);
         schema.Previews.Should().Be(0);
         schema.Ddls.Should().Be(0);
-        schema.Applies.Should().Be(0);
     }
 
     /// <summary>
-    /// P7-fix B2. The preview is the whole of what runs, so every statement in it that removes or
-    /// rewrites an object is listed in red and has to be acknowledged before Apply is even clickable.
+    /// The page reads and never writes: with every capability on and a migration previewed, each tab's buttons are the ones that check, preview, generate, copy and download.
+    /// </summary>
+    [Theory]
+    [InlineData("drift", "Check schema|Preview migration|Copy SQL|Download .sql")]
+    [InlineData("tables", "")]
+    [InlineData("indexes", "")]
+    [InlineData("functions", "")]
+    [InlineData("ddl", "Rebuild script|Copy SQL|Download .sql")]
+    public void No_tab_offers_a_write_with_every_capability_on(string tab, string buttons)
+    {
+        using var context = NewContext(out FakeSchemaDataService schema);
+        context.WithAllCapabilities();
+        schema.Preview = new MigrationPreview("drop index studio.hand_rolled_idx;", 1, [], "Update", null);
+        schema.Ddl = new DdlScript("create table studio.mt_doc_customer (id uuid);", null);
+        context.Navigate("/marten/schema?tab=" + tab);
+
+        var page = context.Render<SchemaPage>();
+        if (tab is "drift")
+        {
+            ClickPreview(page);
+        }
+        else if (tab is "ddl")
+        {
+            ClickButton(page, "Generate script");
+        }
+
+        page.FindAll("[data-ms-main] button.ms-btn").Select(static x => string.Join(' ', x.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries)))
+            .Should().Equal(buttons.Split('|', StringSplitOptions.RemoveEmptyEntries));
+        page.FindAll("[data-ms-main] input, .ms-btn-danger, .ms-menu-button, .ms-confirm-dialog, .ms-capability-disabled, .ms-write-refusal").Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// P7-fix B2: every statement of the preview that removes or rewrites an object is listed in red, to every visitor who sees the preview, over the SQL it comes from.
     /// </summary>
     [Fact]
-    public void A_destructive_migration_is_listed_in_red_and_Apply_waits_for_an_acknowledgement()
+    public void A_destructive_migration_is_listed_in_red_over_its_SQL_without_a_capability()
     {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
+        using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview(
             "drop index studio.hand_rolled_idx;\nalter table studio.mt_doc_customer drop column legacy_code;",
             1,
@@ -507,28 +409,46 @@ public class SchemaPageTests
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
 
-        page.Find(".ms-schema-destructive").TextContent.Should().Contain("removes or rewrites objects");
+        var alert = page.Find(".ms-schema-destructive");
+        alert.TextContent.Should().Contain("removes or rewrites objects");
+        alert.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a destructive list is a notice that stays visible");
         page.TextOfAll(".ms-destructive-kind").Should().Equal("drops an index", "drops a column");
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should()
-            .BeTrue("nothing may be applied before the destructive statements are acknowledged");
 
-        page.Find(".ms-destructive-ack input").Change(true);
-
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse();
+        string markup = page.Markup;
+        markup.IndexOf("ms-schema-destructive", StringComparison.Ordinal).Should().BeLessThan(markup.IndexOf("Migration SQL", StringComparison.Ordinal), "it is read before the script is copied");
     }
 
     [Fact]
-    public void A_migration_that_only_creates_things_needs_no_acknowledgement()
+    public void A_migration_that_only_creates_things_has_no_red_list()
     {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
+        using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
 
         var page = context.Render<SchemaPage>();
         ClickPreview(page);
 
-        page.FindAll(".ms-schema-destructive").Should().BeEmpty(
-            "a box people have to tick for the harmless case is a box nobody reads");
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse();
+        page.FindAll(".ms-schema-destructive").Should().BeEmpty("a warning on the harmless case is a warning nobody reads");
+    }
+
+    /// <summary>What the migration is and reaches opens beside the preview's heading, and it is never called additive (hard rule 14).</summary>
+    [Fact]
+    public void The_hint_beside_the_previews_heading_says_what_the_migration_reaches_and_that_it_is_not_additive()
+    {
+        using var context = NewContext(out FakeSchemaDataService schema);
+        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
+
+        var page = context.Render<SchemaPage>();
+        page.FindAll(".ms-heading-row").Should().BeEmpty("there is no migration to explain before a preview");
+        ClickPreview(page);
+
+        var row = page.Find(".ms-heading-row");
+        row.QuerySelector("h2")!.TextContent.Should().Be("Migration preview");
+        string hint = string.Join(' ', row.QuerySelector(".ms-hint-popover")!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        hint.Should().Contain("this database only").And.Contain("every tenant's tables and partitions")
+            .And.Contain("AutoCreate.CreateOrUpdate, never with AutoCreate.All")
+            .And.Contain("Data Studio runs none of it: the application does")
+            .And.Contain("CreateOrUpdate is not additive.").And.Contain("drop an index or a column")
+            .And.Contain("IgnoreIndex");
     }
 
     /// <summary>
@@ -552,7 +472,7 @@ public class SchemaPageTests
 
     /// <summary>The Indexes tab has to say the same thing the advice does.</summary>
     [Fact]
-    public void The_Indexes_tab_counts_the_indexes_an_apply_would_drop()
+    public void The_Indexes_tab_counts_the_indexes_a_migration_would_drop()
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Indexes = new SchemaIndexes(
@@ -701,16 +621,11 @@ public class SchemaPageTests
         throw new InvalidOperationException($"No toolbar button matching '{text}' was rendered.");
     }
 
-    private static StudioComponentContext NewContext(out FakeSchemaDataService schema, bool capabilities = false)
+    private static StudioComponentContext NewContext(out FakeSchemaDataService schema)
     {
         var fake = new FakeSchemaDataService();
         var context = new StudioComponentContext(services => services.AddSingleton<ISchemaDataService>(fake));
         context.WithStores("default");
-
-        if (capabilities)
-        {
-            context.WithAllCapabilities();
-        }
 
         schema = fake;
         return context;
@@ -745,77 +660,5 @@ public class SchemaPageTests
 
         page.FindAll(".ms-about").Should().BeEmpty();
         page.FindAll("[data-ms-main]").Should().ContainSingle();
-    }
-
-    /// <summary>Apply stands where it did, after the preview it reads, as a neutral button: the danger style is only the dialog's confirming button's. There is no menu with nothing else in it.</summary>
-    [Fact]
-    public void Apply_is_a_neutral_button_after_the_preview_and_there_is_no_menu()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.DatabaseIdentity = "localhost.marten";
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-
-        page.FindAll(".ms-menu-button").Should().BeEmpty("a menu with one item is no menu");
-        var apply = page.Find(".ms-schema-apply");
-        apply.TextContent.Trim().Should().Be("Apply 1 change(s)");
-        apply.HasAttribute("disabled").Should().BeFalse();
-        apply.ClassList.Should().NotContain("ms-btn-danger");
-        page.FindAll(".ms-btn-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
-
-        // After the preview's SQL: the words say "the SQL above", and the lock table is read before the button is reached.
-        string markup = page.Markup;
-        markup.IndexOf("ms-schema-apply\"", StringComparison.Ordinal).Should().BeGreaterThan(markup.IndexOf("Migration SQL", StringComparison.Ordinal));
-
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty();
-        page.Find(".ms-schema-apply").Click();
-        page.FindAll(".ms-confirm-dialog").Should().ContainSingle();
-        page.Find(".ms-confirm-actions .ms-btn-danger").Should().NotBeNull();
-    }
-
-    /// <summary>A destructive list has to be acknowledged: until then Apply is disabled; the alert itself stays in view.</summary>
-    [Fact]
-    public void A_destructive_list_keeps_its_alert_in_view_and_apply_waits_for_the_tick()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("drop index studio.hand_rolled_idx;", 1, [], "Update", null);
-
-        var page = context.Render<SchemaPage>();
-        ClickPreview(page);
-
-        page.Find(".ms-schema-destructive").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("a destructive list is a notice that stays visible");
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
-    }
-
-    /// <summary>The first sentence of the caution stands as a line beside Apply; the rest opens in the hint beside it - and "above" is true there again (hard rule 14).</summary>
-    [Fact]
-    public void The_first_sentence_of_the_caution_is_a_visible_line_beside_apply_and_the_rest_is_in_the_hint()
-    {
-        using var context = NewContext(out _, capabilities: true);
-
-        var page = context.Render<SchemaPage>();
-
-        var caution = page.Find(".ms-schema-caution");
-        caution.TextContent.Trim().Should().Be("CreateOrUpdate is not additive.");
-        caution.Closest("details, [hidden], [popover], .ms-about").Should().BeNull("the caution is a visible line");
-        caution.ParentElement!.QuerySelector(".ms-schema-apply").Should().NotBeNull("beside the Apply button");
-
-        var hint = caution.ParentElement!.QuerySelector(".ms-hint-popover")!;
-        hint.TextContent.Should().Contain("Applying runs Marten's own migration for this database only")
-            .And.Contain("drop an index or a column");
-    }
-
-    /// <summary>A capability that is off draws the neutral notice with the property, as the control it would have been is not on screen.</summary>
-    [Fact]
-    public void Apply_with_the_capability_off_is_the_notice_that_names_the_option()
-    {
-        using var context = NewContext(out _);
-
-        var page = context.Render<SchemaPage>();
-
-        page.Find(".ms-capability-disabled").TextContent.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll(".ms-schema-apply").Should().BeEmpty();
     }
 }

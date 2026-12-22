@@ -50,7 +50,7 @@ public class SqliteSettingsTests
 
     [Theory]
     [InlineData("EditDocuments")]
-    [InlineData("ApplySchemaChanges")]
+    [InlineData("ManageDeadLetters")]
     [InlineData("ViewDatabaseActivity")]
     [InlineData("RunLinqQueries")]
     public void A_capability_the_module_does_not_have_is_asked_about_loudly(string name)

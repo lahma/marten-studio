@@ -8,14 +8,14 @@
     file holds. Per database file, never per store.
 
     Nothing runs on navigation. Check schema reads the file's catalog and Preview migration renders the SQL Fisher's migration would run, both on Data Studio's own read-only connection
-    (D52): neither changes the file, and a file that does not exist is shown as not created and never opened or created. Apply is the one write, in SchemaApplyPanel, gated in the service.
+    (D52): neither changes the file, and a file that does not exist is shown as not created and never opened or created. Nothing on the page writes.
 
     What the page shows of one scope is SchemaBody, keyed on the scope.
 *@
 
 <PageTitle>Schema</PageTitle>
 
-@* UX3-STORE-REPORTS (D55, the report shape): the page's lead is its About (word for word), and the body, which holds the checks, the preview and the apply menu, is the main content. *@
+@* UX3-STORE-REPORTS (D55, the report shape): the page's lead is its About (word for word), and the body, which holds the check and the preview, is the main content. *@
 
 <div class="ms-page ms-fisher-schema">
     <PageHeader Title="Schema" AboutKey="fisher/schema">

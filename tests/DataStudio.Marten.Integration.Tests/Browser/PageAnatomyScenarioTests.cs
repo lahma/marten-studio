@@ -3000,7 +3000,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             // The About is closed until asked for and holds what the empty state's description said.
             (await page.Locator(".ms-about").IsHiddenAsync()).Should().BeTrue();
 
-            // Apply is not in the first screen's toolbar: it stands after the preview it reads, so there is no menu on the page.
+            // The page only reads: there is no menu on it.
             (await page.Locator(".ms-menu-button").CountAsync()).Should().Be(0);
         });
     }

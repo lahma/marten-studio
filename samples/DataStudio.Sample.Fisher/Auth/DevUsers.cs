@@ -27,13 +27,10 @@ internal static class DevUsers
     /// <summary>May change documents (<c>EditDocuments</c>, <c>DeleteDocuments</c>).</summary>
     public const string WriteScope = "studio:write";
 
-    /// <summary>May apply schema changes (<c>ApplySchemaChanges</c>).</summary>
-    public const string OperateScope = "studio:operate";
-
     private static readonly Dictionary<string, string[]> Users = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["admin"] = [ReadScope, BrowseScope, SqlScope, WriteScope, OperateScope],
-        ["ops"] = [ReadScope, BrowseScope, OperateScope],
+        ["admin"] = [ReadScope, BrowseScope, SqlScope, WriteScope],
+        ["ops"] = [ReadScope, BrowseScope],
         ["viewer"] = [ReadScope]
     };
 

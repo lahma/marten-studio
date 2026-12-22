@@ -140,7 +140,7 @@ src/DataStudio.Fisher/                        The Fisher module's Razor Class Li
                                          pages over a Fisher store's files, on the SQLite module, the store kit, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
 src/DataStudio.Fisher/Components/             The module's own Razor imports
 src/DataStudio.Fisher/Components/Pages/       Holds only Schema/ below: the module's home is the store kit's overview, served at fisher
-src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only, and its apply panel
+src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only
 src/DataStudio.Fisher/Internal/               The version guard; Sql/ below
 src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4), on the SQLite module's read-only connection, never Fisher's own: the reads of documents, streams, events, tags, natural keys, dead letters and progression, tenant discovery and the read of a tenant registry (D54)
 src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes; the store registry, the sources over each store's files and tenancy
@@ -149,7 +149,7 @@ src/DataStudio.Fisher/Services/Database/      Which tables of a file are the sto
 src/DataStudio.Fisher/Services/Documents/     The documents on the store kit (IDocumentDataService and its writes): the collections as a file has them, the foreign keys, the rail, counts, list, document, probes and Find; the writes through Fisher's own diagnostics writer, gated and audited (D54)
 src/DataStudio.Fisher/Services/Events/        The Events area on the store kit: the shape, streams, feed, types, tags, natural keys, dead letters (read-only) and the event flow; time travel and the stepper, with no session; on the guarded read connection (D54)
 src/DataStudio.Fisher/Services/Projections/   The projections' service on a Fisher store: the static model and the progression reads, the application's coordinator and daemon (found, never built), the controls and corrections each named in D54's allow-list, the whole-file reach and the live tracker lease
-src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection, and the one gated apply per database file (D54)
+src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection (D54)
 src/DataStudio.Fisher/Services/Shapes/        The shape checks on the store kit: the documents' (a bounded sample through the store's serializer and back) and the events' (a first cut)
 src/DataStudio.Fisher/Services/Tenants/       The Tenants overview service: tenants placed in their files, volumes gated on BrowseDatabase and audited once (D54)
 
@@ -229,7 +229,7 @@ tests/DataStudio.Fisher.Tests/Sample/        The Fisher sample host started as a
 tests/DataStudio.Fisher.Tests/Services/       The module's services in a host, on real Fisher-made files
 tests/DataStudio.Fisher.Tests/Services/Documents/  The documents' reads: the rail, counts, list paging, one document, related, probes, Find and N6
 tests/DataStudio.Fisher.Tests/Services/Events/  The event services on real Fisher-made files: the reads (N6, N8, the feed, tags, natural keys, dead letters, the flow), time travel and the stepper, every tenancy and every refusal
-tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell; the Schema service's check, preview and gated apply
+tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell; the Schema service's check and preview
 tests/DataStudio.Fisher.Tests/Pages/          The module's pages in bUnit, over real Fisher-made files: the Schema page's states and words
 tests/DataStudio.Fisher.Tests/Sql/            The module's reads on real Fisher-made files, and the rule that a read leaves the file alone (D54)
 tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated

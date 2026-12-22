@@ -24,9 +24,6 @@ internal enum StudioCapability
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     ManageDeadLetters,
 
-    /// <summary>Apply pending schema migrations to the database.</summary>
-    ApplySchemaChanges,
-
     /// <summary>Run read-only SQL from the query page, inside a read-only transaction under a statement timeout.</summary>
     RunSql,
 

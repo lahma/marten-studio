@@ -113,7 +113,6 @@ write policy by name and is written to the audit log whether it succeeds, fails 
 |---|---|
 | `EditDocuments` | Edit a document's JSON and save it through the store's own diagnostics writer, behind a round-trip diff and a version check. |
 | `DeleteDocuments` | Delete, soft-delete and undelete a document, and delete the selection. |
-| `ApplySchemaChanges` | Apply a store's pending schema changes to one file, behind a typed confirmation. |
 | `BrowseDatabase` | A read authorized like a write: the rows of the file's browsable tables and views, their definitions, the sizes the Storage page measures, and the per-tenant volumes. |
 | `ViewDefinitions` | A read authorized like a write: the definitions alone, with no row. `BrowseDatabase` implies it. |
 | `RunSql` | A read authorized like a write: the SQL console. |
@@ -131,8 +130,7 @@ a tenant. Almost every "preview" and every read of a store's own diagnostics doe
 somebody opened a page. A page for a table that has not been created says so and shows nothing; a file that does not exist is never opened.
 
 What does write is a capability's: each is gated in the service layer, audited, and goes through Fisher's own call (an edit through the store's diagnostics
-writer, a schema change through Fisher's migration). Where such a call would make Fisher create a table, the
-module refuses and says to apply the schema first.
+writer). Where such a call would make Fisher create a table, the module refuses and says to apply the schema from the application first.
 
 ## The pages
 
@@ -214,11 +212,10 @@ The store's configuration as the options declare it, one value at a time: what t
 
 `/fisher/schema` compares one file with what this application's Fisher options declare: the event store, the document types and the projections' tables.
 **Check schema** reads the file's catalog on the guarded connection and changes nothing, **Preview migration** renders the SQL Fisher's own migration would run
-without running it, and a file that does not exist is not created. **Apply** (`ApplySchemaChanges`) runs Fisher's migration for **that one file**, with
-`AutoCreate.CreateOrUpdate`, behind a typed confirmation of the file, the store and the database; it never applies `All`, and **it is never additive**: Fisher's
-SQLite migration can rebuild a table (create it again, copy its rows across, replace the old one) and can drop a column or an index the options do not declare.
-Read the SQL; take a copy of the file first if you cannot afford to lose it. A runtime tenant's file is applied only where the tenant source reports it, and Fisher keeps
-that tenant registered afterwards (the page says so). Every apply is audited and logged (event 9802).
+without running it, and a file that does not exist is not created. The page runs no migration: the application does, with `ApplyAllDatabaseChangesOnStartup()` or
+`store.ApplyAllConfiguredChangesToDatabaseAsync(ct)`, which brings every file of the store to its options. The preview is rendered with `AutoCreate.CreateOrUpdate`,
+never `All`, and **that is not additive**: Fisher's SQLite migration can rebuild a table (create it again, copy its rows across, replace the old one) and can drop a
+column or an index the options do not declare. Read the SQL; take a copy of the file first if you cannot afford to lose it.
 
 ### The SQLite pages
 
@@ -242,7 +239,7 @@ Query is in the rail while `RunSql` is effectively on, as the SQLite module's ow
 | `StoreAuthorizationPolicy` | `null` | Policy evaluated against `FisherStoreResource` before a store, database or tenant is listed or read. |
 | `WriteAuthorizationPolicy` | `null` | Policy evaluated against `FisherStoreResource` with the capability named. Falls back to `StoreAuthorizationPolicy`. |
 | `ReadOnly` | `false` | Turns this module's capabilities off, whatever `Capabilities` says. `DataStudioOptions.ReadOnly` does the same for every module. |
-| `Capabilities` | all off | The eight in [Capabilities](#capabilities). |
+| `Capabilities` | all off | The five in [Capabilities](#capabilities). |
 | `QueryTimeout` | 30 s | The longest any one read runs before the studio interrupts it. 1 second … 10 minutes. |
 | `DefaultPageSize` | `50` | Rows per page when a grid is first shown. 1 … `MaxPageSize`. |
 | `MaxPageSize` | `500` | The largest page size a visitor may ask for. 1 … 5000. |
@@ -262,7 +259,7 @@ space (the shared database and store events, such as 9200-9205, 9210 and 9235-92
 |---|---|---|
 | 9800 | Debug | The tenant registry of a store could not be read (the exception's type only). |
 | 9801 | Debug | The tenant ids of a database could not be read (the exception's type only). |
-| 9802 | Information | A user applied schema changes to one file of a store (the Schema page). |
+| 9802 | - | Retired in 3.3.0 (a schema apply); never reused. |
 | 9803 | Warning | A saved document dropped properties its type has no member for. |
 | 9804 | - | Retired in 3.2.0 (a daemon control); never reused. |
 | 9805 | - | Retired in 3.2.0 (an orphaned progression row's removal); never reused. |

@@ -2,18 +2,17 @@
 namespace DataStudio.Marten.Services.Schema;
 
 /// <summary>One statement in a migration that removes nothing but is worth reading before it runs.</summary>
-/// <param name="Kind">What it does, in the words the apply section uses.</param>
+/// <param name="Kind">What it does, in the words the page uses.</param>
 /// <param name="Statement">The line from the script, trimmed.</param>
 internal sealed record MigrationNote(string Kind, string Statement);
 
 /// <summary>
-/// The statements of a migration that change nothing a person made but that they should know about before applying it,
+/// The statements of a migration that change nothing a person made but that they should know about before running it,
 /// and what the Schema screen's buttons may create on the way.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Notes, not alarms.</b> <see cref="Find" /> lists what removes or rewrites something, and the apply waits for a tick
-/// against it. These are listed beside it and ask for nothing: an index build that makes writers wait, and the
+/// <b>Notes, not alarms.</b> <see cref="Find" /> lists what removes or rewrites something. These are listed beside it: an index build that makes writers wait, and the
 /// partition-index rebuild that looks like a drop and is not. Like <see cref="Find" />, a text scan of SQL Weasel wrote,
 /// not a parser - nothing is authorized or refused by what it finds.
 /// </para>

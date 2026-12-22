@@ -34,6 +34,35 @@ await session.SaveChangesAsync(ct);
 > Compacting deletes the events it folds into the snapshot. Name the stream's own aggregate type, and take a backup first or
 > give the request an `Archiver` when the events may be needed again.
 
+## Removed in `3.3.0`: applying schema changes
+
+The Schema page of the Marten and Fisher modules checks a database against the configuration, previews the migration's SQL and
+runs none of it. `MartenCapabilities` and `FisherCapabilities` lose `ApplySchemaChanges`: delete the line that sets it. `All()`
+still compiles, and turns on what is left. A policy that answered for that capability name is no longer asked for it. Log events
+9206 (Marten) and 9802 (Fisher) are no longer written, and their ids are never reused.
+
+The application runs the migration: at startup with `ApplyAllDatabaseChangesOnStartup()` on what `AddMarten()` or `AddFisher()`
+returns, from JasperFx's command line (`dotnet run -- db-patch` to review it, `dotnet run -- db-apply` to run it), or from its
+own code. On a Marten store:
+
+```csharp
+await store.Storage.ApplyAllConfiguredChangesToDatabaseAsync(AutoCreate.CreateOrUpdate); // every database of the store
+
+var database = await store.Storage.FindOrCreateDatabase(tenantId);                       // or one tenant's database
+await database.ApplyAllConfiguredChangesToDatabaseAsync(AutoCreate.CreateOrUpdate, ct: ct);
+```
+
+On a Fisher store, every file the store uses:
+
+```csharp
+await store.ApplyAllConfiguredChangesToDatabaseAsync(ct);
+```
+
+> [!WARNING]
+> `CreateOrUpdate`, which the preview is rendered under, is not additive: it can drop an index or a column the configuration does
+> not declare. Without a mode the call uses the store's own `AutoCreateSchemaObjects`, and `AutoCreate.All` may drop and recreate
+> a whole table.
+
 # Upgrading to 3.2
 
 ## Removed in `3.2.0`: the projection daemon's controls

@@ -64,30 +64,26 @@ public partial class RefusalLogValuesTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // The Marten module's own audit events.
+    // The Marten module's own audit event.
 
     [Fact]
-    public void The_Marten_audit_events_write_the_user_and_the_scope_escaped_and_bounded()
+    public void The_Marten_audit_event_writes_the_user_and_the_scope_escaped_and_bounded()
     {
         CapturingLoggerProvider captured = new();
         ILogger logger = captured.CreateFactory().CreateLogger("marten");
 
-        logger.SchemaChangeApplied(HostileStoreKey, HostileStoreKey, HostileDatabaseId, "applied");
         logger.DaemonControlRequested(HostileStoreKey, "Rewind", "DailySales", HostileStoreKey, HostileDatabaseId);
 
-        captured.Entries.Select(static x => x.EventId.Id).Should().Equal(9206, 9209);
-
-        foreach (CapturedLogEntry entry in captured.Entries)
-        {
-            HasRawControl(entry.Message).Should().BeFalse("event {0} writes the user escaped", entry.EventId.Id);
-            entry.Message.Should().Contain(StudioLogValue.Cap(HostileStoreKey)).And.Contain(StudioLogValue.Cap(HostileDatabaseId));
-            entry.Message.Length.Should().BeLessThan(3 * StudioLogValue.MaxTextLength);
-        }
+        CapturedLogEntry entry = captured.Entries.Should().ContainSingle().Which;
+        entry.EventId.Id.Should().Be(9209);
+        HasRawControl(entry.Message).Should().BeFalse("9209 writes the user escaped");
+        entry.Message.Should().Contain(StudioLogValue.Cap(HostileStoreKey)).And.Contain(StudioLogValue.Cap(HostileDatabaseId));
+        entry.Message.Length.Should().BeLessThan(3 * StudioLogValue.MaxTextLength);
     }
 
-    /// <summary>The generated templates behind the Marten audit events are called by their capping wrappers alone.</summary>
+    /// <summary>The generated template behind the Marten audit event is called by its capping wrapper alone.</summary>
     [Fact]
-    public void Only_the_Marten_wrappers_call_the_raw_templates()
+    public void Only_the_Marten_wrapper_calls_the_raw_template()
     {
         List<string> raw = [];
 
@@ -97,23 +93,20 @@ public partial class RefusalLogValuesTests
             raw.AddRange(RawTemplateCall().Matches(code).Select(x => SourceScanner.Relative(file) + ": " + x.Value));
         }
 
-        raw.Should().BeEmpty("9206 and 9209 go through MartenLog's wrappers, which cap the user and the scope");
+        raw.Should().BeEmpty("9209 goes through MartenLog's wrapper, which caps the user and the scope");
 
         string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")));
-        RawTemplateCall().Matches(martenLog).Should().HaveCount(2, "each wrapper calls its template once");
+        RawTemplateCall().Matches(martenLog).Should().ContainSingle("the wrapper calls its template once");
 
-        foreach (string wrapper in new[] { "SchemaChangeApplied", "DaemonControlRequested" })
-        {
-            Regex.IsMatch(martenLog, @"public static void " + wrapper + @"\(this ILogger logger, string user[^{]*\{\s*\([^;]*StudioLogValue\.Cap\(user\)")
-                .Should().BeTrue("the {0} wrapper caps the user before it writes", wrapper);
-        }
+        Regex.IsMatch(martenLog, @"public static void DaemonControlRequested\(this ILogger logger, string user[^{]*\{\s*\([^;]*StudioLogValue\.Cap\(user\)")
+            .Should().BeTrue("the wrapper caps the user before it writes");
 
         string write = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "Documents", "DocumentWriteService.cs")));
         Regex.IsMatch(write, @"\.DocumentWriteRoundTripDropped\(\s*StudioLogValue\.Cap\(UserName\(\)\)").Should().BeTrue(
             "9211, a Warning, writes the user capped; its type and id already go through WriteAuditText.Sanitize");
     }
 
-    [GeneratedRegex(@"\.\s*(?:SchemaChangeApplied|DaemonControlRequested)Raw\s*\(", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\.\s*DaemonControlRequestedRaw\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex RawTemplateCall();
 
     // ---------------------------------------------------------------------------------------------------------------

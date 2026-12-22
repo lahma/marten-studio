@@ -61,9 +61,9 @@ public class SchemaScriptGatePageTests
     }
 
     [Fact]
-    public void The_Drift_tab_draws_a_withheld_preview_as_the_refusal_and_leaves_nothing_to_apply()
+    public void The_Drift_tab_draws_a_withheld_preview_as_the_refusal_and_offers_nothing_to_copy()
     {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
+        using var context = NewContext(out FakeSchemaDataService schema);
         schema.Preview = MigrationPreview.Refused(new SchemaScriptRefusal(
             DatabaseRefusal.WritePolicy,
             SchemaScriptGate.HiddenTypesDenial(SchemaScript.Preview, DatabaseRefusal.WritePolicy, null)));
@@ -73,43 +73,8 @@ public class SchemaScriptGatePageTests
 
         page.Find(".ms-schema-refusal").TextContent.Should().Contain("MartenOptions.WriteAuthorizationPolicy");
         page.FindAll(".ms-sql-text").Should().BeEmpty();
-        page.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeTrue();
+        page.FindAll("[data-ms-main] button.ms-btn").Should().HaveCount(2, "Check and Preview are all that is left to press");
     }
-
-    /// <summary>The apply is refused by the service with a sentence, which the tab puts on screen.</summary>
-    [Fact]
-    public void A_refused_apply_is_drawn_with_the_refusal_sentence()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-        schema.ApplyResult = SchemaApplyResult.Refused(new SchemaScriptRefusal(
-            DatabaseRefusal.StorePolicy, SchemaScriptGate.StorePolicyDenial(SchemaScript.Apply)));
-
-        var page = RenderTab(context, "drift");
-        ClickButton(page, "Preview migration");
-        page.Find(".ms-schema-apply").Click();
-        page.Find(".ms-confirm-input").Input("localhost.marten");
-        page.Find(".ms-confirm-actions .ms-btn-danger").Click();
-
-        page.Find(".ms-alert-error[role=status]").TextContent.Should().Contain("The migration an apply runs spans every tenant");
-    }
-
-    /// <summary>R2: the dialog says what an apply reaches - the whole database, every tenant - before anybody types.</summary>
-    [Fact]
-    public void The_apply_dialog_says_it_migrates_the_whole_database_for_every_tenant()
-    {
-        using var context = NewContext(out FakeSchemaDataService schema, capabilities: true);
-        schema.Preview = new MigrationPreview("create index x on y (z);", 1, [], "Update", null);
-
-        var page = RenderTab(context, "drift");
-        ClickButton(page, "Preview migration");
-        page.Find(".ms-schema-apply").Click();
-
-        page.Find(".ms-confirm-dialog").TextContent.Should()
-            .Contain("the whole database, every tenant's tables and partitions included");
-        page.Markup.Should().Contain("every tenant's</strong> tables and partitions");
-    }
-
     // ------------------------------------------------------------------------------------------------
     // Item 2: the tenancy tables' figures
     // ------------------------------------------------------------------------------------------------
@@ -268,16 +233,11 @@ public class SchemaScriptGatePageTests
         throw new InvalidOperationException($"No toolbar button matching '{text}' was rendered.");
     }
 
-    private static StudioComponentContext NewContext(out FakeSchemaDataService schema, bool capabilities = false)
+    private static StudioComponentContext NewContext(out FakeSchemaDataService schema)
     {
         var fake = new FakeSchemaDataService();
         var context = new StudioComponentContext(services => services.AddSingleton<ISchemaDataService>(fake));
         context.WithStores("default");
-
-        if (capabilities)
-        {
-            context.WithAllCapabilities();
-        }
 
         schema = fake;
         return context;

@@ -42,7 +42,7 @@ public class SchemaHealthColumnsLiveTests(PostgresFixture postgres)
         stats.ToastBytes.Should().BeGreaterThanOrEqualTo(0);
         stats.StorageParameters.Should().ContainSingle(static x => x.Name == "autovacuum_enabled")
             .Which.Should().Be(new StorageParameterState("autovacuum_enabled", null, "false", StorageParameterStatus.SetOutsideMarten),
-                "set by hand and not declared: an apply does not reset it unless the apply rebuilds the table");
+                "set by hand and not declared: a migration does not reset it unless it rebuilds the table");
         stats.DeclaredParametersKnown.Should().BeTrue("a document mapping declares its storage parameters since Marten 9.47");
     }
 

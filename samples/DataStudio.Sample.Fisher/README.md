@@ -37,11 +37,11 @@ To try it without an application, run the sample once with its own folder, copy 
 
 Sign in at `/login` as `admin`, `ops` or `viewer` - the password is the user name.
 
-| User | May open the studio | `BrowseDatabase` | `RunSql` | Change documents and streams | Steer the daemon and the schema |
-|---|---|---|---|---|---|
-| `admin` | yes | yes | yes | yes | yes |
-| `ops` | yes | yes | no | no | yes |
-| `viewer` | yes | no | no | no | no |
+| User | May open the studio | `BrowseDatabase` | `RunSql` | Change documents |
+|---|---|---|---|---|
+| `admin` | yes | yes | yes | yes |
+| `ops` | yes | yes | no | no |
+| `viewer` | yes | no | no | no |
 
 All the capabilities are on (`FisherCapabilities.All()`); the write policy, `DataStudioCapability`, is asked about each one by name against a `FisherStoreResource` and answers from the
 user's scopes. `ViewDefinitions`, which the demo's users hold no scope for, is refused: they read definitions through `BrowseDatabase`, which implies it.

@@ -1342,12 +1342,6 @@ body {
     color: var(--ms-color-danger);
 }
 
-.ms-alert-success {
-    background-color: var(--ms-color-success-bg);
-    border-color: var(--ms-color-success);
-    color: var(--ms-color-success);
-}
-
 .ms-alert-warning {
     background-color: var(--ms-color-warning-bg);
     border-color: var(--ms-color-warning);
@@ -3913,15 +3907,6 @@ a.ms-event-chip:focus-visible {
     font-family: var(--ms-font-mono);
     font-size: var(--ms-font-size-xs);
     word-break: break-word;
-}
-
-.ms-destructive-ack {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--ms-space-sm);
-    font-size: var(--ms-font-size-sm);
-    font-weight: var(--ms-font-weight-medium);
-    cursor: pointer;
 }
 
 .ms-index-definition {
@@ -8934,7 +8919,7 @@ a.ms-row-ref-key:hover {
 /* --------------------------------------------------------------------------
    The capability chip's popover
 
-   Each option's full name - "MartenOptions.Capabilities.ApplySchemaChanges"
+   Each option's full name - "MartenOptions.Capabilities.ViewDatabaseActivity"
    - is the thing a host has to type, and at 420 px it was cut off at the
    popover's edge in both themes. The popover is as wide as its longest line
    up to 40rem, and never wider than the viewport; a name that still does not
@@ -15426,7 +15411,7 @@ dialog.ms-modal::backdrop {
     margin: 0;
 }
 
-/* The Schema apply notes: the summary of the locks and the advice that goes with it. */
+/* The migration preview's notes: the summary of the locks and the advice that goes with it. */
 .ms-schema-lock-summary {
     margin: var(--ms-space-sm) 0 var(--ms-space-xs);
 }
@@ -15479,11 +15464,6 @@ dialog.ms-modal::backdrop {
 
 .ms-projections-table .ms-shard-progress-bar {
     min-width: 3rem;
-}
-
-/* Schema › Drift: air above the Apply heading, which sat flush against the drift table or the preview above it. */
-.ms-schema-apply-heading {
-    margin-top: var(--ms-space-xl);
 }
 
 /* ===== 1.2-FINAL-FIX-4 Projections: Version and Shards move into the name cell ===== */
@@ -18704,15 +18684,6 @@ dialog.ms-modal::backdrop {
 }
 
 /* ===== UX3-STORE-REPORTS: Configuration, Schema, Dead letters and Event flow are lists and reports (D55) ===== */
-
-/* Apply, the first sentence of its caution, the hint with the rest and its refusal stand in one wrapping row under the notes they follow. */
-.ms-schema-apply-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ms-space-sm);
-    margin-bottom: var(--ms-space-md);
-}
 
 /* A heading and the hint that explains its section stand side by side in one row; the hint is never inside the heading, whose case, spacing and accessible name are its own. */
 .ms-heading-row {

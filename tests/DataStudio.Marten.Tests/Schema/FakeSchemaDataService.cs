@@ -1,5 +1,4 @@
 using DataStudio.Marten.Services.Schema;
-using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Schema;
@@ -9,9 +8,8 @@ namespace DataStudio.Marten.Tests.Schema;
 /// </summary>
 /// <remarks>
 /// Hand-written rather than a mocking framework's call matcher (AGENTS.md's package budget says so): the
-/// data seam is our own interface, the whole fake fits on a screen, and what it records is exactly the
-/// two things the page tests are about - whether the page called the service at all, and what it did
-/// with the answer.
+/// data seam is our own interface, the whole fake fits on a screen, and what it records is exactly what
+/// the page tests are about - whether the page called the service at all.
 /// </remarks>
 internal sealed class FakeSchemaDataService : ISchemaDataService
 {
@@ -33,24 +31,11 @@ internal sealed class FakeSchemaDataService : ISchemaDataService
     /// <summary>What <see cref="DdlAsync" /> answers.</summary>
     public DdlScript Ddl { get; set; } = DdlScript.Empty;
 
-    /// <summary>The database identity the apply dialog makes a person type.</summary>
-    public string DatabaseIdentity { get; set; } = "localhost.marten";
-
-    /// <summary>What <see cref="ApplyAsync" /> throws, when a test is about a refusal.</summary>
-    public Exception? ApplyFailure { get; set; }
-
-    /// <summary>What <see cref="ApplyAsync" /> answers when it does not throw.</summary>
-    public SchemaApplyResult ApplyResult { get; set; } =
-        new(Succeeded: true, "Update", 2, "Applied to localhost.marten. Weasel reported Update.", null);
-
     /// <summary>How many times each method was called.</summary>
     public int Checks { get; private set; }
 
     /// <inheritdoc cref="Checks" />
     public int Previews { get; private set; }
-
-    /// <inheritdoc cref="Checks" />
-    public int Applies { get; private set; }
 
     /// <summary>
     /// How many times the DDL script was asked for.
@@ -61,41 +46,16 @@ internal sealed class FakeSchemaDataService : ISchemaDataService
     /// </remarks>
     public int Ddls { get; private set; }
 
-    /// <summary>What the last apply was given as the typed confirmation.</summary>
-    public string? LastConfirmation { get; private set; }
-
     public Task<SchemaCheck> CheckAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Checks++;
         return Task.FromResult(Check);
     }
 
-    /// <summary>A gate the next previews wait on, when set: how a test keeps the tab busy while a dialog is open.</summary>
-    public TaskCompletionSource<bool>? PreviewGate { get; set; }
-
-    public async Task<MigrationPreview> PreviewAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    public Task<MigrationPreview> PreviewAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Previews++;
-
-        if (PreviewGate is { } gate)
-        {
-            await gate.Task.Bounded();
-        }
-
-        return Preview;
-    }
-
-    public Task<SchemaApplyResult> ApplyAsync(
-        StudioScope scope,
-        string confirmation,
-        CancellationToken cancellationToken = default)
-    {
-        Applies++;
-        LastConfirmation = confirmation;
-
-        return ApplyFailure is null
-            ? Task.FromResult(ApplyResult)
-            : Task.FromException<SchemaApplyResult>(ApplyFailure);
+        return Task.FromResult(Preview);
     }
 
     public Task<SchemaTables> TablesAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
@@ -132,5 +92,5 @@ internal sealed class FakeSchemaDataService : ISchemaDataService
     }
 
     public Task<string> DatabaseIdentityAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
-        Task.FromResult(DatabaseIdentity);
+        Task.FromResult("localhost.marten");
 }

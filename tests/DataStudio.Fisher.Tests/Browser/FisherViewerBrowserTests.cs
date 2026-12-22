@@ -26,7 +26,7 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
     }
 
     [BrowserFact]
-    public async Task A_viewer_cannot_apply_a_schema_and_is_told_why_and_the_projections_and_stream_pages_have_nothing_to_refuse()
+    public async Task The_projections_stream_and_schema_pages_have_nothing_to_refuse_a_viewer()
     {
         await RunAsync("fisher-viewer-operations", "viewer", async studio =>
         {
@@ -43,7 +43,8 @@ public sealed class FisherViewerBrowserTests(BrowserSuiteFixture fixture) : Fish
             await HasCountAsync(studio.Page.Locator(".ms-stream-page .ms-write-refusal, .ms-stream-page .ms-page-head [role='menuitem']"), 0);
 
             await OpenAsync(studio, "schema");
-            await DisabledAsync(studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Apply changes" }));
+            await HasCountAsync(studio.Page.Locator(".ms-schema-toolbar [data-action='check']"), 1);
+            await HasCountAsync(studio.Page.Locator(".ms-fisher-schema .ms-write-refusal, .ms-fisher-schema .ms-capability-disabled, .ms-fisher-schema [data-action='apply']"), 0);
 
             await AssertNoForeignWordsAsync(studio);
             studio.AssertClean("a viewer opening the operations pages");

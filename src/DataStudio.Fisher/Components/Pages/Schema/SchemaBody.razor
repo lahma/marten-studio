@@ -8,12 +8,12 @@
 @inject StudioState State
 
 @*
-    Everything the Schema page shows about ONE scope, in a component the page keys on that scope: the check, the preview and the apply panel were all read or
-    made for one file, so when the visitor switches database, store or tenant this component is thrown away and a fresh one - "not checked", nothing to apply - takes its place. Nothing here can
+    Everything the Schema page shows about ONE scope, in a component the page keys on that scope: the check and the preview were read
+    for one file, so when the visitor switches database, store or tenant this component is thrown away and a fresh one - "not checked" - takes its place. Nothing here can
     outlive the scope it was made for, and a result that comes back after the scope moved is dropped, not shown under the new one.
 *@
 
-@* UX3-STORE-REPORTS (D55): the body is the page's main content, and the apply panel stands where it did, after the preview it reads. *@
+@* UX3-STORE-REPORTS (D55): the body is the page's main content. *@
 <div data-ms-main>
     <div class="ms-schema-toolbar">
         <span class="@("ms-chip ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
@@ -154,7 +154,12 @@
     else if (previewed && preview is not null)
     {
         <section class="ms-section" aria-labelledby="schema-preview-title" data-section="preview">
-            <h2 class="ms-section-title" id="schema-preview-title">Migration preview</h2>
+            <div class="ms-heading-row">
+                <h2 class="ms-section-title" id="schema-preview-title">Migration preview</h2>
+                <InfoHint Label="About this migration">
+                    <span data-note="migration">@FisherWords.SchemaMigrationNote</span>
+                </InfoHint>
+            </div>
 
             @if (preview.Notice is { Length: > 0 } previewNotice)
             {
@@ -167,6 +172,8 @@
 
             @if (preview.HasSql)
             {
+                <p class="ms-schema-note ms-schema-caution" data-note="caution">@FisherWords.SchemaMigrationCaution</p>
+
                 <div class="ms-schema-toolbar">
                     <span class="ms-schema-note">@preview.ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) object(s). @FisherWords.SchemaPreviewNote</span>
                     <span class="ms-schema-toolbar-spacer"></span>
@@ -184,19 +191,12 @@
             }
         </section>
     }
-
-    <SchemaApplyPanel FileName="@FileName"
-                      ConfirmationPhrase="@ConfirmationPhrase"
-                      HasSql="@(preview?.HasSql ?? false)"
-                      ObjectCount="@(preview?.ObjectCount ?? 0)"
-                      RuntimeTenant="@check?.File?.RuntimeTenant"
-                      OnApplied="OnAppliedAsync" />
 </div>
 
 @code {
     private readonly CancellationTokenSource lifetime = new();
 
-    /// <summary>The scope this component was made for: every read and every apply on this page is for it, and a result that comes back after the visitor moved on is dropped.</summary>
+    /// <summary>The scope this component was made for: every read on this page is for it, and a result that comes back after the visitor moved on is dropped.</summary>
     private StudioScope? scope;
 
     private FisherSchemaCheck? check;
@@ -207,8 +207,6 @@
     private string? error;
 
     private string FileName => check?.File?.FileName ?? string.Empty;
-
-    private string ConfirmationPhrase => check?.File?.ConfirmationPhrase ?? string.Empty;
 
     private string DownloadName => "fisher-migration-" + (FileName.Length == 0 ? "schema" : FileName.Replace('/', '-').Replace('\\', '-')) + ".sql";
 
@@ -255,7 +253,7 @@
     {
         FisherSchemaPreview result = await SchemaData.PreviewAsync(scopeNow, token);
 
-        // The file's name is what the apply's confirmation asks for, and a visitor who previews first need not check first.
+        // The file's name is what the script is downloaded as, and a visitor who previews first need not check first.
         FisherSchemaCheck? read = check is null ? await SchemaData.CheckAsync(scopeNow, token) : null;
 
         if (IsCurrent)
@@ -263,20 +261,6 @@
             preview = result;
             previewed = true;
             check ??= read;
-        }
-    });
-
-    /// <summary>The file has moved, so the two things on screen that described the old one are wrong: read them again.</summary>
-    private Task OnAppliedAsync() => RunAsync("Reading the catalog...", async (scopeNow, token) =>
-    {
-        FisherSchemaCheck read = await SchemaData.CheckAsync(scopeNow, token);
-        FisherSchemaPreview result = await SchemaData.PreviewAsync(scopeNow, token);
-
-        if (IsCurrent)
-        {
-            check = read;
-            preview = result;
-            previewed = true;
         }
     });
 

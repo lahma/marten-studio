@@ -171,8 +171,8 @@ and Marten's own feature schemas, and `Check`, `Preview` and `DDL` sit behind bu
 button what they may create. What those three show spans the whole database — every tenant's partition by
 name, every document type's table — so they answer only a visitor the store policy allows for the database
 with no tenant selected, and, while `IsDocumentTypeVisible` hides a document type, one past the database
-browser's gate (`Capabilities.BrowseDatabase` and the write policy). An apply migrates the whole database,
-every tenant, whichever tenant is selected, so both policies are asked about the database as a whole.
+browser's gate (`Capabilities.BrowseDatabase` and the write policy). Both policies are asked about the
+database as a whole, whichever tenant is selected.
 *Tables* says whose each table is by the database browser's rules, rolls partitions into their parent
 without listing them, leaves hidden document types out, and shows a partition count or a Marten tenancy
 table's row count only past that gate, because either is the number of tenants. *Functions* reads a body
@@ -187,16 +187,18 @@ browser shows it once `Capabilities.BrowseDatabase` is on, the write policy pass
 admits that schema. The tables-and-indexes health checks cover it, and show their findings about it only
 to a visitor past that same gate.
 
-> **An apply runs under `AutoCreate.CreateOrUpdate`, and `CreateOrUpdate` is not additive.** Weasel's
+> **The page runs no migration: the application does, and `AutoCreate.CreateOrUpdate` is not additive.** Weasel's
 > update path emits `drop index` for every physical index your configuration does not declare,
 > `drop column` for every extra column, `alter column … type` for a changed one,
 > `alter table … drop constraint … CASCADE` for a changed primary key, and for a changed partition
 > scheme a `create table … as select` / `drop table … cascade` pair that copies the whole table out and
-> back. The preview is rendered under the same mode so what you read is what would run, and the
-> destructive statements are listed in the dialog before a typed confirmation. **A hand-made index is
-> dropped by the next apply** unless you declare it, or name it in
+> back. The preview is rendered under `CreateOrUpdate`, lists the destructive statements over its SQL, and says what
+> each statement locks. `ApplyAllConfiguredChangesToDatabaseAsync()` runs under the store's own
+> `AutoCreateSchemaObjects` unless you name a mode (`None` counts as `CreateOrUpdate`), and `AutoCreate.All` may drop and
+> recreate a whole table, so name `CreateOrUpdate` to run what the preview shows. **A hand-made index is dropped by the
+> next migration** unless you declare it, or name it in
 > `opts.Schema.For<T>().IgnoreIndex("…")` — or `opts.Events.IgnoreIndex("…")` on an event table, and
-> `table.IgnoreIndex("…")` on a projection's or an `ExtendedSchemaObjects` table, which an apply migrates
+> `table.IgnoreIndex("…")` on a projection's or an `ExtendedSchemaObjects` table, which is migrated
 > just the same — which takes it off both sides so it is neither created nor dropped. The Indexes and
 > Drift tabs say this on screen, and name the index.
 
@@ -349,7 +351,7 @@ category at Information or above in production.
 collection colour, its .NET type and a `reltuples` estimate, one arrow per foreign key. What
 `StoreOptions` declares and what `pg_constraint` actually holds are cross-checked, so an arrow is
 *declared and enforced*, *declared only* — configured, never applied, nothing enforcing it — or *in the
-database only*, which Marten does not know about and an apply under `CreateOrUpdate` would drop. Keys
+database only*, which Marten does not know about and a migration under `CreateOrUpdate` would drop. Keys
 into the database's other tables are drawn too, as square, schema-coloured nodes — a Documents / Tables /
 Both switch and schema chips narrow the picture, composite-key labels leave out the leading columns both
 primary keys share, and a `NOT VALID` key is dashed — while a key into a schema the visitor may not see is
@@ -418,7 +420,7 @@ never writes. [sqlite.md](sqlite.md) is its long form.
 
 The Fisher module's pages are under `/studio/fisher/…`, with the SQLite pages over the stores' files at `/studio/sqlite/…`: the Overview, Stores and Tenants of the application's Fisher stores;
 Documents (the list, the detail and raw view, editing behind a round-trip diff and a version check, delete and undelete); Events (streams, the stepper, the feed, event types, event flow and
-dead letters, which are read-only); Projections and the daemon; Configuration; and Schema (check and preview, and apply per file).
+dead letters, which are read-only); Projections and the daemon; Configuration; and Schema (check and preview).
 A store's own tables are drawn in the database browser with their rows refused. [fisher.md](fisher.md) is its long form.
 
 ### The Kafka module

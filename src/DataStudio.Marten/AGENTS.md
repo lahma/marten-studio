@@ -2,7 +2,7 @@
 
 The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the Marten module. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
-**Read first.** Documents, events, the daemon, projections, sessions, schema, LINQ mode: [marten.md](../../docs/maintainers/marten.md) (D6, D7, D28); reach, not scope (rewind, skip, apply): [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d27); lag samples and dead-letter groups: [architecture.md](../../docs/maintainers/architecture.md#d10); the Marten API surface test and the sibling source checkouts: [testing.md](../../docs/maintainers/testing.md); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 10, 11, 14 and 15. The Marten module is built on the Postgres module: [its file](../../src/DataStudio.Postgres/AGENTS.md) applies to the pages and checks it shares. It is also built on the store kit, which holds the pages and services every event-store module shares (D53): [its file](../DataStudio.JasperFx/AGENTS.md) applies to those, and a change to one is made there, not here.
+**Read first.** Documents, events, the daemon, projections, sessions, schema, LINQ mode: [marten.md](../../docs/maintainers/marten.md) (D6, D7, D28); reach, not scope (rewind, skip): [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d27); lag samples and dead-letter groups: [architecture.md](../../docs/maintainers/architecture.md#d10); the Marten API surface test and the sibling source checkouts: [testing.md](../../docs/maintainers/testing.md); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 10, 11, 14 and 15. The Marten module is built on the Postgres module: [its file](../../src/DataStudio.Postgres/AGENTS.md) applies to the pages and checks it shares. It is also built on the store kit, which holds the pages and services every event-store module shares (D53): [its file](../DataStudio.JasperFx/AGENTS.md) applies to those, and a change to one is made there, not here.
 
 ## Hard rules
 
@@ -30,10 +30,9 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
     without a connection. Enumerating a dynamic tenancy's databases is not read-only either
     (`TenancyEnumerationCallTests`). Time travel and
     the stepper fold only through `IAggregateFolder.FoldAsync`. **`AutoCreate.CreateOrUpdate` is not additive**; no
-    screen, comment or doc may say an apply leaves a hand-made index alone. Apply and its preview run under
-    `CreateOrUpdate`, never `AutoCreate.All`; an apply is authorized as `(db, null, ApplySchemaChanges)` whatever tenant
-    is selected, and its typed confirmation travels to the service, never re-supplied by the page. Everything
-    schema-related is per database, never per store. **The database browser reads the catalog, never Weasel**:
+    screen, comment or doc may say a migration leaves a hand-made index alone. The studio runs no migration: it previews
+    one, rendered under `CreateOrUpdate`, never `AutoCreate.All`, and the application runs it. Everything schema-related
+    is per database, never per store. **The database browser reads the catalog, never Weasel**:
     `pg_catalog` (never `information_schema`), filtered by `nspname = any(@schemas)`, inside `ReadOnlySqlSession`. Full
     text: hard rule 14.
 

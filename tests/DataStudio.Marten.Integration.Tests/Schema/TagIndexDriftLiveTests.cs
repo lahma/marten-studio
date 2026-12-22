@@ -20,7 +20,7 @@ public sealed record DriftTagged(string Account);
 
 /// <summary>
 /// Item 12, live: the tag-table index Marten 9.51 declares, as the Schema screen shows a store whose tag tables were
-/// built below 9.51 - and the note the apply section puts beside it.
+/// built below 9.51 - and the note the migration preview puts beside it.
 /// </summary>
 /// <remarks>
 /// <para>

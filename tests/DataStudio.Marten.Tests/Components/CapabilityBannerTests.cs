@@ -17,28 +17,28 @@ namespace DataStudio.Marten.Tests.Components;
 public class CapabilityBannerTests
 {
     [Fact]
-    public void A_fresh_studio_reads_as_none_of_nine()
+    public void A_fresh_studio_reads_as_none_of_eight()
     {
         using var context = new StudioComponentContext();
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("0 / 9 capabilities");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("0 / 8 capabilities");
     }
 
     [Fact]
-    public void All_reads_as_nine_of_nine()
+    public void All_reads_as_eight_of_eight()
     {
         using var context = new StudioComponentContext().WithAllCapabilities();
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("9 / 9 capabilities");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 / 8 capabilities");
     }
 
     /// <summary>
-    /// The master switch is its own chip rather than "0 / 9": a read-only studio is a deliberate state,
-    /// not nine switches that happen to be off.
+    /// The master switch is its own chip rather than "0 / 8": a read-only studio is a deliberate state,
+    /// not eight switches that happen to be off.
     /// </summary>
     [Fact]
     public void ReadOnly_is_an_amber_chip_of_its_own_and_there_is_no_popover()
@@ -68,7 +68,7 @@ public class CapabilityBannerTests
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.Find(".ms-chip").TextContent.Trim().Should().StartWith("0 / 9");
+        banner.Find(".ms-chip").TextContent.Trim().Should().StartWith("0 / 8");
         banner.FindAll(".ms-capability-on").Should().BeEmpty("every one of the module's rows is off while its own switch is on");
         context.Services.GetRequiredService<DataStudio.Postgres.Services.Settings.IStudioSettings>().ReadOnlyOptionName.Should().Be("MartenOptions.ReadOnly");
     }
@@ -140,7 +140,7 @@ public class CapabilityBannerTests
         IElement lead = banner.Find("#ms-capability-popover > p");
         lead.ClassList.Should().Contain("ms-popover-lead", "it comes first, before either list");
         lead.TextContent.Trim().Should().Be("What this studio allows. Your account's policies decide what you may do.");
-        banner.Find(".ms-chip").TextContent.Trim().Should().Be("9 / 9 capabilities", "the count itself is unchanged");
+        banner.Find(".ms-chip").TextContent.Trim().Should().Be("8 / 8 capabilities", "the count itself is unchanged");
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class CapabilityBannerTests
 
         var banner = context.Render<CapabilityBanner>();
 
-        banner.FindAll(".ms-capability").Should().HaveCount(9);
+        banner.FindAll(".ms-capability").Should().HaveCount(8);
         banner.TextOfAll(".ms-capability-option").Should().Equal(
             StudioCapabilityGuard.ReadsBeyondTheStore.Concat(StudioCapabilityGuard.Mutating)
                 .Select(x => "MartenOptions.Capabilities." + x));
@@ -162,7 +162,7 @@ public class CapabilityBannerTests
         edit.ClassList.Should().Contain("ms-capability-on");
         edit.QuerySelector(".ms-capability-state")!.TextContent.Trim().Should().Be("on");
 
-        banner.FindAll(".ms-capability-off").Should().HaveCount(8);
+        banner.FindAll(".ms-capability-off").Should().HaveCount(7);
     }
 
     /// <summary>
@@ -190,7 +190,7 @@ public class CapabilityBannerTests
                 nameof(StudioCapability.RunLinqQueries));
 
         groups[1].QuerySelectorAll(".ms-capability-name").Select(static x => x.TextContent.Trim())
-            .Should().HaveCount(4).And.Contain(nameof(StudioCapability.ManageDeadLetters))
+            .Should().HaveCount(3).And.Contain(nameof(StudioCapability.ManageDeadLetters))
             .And.NotContain(nameof(StudioCapability.RunSql))
             .And.NotContain(nameof(StudioCapability.BrowseDatabase))
             .And.NotContain(nameof(StudioCapability.ViewDefinitions));
@@ -223,9 +223,9 @@ public class CapabilityBannerTests
         banner.Find("#ms-capability-popover").ClassList.Should().Contain("ms-capability-popover");
 
         IElement option = banner.FindAll(".ms-capability-option").Single(static x =>
-            x.TextContent.EndsWith(nameof(StudioCapability.ApplySchemaChanges), StringComparison.Ordinal));
+            x.TextContent.EndsWith(nameof(StudioCapability.ManageDeadLetters), StringComparison.Ordinal));
 
-        option.TextContent.Should().Be("MartenOptions.Capabilities.ApplySchemaChanges");
-        option.InnerHtml.Should().Be("MartenOptions.<wbr>Capabilities.<wbr>ApplySchemaChanges");
+        option.TextContent.Should().Be("MartenOptions.Capabilities.ManageDeadLetters");
+        option.InnerHtml.Should().Be("MartenOptions.<wbr>Capabilities.<wbr>ManageDeadLetters");
     }
 }

@@ -81,9 +81,7 @@ internal sealed record TableColumns(string Schema, string Table, IReadOnlyList<P
 /// </para>
 /// <para>
 /// Entries expire after <see cref="CatalogCache{TValue}.Ttl"/> and the cache is bounded — see
-/// <see cref="CatalogCache{TValue}"/> for why both matter. <see cref="Clear"/> is still the right call
-/// immediately after the studio itself applies a schema change; the TTL is what covers the migrations it
-/// did not make.
+/// <see cref="CatalogCache{TValue}"/> for why both matter.
 /// </para>
 /// </remarks>
 internal sealed class ColumnCatalog
@@ -182,22 +180,6 @@ internal sealed class ColumnCatalog
         sequences.Set(key, exists);
 
         return exists;
-    }
-
-    /// <summary>Forgets one table, for when the studio has just applied a schema change.</summary>
-    public void Invalidate(NpgsqlConnection connection, string schema, string table)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-
-        cache.Remove(CacheKey(connection, schema, table));
-        sequences.Remove(CacheKey(connection, schema, table));
-    }
-
-    /// <summary>Forgets everything.</summary>
-    public void Clear()
-    {
-        cache.Clear();
-        sequences.Clear();
     }
 
     private async Task<TableColumns> ReadAsync(

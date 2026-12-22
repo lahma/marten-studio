@@ -78,7 +78,4 @@ internal sealed class IndexCatalog
 
         return indexes;
     }
-
-    /// <summary>Forgets everything, for when the studio has just applied a schema change.</summary>
-    public void Clear() => cache.Clear();
 }

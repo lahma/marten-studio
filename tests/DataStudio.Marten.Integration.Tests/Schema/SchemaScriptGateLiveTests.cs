@@ -25,8 +25,7 @@ namespace DataStudio.Marten.Integration.Tests.Schema;
 /// <remarks>
 /// <para>
 /// Items 1, 2, 4 and 5 of the packet: the check, the preview and the script need the store policy for the
-/// database as a whole and - while a document type is hidden - the database browser's gate; the apply is
-/// refused to a visitor who may not see what it runs; the partition count of a Marten table and the row
+/// database as a whole and - while a document type is hidden - the database browser's gate; the partition count of a Marten table and the row
 /// figures of <c>mt_tenant_partitions</c> are withheld while the gate is shut; and the sentence names the
 /// policy that actually refused.
 /// </para>
@@ -54,11 +53,11 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
     // ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The measured leak: a visitor the store policy lets see one tenant, who may even apply schema changes
-    /// for that tenant, is refused the script, the check, the preview and the apply - and nothing is run.
+    /// The measured leak: a visitor the store policy lets see one tenant is refused the script, the check and
+    /// the preview.
     /// </summary>
     [PostgresFact]
-    public async Task A_visitor_the_store_policy_restricts_to_one_tenant_is_refused_every_script_and_the_apply()
+    public async Task A_visitor_the_store_policy_restricts_to_one_tenant_is_refused_every_script()
     {
         var policy = new ResourcePolicy(static resource => resource.TenantId == "acme");
 
@@ -82,12 +81,6 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         preview.Withheld!.Kind.Should().Be(DatabaseRefusal.StorePolicy);
         preview.HasSql.Should().BeFalse();
 
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(AcmeOnly, Token));
-        Func<Task> apply = () => host.SchemaAsync(x => x.ApplyAsync(AcmeOnly, identity, Token));
-
-        StudioNotAuthorizedException refusedApply = (await apply.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
-        refusedApply.Scope.TenantId.Should().BeNull("an apply migrates the database as a whole, and that is what was refused");
-
         foreach (object refused in new object[] { ddl, check, preview })
         {
             string json = JsonSerializer.Serialize(refused);
@@ -99,46 +92,9 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         ring.Should().Contain(static x => x.Action == "Generate schema script" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
         ring.Should().Contain(static x => x.Action == "Check schema" && x.Outcome == StudioActionOutcome.Refused);
         ring.Should().Contain(static x => x.Action == "Preview schema migration" && x.Outcome == StudioActionOutcome.Refused);
-        ring.Should().Contain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
-        ring.Should().NotContain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
 
         policy.Calls.Should().Contain(static x => x.Policy == StorePolicy && x.Resource.TenantId == null,
             "the store policy is asked about the database with no tenant");
-    }
-
-    /// <summary>
-    /// The re-review of DB-0-fix-2 (R2): a write policy that lets the visitor apply schema changes for one
-    /// tenant does not let them migrate the database - <c>CreateOrUpdate</c> can drop indexes and columns and
-    /// rewrite a partitioned table for every tenant in it. The write policy is asked with no tenant, refuses,
-    /// and the refusal is audited against the database as a whole; nothing runs.
-    /// </summary>
-    [PostgresFact]
-    public async Task An_apply_from_a_tenant_scope_asks_the_write_policy_about_the_whole_database_and_runs_nothing_when_refused()
-    {
-        var policy = new ResourcePolicy(static resource => resource.Capability is null || resource.TenantId == "acme");
-
-        await using Host host = await StartAsync("db7f_apply_tenant", hideSecret: false, policy, static options =>
-        {
-            options.Capabilities = MartenCapabilities.All();
-            options.StoreAuthorizationPolicy = StorePolicy;
-            options.WriteAuthorizationPolicy = WritePolicy;
-        });
-
-        IReadOnlyList<string> before = await Host.IndexNamesAsync(fixture, "db7f_apply_tenant");
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(AcmeOnly, Token));
-
-        Func<Task> apply = () => host.SchemaAsync(x => x.ApplyAsync(AcmeOnly, identity, Token));
-
-        StudioNotAuthorizedException refused = (await apply.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
-        refused.Scope.TenantId.Should().BeNull();
-
-        policy.Calls.Should().Contain(static x =>
-            x.Policy == WritePolicy && x.Resource.Capability == nameof(StudioCapability.ApplySchemaChanges) && x.Resource.TenantId == null);
-        policy.Calls.Should().NotContain(static x => x.Resource.Capability == nameof(StudioCapability.ApplySchemaChanges) && x.Resource.TenantId != null,
-            "the visitor's tenant is never the question an apply asks");
-
-        host.Audit.GetLatest().Should().Contain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
-        (await Host.IndexNamesAsync(fixture, "db7f_apply_tenant")).Should().Equal(before, "nothing ran");
     }
 
     /// <summary>No policy and no hidden type: every visitor sees what they always saw, every tenant's partition included.</summary>
@@ -193,11 +149,10 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The capability on and the write policy refusing <c>BrowseDatabase</c>: refused, naming the write policy -
-    /// and an apply the write policy allows is refused too, because it would run what the visitor may not read.
+    /// The capability on and the write policy refusing <c>BrowseDatabase</c>: refused, naming the write policy.
     /// </summary>
     [PostgresFact]
-    public async Task With_a_hidden_type_the_capability_on_and_the_write_policy_refusing_it_every_script_and_the_apply_are_refused()
+    public async Task With_a_hidden_type_the_capability_on_and_the_write_policy_refusing_it_every_script_is_refused()
     {
         var policy = new ResourcePolicy(static resource => resource.Capability != nameof(StudioCapability.BrowseDatabase));
 
@@ -214,12 +169,6 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
 
         (await host.SchemaAsync(x => x.PreviewAsync(WholeDatabase, Token))).Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
         (await host.SchemaAsync(x => x.CheckAsync(WholeDatabase, Token))).Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
-
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(WholeDatabase, Token));
-        SchemaApplyResult apply = await host.SchemaAsync(x => x.ApplyAsync(WholeDatabase, identity, Token));
-
-        apply.Succeeded.Should().BeFalse();
-        apply.Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
 
         policy.Calls.Where(static x => x.Resource.Capability == nameof(StudioCapability.BrowseDatabase))
             .Should().NotBeEmpty().And.OnlyContain(static x => x.Resource.TenantId == null);
@@ -455,24 +404,6 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         {
             await using AsyncServiceScope scope = provider.CreateAsyncScope();
             return await action(scope.ServiceProvider.GetRequiredService<ISchemaDataService>());
-        }
-
-        /// <summary>Every index in <paramref name="schema" />, by name, read outside the studio.</summary>
-        public static async Task<IReadOnlyList<string>> IndexNamesAsync(PostgresFixture postgres, string schema)
-        {
-            await using NpgsqlConnection connection = await postgres.OpenAsync(Token);
-            await using var command = new NpgsqlCommand(
-                "select indexname from pg_indexes where schemaname = @schema order by 1", connection);
-            command.Parameters.AddWithValue("schema", schema);
-
-            List<string> names = [];
-            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
-            while (await reader.ReadAsync(Token))
-            {
-                names.Add(reader.GetString(0));
-            }
-
-            return names;
         }
 
         public async ValueTask DisposeAsync() => await provider.DisposeAsync();

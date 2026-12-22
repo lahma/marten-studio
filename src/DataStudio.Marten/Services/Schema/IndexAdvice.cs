@@ -114,7 +114,7 @@ internal static class IndexAdvice
     /// <param name="declared">Every index the store's configuration asks for.</param>
     /// <param name="collections">Every document collection, so a table with only a primary key can be named.</param>
     /// <param name="managedTables">
-    /// The qualified names of the tables an apply from here migrates: the document and event tables, the
+    /// The qualified names of the tables Marten's migration covers: the document and event tables, the
     /// projections' and <c>ExtendedSchemaObjects</c>' tables, Marten's own bookkeeping. An index on anything
     /// else in these schemas is not one the studio can see an apply dropping, and saying "the apply drops
     /// this" about one of those would be false.

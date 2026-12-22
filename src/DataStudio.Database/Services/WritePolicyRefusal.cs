@@ -48,7 +48,6 @@ internal static class WritePolicyRefusal
         nameof(StudioCapability.EditDocuments) => "Your account may not edit documents here.",
         nameof(StudioCapability.DeleteDocuments) => "Your account may not delete documents here.",
         nameof(StudioCapability.ManageDeadLetters) => "Your account may not manage dead letters here.",
-        nameof(StudioCapability.ApplySchemaChanges) => "Your account may not apply schema changes to this database as a whole.",
         nameof(StudioCapability.RunSql) => "Your account may not run SQL here.",
         nameof(StudioCapability.BrowseDatabase) => "Your account may not browse the database here.",
         nameof(StudioCapability.ViewDefinitions) => "Your account may not read this database's object definitions here.",

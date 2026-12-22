@@ -21,9 +21,6 @@ public sealed class MartenCapabilities
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     public bool ManageDeadLetters { get; set; }
 
-    /// <summary>Apply pending schema migrations to the database.</summary>
-    public bool ApplySchemaChanges { get; set; }
-
     /// <summary>
     /// Run read-only SQL from the query page. The statement runs inside a read-only transaction
     /// under a statement timeout, but it reads everything the store's Postgres role can read;
@@ -86,7 +83,6 @@ public sealed class MartenCapabilities
         EditDocuments = true,
         DeleteDocuments = true,
         ManageDeadLetters = true,
-        ApplySchemaChanges = true,
         RunSql = true,
         BrowseDatabase = true,
         ViewDefinitions = true,

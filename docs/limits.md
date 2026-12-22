@@ -74,7 +74,7 @@ The long form is in [`security.md`](security.md). The short form:
 - **Audit.** Every mutating operation and every refusal is written to a 500-entry in-memory ring (the
   Activity page) *and* to your `ILogger` under the reserved event ids **9200–9299**, which is the copy
   that survives a deployment. 9200 `ActionPerformed`, 9201 `ActionFailed` (the operation ran, or was attempted, and failed), 9202 `CapabilityDenied`, 9203
-  `ScopeAuthorizationDenied`, 9204 `SqlExecuted`, 9205 `SqlRejected`, 9206 `SchemaChangeApplied`, 9209
+  `ScopeAuthorizationDenied`, 9204 `SqlExecuted`, 9205 `SqlRejected`, 9209
   `DaemonControlRequested` (a dead letter's rewind), 9210
   `StoreUnavailable`, 9211 `DocumentWriteRoundTripDropped`, 9232 `ActionRefused` (the studio's own guard said no before the operation ran: a capability that is off, a policy that refused, or a rule that refuses what was typed; the Activity page tells it as *refused*, apart from *failed*, and names the capability when the refusal has one). A database browser's first read of a
   relation's rows is 9235 and an opened row 9236, a read of other sessions' details is 9245, a LINQ
@@ -82,7 +82,7 @@ The long form is in [`security.md`](security.md). The short form:
   finding's action as its own name ("Find the longest streams", "What-if foreign key lookup", "Try indexes for a table"), Tenants' first read of per-tenant estimates in a circuit is 9265, and the Statements page's first read in a circuit is 9452. The ranges 9200–9299, 9300–9329 and 9400–9519 (and 9600–9699, the Kafka module's) are
   reserved. Every value a visitor could shape - a typed `?store=`, a statement, a reason - reaches the log escaped and
   bounded, so it cannot write a log line of any length or forge a second one. 9207, 9208, 9225 and 9226 were retired in
-  3.2.0 with the projection daemon's controls, and are never reused.
+  3.2.0 with the projection daemon's controls and 9206 in 3.3.0 with the schema apply, and none is ever reused.
 - **Log levels.** A state the host configured is not a warning. No async daemon in this process, a
   daemon run by an external system (`AsyncMode = ExternallyManaged`, which Wolverine's managed
   distribution sets), event tables that do not exist yet, a speculative count or a query of your own

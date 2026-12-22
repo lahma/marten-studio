@@ -24,7 +24,7 @@ namespace DataStudio.Marten.Services.Schema;
 /// <param name="CollectionAlias">The document type whose table this index is on, when it is one.</param>
 /// <param name="Suggestion">What the studio has to say about it, or <see langword="null" />.</param>
 /// <param name="OnMartenTable">
-/// Whether the table this index is on is one an apply from here migrates: a document or event table, a
+/// Whether the table this index is on is one Marten's migration covers: a document or event table, a
 /// projection's or an <c>ExtendedSchemaObjects</c> table, Marten's own bookkeeping. A table the store's
 /// configuration does not declare can live in the same schema, and the studio cannot see an apply dropping
 /// its indexes - so "undeclared" means something different there and does not carry the same warning. It

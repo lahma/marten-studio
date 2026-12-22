@@ -23,11 +23,6 @@ namespace DataStudio.Marten.Tests.Schema;
 /// no tenant, and a visitor a policy restricts to one tenant is refused. No Postgres: every refusal here
 /// happens before the database is asked anything, which is the point.
 /// </summary>
-/// <remarks>
-/// The re-review of DB-0-fix-2 (R2): an apply from <c>(db, acme)</c> used to ask the write policy only about
-/// <c>(db, acme)</c>, and then ran <c>CreateOrUpdate</c> - which can drop indexes and columns and rewrite a
-/// partitioned table - for every tenant. The store policy's half is DB-7-fix's first item.
-/// </remarks>
 public class SchemaWholeDatabaseScopeTests
 {
     private const string StorePolicy = "studio-store";
@@ -36,50 +31,27 @@ public class SchemaWholeDatabaseScopeTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>Allow <c>(db, acme)</c>, refuse <c>(db, null)</c>: the apply is refused, about the tenant-less scope.</summary>
-    [Fact]
-    public async Task An_apply_from_one_tenants_scope_is_refused_when_only_that_tenant_is_allowed()
-    {
-        await using Harness harness = await Harness.CreateAsync(static resource => resource.TenantId == "acme");
-
-        Func<Task> apply = () => harness.Schema.ApplyAsync(harness.Acme, harness.DatabaseId, Token);
-
-        StudioNotAuthorizedException refused = (await apply.Should().ThrowAsync<StudioNotAuthorizedException>()).Which;
-        refused.Scope.TenantId.Should().BeNull("an apply migrates the database as a whole, and that is what was refused");
-        refused.Scope.DatabaseId.Should().Be(harness.DatabaseId);
-
-        harness.Policies.Calls.Should().Contain(static x => x.Resource.TenantId == null,
-            "the database as a whole is the question");
-
-        StudioActionLogEntry entry = harness.Ring.GetLatest().Should()
-            .Contain(static x => x.Action == "Apply schema changes").Which;
-        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.DatabaseScope()!.TenantId.Should().BeNull("the refusal is audited against the tenant-less scope");
-    }
-
     /// <summary>
-    /// The store policy lets the visitor see everything, and the write policy lets them apply schema changes
-    /// for one tenant: still refused, by the write policy, asked with no tenant - and never asked about the
-    /// visitor's own tenant at all.
+    /// A host that hides a document type asks the database browser's gate too, and that is asked about the database as a whole as well: a write policy that allows
+    /// <c>BrowseDatabase</c> for the visitor's own tenant alone refuses the scripts, and is never asked about that tenant.
     /// </summary>
     [Fact]
-    public async Task An_apply_asks_the_write_policy_about_the_database_with_no_tenant()
+    public async Task A_write_policy_that_allows_one_tenant_alone_refuses_the_scripts_a_hidden_type_is_part_of()
     {
-        await using Harness harness = await Harness.CreateAsync(static resource => resource.Capability is null || resource.TenantId == "acme");
+        await using Harness harness = await Harness.CreateAsync(
+            static resource => resource.Capability is null || resource.TenantId == "acme",
+            static options => options.IsDocumentTypeVisible = static type => type != typeof(HiddenThing));
 
-        Func<Task> apply = () => harness.Schema.ApplyAsync(harness.Acme, harness.DatabaseId, Token);
+        (await harness.Schema.DdlAsync(harness.Acme, Token)).Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
+        (await harness.Schema.CheckAsync(harness.Acme, Token)).Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
+        (await harness.Schema.PreviewAsync(harness.Acme, Token)).Withheld!.Kind.Should().Be(DatabaseRefusal.WritePolicy);
 
-        (await apply.Should().ThrowAsync<StudioNotAuthorizedException>()).Which.Scope.TenantId.Should().BeNull();
-
-        harness.Policies.Calls.Should().Contain(static x =>
-            x.Policy == WritePolicy && x.Resource.Capability == nameof(StudioCapability.ApplySchemaChanges) && x.Resource.TenantId == null);
-        harness.Policies.Calls.Should().NotContain(static x =>
-            x.Resource.Capability == nameof(StudioCapability.ApplySchemaChanges) && x.Resource.TenantId != null);
-
-        harness.Ring.GetLatest().Should().Contain(static x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
+        harness.Policies.Calls.Where(static x => x.Policy == WritePolicy).Should().NotBeEmpty()
+            .And.OnlyContain(static x => x.Resource.Capability == nameof(StudioCapability.BrowseDatabase) && x.Resource.TenantId == null);
+        harness.Ring.GetLatest().Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
     }
 
-    /// <summary>The same visitor is refused the script, the check and the preview, as values naming the store policy.</summary>
+    /// <summary>A visitor the store policy allows one tenant is refused the script, the check and the preview, as values naming the store policy.</summary>
     [Fact]
     public async Task The_script_the_check_and_the_preview_are_refused_to_a_visitor_allowed_one_tenant()
     {
@@ -97,6 +69,12 @@ public class SchemaWholeDatabaseScopeTests
             "the store policy is asked about the database as a whole first, before any tenant is looked up");
         harness.Ring.GetLatest().Where(static x => x.Action is "Generate schema script" or "Check schema" or "Preview schema migration")
             .Should().HaveCount(3).And.OnlyContain(static x => x.Outcome == StudioActionOutcome.Refused && x.DatabaseScope()!.TenantId == null);
+    }
+
+    /// <summary>The document type one of these hosts hides.</summary>
+    public sealed class HiddenThing
+    {
+        public Guid Id { get; set; }
     }
 
     /// <summary>A store over an unreachable host, two known tenants, every capability, and the two policies.</summary>
@@ -124,7 +102,7 @@ public class SchemaWholeDatabaseScopeTests
 
         public StudioScope Acme => new(MartenStoreRegistry.DefaultStoreKey, DatabaseId, "acme");
 
-        public static async Task<Harness> CreateAsync(Func<MartenStoreResource, bool> rule)
+        public static async Task<Harness> CreateAsync(Func<MartenStoreResource, bool> rule, Action<MartenOptions>? configure = null)
         {
             var users = new TestAuthenticationStateProvider();
             users.SignIn("tester");
@@ -138,6 +116,7 @@ public class SchemaWholeDatabaseScopeTests
                 options.Connection(SqlTestStore.Unreachable);
                 options.Policies.AllDocumentsAreMultiTenanted();
                 options.Events.TenancyStyle = TenancyStyle.Conjoined;
+                options.Schema.For<HiddenThing>();
             });
             services.AddDataStudio().AddMarten(options =>
             {
@@ -146,6 +125,7 @@ public class SchemaWholeDatabaseScopeTests
                 options.WriteAuthorizationPolicy = WritePolicy;
                 options.KnownTenantIds.Add("acme");
                 options.KnownTenantIds.Add("globex");
+                configure?.Invoke(options);
             });
             services.AddSingleton<IAuthorizationService>(policies);
             services.AddScoped<AuthenticationStateProvider>(_ => users);

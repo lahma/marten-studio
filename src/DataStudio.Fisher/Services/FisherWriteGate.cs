@@ -11,9 +11,9 @@ namespace DataStudio.Fisher.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The order is the Schema page's apply</b> (<see cref="Schema.FisherSchemaService.ApplyAsync" />, steps 1 and 2), kept in one place for the writes that follow it: the capability is required
+/// <b>The order</b>, kept in one place for every write: the capability is required
 /// process-wide and a refusal is audited; the visitor is asked against the store policy and then the write policy, one at a time so that the refusal and event 9203 name the policy that said no;
-/// and only then is the scope resolved. A question about a whole file (the apply, the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
+/// and only then is the scope resolved. A question about a whole file (the Tenants overview's volumes) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
 /// whichever tenant the visitor selected.
 /// </para>
 /// <para>

@@ -3,7 +3,7 @@ using DataStudio.Database.Services;
 namespace DataStudio.Marten.Services.Schema;
 
 /// <summary>
-/// What the Schema screen reads, and the one place a schema change can be applied from.
+/// What the Schema screen reads.
 /// </summary>
 /// <remarks>
 /// An interface so a component test can drive the page without a Postgres, and so the capability gate
@@ -26,7 +26,7 @@ namespace DataStudio.Marten.Services.Schema;
 /// </para>
 /// <para>
 /// <b>And what they show spans the whole database</b> - every tenant's partitions by name, every document
-/// type's tables, the hidden ones included - so each of the three, and <see cref="ApplyAsync" />, answers
+/// type's tables, the hidden ones included - so each of the three answers
 /// only a visitor the store policy allows for the database with no tenant and, while the store hides a
 /// document type, one past the database browser's gate. Anybody else gets the refusal as a value
 /// (<see cref="SchemaScriptRefusal" />), audited (<see cref="SchemaScriptGate" />).
@@ -60,40 +60,6 @@ internal interface ISchemaDataService
     /// <see cref="CheckAsync" /> it is an explicit action rather than something a tab does on arrival.
     /// </remarks>
     Task<MigrationPreview> PreviewAsync(StudioScope scope, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Applies every configured change to the database in scope.
-    /// </summary>
-    /// <param name="scope">The store and database to change.</param>
-    /// <param name="confirmation">
-    /// What the visitor <em>typed</em> into the confirm dialog - carried out of the dialog's own input
-    /// rather than re-supplied by the page. It has to equal the database's identity; the dialog checks it
-    /// too, but the dialog is a convenience and this is the check that matters. A page that passed its
-    /// own copy of the identity here would be handing the service the answer, and the check would prove
-    /// nothing.
-    /// </param>
-    /// <param name="cancellationToken">Cancels the apply.</param>
-    /// <returns>
-    /// What was applied - or, while the store hides a document type and the visitor is not past the database
-    /// browser's gate, a result that did not succeed and carries the refusal
-    /// (<see cref="SchemaApplyResult.Withheld" />), with nothing run: the migration would print that type's table.
-    /// </returns>
-    /// <remarks>
-    /// The migration is the whole database's - every tenant's tables and partitions - whatever tenant
-    /// <paramref name="scope" /> selects, so both policies are asked about <c>scope with { TenantId = null }</c>:
-    /// the store policy, then the write policy with <c>ApplySchemaChanges</c> named.
-    /// </remarks>
-    /// <exception cref="StudioCapabilityDeniedException">
-    /// <c>MartenOptions.Capabilities.ApplySchemaChanges</c> is off, or <c>ReadOnly</c> is on.
-    /// </exception>
-    /// <exception cref="StudioNotAuthorizedException">
-    /// The store policy or the write policy refused this store and database as a whole; its
-    /// <see cref="StudioNotAuthorizedException.Scope" /> carries no tenant.
-    /// </exception>
-    Task<SchemaApplyResult> ApplyAsync(
-        StudioScope scope,
-        string confirmation,
-        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Table sizes and activity for the store's schemas, each table classified by the database browser's
@@ -148,7 +114,7 @@ internal interface ISchemaDataService
     Task<DdlScript> DdlAsync(StudioScope scope, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The identity of the database in scope, which is what the apply dialog makes the visitor type.
+    /// The identity of the database in scope, which names the file the preview and the script are downloaded as.
     /// </summary>
     Task<string> DatabaseIdentityAsync(StudioScope scope, CancellationToken cancellationToken = default);
 }

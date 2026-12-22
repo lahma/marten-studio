@@ -11,16 +11,15 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// <summary>
 /// D54: the Fisher module never calls an API of Fisher, JasperFx or Weasel that provisions a file, creates or migrates a table, or registers a tenant - which every "preview" and every read of the store's own
 /// diagnostics does first (MAP-P401 §2.1 and §2.2). A read path that reached one would write because somebody opened a page. The module reads its tables with its own statements, on the SQLite module's
-/// read-only connection, and that is all it does but for the one gated write that names its call in <see cref="Allowed" />: the Schema page's apply (<c>ApplySchemaChanges</c>).
+/// read-only connection, and that is all it does but for the gated writes that name their calls in <see cref="Allowed" />: a document's save, delete and undelete.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Two layers, one list.</b> The <em>source</em> layer reads <c>src/DataStudio.Fisher</c> after comments and strings are blanked and matches a member access to a listed name, so it can mistake a studio method
 /// of the same name; the <em>compiled</em> layer reads the IL of <c>DataStudio.Fisher.dll</c> and matches a call, a virtual call or a method group whose target is declared in Fisher, JasperFx or Weasel, so it
 /// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds the pure reads (the store's
-/// <c>Subject</c>, a uri built from its name, asked of the event store and of the diagnostics writer, and a directory or in-memory tenant source's <c>AllAsync</c>) and the two gated writes of the
-/// Schema page (<c>ITenancy.ExistingDatabaseFor</c> and <c>FisherDatabase.ApplyAllConfiguredChangesToDatabaseAsync</c>, both in <c>FisherSchemaApplier</c>, both gated by <c>ApplySchemaChanges</c>); a later
-/// write adds its own entry, named with the capability that gates it.
+/// <c>Subject</c>, a uri built from its name, asked of the event store and of the diagnostics writer, and a directory or in-memory tenant source's <c>AllAsync</c>) and the
+/// document writes; a later write adds its own entry, named with the capability that gates it.
 /// </para>
 /// <para>
 /// <b>What is listed.</b> The names MAP-P401 marks as provisioning or registering - <c>DatabaseFor</c>, <c>ExistingDatabaseFor</c>, <c>RefreshAsync</c>, <c>Tenancy.Default</c> (a dynamic tenancy registers the
@@ -98,8 +97,6 @@ public partial class FisherStorageEnsuringCallTests
     /// <summary>
     /// Calls the module may make today: the outermost type that makes it (full name), the member it calls, the type that declares that member (its name) and what gates it. Each is used by the compiled module (a stale entry fails), and is
     /// allowed in the source only in the file named after its type.
-    /// The one write is the Schema page's apply (P401D), which <c>FisherSchemaService</c> reaches only after the capability, both policies, the typed
-    /// confirmation and the preview.
     /// </summary>
     private static (string Type, string Member, string Target, string Needs)[] Allowed =>
     [
@@ -118,11 +115,6 @@ public partial class FisherStorageEnsuringCallTests
         // (MasterTableTenantSource, whose AllAsync creates its file and table) is read with the studio's own SQL instead, never through AllAsync.
         ("DataStudio.Fisher.Services.FisherTenancyReader", "AllAsync", "ITenantSource",
             "nothing: asked only of the sealed DirectoryTenantSource and InMemoryTenantSource, which list without writing; a registry is read by the studio's own SQL"),
-        // The apply (D-5): the one database of a file the visitor resolved, and the one migration Fisher runs on it, under AutoCreate.CreateOrUpdate and never All.
-        ("DataStudio.Fisher.Services.Schema.FisherSchemaApplier", "ExistingDatabaseFor", "ITenancy",
-            "ApplySchemaChanges: a runtime tenant's database, asked for only after the tenant source's TryFindExisting reported its file; it REGISTERS the tenant in the running process, which the page says before it asks"),
-        ("DataStudio.Fisher.Services.Schema.FisherSchemaApplier", "ApplyAllConfiguredChangesToDatabaseAsync", "FisherDatabase",
-            "ApplySchemaChanges: creates or migrates the tables of one file under CreateOrUpdate, after the typed confirmation of the file's name and the rendered preview; audited on failure as on success"),
     ];
 
     /// <summary>

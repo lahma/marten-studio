@@ -14,13 +14,11 @@ using DataStudio.Services;
 namespace DataStudio.Marten.Services.Schema;
 
 /// <summary>
-/// 1.2-APPLY: what the previewed migration will lock and rewrite, read when the preview is rendered.
+/// What the previewed migration will lock and rewrite, read when the preview is rendered.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Notes, never a refusal.</b> Nothing here authorizes, refuses or changes the apply (hard rule 14: <c>CreateOrUpdate</c>, the typed
-/// confirmation and the <c>(db, null, ApplySchemaChanges)</c> authorization are untouched). A read that fails leaves the lock
-/// statements on screen without their figures, and says so.
+/// <b>Notes, never a refusal.</b> A read that fails leaves the lock statements on screen without their figures, and says so.
 /// </para>
 /// <para>
 /// <b>The preview's gate already covers the names.</b> The script is shown only to a visitor who passes <see cref="SchemaScriptGate" />, so

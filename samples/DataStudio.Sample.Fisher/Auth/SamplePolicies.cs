@@ -36,7 +36,6 @@ internal static class SamplePolicies
         [nameof(FisherCapabilities.RunSql)] = DevUsers.SqlScope,
         [nameof(FisherCapabilities.EditDocuments)] = DevUsers.WriteScope,
         [nameof(FisherCapabilities.DeleteDocuments)] = DevUsers.WriteScope,
-        [nameof(FisherCapabilities.ApplySchemaChanges)] = DevUsers.OperateScope,
     };
 
     /// <summary>Registers both policies and the handler the capability policy needs.</summary>

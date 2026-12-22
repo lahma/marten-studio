@@ -7,7 +7,7 @@ namespace DataStudio.Postgres.Services.Database;
 /// <summary>What a lock is on, in Marten's terms.</summary>
 internal enum LockTargetKind
 {
-    /// <summary><c>StoreOptions.ApplyChangesLockId</c>: a schema apply on startup or from the studio.</summary>
+    /// <summary><c>StoreOptions.ApplyChangesLockId</c>: a schema apply, on startup or from a deployment.</summary>
     ApplyChangesLock,
 
     /// <summary><c>Projections.DaemonLockId</c>: the async daemon's own leadership lock.</summary>

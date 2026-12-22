@@ -436,7 +436,7 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string ShapeEventColumnsMissing(string schema, IReadOnlyList<string> missing) =>
-        $"{schema}.mt_events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. " + "Apply the pending change from the Schema screen, then check again.";
+        $"{schema}.mt_events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. " + "The Schema page's migration preview shows the pending change: apply it from the application, then check again.";
 
     /// <inheritdoc />
     public override string ShapeTableMissing => "Marten has not created this table in this database yet, so there is nothing to check.";

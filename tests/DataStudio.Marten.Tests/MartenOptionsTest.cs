@@ -49,7 +49,7 @@ public class MartenOptionsTest
         options.DiscoverTenantIds.Should().BeTrue();
 
         // D4: every capability is off until the host says otherwise - the two 0.4 added, and 0.8's ViewDefinitions, included.
-        StudioCapabilityGuard.All.Should().HaveCount(9);
+        StudioCapabilityGuard.All.Should().HaveCount(8);
         options.Capabilities.ViewDefinitions.Should().BeFalse();
         options.Capabilities.ViewDatabaseActivity.Should().BeFalse();
         options.Capabilities.RunLinqQueries.Should().BeFalse();

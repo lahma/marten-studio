@@ -147,9 +147,6 @@ internal static partial class FisherWords
 
     // ---- The Schema page (this file against this host's Fisher options) ----
 
-    /// <summary>The audit entry's name for an apply.</summary>
-    public static string ApplySchemaAction => "Apply schema changes";
-
     /// <summary>What the Schema page says to a visitor the store policy refused.</summary>
     public static string SchemaNotAuthorized =>
         "Your account may not see this database's schema. The store policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.";
@@ -182,7 +179,7 @@ internal static partial class FisherWords
     /// <summary>One difference: the file has the object, not as declared.</summary>
     public static string SchemaObjectDiffers => "differs from the file";
 
-    /// <summary>One difference: Fisher's migration will not change the object under the mode Data Studio applies with.</summary>
+    /// <summary>One difference: Fisher's migration will not change the object under the mode the preview is rendered in.</summary>
     public static string SchemaObjectInvalid => "differs, and Fisher's migration will refuse to change it";
 
     /// <summary>One difference: the table exists and differs in a way Weasel's SQLite migrator mends by rebuilding it in place.</summary>
@@ -205,80 +202,14 @@ internal static partial class FisherWords
     public static string SchemaPreviewNote =>
         "None of it has been run: producing this reads the file's catalog and writes to a string.";
 
-    /// <summary>What an apply is, said plainly.</summary>
-    public static string SchemaApplyNote =>
-        "Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate, the mode the preview was rendered in. It never uses AutoCreate.All. The SQL above is what the migration plans for the file as it is now: "
-        + "Fisher works the migration out again on its own connection when you apply, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.";
+    /// <summary>What the previewed migration is and who runs it, said plainly.</summary>
+    public static string SchemaMigrationNote =>
+        "This is Fisher's own migration for this one file, rendered with AutoCreate.CreateOrUpdate and never with AutoCreate.All. Data Studio runs none of it: the application does. "
+        + "The SQL is what the migration plans for the file as it is now: Fisher works it out again on its own connection when it runs, and that connection also sets the file's own settings, "
+        + "so a journal mode of WAL may be written to a file that was not using it.";
 
-    /// <summary>What an apply can do to a file, said plainly (never that it is safe).</summary>
-    public static string SchemaApplyCaution =>
+    /// <summary>What the migration can do to a file, said plainly (never that it is safe).</summary>
+    public static string SchemaMigrationCaution =>
         "The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - "
-        + "and it can drop a column or an index the options do not declare. Read the SQL above: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.";
-
-    /// <summary>What an apply on a file of a runtime tenant also does.</summary>
-    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
-    public static string SchemaDynamicTenantNote(string tenant) =>
-        "This file belongs to the runtime tenant '" + tenant + "'. Applying asks Fisher for that tenant's database, and Fisher keeps the tenant registered in the running process afterwards.";
-
-    /// <summary>The apply is not offered for a file that has no name on disk.</summary>
-    public static string SchemaNoFileToApply =>
-        "This database has no file on disk (it is a memory database), so there is no file for Fisher's migration to change here.";
-
-    /// <summary>A runtime tenant whose file its source does not report as existing.</summary>
-    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
-    public static string SchemaTenantNotExisting(string tenant) =>
-        "The tenant source does not report a file for the tenant '" + tenant + "', so Data Studio will not ask Fisher for its database: that would register it.";
-
-    /// <summary>Data Studio could not find the Fisher database behind the file.</summary>
-    /// <param name="file">The file's name, without its directory.</param>
-    public static string SchemaNoFisherDatabase(string file) =>
-        "The store has no database for the file '" + file + "' that Data Studio can ask Fisher to change.";
-
-    /// <summary>The typed confirmation did not match.</summary>
-    public static string SchemaConfirmationMismatch => "The typed confirmation did not match the file, the store and the database it was asked for.";
-
-    /// <summary>
-    /// What the visitor types to confirm an apply: the file's name and the store and database it belongs to, so that a confirmation read for one file cannot apply another's, whatever the two are called.
-    /// </summary>
-    /// <param name="storeKey">The store's key.</param>
-    /// <param name="database">The database's identity.</param>
-    /// <param name="file">The file's name, without its directory.</param>
-    public static string SchemaConfirmationPhrase(string storeKey, string database, string file) => file + " in " + storeKey + "/" + database;
-
-    /// <summary>A runtime tenant of the file is suspended: Fisher will not give out its database.</summary>
-    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
-    public static string SchemaTenantSuspended(string tenant) =>
-        "The tenant '" + tenant + "' of this file is suspended, so Fisher will not give out its database and nothing was changed. Resume the tenant in the application first.";
-
-    /// <summary>Fisher could not give out the database for the file.</summary>
-    /// <param name="exceptionType">The exception's type name; its words are never shown.</param>
-    public static string SchemaLookupFailed(string exceptionType) =>
-        "Fisher could not give out the database for this file (" + exceptionType + "), so nothing was changed.";
-
-    /// <summary>Fisher's tenancy holds another file for the tenant than the one that was confirmed.</summary>
-    /// <param name="file">The file the visitor confirmed, without its directory.</param>
-    public static string SchemaFisherOtherFile(string file) =>
-        "Fisher's tenancy names another file for this tenant than '" + file + "' (it keeps the databases it has already resolved), so nothing was changed. Restart the application or refresh its tenants, then check again.";
-
-    /// <summary>The apply found nothing to change.</summary>
-    /// <param name="file">The file's name, without its directory.</param>
-    public static string SchemaNothingToApply(string file) => "'" + file + "' already matches the options: there was nothing to apply, and Fisher was not asked to change it.";
-
-    /// <summary>The apply succeeded.</summary>
-    /// <param name="file">The file's name, without its directory.</param>
-    /// <param name="difference">What Fisher's migration reported.</param>
-    public static string SchemaApplied(string file, string difference) => "Applied to '" + file + "'. Fisher reported " + difference + ".";
-
-    /// <summary>The apply failed.</summary>
-    /// <param name="reason">Why, already bounded.</param>
-    public static string SchemaApplyFailed(string reason) =>
-        "The migration failed: " + reason + " Part of it may have been applied; check the schema again.";
-
-    /// <summary>The audit entry's message for a failed apply: the kind of failure, never its words.</summary>
-    /// <param name="exceptionType">The exception's type name.</param>
-    public static string SchemaApplyFailedAudit(string exceptionType) => "Failed (" + exceptionType + ").";
-
-    /// <summary>The audit entry's message for an apply that was cancelled half way.</summary>
-    public static string SchemaApplyCancelledAudit =>
-        "Cancelled while applying; the migration runs as separate statements, so part of it may have been applied.";
+        + "and it can drop a column or an index the options do not declare. Read the SQL below: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.";
 }

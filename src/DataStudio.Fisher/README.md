@@ -83,7 +83,6 @@ All off by default (D4): a freshly mapped studio shows the shape of the stores a
 |---|---|
 | `EditDocuments` | Edit a document's JSON, behind a round-trip diff and a version check. |
 | `DeleteDocuments` | Delete, soft-delete, undelete and bulk-delete documents. |
-| `ApplySchemaChanges` | Apply a store's pending schema changes to one file at a time. |
 | `BrowseDatabase`, `ViewDefinitions`, `RunSql` | Reads authorized like writes: the rows and definitions of the file's tables, the definitions alone, and the SQL console. |
 
 `FisherOptions.ReadOnly` turns every capability of this module off, and so does the shell's `ReadOnly`, whatever `Capabilities` says. Dead

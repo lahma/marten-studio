@@ -115,15 +115,15 @@ that provision, register or migrate, every member of the diagnostics, event-stor
 **`FisherDatabase`, `AdvancedOperations` and JasperFx's `IEventDatabase` whole**, because a read through any of them opens Fisher's own connection, which creates a missing file and
 migrates a tenant's file that "migrates on first use"; only the members of a short pure list are exempt, each read at the floor, and a name on it that no longer exists fails the
 test. The **allow-list** is what a gated write extends: each entry names the type that makes the call, the member, the type that declares it and what gates it. It is checked both
-ways, so a call that is not on it fails and an entry no call uses fails too, because a stale entry would let the next call through unseen. Today it holds the pure reads and the Schema
-page's apply (`ITenancy.ExistingDatabaseFor` and `FisherDatabase.ApplyAllConfiguredChangesToDatabaseAsync`, both in `FisherSchemaApplier`, both gated by `ApplySchemaChanges`).
+ways, so a call that is not on it fails and an entry no call uses fails too, because a stale entry would let the next call through unseen. Today it holds the pure reads and the
+document writes (`FisherAllowedCalls.Documents`, gated by `EditDocuments` and `DeleteDocuments`).
 The list is not proven complete; `FisherReadsLeaveTheFileAloneTests`, on real files, is what sees a read that provisions anything else: every builder's read leaves the file's bytes, its
 `-wal` size and `PRAGMA data_version` as they were (a read-only open of a WAL database nobody holds open adds a `-shm` and an empty `-wal`: D52's accepted price, the only file a read
 adds).
 
 *What else a reader needs.* `AddFisher` brings the SQLite module's pages over the stores' files only, and is refused beside `AddSqlite()` and the other database modules (D51). The Schema
-page checks and previews read-only (Weasel's `SchemaMigration`, determined on the guarded connection, whose reads the authorizer passes) and applies per file under
-`ApplySchemaChanges`, never `All`, and never describes an apply as additive: it applies what Fisher's options declare to that file, as Weasel's migration does, and the confirmation says which file. **Dead letters are read-only in Fisher 2.0.0**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
+page checks and previews read-only (Weasel's `SchemaMigration`, determined on the guarded connection, whose reads the authorizer passes, and rendered
+under `CreateOrUpdate`, never `All`), runs no migration, and never describes one as additive. **Dead letters are read-only in Fisher 2.0.0**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
 read the table. A write that Fisher offers later adds its own allow-list entry, its own capability and its own audit entry, in the pull request that adds it.
 
 ## D27
@@ -198,13 +198,12 @@ nothing. Activity and the Overview show an entry under `BrowseDatabase` or `RunS
 the write policy passes the reader for its scope; a browser read the store policy refused is recorded under
 `BrowseDatabase` too, each policy asked once per scope per sweep. Postgres' error text about a browser read is masked
 like everything else except a value the read bound, echoed as typed; the Schema screen withholds a failure's text
-outright when it cannot read the schema list to check it, and a failed apply's Activity entry carries its SQLSTATE, the
-words staying in event 9206. Row reads do not pin `search_path`: a bare `=` must find `citext`'s own operator, and an
+outright when it cannot read the schema list to check it. Row reads do not pin `search_path`: a bare `=` must find `citext`'s own operator, and an
 unqualified name names no schema.
 **Reach, not scope.** An operation Marten runs over a whole database (the dead-letter "Rewind subscription") is
 authorized as `(store, database, null)` unless the database is exclusively the selected tenant's (`DatabaseReach`: not pooled, no twin,
 `TenantIds` exactly the tenant, and not the tenancy's default database *while an untenanted session can reach it*, which on a static multi-tenancy with default-tenant usage off none can, and which a single-server tenancy (Marten 10 and later) has none of, so a database of it is that tenant's alone when its name is the tenant's id (Marten's default naming, after `TenantIdStyle`'s correction) and it lists that tenant alone, with the same limits (a database a tenant was mapped to with `InDatabaseNamed` under another name stays asked as a whole); see [authorization.md](authorization.md#the-marten-modules-reach-rule)), never on a sharded
-tenancy, which pools tenants; a schema apply, which is always asked `(store, database, null)` and never takes the exception; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
+tenancy, which pools tenants; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
 `TenantId = null`, as nothing narrows a typed statement to a tenant. The one exception is the dead-letter rewind under
 `UseTenantPartitionedEvents` since Marten 9.51 with JasperFx 2.91, whose
 per-tenant overload touches only that tenant's agents and dead letters (#5700, jasperfx#1025): it is authorized as
