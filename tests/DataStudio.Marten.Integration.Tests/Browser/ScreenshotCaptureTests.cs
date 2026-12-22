@@ -69,7 +69,8 @@ public sealed class ScreenshotFactAttribute : FactAttribute
 /// <b>Three facts, so each set can be retaken alone.</b> The database browser's four arrived in 0.3.0 and the
 /// Health page in 0.4.0; a run filtered to <see cref="Retake_the_database_browser_screenshots" /> rewrites those
 /// four, and one filtered to <see cref="Retake_the_health_screenshot" /> rewrites <c>health.png</c>, and each leaves
-/// the other files byte for byte, so adding a screen never puts a diff on a screenshot nobody meant to change.
+/// the other files byte for byte, so adding a screen never puts a diff on a screenshot nobody meant to change. Retake the whole
+/// set in three runs, one for each: they share a store, and the Overview would show the findings the Health capture switches on.
 /// </para>
 /// </remarks>
 [Collection(BrowserSuite.Name)]
@@ -313,7 +314,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
     }
 
     /// <summary>
-    /// The picture is of the page at rest, as a visitor who arrived and looked would see it: no notification over it, no control under the pointer
+    /// The picture is of the page at rest, as a visitor who arrived and looked would see it: nothing still loading, no notification over it, no control under the pointer
     /// (a click that opened the preferences or ran a refresh leaves the pointer on that button, drawn hovered), every rail at its top (the rail with
     /// the mark, a list of objects with its first one), and no transition half way, such as the theme's after the picker changed it.
     /// </summary>
@@ -327,6 +328,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         }
 
         await page.WaitForFunctionAsync("() => document.querySelectorAll('.ms-toast').length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+        await page.WaitForFunctionAsync("() => document.querySelector('.ms-page .ms-loading-spinner') === null", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
 
         // Off the page: the pointer hovers nothing (a point inside it always hovers something, and some of what it can hover is drawn differently).
         await page.Mouse.MoveAsync(-1, -1);
