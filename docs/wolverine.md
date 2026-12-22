@@ -145,9 +145,9 @@ inbox partitioning, each inbox partition) from `pg_class` estimates once the est
 estimates, so it marks none, and its About says so.
 
 *Oldest outgoing* is `PersistedCounts.OldestOutgoing`: *none* for an empty outbox, *not reported* (with its reason in a note a keyboard reaches) when the outbox holds messages and Wolverine gave no
-time. Wolverine measures it only where the store supports it and `Durability.OutboxStaleTime` is set, and it reads the time as the data source's default type for `timestamptz`, which an
-application whose Npgsql maps it to NodaTime's `Instant` (Marten.NodaTime) never gets a time from: Wolverine drops the value, and the column reads *not reported* whatever the outbox holds
-([JasperFx/wolverine#6806](https://github.com/JasperFx/wolverine/issues/6806), open). The note says "or Wolverine could not read the time it stored" for it.
+time. Wolverine measures it only where the store supports it and `Durability.OutboxStaleTime` is set. Before Wolverine 7.4.0 it also drops the time in an application whose Npgsql maps
+`timestamptz` to NodaTime's `Instant` (Marten.NodaTime), and the column reads *not reported* whatever the outbox holds
+([JasperFx/wolverine#6806](https://github.com/JasperFx/wolverine/issues/6806), fixed in 7.4.0). The note says "or Wolverine could not read the time it stored" for it.
 
 When this node holds a latched durable sender, the status line has a linked fact (*2 latched senders*) to the Endpoints panel of Message handlers, where each is
 named. Its note says what it explains of the table: a durable sender that stopped sending (a broker that is down, say) leaves what it would send in the outbox until
