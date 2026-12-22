@@ -64,21 +64,6 @@ namespace DataStudio.Marten.Services.Events;
 /// </remarks>
 internal sealed partial class EventDataService : IEventDataService
 {
-    /// <summary>The action names the audit ring records these operations under.</summary>
-    internal const string ArchiveStreamAction = "Archive stream";
-
-    /// <summary>
-    /// What a write by stream id is told when the stream is not this scope's: the same sentence for a stream that
-    /// does not exist and for one that belongs to a tenant the scope does not name, so the refusal reveals neither.
-    /// </summary>
-    internal const string StreamNotInScopeMessage = StreamCompactionRules.StreamNotInScopeMessage;
-
-    /// <summary>What an archive on a conjoined event store is told when no tenant is selected.</summary>
-    internal const string ArchiveTenantRequiredMessage =
-        "This event store is tenanted per event, and Marten archives a stream as exactly one tenant. Pick the stream's "
-        + "tenant in the header and archive it there: with \"All tenants\" selected, Marten would archive the default "
-        + "tenant's stream of this id instead.";
-
     /// <summary>The action name for discarding a dead letter.</summary>
     internal const string DiscardDeadLetterAction = "Discard dead letter";
 
@@ -186,27 +171,10 @@ internal sealed partial class EventDataService : IEventDataService
     }
 
     /// <inheritdoc />
-    public Task<StreamPage> ListStreamsAsync(
+    public async Task<StreamPage> ListStreamsAsync(
         StudioScope scope,
         StreamListRequest request,
-        CancellationToken cancellationToken = default) =>
-        ReadStreamsAsync(scope, request, ConnectionUsage.Read, cancellationToken);
-
-    /// <summary>The stream list, on a connection of the given usage.</summary>
-    /// <param name="scope">The store, database and tenant.</param>
-    /// <param name="request">What to list.</param>
-    /// <param name="usage">
-    /// <see cref="ConnectionUsage.Read" /> for every page, which follows the host's
-    /// <c>MultiHostSettings.ReadSessionPreference</c> and so may be a standby;
-    /// <see cref="ConnectionUsage.ReadWrite" /> only where a write depends on the answer
-    /// (<see cref="ReadStreamOnPrimaryAsync" />).
-    /// </param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    private async Task<StreamPage> ReadStreamsAsync(
-        StudioScope scope,
-        StreamListRequest request,
-        ConnectionUsage usage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(request);
@@ -215,7 +183,7 @@ internal sealed partial class EventDataService : IEventDataService
         {
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
 
-            await using NpgsqlConnection connection = await OpenAsync(resolved, usage, cancellationToken).ConfigureAwait(false);
+            await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
             EventTableInfo table = await DescribeTablesAsync(resolved, connection, cancellationToken).ConfigureAwait(false);
 
             if (table.StreamColumns.Count == 0)
@@ -300,37 +268,10 @@ internal sealed partial class EventDataService : IEventDataService
     }
 
     /// <inheritdoc />
-    public Task<StreamState> GetStreamAsync(
+    public async Task<StreamState> GetStreamAsync(
         StudioScope scope,
         string streamId,
-        CancellationToken cancellationToken = default) =>
-        ReadStreamAsync(scope, streamId, ConnectionUsage.Read, cancellationToken);
-
-    /// <summary>
-    /// One stream's row, read on the primary - for a write that decides on what it reads.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="GetStreamAsync" /> opens <see cref="ConnectionUsage.Read" />, which Marten maps to
-    /// <c>MultiHostSettings.ReadSessionPreference</c>: on a multi-host data source set to
-    /// <c>PreferStandby</c> that is a standby, and an asynchronous standby answers with the row as it was. That
-    /// is fine for a page and wrong for a compaction, whose checks before the save and whose read-back after it
-    /// must see what the primary holds - a stale <c>compacted_version</c> after the save reads as "nothing was
-    /// compacted" while the events are already gone. <see cref="ConnectionUsage.ReadWrite" /> maps to
-    /// <c>WriteSessionPreference</c>, the host the write itself runs on, which is also what Marten's own write
-    /// session reads with (<c>AutoClosingLifetime</c> picks <c>ReadWrite</c> for any session that is not
-    /// read-only).
-    /// </remarks>
-    private Task<StreamState> ReadStreamOnPrimaryAsync(
-        StudioScope scope,
-        string streamId,
-        CancellationToken cancellationToken) =>
-        ReadStreamAsync(scope, streamId, ConnectionUsage.ReadWrite, cancellationToken);
-
-    private async Task<StreamState> ReadStreamAsync(
-        StudioScope scope,
-        string streamId,
-        ConnectionUsage usage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -339,10 +280,9 @@ internal sealed partial class EventDataService : IEventDataService
             return StreamState.Missing(streamId ?? string.Empty);
         }
 
-        StreamPage page = await ReadStreamsAsync(
+        StreamPage page = await ListStreamsAsync(
             scope,
             new StreamListRequest { StreamId = streamId, IncludeArchived = true, PageSize = 1 },
-            usage,
             cancellationToken).ConfigureAwait(false);
 
         if (page.Error is { } error)
@@ -364,10 +304,7 @@ internal sealed partial class EventDataService : IEventDataService
             row.Created,
             row.LastEvent,
             row.IsArchived,
-            row.TenantId)
-        {
-            CompactedVersion = row.CompactedVersion,
-        };
+            row.TenantId);
     }
 
     /// <inheritdoc />
@@ -408,7 +345,7 @@ internal sealed partial class EventDataService : IEventDataService
                 if (Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture) > 1)
                 {
                     return EventPage.Failed(new EventDataError(
-                        StreamCompactionRules.ReadNeedsTenant("this stream: more than one tenant has a stream with this id"), null, false)
+                        EventScopeRules.ReadNeedsTenant("this stream: more than one tenant has a stream with this id"), null, false)
                     {
                         NeedsTenant = true,
                     });
@@ -466,7 +403,7 @@ internal sealed partial class EventDataService : IEventDataService
             // behind (SEC1-fix3). Nothing correct to page through, so nothing is read, and the page says why.
             if (resolved.TenantId is null && resolved.Store.Options.Events.UseTenantPartitionedEvents)
             {
-                return EventPage.Failed(new EventDataError(StreamCompactionRules.ReadNeedsTenant("the feed"), null, false) { NeedsTenant = true });
+                return EventPage.Failed(new EventDataError(EventScopeRules.ReadNeedsTenant("the feed"), null, false) { NeedsTenant = true });
             }
 
             await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
@@ -933,9 +870,8 @@ internal sealed partial class EventDataService : IEventDataService
             // aggregate. The studio's replay no longer goes through it - ReadReplayEventsAsync reads with
             // StreamReadQueries, whose predicate is unconditional - so this guard no longer prevents a whole-log read at
             // either end; it is kept so that a stream Marten cannot address is refused alike by every page that would
-            // hand it to Marten, as compaction refuses it (StreamCompactionRules.IsWholeLogId), and the message says
-            // why in Marten's terms rather than the studio's SQL's.
-            if (StreamCompactionRules.IsWholeLogId(parsed.Value))
+            // hand it to Marten (EventScopeRules.IsWholeLogId), and the message says why in Marten's terms rather than the studio's SQL's.
+            if (EventScopeRules.IsWholeLogId(parsed.Value))
             {
                 return AggregateSnapshot.Failed(
                     candidate.Name,
@@ -1086,8 +1022,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <b>An unmapped alias is never resolved.</b> A row whose <c>type</c> no mapping answers to would have Marten's selector load
     /// its <c>mt_dotnet_type</c> and register that type on the host's store (silencing E05 until a restart), so each row is checked
     /// first (<see cref="UnmappedEventGuard" />): the replay stops at it, reads no further, and says the event is not mapped in this
-    /// process and not folded. That is a refusal here, as it is for time travel and for the compaction's pre-fold, which reports it as
-    /// not checked.
+    /// process and not folded. That is a refusal here, as it is for time travel.
     /// </para>
     /// <para>
     /// An event store that is not there is no events, read as a stream that does not exist - never created to find
@@ -1100,10 +1035,9 @@ internal sealed partial class EventDataService : IEventDataService
         IQuerySession session,
         object streamId,
         long version,
-        CancellationToken cancellationToken,
-        ConnectionUsage usage = ConnectionUsage.Read)
+        CancellationToken cancellationToken)
     {
-        await using NpgsqlConnection connection = await OpenAsync(resolved, usage, cancellationToken).ConfigureAwait(false);
+        await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
         EventTableInfo table = await DescribeTablesAsync(resolved, connection, cancellationToken).ConfigureAwait(false);
 
         if (table.EventColumns.Count == 0)
@@ -1169,63 +1103,6 @@ internal sealed partial class EventDataService : IEventDataService
         }
 
         return new ReplayEvents(events, null);
-    }
-
-    /// <summary>
-    /// For a write by stream id from a tenant's scope on a store whose events are not conjoined: the database as a whole is
-    /// asked as well (<see cref="DatabaseReachAuthorization.RequireWholeDatabaseAsync" />, D27 "reach, not scope") whenever
-    /// an event of the stream was appended under another tenant - because Marten archives and compacts such a stream by id,
-    /// every event of it, and the tenant in scope narrows nothing it does (SEC1-fix F1).
-    /// </summary>
-    /// <remarks>
-    /// Run after the stream has been proved to be the scope's, on the primary as that read is. A refusal is a
-    /// <see cref="StudioNotAuthorizedException" /> against <c>(store, database, null)</c>, which <c>MutateAsync</c> audits
-    /// as the scope denial it is. A conjoined event store, a scope with no tenant and a table with no <c>tenant_id</c> ask
-    /// nothing more: there the write is either narrowed by Marten or already authorized for every tenant.
-    /// <para>
-    /// <b>A residual window, for Archive.</b> Archive is by stream id with no version bound, and on a store whose events
-    /// are not conjoined Marten's <c>mt_archive_stream</c> has no tenant predicate either. So an event another tenant's
-    /// session appends between this check and the archive's <c>SaveChangesAsync</c> is archived with the rest. Only
-    /// <c>EventAppendMode.Rich</c> can append one: the quick-append function refuses a session whose tenant does not
-    /// match the stream's row. The way to close it is to take the stream's <c>mt_streams</c> row <c>for update</c> on the
-    /// write session's own connection, run this check under that lock, and archive in the same transaction - not done
-    /// here. Compaction has no such window past its cutoff: Marten folds only through the version the dialog described.
-    /// </para>
-    /// </remarks>
-    private async Task RequireReachOverOtherTenantsEventsAsync(
-        ResolvedScope resolved,
-        object streamId,
-        StudioCapability capability,
-        CancellationToken cancellationToken)
-    {
-        if (resolved.TenantId is not { } tenant
-            || resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined)
-        {
-            return;
-        }
-
-        bool othersEvents;
-
-        await using (NpgsqlConnection connection = await OpenAsync(resolved, ConnectionUsage.ReadWrite, cancellationToken).ConfigureAwait(false))
-        {
-            EventTableInfo table = await DescribeTablesAsync(resolved, connection, cancellationToken).ConfigureAwait(false);
-
-            if (!table.HasTenantId)
-            {
-                return;
-            }
-
-            await using NpgsqlCommand command = StreamReadQueries.BuildStreamHasOtherTenantsEvents(table, streamId, tenant);
-            command.Connection = connection;
-            command.CommandTimeout = CommandTimeoutSeconds;
-
-            othersEvents = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
-        }
-
-        if (othersEvents)
-        {
-            await reach.RequireWholeDatabaseAsync(resolved, resolved.Database, capability, cancellationToken).ConfigureAwait(false);
-        }
     }
 
     /// <summary>
@@ -1569,84 +1446,6 @@ internal sealed partial class EventDataService : IEventDataService
     }
 
     /// <inheritdoc />
-    public async Task ArchiveStreamAsync(
-        StudioScope scope,
-        string streamId,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        string target = streamId ?? string.Empty;
-
-        await MutateAsync(
-            scope,
-            StudioCapability.ArchiveStreams,
-            ArchiveStreamAction,
-            target,
-            async (resolved, token) =>
-            {
-                IdParseResult parsed = ParseStreamIdFor(resolved, target);
-                if (!parsed.Success)
-                {
-                    throw new StudioRefusedException(parsed.Error ?? "That stream id is not usable.");
-                }
-
-                // One tenant or none, as compaction's NeedsTenant: a conjoined event store's session always runs as
-                // exactly one tenant, and with "All tenants" selected that is Marten's *DEFAULT* - so mt_archive_stream,
-                // which takes the session's tenant, archived *DEFAULT*'s stream of this id, or nothing, and the studio
-                // reported "archived" either way. Refused before anything is read, and audited as refused.
-                if (resolved.TenantId is null
-                    && resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined)
-                {
-                    throw new StudioRefusedException(ArchiveTenantRequiredMessage);
-                }
-
-                // The stream, proved to be this scope's before it is archived - read on the primary, as compaction's
-                // check is, because the write depends on the answer. Marten's mt_archive_stream narrows by tenant only
-                // on a conjoined event store (ArchiveStreamFunction, read at V9.39.0 and V9.50.2), while every append
-                // records its session's tenant in mt_streams on any store; so on a store with single-tenanted events
-                // and tenanted sessions, archiving by id alone reached any tenant's stream whose id was typed - since
-                // 0.3. This read is narrowed to the scope's tenant whenever mt_streams carries the column, and a stream
-                // it does not find is refused with the sentence a stream that does not exist gets, so the refusal says
-                // nothing about whether it exists elsewhere. Refused before the session, and audited as refused (hard
-                // rule 5): nothing was written.
-                StreamState stream = await ReadStreamOnPrimaryAsync(resolved.Scope, target, token).ConfigureAwait(false);
-
-                if (stream.Error is { } error)
-                {
-                    // A stream id two tenants hold asks for a tenant: the studio's own rule, refused. Any other error is a read that failed.
-                    throw error.NeedsTenant ? new StudioRefusedException(error.Display) : new InvalidOperationException(error.Display);
-                }
-
-                if (!stream.Exists)
-                {
-                    throw new StudioRefusedException(StreamNotInScopeMessage);
-                }
-
-                await RequireReachOverOtherTenantsEventsAsync(resolved, parsed.Value!, StudioCapability.ArchiveStreams, token)
-                    .ConfigureAwait(false);
-
-                await using IDocumentSession session = OpenWriteSession(resolved);
-
-                // Queued on the session, applied by SaveChangesAsync - which is why it takes no token
-                // and returns void (verified against Marten 9.35's IEventStoreOperations).
-                if (parsed.Value is Guid guid)
-                {
-                    session.Events.ArchiveStream(guid);
-                }
-                else
-                {
-                    session.Events.ArchiveStream((string) parsed.Value!);
-                }
-
-                await session.SaveChangesAsync(token).ConfigureAwait(false);
-
-                return "archived";
-            },
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
     public async Task DiscardDeadLetterAsync(
         StudioScope scope,
         Guid id,
@@ -1778,7 +1577,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (resolved.TenantId is null)
         {
-            throw new StudioRefusedException(StreamCompactionRules.SkipNeedsTenant);
+            throw new StudioRefusedException(EventScopeRules.SkipNeedsTenant);
         }
     }
 
@@ -2071,7 +1870,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (resolved.TenantId is not { } tenantId)
         {
-            throw new StudioRefusedException(StreamCompactionRules.RewindNeedsTenant);
+            throw new StudioRefusedException(EventScopeRules.RewindNeedsTenant);
         }
 
         // A tenant id whose agent identity does not read back as that tenant's - one with a ':' in it - cannot be
@@ -2079,7 +1878,7 @@ internal sealed partial class EventDataService : IEventDataService
         // handed ("Unknown subscription name"), leaving them stopped. Refused before anything is asked of the daemon.
         if (!TenantRewind.IsAddressable(tenantId))
         {
-            throw new StudioRefusedException(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, tenantId));
+            throw new StudioRefusedException(EventScopeRules.RewindTenantNotAddressable(MartenStoreText.Instance, tenantId));
         }
 
         if (!HasAsyncProjection(resolved.Store.Options.Events.Projections(), projectionName))
@@ -2129,7 +1928,7 @@ internal sealed partial class EventDataService : IEventDataService
 
         if (TenantAgentOf(daemon, projectionName, tenantId) is not { } agent)
         {
-            throw new InvalidOperationException(StreamCompactionRules.RewindNeedsTenantAgentHere(projectionName, tenantId));
+            throw new InvalidOperationException(EventScopeRules.RewindNeedsTenantAgentHere(projectionName, tenantId));
         }
 
         logger.DaemonControlRequested(
@@ -2252,7 +2051,7 @@ internal sealed partial class EventDataService : IEventDataService
         {
             logger.SubscriptionRewindRefused(exception, projectionName, tenantId, storeKey, databaseId);
             // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
+            throw new InvalidOperationException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
         }
     }
 
@@ -2400,7 +2199,7 @@ internal sealed partial class EventDataService : IEventDataService
         {
             logger.SubscriptionRewindRefused(exception, projectionName, AllTenants, storeKey, databaseId);
             // The daemon was called and declined the name: a failure, never a refusal, so an InvalidOperationException and not a StudioRefusedException.
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
+            throw new InvalidOperationException(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
         }
     }
 
@@ -2409,7 +2208,7 @@ internal sealed partial class EventDataService : IEventDataService
 
     /// <summary>
     /// Runs an operation's commit - its Marten or daemon call, once every check has passed - on a token of the operation's
-    /// own rather than the page's, as compaction does.
+    /// own rather than the page's.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -2427,16 +2226,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// like any other.
     /// </para>
     /// </remarks>
-    private Task CommitAsync(Func<CancellationToken, Task> commit) =>
-        CommitAsync(commit, "It was cancelled from inside Marten or the async daemon after it had started, so it may be partly done: ");
-
-    /// <summary><see cref="CommitAsync(Func{CancellationToken, Task})" />, with what a cancellation from inside says first.</summary>
-    /// <param name="commit">The operation's commit.</param>
-    /// <param name="cancelledInside">
-    /// The sentence a cancellation from inside is reported with, before the cancellation's own words - what it may have left
-    /// done, which depends on the operation.
-    /// </param>
-    private async Task CommitAsync(Func<CancellationToken, Task> commit, string cancelledInside)
+    private async Task CommitAsync(Func<CancellationToken, Task> commit)
     {
         if (CommitStarting is { } starting)
         {
@@ -2451,13 +2241,14 @@ internal sealed partial class EventDataService : IEventDataService
         }
         catch (OperationCanceledException cancelled)
         {
-            throw new InvalidOperationException(cancelledInside + cancelled.Message, cancelled);
+            throw new InvalidOperationException(
+                "It was cancelled from inside Marten or the async daemon after it had started, so it may be partly done: " + cancelled.Message, cancelled);
         }
     }
 
     /// <summary>
     /// A test's hook, run once every check of a skip or a rewind has passed and just before its commit - the point from
-    /// which the page's token no longer counts (<see cref="CommitAsync(Func{CancellationToken, Task}, string)" />). Always
+    /// which the page's token no longer counts (<see cref="CommitAsync" />). Always
     /// <see langword="null" /> outside a test.
     /// </summary>
     internal Func<Task>? CommitStarting { get; set; }
@@ -2532,15 +2323,9 @@ internal sealed partial class EventDataService : IEventDataService
         }
     }
 
-    private static Task<NpgsqlConnection> OpenAsync(ResolvedScope resolved, CancellationToken cancellationToken) =>
-        OpenAsync(resolved, ConnectionUsage.Read, cancellationToken);
-
-    private static async Task<NpgsqlConnection> OpenAsync(
-        ResolvedScope resolved,
-        ConnectionUsage usage,
-        CancellationToken cancellationToken)
+    private static async Task<NpgsqlConnection> OpenAsync(ResolvedScope resolved, CancellationToken cancellationToken)
     {
-        NpgsqlConnection connection = MartenSourceDatabase.CreateConnection(resolved.Database, usage);
+        NpgsqlConnection connection = MartenSourceDatabase.CreateConnection(resolved.Database, ConnectionUsage.Read);
 
         try
         {
@@ -2693,10 +2478,7 @@ internal sealed partial class EventDataService : IEventDataService
             columns.Timestamp(reader, "created"),
             columns.Timestamp(reader, "timestamp"),
             columns.Boolean(reader, "is_archived") ?? false,
-            columns.Text(reader, "tenant_id"))
-        {
-            CompactedVersion = columns.Int64(reader, "compacted_version") ?? 0,
-        };
+            columns.Text(reader, "tenant_id"));
 
     private static StreamKeysetCursor? ToBuilderCursor(StreamCursor? cursor) =>
         cursor is null ? null : new StreamKeysetCursor(cursor.Timestamp, cursor.Id);
@@ -2802,7 +2584,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <remarks>
     /// Separate so the classification can be tested without a database. A connection that could not be
     /// opened is never expected here, however Npgsql spells it:
-    /// <see cref="OpenAsync(ResolvedScope, ConnectionUsage, CancellationToken)" /> opens through
+    /// <see cref="OpenAsync(ResolvedScope, CancellationToken)" /> opens through
     /// <see cref="PostgresFailure.OpenAsync" />, which is what keeps a pool that ran dry off this list.
     /// </remarks>
     /// <param name="exception">What the read threw.</param>

@@ -159,7 +159,7 @@ internal static class DatabaseReach
     /// database holds is its tenant's. <c>MultiTenantedDatabases</c> turns the flag off itself.
     /// <para>
     /// <b>What the lift widens.</b> A visitor allowed only <c>acme</c> no longer needs the database-wide grant, on <c>acme</c>'s database, to
-    /// rewind dead letters; to archive or compact streams; or to run LINQ queries over collections not kept per tenant. The Tenants overview
+    /// rewind dead letters, or to run LINQ queries over collections not kept per tenant. The Tenants overview
     /// places <c>acme</c> as owning that database and reads its volumes, and its parked identities are listed to a visitor pinned to it.
     /// <b>What it does not:</b> a schema apply and the SQL console always need the database-wide grant.
     /// </para>

@@ -26,7 +26,7 @@ namespace DataStudio.Marten.Integration.Tests.Events;
 /// database registered the store's <em>default</em> (verified against Marten 9.35's
 /// <c>StaticMultiTenancy</c>), so a session opened as <c>store.LightweightSession()</c> lands on database
 /// A whatever the scope selector says. Every write and every session-based read in the Events area used to
-/// be opened exactly that way, so archiving a stream that a visitor was looking at in database B wrote to
+/// be opened exactly that way, so discarding a dead letter that a visitor was looking at in database B wrote to
 /// A - and the audit entry recorded B. The fix is one shared
 /// <c>Marten.Services.SessionOptions.ForDatabase(...)</c>, and these tests are what says so.
 /// </para>
@@ -57,13 +57,6 @@ internal sealed class MultiDatabaseEventsFixture : IAsyncDisposable
 
     /// <summary>The stream seeded into <see cref="DatabaseB" />.</summary>
     public Guid StreamInB { get; } = Guid.CreateVersion7();
-
-    /// <summary>
-    /// A second stream in <see cref="DatabaseB" />, for the archive test alone: archiving hides a stream
-    /// from aggregate replay, and the tests in this class run in no fixed order, so the stream the other
-    /// tests read must never be the one that gets archived.
-    /// </summary>
-    public Guid ArchiveTargetInB { get; } = Guid.CreateVersion7();
 
     /// <summary>The dead letter seeded into <see cref="DatabaseA" />.</summary>
     public Guid DeadLetterInA { get; } = Guid.CreateVersion7();
@@ -139,10 +132,6 @@ internal sealed class MultiDatabaseEventsFixture : IAsyncDisposable
     {
         await SeedOneAsync(DatabaseA, StreamInA, DeadLetterInA, "alpha");
         await SeedOneAsync(DatabaseB, StreamInB, DeadLetterInB, "beta");
-
-        await using IDocumentSession session = SessionFor(DatabaseB);
-        session.Events.StartStream<OrderSummary>(ArchiveTargetInB, new OrderPlaced("customer-beta-archived"));
-        await session.SaveChangesAsync();
     }
 
     private async Task SeedOneAsync(IMartenDatabase database, Guid streamId, Guid deadLetterId, string label)
@@ -286,32 +275,7 @@ public class MultiDatabaseEventsTests(MultiDatabaseStoreFixture fixture) : IClas
     }
 
     /// <summary>
-    /// Archiving a stream the visitor is looking at in database B archives it <em>in B</em>, and leaves
-    /// database A - the store's default, and where an unpinned session would have gone - untouched.
-    /// </summary>
-    [PostgresFact]
-    public async Task Archiving_a_stream_in_the_second_database_writes_to_that_database_and_not_the_default()
-    {
-        CancellationToken token = TestContext.Current.CancellationToken;
-
-        await Events.Service.ArchiveStreamAsync(
-            MultiDatabaseEventsFixture.ScopeFor(Events.DatabaseB), Events.ArchiveTargetInB.ToString(), token);
-
-        (await IsArchivedAsync(Events.DatabaseB, Events.ArchiveTargetInB)).Should().BeTrue("the scope named B");
-        (await IsArchivedAsync(Events.DatabaseB, Events.StreamInB)).Should().BeFalse(
-            "only the stream the call named is archived");
-        (await IsArchivedAsync(Events.DatabaseA, Events.StreamInA)).Should().BeFalse(
-            "A is the store's default and nothing asked for it");
-
-        Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Archive stream"
-            && x.Outcome == StudioActionOutcome.Succeeded
-            && x.DatabaseScope()!.DatabaseId == Events.DatabaseB.Id.Identity);
-    }
-
-    /// <summary>
-    /// Reads go the same way. A stream that exists only in B is found through B's scope and is genuinely
-    /// absent through A's - which is what makes the archive assertion above mean anything.
+    /// A stream that exists only in B is found through B's scope and is genuinely absent through A's.
     /// </summary>
     [PostgresFact]
     public async Task A_stream_is_only_visible_through_the_scope_of_the_database_that_holds_it()
@@ -383,6 +347,11 @@ public class MultiDatabaseEventsTests(MultiDatabaseStoreFixture fixture) : IClas
         afterB.Rows.Should().BeEmpty();
         afterA.Rows.Should().ContainSingle().Which.Id.Should().Be(
             Events.DeadLetterInA, "A's dead letter is nobody's business here and must survive");
+
+        Events.Audit.GetLatest().Should().Contain(x =>
+            x.Target == Events.DeadLetterInB.ToString()
+            && x.Outcome == StudioActionOutcome.Succeeded
+            && x.DatabaseScope()!.DatabaseId == Events.DatabaseB.Id.Identity);
     }
 
     /// <summary>The count is a raw read on the scope's own connection, and was already right - so it stays.</summary>
@@ -394,15 +363,5 @@ public class MultiDatabaseEventsTests(MultiDatabaseStoreFixture fixture) : IClas
         long? inA = await Events.Service.CountDeadLettersAsync(MultiDatabaseEventsFixture.ScopeFor(Events.DatabaseA), token);
 
         inA.Should().Be(1);
-    }
-
-    private async Task<bool> IsArchivedAsync(IMartenDatabase database, Guid streamId)
-    {
-        await using IDocumentSession session = Events.SessionFor(database);
-
-        JasperFx.Events.StreamState? state = await session.Events.FetchStreamStateAsync(
-            streamId, TestContext.Current.CancellationToken);
-
-        return state?.IsArchived == true;
     }
 }

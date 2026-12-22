@@ -171,8 +171,8 @@ public class StorageEnsuringCallTests
             ["SaveCoreAsync", "DeleteCoreAsync", "UndeleteCoreAsync", "BulkDeleteCoreAsync"],
             "the document writes - save, delete, undo delete, bulk delete - each behind its capability and audited"),
         new("src/DataStudio.Marten/Services/Events/EventDataService.cs", "SaveChangesAsync",
-            ["ArchiveStreamAsync", "DiscardDeadLetterAsync"],
-            "ArchiveStreamAsync (ArchiveStreams) and DiscardDeadLetterAsync (ManageDeadLetters), audited"),
+            ["DiscardDeadLetterAsync"],
+            "DiscardDeadLetterAsync (ManageDeadLetters), audited"),
         new("src/DataStudio.Marten/Services/Events/EventDataService.cs", "Query",
             ["DiscardDeadLetterAsync", "DiscardDeadLetterAsync"],
             "DiscardDeadLetterAsync: the row it deletes, and the miss path's out-of-scope check - a ManageDeadLetters write"),
@@ -187,12 +187,6 @@ public class StorageEnsuringCallTests
             "CommitSkipAsync, the one commit of SkipEventAsync and SkipDeadLetterGroupAsync (ManageDeadLetters), audited, "
             + "which makes both calls: the tenant-less one and, under UseTenantPartitionedEvents, Marten 9.51's tenant overload; "
             + "NoSchemaBuildingCallTests allows it too"),
-        new("src/DataStudio.Marten/Services/Events/StreamCompactionInvoker.cs", "CompactStreamAsync",
-            ["CompactAndSaveAsync", "CompactAndSaveAsync"],
-            "the compaction (CompactStreams), Guid and string ids, audited by EventDataService.CompactStreamAsync"),
-        new("src/DataStudio.Marten/Services/Events/StreamCompactionInvoker.cs", "SaveChangesAsync",
-            ["CompactAndSaveAsync"],
-            "the compaction's own save"),
         new("src/DataStudio.Marten/Services/Query/LinqQueryComposer.cs", "Query",
             ["ComposeCore"],
             "F7: the LINQ source the visitor's predicate is composed onto - built by MartenLinqCommand without "
@@ -605,7 +599,7 @@ public class StorageEnsuringCallTests
     }
 
     /// <summary>The namespace-and-folder convention: <c>src/DataStudio.Marten/Services/Events/EventDataService.cs</c> declares
-    /// <c>DataStudio.Marten.Services.Events.EventDataService</c>, and so does <c>EventDataService.Compaction.cs</c>.</summary>
+    /// <c>DataStudio.Marten.Services.Events.EventDataService</c>, and so does <c>EventDataService.Stepping.cs</c>.</summary>
     private static string TypeOf(string file)
     {
         string path = file["src/".Length..];

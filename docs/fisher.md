@@ -113,8 +113,6 @@ write policy by name and is written to the audit log whether it succeeds, fails 
 |---|---|
 | `EditDocuments` | Edit a document's JSON and save it through the store's own diagnostics writer, behind a round-trip diff and a version check. |
 | `DeleteDocuments` | Delete, soft-delete and undelete a document, and delete the selection. |
-| `ArchiveStreams` | Archive an event stream. |
-| `CompactStreams` | Compact a long stream into a snapshot of its aggregate, through Fisher's own `CompactStreamAsync`, behind a typed confirmation. It changes what a stream's events are. |
 | `ApplySchemaChanges` | Apply a store's pending schema changes to one file, behind a typed confirmation. |
 | `BrowseDatabase` | A read authorized like a write: the rows of the file's browsable tables and views, their definitions, the sizes the Storage page measures, and the per-tenant volumes. |
 | `ViewDefinitions` | A read authorized like a write: the definitions alone, with no row. `BrowseDatabase` implies it. |
@@ -133,7 +131,7 @@ a tenant. Almost every "preview" and every read of a store's own diagnostics doe
 somebody opened a page. A page for a table that has not been created says so and shows nothing; a file that does not exist is never opened.
 
 What does write is a capability's: each is gated in the service layer, audited, and goes through Fisher's own call (an edit through the store's diagnostics
-writer, an archive or a compaction through the event store, a schema change through Fisher's migration). Where such a call would make Fisher create a table, the
+writer, a schema change through Fisher's migration). Where such a call would make Fisher create a table, the
 module refuses and says to apply the schema first.
 
 ## The pages
@@ -180,12 +178,6 @@ download) beside the row's real metadata columns; **recent documents** carry the
   each event's tags are chips that link to that filter.
 - **Event types** counts what the store has seen, lists the tag types and runs **Check shapes** for each event type; **Event flow** draws which projections
   and subscriptions read each event type and what each writes, from the options alone, reading no database.
-
-**Archive** (`ArchiveStreams`) and **compaction** (`CompactStreams`) are on a stream's detail page. Each is audited, needs the stream proved to be in the scope
-before anything is written, refuses "all tenants" on a conjoined store (one tenant at a time), and goes through the event store's own call on a session pinned to the file.
-Compaction needs the stream's aggregate to be a registered single-stream aggregate of the store, replaces the events up to the version the dialog shows with
-one snapshot and deletes them, behind a typed confirmation that says so; take a backup or an export first if you may need them.
-[compaction.md](compaction.md) describes the Marten module's, and the same caution holds here.
 
 ### Dead letters
 

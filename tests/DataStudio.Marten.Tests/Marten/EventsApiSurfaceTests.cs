@@ -3,7 +3,6 @@ using System.Reflection;
 using JasperFx.Events;
 using JasperFx.Events.Aggregation;
 using JasperFx.Events.Projections;
-using JasperFx.Events.Protected;
 using JasperFx.Events.Tags;
 using JasperFx.MultiTenancy;
 
@@ -21,24 +20,21 @@ using DataStudio.Marten.Tests.Sql;
 namespace DataStudio.Marten.Tests.Marten;
 
 /// <summary>
-/// The Marten members EV (0.4 packet: compaction, DCB tags, natural keys) depends on, pinned the way
+/// The Marten members EV (0.4 packet: DCB tags, natural keys) depends on, pinned the way
 /// <c>MartenApiSurfaceTest</c> pins the rest - a compile-only probe for the signatures, reflection for the
 /// facts - in a file of its own so the packet edits nothing it does not own.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Read on 2026-10-15 against Marten V9.39.0 (the floor; JasperFx 2.74.0, Weasel 9.33.0) and V9.50.2
-/// (JasperFx 2.87.1, Weasel 9.45.0). <c>EventStore.StreamCompacting.cs</c> is byte for byte the same at both;
-/// so are <c>EventTagTable</c>, <c>NaturalKeyTable</c> and <c>FetchNaturalKeyPlan</c>.
+/// (JasperFx 2.87.1, Weasel 9.45.0): <c>EventTagTable</c>, <c>NaturalKeyTable</c> and <c>FetchNaturalKeyPlan</c>
+/// are byte for byte the same at both.
 /// </para>
 /// <para>
-/// Two corrections to the packet's wording, found while reading. <c>TagTypes</c> is not on
+/// A correction to the packet's wording, found while reading. <c>TagTypes</c> is not on
 /// <c>IReadOnlyEventStoreOptions</c> at either version: it is on <c>EventGraph</c> and on the writable
 /// <c>IEventStoreOptions</c>, and <c>IDocumentStore.Options.Events</c> is the <c>EventGraph</c> - asserted
-/// below. And the store-level tenant overloads of <c>IEventStore.CompactStreamAsync</c> (from 9.41.0) open
-/// <c>LightweightSession(tenantId)</c>, which does not pin the scope's database, so the studio does not
-/// call them; it calls the typed session-level overload on a session it pinned itself, which is
-/// tenant-filtered at the floor already.
+/// below.
 /// </para>
 /// </remarks>
 public class EventsApiSurfaceTests
@@ -74,36 +70,6 @@ public class EventsApiSurfaceTests
         ((EventGraph) store.Options.Events).AggregateAliasFor(typeof(TimeTravelOrder)).Should().Be("time_travel_order");
     }
 
-    /// <summary>
-    /// The typed session-level compaction is the JasperFx default interface member Marten implements: the
-    /// studio's call binds to <c>IEventStoreOperations</c>, and Marten's own <c>EventStore</c> is what runs.
-    /// </summary>
-    [Fact]
-    public void The_typed_compaction_is_declared_on_the_event_operations_and_implemented_by_marten()
-    {
-        Type operations = typeof(JasperFx.Events.IEventStoreOperations);
-
-        MethodInfo[] declared = [.. operations.GetMethods().Where(static x => x.Name == "CompactStreamAsync" && x.IsGenericMethodDefinition)];
-
-        declared.Should().HaveCount(2, "one for Guid streams and one for string streams");
-        declared.Select(static x => x.GetParameters()[0].ParameterType).Should().BeEquivalentTo(new[] { typeof(Guid), typeof(string) });
-
-        Type eventStore = typeof(DocumentStore).Assembly.GetType("Marten.Events.EventStore", throwOnError: true)!;
-        eventStore.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .Where(static x => x.Name == "CompactStreamAsync" && x.IsGenericMethodDefinition)
-            .Should().HaveCount(2, "Marten implements both typed overloads rather than inheriting the refusing defaults");
-    }
-
-    /// <summary>A request the studio configures carries no archiver, which is what the dialog says.</summary>
-    [Fact]
-    public void A_compaction_request_has_no_archiver_unless_the_caller_gives_it_one()
-    {
-        var request = new StreamCompactingRequest<TimeTravelOrder>(Guid.NewGuid()) { CancellationToken = CancellationToken.None };
-
-        request.Archiver.Should().BeNull();
-        request.Version.Should().Be(0, "0 is 'compact at the latest point in the stream'");
-    }
-
     [Fact]
     public void A_natural_key_is_declared_on_the_aggregates_projection()
     {
@@ -121,17 +87,13 @@ public class EventsApiSurfaceTests
     /// <summary>Never invoked. Every line exists so the compiler checks one signature EV depends on.</summary>
     private static async Task CompileOnlyAsync(IDocumentStore store, IMartenDatabase database, CancellationToken token)
     {
-        // Compaction: the session EV opens, and the typed call it makes on it.
+        // The session EV reads through, pinned to the database in scope.
         SessionOptions pinned = SessionOptions.ForDatabase("acme", database);
         pinned.Timeout = 30;
 
-        await using IDocumentSession session = store.LightweightSession(pinned);
+        await using IQuerySession session = store.QuerySession(pinned);
 
-        await session.Events.CompactStreamAsync<TimeTravelOrder>(Guid.Empty, request => request.CancellationToken = token);
-        await session.Events.CompactStreamAsync<TimeTravelOrder>("key", request => request.CancellationToken = token);
-        await session.SaveChangesAsync(token);
-
-        // The facts the plan is decided on.
+        // The facts the reads are decided on.
         IReadOnlyEventStoreOptions events = store.Options.Events;
         bool skipping = events.EnableEventSkippingInProjectionsOrSubscriptions;
         TenancyStyle tenancy = events.TenancyStyle;

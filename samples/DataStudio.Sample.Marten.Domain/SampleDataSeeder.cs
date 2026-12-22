@@ -428,9 +428,9 @@ public sealed class SampleDataSeeder : IInitialData
 
     /// <summary>
     /// Appends the demo's <em>typed</em> order streams (1.1): started with <c>StartStream&lt;OrderSummary&gt;</c>, so the
-    /// stream's type is the aggregate <see cref="OrderSummaryProjection" /> folds, and the studio offers to compact them.
-    /// One of them ends with <see cref="OrderVoided" />, which the projection answers by deleting its aggregate - the
-    /// stream folds to nothing, and the Compact dialog says so before the click.
+    /// stream's type is the aggregate <see cref="OrderSummaryProjection" /> folds.
+    /// One of them ends with <see cref="OrderVoided" />, which the projection answers by deleting its aggregate, so the
+    /// stream folds to nothing.
     /// </summary>
     /// <remarks>
     /// Every event is one of the untyped orders' own kinds on the same days (and none is <see cref="OrderShipped" />, which

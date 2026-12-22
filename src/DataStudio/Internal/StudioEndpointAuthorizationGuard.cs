@@ -35,8 +35,7 @@ namespace DataStudio.Internal;
 /// <remarks>
 /// <para>
 /// The Marten module's pages are fully mutating and add no authentication of their own: they can read and
-/// edit every document in every Marten store in this process, archive event streams, control the
-/// projection daemon, apply schema changes and run SQL. An open one is therefore a serious exposure
+/// edit every document in every Marten store in this process, rewind its subscriptions, apply schema changes and run SQL. An open one is therefore a serious exposure
 /// rather than an information leak, and the mistake that opens it is a mapping call that says nothing.
 /// So a mapping that says nothing is the thing that fails, at startup, where it is cheap.
 /// </para>

@@ -51,6 +51,9 @@ internal sealed partial class FakeEventDataService : IEventDataService
     /// <summary>The windows the timeline is handed, in order.</summary>
     public Queue<EventPage> StreamWindows { get; } = new();
 
+    /// <summary>When set, a window of the timeline fails with it.</summary>
+    public Exception? StreamWindowFailure { get; set; }
+
     /// <summary>What the feed answers.</summary>
     public EventPage Feed { get; set; } = EventPage.Empty;
 
@@ -151,9 +154,6 @@ internal sealed partial class FakeEventDataService : IEventDataService
     /// <summary>The dead-letter queries.</summary>
     public List<DeadLetterQuery> DeadLetterQueries { get; } = [];
 
-    /// <summary>The streams that were archived.</summary>
-    public List<string> Archived { get; } = [];
-
     /// <summary>The dead letters that were discarded.</summary>
     public List<Guid> Discarded { get; } = [];
 
@@ -247,7 +247,9 @@ internal sealed partial class FakeEventDataService : IEventDataService
         long afterVersion,
         int take,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(StreamWindows.Count > 0 ? StreamWindows.Dequeue() : EventPage.Empty);
+        StreamWindowFailure is { } failure
+            ? Task.FromException<EventPage>(failure)
+            : Task.FromResult(StreamWindows.Count > 0 ? StreamWindows.Dequeue() : EventPage.Empty);
 
     public Task<EventPage> GetFeedAsync(
         StudioScope scope,
@@ -422,24 +424,6 @@ internal sealed partial class FakeEventDataService : IEventDataService
     {
         EventBySequenceScopes.Add(scope);
         return Task.FromResult(EventBySequence);
-    }
-
-    /// <summary>When set, an archive is recorded and then waits here: the page is caught while one runs.</summary>
-    public TaskCompletionSource? ArchiveGate { get; set; }
-
-    public async Task ArchiveStreamAsync(StudioScope scope, string streamId, CancellationToken cancellationToken = default)
-    {
-        if (MutationFailure is not null)
-        {
-            throw MutationFailure;
-        }
-
-        Archived.Add(streamId);
-
-        if (ArchiveGate is { } gate)
-        {
-            await DataStudio.Marten.Tests.Support.TestBounds.Bounded(gate.Task);
-        }
     }
 
     public Task DiscardDeadLetterAsync(StudioScope scope, Guid id, CancellationToken cancellationToken = default)

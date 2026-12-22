@@ -26,8 +26,6 @@ public class ConfirmsRefuseDuringScopeChangeTests
 {
     private const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
 
-    private const string StreamId = "11111111-1111-1111-1111-111111111111";
-
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
     /// <summary>A scope change that is announced to its handlers one at a time, the first of which (the test's) waits.</summary>
@@ -134,71 +132,6 @@ public class ConfirmsRefuseDuringScopeChangeTests
 
         schema.Applies.Should().Be(0);
         await gate.FinishAsync(move);
-    }
-
-    private static StreamState Stream() =>
-        new(
-            StreamId,
-            Exists: true,
-            "Order",
-            3,
-            new DateTimeOffset(2026, 9, 1, 8, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2026, 9, 14, 9, 0, 0, TimeSpan.Zero),
-            false,
-            null);
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Stream_detail_does_not_archive_when_Confirm_lands_during_the_scope_change(bool moving)
-    {
-        using StudioComponentContext context = new();
-        await TwoDatabasesAsync(context);
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-        Gate gate = new(context);
-        context.Navigate("studio/marten/events/streams/s?id=" + StreamId);
-
-        IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-
-        Task? move = moving ? await gate.BeginMoveAsync(context, page) : null;
-        await page.Find(ConfirmButton).ClickAsync(new());
-
-        // The control (not moving): the same clicks do archive, so the empty list below is the refusal and nothing else.
-        context.EventData.Archived.Should().HaveCount(moving ? 0 : 1);
-        if (move is not null)
-        {
-            await gate.FinishAsync(move);
-        }
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Stream_detail_does_not_compact_when_Confirm_lands_during_the_scope_change(bool moving)
-    {
-        using StudioComponentContext context = new();
-        await TwoDatabasesAsync(context);
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-        context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId, version: 3);
-        Gate gate = new(context);
-        context.Navigate("studio/marten/events/streams/s?id=" + StreamId);
-
-        IRenderedComponent<StreamDetail> page = context.Render<StreamDetail>();
-        await page.Find("#ms-stream-more-item-1").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-
-        Task? move = moving ? await gate.BeginMoveAsync(context, page) : null;
-        await page.Find(ConfirmButton).ClickAsync(new());
-
-        context.EventData.Compactions.Should().HaveCount(moving ? 0 : 1);
-        if (move is not null)
-        {
-            await gate.FinishAsync(move);
-        }
     }
 
     [Theory]

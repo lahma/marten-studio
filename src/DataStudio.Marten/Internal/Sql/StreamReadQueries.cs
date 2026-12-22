@@ -267,43 +267,6 @@ internal static partial class StreamReadQueries
         }
     }
 
-    /// <summary>
-    /// Whether any event of the stream was appended under a tenant other than <paramref name="tenantId" /> - one boolean.
-    /// </summary>
-    /// <param name="table">The event tables as the catalog describes them; <c>mt_events</c> must carry <c>tenant_id</c>.</param>
-    /// <param name="streamId">The stream, already parsed against the store's stream identity.</param>
-    /// <param name="tenantId">The scope's tenant.</param>
-    /// <remarks>
-    /// On a store with single-tenanted events Marten archives and compacts a stream by id alone, every event of it
-    /// whichever session appended it, so a write from one tenant's scope reaches another tenant's events whenever this
-    /// answers true (SEC1-fix F1). <c>is distinct from</c>, so an event with no tenant counts as another's.
-    /// </remarks>
-    public static NpgsqlCommand BuildStreamHasOtherTenantsEvents(EventTableInfo table, object streamId, string tenantId)
-    {
-        ArgumentNullException.ThrowIfNull(table);
-        ArgumentNullException.ThrowIfNull(streamId);
-        ArgumentNullException.ThrowIfNull(tenantId);
-
-        var command = new NpgsqlCommand();
-
-        try
-        {
-            var sql = new StringBuilder("select exists(select 1 from ");
-            sql.Append(table.QualifiedEvents).Append(" as " + Alias + " where ")
-                .Append(Column(Alias, "stream_id")).Append(" = ").Append(Add(command, "id", table.StreamIdDbType, streamId))
-                .Append(" and ").Append(Column(Alias, "tenant_id")).Append(" is distinct from ")
-                .Append(Add(command, "tenant", NpgsqlDbType.Varchar, tenantId)).Append(')');
-
-            command.CommandText = sql.ToString();
-            return command;
-        }
-        catch
-        {
-            command.Dispose();
-            throw;
-        }
-    }
-
     /// <summary>Every <c>mt_events</c> column the replay's statement names: the select list, then the filters it will emit.</summary>
     private static IEnumerable<string> ReadColumns(ReplayEventsQuery query)
     {

@@ -48,11 +48,10 @@ public class MartenOptionsTest
         options.BrowsableSchemas.Should().BeEmpty();
         options.DiscoverTenantIds.Should().BeTrue();
 
-        // D4: every capability is off until the host says otherwise - the three 0.4 added, and 0.8's ViewDefinitions, included.
-        StudioCapabilityGuard.All.Should().HaveCount(11);
+        // D4: every capability is off until the host says otherwise - the two 0.4 added, and 0.8's ViewDefinitions, included.
+        StudioCapabilityGuard.All.Should().HaveCount(9);
         options.Capabilities.ViewDefinitions.Should().BeFalse();
         options.Capabilities.ViewDatabaseActivity.Should().BeFalse();
-        options.Capabilities.CompactStreams.Should().BeFalse();
         options.Capabilities.RunLinqQueries.Should().BeFalse();
         foreach (var capability in StudioCapabilityGuard.All)
         {

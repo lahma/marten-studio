@@ -535,11 +535,11 @@ public class OverviewTests
     public async Task Latest_events_under_per_tenant_sequences_is_a_note_and_a_failure_that_cannot_be_retried_offers_no_retry()
     {
         using StudioComponentContext context = await ScopedAsync();
-        context.EventData.Feed = EventPage.Failed(new EventDataError(StreamCompactionRules.ReadNeedsTenant("the feed"), null, false) { NeedsTenant = true });
+        context.EventData.Feed = EventPage.Failed(new EventDataError(EventScopeRules.ReadNeedsTenant("the feed"), null, false) { NeedsTenant = true });
 
         var page = context.Render<Overview>();
 
-        page.Find(".ms-overview-events .ms-overview-events-tenant").TextContent.Should().Be(StreamCompactionRules.ReadNeedsTenant("the feed"));
+        page.Find(".ms-overview-events .ms-overview-events-tenant").TextContent.Should().Be(EventScopeRules.ReadNeedsTenant("the feed"));
         page.FindAll(".ms-overview-events .ms-error-alert").Should().BeEmpty();
 
         context.EventData.Feed = EventPage.Failed(new EventDataError("permission denied for table mt_events", "42501", false));

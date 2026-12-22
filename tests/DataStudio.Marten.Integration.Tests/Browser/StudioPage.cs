@@ -465,6 +465,34 @@ internal sealed class StudioPage : IAsyncDisposable
         await ClosePreferencesAsync();
     }
 
+    /// <summary>The button that opens a dead letter's row to its actions: one a row.</summary>
+    public const string DeadLetterRow = "tbody tr td.ms-table-cell-actions button";
+
+    /// <summary>
+    /// Opens the Rewind dialog of the first dead letter that offers one, and waits until its phrase box has focus. The dialog asks for
+    /// the projection's name; nothing here confirms it. A row opens to its actions, and Rewind is offered where this process's daemon
+    /// runs the projection.
+    /// </summary>
+    /// <param name="deadLetters">The dead letters page's address.</param>
+    /// <returns>The button that opened the dialog.</returns>
+    public async Task<ILocator> OpenRewindDialogAsync(string deadLetters)
+    {
+        await GoAsync(deadLetters);
+
+        ILocator expand = Page.Locator(DeadLetterRow).First;
+        await expand.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await expand.ClickAsync();
+
+        ILocator rewind = Page.Locator(".ms-dead-letter-rewind:not([disabled])").First;
+        await rewind.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        await rewind.ClickAsync();
+
+        await Page.WaitForFunctionAsync(
+            "() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+        return rewind;
+    }
+
     /// <summary>
     /// Chooses a density in the gear menu (#206): the same way <see cref="SetThemeAsync" /> chooses a theme, through the popover, waiting for the
     /// circuit to put the choice on <c>.ms-studio</c>.

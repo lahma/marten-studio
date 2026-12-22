@@ -31,7 +31,7 @@ internal sealed record EventDataError(string Message, string? SqlState, bool Can
 
     /// <summary>
     /// Whether this is not a failure at all but the answer for a read that needs a tenant selected - a store that numbers
-    /// events per tenant has no feed across tenants (<c>StreamCompactionRules.ReadNeedsTenant</c>). A page draws it as a
+    /// events per tenant has no feed across tenants (<c>EventScopeRules.ReadNeedsTenant</c>). A page draws it as a
     /// note, not an alert.
     /// </summary>
     public bool NeedsTenant { get; init; }
@@ -142,14 +142,7 @@ internal sealed record StreamRow(
     DateTimeOffset? Created,
     DateTimeOffset? LastEvent,
     bool IsArchived,
-    string? TenantId)
-{
-    /// <summary>
-    /// The version an earlier compaction folded the stream through (<c>mt_streams.compacted_version</c>,
-    /// Marten 9.x, 0 when never compacted or when the column is not there).
-    /// </summary>
-    public long CompactedVersion { get; init; }
-}
+    string? TenantId);
 
 /// <summary>Where the next keyset page of the stream list starts.</summary>
 /// <param name="Timestamp">The last row's timestamp.</param>
@@ -277,9 +270,6 @@ internal sealed record StreamState(
 
     /// <summary>A stream that is not there.</summary>
     public static StreamState Missing(string id) => new(id, false, null, 0, null, null, false, null);
-
-    /// <summary>The version an earlier compaction folded the stream through; 0 when never.</summary>
-    public long CompactedVersion { get; init; }
 }
 
 /// <summary>One event, as the timeline and the feed draw it.</summary>

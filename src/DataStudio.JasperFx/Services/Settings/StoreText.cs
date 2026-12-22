@@ -155,7 +155,6 @@ internal abstract class StoreText
     /// <summary>The call that duplicates a member into a column of its own, as the Configuration page spells it.</summary>
     public abstract string DuplicatedFieldCall { get; }
 
-
     // ---- Documents ----
 
     /// <summary>The rail's hover on the optimistic-concurrency flag.</summary>
@@ -244,7 +243,6 @@ internal abstract class StoreText
     /// <summary>The reason the store's own preview is not available.</summary>
     public abstract string PreviewUnavailable { get; }
 
-
     // ---- Streams, events and tags ----
 
     /// <summary>Time travel's note when it folds one tenant's events only.</summary>
@@ -256,14 +254,8 @@ internal abstract class StoreText
     /// <summary>What Stream detail says an archived stream still is.</summary>
     public abstract string ArchivedStreamNote { get; }
 
-    /// <summary>The note about archiving, said in the dialog that confirms it.</summary>
-    public abstract string ArchiveNote { get; }
-
     /// <summary>The label of the menu a detail page's rare and destructive actions are in (D55): it is true of every store module.</summary>
     public virtual string MoreActions => "More actions";
-
-    /// <summary>The archive confirmation.</summary>
-    public abstract string ArchiveMessage(string id);
 
     /// <summary>Why an archived stream replays to nothing.</summary>
     public abstract string AggregateStreamArchived { get; }
@@ -318,7 +310,6 @@ internal abstract class StoreText
 
     /// <summary>Why a step is folded from the start for a projection that overrides a batch method.</summary>
     public abstract string BatchOverrideReason(string runtimeName, string overridden);
-
 
     // ---- Dead letters and the event flow ----
 
@@ -446,75 +437,13 @@ internal abstract class StoreText
     /// <summary>What a skip is refused with, and the skip button's hover says, on a store whose events table has no column to record a skip in.</summary>
     public abstract string NoSkipColumnMessage { get; }
 
-
-    // ---- Stream compaction and rewind ----
+    // ---- Rewind ----
 
     /// <summary>Why a per-tenant rewind is refused for a tenant whose id has a colon.</summary>
     public abstract string RewindTenantNotAddressable(string tenant);
 
     /// <summary>What an unknown subscription's rewind is reported as.</summary>
     public abstract string SubscriptionNotRecognised(string projection, string? tenantId);
-
-    /// <summary>The refusal a tagged stream gets back from the database, in the studio's words.</summary>
-    public abstract string TaggedStreamRefused(string? table);
-
-    /// <summary>The verdict when the stream was archived before the store read it.</summary>
-    public abstract string CompactionArchivedBeforeRead { get; }
-
-    /// <summary>The verdict when the compaction watermark did not move.</summary>
-    public abstract string CompactionStillAt(string through, bool skipping, string planned);
-
-    /// <summary>The unconfirmed reason when the watermark passed the planned version.</summary>
-    public abstract string CompactionWatermarkPast(string through, string planned);
-
-    /// <summary>Why events after the watermark stayed in the stream.</summary>
-    public abstract string CompactionLeftOut(bool skipping, string left, bool single);
-
-    /// <summary>What the dialog says when the events fold to no aggregate.</summary>
-    public abstract string FoldsToNothing(string aggregateName, string version);
-
-    /// <summary>The Compact button's title while it is disabled for <see cref="FoldsToNothing" />.</summary>
-    public abstract string NothingToCompact(string aggregateName, string version);
-
-    /// <summary>What the dialog says when the fold could not be run in advance; <paramref name="reason" /> is a clause, or empty.</summary>
-    public abstract string FoldNotChecked(string aggregateName, string version, string reason);
-
-    /// <summary>What a compaction that moved nothing because the events fold to no aggregate reports.</summary>
-    public abstract string LeftAloneOutcome(string aggregateName, string version);
-
-    /// <summary>Why an archived stream is not offered for compaction.</summary>
-    public abstract string CompactionArchivedReason { get; }
-
-    /// <summary>Why a stream whose aggregate has no single-stream projection is not offered.</summary>
-    public abstract string CompactionNotRegisteredReason { get; }
-
-    /// <summary>Why a stream with an empty id is not offered.</summary>
-    public abstract string CompactionEmptyStreamIdReason { get; }
-
-    /// <summary>What compaction does first, for the confirmation dialog.</summary>
-    public abstract string CompactionReads(string version, string name, string compacted);
-
-    /// <summary>What compaction deletes, for the confirmation dialog.</summary>
-    public abstract string CompactionDeletesEarlier(string earlier, string compacted, bool wasCompacted, string compactedVersion);
-
-    /// <summary>Why the folded events are gone, not moved.</summary>
-    public abstract string CompactionNoArchiver { get; }
-
-    /// <summary>What compaction leaves at the stream's version.</summary>
-    public abstract string CompactionVersionStays(string version, string name);
-
-    /// <summary>Why an event appended after the dialog opened is not folded.</summary>
-    public abstract string CompactionBoundedAt(string version);
-
-    /// <summary>What a conjoined store's compaction touches.</summary>
-    public abstract string CompactionOneTenant(string tenant);
-
-    /// <summary>What a store that keeps DCB tags in tag tables warns of.</summary>
-    public abstract string CompactionTagTablesRefuse { get; }
-
-    /// <summary>What a compaction does with the events the daemon was told to skip.</summary>
-    public abstract string CompactionSkippedStay(string version);
-
 
     // ---- Projections and the async daemon ----
 
@@ -562,7 +491,6 @@ internal abstract class StoreText
 
     /// <summary>What the daemon card says of a coordinator that is not the store's own.</summary>
     public abstract string ForeignCoordination(string running);
-
 
     // ---- Shape checks ----
 

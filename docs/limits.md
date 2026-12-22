@@ -182,13 +182,12 @@ The long form is in [`security.md`](security.md). The short form:
   the high-water agent's own liveness stamp (9.43), the daemon's own word that a projection is being rebuilt by
   something other than Data Studio (9.50), and, on a store that numbers events per tenant
   (`UseTenantPartitionedEvents`), Skip event and Rewind subscription acting on one tenant (9.51; a rewind is offered
-  only for a tenant whose agent the daemon in this process runs). A stream whose folded events carry DCB tags compacts,
-  and its tag rows go with them (9.51). The Schema screen's Check, Preview and Generate script buttons create nothing
+  only for a tenant whose agent the daemon in this process runs). The Schema screen's Check, Preview and Generate script buttons create nothing
   (9.50.3). A replay from a projection's start begins at the floor stored for it in `mt_event_projection_floors` (read
   with the studio's own SQL) rather than at the first event, and the dead letters' rewind dialog counts the events from
   there; D05 does not offer `SkipApplyErrors` for a database error in projection code, which pauses the shard at any
   setting and is never dead-lettered (9.52). The edit dialog shows
-  Marten's own preview of a save (9.53). Compacting a stream that folds to nothing leaves it alone (9.57, JasperFx/marten#5797).
+  Marten's own preview of a save (9.53).
 - **Enumerating a dynamic tenancy's databases is not read-only**, at any Marten through 10.0.1.
   `AllDatabases()` and `DescribeDatabasesAsync()` build the tenancy's databases, and the first time a
   store instance does, a master-table or sharded tenancy applies its lookup table and upserts its seed rows,

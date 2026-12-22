@@ -67,14 +67,14 @@ public class FeedPerTenantSequencesTests
         {
             refused.Rows.Should().BeEmpty();
             refused.Error.Should().NotBeNull("an answer, before any connection - this host does not resolve");
-            refused.Error!.Message.Should().Be(StreamCompactionRules.ReadNeedsTenant("the feed"));
+            refused.Error!.Message.Should().Be(EventScopeRules.ReadNeedsTenant("the feed"));
             refused.Error.CanRetry.Should().BeFalse("retrying asks the same question; choosing a tenant is the answer");
             refused.Error.NeedsTenant.Should().BeTrue("an answer a page draws as a note, not a failure");
         }
 
         // The control: with a tenant selected the feed is read - and fails here only because the host does not resolve.
         EventPage scoped = await events.GetFeedAsync(everyone with { TenantId = "acme" }, new EventFeedRequest(), Token);
-        scoped.Error!.Message.Should().NotBe(StreamCompactionRules.ReadNeedsTenant("the feed"));
+        scoped.Error!.Message.Should().NotBe(EventScopeRules.ReadNeedsTenant("the feed"));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class FeedPerTenantSequencesTests
         using var context = new StudioComponentContext();
         await context.ReadyAsync();
         context.EventData.Shape = context.EventData.Shape with { PerTenantSequences = true, EventsConjoined = true, HasTenantId = true };
-        context.EventData.Feed = EventPage.Failed(new EventDataError(StreamCompactionRules.ReadNeedsTenant("the feed"), null, false));
+        context.EventData.Feed = EventPage.Failed(new EventDataError(EventScopeRules.ReadNeedsTenant("the feed"), null, false));
 
         context.Navigate("studio/marten/events/feed?follow=1");
         IRenderedComponent<Feed> page = context.Render<Feed>();

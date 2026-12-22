@@ -265,49 +265,6 @@ internal interface IEventDataService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Whether one stream can be compacted from here, and every fact the confirmation dialog states.
-    /// </summary>
-    /// <remarks>
-    /// A read: it changes nothing and needs no capability. It takes the stream the page has already read with
-    /// <see cref="GetStreamAsync" /> rather than reading it a second time; what it offers is decided again,
-    /// from a fresh read, by <see cref="CompactStreamAsync" />, which is the refusal (hard rule 5).
-    /// </remarks>
-    Task<CompactionPlan> DescribeCompactionAsync(
-        StudioScope scope,
-        StreamState stream,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Folds the stream through the version the compaction dialog described, so the dialog can say before the click that
-    /// the events fold to no aggregate - the stream was deleted by its own aggregate - and that Marten 9.57 leaves such a
-    /// stream as it is.
-    /// </summary>
-    /// <remarks>
-    /// A read, gated as time travel is (the store policy for the scope, no capability), and the same fold
-    /// (<c>FoldAsync</c>) on the studio's own event read, under
-    /// <c>QueryTimeout</c>: it opens no storage-ensuring Marten call (hard rule 14). A stream
-    /// the fold cannot reach in time, or whose projection throws, is a value (<see cref="CompactionFoldOutcome.NotChecked" />),
-    /// never an error: the service reports the real outcome after the save either way.
-    /// </remarks>
-    /// <param name="scope">The store, database and tenant.</param>
-    /// <param name="stream">The stream the page has just read.</param>
-    /// <param name="version">The version the dialog described.</param>
-    /// <param name="cancellationToken">Cancels the read and the fold.</param>
-    Task<CompactionFold> CheckCompactionFoldAsync(
-        StudioScope scope,
-        StreamState stream,
-        long version,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Archives one stream: <c>ArchiveStreams</c>, the write policy, <c>session.Events.ArchiveStream</c>
-    /// and <c>SaveChangesAsync</c>, audited either way.
-    /// </summary>
-    /// <exception cref="StudioCapabilityDeniedException">The capability is not enabled.</exception>
-    /// <exception cref="StudioNotAuthorizedException">The write policy refused this scope.</exception>
-    Task ArchiveStreamAsync(StudioScope scope, string streamId, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Deletes one dead letter document. The projection is not touched: this only forgets the record of
     /// the failure.
     /// </summary>
@@ -434,58 +391,5 @@ internal interface IEventDataService
         StudioScope scope,
         string projectionName,
         long eventSequence,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Compacts one stream: <c>CompactStreams</c>, the write policy for the scope as selected - tenant
-    /// included - and the typed confirmation, then Marten's typed <c>CompactStreamAsync&lt;T&gt;</c> and
-    /// <c>SaveChangesAsync</c> on a session pinned to the scope's database and tenant, audited either way.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Marten folds the stream's events into one <c>Compacted&lt;T&gt;</c> written in place of the last,
-    /// deletes the rest, and records <c>mt_streams.compacted_version</c>, in one transaction and with no
-    /// archiver (<see cref="StreamCompactionRules" /> has the whole account). <c>T</c> is the registered
-    /// single-stream aggregate the stream's <c>mt_streams.type</c> names (<c>CompactionAggregates</c>).
-    /// </para>
-    /// <para>
-    /// The store-level <c>IEventStore.CompactStreamAsync</c> overloads are not used: they open
-    /// <c>LightweightSession()</c> or <c>LightweightSession(tenantId)</c>, neither of which pins the
-    /// database (hard rule 15). On a conjoined store the scope must name the stream's tenant, and only that
-    /// tenant's stream of that id is touched - at every Marten from the 9.39.0 floor, because the
-    /// session-level path is tenant-filtered there already.
-    /// </para>
-    /// </remarks>
-    /// <param name="scope">The store, database and tenant.</param>
-    /// <param name="streamId">The stream, as the page names it.</param>
-    /// <param name="confirmation">What the visitor typed into the dialog; it has to be the stream's id.</param>
-    /// <param name="expectedVersion">
-    /// The version the dialog described (<see cref="CompactionPlan.Version" />). Marten is told to fold through
-    /// it and no further, so an event appended after the dialog opened stays after the snapshot.
-    /// </param>
-    /// <param name="cancellationToken">Cancels the steps before the confirmation; the compaction runs to the end.</param>
-    /// <returns>
-    /// What happened, as audited: the version the stream is now compacted through, read back from
-    /// <c>mt_streams.compacted_version</c>. It can be below <paramref name="expectedVersion" /> on a store
-    /// that records skipped events, because Marten folds through the last event its fetch returned, and the
-    /// sentence then says so.
-    /// </returns>
-    /// <exception cref="StudioCapabilityDeniedException">The capability is not enabled.</exception>
-    /// <exception cref="StudioNotAuthorizedException">The write policy refused this scope.</exception>
-    /// <exception cref="StreamCompactionUnconfirmedException">
-    /// The save returned but its result could not be read back - "saved, not confirmed". Audited as a failure
-    /// with that message.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// The stream is not one that can be compacted (its id is empty, it is archived, its aggregate is hidden or
-    /// not registered, there is nothing to fold), the scope names no tenant on a conjoined store, the
-    /// confirmation did not match, the version is past the stream's end or already compacted, Postgres refused
-    /// the delete (a tagged stream), or the save did not move <c>compacted_version</c> - nothing was compacted.
-    /// </exception>
-    Task<string> CompactStreamAsync(
-        StudioScope scope,
-        string streamId,
-        string confirmation,
-        long expectedVersion,
         CancellationToken cancellationToken = default);
 }

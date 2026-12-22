@@ -1,7 +1,10 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
@@ -11,7 +14,7 @@ namespace DataStudio.Marten.Tests.Events;
 
 /// <summary>
 /// The stream detail page: the header, the timeline, the binary indicator, the metadata chips, the
-/// time-travel panel and the gated archive action.
+/// time-travel panel and the tags on the timeline.
 /// </summary>
 public class StreamDetailTests
 {
@@ -282,86 +285,6 @@ public class StreamDetailTests
     }
 
     // ------------------------------------------------------------------------------------------------
-    // Archive
-    // ------------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task Archiving_is_refused_in_the_ui_by_naming_the_option_that_would_enable_it()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.EventData.StreamStates[StreamId] = Stream();
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-
-        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should()
-            .Contain("MartenOptions.Capabilities.ArchiveStreams");
-        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
-    }
-
-    /// <summary>
-    /// Type-to-confirm: the button does nothing until the stream's own id has been written out, which is
-    /// what stops the wrong row being archived from a list of forty that look alike.
-    /// </summary>
-    [Fact]
-    public async Task Archiving_asks_for_the_id_to_be_typed_before_it_will_do_anything()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-
-        page.Find(".ms-confirm-dialog").TextContent.Should().Contain("Type");
-        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue();
-
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = "not-the-id" });
-        page.Find(".ms-confirm-actions button.ms-btn-danger").IsBlocked().Should().BeTrue();
-
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
-
-        context.EventData.Archived.Should().Equal(StreamId);
-    }
-
-    [Fact]
-    public async Task A_refused_archive_is_shown_on_the_page_and_not_only_in_a_toast()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-        context.EventData.MutationFailure = new InvalidOperationException("the write policy said no");
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-        await page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
-
-        page.Find(".ms-error-alert").TextContent.Should().Contain("the write policy said no");
-    }
-
-    [Fact]
-    public async Task An_already_archived_stream_offers_no_archive_button()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream(archived: true);
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-
-        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("This stream is already archived.");
-        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
-    }
-
-    // ------------------------------------------------------------------------------------------------
     // UX3-DETAIL-STORE (D55): the detail shape
     // ------------------------------------------------------------------------------------------------
 
@@ -397,38 +320,21 @@ public class StreamDetailTests
         page.FindAll(".ms-kv").Should().BeEmpty("the created and last-event rows are the identity line's now");
     }
 
-    /// <summary>Archive and Compact are the menu's, not sections of the page: no standing paragraph and no button of their own stands on it.</summary>
+    /// <summary>The page reads a stream and changes nothing, whatever a host turned on: no menu, no dialog, no danger button and no refusal of a write.</summary>
     [Fact]
-    public async Task Archive_and_compact_are_items_of_the_more_actions_menu_and_not_sections()
+    public async Task The_page_offers_no_write_with_every_capability_on()
     {
         using StudioComponentContext context = await NewContextAsync();
         context.WithAllCapabilities();
         context.EventData.StreamStates[StreamId] = Stream();
-        context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId, version: 3);
+        context.EventData.StreamWindows.Enqueue(new EventPage([FakeEventDataService.Event(1)], 1, false));
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-more .ms-btn").TextContent.Trim().Should().Be("More actions");
-        page.FindAll(".ms-stream-more .ms-menu-item-label").Select(static x => x.TextContent.Trim()).Should().Equal("Archive…", "Compact…");
-        page.FindAll(".ms-page > .ms-section").Should().BeEmpty();
-        page.FindAll("button.ms-btn-danger").Should().BeEmpty("the danger style belongs to the button that confirms, in its dialog");
-        page.Find(".ms-page-head-actions a.ms-btn").TextContent.Should().Be("Open in feed");
-    }
-
-    /// <summary>The sentence that stood on the page about archiving is the dialog's now, by its words member.</summary>
-    [Fact]
-    public async Task The_archive_dialog_carries_the_note_that_stood_on_the_page()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-        page.Markup.Should().NotContain(MartenStoreText.Instance.ArchiveNote, "the page itself no longer says it");
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-
-        page.Find(".ms-confirm-dialog .ms-stream-archive-note").TextContent.Should().Be(MartenStoreText.Instance.ArchiveNote);
+        page.FindAll(".ms-event-card").Should().ContainSingle("the premise: the stream is on screen");
+        page.FindAll("dialog, .ms-btn-danger, .ms-write-refusal, .ms-capability-disabled").Should().BeEmpty();
+        page.FindAll(".ms-page-head .ms-menu").Should().BeEmpty("the only menu on the page is the JSON viewer's, in an event's card");
+        page.FindAll(".ms-page-head-actions .ms-btn").Select(static x => x.TextContent.Trim()).Should().Equal("Open in feed");
     }
 
     /// <summary>The timeline is the main content, and the time-travel panel stays at its side.</summary>
@@ -445,50 +351,63 @@ public class StreamDetailTests
         page.Find(".ms-stream-panes .ms-time-travel").Should().NotBeNull();
     }
 
-    /// <summary>
-    /// One write at a time: while an archive runs its item is refused, and selecting it opens nothing.
-    /// </summary>
+    /// <summary>An archived stream says so in one alert under the identity line.</summary>
     [Fact]
-    public async Task Archive_is_refused_while_an_archive_runs_and_exactly_one_archive_is_recorded()
+    public async Task An_archived_stream_is_one_alert()
     {
         using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[StreamId] = Stream();
-        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        context.EventData.ArchiveGate = gate;
-
-        IRenderedComponent<StreamDetail> page = Render(context);
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = StreamId });
-
-        // Not awaited: the confirm's handler is the archive, which waits on the gate.
-        Task archiving = page.Find(".ms-confirm-actions button.ms-btn-danger").ClickAsync(new());
-
-        page.WaitForAssertion(() => page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true", "an archive is running"));
-        page.Find("#ms-stream-more-item-0 .ms-menu-item-label").TextContent.Trim().Should().Be("Archiving…");
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
-
-        gate.SetResult();
-        await archiving;
-
-        context.EventData.Archived.Should().Equal(StreamId);
-    }
-
-    /// <summary>An archived stream says so in one alert under the identity line, and an item that cannot be used says why.</summary>
-    [Fact]
-    public async Task An_archived_stream_is_one_alert_and_its_archive_item_says_why()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
         context.EventData.StreamStates[StreamId] = Stream(archived: true);
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
+        page.FindAll(".ms-alert").Should().ContainSingle().Which.ClassList.Should().Contain("ms-stream-archived");
         page.Find(".ms-stream-archived").TextContent.Should().Contain("This stream is archived.").And.Contain(MartenStoreText.Instance.ArchivedStreamNote);
-        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent.Should().Be("This stream is already archived.");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Tags on the timeline
+    // ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_timeline_event_shows_its_tags_each_linking_to_the_feed_filtered_by_it()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.StreamStates[StreamId] = Stream();
+        context.EventData.StreamWindows.Enqueue(new EventPage(
+            [FakeEventDataService.Event(1) with { Tags = [new EventTag("customer", "acme-1")] }], 1, false)
+        {
+            TagLoad = EventTagLoad.Loaded,
+        });
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        IElement chip = page.Find(".ms-event-tag-chip");
+        chip.QuerySelector(".ms-event-meta-key")!.TextContent.Should().Be("customer");
+        chip.QuerySelector("a")!.GetAttribute("href").Should().Contain("marten/events/feed").And.Contain("tag=customer%3Dacme-1");
+        page.FindAll(".ms-event-tags-note").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Deferred_tags_are_offered_and_loaded_on_request()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.StreamStates[StreamId] = Stream();
+        context.EventData.StreamWindows.Enqueue(new EventPage([FakeEventDataService.Event(1)], 1, false)
+        {
+            TagLoad = EventTagLoad.Deferred(EventTagText.Deferred("mt_event_tag_customer", 10_000)),
+        });
+        context.EventData.TagRead = new EventTagRead([new EventTagRow(1, null, new EventTag("customer", "acme-1"))]);
+
+        IRenderedComponent<StreamDetail> page = Render(context);
+
+        page.Find(".ms-event-tags-note").TextContent.Should().Contain("mt_event_tag_customer");
+        page.FindAll(".ms-event-tag-chip").Should().BeEmpty("nothing is read until the visitor asks");
+
+        await page.Find(".ms-event-tags-load").ClickAsync(new());
+
+        page.WaitForAssertion(() => page.FindAll(".ms-event-tag-chip").Should().ContainSingle());
+        context.EventData.TagReads.Should().ContainSingle().Which.Should().Equal(1L);
+        page.FindAll(".ms-event-tags-note").Should().BeEmpty();
     }
 
     private static StreamState Stream(bool archived = false, string? tenantId = null) =>

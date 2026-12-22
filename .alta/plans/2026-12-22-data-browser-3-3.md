@@ -58,7 +58,7 @@ One pull request each, in this order, each rebased on the one before, reviewed b
 - [x] 1. **W: Wolverine.** The Nodes page (`WolverineNodesService`, `WolverineNodesBody`, its route, rail item, words) and "all matching" (the page's `⋯` menu, whose only two items they are, the filter path of `WolverineDeadLetterWrites`, the recount, the typed count).
   - Kept: the list's filters and groupings, which find what to select; the gate's question per message type for one and for selected.
   - `docs/wolverine.md`'s sample sink stops reading `Filter` and `Confirmed`.
-- [ ] 2. **E: events are read-only.** Compaction and archiving in both modules.
+- [x] 2. **E: events are read-only.** Compaction and archiving in both modules.
   - Removed: `StreamCompaction`, `StreamCompactionInvoker`, `FisherCompactionPlan`, the event half of `FisherEventWriter`, the seam's members, the stream page's *More actions* menu (these are its only two items) and both dialogs.
   - `StreamCompactionRules` also holds rules that stay, and they move out first, with their tests: the rewind's (`RewindNeedsTenantAgentHere`, `RewindTenantNotAddressable`, `SubscriptionNotRecognised`), a read's (`ReadNeedsTenant`) and `IsWholeLogId`, which keeps a read from spanning the whole event log.
   - Two browser tests that need a typed confirmation (`UxFixBrowserTests`, `DialogFocusBrowserTests`) use Compact today and move to the dead letters' Rewind.
@@ -70,7 +70,7 @@ One pull request each, in this order, each rebased on the one before, reviewed b
   - Removed: `ShardLagHistory`, `ProjectionLagHistory`, `LagChart`, `ShardLagChart`, `ProjectionTrend`, `LagThresholdResolver`, `ProjectionThresholdsValidator`, and the page's "Thresholds that apply".
   - Kept: `DaemonThresholds` only as far as D01 reads it.
   - `docs/screenshots/projections.png` is retaken.
-- [ ] 5. **Release.** The browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack`, the publish dry run, and the tag `v3.3.0` on the owner's word.
+- [ ] 5. **Release.** The screenshots of the Marten sample retaken once, after the last capability went (the chip counts them, and `stream-detail.png` was taken while the page was loading), the browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack`, the publish dry run, and the tag `v3.3.0` on the owner's word.
 
 ## How it is verified
 

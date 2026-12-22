@@ -4,9 +4,7 @@ namespace DataStudio.Marten
     {
         public MartenCapabilities() { }
         public bool ApplySchemaChanges { get; set; }
-        public bool ArchiveStreams { get; set; }
         public bool BrowseDatabase { get; set; }
-        public bool CompactStreams { get; set; }
         public bool DeleteDocuments { get; set; }
         public bool EditDocuments { get; set; }
         public bool ManageDeadLetters { get; set; }

@@ -36,8 +36,7 @@ public sealed record OrderCancelled(string Reason, DateTimeOffset OccurredAt) : 
 
 /// <summary>
 /// The order was entered by mistake and voided (1.1). <see cref="OrderSummaryProjection" /> answers it by deleting the order's
-/// summary, so a stream that ends with it folds to no aggregate: Fisher leaves such a stream alone when it is compacted, and
-/// the studio's Compact dialog says so before the click. Deliberately not an <see cref="IOrderEvent" />: a voided order is not
-/// part of the daily sales roll-up.
+/// summary, so a stream that ends with it folds to no aggregate, which time travel says. Deliberately not an
+/// <see cref="IOrderEvent" />: a voided order is not part of the daily sales roll-up.
 /// </summary>
 public sealed record OrderVoided(string Reason, DateTimeOffset OccurredAt);

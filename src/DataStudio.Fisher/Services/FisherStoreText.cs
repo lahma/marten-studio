@@ -260,14 +260,6 @@ internal sealed class FisherStoreText : StoreText
     public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
 
     /// <inheritdoc />
-    /// <remarks>Fisher has <c>UnArchiveStream</c>, which the application's own code can call; the studio offers no un-archive (O4).</remarks>
-    public override string ArchiveNote => "Archiving marks the stream and all of its events archived. It is a write, it is audited, and this studio has no un-archive operation: Fisher's UnArchiveStream, called from the application's own code, undoes it.";
-
-    /// <inheritdoc />
-    public override string ArchiveMessage(string id) =>
-        $"Archiving marks stream {id} and every one of its events as archived. This studio has no un-archive operation, so this cannot be undone from here; Fisher's UnArchiveStream, called from the application's own code, undoes it.";
-
-    /// <inheritdoc />
     public override string AggregateStreamArchived => "This stream is archived, and Fisher's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Fisher's own behaviour, not a limitation of this screen.";
 
     /// <inheritdoc />
@@ -400,7 +392,7 @@ internal sealed class FisherStoreText : StoreText
     /// <inheritdoc />
     public override string NoSkipColumnMessage => "Fisher records no skipped events: fi_events has no is_skipped column.";
 
-    // ---- Stream compaction and rewind ----
+    // ---- Rewind ----
 
     /// <inheritdoc />
     /// <remarks>Reached only if a later release opens the rewind on a Fisher store (O4).</remarks>
@@ -410,86 +402,6 @@ internal sealed class FisherStoreText : StoreText
     /// <inheritdoc />
     public override string SubscriptionNotRecognised(string projection, string? tenantId) =>
         "Fisher did not recognise the subscription '" + projection + "'" + (string.IsNullOrEmpty(tenantId) ? string.Empty : " for tenant " + tenantId) + ", so nothing was rewound. The daemon stops the agents before it asks Fisher, so check the Projections screen: they may need starting again.";
-
-    /// <inheritdoc />
-    public override string TaggedStreamRefused(string? table) =>
-        "The database refused to delete the folded events, which carry DCB tags kept in " + (string.IsNullOrEmpty(table) ? "a tag table" : table) + ". Fisher deletes a folded event's tag rows with it, so this is not expected: check the stream before compacting it again.";
-
-    /// <inheritdoc />
-    public override string CompactionArchivedBeforeRead => "Nothing was compacted: fi_streams.compacted_version did not move.";
-
-    /// <inheritdoc />
-    public override string CompactionStillAt(string through, bool skipping, string planned) =>
-        "Nothing was compacted: fi_streams.compacted_version is still " + through + ". " + (skipping ? "Fisher's stream fetch leaves out skipped events on this store, and up to version " + planned + " it found nothing to fold - every event after the last snapshot is a skipped one." : "Fisher's stream fetch found nothing to fold up to version " + planned + ".");
-
-    /// <inheritdoc />
-    public override string CompactionWatermarkPast(string through, string planned) =>
-        "fi_streams.compacted_version is now " + through + ", past version " + planned + " that this compaction was bounded to, so another compaction of this stream ran at the same time";
-
-    /// <inheritdoc />
-    public override string CompactionLeftOut(bool skipping, string left, bool single) =>
-        skipping ? left + (single ? " is a skipped event" : " are skipped events") + ", which Fisher's stream fetch leaves out, so " : "Fisher's stream fetch did not return " + left + ", so ";
-
-    /// <inheritdoc />
-    public override string FoldsToNothing(string aggregateName, string version) =>
-        "The events through version " + version + " fold to no " + aggregateName + ": the stream was deleted by its own aggregate. Fisher leaves such a stream as it is, so there is nothing to compact.";
-
-    /// <inheritdoc />
-    public override string NothingToCompact(string aggregateName, string version) =>
-        "Nothing to compact: the events through version " + version + " fold to no " + aggregateName + " (the stream was deleted by its own aggregate), and Fisher leaves such a stream as it is.";
-
-    /// <inheritdoc />
-    public override string FoldNotChecked(string aggregateName, string version, string reason) =>
-        "The studio could not check in advance whether the events through version " + version + " fold to a " + aggregateName + (string.IsNullOrWhiteSpace(reason) ? string.Empty : " (" + reason.TrimEnd().TrimEnd('.') + ")") + ". If they fold to nothing - the stream was deleted by its own aggregate - Fisher leaves the stream as it is and nothing is compacted; the result will say so.";
-
-    /// <inheritdoc />
-    public override string LeftAloneOutcome(string aggregateName, string version) =>
-        "left as it is: nothing was compacted. Its events through version " + version + " fold to no " + aggregateName + " - the stream was deleted by its own aggregate - and Fisher leaves such a stream alone";
-
-    /// <inheritdoc />
-    /// <remarks>Fisher compacts an archived stream, so this is reached only if the kit's rule is a branch the module cannot turn off (O10); the sentence is the kit's refusal in Fisher's words.</remarks>
-    public override string CompactionArchivedReason => "This stream is archived, and the studio does not offer to compact an archived stream.";
-
-    /// <inheritdoc />
-    public override string CompactionNotRegisteredReason => "This stream's aggregate type is not one this store registers a single-stream projection for, so Fisher has nothing it can fold the stream into here.";
-
-    /// <inheritdoc />
-    /// <remarks>Not reached until confirmed for Fisher: the empty-id case is a quirk of another store's stream fetch.</remarks>
-    public override string CompactionEmptyStreamIdReason => "This stream's id is the empty GUID (or an empty key), which is not a stream the studio offers to compact.";
-
-    /// <inheritdoc />
-    public override string CompactionReads(string version, string name, string compacted) =>
-        $"Fisher reads every event of this stream up to version {version}, folds them into {name} with the store's own aggregation, and writes the result as one {compacted} event in place of the last one - same sequence number, same version {version}.";
-
-    /// <inheritdoc />
-    public override string CompactionDeletesEarlier(string earlier, string compacted, bool wasCompacted, string compactedVersion) =>
-        wasCompacted
-            ? $"The {earlier} events before it, by the stream's version, are deleted from fi_events - including the {compacted} an earlier compaction left at version {compactedVersion}."
-            : $"The {earlier} events before it, by the stream's version, are deleted from fi_events.";
-
-    /// <inheritdoc />
-    public override string CompactionNoArchiver => "No archiver runs: Fisher copies the folded events anywhere only when the caller hands it one, and the studio has none to hand it. They are gone, not moved - take a backup or an export first if they may be needed.";
-
-    /// <inheritdoc />
-    public override string CompactionVersionStays(string version, string name) =>
-        $"The stream's version stays {version}, and fi_streams.compacted_version becomes {version}. The stored {name} document, if a projection keeps one, is not rewritten.";
-
-    /// <inheritdoc />
-    public override string CompactionBoundedAt(string version) =>
-        $"Only what this dialog describes is folded: Fisher is told to stop at version {version}, so an event appended after the dialog opened stays as it is, after the snapshot.";
-
-    /// <inheritdoc />
-    public override string CompactionOneTenant(string tenant) =>
-        $"Only tenant {tenant}'s stream with this id is touched: every statement Fisher runs is narrowed to that tenant.";
-
-    /// <inheritdoc />
-    /// <remarks>Not reached: Fisher's compaction deletes the tag rows of the folded events first (<c>DeleteEventsOperation</c>, read at <c>v2.0.0-rc.4</c>), so the kit's plan takes its tag-rows-fold-with-the-events branch.</remarks>
-    public override string CompactionTagTablesRefuse => "This store keeps DCB tags in tag tables. Fisher deletes the tag rows of the folded events before the events themselves, so a tagged stream compacts like any other.";
-
-    /// <inheritdoc />
-    /// <remarks>Not reached: Fisher skips no event.</remarks>
-    public override string CompactionSkippedStay(string version) =>
-        $"Fisher records no skipped events, so none of the events through version {version} is left out of the fold.";
 
     // ---- Projections and the async daemon ----
 

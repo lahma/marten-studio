@@ -17,17 +17,8 @@ public sealed class FisherCapabilities
     /// <summary>Delete, soft-delete or undelete documents.</summary>
     public bool DeleteDocuments { get; set; }
 
-    /// <summary>Archive event streams.</summary>
-    public bool ArchiveStreams { get; set; }
-
     /// <summary>Apply pending schema changes to a store's database.</summary>
     public bool ApplySchemaChanges { get; set; }
-
-    /// <summary>
-    /// Compact event streams: replace a long stream's history with a snapshot of its aggregate, through Fisher's own <c>CompactStreamAsync</c>. It is for the people who own the event
-    /// store, and it changes what a stream's events are.
-    /// </summary>
-    public bool CompactStreams { get; set; }
 
     /// <summary>
     /// Run read-only SQL from the Query page, on the studio's own read-only, interruptible connection. It reads everything the file holds; grant this only to people you would give the
@@ -53,9 +44,7 @@ public sealed class FisherCapabilities
     {
         EditDocuments = true,
         DeleteDocuments = true,
-        ArchiveStreams = true,
         ApplySchemaChanges = true,
-        CompactStreams = true,
         RunSql = true,
         BrowseDatabase = true,
         ViewDefinitions = true,

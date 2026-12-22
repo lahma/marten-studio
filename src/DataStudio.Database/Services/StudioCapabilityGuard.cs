@@ -21,9 +21,6 @@ internal enum StudioCapability
     /// <summary>Delete, soft-delete or undelete documents.</summary>
     DeleteDocuments,
 
-    /// <summary>Archive event streams.</summary>
-    ArchiveStreams,
-
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     ManageDeadLetters,
 
@@ -38,9 +35,6 @@ internal enum StudioCapability
 
     /// <summary>See other sessions' process ids, roles, client addresses and statements (D29's Activity gate).</summary>
     ViewDatabaseActivity,
-
-    /// <summary>Compact event streams.</summary>
-    CompactStreams,
 
     /// <summary>Run LINQ queries from the Query page (D28).</summary>
     RunLinqQueries,

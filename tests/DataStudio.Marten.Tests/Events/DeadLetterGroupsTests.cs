@@ -449,13 +449,13 @@ public class DeadLetterGroupsTests
     {
         using StudioComponentContext context = await ContextAsync();
         context.EventData.Groups = FakeEventDataService.GroupList(FakeEventDataService.Group());
-        context.EventData.SkipPlan = DeadLetterGroupSkipPlan.Refused(StreamCompactionRules.SkipNeedsTenant);
+        context.EventData.SkipPlan = DeadLetterGroupSkipPlan.Refused(EventScopeRules.SkipNeedsTenant);
 
         IRenderedComponent<DeadLetters> page = Render(context, GroupedUri);
         await page.Find(".ms-dl-group-skip").ClickAsync(new());
 
         page.FindAll(".ms-confirm-dialog").Should().BeEmpty();
-        page.Find(".ms-dl-groups .ms-error-alert").TextContent.Should().Contain(StreamCompactionRules.SkipNeedsTenant);
+        page.Find(".ms-dl-groups .ms-error-alert").TextContent.Should().Contain(EventScopeRules.SkipNeedsTenant);
         context.EventData.GroupSkips.Should().BeEmpty();
     }
 

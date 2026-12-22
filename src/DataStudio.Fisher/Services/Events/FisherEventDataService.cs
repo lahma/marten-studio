@@ -32,7 +32,7 @@ namespace DataStudio.Fisher.Services.Events;
 /// enables, and the shape says <see cref="EventStoreShape.CanSkip" /> is <see langword="false" />.
 /// </para>
 /// <para>
-/// A partial class: the time travel, the stepper and the compaction's reads are another file's (P402-4).
+/// A partial class: the time travel and the stepper are another file's (P402-4).
 /// </para>
 /// </remarks>
 internal sealed partial class FisherEventDataService : IEventDataService
@@ -61,7 +61,6 @@ internal sealed partial class FisherEventDataService : IEventDataService
     private readonly DeadLetterGroupCache groups;
     private readonly EventFlowCache flows;
     private readonly EventTypeListingCache listings;
-    private readonly IServiceProvider services;
     private readonly ILogger<FisherEventDataService> logger;
     private readonly TimeProvider timeProvider;
 
@@ -75,8 +74,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
     /// <param name="groups">The grouped dead-letter view's shared read.</param>
     /// <param name="flows">The event flow's per-store model.</param>
     /// <param name="listings">The counted event types' shared listing.</param>
-    /// <param name="aggregates">Time travel, the stepper and the compaction's reads (P402-4).</param>
-    /// <param name="services">The container Fisher's event store is found in, for the archive and the compaction (P402-8).</param>
+    /// <param name="aggregates">Time travel and the stepper (P402-4).</param>
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock; the system's when <see langword="null" />.</param>
     public FisherEventDataService(
@@ -91,7 +89,6 @@ internal sealed partial class FisherEventDataService : IEventDataService
         EventFlowCache flows,
         EventTypeListingCache listings,
         FisherAggregateService aggregates,
-        IServiceProvider services,
         ILogger<FisherEventDataService> logger,
         TimeProvider? timeProvider = null)
     {
@@ -106,7 +103,6 @@ internal sealed partial class FisherEventDataService : IEventDataService
         ArgumentNullException.ThrowIfNull(flows);
         ArgumentNullException.ThrowIfNull(listings);
         ArgumentNullException.ThrowIfNull(aggregates);
-        ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(logger);
 
         this.scope = scope;
@@ -120,7 +116,6 @@ internal sealed partial class FisherEventDataService : IEventDataService
         this.flows = flows;
         this.listings = listings;
         Aggregates = aggregates;
-        this.services = services;
         this.logger = logger;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -300,10 +295,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
 
                     StreamRow mapped = ToStreamRow(schema, row);
 
-                    return new StreamState(mapped.Id, Exists: true, mapped.AggregateType, mapped.Version, mapped.Created, mapped.LastEvent, mapped.IsArchived, mapped.TenantId)
-                    {
-                        CompactedVersion = mapped.CompactedVersion,
-                    };
+                    return new StreamState(mapped.Id, Exists: true, mapped.AggregateType, mapped.Version, mapped.Created, mapped.LastEvent, mapped.IsArchived, mapped.TenantId);
                 },
                 cancellationToken).ConfigureAwait(false);
         }
@@ -482,10 +474,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
             row.Created,
             row.Timestamp,
             row.IsArchived,
-            schema.Streams.IsTenantKeyed || !string.Equals(row.TenantId, global::JasperFx.StorageConstants.DefaultTenantId, StringComparison.Ordinal) ? row.TenantId : null)
-        {
-            CompactedVersion = row.CompactedVersion,
-        };
+            schema.Streams.IsTenantKeyed || !string.Equals(row.TenantId, global::JasperFx.StorageConstants.DefaultTenantId, StringComparison.Ordinal) ? row.TenantId : null);
 
     private static IEnumerable<string> NaturalKeyAliases(FisherSchema schema)
     {

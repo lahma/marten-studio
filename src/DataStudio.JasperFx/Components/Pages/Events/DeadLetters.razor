@@ -641,12 +641,12 @@
         {
             if (!TenantRewind.IsAddressable(row.TenantId))
             {
-                return StreamCompactionRules.RewindTenantNotAddressable(Settings.StoreText, row.TenantId);
+                return EventScopeRules.RewindTenantNotAddressable(Settings.StoreText, row.TenantId);
             }
 
             return RunsTenantAgent(row)
                 ? $"Rewinds tenant {row.TenantId}'s agents of the subscription so the daemon re-applies this event and everything after it in that tenant"
-                : StreamCompactionRules.RewindNeedsTenantAgentHere(projectionName, row.TenantId);
+                : EventScopeRules.RewindNeedsTenantAgentHere(projectionName, row.TenantId);
         }
 
         if (LedElsewhere(projectionName))

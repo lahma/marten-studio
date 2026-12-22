@@ -14,7 +14,7 @@ using DataStudio.StoreKit.Services.Events;
 namespace DataStudio.Fisher.Services.Events;
 
 /// <summary>
-/// Fisher's aggregator for one aggregate type, closed over it (<see cref="FisherAggregateFolders.FolderFor" />): the one fold time travel, the stepper and the compaction dialog's check share.
+/// Fisher's aggregator for one aggregate type, closed over it (<see cref="FisherAggregateFolders.FolderFor" />): the one fold time travel and the stepper share.
 /// </summary>
 internal interface IFisherAggregateFolder
 {

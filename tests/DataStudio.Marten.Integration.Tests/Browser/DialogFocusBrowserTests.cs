@@ -1,4 +1,3 @@
-using DataStudio.Sample.Marten.Domain;
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
@@ -14,34 +13,21 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
     private const string Dialog = "dialog.ms-confirm-overlay";
     private const string InDialog = "() => document.activeElement !== null && document.activeElement.closest('dialog.ms-confirm-overlay') !== null";
 
-    /// <summary>The button that opens a dead letter's row to its actions: one a row.</summary>
-    private const string DeadLetterRow = "tbody tr td.ms-table-cell-actions button";
-
     private static readonly PageWaitForFunctionOptions Wait = new() { Timeout = 30_000 };
 
-    /// <summary>The typed order whose stream folds, so the sample's Compact dialog opens with its phrase to type.</summary>
-    private static string TypedStream(BrowserSuiteFixture fixture) =>
-        fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.TypedOrderStreamId(1));
-
     [BrowserFact]
-    public async Task The_Compact_dialog_takes_focus_keeps_Tab_inside_and_gives_focus_back_on_Esc()
+    public async Task A_dialog_takes_focus_keeps_Tab_inside_and_gives_focus_back_on_Esc()
     {
-        await BrowserScenario.RunAsync(fixture.Browser, "dialog-compact-focus", fixture.Root, "admin", async studio =>
+        await BrowserScenario.RunAsync(fixture.Browser, "dialog-focus", fixture.Root, "admin", async studio =>
         {
             IPage page = studio.Page;
-            await studio.GoAsync(TypedStream(fixture));
 
-            // Compact… is an item of the More actions menu (UX3-DETAIL-STORE): the menu's button opens it, and the item opens the dialog.
-            ILocator invoker = page.Locator("#ms-stream-more-button");
-            await invoker.ClickAsync();
-            await page.Locator("#ms-stream-more-item-1").ClickAsync();
+            // The Rewind dialog asks for the projection's name, so focus starts on the box that takes it. Nothing here confirms it.
+            ILocator invoker = await studio.OpenRewindDialogAsync(fixture.Root.StudioUrl("marten/events/dead-letters"));
 
             // The server rendered it open; the script upgraded it. ':modal' is the browser's word for showModal() having run.
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') !== null && document.querySelector('dialog.ms-confirm-overlay').matches(':modal')", null, Wait);
             (await page.Locator(Dialog).GetAttributeAsync("role")).Should().Be("alertdialog");
-
-            // The Compact dialog asks for the stream id, so focus starts on the box that takes it.
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
 
             // Tab stays inside, forwards past the last control and backwards past the first, and every stop is inside.
             for (int step = 0; step < 6; step++)
@@ -57,23 +43,22 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             }
 
             // The page behind is inert: focusing its button does nothing.
-            await page.EvaluateAsync("() => document.querySelector('#ms-stream-more-button').focus()");
+            await page.EvaluateAsync("() => document.querySelector('.ms-dead-letter-rewind').focus()");
             (await page.EvaluateAsync<bool>(InDialog)).Should().BeTrue("the page behind a modal cannot take focus");
 
             await page.Keyboard.PressAsync("Escape");
 
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-stream-more-button'", null, Wait);
+            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.classList.contains('ms-dead-letter-rewind')", null, Wait);
 
             // And again, closed by the Cancel button this time.
             await invoker.ClickAsync();
-            await page.Locator("#ms-stream-more-item-1").ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') !== null && document.querySelector('dialog.ms-confirm-overlay').matches(':modal')", null, Wait);
             await page.Locator(".ms-confirm-actions button", new PageLocatorOptions { HasTextString = "Cancel" }).ClickAsync();
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-stream-more-button'", null, Wait);
+            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.classList.contains('ms-dead-letter-rewind')", null, Wait);
 
-            studio.AssertClean("opening, tabbing in and closing the Compact dialog");
+            studio.AssertClean("opening, tabbing in and closing the Rewind dialog");
         });
     }
 
@@ -93,19 +78,8 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(1280, 900);
             string deadLetters = fixture.Root.StudioUrl("marten/events/dead-letters");
-            await studio.GoAsync(deadLetters);
-
-            // A dead letter's row opens to its actions; Rewind is offered where this process's daemon runs the projection.
-            ILocator expand = page.Locator(DeadLetterRow).First;
-            await expand.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            int rows = await page.Locator(DeadLetterRow).CountAsync();
-            await expand.ClickAsync();
-
-            ILocator rewind = page.Locator(".ms-dead-letter-rewind:not([disabled])").First;
-            await rewind.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            await rewind.ClickAsync();
-
-            await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
+            await studio.OpenRewindDialogAsync(deadLetters);
+            int rows = await page.Locator(StudioPage.DeadLetterRow).CountAsync();
 
             // The phrase is read from the dialog that opened: the projection's name.
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
@@ -147,7 +121,7 @@ public class DialogFocusBrowserTests(BrowserSuiteFixture fixture)
             await studio.GoAsync(url);
             try
             {
-                await studio.Page.Locator(DeadLetterRow).Nth(rows - 1).WaitForAsync(new LocatorWaitForOptions { Timeout = 5_000 });
+                await studio.Page.Locator(StudioPage.DeadLetterRow).Nth(rows - 1).WaitForAsync(new LocatorWaitForOptions { Timeout = 5_000 });
                 return;
             }
             catch (TimeoutException) when (DateTime.UtcNow < giveUp)

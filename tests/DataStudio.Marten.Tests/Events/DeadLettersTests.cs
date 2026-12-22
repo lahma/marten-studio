@@ -833,7 +833,7 @@ public class DeadLettersTests
 
         AngleSharp.Dom.IElement rewind = RewindButton(page);
         rewind.HasAttribute("disabled").Should().BeTrue();
-        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindNeedsTenantAgentHere("OrderSummary", "acme"));
+        rewind.GetAttribute("title").Should().Be(EventScopeRules.RewindNeedsTenantAgentHere("OrderSummary", "acme"));
     }
 
     /// <summary>
@@ -850,7 +850,7 @@ public class DeadLettersTests
 
         AngleSharp.Dom.IElement rewind = RewindButton(page);
         rewind.HasAttribute("disabled").Should().BeTrue();
-        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b"));
+        rewind.GetAttribute("title").Should().Be(EventScopeRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b"));
     }
 
     [Theory]

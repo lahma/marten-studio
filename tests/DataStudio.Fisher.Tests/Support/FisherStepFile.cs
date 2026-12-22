@@ -79,7 +79,7 @@ public sealed class StepDepositTally
 }
 
 /// <summary>
-/// A Fisher store over a real file with streams for time travel, the stepper and the compaction dialog: one ledger of several shapes, written by Fisher itself, and the same file configured again
+/// A Fisher store over a real file with streams for time travel and the stepper: one ledger of several shapes, written by Fisher itself, and the same file configured again
 /// (a second store over it) the way a host that upcasts, maps less or has no binary serializer would read it.
 /// </summary>
 internal sealed class FisherStepFile : IAsyncDisposable

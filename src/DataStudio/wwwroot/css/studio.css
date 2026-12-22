@@ -9519,7 +9519,7 @@ a.ms-schema-health-mark:focus-visible {
 }
 
 /* ==========================================================================
-   EVENTS-4. Stream compaction, DCB tags, natural keys and the E05 banner
+   EVENTS-4. DCB tags, natural keys and the E05 banner
 
    0.4's Events packet, appended after the Health sections on purpose (D26).
    Every rule is new and scoped to a class this packet introduced; none
@@ -9604,33 +9604,6 @@ a.ms-schema-health-mark:focus-visible {
     margin-top: var(--ms-space-xs);
     font-size: var(--ms-font-size-xs);
     color: var(--ms-color-text-secondary);
-}
-
-/* --------------------------------------------------------------------------
-   Stream detail: the Compact section and what its dialog says
-   -------------------------------------------------------------------------- */
-
-/* What the last compaction did, read back: the section stays for it after the page reloads. */
-.ms-stream-compact-outcome {
-    margin: var(--ms-space-sm) 0 0;
-    font-size: var(--ms-font-size-sm);
-}
-
-.ms-stream-compact-unconfirmed {
-    margin-top: var(--ms-space-sm);
-}
-
-.ms-compact-facts {
-    max-height: 40vh;
-    overflow-y: auto;
-    margin: var(--ms-space-sm) 0 var(--ms-space-md);
-    padding-left: var(--ms-space-lg);
-    font-size: var(--ms-font-size-sm);
-    color: var(--ms-color-text-secondary);
-}
-
-.ms-compact-fact + .ms-compact-fact {
-    margin-top: var(--ms-space-xs);
 }
 
 /* --------------------------------------------------------------------------

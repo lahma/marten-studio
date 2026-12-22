@@ -29,7 +29,7 @@ public class EventMutationScopeAuditTests
     private const string Unreachable =
         "Host=sec1-event-mutation-audit.invalid;Database=none;Username=none;Password=none;Timeout=2";
 
-    private const string StreamId = "44444444-5555-4666-8777-888888888888";
+    private static readonly Guid LetterId = new("44444444-5555-4666-8777-888888888888");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -43,16 +43,16 @@ public class EventMutationScopeAuditTests
     {
         await using Harness harness = await Harness.CreateAsync();
 
-        Func<Task> archive = () => harness.Events.ArchiveStreamAsync(new StudioScope(storeKey, databaseId, null), StreamId, Token);
+        Func<Task> discard = () => harness.Events.DiscardDeadLetterAsync(new StudioScope(storeKey, databaseId, null), LetterId, Token);
 
-        (await archive.Should().ThrowAsync<KeyNotFoundException>()).Which.Message.Should().Contain(said);
+        (await discard.Should().ThrowAsync<KeyNotFoundException>()).Which.Message.Should().Contain(said);
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle("refused before the operation, and recorded").Subject;
-        entry.Action.Should().Be(EventDataService.ArchiveStreamAction);
-        entry.Target.Should().Be(StreamId);
+        entry.Action.Should().Be(EventDataService.DiscardDeadLetterAction);
+        entry.Target.Should().Be(LetterId.ToString());
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain(said);
-        entry.Capability.Should().Be(nameof(StudioCapability.ArchiveStreams));
+        entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
         entry.DatabaseScope()!.StoreKey.Should().Be(storeKey, "recorded against the scope that was asked for");
     }
 
@@ -63,81 +63,34 @@ public class EventMutationScopeAuditTests
             services.AddSingleton<MartenStoreRegistryTest.IBrokenStore>(
                 static _ => throw new InvalidOperationException("no connection string was configured")));
 
-        Func<Task> compact = () => harness.Events.CompactStreamAsync(
-            new StudioScope(nameof(MartenStoreRegistryTest.IBrokenStore), string.Empty, null), StreamId, StreamId, 3, Token);
+        Func<Task> skip = () => harness.Events.SkipEventAsync(
+            new StudioScope(nameof(MartenStoreRegistryTest.IBrokenStore), string.Empty, null), 5, Token);
 
-        (await compact.Should().ThrowAsync<StudioStoreUnavailableException>()).Which.Message.Should().Contain("could not be built");
+        (await skip.Should().ThrowAsync<StudioStoreUnavailableException>()).Which.Message.Should().Contain("could not be built");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Action.Should().Be(EventDataService.CompactStreamAction);
+        entry.Action.Should().Be(EventDataService.SkipEventAction);
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().Contain("no connection string was configured");
-        entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
+        entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
     }
 
     /// <summary>
     /// The control: a scope the resolver finds is not refused here, and reaches the operation - which, against this
-    /// unreachable host, fails on its read of the stream, not in the resolver.
+    /// unreachable host, fails on its read of the dead letter, not in the resolver.
     /// </summary>
     [Fact]
     public async Task A_scope_the_resolver_finds_reaches_the_operation()
     {
         await using Harness harness = await Harness.CreateAsync();
 
-        Func<Task> archive = () => harness.Events.ArchiveStreamAsync(harness.Scope, StreamId, Token);
+        Func<Task> discard = () => harness.Events.DiscardDeadLetterAsync(harness.Scope, LetterId, Token);
 
-        (await archive.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().NotBe(
-            EventDataService.ArchiveTenantRequiredMessage, "a store whose events are not conjoined needs no tenant to archive from");
+        await discard.Should().ThrowAsync<Exception>();
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);
         entry.Message.Should().NotContain("has no database with identity");
-    }
-
-    /// <summary>
-    /// SEC1 (a): on a conjoined event store with "All tenants" selected, Marten's archive runs as <c>*DEFAULT*</c> and
-    /// archives the default tenant's stream of the id, or nothing - and was reported as archived. It is refused, before
-    /// anything is read, and audited; with a tenant selected the same call gets past the refusal.
-    /// </summary>
-    [Fact]
-    public async Task An_archive_on_a_conjoined_event_store_with_no_tenant_selected_is_refused_and_audited()
-    {
-        await using Harness harness = await Harness.CreateAsync(conjoined: true);
-
-        Func<Task> archive = () => harness.Events.ArchiveStreamAsync(harness.Scope, StreamId, Token);
-
-        (await archive.Should().ThrowAsync<InvalidOperationException>()).Which.Message
-            .Should().Be(EventDataService.ArchiveTenantRequiredMessage);
-
-        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Action.Should().Be(EventDataService.ArchiveStreamAction);
-        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.Message.Should().Be(EventDataService.ArchiveTenantRequiredMessage);
-        entry.DatabaseScope()!.TenantId.Should().BeNull();
-
-        Func<Task> scoped = () => harness.Events.ArchiveStreamAsync(harness.Scope with { TenantId = "acme" }, StreamId, Token);
-
-        (await scoped.Should().ThrowAsync<InvalidOperationException>()).Which.Message
-            .Should().NotBe(EventDataService.ArchiveTenantRequiredMessage, "with a tenant selected it reaches the stream read, which this host fails");
-    }
-
-    /// <summary>
-    /// #288: a studio rule that refuses an input inside the compaction - here a stream id the store cannot use, checked before anything is read - is audited as refused, under the
-    /// capability the compaction is gated on, where an error the operation hit stays a failure.
-    /// </summary>
-    [Fact]
-    public async Task A_compaction_the_studios_own_rule_refuses_is_refused_under_the_capability_it_is_gated_on()
-    {
-        await using Harness harness = await Harness.CreateAsync();
-
-        Func<Task> compact = () => harness.Events.CompactStreamAsync(harness.Scope, "not-a-guid", "not-a-guid", 3, Token);
-
-        await compact.Should().ThrowAsync<InvalidOperationException>();
-
-        StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
-        entry.Action.Should().Be(EventDataService.CompactStreamAction);
-        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.Capability.Should().Be(nameof(StudioCapability.CompactStreams));
     }
 
     /// <summary>A studio over a store with an active event store that is never connected to.</summary>
@@ -159,7 +112,7 @@ public class EventMutationScopeAuditTests
 
         public StudioScope Scope { get; }
 
-        public static async Task<Harness> CreateAsync(Action<IServiceCollection>? configure = null, bool conjoined = false)
+        public static async Task<Harness> CreateAsync(Action<IServiceCollection>? configure = null)
         {
             var users = new TestAuthenticationStateProvider();
             users.SignIn("tester");
@@ -172,11 +125,6 @@ public class EventMutationScopeAuditTests
                 options.Connection(Unreachable);
                 options.DatabaseSchemaName = "sec1_mutation_audit";
                 options.Events.AddEventType<DeadLetterVisibilityTests.NothingHappened>();
-
-                if (conjoined)
-                {
-                    options.Events.TenancyStyle = JasperFx.MultiTenancy.TenancyStyle.Conjoined;
-                }
             });
 
             configure?.Invoke(services);
