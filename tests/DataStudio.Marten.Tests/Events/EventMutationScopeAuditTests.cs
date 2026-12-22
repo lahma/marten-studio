@@ -1,5 +1,6 @@
 using DataStudio.Services;
 using Marten;
+using Marten.Exceptions;
 using Marten.Storage;
 
 using DataStudio.Marten.Services;
@@ -86,7 +87,7 @@ public class EventMutationScopeAuditTests
 
         Func<Task> discard = () => harness.Events.DiscardDeadLetterAsync(harness.Scope, LetterId, Token);
 
-        await discard.Should().ThrowAsync<Exception>();
+        await discard.Should().ThrowAsync<MartenCommandException>("nothing listens at the store's address");
 
         StudioActionLogEntry entry = harness.Ring.GetLatest().Should().ContainSingle().Subject;
         entry.Outcome.Should().Be(StudioActionOutcome.Failed);

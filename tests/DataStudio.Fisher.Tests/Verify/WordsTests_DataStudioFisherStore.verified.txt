@@ -11,7 +11,7 @@ Fisher's aggregator answers nothing after this event: the aggregate is deleted h
 This stream is archived, and Fisher's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Fisher's own behaviour, not a limitation of this screen.
 
 [ArchivedStreamNote]
-Its events are still here and are still replayable, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.
+Its events are still here, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.
 
 [ColumnJsonDisagree]
 The column and the JSON disagree. A generated column is computed from the JSON, so something altered the table's definition.

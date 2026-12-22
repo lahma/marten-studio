@@ -1,7 +1,7 @@
 # 3.3.0
 
-3.3.0 removes more features that few hosts needed. It removes public API, which [docs/stability.md](docs/stability.md) allows in
-any release, and the fifteen packages are at 3.3.0. [docs/upgrading.md](docs/upgrading.md#upgrading-to-33) lists what to delete
+3.3.0 removes unnecessary features of the Marten, Fisher and Wolverine modules. It removes public API, which
+[docs/stability.md](docs/stability.md) allows in any release, and the fifteen packages are at 3.3.0. [docs/upgrading.md](docs/upgrading.md#upgrading-to-33) lists what to delete
 and the calls to use instead.
 
 - **Removed, Wolverine module, the Nodes and agents page.** Message handlers and Message stores keep this node's own senders

@@ -134,8 +134,7 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         hidden.Rows.Should().NotContain(x => x.Id == archived);
         shown.Rows.Should().Contain(x => x.Id == archived && x.IsArchived);
 
-        // Order-independent: another test in this class archives a stream of its own, so the difference
-        // is "at least one", not "exactly one".
+        // Other archived streams would only widen the difference: "at least one", not "exactly one".
         shown.Rows.Count.Should().BeGreaterThan(hidden.Rows.Count);
         hidden.Rows.Should().OnlyContain(x => !x.IsArchived);
     }
@@ -479,6 +478,17 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
 
         snapshot.Error.Should().NotBeNull();
         snapshot.Error!.Message.Should().Contain("not one of this store's aggregate types");
+    }
+
+    /// <summary>The empty GUID names no stream a fold can be limited to, so a replay of it is refused before anything is read.</summary>
+    [PostgresFact]
+    public async Task A_replay_of_the_empty_guid_is_refused()
+    {
+        AggregateSnapshot snapshot = await Events.Service.AggregateAtVersionAsync(
+            Events.Scope, Guid.Empty.ToString(), typeof(OrderSummary).FullName!, 0, TestContext.Current.CancellationToken);
+
+        snapshot.Found.Should().BeFalse();
+        snapshot.Error!.Message.Should().StartWith("This stream's id is the empty GUID").And.EndWith("The studio does not replay it.");
     }
 
     /// <summary>

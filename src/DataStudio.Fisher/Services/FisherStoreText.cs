@@ -257,7 +257,7 @@ internal sealed class FisherStoreText : StoreText
     public override string StepperTenantNote => "Folds the events appended under this tenant, as the stream's timeline shows. On a conjoined Fisher store a stream belongs to one tenant, so this is how Fisher folds it.";
 
     /// <inheritdoc />
-    public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
+    public override string ArchivedStreamNote => "Its events are still here, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
 
     /// <inheritdoc />
     public override string AggregateStreamArchived => "This stream is archived, and Fisher's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Fisher's own behaviour, not a limitation of this screen.";

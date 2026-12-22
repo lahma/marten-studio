@@ -121,6 +121,23 @@ public class FisherAggregateServiceTests
     }
 
     [Fact]
+    public async Task Time_travel_and_the_stepper_refuse_the_empty_guid()
+    {
+        (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync(readAs: FisherStepFile.Mode.GuidStreams);
+        await using (file) using (host) using (scope)
+        {
+            CancellationToken token = TestContext.Current.CancellationToken;
+            string tally = typeof(StepGuidTally).FullName!;
+
+            AggregateSnapshot snapshot = await service.AggregateAtVersionAsync(Scope(), Guid.Empty.ToString(), tally, 0, token);
+            StreamStepWindow window = await service.StepAsync(Scope(), Guid.Empty.ToString(), tally, 1, token);
+
+            snapshot.Error!.Message.Should().Be(FisherWords.ReplayEmptyStreamId);
+            window.Error!.Message.Should().Be(FisherWords.ReplayEmptyStreamId);
+        }
+    }
+
+    [Fact]
     public async Task A_projection_that_throws_is_a_failure_with_what_it_threw()
     {
         (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync();

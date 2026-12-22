@@ -229,7 +229,7 @@ internal sealed class MartenStoreText : StoreText
     public override string StepperTenantNote => "Folds only the events appended under this tenant, as the stream's timeline shows; Marten's own aggregate folds every event of the stream. Choose All tenants to step it as Marten folds it.";
 
     /// <inheritdoc />
-    public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
+    public override string ArchivedStreamNote => "Its events are still here, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
 
     /// <inheritdoc />
     public override string AggregateStreamArchived => "This stream is archived, and Marten's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Marten's own behaviour, not a limitation of this screen.";
