@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FisherCapabilities.ControlDaemon, RebuildProjections and CorrectProgression, and FisherOptions.RebuildShardTimeout, removed in 3.2.0 with the Projections page's controls (CHANGELOG.md, docs/upgrading.md; docs/stability.md allows it in any release). The entries go when PackageValidationBaselineVersion moves past 3.2.0. -->
+<!-- FisherCapabilities.ControlDaemon, RebuildProjections and CorrectProgression, and FisherOptions.RebuildShardTimeout, removed in 3.2.0 with the Projections page's controls (CHANGELOG.md, docs/upgrading.md; docs/stability.md allows it in any release). The entries go when PackageValidationBaselineVersion moves to 3.2.0. -->
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
