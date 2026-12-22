@@ -20,7 +20,7 @@ namespace DataStudio.Database.Services.Health;
 /// </para>
 /// </remarks>
 /// <param name="Series">
-/// The series it belongs to - <c>daemon.highest-sequence</c>, <c>daemon.shard-position:OrderSummary:All</c>.
+/// The series it belongs to - <c>daemon.waiting-mark</c>, <c>daemon.shard-position:OrderSummary:All</c>.
 /// Lower case, the area first, a qualifier after a colon.
 /// </param>
 /// <param name="Value">

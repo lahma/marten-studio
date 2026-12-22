@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Reflection;
 using DataStudio.Database.Services.Health;
 
@@ -33,14 +34,12 @@ internal sealed record ShardFailedOrPausedFacts(
     /// </summary>
     public IReadOnlySet<string> Remembered { get; init; } = NoShards;
 
-    private static readonly IReadOnlyDictionary<string, long> NoPositions = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
     /// Where the progression row of each <see cref="Remembered" /> shard this store registers stands - 0 for one with no row,
     /// which has processed nothing - or empty where the rows were not read: nothing is remembered, there is no progression table,
-    /// or the store partitions its events by tenant and so has a row for each tenant.
+    /// the read failed, or the store partitions its events by tenant and so has a row for each tenant.
     /// </summary>
-    public IReadOnlyDictionary<string, long> RowPositions { get; init; } = NoPositions;
+    public IReadOnlyDictionary<string, long> RowPositions { get; init; } = ReadOnlyDictionary<string, long>.Empty;
 }
 
 /// <summary>
@@ -128,51 +127,75 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
         DaemonInProcess inProcess = await DaemonInProcess.ReadAsync(context, configuration.AsyncShards, cancellationToken).ConfigureAwait(false);
         IReadOnlySet<string> remembered = RememberedOf(context);
 
-        ShardFailedOrPausedFacts facts = new(configuration, null, inProcess) { Remembered = remembered };
+        ShardFailedOrPausedFacts facts = new(configuration, null, inProcess)
+        {
+            Remembered = remembered,
+            RowPositions = await RowPositionsAsync(context, configuration, remembered, cancellationToken).ConfigureAwait(false),
+        };
 
-        // Partitioned by tenant, a shard has a row for each tenant and none of its own.
-        List<string> followed = configuration.TenantPartitionedEvents
-            ? []
-            : [.. configuration.AsyncShards.Where(remembered.Contains)];
-
-        if (!configuration.ExtendedProgressionTracking && followed.Count == 0)
+        if (!configuration.ExtendedProgressionTracking)
         {
             return facts;
         }
 
         EventStoreRelations shape = await EventHealth.ShapeAsync(context, cancellationToken).ConfigureAwait(false);
 
-        if (shape.Progression is null)
+        if (shape.Progression is null || !shape.ProgressionColumns.Contains("agent_status", StringComparer.Ordinal))
         {
             return facts;
         }
 
-        if (followed.Count > 0)
+        return facts with
         {
+            Rows = await DaemonShardRow
+                .ReadProblemsAsync(context, shape, configuration.EventSchema, cancellationToken)
+                .ConfigureAwait(false),
+        };
+    }
+
+    /// <summary>
+    /// Where the row of each remembered shard stands (<see cref="ShardFailedOrPausedFacts.RowPositions" />). A failed read
+    /// costs only that: what the daemon in this process says is judged without it, and a failure then ends with the agent's
+    /// own progress, or with the memory.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<string, long>> RowPositionsAsync(
+        HealthCheckContext context,
+        DaemonCheckConfiguration configuration,
+        IReadOnlySet<string> remembered,
+        CancellationToken cancellationToken)
+    {
+        // Partitioned by tenant, a shard has a row for each tenant and none of its own.
+        List<string> followed = configuration.TenantPartitionedEvents
+            ? []
+            : [.. configuration.AsyncShards.Where(remembered.Contains).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+        if (followed.Count == 0)
+        {
+            return ReadOnlyDictionary<string, long>.Empty;
+        }
+
+        try
+        {
+            EventStoreRelations shape = await EventHealth.ShapeAsync(context, cancellationToken).ConfigureAwait(false);
+
+            if (shape.Progression is null)
+            {
+                return ReadOnlyDictionary<string, long>.Empty;
+            }
+
             IReadOnlyList<DaemonShardRow> standing = await DaemonShardRow
                 .ReadAsync(context, shape, configuration, cancellationToken)
                 .ConfigureAwait(false);
 
-            facts = facts with
-            {
-                RowPositions = followed.ToDictionary(
-                    static shard => shard,
-                    shard => standing.FirstOrDefault(x => string.Equals(x.Name, shard, StringComparison.OrdinalIgnoreCase))?.Sequence ?? 0,
-                    StringComparer.OrdinalIgnoreCase),
-            };
+            return followed.ToDictionary(
+                static shard => shard,
+                shard => standing.FirstOrDefault(x => string.Equals(x.Name, shard, StringComparison.OrdinalIgnoreCase))?.Sequence ?? 0,
+                StringComparer.OrdinalIgnoreCase);
         }
-
-        if (configuration.ExtendedProgressionTracking && shape.ProgressionColumns.Contains("agent_status", StringComparer.Ordinal))
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            facts = facts with
-            {
-                Rows = await DaemonShardRow
-                    .ReadProblemsAsync(context, shape, configuration.EventSchema, cancellationToken)
-                    .ConfigureAwait(false),
-            };
+            return ReadOnlyDictionary<string, long>.Empty;
         }
-
-        return facts;
     }
 
     /// <summary>D05's own gate, which the sweep stamps on every series it writes and at which it reads them back.</summary>
