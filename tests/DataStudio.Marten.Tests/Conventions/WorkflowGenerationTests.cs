@@ -290,9 +290,12 @@ public class WorkflowGenerationTests
     private static readonly string[] Shards =
         ["fast", "marten-health", "marten-browser", "marten-rest", "postgres-query", "postgres-rest", "kafka-wire", "kafka-rest", "wolverine"];
 
+    /// <summary>The one job of <c>build.yml</c> that is no shard: it runs <c>Pack</c>.</summary>
+    private const string PackJob = "pack";
+
     /// <summary>
     /// Both CI workflows run the test projects as one job per shard. <c>build.yml</c> has every shard of the table, in its order: the table
-    /// (<c>TestShards.Table</c>), the list pinned in this test and <c>build.yml</c>'s job ids must be equal. This and the next test are the only guard
+    /// (<c>TestShards.Table</c>), the list pinned in this test and <c>build.yml</c>'s job ids, but for <c>pack</c>, must be equal. This and the next test are the only guard
     /// against a stale workflow: Fallout regenerates the YAML on a local run and goes on, and on a server build regenerates nothing, so a shard added to
     /// the table without the regenerated <c>build.yml</c> would run nowhere, because the rest filter already excludes its namespace, and stay green.
     /// <c>marten-latest.yml</c> has some of them, never one the table lacks.
@@ -303,11 +306,11 @@ public class WorkflowGenerationTests
         var table = TestShards.Table.Select(x => x.Name).ToList();
 
         table.Should().Equal(Shards, "the table moved: pin the new list in this test, which is the reviewed change");
-        JobsOf(ReadWorkflowLines("build.yml")).Select(x => x.Id).Should().Equal(table,
+        JobsOf(ShardLinesOf("build.yml")).Select(x => x.Id).Should().Equal(table,
             "build.yml is generated from the table: run the build and commit the regenerated file");
 
-        ShardRunProblem(ReadWorkflowLines("build.yml")).Should().BeNull();
-        ShardsRun(ReadWorkflowLines("build.yml")).Should().Equal(table);
+        ShardRunProblem(ShardLinesOf("build.yml")).Should().BeNull();
+        ShardsRun(ShardLinesOf("build.yml")).Should().Equal(table);
 
         ShardRunProblem(ReadWorkflowLines("marten-latest.yml")).Should().BeNull();
         ShardsRun(ReadWorkflowLines("marten-latest.yml")).Should().BeSubsetOf(table);
@@ -315,7 +318,8 @@ public class WorkflowGenerationTests
 
     /// <summary>
     /// Each CI workflow's jobs are exactly the generator's own answer for that workflow: the shards <c>VersionSwitches.ShardsWithWork</c> returns for the
-    /// workflow's <c>env:</c> entries and the repository's <c>Directory.Packages.props</c>, project files and shard table, in table order. A workflow left stale by a
+    /// workflow's <c>env:</c> entries and the repository's <c>Directory.Packages.props</c>, project files and shard table, in table order, and then
+    /// <c>build.yml</c>'s <c>pack</c>. A workflow left stale by a
     /// table edit or by a bump of a <c>Latest</c> property (which adds the Marten jobs to <c>marten-latest.yml</c> while it moves Marten off its floor) fails here with both
     /// lists. The independent statement of what each shard's projects reach is <see cref="VersionSwitchReachTests"/>' pinned table, once.
     /// </summary>
@@ -329,7 +333,7 @@ public class WorkflowGenerationTests
         var expected = VersionSwitches.ShardsWithWork(RepositoryRoot.FullPath, env).Select(x => x.Name).ToList();
 
         expected.Should().NotBeEmpty();
-        JobsOf(lines).Select(x => x.Id).Should().Equal(expected,
+        JobsOf(lines).Select(x => x.Id).Should().Equal(fileName == "build.yml" ? [.. expected, PackJob] : expected,
             $"{fileName} is generated (build/ShardedGitHubActionsAttribute.cs) from its env entries [{string.Join("; ", env)}] and Directory.Packages.props: " +
             "run the build and commit the regenerated file");
     }
@@ -490,11 +494,29 @@ public class WorkflowGenerationTests
     [InlineData("marten-latest.yml")]
     public void Every_job_of_the_ci_workflows_is_its_shard_with_its_own_artifact_and_a_timeout(string fileName)
     {
-        var jobs = JobsOf(ReadWorkflowLines(fileName));
+        var jobs = JobsOf(ShardLinesOf(fileName));
 
         jobs.Should().NotBeEmpty();
-        jobs.Should().HaveCount(ShardsRun(ReadWorkflowLines(fileName)).Length);
+        jobs.Should().HaveCount(ShardsRun(ShardLinesOf(fileName)).Length);
         JobProblems(jobs).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// <c>build.yml</c> packs in a job of its own, so a break only <c>Pack</c> sees (package validation, a nuspec's exact pin) fails the pull request
+    /// that makes it: until 3.2.0 <c>Pack</c> ran first in <c>publish.yml</c>, with the tag already pushed. The job shares the shards' cache key and
+    /// would nearly always finish first, so a cache step in it would save a cache without the test packages. The latest leg never packs.
+    /// </summary>
+    [Fact]
+    public void The_floor_workflow_packs_in_a_job_of_its_own_with_no_cache_and_the_latest_workflow_never_packs()
+    {
+        var pack = JobsOf(ReadWorkflowLines("build.yml")).Should().ContainSingle(x => x.Id == PackJob).Subject.Lines.Select(x => x.Trim()).ToList();
+
+        pack.Where(x => x.StartsWith(RunPrefix, StringComparison.Ordinal)).Should().Equal($"{RunPrefix} Pack");
+        pack.Should().Contain("timeout-minutes: 45");
+        pack.Should().NotContain(x => x.Contains("actions/cache", StringComparison.Ordinal), "the first job to finish on a miss fills the cache of all of them");
+        pack.Should().NotContain(x => x.Contains("upload-artifact", StringComparison.Ordinal), "a package is installed from nuget.org, never from a CI run");
+
+        ReadWorkflowLines("marten-latest.yml").Should().NotContain(x => x.Contains("fallout Pack", StringComparison.Ordinal), "Pack refuses any version but the floors");
     }
 
     /// <summary>
@@ -643,6 +665,10 @@ public class WorkflowGenerationTests
     }
 
     private const string RunPrefix = "run: dotnet fallout";
+
+    /// <summary>The jobs of a CI workflow without <c>pack</c>, which is no shard: what the shard checks read.</summary>
+    private static string[] ShardLinesOf(string fileName) =>
+        ["jobs:", .. JobsOf(ReadWorkflowLines(fileName)).Where(x => x.Id != PackJob).SelectMany(x => x.Lines.Prepend($"  {x.Id}:"))];
 
     /// <summary>The shard names of every <c>run: dotnet fallout Test --shard &lt;name&gt;</c> line, in file order; an unsharded run line gives an empty name.</summary>
     private static string[] ShardsRun(string[] lines) =>

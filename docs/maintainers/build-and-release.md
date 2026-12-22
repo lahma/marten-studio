@@ -136,7 +136,9 @@ tests only the shard's projects of `data-studio-postgres.slnf`, with the shard's
 only for a plan that holds a project referencing `Microsoft.Playwright`, from that project's script, and without `--with-deps`. `.\build.ps1 TestPlan` prints the plan
 (`--shard` limits it to one shard) and runs nothing, which is how it is checked without Docker. `build.yml` and `marten-latest.yml` are `ShardedGitHubActions`: one job per
 shard of the table, side by side, each `dotnet fallout Test --shard <name>` with its own artifact (`test-results-<name>`) and `timeout-minutes: 45`;
-`WorkflowGenerationTests` requires the table's names, its own pinned list of eight and `build.yml`'s job ids to be equal, and compares each CI workflow's jobs with the generator's own answer (`VersionSwitches.ShardsWithWork` over the workflow's `env:`).
+`build.yml` has one more, `pack` (the attribute's `TargetJobs`), which runs `dotnet fallout Pack`. That job has no cache step: every job of a workflow has one cache key, the first to finish on a miss saves it, and
+`pack`, which restores no test project, would nearly always be first and leave every shard a cache without its test packages and Chromium.
+`WorkflowGenerationTests` requires the table's names, its own pinned list and `build.yml`'s job ids (but for `pack`) to be equal, and compares each CI workflow's jobs with the generator's own answer (`VersionSwitches.ShardsWithWork` over the workflow's `env:`).
 
 **The latest leg runs only what differs from the floor run.** A test project sees other packages in `marten-latest.yml` only if a version that run moves reaches it.
 `build/VersionSwitches.cs` (pure, like `TestShards.cs`, and compiled into `DataStudio.Marten.Tests`, which pins the reach of the twelve test projects and checks it against each project's `project.assets.json`: `VersionSwitchReachTests`) holds the five version switches as one table (Marten, Confluent, Dekaf, Sqlite and Npgsql: the variable Fallout binds, the two
@@ -283,8 +285,9 @@ halves, in both directions.
 `build.yml` and `marten-latest.yml` — every push and pull request to `main`, at the Marten floor and at
 the latest-tested Marten — cannot mint anything, because neither is the file in the policy; both hold
 `contents: read` and nothing else, and `WorkflowGenerationTests` asserts that no workflow but `publish.yml`
-so much as mentions `id-token`. Neither packs: the packages that `publish.yml` pushes are packed at the
-floors, and `Pack` refuses any other Marten.
+so much as mentions `id-token`. `build.yml` packs, to check what only `Pack` checks before a tag exists (*Package
+validation*, the nuspecs' pins), and keeps none of the packages: `publish.yml` packs the ones it pushes itself.
+`marten-latest.yml` never packs, because `Pack` packs at the floors and refuses any other Marten.
 
 `CHANGELOG.md` stays the version authority here too. `CreateGitHubRelease` and `Publish` both refuse unless
 `GITHUB_REF_NAME` equals `v{version parsed from CHANGELOG.md}`. To release: land the changelog entry first,
@@ -292,7 +295,7 @@ then tag that commit.
 
 **Package validation.** Each shipped project has `EnablePackageValidation`, and `PackageValidationBaselineVersion` names the release the
 packages are compared with at `Pack`: `Pack` restores that version of each package from nuget.org and fails on a breaking change to the
-public surface (a removed or changed member, an interface member without a default body). `Directory.Build.props`' element is the same
+public surface (a removed or changed member, an interface member without a default body). `build.yml`'s `pack` job runs it on every push and pull request. `Directory.Build.props`' element is the same
 for every package that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
 compared with the last one shipped (2.0.0 had none: its ids were new, and restore refuses a baseline it cannot find, NU1101). A
 deliberate break, which `docs/stability.md` lets a release of any size make (3.2.0 removed public members), is suppressed in the
