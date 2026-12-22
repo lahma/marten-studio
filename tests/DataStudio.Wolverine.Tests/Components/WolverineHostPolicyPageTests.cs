@@ -221,8 +221,11 @@ public class WolverineHostPolicyPageTests
         page.Find("tbody input[type=checkbox]").Change(true);
 
         page.Find("tbody").TextContent.Should().Contain("First").And.NotContain("ChargeCard", "its answers are not in, so its row would be drawn with those of the other view");
+
+        // Waited for: a load is under way, and bUnit's Change and Click only queue the event.
+        page.WaitForElement("[aria-label='Actions on the selected dead letters']");
         page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).Click();
-        page.FindAll("dialog").Should().ContainSingle();
+        page.WaitForElement("dialog[open]");
         answered.SetResult();
 
         page.WaitForAssertion(() => page.Find("tbody").TextContent.Should().Contain("ChargeCard"));
@@ -230,7 +233,7 @@ public class WolverineHostPolicyPageTests
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("what was selected is not on the page any more");
         DeadLetterListPage.WaitForKeys(context, page);
         page.Find("tbody input[type=checkbox]").Change(true);
-        page.FindAll("[aria-label='Actions on the selected dead letters'] button.ms-btn")[0].GetAttribute("title").Should().Contain(Why);
+        page.WaitForElement("[aria-label='Actions on the selected dead letters'] button.ms-btn").GetAttribute("title").Should().Contain(Why);
     }
 
     [Fact]
