@@ -27,6 +27,9 @@ and the calls to use instead.
 - **Removed, Marten module, health checks D03, D04, D06 and D08.** Their codes stay in
   [docs/health/codes.md](docs/health/codes.md) and are never reassigned. An `AcceptedChecks` entry for one is accepted and
   ignored, with one Information line at startup (event 9490).
+- **Fix, Marten module, health checks K02 and K03** say what Marten 10 does: extended progression tracking is on by default, so
+  K02 is about a store that turned it off or called `RestoreV9Defaults()`, where it said that Marten leaves it off; and turning
+  on advanced async tracking (K03) adds no table. Both stay an Info and are found as before.
 - **Fix, Marten and Fisher modules, the Schema page's Retry** asks again for what failed, where after a failed preview it ran the
   check.
 - **Fix, Fisher module, an expanded dead letter** no longer says that Discard and Skip need

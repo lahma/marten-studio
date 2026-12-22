@@ -278,8 +278,8 @@ internal static class HealthEventQueries
     /// Every gap the high-water detector skipped (<c>EventProgressionSkippingTable.Name</c>, verified at
     /// <c>V10.0.0-rc.5</c>): <c>ending_sequence</c> and <c>tenant_id</c> (primary key; <c>''</c> is the store-global mark),
     /// <c>starting_sequence</c>, a <c>timestamp</c> defaulting to <c>transaction_timestamp()</c>, <c>reason</c>, <c>gaps</c> and
-    /// <c>closed_at</c>; the last four and <c>tenant_id</c> arrive with Marten 10's migration. Created only under
-    /// <c>Events.EnableAdvancedAsyncTracking</c>.
+    /// <c>closed_at</c>; the last four and <c>tenant_id</c> arrive with Marten 10's migration. Marten 10 creates it whatever
+    /// <c>Events.EnableAdvancedAsyncTracking</c> says, which decides only whether the daemon writes to it.
     /// </summary>
     public const string HighWaterSkipsTable = "mt_high_water_skips";
 

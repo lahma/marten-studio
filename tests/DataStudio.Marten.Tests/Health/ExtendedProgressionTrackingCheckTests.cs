@@ -30,6 +30,19 @@ public class ExtendedProgressionTrackingCheckTests
     }
 
     /// <summary>
+    /// Marten 10 has the tracking on by default, so the finding says that the host turned it off, and the two ways it did: by
+    /// the flag, or through <c>RestoreV9Defaults()</c>, which has to come before the remedy's line.
+    /// </summary>
+    [Fact]
+    public void The_finding_says_that_the_host_turned_the_tracking_off()
+    {
+        HealthFinding finding = Evaluate(hasAsyncWork: true, enabled: false).Findings.Single();
+
+        finding.WhyItMatters.Should().EndWith("Marten 10 turns it on by default; this store turned it off, or restored the Marten 9 defaults.");
+        finding.Remedy!.Explanation.Should().StartWith("After RestoreV9Defaults()");
+    }
+
+    /// <summary>
     /// H1-fix item 4: K02 claims only what the flag makes Marten write. It does not make anything write the two
     /// behind-threshold columns (marten#5173), and the heartbeat is written at state transitions only unless a
     /// compatibility interval is set (jasperfx#622) - so the finding promises neither lag thresholds nor telling

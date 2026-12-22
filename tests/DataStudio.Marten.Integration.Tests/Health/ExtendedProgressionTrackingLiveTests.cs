@@ -1,25 +1,34 @@
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Sample.Marten.Domain;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 
 /// <summary>
-/// K02 live: a store with async projections and, as Marten ships, extended progression tracking off is a K02 Info;
-/// the sample store, which turns it on, and one with nothing for the daemon to run, are quiet.
+/// K02 live: a store with async projections that turned extended progression tracking off, itself or through
+/// <c>RestoreV9Defaults()</c>, is a K02 Info; the sample store, which keeps Marten's default, and one with nothing for the
+/// daemon to run, are quiet.
 /// </summary>
-/// <remarks>
-/// The firing case sets the switch off itself rather than relying on the sample: <see cref="SampleStore.Configure" />
-/// turns it on, so that the sample starts healthy and a demo makes it unhealthy on purpose (the landing page's
-/// switches). Off is Marten's default, so that store is any new host with an async projection.
-/// </remarks>
 public class ExtendedProgressionTrackingLiveTests(PostgresFixture postgres)
 {
-    [PostgresFact]
+    [PostgresTheory]
     [HealthFires("K02")]
-    public async Task A_store_on_Martens_default_is_a_K02_suggestion()
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_store_that_turned_the_tracking_off_is_a_K02_suggestion(bool restoresV9Defaults)
     {
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
-            postgres, "health_k02_fires", store: static options => options.Events.EnableExtendedProgressionTracking = false);
+            postgres,
+            restoresV9Defaults ? "health_k02_fires_v9" : "health_k02_fires",
+            store: options =>
+            {
+                if (restoresV9Defaults)
+                {
+                    options.RestoreV9Defaults();
+                }
+                else
+                {
+                    options.Events.EnableExtendedProgressionTracking = false;
+                }
+            });
 
         HealthReport report = await host.ReportAsync();
 
@@ -36,7 +45,7 @@ public class ExtendedProgressionTrackingLiveTests(PostgresFixture postgres)
     {
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(postgres, "health_k02_quiet");
 
-        host.Store.Options.Events.EnableExtendedProgressionTracking.Should().BeTrue("the sample turns it on");
+        host.Store.Options.Events.EnableExtendedProgressionTracking.Should().BeTrue("Marten 10 has it on by default, and the sample leaves it");
 
         HealthReport report = await host.ReportAsync();
 

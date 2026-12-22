@@ -44,7 +44,8 @@ Marten's apply lock, at a moment you chose and can review with `db-patch`, rathe
 ## K02 Extended progression tracking
 
 **Info.** The store has async projections or subscriptions and
-`opts.Events.EnableExtendedProgressionTracking` is off.
+`opts.Events.EnableExtendedProgressionTracking` is off. Marten 10 turns it on by default, so a store with it off
+turned it off, or called `StoreOptions.RestoreV9Defaults()`.
 
 With it off, the daemon writes each shard's position to `mt_event_progression` and nothing else. With it
 on, it also writes - whenever a shard changes state - the shard's status, why it was paused, the node
@@ -52,8 +53,7 @@ running it and, for a shard that failed, the kind of failure and the event it fa
 Projections screen shows in a shard's status column, and the only record of why a shard stopped that
 outlives the process that ran it.
 
-What it does not do, so that nothing here promises it (checked in Marten 9.39.0 and 9.50.2, JasperFx 2.74.0
-and 2.87.1):
+What it does not do, so that nothing here promises it (checked in Marten 10.0.0 and JasperFx.Events 3.24.0):
 
 - It does not make anything write `warning_behind_threshold` or `critical_behind_threshold`. Marten creates
   those two columns and neither writes nor reads them (marten#5173), and nor does the studio.
@@ -64,20 +64,19 @@ and 2.87.1):
   nothing in JasperFx, Marten or CritterWatch reads the persisted heartbeat. The advisor does not use it to
   tell an idle shard from a stopped one, and this check does not suggest the interval.
 
-Marten leaves the flag off by default on purpose - turning it on changes what every deployment writes - and
-since Marten 9.31 the columns exist either way; the flag only decides whether they are written, so turning
-it on migrates nothing. A store with no async projection or subscription gets no finding, and neither does
-one whose projections the studio could not read.
+The columns exist either way; the flag only decides whether they are written, so turning it on migrates nothing. A
+store with no async projection or subscription gets no finding, and neither does one whose projections the studio
+could not read.
 
 ```csharp
-opts.Events.EnableExtendedProgressionTracking = true;
+opts.Events.EnableExtendedProgressionTracking = true; // after RestoreV9Defaults(), if the store calls it
 ```
 
-**K02 fires on Marten's defaults, by design.** A new store with an async projection and nothing else configured
-gets this Info. It is an Info, not a Warning: nothing is wrong, and muting it in the browser is a reasonable
-answer. `samples/DataStudio.Sample.Marten` turns the switch on, so that the sample starts healthy and its landing
-page's "Make it unhealthy" switches are what makes the advisor warn - the throwaway server's own
-[S02](server.md#s02-settings-that-blind-or-endanger-the-store) Info aside.
+Marten applies JasperFx's `IEventStoreInstrumentation.ExtendedProgressionEnabled` after the store's own options, so where
+the host sets that one to `false`, that is the line to change.
+
+It is an Info, not a Warning: the projections run the same either way, and muting it in the browser is a reasonable
+answer for a host that turned the flag off on purpose.
 
 ## K03 Advanced async tracking
 
@@ -91,15 +90,15 @@ later that an async projection never saw events whose transaction committed afte
 on Marten 10, rebuilds the event's stream in the async single-stream projections that handle it. With it off, Marten
 records and repairs nothing: the mark simply moves.
 
-Marten 9 turns it on by default, so a store with it off turned it off, or called
-`StoreOptions.RestoreV8Defaults()`.
+Marten turns it on by default since 9.0, so a store with it off turned it off, or called
+`StoreOptions.RestoreV8Defaults()`. `RestoreV9Defaults()` leaves it on.
 
 ```csharp
-opts.Events.EnableAdvancedAsyncTracking = true;
+opts.Events.EnableAdvancedAsyncTracking = true; // after RestoreV8Defaults(), if the store calls it
 ```
 
-Turning it on adds `mt_high_water_skips`, `mt_high_water_late_events` and their bookkeeping to the event schema,
-created by the next schema apply.
+Marten 10 creates `mt_high_water_skips` and `mt_high_water_late_events` whatever the flag says, so turning it on
+migrates nothing.
 
 ## K04 HotCold daemon behind a transaction pooler
 
@@ -122,13 +121,10 @@ transaction that took the lock ends. The lock then belongs to whoever uses that 
 leader's release lands on another connection and fails, and two nodes can end up running the same projection,
 or none. PgBouncer's feature map says session-level advisory locks never work in transaction pooling.
 
-**What changed in Marten 9.41.** `UseAdvisoryLockTransaction` defaults to `false` from 9.41.0, so the lock is
-session-scoped unless the host says otherwise. Marten's migration guide (V9.50.2, *Key Changes in 9.41.0*) says
-"The one deployment that needs action is a daemon running behind PgBouncer in transaction pooling mode". On
-9.39 and 9.40 (older than the studio's floor, 9.57) the default is `true`, so the lock is
-transaction-scoped and this fires only for a host that turned it off. From 9.41, which is every Marten the studio runs
-against, it fires for every HotCold host behind such a pooler that has not turned it on. The finding says which default
-applies to the Marten the host runs.
+**K04 fires on Marten's defaults.** `UseAdvisoryLockTransaction` is `false` by default since Marten 9.41, so the lock is
+session-scoped unless the host says otherwise, and this fires for every HotCold host behind such a pooler that has not
+turned it on. Marten's migration guide (*Key Changes in 9.41.0*) says "The one deployment that needs action is a daemon
+running behind PgBouncer in transaction pooling mode". The finding says whether the value is the default or the host's own.
 
 What to change:
 
@@ -220,8 +216,8 @@ takes the lead and every projection the leader ran restarts there, over and over
 Three variants, read from the Server page's settings read (`pg_settings` on a connection of the store's own data source,
 so a value set for the store's role or database counts):
 
-- **`idle-in-transaction`**: the leadership lock is transaction-scoped (`Events.UseAdvisoryLockTransaction`, the default
-  at Marten 9.39 and 9.40) and `idle_in_transaction_session_timeout` is above zero and shorter than three times the
+- **`idle-in-transaction`**: the leadership lock is transaction-scoped (the host turned `Events.UseAdvisoryLockTransaction`
+  on) and `idle_in_transaction_session_timeout` is above zero and shorter than three times the
   leader's idle stretch in its leadership transaction - or above zero at all with `Events.UseMonitoredAdvisoryLock` off,
   when the leader is idle for as long as it leads. The studio's own read-only transaction sets this setting for itself, so
   it is read as a new session starts with it.

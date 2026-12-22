@@ -71,13 +71,13 @@ internal sealed record ProgressionRow(
 /// </para>
 /// <para>
 /// <b>The optional columns are read only when the flag and the catalog both say so.</b> The two are
-/// different questions and the studio has to ask both. Marten 9.35's <c>EventProgressionTable</c> creates
+/// different questions and the studio has to ask both. Marten's <c>EventProgressionTable</c> creates
 /// <c>heartbeat</c>, <c>agent_status</c>, <c>pause_reason</c>, <c>running_on_node</c> and the four
 /// <c>failure_*</c> columns on <em>every</em> migrated table, deliberately ungated (#5309: gating the DDL
 /// made two stores over one schema resolve each other's columns as extras and drop them in turn). So the
 /// presence of a column says nothing about whether anything writes it - that is
-/// <c>Events.EnableExtendedProgressionTracking</c>, which defaults to <see langword="false" /> and is what
-/// <c>ShardStateSelector</c> branches on. A select driven by the catalog alone therefore reconstructs, on
+/// <c>Events.EnableExtendedProgressionTracking</c>, which is on by default since Marten 10, which a host can turn off,
+/// and which is what <c>ShardStateSelector</c> branches on. A select driven by the catalog alone therefore reconstructs, on
 /// a store that once ran with the flag on and then turned it off - or one sharing a schema with a store
 /// that has it on - an <c>AgentStatus</c>, a <c>PauseReason</c> and a <c>ShardFailure</c> that
 /// <c>IMartenDatabase.AllProjectionProgress</c> would not report: a running shard drawn as paused with a

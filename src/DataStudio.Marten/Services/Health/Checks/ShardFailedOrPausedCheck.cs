@@ -50,8 +50,8 @@ internal sealed record ShardFailedOrPausedFacts(
 /// <b>Two sources, and the fresher wins.</b> The daemon hosted in this process says what each agent is doing right now
 /// (<c>ISubscriptionAgent.Status</c> and, from JasperFx 2.74, <c>Failure</c>). The progression table says what the
 /// node that ran the shard last wrote - under <c>EnableExtendedProgressionTracking</c> only, which writes the status,
-/// pause reason and classified failure on every status change (and is off by default: K02). A row that says Paused
-/// on a node that has since gone keeps saying it, so the time it was written is evidence.
+/// pause reason and classified failure on every status change (on by default since Marten 10; K02 is a store that has it
+/// off). A row that says Paused on a node that has since gone keeps saying it, so the time it was written is evidence.
 /// </para>
 /// <para>
 /// <b>What fires.</b> Stopped with a failure: Critical - the error policy gave up and nothing restarts it. Paused: Warning
