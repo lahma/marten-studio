@@ -348,7 +348,7 @@ public class ProgressionAheadOfSequenceCheckTests
         DaemonCheckConfiguration none = DaemonConfiguration(shards: []);
 
         HealthVerdict progression = Evaluate(Reading(0, mark: 50, highest: null), none, Shard("DailySales:All", 50));
-        progression.Findings.Should().BeEmpty("mark-ahead needs a store with an async projection or subscription, as D02-D08 do");
+        progression.Findings.Should().BeEmpty("mark-ahead needs a store with an async projection or subscription, as D02 does");
         progression.Note.Should().Contain("no async projection or subscription");
 
         Evaluate(Reading(20, mark: 20, highest: 20), none, Shard("DailySales:All", 40))

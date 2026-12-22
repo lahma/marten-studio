@@ -20,6 +20,13 @@ and the calls to use instead.
   may see the preview; how many rows the store's own tenancy tables hold is shown only past `BrowseDatabase` and its policies.
   - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ApplySchemaChanges`.
   - **The log:** events 9206 (Marten) and 9802 (Fisher) are retired, and their ids are never reused.
+- **Removed, Marten and Fisher modules, the Projections page's charts, trends and estimates.** The page shows each shard's
+  position, its lag in events and when it last progressed. The lag is amber above 1,000 events and red above 100,000, for every
+  projection.
+  - **Public API:** `MartenOptions` loses `ProjectionThresholds`, and the record `ProjectionLagThreshold` is gone.
+- **Removed, Marten module, health checks D03, D04, D06 and D08.** Their codes stay in
+  [docs/health/codes.md](docs/health/codes.md) and are never reassigned. An `AcceptedChecks` entry for one is accepted and
+  ignored, with one Information line at startup (event 9490).
 - **Fix, Marten and Fisher modules, the Schema page's Retry** asks again for what failed, where after a failed preview it ran the
   check.
 

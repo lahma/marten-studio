@@ -66,7 +66,7 @@ One pull request each, in this order, each rebased on the one before, reviewed b
   - Kept: *Check* and *Preview* with their warnings about what an apply would drop, since the host runs one elsewhere.
   - Hard rule 14 and D54 lose their sentences about the studio's own apply. The rule that nothing calls `CreateOrUpdate` additive stays.
   - `FisherStorageEnsuringCallTests`' allow-list shrinks to the document writes.
-- [ ] 4. **P: projections without history.** Lag charts, trends, estimates and thresholds, and the four checks.
+- [x] 4. **P: projections without history.** Lag charts, trends, estimates and thresholds, and the four checks.
   - Removed: `ShardLagHistory`, `ProjectionLagHistory`, `LagChart`, `ShardLagChart`, `ProjectionTrend`, `LagThresholdResolver`, `ProjectionThresholdsValidator`, and the page's "Thresholds that apply".
   - Kept: `DaemonThresholds` only as far as D01 reads it.
   - `docs/screenshots/projections.png` is retaken.

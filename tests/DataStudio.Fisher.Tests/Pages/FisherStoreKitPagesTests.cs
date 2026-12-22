@@ -317,12 +317,9 @@ public sealed class FisherStoreKitPagesTests
         page.Markup.Should().NotContainAny("ControlDaemon", "RebuildProjections", "CorrectProgression", "RebuildShardTimeout");
     }
 
-    /// <summary>
-    /// UI-610 defect 9: Fisher has no option that names a projection's lag thresholds, so the footnote says only what is true of it - the shard's own progression row may carry thresholds - and never sets an English
-    /// phrase in a code span as though it were a setting.
-    /// </summary>
+    /// <summary>The footnote says how lag is measured and coloured, and names nothing to set.</summary>
     [Fact]
-    public async Task The_projections_footnote_names_no_option_Fisher_does_not_have()
+    public async Task The_projections_footnote_says_the_two_figures_and_names_no_setting()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
@@ -338,8 +335,7 @@ public sealed class FisherStoreKitPagesTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-projections-footnote").Should().NotBeEmpty());
         string footnote = System.Text.RegularExpressions.Regex.Replace(page.Find(".ms-projections-footnote").TextContent, @"\s+", " ");
-        footnote.Should().Contain("unless its progression row carries thresholds of its own, which Fisher creates and does not write");
-        footnote.Should().NotContain("the warning and critical thresholds a projection declares").And.NotContain("names the shard's projection");
+        footnote.Trim().Should().Be("Lag is the high water mark minus the shard's own sequence. Amber above 1,000 events, red above 100,000.");
         page.FindAll(".ms-projections-footnote code").Should().BeEmpty("nothing in the sentence is a setting to type");
     }
 

@@ -31,7 +31,6 @@ internal sealed class FixedStoreText : StoreText
     public override string ColumnTypeHeader => "<ColumnTypeHeader>";
     public override string RegistrationCall => "<RegistrationCall>";
     public override string ScopePolicyOption => "<ScopePolicyOption>";
-    public override string ProjectionThresholdsOption => "<ProjectionThresholdsOption>";
     public override string DaemonModeTitle => "<DaemonModeTitle>";
     public override string NoStoreTitle => "<NoStoreTitle>";
     public override string NoStoreSelected => "<NoStoreSelected>";
@@ -125,7 +124,6 @@ internal sealed class FixedStoreText : StoreText
     public override string? OrphanRemovalCall(string name) => "<OrphanRemovalCall(" + string.Join(", ", new object?[] { name }) + ")>";
     public override string TenantRowWithoutPartitioning(string projection) => "<TenantRowWithoutPartitioning(" + string.Join(", ", new object?[] { projection }) + ")>";
     public override string UnclaimedShardName => "<UnclaimedShardName>";
-    public override string RebuildingNotJudged => "<RebuildingNotJudged>";
     public override string HighWaterNoReserver => "<HighWaterNoReserver>";
     public override string ExplicitCoordination(string running) => "<ExplicitCoordination(" + string.Join(", ", new object?[] { running }) + ")>";
     public override string ForeignCoordination(string running) => "<ForeignCoordination(" + string.Join(", ", new object?[] { running }) + ")>";

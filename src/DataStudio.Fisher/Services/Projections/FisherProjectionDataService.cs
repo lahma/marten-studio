@@ -44,9 +44,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     /// <summary>What a failure rehydrated from the progression table calls its exception type: the names were never persisted.</summary>
     private const string UnknownExceptionType = "Unknown";
 
-    /// <summary>The interval the studio judges a shard's quiet by: Fisher has no health advisor, so the one an advisor would sample at by default.</summary>
-    private static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(60);
-
     private readonly FisherScope scopes;
     private readonly FisherReadSession reads;
     private readonly FisherDaemonAccessor daemons;
@@ -55,9 +52,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     private readonly IStoreSettings settings;
     private readonly StudioAuthorization authorization;
 
-    // The kit's lag samples.
-    private readonly ProjectionLagHistory lagHistory;
-
     /// <param name="scopes">The typed resolver.</param>
     /// <param name="reads">The guarded read.</param>
     /// <param name="daemons">The way to the application's coordinator.</param>
@@ -65,7 +59,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     /// <param name="cache">The single-flight snapshot cache.</param>
     /// <param name="settings">The module's settings.</param>
     /// <param name="authorization">The policies.</param>
-    /// <param name="lagHistory">The kit's lag samples.</param>
     public FisherProjectionDataService(
         FisherScope scopes,
         FisherReadSession reads,
@@ -73,8 +66,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         FisherLiveState liveState,
         StudioSnapshotCache cache,
         IStoreSettings settings,
-        StudioAuthorization authorization,
-        ProjectionLagHistory lagHistory)
+        StudioAuthorization authorization)
     {
         this.scopes = scopes;
         this.reads = reads;
@@ -83,7 +75,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         this.cache = cache;
         this.settings = settings;
         this.authorization = authorization;
-        this.lagHistory = lagHistory;
     }
 
     /// <inheritdoc />
@@ -97,7 +88,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     }
 
     /// <summary>The projections view of a scope that has resolved.</summary>
-    private async Task<ProjectionsView> ViewAsync(FisherResolvedScope resolved, CancellationToken cancellationToken, bool withLagHistories = true)
+    private async Task<ProjectionsView> ViewAsync(FisherResolvedScope resolved, CancellationToken cancellationToken)
     {
         // The file read is shared; the daemon and the tracker are in-process and are read fresh, so a start or a stop shows on the next render rather than a second later.
         StoredProjections stored = await cache
@@ -115,8 +106,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
 
         return new ProjectionsView(stored.Projections, progress, daemon, stored.HighWaterMark, stored.ReadAt, stored.HasEventStore, resolved.File.Identity)
         {
-            LagHistories = withLagHistories ? LagHistoriesOf(resolved, daemon, progress) : ProjectionsView.Empty.LagHistories,
-            Thresholds = withLagHistories ? ThresholdsOf(resolved.Store) : null,
             Orphans = orphans,
         };
     }
@@ -129,7 +118,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             ArgumentNullException.ThrowIfNull(scope);
 
             FisherResolvedScope resolved = await scopes.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-            ProjectionsView view = await ViewAsync(resolved, cancellationToken, withLagHistories: false).ConfigureAwait(false);
+            ProjectionsView view = await ViewAsync(resolved, cancellationToken).ConfigureAwait(false);
 
             ShardProgress? worst = view.Progress.Count > 0 ? view.Progress[0] : null;
 
@@ -247,24 +236,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
 
         List<FisherProgressionRow> kept = [.. rows.Where(static x => !FisherProjectionModel.IsBookkeepingRow(x.Name))];
 
-        DateTimeOffset readAt = DateTimeOffset.UtcNow;
-
-        // The screen's own samples, from this read - which the snapshot cache shares between every circuit and runs once per time-to-live - and from no read of their own.
-        if (highWaterMark is { } mark)
-        {
-            HashSet<string> charted = new(
-                projections.Where(static x => x.IsAsync).SelectMany(static x => x.ShardNames.Concat(x.MemberShardNames)),
-                StringComparer.OrdinalIgnoreCase);
-
-            lagHistory.Append(
-                resolved.StoreKey,
-                resolved.File.Identity,
-                readAt,
-                mark,
-                kept.Where(x => charted.Contains(x.Name)).Select(static x => (x.Name, x.LastSeqId)),
-                lagHistory.SpacingFor(settings.RefreshInterval));
-        }
-
         Dictionary<string, FisherProgressionRow> byName = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (FisherProgressionRow row in kept)
@@ -272,7 +243,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             byName.TryAdd(row.Name, row);
         }
 
-        return new StoredProjections(projections, [.. kept.Select(ToShardState)], highWaterMark ?? 0, hasEventStore, readAt, byName);
+        return new StoredProjections(projections, [.. kept.Select(ToShardState)], highWaterMark ?? 0, hasEventStore, DateTimeOffset.UtcNow, byName);
     }
 
     /// <summary>The highest sequence of the events table, or <see langword="null" /> when the file has no events table to have one.</summary>
@@ -329,15 +300,13 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     }
 
     private List<ShardProgress> MergeProgress(FisherResolvedScope resolved, StoredProjections stored) =>
-        LagThresholdResolver.Apply(
-            MergeProgress(
-                stored.Projections,
-                stored.Progress,
-                liveState.Latest(resolved.StoreKey, resolved.File.Identity),
-                stored.HighWaterMark,
-                stored.Rows,
-                FisherProjectionModel.ClassifierFor(stored.Projections, FisherProjectionModel.AsyncShardsOf(resolved.Store))),
-            settings.ProjectionLagThresholds);
+        MergeProgress(
+            stored.Projections,
+            stored.Progress,
+            liveState.Latest(resolved.StoreKey, resolved.File.Identity),
+            stored.HighWaterMark,
+            stored.Rows,
+            FisherProjectionModel.ClassifierFor(stored.Projections, FisherProjectionModel.AsyncShardsOf(resolved.Store)));
 
     /// <summary>
     /// The shard rows the page draws, from three sources - each projection's own shards, a composite's members, and the rows nothing registered claims - with every shard name exactly once (the page
@@ -445,9 +414,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             useLive && live is not null,
             isRegistered,
             row?.LastUpdated,
-            row?.LastUpdated is { } updated ? DateTimeOffset.UtcNow - updated : null,
-            row?.WarningBehindThreshold,
-            row?.CriticalBehindThreshold);
+            row?.LastUpdated is { } updated ? DateTimeOffset.UtcNow - updated : null);
     }
 
     /// <summary>
@@ -501,51 +468,6 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
 
     internal static IEnumerable<ShardProgress> OrphanRowsOf(IReadOnlyList<ShardProgress> merged) =>
         merged.Where(static x => !x.IsRegistered && x.Classification is null or { Kind: ProgressionRowKind.Orphan });
-
-    /// <summary>Each registered shard's history from the screen's own samples, judged with what is known here of the daemon. Memory only - never a read.</summary>
-    private Dictionary<string, ShardLagHistory> LagHistoriesOf(FisherResolvedScope resolved, DaemonStatus daemon, IReadOnlyList<ShardProgress> progress)
-    {
-        Dictionary<string, ShardLagHistory> histories = new(StringComparer.OrdinalIgnoreCase);
-
-        string storeKey = resolved.StoreKey;
-        string databaseId = resolved.File.Identity;
-        TimeSpan spacing = lagHistory.SpacingFor(settings.RefreshInterval);
-
-        foreach (ShardProgress shard in progress)
-        {
-            if (!shard.IsRegistered || !shard.HasProgressRow)
-            {
-                continue;
-            }
-
-            IReadOnlyList<LagPoint> points = lagHistory.Read(storeKey, databaseId, shard.ShardName);
-
-            if (points.Count == 0)
-            {
-                continue;
-            }
-
-            ShardLagContext context = new(
-                spacing,
-                Rebuilding: daemon.IsRebuildingHere(shard.ProjectionName),
-                AgentStatusHere: daemon.IsHostedHere
-                    ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
-                    : null,
-                WarningThreshold: shard.WarningThreshold,
-                CriticalThreshold: shard.CriticalThreshold,
-                ThresholdsFromOption: shard.ThresholdsFromOption);
-
-            histories[shard.ShardName] = ShardLagHistory.Build(shard.ShardName, points, context);
-        }
-
-        return histories;
-    }
-
-    private ProjectionThresholds ThresholdsOf(IDocumentStore store) =>
-        new(
-            FisherDaemonAccessor.Read(() => store.Options.Projections.SlowPollingTime, TimeSpan.FromSeconds(1)),
-            HealthInterval >= settings.RefreshInterval ? HealthInterval : settings.RefreshInterval,
-            lagHistory.SpacingFor(settings.RefreshInterval));
 
     private async Task<DaemonStatus> DescribeDaemonAsync(FisherResolvedScope resolved, IReadOnlyList<ProjectionInfo> projections, CancellationToken cancellationToken)
     {

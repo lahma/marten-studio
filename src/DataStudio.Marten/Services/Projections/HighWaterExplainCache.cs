@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services.Health.Checks;
 using System.Collections.Concurrent;
 using DataStudio.Database.Services.Health;
 

@@ -122,7 +122,7 @@ The long form is in [`security.md`](security.md). The short form:
   | 9451 | `StatementsReadFailed` | The Statements page could not read `pg_stat_statements` for a reason nobody chose |
   | 9460, 9461 | `ConnectionHistoryRoundFailed`, `ConnectionHistorySampleFailed` | The opt-in connection history could not finish a round, or sample one server; it tries again at the next interval |
   | 9463, 9464 | `ConnectionHistoryBacklogStored`, `ConnectionHistoryBacklogDropped` | The connection history stored the samples its store had refused (Information, once); it dropped the oldest of them past an hour (throttled) |
-  | 9490 | `AcceptedCheckRetired` | Always `Information`, once per code: `AcceptedChecks` names a retired check (K10); the entry is ignored and can be removed |
+  | 9490 | `AcceptedCheckRetired` | Always `Information`, once per code: `AcceptedChecks` names a retired check (D03, D04, D06, D08 or K10); the entry is ignored and can be removed |
   | 9500, 9501 | `CapacitySourceFailed`, `AuroraReadFailed` | The host's `IPostgresCapacitySource` threw or timed out; one of Aurora's own reads failed |
 
 - **What the studio never does:** start a second projection daemon, execute DDL on a read or navigation path
@@ -178,7 +178,7 @@ The long form is in [`security.md`](security.md). The short form:
   service, or a lazily built `EndpointDataSource`. Map the studio while the application is being built.
 - **The studio needs Marten 10.0.0 or later, and uses what Marten 10 has without asking.** Nothing here is conditional on the
   host's Marten: LINQ mode (JasperFx 2.84, Marten 9.48), the
-  `FillFactor` and `StorageParameter` remedies and the Schema screen's storage-parameter drift (9.47), D03's reading of
+  `FillFactor` and `StorageParameter` remedies and the Schema screen's storage-parameter drift (9.47), D02's reading of
   the high-water agent's own liveness stamp (9.43), the daemon's own word that a projection is being rebuilt by
   something other than Data Studio (9.50), and, on a store that numbers events per tenant
   (`UseTenantPartitionedEvents`), Skip event and Rewind subscription acting on one tenant (9.51; a rewind is offered

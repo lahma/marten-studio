@@ -4,7 +4,7 @@ namespace DataStudio.Marten.Tests.Projections;
 
 /// <summary>
 /// D26 for H2's section: <c>HEALTH-2</c> is appended after <c>HEALTH-1</c>, so nothing above it changes, and it carries the
-/// rules the projections screen's banners, Explain, trend arrow and rebuilding badges use.
+/// rules the projections screen's banners, Explain and rebuilding badges use.
 /// </summary>
 public class HealthDaemonStylesheetTests
 {
@@ -25,9 +25,6 @@ public class HealthDaemonStylesheetTests
     [InlineData(".ms-health-banner {")]
     [InlineData(".ms-high-water-explanation {")]
     [InlineData(".ms-high-water-statement {")]
-    [InlineData(".ms-shard-trend {")]
-    [InlineData(".ms-shard-trend-growing {")]
-    [InlineData(".ms-shard-eta {")]
     public void HEALTH_2_carries_the_rules_the_screen_uses(string rule)
     {
         int section = Stylesheet.Value.IndexOf("HEALTH-2.", StringComparison.Ordinal);

@@ -44,8 +44,7 @@ public class ProjectionsAnatomyTests
         page.FindAll(".ms-projections-footnote").Should().ContainSingle().Which.Closest(".ms-about").Should().NotBeNull();
         about.QuerySelectorAll(".ms-projections-footnote").Should().ContainSingle();
         System.Text.RegularExpressions.Regex.Replace(about.QuerySelector(".ms-projections-footnote")!.TextContent, @"\s+", " ").Trim().Should()
-            .StartWith("Lag is the high water mark minus the shard's own sequence. Amber above")
-            .And.Contain("The chart, the arrow and the time to catch up come from this page's own samples");
+            .Be("Lag is the high water mark minus the shard's own sequence. Amber above 1,000 events, red above 100,000.");
     }
 
     [Fact]

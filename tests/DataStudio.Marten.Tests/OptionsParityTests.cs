@@ -36,9 +36,6 @@ public class OptionsParityTests
         nameof(MartenOptions.IncludeAncillaryStores),
         nameof(MartenOptions.IsDocumentTypeVisible),
         nameof(MartenOptions.KnownTenantIds),
-
-        // 1.2-PROJ: projection lag thresholds by projection name - a projection is a Marten idea.
-        nameof(MartenOptions.ProjectionThresholds),
     ];
 
     private static PropertyInfo[] Public(Type type) =>

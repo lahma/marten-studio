@@ -100,15 +100,6 @@ internal abstract class StoreText
     /// <summary>The option that names the policy deciding which store a visitor may see.</summary>
     public abstract string ScopePolicyOption { get; }
 
-    /// <summary>The option that sets a projection's lag thresholds.</summary>
-    public abstract string ProjectionThresholdsOption { get; }
-
-    /// <summary>
-    /// Whether the store module has an option that sets a projection's lag thresholds at all (<see cref="ProjectionThresholdsOption" /> then names it). <see langword="false" /> for a module that has none:
-    /// the projections page then does not say that an option may name the shard's projection, only that the shard's own progression row may carry thresholds.
-    /// </summary>
-    public virtual bool HasProjectionThresholdsOption => true;
-
     /// <summary>The hover on the daemon's mode badge: which option does not change it.</summary>
     public abstract string DaemonModeTitle { get; }
 
@@ -479,9 +470,6 @@ internal abstract class StoreText
 
     /// <summary>Why nothing advances a row whose name is no shard name the store writes.</summary>
     public abstract string UnclaimedShardName { get; }
-
-    /// <summary>Why a shard that is being rebuilt is not judged.</summary>
-    public abstract string RebuildingNotJudged { get; }
 
     /// <summary>What the high-water explanation says when no open transaction could hold the gap.</summary>
     public abstract string HighWaterNoReserver { get; }

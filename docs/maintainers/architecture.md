@@ -17,9 +17,8 @@ cut has no way to see either.
 tabs, through a single-flight snapshot cache so that N circuits cost one query per interval rather than N.
 Where the daemon is hosted in this process, a lazy observer on `ShardStateTracker` gives sub-second
 projection state without any of that. The convention builder carries no hub slot; adding a hub would add a host-visible
-endpoint for a feature that polling covers. The projections screen keeps its
-own lag samples (`ProjectionLagHistory`), written only by its single-flight snapshot read: 120 per shard, 200 shards per
-database, databases bounded by `HealthDatabaseBound` (M2). Dead letters are grouped in the web process from one read
+endpoint for a feature that polling covers. The projections screen keeps no
+samples: it draws what its last read said. Dead letters are grouped in the web process from one read
 per interval of the newest 20,000 letters' columns (`DeadLetterGroupQueries.BuildGroupRows`), and a group's letters are
 found again in SQL by the same rule (`DeadLetterFingerprint`) - the list's only among those same newest letters
 (`DeadLetterGroupCache.LettersGrouped`), the skip's count and the skip among all of a group's letters;
@@ -69,7 +68,7 @@ Postgres, Marten, SQLite and Fisher modules, the kit (`DataStudio.Database`) its
 `DataStudio.Postgres` and `DataStudio.Marten`, the Postgres module its to `DataStudio.Marten`, the SQLite module its to `DataStudio.Fisher`, the store kit its to `DataStudio.Marten` and `DataStudio.Fisher`, and `DataStudio.Kafka.Core` its to
 `DataStudio.Kafka`, `DataStudio.Kafka.Confluent` (`IKafkaDriver`, the wire seam, D36) and `DataStudio.Kafka.Wolverine` (`IKafkaClusterSource`, D43). Each package's *registration* surface is snapshot-tested: the shell's is two
 static classes and two classes, the Postgres module's one static class, two classes and one record, the Marten module's two static
-classes, two classes and two records, the Kafka module's one static class, two classes and one record, the Fisher module's one static class, two classes and one record, and the core's, the database kit's and the store kit's nothing at all (D51, D53); the engine's also carries its inbound
+classes, two classes and one record, the Kafka module's one static class, two classes and one record, the Fisher module's one static class, two classes and one record, and the core's, the database kit's and the store kit's nothing at all (D51, D53); the engine's also carries its inbound
 types and the D31 read model, which are results and hooks, never seams (hard rule 7). No module reaches another's internals but the Marten
 module, which is built on the Postgres module's and the store kit's, and the Fisher module, which is built on the SQLite module's; the Kafka module reaches no database module's. Everything a consumer can bind to is everything we have to keep working.
 
@@ -361,7 +360,7 @@ services both modules show were lifted out of the Postgres module, with no chang
   single-flight snapshot cache, the browser's model (`DatabaseModels`, `PgVector`), the declarations, the words (`DatabaseText`) and settings
   (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the fourteen shared log events (`DatabaseLog`), the statement-timeout bound every module's options share (`DatabaseOptionsBounds`), the result shapes
   (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes`, the version guard (`StudioVersionGuard`) and, since the store kit (D53), the health history's pure types (`DataStudio.Database.Services.Health`: a
-  sample and its parts, a trend, the view the lag screens and a check read, the gate a series is written at, a statement shown as "Show SQL", and the bound on how many databases keep state; the history's store, the sweep and the checks stay the engine's), so that the store kit reaches the lag history without the Postgres engine. It exists because a dry run of the lift found
+  sample and its parts, a trend, the view a check reads, the gate a series is written at, a statement shown as "Show SQL", and the bound on how many databases keep state; the history's store, the sweep and the checks stay the engine's), so that the store kit can show a statement without the Postgres engine. It exists because a dry run of the lift found
   the engine needing back eleven of the types the kit was to take, and an engine that references the kit would have brought ASP.NET Core into a worker host.
 - **`DataStudio.Database`**, the kit (the shell, the core and ASP.NET Core only), holds the pages and services every database module shows: the scope selector, Find, the
   browser and its rows, the query page, Relationships, the per-circuit state, authorization, the capability guard, the audit gate, the scope half of the rail (`DatabaseModuleRailBase`, and
@@ -407,10 +406,10 @@ the same documents, events, dead letters, projections, tenants and stores as the
 a place that names neither store. So the pages and services both modules show were lifted out of the Marten module, with no change in behaviour, into **`DataStudio.JasperFx`**, the
 store kit (the thirteenth package; its namespace is `DataStudio.StoreKit`, because a namespace `DataStudio.JasperFx` would shadow `JasperFx.*` for every file under `DataStudio.*`). It holds:
 
-- the **pages**: documents, events, dead letters and the event flow, projections (the screen, the daemon card, the rows and the lag chart), the overview, the stores, the tenants and
+- the **pages**: documents, events, dead letters and the event flow, projections (the screen, the daemon card and the rows), the overview, the stores, the tenants and
   the configuration;
 - their **service interfaces and models** (`IDocumentDataService`, `IEventDataService`, `IProjectionDataService`, the tenant overview's service, and the records they return);
-- the **logic that depends on no store**: the daemon's topology and thresholds, the lag history and trend, dead-letter grouping, the shape-check core and
+- the **logic that depends on no store**: the daemon's topology, the two fixed lag colours, dead-letter grouping, the shape-check core and
   the route links.
 
 The Marten module keeps what names Marten or Weasel: its SQL (hard rule 4), the implementations of the kit's service interfaces, its store registry and tenancy discovery, its daemon accessor (over
@@ -420,8 +419,7 @@ host a Marten module and a Fisher module at once.
 
 *The seams.* The module answers them, and the kit names no module:
 
-- **`IStoreSettings`**: the settings the pages read. The module's one options object answers it, and `StoreLagThreshold` is mapped from the module's public threshold type (`ProjectionLagThreshold`), so
-  the module's public API does not move.
+- **`IStoreSettings`**: the settings the pages read. The module's one options object answers it.
 - **`StoreText`**: the module's words, byte for byte. They are pinned twice, by `WordsTests_DataStudioJasperFx` (the kit's members) and `WordsTests_DataStudioMartenStore` (the Marten module's values), and
   the Marten module's own `WordsTests` baseline keeps what is its alone (D49).
 - **`StoreRoutes`**: the kit's links and addresses. The module's registration assigns it once per process, after its one-module refusal; a second assignment with other values throws.
@@ -429,8 +427,8 @@ host a Marten module and a Fisher module at once.
   what-if (the document list's write preview), the accepted checks and the connection link are Marten's slots, because each names a Postgres engine page or a Marten check.
 - **`StoreKitRegistration.AddStoreKit`**: the kit's one registration, called by the module's `AddMarten()`.
 
-The health history's pure types are in `DataStudio.Database.Core` (`DataStudio.Database.Services.Health`, D51), so the kit reads the lag history without the Postgres engine; `AddStoreKit` registers the
-history's per-database bound (`HealthDatabaseBound`) itself, because a host with no engine has none.
+A statement shown as "Show SQL" (`HealthStatement`) is in `DataStudio.Database.Core` with the health history's other pure types (`DataStudio.Database.Services.Health`, D51), so the kit shows the
+statements of Explain without the Postgres engine. The kit keeps no history: what the Projections page draws is what its last read says.
 
 *The fence.* `StoreKitFenceTests` (`DataStudio.Marten.Tests`) holds, at the project file, the restore graph and the built references, that the kit references the shell, the core, the database kit, ASP.NET Core and
 `JasperFx.Events` with what it brings, and nothing else: no Marten, Weasel, Npgsql, `Microsoft.Data.Sqlite*`, Fisher, Postgres module or engine, SQLite module or Kafka; and its source names none of them, compared

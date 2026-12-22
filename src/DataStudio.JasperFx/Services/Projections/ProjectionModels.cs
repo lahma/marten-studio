@@ -74,10 +74,8 @@ internal enum LagSeverity
 /// Where the two lag colours change.
 /// </summary>
 /// <remarks>
-/// The studio's defaults, which a shard's own thresholds replace: a host's <c>MartenOptions.ProjectionThresholds</c> for
-/// the shard's projection name first, then numbers it wrote into the progression row (<see cref="LagThresholdResolver" />). A
-/// threshold is in events - the one unit the studio can compute honestly, not seconds behind. These two numbers are the ones an
-/// operator recognises: a thousand events behind is worth looking at, a hundred thousand is worth acting on.
+/// Fixed, for every shard, and in events - the one unit the studio can compute honestly, not seconds behind. These two numbers
+/// are the ones an operator recognises: a thousand events behind is worth looking at, a hundred thousand is worth acting on.
 /// </remarks>
 internal static class ProjectionLagThresholds
 {
@@ -94,12 +92,6 @@ internal static class ProjectionLagThresholds
         > Amber => LagSeverity.Warning,
         _ => LagSeverity.Ok
     };
-
-    /// <summary>The severity of one lag against a shard's own thresholds, where its progression row carries them.</summary>
-    public static LagSeverity Severity(long lag, long? warning, long? critical) =>
-        lag > (critical ?? Red) ? LagSeverity.Critical
-        : lag > (warning ?? Amber) ? LagSeverity.Warning
-        : LagSeverity.Ok;
 }
 
 /// <summary>
@@ -129,8 +121,6 @@ internal static class ProjectionLagThresholds
 /// </param>
 /// <param name="LastProgress">When the shard last advanced, from its row's <c>last_updated</c> (server time).</param>
 /// <param name="SinceLastProgress">How long ago that was, in server time, at the moment of the read.</param>
-/// <param name="WarningThreshold">The row's own <c>warning_behind_threshold</c>, when one is written.</param>
-/// <param name="CriticalThreshold">The row's own <c>critical_behind_threshold</c>, when one is written.</param>
 internal sealed record ShardProgress(
     string ShardName,
     string ProjectionName,
@@ -146,28 +136,13 @@ internal sealed record ShardProgress(
     bool IsLive,
     bool IsRegistered = true,
     DateTimeOffset? LastProgress = null,
-    TimeSpan? SinceLastProgress = null,
-    long? WarningThreshold = null,
-    long? CriticalThreshold = null)
+    TimeSpan? SinceLastProgress = null)
 {
     /// <summary>How many events this shard has still to process. Never negative.</summary>
     public long Lag => Math.Max(0, HighWater - Sequence);
 
-    /// <summary>The colour this row wears: against the row's own thresholds when it carries them, the studio's otherwise.</summary>
-    public LagSeverity Severity => ProjectionLagThresholds.Severity(Lag, WarningThreshold, CriticalThreshold);
-
-    /// <summary>
-    /// Whether <see cref="WarningThreshold" /> and <see cref="CriticalThreshold" /> are the host's
-    /// <c>MartenOptions.ProjectionThresholds</c> for this shard's projection rather than the progression row's
-    /// (<see cref="LagThresholdResolver" />).
-    /// </summary>
-    public bool ThresholdsFromOption { get; init; }
-
-    /// <summary>The amber threshold that applies to this row.</summary>
-    public long EffectiveWarningThreshold => WarningThreshold ?? ProjectionLagThresholds.Amber;
-
-    /// <summary>The red threshold that applies to this row.</summary>
-    public long EffectiveCriticalThreshold => CriticalThreshold ?? ProjectionLagThresholds.Red;
+    /// <summary>The colour this row wears.</summary>
+    public LagSeverity Severity => ProjectionLagThresholds.Severity(Lag);
 
     /// <summary>Whether the shard is paused, by whatever name the daemon gave it.</summary>
     public bool IsPaused =>
@@ -370,31 +345,6 @@ internal sealed record ProjectionsView(
         0,
         DateTimeOffset.MinValue);
 
-    private static readonly IReadOnlyDictionary<string, ShardTrend> NoTrends =
-        new Dictionary<string, ShardTrend>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Each shard's lag trend from the health advisor's samples, judged as D04 judges it (a pause, a rebuild, an agent
-    /// that is not running, a shard or a mark that has not moved withhold it) - only for a visitor the store policy
-    /// passes for the database as a whole, because the samples are database-wide numbers the advisor reads at that
-    /// gate, and only while the samples are recent. Empty otherwise: no arrow is drawn.
-    /// </summary>
-    public IReadOnlyDictionary<string, ShardTrend> Trends { get; init; } = NoTrends;
-
-    private static readonly IReadOnlyDictionary<string, ShardLagHistory> NoLagHistories =
-        new Dictionary<string, ShardLagHistory>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Each registered shard's history from this screen's own samples (<see cref="ProjectionLagHistory" />): its lag chart,
-    /// its arrow and a running rebuild's estimate - for the shards this visitor's read returned that have samples, and
-    /// for no other. The arrow here wins over <see cref="Trends" />, which the screen falls back to while its own samples
-    /// are too few to say anything.
-    /// </summary>
-    public IReadOnlyDictionary<string, ShardLagHistory> LagHistories { get; init; } = NoLagHistories;
-
-    /// <summary>The studio's own thresholds that apply to this store's shards, or <see langword="null" /> when not read.</summary>
-    public ProjectionThresholds? Thresholds { get; init; }
-
     /// <summary>
     /// Whether to warn that nothing anywhere appears to be running these projections.
     /// </summary>
@@ -590,26 +540,11 @@ internal sealed record ProjectionSummary(
     long HighWaterMark = 0,
     IReadOnlyList<ShardProgress>? Shards = null)
 {
-    /// <summary>
-    /// The colour the Overview tile wears: the worst of the shards' own colours, which are judged against the thresholds that
-    /// apply to each (<c>MartenOptions.ProjectionThresholds</c>, a row's columns, the studio's defaults) - or, where no
-    /// shard list was read, the worst lag against the studio's defaults.
-    /// </summary>
-    public LagSeverity Severity => Shards is { Count: > 0 } shards
-        ? shards.Max(static x => x.Severity)
-        : ProjectionLagThresholds.Severity(MaxLag);
+    /// <summary>The colour the Overview tile wears.</summary>
+    public LagSeverity Severity => ProjectionLagThresholds.Severity(MaxLag);
 
-    /// <summary>
-    /// The shard furthest behind that is past its own warning threshold, or <see langword="null" /> when none is (or no shard
-    /// list was read).
-    /// </summary>
-    public ShardProgress? WorstOverThreshold => Shards?.FirstOrDefault(static x => x.Severity != LagSeverity.Ok);
-
-    /// <summary>
-    /// Whether a shard is behind by more than its threshold: against each shard's own thresholds where the list was read,
-    /// the studio's default for the worst lag where it was not.
-    /// </summary>
-    public bool IsBehind => Shards is { Count: > 0 } ? WorstOverThreshold is not null : MaxLag > ProjectionLagThresholds.Amber;
+    /// <summary>Whether a shard is behind by more than the amber threshold.</summary>
+    public bool IsBehind => MaxLag > ProjectionLagThresholds.Amber;
 
     /// <summary>The shards, worst lag first, or an empty list when nothing could be read.</summary>
     public IReadOnlyList<ShardProgress> Progress => Shards ?? [];

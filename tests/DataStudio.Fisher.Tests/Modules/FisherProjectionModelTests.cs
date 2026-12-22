@@ -4,7 +4,6 @@ using JasperFx.Events.Projections;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Fisher.Services.Projections;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Services.Projections;
@@ -104,20 +103,6 @@ public class FisherProjectionModelTests
 
         ahead.Single().Should().Match<ShardProgress>(x => x.Sequence == 15 && x.IsLive);
         behind.Single().Should().Match<ShardProgress>(x => x.Sequence == 10 && !x.IsLive);
-    }
-
-    [Fact]
-    public void A_rows_own_thresholds_colour_it()
-    {
-        ProjectionInfo booking = Async("Booking");
-        FisherProgressionRow row = new("Booking:All", 0, null, null, null, null, null, null, null, null, 5, 50, null, null, null, null);
-
-        ShardProgress shard = FisherProjectionDataService.MergeProgress(
-            [booking], [new ShardState("Booking:All", 0)], new Dictionary<string, ShardState>(), 30, new Dictionary<string, FisherProgressionRow> { ["Booking:All"] = row }).Single();
-
-        shard.WarningThreshold.Should().Be(5);
-        shard.CriticalThreshold.Should().Be(50);
-        shard.Severity.Should().Be(LagSeverity.Warning);
     }
 
     [Fact]

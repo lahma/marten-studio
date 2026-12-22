@@ -91,7 +91,14 @@ internal static class MartenDescriptor
         PlanComponent = typeof(DataStudio.Postgres.Components.Pages.Query.PostgresPlanTab),
         PlanLink = PlanLinks.ForStatement,
         SourceQueryParameter = SourceQueryParameter,
-        RetiredCheckCodes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["K10"] = "1.1" },
+        RetiredCheckCodes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["K10"] = "1.1",
+            ["D03"] = "3.3",
+            ["D04"] = "3.3",
+            ["D06"] = "3.3",
+            ["D08"] = "3.3",
+        },
         SourceNoun = "Marten store",
         SourceLabel = "Store",
         ExposedContent = "every document, event stream and schema in this process",

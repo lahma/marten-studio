@@ -4,16 +4,16 @@ using DataStudio.Postgres.Services.Health;
 namespace DataStudio.Marten.Services.Health.Checks;
 
 /// <summary>
-/// The daemon a sweep's checks look at, found once per sweep: D02 to D05 (through <c>daemon.in-process</c>), C09
-/// and D08 all ask, and every one of them asks about the same database.
+/// The daemon a sweep's checks look at, found once per sweep: D02 and D05 (through <c>daemon.in-process</c>) and C09
+/// ask, and every one of them asks about the same database.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Why once.</b> With a projection coordinator hosted in this process, <see cref="DaemonAccessor.ForScopeAsync" />
 /// asks Marten's coordinator for its daemons (<c>AllDaemonsAsync()</c>), and Marten answers that by enumerating
 /// the store (<c>Storage.AllDatabases()</c>) - on a master-table or sharded tenancy a read of its master table, as
-/// the coordinator's own leadership loop makes every cycle. Asked by each of the three places that ask, that was
-/// three enumerations a sweep; asked through the sweep's memo it is one (H8-fix2).
+/// the coordinator's own leadership loop makes every cycle. Asked by each of the places that ask, that was
+/// an enumeration for each of them in a sweep; asked through the sweep's memo it is one (H8-fix2).
 /// </para>
 /// <para>
 /// The lookup reads nothing through <see cref="HealthCheckContext.Sql" />, so it adds no statement to anybody's

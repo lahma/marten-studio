@@ -77,6 +77,24 @@ Fisher's call takes no mode: it uses the store's `AutoCreateSchemaObjects`, and 
 > not declare. Without a mode the call uses the store's own `AutoCreateSchemaObjects`, and `AutoCreate.All` may drop and recreate
 > a whole table.
 
+## Removed in `3.3.0`: lag charts, lag thresholds and four health checks
+
+The Projections page of the Marten and Fisher modules shows each shard's position, its lag in events and when it last progressed,
+and draws no chart, trend or estimate. The lag is amber above 1,000 events and red above 100,000, for every projection.
+
+- **`MartenOptions.ProjectionThresholds`** and the record **`ProjectionLagThreshold`** are gone: delete the lines that set them.
+  Numbers in a progression row's `warning_behind_threshold` and `critical_behind_threshold` are no longer read.
+- **Health checks D03, D04, D06 and D08** are retired. No finding, badge, health-check status or `IPostgresDiagnostics` answer
+  carries their codes any more, so an alert keyed on one never fires again. An `AcceptedChecks` entry for one does not stop the
+  host from starting: it is ignored, and one Information line at startup (event 9490) says it can be removed.
+
+An application that alerts on lag reads it with Marten's own calls:
+
+```csharp
+var progress = await store.Advanced.AllProjectionProgress(tenantId, ct); // every shard's position, and the high-water mark's
+var deadLetters = await session.Query<DeadLetterEvent>().CountAsync(ct); // what D06 counted
+```
+
 # Upgrading to 3.2
 
 ## Removed in `3.2.0`: the projection daemon's controls

@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MartenCapabilities.ApplySchemaChanges, ArchiveStreams and CompactStreams, removed in 3.3.0 (CHANGELOG.md, docs/upgrading.md; docs/stability.md allows it in any release). The entries go when PackageValidationBaselineVersion moves to 3.3.0. -->
+<!-- MartenCapabilities.ApplySchemaChanges, ArchiveStreams and CompactStreams, MartenOptions.ProjectionThresholds and ProjectionLagThreshold, removed in 3.3.0 (CHANGELOG.md, docs/upgrading.md; docs/stability.md allows it in any release). The entries go when PackageValidationBaselineVersion moves to 3.3.0. -->
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:DataStudio.Marten.ProjectionLagThreshold</Target>
+    <Left>lib/net10.0/DataStudio.Marten.dll</Left>
+    <Right>lib/net10.0/DataStudio.Marten.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:DataStudio.Marten.MartenCapabilities.get_ApplySchemaChanges</Target>
@@ -40,6 +47,13 @@
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:DataStudio.Marten.MartenCapabilities.set_CompactStreams(System.Boolean)</Target>
+    <Left>lib/net10.0/DataStudio.Marten.dll</Left>
+    <Right>lib/net10.0/DataStudio.Marten.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:DataStudio.Marten.MartenOptions.get_ProjectionThresholds</Target>
     <Left>lib/net10.0/DataStudio.Marten.dll</Left>
     <Right>lib/net10.0/DataStudio.Marten.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

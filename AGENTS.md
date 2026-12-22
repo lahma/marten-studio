@@ -132,9 +132,8 @@ The rules that hold in every directory are whole here. The others are in their a
 7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its own.
    The shell's surface is two static classes and two classes (`AddDataStudio`, `MapDataStudio`, `DataStudioBuilder`,
    `DataStudioOptions`); the Postgres module's one static class, two classes and one record (`AddPostgres`,
-   `PostgresOptions`, `PostgresCapabilities`, `PostgresResource`); the Marten module's two static classes, two classes and two
-   records (`AddMarten`, `AddMartenDiagnostics`, `MartenOptions`, `MartenCapabilities`, `MartenStoreResource`,
-   `ProjectionLagThreshold`), which must not move because of the Postgres module; the Kafka module's one static class, two
+   `PostgresOptions`, `PostgresCapabilities`, `PostgresResource`); the Marten module's two static classes, two classes and one
+   record (`AddMarten`, `AddMartenDiagnostics`, `MartenOptions`, `MartenCapabilities`, `MartenStoreResource`), which must not move because of the Postgres module; the Kafka module's one static class, two
    classes and one record (`AddKafka`, `KafkaOptions`, `KafkaCapabilities`, `KafkaTopicResource`); the SQLite module's one static class, two classes, one interface and one record (`AddSqlite`,
    `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource`, `SqliteResource`); the Fisher module's one static class, two classes and one record (`AddFisher`, `FisherOptions`, `FisherCapabilities`,
    `FisherStoreResource`; `PublicApiTest_DataStudioFisher.verified.txt`); the Wolverine module's one static class, two classes, one record and the host's two seams (`AddWolverine`, `WolverineModuleOptions`, `WolverineCapabilities`, `WolverineStoreResource`; the audit sink `IWolverineAuditSink` with `WolverineAuditRecord`, `WolverineAuditAction`, `WolverineAuditTarget` and `WolverineAuditOutcome`; the replay gate `IWolverineReplayGate` with `WolverineReplayQuestion` and `WolverineReplayVerdict`; `PublicApiTest_DataStudioWolverine.verified.txt`); and the engine's
@@ -304,7 +303,7 @@ the store kit and the Fisher module, from the shell to the kit and the modules, 
 kit to the Postgres, Marten and SQLite modules, from the Postgres module to the Marten module, from the SQLite module to the Fisher module, from the store kit to the Marten and Fisher modules, and from
 `DataStudio.Kafka.Core` to the Kafka module, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
 snapshot-tested: the shell's two static classes and two classes; the Postgres module's one static class, two classes and one record; the Marten
-module's two static classes, two classes and two records; the Kafka module's one static class, two classes and one record; the Fisher module's one static class, two classes and one record; the core's, the database kit's and the store kit's nothing at all; the engine's
+module's two static classes, two classes and one record; the Kafka module's one static class, two classes and one record; the Fisher module's one static class, two classes and one record; the core's, the database kit's and the store kit's nothing at all; the engine's
 `AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`, the seven inbound types (`IPostgresDatabaseSource`,
 `IPostgresCapacitySource` and their records, and `IPostgresPoolIdentitySource`), the D31 read model and the connection history's four types. Full text:
 [architecture.md](docs/maintainers/architecture.md#d12).

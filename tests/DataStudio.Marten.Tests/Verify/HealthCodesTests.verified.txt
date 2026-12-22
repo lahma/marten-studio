@@ -18,12 +18,12 @@ C17 | Connections | - | - | both | since 1.1 | current
 C18 | Connections | - | - | both | since 1.1 | current
 D01 | Daemon | - | - | Marten | since 0.4 | current
 D02 | Daemon | no-daemon, lock-held-idle | - | Marten | since 0.4 | current
-D03 | Daemon | - | shard | Marten | since 0.4 | current
-D04 | Daemon | - | shard | Marten | since 0.4 | current
+D03 | Daemon | - | shard | Marten | since 0.4 | retired in 3.3
+D04 | Daemon | - | shard | Marten | since 0.4 | retired in 3.3
 D05 | Daemon | - | shard | Marten | since 0.4 | current
-D06 | Daemon | - | projection | Marten | since 0.4 | current
+D06 | Daemon | - | projection | Marten | since 0.4 | retired in 3.3
 D07 | Daemon | - | - | Marten | since 0.4 | current
-D08 | Daemon | - | shard | Marten | since 0.4 | current
+D08 | Daemon | - | shard | Marten | since 0.4 | retired in 3.3
 D09 | Daemon | mark-ahead, shard-ahead, sequence-behind | `mark-ahead`: progression row; `shard-ahead`: shard; `sequence-behind`: sequence | Marten | since 0.5 | current
 D10 | Daemon | - | projection | Marten | since 0.6 | current
 D11 | Daemon | - | projection | Marten | since 3.0 | current

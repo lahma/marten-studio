@@ -1,4 +1,3 @@
-using DataStudio.Database.Services.Health;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 using JasperFx.Events.Subscriptions;
@@ -146,78 +145,6 @@ internal sealed partial class ProjectionDataService
         }
 
         return explanation;
-    }
-
-    /// <summary>
-    /// Each shard's lag trend from the health advisor's samples, judged as D04 judges it - read at the gate the samples
-    /// were written at.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Behind the database gate.</b> The daemon checks that write these series are <see cref="HealthGate.Database" />
-    /// checks - every number is the whole database's - so the history is read with
-    /// <see cref="HealthHistoryView.VisibleAt" /> at that gate only for a visitor the store policy passes for the
-    /// database as a whole (already asked, when the selected scope has no tenant), and at <see cref="HealthGate.None" />,
-    /// which holds none of them, for anyone else. No number crosses a gate on its way to an arrow.
-    /// </para>
-    /// <para>
-    /// <b>Judged where the facts are.</b> Here the daemon's state is in hand - a rebuild the daemon reports, each agent's
-    /// status - so the arrow is withheld exactly where D04 would be, and for the
-    /// same reasons (<see cref="ProjectionTrend.Judged" />). Samples older than three health intervals (and at least
-    /// five minutes) draw no arrow at all.
-    /// </para>
-    /// </remarks>
-    private async Task<IReadOnlyDictionary<string, ShardTrend>> TrendsAsync(
-        ResolvedScope resolved,
-        DaemonStatus daemon,
-        IReadOnlyList<ShardProgress> progress,
-        CancellationToken cancellationToken)
-    {
-        Dictionary<string, ShardTrend> trends = new(StringComparer.OrdinalIgnoreCase);
-        HealthHistoryView raw = healthHistory.Read(resolved.Registration.Key, resolved.Database.Id.Identity);
-
-        if (raw.Samples.Count == 0 || progress.Count == 0)
-        {
-            return trends;
-        }
-
-        bool wholeDatabase = resolved.Scope.TenantId is null
-            || await authorization.IsAuthorizedAsync(
-                    new StudioScope(resolved.Registration.Key, resolved.Database.Id.Identity, null), capability: null, cancellationToken)
-                .ConfigureAwait(false);
-
-        HealthHistoryView history = raw.VisibleAt(wholeDatabase ? HealthGate.Database : HealthGate.None);
-
-        TimeSpan freshness = settings.EffectiveHealthInterval * 3;
-        if (freshness < TimeSpan.FromMinutes(5))
-        {
-            freshness = TimeSpan.FromMinutes(5);
-        }
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
-        foreach (ShardProgress shard in progress)
-        {
-            // The host's thresholds for this projection win over what the samples carried from the row (LagThresholdResolver).
-            ShardTrend trend = LagThresholdResolver.Apply(
-                ProjectionTrend.For(history, shard.ShardName),
-                LagThresholdResolver.OptionFor(options.Value.ProjectionLagThresholdsByName.AsStore(), shard.ProjectionName));
-
-            if (trend.MeasuredAt is not { } at || now - at > freshness)
-            {
-                continue;
-            }
-
-            bool rebuilding = daemon.IsRebuildingHere(shard.ProjectionName);
-
-            string? agentHere = daemon.IsHostedHere
-                ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
-                : null;
-
-            trends[shard.ShardName] = ProjectionTrend.Judged(MartenStoreText.Instance, trend, rebuilding, agentHere);
-        }
-
-        return trends;
     }
 
     /// <summary>

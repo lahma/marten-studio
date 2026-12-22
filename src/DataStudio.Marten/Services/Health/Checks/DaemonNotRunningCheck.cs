@@ -88,8 +88,7 @@ internal sealed record DaemonNotRunningFacts(
 /// (#5526); both appear in <c>pg_locks</c> the same way, an advisory lock with <c>objsubid = 1</c>.
 /// </para>
 /// <para>
-/// <b>Never raised</b> for <c>DaemonMode.ExternallyManaged</c> - Wolverine's leadership uses other lock ids, and D03
-/// alone applies - nor for a daemon hosted in this process that says it is running, nor while the studio's own
+/// <b>Never raised</b> for <c>DaemonMode.ExternallyManaged</c> - Wolverine's leadership uses other lock ids - nor for a daemon hosted in this process that says it is running, nor while the studio's own
 /// coordinator pause is recorded for the store, nor in the first quiet window after the process hosting a daemon
 /// started: a HotCold node just restarted holds no lock and has written nothing yet, and is not a dead daemon.
 /// </para>
@@ -124,8 +123,7 @@ internal sealed class DaemonNotRunningCheck : HealthCheck<DaemonNotRunningFacts>
             // is not one whose leadership this studio can see.
             throw new HealthCheckUnavailableException(
                 "An external system runs this store's async projections (DaemonMode.ExternallyManaged) - Wolverine's leadership "
-                + "uses lock ids of its own - so whether anything runs them is not something the studio can see. D03 still "
-                + "reports a shard that stopped moving.");
+                + "uses lock ids of its own - so whether anything runs them is not something the studio can see.");
         }
 
         EventStoreRelations shape = await EventHealth.ShapeAsync(context, cancellationToken).ConfigureAwait(false);
@@ -138,7 +136,7 @@ internal sealed class DaemonNotRunningCheck : HealthCheck<DaemonNotRunningFacts>
         HighWaterReading reading = await HighWaterReading.ReadAsync(context, configuration.EventSchema, cancellationToken).ConfigureAwait(false);
 
         IReadOnlyList<DaemonShardRow> shards = await DaemonShardRow
-            .ReadAsync(context, shape, configuration, extendedProgressionTracking: false, cancellationToken)
+            .ReadAsync(context, shape, configuration, cancellationToken)
             .ConfigureAwait(false);
 
         DaemonInProcess inProcess = await DaemonInProcess.ReadAsync(context, configuration.AsyncShards, cancellationToken).ConfigureAwait(false);

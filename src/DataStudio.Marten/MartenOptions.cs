@@ -195,44 +195,6 @@ public sealed class MartenOptions
             ref acceptedCheckSnapshot,
             () => acceptedChecks.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
 
-    private readonly Dictionary<string, ProjectionLagThreshold> projectionThresholds = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// How far behind the high-water mark a projection may fall before the studio colours it amber and red, by projection
-    /// name: <c>o.ProjectionThresholds["Trips"] = new(WarningBehind: 5_000, CriticalBehind: 50_000);</c>. Never
-    /// <see langword="null" />, empty by default.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The thresholds colour the lag on the Projections page and the Overview, draw the lines on a shard's chart, and are what
-    /// the falling-behind finding (D04) judges a lag against. Precedence, for every one of them: the entry here for the shard's
-    /// projection name, then thresholds a host wrote itself into a progression row's <c>warning_behind_threshold</c> and
-    /// <c>critical_behind_threshold</c> (Marten creates those columns and writes neither), then the studio's own 1,000 and
-    /// 100,000. The Projections page's <em>Thresholds that apply</em> disclosure says which one applies to each projection.
-    /// </para>
-    /// <para>
-    /// The dictionary applies to <b>every store</b> of the application, by projection name alone; a name that no projection of
-    /// a store has is not an error (projections are often registered per environment), the disclosure just says so. Keys are
-    /// compared exactly, case included. The entries are <b>read once, at startup</b> (options validation freezes a copy):
-    /// add them in the <c>AddMarten</c> callback, because a change made afterwards is not seen. Validation at startup
-    /// refuses an entry whose numbers are not greater than zero or whose critical threshold is below its warning
-    /// threshold, naming the projection.
-    /// </para>
-    /// </remarks>
-    public IDictionary<string, ProjectionLagThreshold> ProjectionThresholds => projectionThresholds;
-
-    private FrozenDictionary<string, ProjectionLagThreshold>? projectionThresholdsSnapshot;
-
-    /// <summary>
-    /// <see cref="ProjectionThresholds"/> as the studio reads it: a frozen copy taken the first time anything reads it, which is
-    /// options validation at startup. An entry a host adds, replaces or removes afterwards is not seen - and cannot break an
-    /// enumeration a page or a health sweep is part-way through.
-    /// </summary>
-    internal IReadOnlyDictionary<string, ProjectionLagThreshold> ProjectionLagThresholdsByName =>
-        LazyInitializer.EnsureInitialized(
-            ref projectionThresholdsSnapshot,
-            () => projectionThresholds.ToFrozenDictionary(StringComparer.Ordinal));
-
     /// <summary>
     /// Optional filter over the store's <b>root</b> document types. Applied in the data layer, not only in
     /// navigation.
@@ -259,7 +221,7 @@ public sealed class MartenOptions
     /// <para>
     /// <b>Marten's own <c>DeadLetterEvent</c> is asked too.</b> Hiding it hides the dead-letter screen's navigation
     /// entry and Overview tile, its list, Discard and Rewind - the page, reached by its address, says the dead letters
-    /// are hidden - and the health advisor's D06. A delegate written as an
+    /// are hidden. A delegate written as an
     /// allow-list of the application's own types therefore hides the dead letters as well: answer
     /// <see langword="true" /> for <c>typeof(JasperFx.Events.Daemon.DeadLetterEvent)</c> to keep them. A delegate
     /// that throws for it is read as hiding it.

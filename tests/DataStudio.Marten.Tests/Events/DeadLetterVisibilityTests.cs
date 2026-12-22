@@ -17,7 +17,7 @@ namespace DataStudio.Marten.Tests.Events;
 
 /// <summary>
 /// CL1 item 4: the dead-letter screen honours <see cref="MartenOptions.IsDocumentTypeVisible" /> for
-/// <c>DeadLetterEvent</c>, as D06 already did and as D27 says a hidden document type is honoured everywhere.
+/// <c>DeadLetterEvent</c>, as D27 says a hidden document type is honoured everywhere.
 /// </summary>
 /// <remarks>
 /// <para>

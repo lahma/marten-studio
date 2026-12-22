@@ -89,7 +89,7 @@ builder.Services.AddDataStudio().AddMarten(options =>   // or AddPostgres
 The key is a check's code (compared ignoring case) and the value is the reason, in your own words: up to 500 characters,
 never empty. Startup refuses a key that is not a check of that module - a typo can never silently accept nothing, and a
 Marten check's code is unknown to the Postgres module - and a reason that is blank or too long. The one exception is a code a
-release retired (K10): an entry for it is accepted and ignored, so a host never fails to start because of an
+release retired (D03, D04, D06, D08 and K10): an entry for it is accepted and ignored, so a host never fails to start because of an
 upgrade, and one `Information` line (event 9490) says the entry can be removed. The list is read once, when the options
 are validated at startup: a change made to the resolved options afterwards is not seen.
 
@@ -116,8 +116,8 @@ independent: an accepted finding is out of every count whether or not anybody mu
 
 **When to accept.** Accept a finding about configuration you own, which says the same thing every time it is measured: K05
 and K06 where a role cannot be created, K07 behind a gateway that is the real authentication, S04 on a login that has to be a
-superuser. Do not accept a check whose finding moves with the data - connections, vacuum, storage, replication lag, a
-projection's lag. It would stop counting on the day it begins to matter, and an accepted check is exactly the one nobody
+superuser. Do not accept a check whose finding moves with the data - connections, vacuum, storage, replication lag, a stopped
+projection. It would stop counting on the day it begins to matter, and an accepted check is exactly the one nobody
 reads. The studio does not refuse that; it is advice, because only you know which of your findings are decisions.
 
 ## What it costs
@@ -395,7 +395,7 @@ logged at Debug, and `Healthy`. The same rule lists the databases for the connec
 the Projections screen's daemon card, both of which run inside every sweep.
 
 **One enumeration that is Marten's.** With a projection coordinator hosted in this process, the daemon checks
-(D02 to D05, D08 and C09) ask that coordinator for its daemons, once per sweep between them. Marten's coordinator answers by
+(D02, D05 and C09) ask that coordinator for its daemons, once per sweep between them. Marten's coordinator answers by
 enumerating the store - `AllDaemonsAsync()` is `Storage.AllDatabases()` - which is what its own leadership loop
 does on every cycle anyway, so a probe can be the first enumerator only in the moment before that loop's first
 cycle. Under `MartenDaemonModeIsSolo()`, a testing coordinator with no loop, the probe is the enumerator. Asking

@@ -155,10 +155,8 @@ the identities without their tenant, so a pinned visitor sees them only where th
 tenants. A database whose event schema has no such table yet gets one sentence too, not a badge per row, and so does a count that stopped at its cap of groups, which says that a projection may show
 no badge though identities are parked there. Replaying or discarding an identity is Marten's, not the studio's: the application's own code does it or, where the application runs JasperFx's command line, `projections parked` with `--projection`, `--replay` or `--discard`, and `--identity`. Health check D11 raises a warning
 for each projection that has some. Each
-shard also shows when it last progressed and a small chart of its position against the high water, drawn from the
-screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while the daemon
-says it is rebuilding the projection, when the rebuild should finish, measured from the rebuild's own samples; a
-rebuild in progress is a state on its row.
+shard also shows its lag in events, amber above 1,000 and red above 100,000, and when it last progressed; a rebuild in
+progress is a state on its row.
 
 **Schema** — five tabs: *Drift* (what Marten would change), *Tables*, *Indexes*, *Functions* and *DDL*.
 *Tables* shows each table's TOAST size, dead and HOT percentages, last autovacuum and storage parameters

@@ -107,13 +107,6 @@ internal sealed class FisherStoreText : StoreText
     public override string ScopePolicyOption => "FisherOptions.StoreAuthorizationPolicy";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: the module has no lag-threshold option, because each shard's own thresholds are stored in <c>fi_event_progression</c> (<see cref="HasProjectionThresholdsOption" />).</remarks>
-    public override string ProjectionThresholdsOption => "the warning and critical thresholds a projection declares";
-
-    /// <inheritdoc />
-    public override bool HasProjectionThresholdsOption => false;
-
-    /// <inheritdoc />
     public override string DaemonModeTitle => "FisherOptions cannot change this: it is the host's AddAsyncDaemon setting";
 
     /// <inheritdoc />
@@ -446,9 +439,6 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string UnclaimedShardName => "Not a shard name Fisher writes, so nothing this store registers claims it.";
-
-    /// <inheritdoc />
-    public override string RebuildingNotJudged => "not judged: being rebuilt, which starts the shard again from the beginning (or from its start floor)";
 
     /// <inheritdoc />
     /// <remarks>Not reached: the module explains no high-water gap on Fisher.</remarks>

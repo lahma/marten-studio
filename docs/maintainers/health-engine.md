@@ -123,8 +123,9 @@ rethrow the connection read's failure too, so a server that never answered is Fa
 signs from the same `ConnectionFacts`, so it adds no statement, and S11 asks for the pooler before it asks whether the
 server could be read, so a pooler data source whose connection could not be read is not applicable rather than
 unavailable. C16 skips its server variant behind an Amazon RDS Proxy with `No Reset On Close=true`, where the server's
-cut reaches the client only on a pinned connection. K10 was retired in 1.1 with the Marten 9.57 floor: its row stays in
-`docs/health/codes.md`, and an `AcceptedChecks` entry for it is ignored with one Information line.
+cut reaches the client only on a pinned connection. K10 was retired in 1.1 with the Marten 9.57 floor, and D03,
+D04, D06 and D08 in 3.3: their rows stay in `docs/health/codes.md`, and an `AcceptedChecks` entry for one is ignored with one
+Information line (`MartenDescriptor.RetiredCheckCodes`).
 
 **Database › Connection, the page's gates** (D33). The page and the Overview's line are the `Database` gate (the
 source policy asked with `TenantId = null`); "This application's sessions" and the pool peak counted by application name

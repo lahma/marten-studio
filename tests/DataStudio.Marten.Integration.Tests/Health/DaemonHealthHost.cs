@@ -36,8 +36,7 @@ internal sealed class MovableClock(DateTimeOffset start) : TimeProvider
 
 /// <summary>An event the <see cref="GatedProjection" /> blocks on when <paramref name="Gate" /> names a closed gate.</summary>
 /// <param name="Gate">The gate to wait on, or <see langword="null" /> to pass straight through.</param>
-/// <param name="DelayMilliseconds">How long the projection takes over it: a shard that moves, slowly - D04's shape.</param>
-public sealed record GatedEvent(string? Gate, int DelayMilliseconds = 0);
+public sealed record GatedEvent(string? Gate);
 
 /// <summary>The document the <see cref="GatedProjection" /> writes.</summary>
 public sealed class GatedDocument
@@ -49,7 +48,7 @@ public sealed class GatedDocument
 
 /// <summary>
 /// An async projection a test can hang: an event naming a gate blocks its page until the test opens the gate - which is
-/// a shard whose agent is alive and not moving, exactly what D03 looks for and D04 measures.
+/// a shard whose agent is alive and not moving.
 /// </summary>
 /// <remarks>
 /// A synchronous wait on purpose, so the page is held where the daemon cannot cancel it short of the gate. Every gate
@@ -93,11 +92,6 @@ internal sealed partial class GatedProjection : EventProjection
             Waiting.AddOrUpdate(gate, 1, static (_, count) => count + 1);
             held.Wait(TimeSpan.FromMinutes(2));
             Waiting.AddOrUpdate(gate, 0, static (_, count) => count - 1);
-        }
-
-        if (gated.Data.DelayMilliseconds > 0)
-        {
-            Thread.Sleep(gated.Data.DelayMilliseconds);
         }
 
         operations.Store(new GatedDocument { Id = gated.Id, Sequence = gated.Sequence });
@@ -336,13 +330,13 @@ internal sealed class DaemonHealthHost : IAsyncDisposable
     }
 
     /// <summary>Appends <paramref name="count" /> gated events to fresh streams, all passing through unless <paramref name="gate" /> is named.</summary>
-    public async Task AppendGatedAsync(int count, string? gate = null, int delayMilliseconds = 0)
+    public async Task AppendGatedAsync(int count, string? gate = null)
     {
         await using IDocumentSession session = Store.LightweightSession();
 
         for (int i = 0; i < count; i++)
         {
-            session.Events.StartStream(Guid.NewGuid(), new GatedEvent(gate, delayMilliseconds));
+            session.Events.StartStream(Guid.NewGuid(), new GatedEvent(gate));
         }
 
         await session.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -447,7 +441,7 @@ internal static class DaemonSweeps
     public static IReadOnlyList<HealthFinding> Findings(HealthSweep sweep, string code) => Result(sweep, code).Findings;
 
     /// <summary>The event store's own objects a daemon check reads: the tables, their sequence, and their indexes.</summary>
-    private static readonly string[] ReadTables = ["mt_event_progression", "mt_events", "mt_doc_deadletterevent", "mt_parked_identities"];
+    private static readonly string[] ReadTables = ["mt_event_progression", "mt_events", "mt_parked_identities"];
 
     /// <summary>
     /// The relations a daemon check may lock: the event store's own objects it reads, with the AccessShareLock a plain

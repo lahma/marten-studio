@@ -26,7 +26,6 @@ public class HighWaterPinnedCheckTests
         AsyncMode: mode,
         SlowPollingTime: TimeSpan.FromSeconds(1),
         StaleSequenceThreshold: TimeSpan.FromSeconds(3),
-        StopAndDrainTimeout: TimeSpan.FromSeconds(5),
         DaemonLockId: 4444,
         SkipStaleGapsCap: skipCap,
         UsesTransactionEvidence: transactionEvidence,
@@ -52,7 +51,7 @@ public class HighWaterPinnedCheckTests
 
     /// <summary>A sample <paramref name="ago" /> before now in which D01 saw a committed event waiting behind <paramref name="mark" /> (or none: -1).</summary>
     internal static HealthSample Waiting(TimeSpan ago, double mark = 100) =>
-        new(Now - ago, new Dictionary<string, double> { [DaemonSeries.WaitingMark] = mark, [DaemonSeries.HighWaterMark] = 100 });
+        new(Now - ago, new Dictionary<string, double> { [DaemonSeries.WaitingMark] = mark });
 
     private static HealthVerdict Evaluate(HighWaterReading reading, DaemonCheckConfiguration? configuration = null, params HealthSample[] history) =>
         new HighWaterPinnedCheck().Evaluate(
@@ -180,14 +179,14 @@ public class HighWaterPinnedCheckTests
         verdict.Note.Should().Contain("has not recorded the mark as pinned at its current value");
     }
 
-    /// <summary>The next event is committed: nothing holds the mark, so if it is not moving, that is D02's or D03's.</summary>
+    /// <summary>The next event is committed: nothing holds the mark, so if it is not moving, that is D02's.</summary>
     [Fact]
     public void A_committed_event_just_above_the_mark_is_not_a_gap()
     {
         HealthVerdict verdict = Evaluate(Pinned(TimeSpan.FromMinutes(30), nextCommitted: 101), null, Waiting(TimeSpan.FromMinutes(30)));
 
         verdict.Findings.Should().BeEmpty();
-        verdict.Note.Should().Contain("D02").And.Contain("D03");
+        verdict.Note.Should().Contain("D02");
     }
 
     /// <summary>
@@ -253,12 +252,10 @@ public class HighWaterPinnedCheckTests
     }
 
     [Fact]
-    public void It_samples_the_sequence_the_mark_and_whether_anything_waits_behind_it()
+    public void It_samples_the_mark_a_committed_event_waits_behind_or_that_none_does()
     {
         new HighWaterPinnedCheck().Sample(new HighWaterPinnedFacts(DaemonConfiguration(), Pinned(TimeSpan.Zero))).Should().BeEquivalentTo(new[]
         {
-            new HealthSamplePart(DaemonSeries.HighestSequence, 110),
-            new HealthSamplePart(DaemonSeries.HighWaterMark, 100),
             new HealthSamplePart(DaemonSeries.WaitingMark, 100),
         });
 

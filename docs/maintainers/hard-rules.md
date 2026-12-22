@@ -97,10 +97,9 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
      `PostgresConnectionHistoryOptions`, `IPostgresConnectionHistoryStore` - an interface a host implements, so a member
      added later needs a default body (`PublicApiShapeTests`) - and `PostgresConnectionSample`, whose `ByApplication`
      reuses the read model's `PostgresConnectionCounts`.
-   - **`DataStudio.Marten`** (`tests/DataStudio.Marten.Tests`), two static classes, two classes and two records:
+   - **`DataStudio.Marten`** (`tests/DataStudio.Marten.Tests`), two static classes, two classes and one record:
      `MartenDataStudioBuilderExtensions` (`AddMarten`), `MartenHealthChecksBuilderExtensions` (`AddMartenDiagnostics`),
-     `MartenOptions`, `MartenCapabilities`, `MartenStoreResource` and `ProjectionLagThreshold`. It must not move because
-     of the Postgres module.
+     `MartenOptions`, `MartenCapabilities` and `MartenStoreResource`. It must not move because of the Postgres module.
    - **`DataStudio.Sqlite`** (`tests/DataStudio.Sqlite.Tests`, `PublicApiTest_DataStudioSqlite.verified.txt`), one static class, two classes, one interface and one record:
      `SqliteDataStudioBuilderExtensions` (`AddSqlite`), `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource` and `SqliteResource`.
    - **`DataStudio.Fisher`** (`tests/DataStudio.Fisher.Tests`, `PublicApiTest_DataStudioFisher.verified.txt`), one static class, two classes and one record:

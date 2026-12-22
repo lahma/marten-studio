@@ -411,6 +411,33 @@ public class StudioSpineTests
         StoreNavBadges.From(null, false, null).Should().BeEmpty("could not tell draws no badge");
     }
 
+    /// <summary>The worst lag is judged by the two fixed figures, and by nothing else: a shard's own row says nothing about it.</summary>
+    [Theory]
+    [InlineData(0L, nameof(LagSeverity.Ok))]
+    [InlineData(1_000L, nameof(LagSeverity.Ok))]
+    [InlineData(1_001L, nameof(LagSeverity.Warning))]
+    [InlineData(100_000L, nameof(LagSeverity.Warning))]
+    [InlineData(100_001L, nameof(LagSeverity.Critical))]
+    public void The_projections_tile_and_dot_judge_the_worst_lag_by_the_fixed_figures(long lag, string expected)
+    {
+        ProjectionSummary summary = new(1, 1, lag, "Trips:All", 0, 0, null!, null);
+
+        bool behind = expected != nameof(LagSeverity.Ok);
+
+        summary.Severity.ToString().Should().Be(expected);
+        summary.NeedsAttention.Should().Be(behind);
+        (StoreNavBadges.Explain(summary) is not null).Should().Be(behind, "the dot and its words agree");
+    }
+
+    [Fact]
+    public void The_projections_dot_says_which_shard_is_how_far_behind_and_what_is_paused_or_failed()
+    {
+        StoreNavBadges.Explain(new ProjectionSummary(1, 1, 2_000, "Trips:All", 0, 0, null!, null)).Should().Be("Trips:All is 2,000 events behind");
+        StoreNavBadges.Explain(new ProjectionSummary(1, 1, 2_000, null, 0, 0, null!, null)).Should().Be("a shard is 2,000 events behind");
+        StoreNavBadges.Explain(new ProjectionSummary(1, 1, 5, "Trips:All", 1, 2, null!, null)).Should().Be("one shard is paused; 2 shards have failed");
+        StoreNavBadges.Explain(new ProjectionSummary(1, 1, 2_000, "Trips:All", 1, 0, null!, "no answer")).Should().BeNull("could not tell is not a verdict");
+    }
+
     [Fact]
     public void A_storage_parameter_remedy_is_a_StoreOptions_line_for_a_document_table_and_nothing_otherwise()
     {

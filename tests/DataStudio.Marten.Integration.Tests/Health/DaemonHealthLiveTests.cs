@@ -13,8 +13,8 @@ using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
 namespace DataStudio.Marten.Integration.Tests.Health;
 
 /// <summary>
-/// D01-D06 on a real Postgres with a real daemon: each produces its condition and is found, and the healthy sample
-/// store - a Solo daemon running, caught up, with the one dead letter it is meant to have - is quiet on all six.
+/// D01, D02 and D05 on a real Postgres with a real daemon: each produces its condition and is found, and the healthy sample
+/// store - a Solo daemon running, caught up, with the one dead letter it is meant to have - is quiet on every daemon check.
 /// </summary>
 /// <remarks>
 /// Run at the floor and at the latest Marten (<c>-p:DataStudioMartenVersion=9.50.2</c>); the version-dependent
@@ -22,7 +22,7 @@ namespace DataStudio.Marten.Integration.Tests.Health;
 /// </remarks>
 public class DaemonHealthLiveTests(PostgresFixture postgres)
 {
-    private static readonly string[] DaemonCodes = ["D01", "D02", "D03", "D04", "D05", "D06", "D11"];
+    private static readonly string[] DaemonCodes = ["D01", "D02", "D05", "D11"];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -35,10 +35,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     [PostgresFact]
     [HealthQuiet("D01")]
     [HealthQuiet("D02")]
-    [HealthQuiet("D03")]
-    [HealthQuiet("D04")]
     [HealthQuiet("D05")]
-    [HealthQuiet("D06")]
     [HealthQuiet("D11")]
     public async Task The_healthy_sample_store_with_a_running_daemon_is_quiet_and_the_sweep_locks_only_what_it_reads()
     {
@@ -78,24 +75,23 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
 
         probe.Locks.Should().Contain(x => daemonStatements.Contains(x.Statement), "the scope must hold the daemon checks' statements, or it proves nothing");
         probe.BeyondCatalogReads.Where(x => daemonStatements.Contains(x.Statement) && !IsAllowedRead(x, host.EventSchema)).Should()
-            .BeEmpty("a daemon check reads the progression table, the sequence, one probe of mt_events and the dead letters, and locks nothing else");
+            .BeEmpty("a daemon check reads the progression table, the sequence, one probe of mt_events and the parked identities, and locks nothing else");
 
         (await HealthSweepProbe.SnapshotAsync(postgres, schema, host.EventSchema)).Should().BeEquivalentTo(before, "a sweep runs no DDL");
         host.Logs.WarningsOrWorse.Should().BeEmpty("a healthy store and its expected states log at Debug at most");
     }
 
     /// <summary>
-    /// The H2 review's follow-up: the quiet test above moves only the studio's clock, and D01-D03 measure in server time.
+    /// The H2 review's follow-up: the quiet test above moves only the studio's clock, and D01 and D02 measure in server time.
     /// So here real server time is made to have passed - every shard's row and the HighWaterMark row put ten minutes into
     /// the past, as an idle store looks after ten quiet minutes - and the studio watches from a host with no daemon of its
     /// own, beside one running Solo on the same schema: what it sees is only what the database says. Every shard is caught
-    /// up here, so D02 is quiet on "nothing is behind" before any write is looked at, and D03 has no shard behind the mark;
-    /// what this proves is that ten minutes of server-time silence on rows that should be silent raises nothing. The case
+    /// up here, so D02 is quiet on "nothing is behind" before any write is looked at; what this proves is that ten minutes
+    /// of server-time silence on rows that should be silent raises nothing. The case
     /// where only the daemon's own restamp keeps D02 quiet is the next-but-one test, with a shard held behind.
     /// </summary>
     [PostgresFact]
     [HealthQuiet("D02")]
-    [HealthQuiet("D03")]
     public async Task A_studio_beside_a_solo_daemon_elsewhere_stays_quiet_after_ten_idle_minutes_of_server_time()
     {
         const string schema = "h2_daemon_beside_solo";
@@ -112,7 +108,6 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     /// <summary>The same, watched from a HotCold node that is not the leader: hosted here, and running nothing.</summary>
     [PostgresFact]
     [HealthQuiet("D02")]
-    [HealthQuiet("D03")]
     public async Task A_hotcold_follower_stays_quiet_beside_its_leader_after_ten_idle_minutes_of_server_time()
     {
         const string schema = "h2_daemon_follower";
@@ -143,7 +138,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     /// never reach the branch that matters. Here one shard is hung on a closed gate - the work is real, the lag is above
     /// zero - while the high-water agent is caught up with every committed event; every row is put ten minutes into the
     /// past, and the one write left is the running daemon's own restamp of its allocation fence (and from Marten 9.43 of
-    /// its mark's row). That write alone is what keeps D02 quiet, and D02 says so. D03, meanwhile, sees the hung shard.
+    /// its mark's row). That write alone is what keeps D02 quiet, and D02 says so.
     /// </summary>
     [PostgresFact]
     [HealthQuiet("D02")]
@@ -193,7 +188,6 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
             d02.Note.Should().StartWith("Something wrote to the progression table", "the lag is above zero, so the write is what decided it");
 
             (await daemon.ShardPositionAsync(hung, postgres)).Should().Be(stuck, "the gated shard is still held");
-            Findings(second, "D03").Should().Contain(x => x.Subject == hung, "and the shard that is not moving is D03's, seen from here too");
         }
         finally
         {
@@ -650,111 +644,6 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
         held.Should().ContainSingle().Which.Key.Should().Be(-5, "the high 32 bits are classid, the low are objid, and the sign is the key's");
     }
 
-    // ---- D03 and D04: a hung shard, and a slow one -----------------------------------------------------------------
-
-    /// <summary>
-    /// A projection blocked inside its own handler: the daemon is alive, the mark moves past the shard, the shard does not
-    /// move - D03's, and only D03's: a lag that grows while the shard stands still is not "falling behind" (H2 review).
-    /// </summary>
-    [PostgresFact]
-    [HealthFires("D03")]
-    [HealthQuiet("D04")]
-    public async Task A_hung_shard_is_alive_but_not_moving_and_is_D03s_alone()
-    {
-        const string gate = "h2-d03";
-        const string shard = GatedProjection.ProjectionName + ":All";
-
-        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, "h2_daemon_d03", gated: true);
-        await host.WaitForDaemonAsync();
-
-        try
-        {
-            await host.AppendGatedAsync(5);
-            await WaitCaughtUpAsync(host, shard);
-
-            GatedProjection.Close(gate);
-            await host.AppendGatedAsync(1, gate);
-            await host.AppendGatedAsync(5);
-
-            long stuck = await host.ShardPositionAsync(shard, postgres);
-            await Projections.ProjectionsFixture.WaitForAsync(
-                async () => await MarkAsync(host) > stuck,
-                "the mark to pass the hung shard",
-                TimeSpan.FromSeconds(60),
-                Token);
-
-            await host.BackdateAsync(shard, TimeSpan.FromMinutes(10), postgres);
-
-            await host.SweepAsync();
-            await host.AppendGatedAsync(1_500);
-            await Projections.ProjectionsFixture.WaitForAsync(
-                async () => await MarkAsync(host) > stuck + 1_500,
-                "the mark to move over the new events",
-                TimeSpan.FromSeconds(60),
-                Token);
-
-            // Past D03's five-minute floor: the advisor has seen the mark ahead of the still shard for the whole window.
-            host.Advance(TimeSpan.FromMinutes(6));
-            HealthSweep second = await host.SweepAsync();
-
-            Findings(second, "D03").Should().Contain(x => x.Subject == shard && x.Severity == HealthSeverity.Warning);
-            Findings(second, "D04").Should().NotContain(x => x.Subject == shard, "a shard that did not move is stalled, not slow");
-            Result(second, "D04").Note.Should().Contain(shard + ": not judged: the shard has not moved while the advisor watched");
-        }
-        finally
-        {
-            GatedProjection.Open(gate);
-        }
-    }
-
-    /// <summary>
-    /// A projection that stays slower than its arrivals, sample after sample: every event takes it ten milliseconds, and
-    /// three thousand more arrive between each of the advisor's samples while it finishes a page or so. It moves, the
-    /// mark moves, and its lag grows at each step - that is D04. One burst alone would not be (the H2 re-review): the
-    /// second sweep, after the first burst, says nothing.
-    /// </summary>
-    [PostgresFact]
-    [HealthFires("D04")]
-    public async Task A_shard_that_stays_slower_than_events_arrive_is_falling_behind()
-    {
-        const string shard = GatedProjection.ProjectionName + ":All";
-
-        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, "h2_daemon_d04", gated: true);
-        await host.WaitForDaemonAsync();
-
-        await host.AppendGatedAsync(5);
-        await WaitCaughtUpAsync(host, shard);
-
-        await host.SweepAsync();
-
-        HealthSweep? sweep = null;
-
-        for (int burst = 0; burst < 2; burst++)
-        {
-            long before = await host.ShardPositionAsync(shard, postgres);
-            await host.AppendGatedAsync(3_000, delayMilliseconds: 10);
-
-            await Projections.ProjectionsFixture.WaitForAsync(
-                async () => await host.ShardPositionAsync(shard, postgres) > before,
-                "the slow shard to finish a page",
-                TimeSpan.FromSeconds(90),
-                Token);
-
-            host.Advance(TimeSpan.FromMinutes(2));
-            sweep = await host.SweepAsync();
-
-            if (burst == 0)
-            {
-                Findings(sweep, "D04").Should().NotContain(x => x.Subject == shard, "one burst, however large, lands in one step");
-            }
-        }
-
-        HealthFinding finding = Findings(sweep!, "D04").Should().Contain(x => x.Subject == shard).Which;
-        finding.Severity.Should().Be(HealthSeverity.Warning);
-        finding.Evidence.Should().Contain(x => x.Label == "Processing" && !x.Value.StartsWith("0 ", StringComparison.Ordinal));
-        Findings(sweep!, "D03").Should().NotContain(x => x.Subject == shard, "a shard that moved is not stalled");
-    }
-
     // ---- D05 -----------------------------------------------------------------------------------------------------
 
     /// <summary>The sample's poison event with SkipApplyErrors off: the shard is paused or stopped by its failure.</summary>
@@ -801,40 +690,6 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
         Findings(await host.SweepAsync(), "D05").Should().Contain(x => x.Subject == shard);
     }
 
-    // ---- D06 -----------------------------------------------------------------------------------------------------
-
-    [PostgresFact]
-    [HealthFires("D06")]
-    public async Task Dead_letters_that_keep_arriving_are_reported_for_their_projection()
-    {
-        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, "h2_daemon_d06");
-        await host.WaitForDaemonAsync();
-        await WaitCaughtUpAsync(host, "ShipmentTracker:All");
-
-        long before = await DeadLettersAsync(host);
-        await host.SweepAsync();
-
-        await using (IDocumentSession session = host.Store.LightweightSession())
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                session.Events.StartStream(Guid.NewGuid(), new ItemAdded(ItemAdded.PoisonSku, 1, 1m, DateTimeOffset.UtcNow));
-            }
-
-            await session.SaveChangesAsync(Token);
-        }
-
-        await Projections.ProjectionsFixture.WaitForAsync(
-            async () => await DeadLettersAsync(host) >= before + 3,
-            "three more dead letters",
-            TimeSpan.FromSeconds(60),
-            Token);
-
-        host.Advance(TimeSpan.FromMinutes(2));
-
-        Findings(await host.SweepAsync(), "D06").Should().ContainSingle(x => x.Subject == "ShipmentTracker");
-    }
-
     // ---- Hidden document types ----------------------------------------------------------------------------------
 
     /// <summary>
@@ -868,7 +723,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     // ---- Helpers ----------------------------------------------------------------------------------------------
 
     private static DaemonCheckConfiguration LiveConfiguration(DaemonHealthHost host, int lockId = DaemonCheckConfiguration.DefaultDaemonLockId) =>
-        new(host.EventSchema, false, false, DaemonMode.Solo, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), lockId, null, true, true,
+        new(host.EventSchema, false, false, DaemonMode.Solo, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), lockId, null, true, true,
             [.. DaemonCheckConfiguration.AsyncShardsOf(host.Store).Select(static x => x.Identity)],
             DaemonCheckConfiguration.LockKeysFor(host.EventSchema, DaemonCheckConfiguration.AsyncShardsOf(host.Store), lockId));
 
@@ -929,12 +784,4 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
             Token);
 
     private Task BackdateStuckGapAsync(DaemonHealthHost host, TimeSpan ago) => host.BackdateAsync("HighWaterStuckGap", ago, postgres);
-
-    private async Task<long> DeadLettersAsync(DaemonHealthHost host)
-    {
-        await using NpgsqlConnection connection = await postgres.OpenAsync(Token);
-        await using NpgsqlCommand command = new("select count(*) from " + SqlIdentifier.Qualify(host.EventSchema, "mt_doc_deadletterevent"), connection);
-
-        return (long) (await command.ExecuteScalarAsync(Token))!;
-    }
 }

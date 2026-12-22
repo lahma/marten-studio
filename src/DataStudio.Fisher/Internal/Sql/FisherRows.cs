@@ -171,8 +171,6 @@ internal sealed record FisherDeadLetterRow(
 /// <param name="FailureCategory">The failure's category.</param>
 /// <param name="FailureEventType">The failing event's type.</param>
 /// <param name="FailureEventTenantId">The failing event's tenant.</param>
-/// <param name="WarningBehindThreshold">The warning threshold.</param>
-/// <param name="CriticalBehindThreshold">The critical threshold.</param>
 /// <param name="FailureEventSequence">The failing event's sequence.</param>
 /// <param name="ParkedCount">How many identities are parked.</param>
 /// <param name="Mode">The projection's mode.</param>
@@ -188,8 +186,6 @@ internal sealed record FisherProgressionRow(
     string? FailureCategory,
     string? FailureEventType,
     string? FailureEventTenantId,
-    long? WarningBehindThreshold,
-    long? CriticalBehindThreshold,
     long? FailureEventSequence,
     long? ParkedCount,
     string? Mode,

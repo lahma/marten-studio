@@ -1027,7 +1027,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <para>
     /// An event store that is not there is no events, read as a stream that does not exist - never created to find
     /// out. A column the configuration reads and the table lacks is a pending migration Marten would have run here;
-    /// the replay says so instead, and names the screen that applies it.
+    /// the replay says so instead, and names the screen that shows it.
     /// </para>
     /// </remarks>
     private async Task<ReplayEvents> ReadReplayEventsAsync(
@@ -1304,7 +1304,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <b>One gate for the dead-letter screen's four paths</b> - the list, the badge's count, Discard and Rewind - so a host
     /// that hides the type, as D27 says a hidden type is hidden, hides it here as well: the list is
     /// <see cref="DeadLetterPage.Hidden" />, the count is no number, and the two writes are refused with
-    /// <c>StoreText.DeadLettersHidden</c>. The navigation entry, the Overview tile and the advisor's D06 ask
+    /// <c>StoreText.DeadLettersHidden</c>. The navigation entry and the Overview tile ask
     /// the same question (<see cref="DeadLetterVisibility" />).
     /// </para>
     /// <para>

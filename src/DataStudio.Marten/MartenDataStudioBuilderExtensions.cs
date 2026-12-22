@@ -114,7 +114,7 @@ public static class MartenDataStudioBuilderExtensions
         // refused AddMarten() leaves no process-wide state behind. Nothing registered above reads a route until a page asks.
         StoreRoutes.Configure(MartenRoutes.Root, PostgresRoutes.Root);
 
-        // The store kit reads the same settings object through its own seam (rebuild timeout, lag thresholds, the module's words).
+        // The store kit reads the same settings object through its own seam (the module's words).
         services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());
 
         // The options both studios share are validated by one chain (StudioOptionsValidation), in the Marten module's names and
@@ -129,9 +129,6 @@ public static class MartenDataStudioBuilderExtensions
                 "MartenOptions.KnownTenantIds cannot contain an empty or whitespace tenant id")
             .ValidateSharedSchemas(nameof(MartenOptions), Shape)
             .ValidateSharedAcceptedChecks(nameof(MartenOptions), MartenDescriptor.Instance, static options => options.AcceptedCheckReasons);
-
-        // 1.2-PROJ: the per-projection lag thresholds (a type of its own: a failure names the projection).
-        services.AddSingleton<IValidateOptions<MartenOptions>, ProjectionThresholdsValidator>();
 
         if (configure is not null)
         {

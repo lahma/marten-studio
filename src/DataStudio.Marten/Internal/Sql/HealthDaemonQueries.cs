@@ -8,7 +8,7 @@ using DataStudio.Postgres.Internal.Sql;
 namespace DataStudio.Marten.Internal.Sql;
 
 /// <summary>
-/// The statements the daemon and high-water health checks (D01-D06, D09) and the high-water Explain read with.
+/// The statements the daemon and high-water health checks (D01, D02, D05, D09, D11) and the high-water Explain read with.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,9 +24,8 @@ namespace DataStudio.Marten.Internal.Sql;
 /// by the statement the event checks share (<see cref="HealthEventQueries.EventStoreShape" />, CL1 item 6). These
 /// read <c>mt_event_progression</c> (a few dozen rows, by primary key or whole), the
 /// <c>mt_events_sequence</c> sequence, two primary-key probes of <c>mt_events</c> (<c>min(seq_id)</c> above the
-/// mark and, for D09, <c>max(seq_id)</c> - a single index descent each) and, for D06, the dead-letter table where the
-/// store says it is: each takes the
-/// <c>AccessShareLock</c> a plain read takes on what it reads, and nothing it does not read. None calls a
+/// mark and, for D09, <c>max(seq_id)</c> - a single index descent each) and, for D11, <c>mt_parked_identities</c>: each
+/// takes the <c>AccessShareLock</c> a plain read takes on what it reads, and nothing it does not read. None calls a
 /// function that locks what it lists (D27). <see cref="DaemonLocks" /> and the Explain statements read
 /// <c>pg_locks</c> and <c>pg_stat_activity</c>, which are proc-array and lock-table scans: they run at the
 /// health cadence or on a click, never on a page's poll.
@@ -74,7 +73,7 @@ internal static class HealthDaemonQueries
     /// <summary>How much of a session's current statement the Explain shows (behind <c>ViewDatabaseActivity</c>).</summary>
     public const int ExplainedQueryLength = 200;
 
-    /// <summary>The columns <see cref="ShardRows" /> and <see cref="ProblemShardRows" /> read beside name and position.</summary>
+    /// <summary>The extended-tracking columns <see cref="ProblemShardRows" /> reads beside name, position and last write.</summary>
     private static readonly string[] ExtendedColumns =
     [
         "heartbeat",
@@ -84,9 +83,6 @@ internal static class HealthDaemonQueries
         "failure_event_sequence",
         "failure_event_type",
     ];
-
-    /// <summary>The per-row thresholds - created by Marten, written by nothing in Marten (#5173), honoured when set.</summary>
-    private static readonly string[] ThresholdColumns = ["warning_behind_threshold", "critical_behind_threshold"];
 
     /// <summary>
     /// The high-water facts, from one snapshot: the server's clock, the sequence's handed-out ceiling, the mark's
@@ -206,32 +202,21 @@ internal static class HealthDaemonQueries
             + (onlyWhileNeverCalled ? "\n  and not q.is_called;" : ";");
     }
 
-    /// <summary>
-    /// The progression rows of the named shards: position, last write and, where the table has them and the store
-    /// writes them, the extended-tracking columns and the per-row thresholds.
-    /// </summary>
+    /// <summary>The progression rows of the named shards: position and last write.</summary>
     /// <param name="eventSchema">The event store's schema.</param>
     /// <param name="physicalColumns">What the catalog says <c>mt_event_progression</c> has (<see cref="HealthEventQueries.EventStoreShape" />).</param>
-    /// <param name="extendedProgressionTracking">
-    /// <c>Events.EnableExtendedProgressionTracking</c>. Marten creates the extended columns on every migrated table
-    /// and writes them only under the flag, so without it they are not asked for (the projections screen's rule).
-    /// </param>
     /// <param name="shardIdentities">The shards, by <c>ShardName.Identity</c>.</param>
-    /// <remarks>
-    /// Columns in order: <c>name</c>, <c>last_seq_id</c>, <c>last_updated</c>, then
-    /// <see cref="SelectedShardColumns" /> in that order.
-    /// </remarks>
+    /// <remarks>Columns: <c>name</c>, <c>last_seq_id</c>, <c>last_updated</c>.</remarks>
     public static HealthQuery ShardRows(
         string eventSchema,
         IReadOnlyCollection<string> physicalColumns,
-        bool extendedProgressionTracking,
         IReadOnlyList<string> shardIdentities)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
         ArgumentNullException.ThrowIfNull(physicalColumns);
         ArgumentNullException.ThrowIfNull(shardIdentities);
 
-        StringBuilder sql = SelectShardColumns(eventSchema, physicalColumns, extendedProgressionTracking);
+        StringBuilder sql = SelectShardColumns(eventSchema, physicalColumns, []);
         sql.Append("where p.name = any(@shards)\n");
         sql.Append("order by p.name\n");
         sql.Append("limit ").Append(MaxShardRows.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -250,14 +235,15 @@ internal static class HealthDaemonQueries
     /// <param name="physicalColumns">What the catalog says <c>mt_event_progression</c> has. Must include <c>agent_status</c>.</param>
     /// <remarks>
     /// Only for a store with <c>EnableExtendedProgressionTracking</c> on: without it nothing writes the status. The
-    /// high-water bookkeeping rows carry no status and never match. Same columns as <see cref="ShardRows" />.
+    /// high-water bookkeeping rows carry no status and never match. Columns: <see cref="ShardRows" />'s, then
+    /// <see cref="SelectedExtendedColumns" /> in that order.
     /// </remarks>
     public static HealthQuery ProblemShardRows(string eventSchema, IReadOnlyCollection<string> physicalColumns)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
         ArgumentNullException.ThrowIfNull(physicalColumns);
 
-        StringBuilder sql = SelectShardColumns(eventSchema, physicalColumns, extendedProgressionTracking: true);
+        StringBuilder sql = SelectShardColumns(eventSchema, physicalColumns, SelectedExtendedColumns(physicalColumns));
 
         sql.Append("where (p.agent_status is not null and p.agent_status <> @running)");
 
@@ -274,22 +260,14 @@ internal static class HealthDaemonQueries
     }
 
     /// <summary>
-    /// The optional columns <see cref="ShardRows" /> and <see cref="ProblemShardRows" /> select after
-    /// <c>name</c>, <c>last_seq_id</c> and <c>last_updated</c>, in select order.
+    /// The extended-tracking columns the table has, which <see cref="ProblemShardRows" /> selects after <c>name</c>,
+    /// <c>last_seq_id</c> and <c>last_updated</c>, in select order.
     /// </summary>
-    internal static IReadOnlyList<string> SelectedShardColumns(IReadOnlyCollection<string> physicalColumns, bool extendedProgressionTracking)
+    internal static IReadOnlyList<string> SelectedExtendedColumns(IReadOnlyCollection<string> physicalColumns)
     {
         ArgumentNullException.ThrowIfNull(physicalColumns);
 
-        List<string> selected = [];
-
-        if (extendedProgressionTracking)
-        {
-            selected.AddRange(ExtendedColumns.Where(x => physicalColumns.Contains(x, StringComparer.Ordinal)));
-        }
-
-        selected.AddRange(ThresholdColumns.Where(x => physicalColumns.Contains(x, StringComparer.Ordinal)));
-        return selected;
+        return [.. ExtendedColumns.Where(x => physicalColumns.Contains(x, StringComparer.Ordinal))];
     }
 
     /// <summary>
@@ -384,41 +362,6 @@ internal static class HealthDaemonQueries
             new NpgsqlParameter("registered", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = registered.ToArray() },
             new NpgsqlParameter("tenant_prefixes", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = tenantPrefixes.ToArray() },
         ]);
-    }
-
-    /// <summary>How many dead letters each projection has.</summary>
-    /// <param name="deadLetterSchema">
-    /// The dead-letter table's schema, as <c>DeadLetterQueries.TableFor</c> finds it - the event store's, where Marten
-    /// keeps <c>DeadLetterEvent</c>.
-    /// </param>
-    /// <param name="deadLetterTable">Its name, likewise: <c>mt_doc_deadletterevent</c>, unless the host re-aliased the type.</param>
-    /// <param name="projectionNameKey">
-    /// The JSON property <c>DeadLetterEvent.ProjectionName</c> is stored under - the serializer's casing decides it
-    /// (<c>ProjectionName</c>, <c>projectionName</c>, <c>projection_name</c>). A parameter, never text.
-    /// </param>
-    /// <remarks>
-    /// <para>
-    /// A count of the whole table, grouped: the same scan the navigation badge's dead-letter count already runs, and
-    /// the only honest way to a per-projection number - Marten's own <c>FetchDeadLetterCountsAsync</c> applies the
-    /// table's migration first, which a health read never does (hard rule 14). The caller reads it only when the
-    /// type is visible: a hidden document type's table name never goes into a statement.
-    /// </para>
-    /// <para>Columns: <c>projection</c> (text, possibly null), <c>dead_letters</c> (bigint).</para>
-    /// </remarks>
-    public static HealthQuery DeadLettersByProjection(string deadLetterSchema, string deadLetterTable, string projectionNameKey)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(deadLetterSchema);
-        ArgumentException.ThrowIfNullOrWhiteSpace(deadLetterTable);
-        ArgumentException.ThrowIfNullOrWhiteSpace(projectionNameKey);
-
-        string sql =
-            "select d.data ->> @projection_key as projection, pg_catalog.count(*) as dead_letters\n"
-            + "from " + SqlIdentifier.Qualify(deadLetterSchema, deadLetterTable) + " d\n"
-            + "group by 1\n"
-            + "order by 1\n"
-            + "limit " + MaxShardRows.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        return new HealthQuery(sql, [Text("projection_key", projectionNameKey)]);
     }
 
     /// <summary>
@@ -629,7 +572,7 @@ internal static class HealthDaemonQueries
     private static StringBuilder SelectShardColumns(
         string eventSchema,
         IReadOnlyCollection<string> physicalColumns,
-        bool extendedProgressionTracking)
+        IReadOnlyList<string> extendedColumns)
     {
         StringBuilder sql = new();
 
@@ -641,7 +584,7 @@ internal static class HealthDaemonQueries
             ? "p.last_updated"
             : "null::timestamptz as last_updated");
 
-        foreach (string column in SelectedShardColumns(physicalColumns, extendedProgressionTracking))
+        foreach (string column in extendedColumns)
         {
             sql.Append(", p.").Append(SqlIdentifier.Quote(column));
         }

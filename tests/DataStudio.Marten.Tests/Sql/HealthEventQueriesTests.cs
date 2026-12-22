@@ -18,15 +18,13 @@ public class HealthEventQueriesTests
 
     private static readonly string[] StreamColumnNames = ["version", "is_archived"];
 
-    private static readonly string[] ProgressionNames = ["DailySales:All", "HighWaterMark"];
-
     private static readonly TrafficProfileShape Plain = new(Schema, "tombstone", HasBinaryData: false, HasIsArchived: true, ByTenant: false);
 
     public static TheoryData<string> Every()
     {
         TheoryData<string> data = new();
 
-        foreach (string name in (string[]) ["shape", "shape-dead-letters", "statistics", "traffic", "traffic-tenants", "skips", "skips-partitioned", "late-events", "progression", "dcb"])
+        foreach (string name in (string[]) ["shape", "statistics", "traffic", "traffic-tenants", "skips", "skips-partitioned", "late-events", "dcb"])
         {
             data.Add(name);
         }
@@ -37,14 +35,12 @@ public class HealthEventQueriesTests
     private static HealthQuery Build(string name) => name switch
     {
         "shape" => HealthEventQueries.EventStoreShape(Schema),
-        "shape-dead-letters" => HealthEventQueries.EventStoreShape(Schema, Schema, "mt_doc_failures"),
         "statistics" => HealthEventQueries.EventStatistics(Schema),
         "traffic" => HealthEventQueries.TrafficProfile(Plain),
         "traffic-tenants" => HealthEventQueries.TrafficProfile(Plain with { ByTenant = true, HasBinaryData = true }),
         "skips" => HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, false),
         "skips-partitioned" => HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, true),
         "late-events" => HealthEventQueries.LateEvents(Schema),
-        "progression" => HealthEventQueries.ProgressionModes(Schema, true, ["DailySales:All"]),
         "dcb" => HealthEventQueries.DcbTagVersion(Schema),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
@@ -94,39 +90,18 @@ public class HealthEventQueriesTests
     }
 
     /// <summary>
-    /// CL1 item 6: the one statement the daemon checks and the event checks share - the event store's tables, its sequence
-    /// (which the daemon checks' own statement used to ask about), and the dead-letter table by its own schema and name
-    /// (item 3) - and every row says which schema it came from, so the dead letters can live elsewhere.
+    /// CL1 item 6: the one statement the daemon checks and the event checks share - the event store's tables and its sequence,
+    /// which the daemon checks' own statement used to ask about.
     /// </summary>
     [Fact]
-    public void The_shape_asks_about_the_sequence_and_the_dead_letters_where_the_store_keeps_them()
-    {
-        HealthQuery query = HealthEventQueries.EventStoreShape(Schema, "ops", "mt_doc_failures");
-
-        query.Sql.Should().StartWith("select n.nspname::text as nspname,", "a row says which schema it is in");
-        query.Sql.Should().Contain("c.relname = @sequence and c.relkind = 'S'");
-        query.Sql.Should().Contain("n.nspname = @dead_letter_schema and c.relname = @dead_letter_table and c.relkind in ('r', 'p')");
-        query.Sql.Should().NotContain("ops").And.NotContain("mt_doc_failures", "names are parameters, never text");
-
-        query.Parameters.Single(static x => x.ParameterName == "sequence").Value.Should().Be("mt_events_sequence");
-        query.Parameters.Single(static x => x.ParameterName == "dead_letter_schema").Value.Should().Be("ops");
-        query.Parameters.Single(static x => x.ParameterName == "dead_letter_table").Value.Should().Be("mt_doc_failures");
-    }
-
-    /// <summary>
-    /// A host that hides <c>DeadLetterEvent</c> gets a shape that does not name its table at all: the caller passes no
-    /// dead-letter table, and the statement has no clause and no parameter for one.
-    /// </summary>
-    [Fact]
-    public void Without_a_dead_letter_table_the_shape_names_none()
+    public void The_shape_asks_about_the_sequence_beside_the_tables_and_names_no_other_table()
     {
         HealthQuery query = HealthEventQueries.EventStoreShape(Schema);
 
+        query.Sql.Should().Contain("c.relname = @sequence and c.relkind = 'S'");
         query.Sql.Should().NotContain("dead_letter");
         query.ParameterNames.Should().BeEquivalentTo("@schema", "@tables", "@sequence");
-
-        Action half = () => HealthEventQueries.EventStoreShape(Schema, "ops", null);
-        half.Should().Throw<ArgumentException>("a dead-letter table is named by its schema and its name, or not at all");
+        query.Parameters.Single(static x => x.ParameterName == "sequence").Value.Should().Be("mt_events_sequence");
     }
 
     [Fact]
@@ -291,18 +266,6 @@ public class HealthEventQueriesTests
 
         Action refused = () => HealthEventQueries.LateEvents(Schema, null, 0);
         refused.Should().Throw<ArgumentOutOfRangeException>();
-    }
-
-    [Fact]
-    public void The_progression_read_asks_for_mode_only_where_the_table_has_it_and_always_for_the_mark()
-    {
-        HealthQuery withMode = HealthEventQueries.ProgressionModes(Schema, true, ["DailySales:All"]);
-        HealthQuery withoutMode = HealthEventQueries.ProgressionModes(Schema, false, ["DailySales:All"]);
-
-        withMode.Sql.Should().Contain("p.mode::text as mode");
-        withoutMode.Sql.Should().Contain("null::text as mode").And.NotContain("p.mode");
-        withMode.Sql.Should().Contain("p.name = any(@names)").And.EndWith("limit 1001");
-        withMode.Parameters.Single().Value.Should().BeEquivalentTo(ProgressionNames);
     }
 
     [Fact]

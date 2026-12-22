@@ -28,7 +28,7 @@ internal static partial class FisherKitServices
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // The kit reads the same settings object through its own seam (the rebuild timeout, the lag thresholds, the module's words).
+        // The kit reads the same settings object through its own seam (the module's words).
         services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>());
 
         // Fisher fills none of the kit's slots in this phase: every one it draws with a null slot draws nothing.

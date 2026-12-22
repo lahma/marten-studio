@@ -14,7 +14,7 @@ internal static class FisherProgressionQueries
     private static readonly string[] Wanted =
     [
         "name", "last_seq_id", "last_updated", "heartbeat", "agent_status", "pause_reason", "running_on_node", "failure_category", "failure_event_type",
-        "failure_event_tenant_id", "warning_behind_threshold", "critical_behind_threshold", "failure_event_sequence", "parked_count", "mode", "rebuild_threshold",
+        "failure_event_tenant_id", "failure_event_sequence", "parked_count", "mode", "rebuild_threshold",
     ];
 
     /// <summary>Every shard's row, ordered by name, at most <paramref name="limit" /> of them (bounded): a store has a row per projection shard, and the table is read whole by no page.</summary>
@@ -110,8 +110,6 @@ internal static class FisherProgressionQueries
             row.Text("failure_category"),
             row.Text("failure_event_type"),
             row.Text("failure_event_tenant_id"),
-            row.Long("warning_behind_threshold"),
-            row.Long("critical_behind_threshold"),
             row.Long("failure_event_sequence"),
             row.Long("parked_count"),
             row.Text("mode"),

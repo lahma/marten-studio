@@ -299,6 +299,8 @@ public class ShardRestartLiveTests(PostgresFixture postgres)
             result.Outcome.Should().Be(HealthCheckOutcome.Checked, result.Problem?.Reason);
             result.Findings.Should().NotContain(static x => x.Subject == Shard,
                 "its first committed progress past the failure ends it, though the failure is a minute old");
+            host.Services.GetRequiredService<HealthHistory>().Read(MartenStoreRegistry.DefaultStoreKey, host.Database.Id.Identity)
+                .Trend(DaemonSeries.ShardPosition(Shard)).Latest.Should().BeGreaterThanOrEqualTo(poison, "a shard remembered failing has its row's position sampled");
             (await host.ShardPositionAsync(Shard, postgres)).Should().BeGreaterThanOrEqualTo(poison);
         }
         finally

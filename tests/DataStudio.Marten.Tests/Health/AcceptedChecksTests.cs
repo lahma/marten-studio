@@ -89,6 +89,10 @@ public class AcceptedChecksTests
     [Theory]
     [InlineData("K10")]
     [InlineData("k10")]
+    [InlineData("D03")]
+    [InlineData("D04")]
+    [InlineData("D06")]
+    [InlineData("D08")]
     public void An_entry_for_a_retired_check_is_accepted_and_ignored_so_a_host_that_accepted_it_still_starts(string key)
     {
         MartenOptions options = Resolve(x =>
@@ -145,6 +149,29 @@ public class AcceptedChecksTests
 
         both.Should().Throw<OptionsValidationException>().Which.Failures.Should().ContainSingle()
             .Which.Should().Be("MartenOptions.AcceptedChecks key 'X99' is not a health check code of this studio");
+    }
+
+    /// <summary>
+    /// The entries are read once, at startup: options validation freezes a copy, so a host that changes the dictionary
+    /// afterwards - from another thread, while a page or a sweep enumerates - changes nothing and breaks nothing.
+    /// </summary>
+    [Fact]
+    public void Changing_the_dictionary_after_startup_changes_nothing_and_cannot_break_an_enumeration()
+    {
+        MartenOptions options = Resolve(static x => x.AcceptedChecks["K05"] = "managed roles");
+
+        IReadOnlyDictionary<string, string> seen = options.AcceptedCheckReasons;
+        using IEnumerator<KeyValuePair<string, string>> enumerating = seen.GetEnumerator();
+        enumerating.MoveNext().Should().BeTrue();
+
+        options.AcceptedChecks["D01"] = "late";
+        options.AcceptedChecks.Remove("K05");
+
+        Action carryingOn = () => enumerating.MoveNext();
+        carryingOn.Should().NotThrow("the snapshot is not the dictionary the host holds");
+
+        options.AcceptedCheckReasons.Should().ContainSingle().Which.Key.Should().Be("K05");
+        options.AcceptedCheckReasons.ContainsKey("k05").Should().BeTrue("keys are still compared ignoring case");
     }
 
     [Theory]

@@ -316,7 +316,7 @@ up to ten tenants; the finding's caveat says when that cap was hit), and each is
 ## Not covered
 
 - **`Events.UseTenantPartitionedEvents`.** Every tenant numbers its events from one, so there is no single recent
-  window and no store-global mark: E02, E03 and E04 say "not checked", and so does D08 on the daemon page. The
+  window and no store-global mark: E02, E03 and E04 say "not checked". The
   statistics checks (E05-E07), E08 and E09 still run (E09 keys on the stream and its tenant, not on a sequence).
 - **E06's longest streams, in a sweep.** No sweep orders `mt_streams` by version (E09 reads `mt_streams` too, but only
   its compacted streams, and stops at 10,001 of them), so the finding says how many streams are long, not which. The

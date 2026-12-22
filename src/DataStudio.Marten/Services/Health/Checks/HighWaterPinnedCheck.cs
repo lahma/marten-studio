@@ -77,13 +77,6 @@ internal sealed class HighWaterPinnedCheck : HealthCheck<HighWaterPinnedFacts>
     /// <inheritdoc />
     public override IEnumerable<HealthSamplePart> Sample(HighWaterPinnedFacts facts)
     {
-        yield return new HealthSamplePart(DaemonSeries.HighestSequence, facts.Reading.HighestSequence);
-
-        if (facts.Reading.Mark is { } mark)
-        {
-            yield return new HealthSamplePart(DaemonSeries.HighWaterMark, mark);
-        }
-
         yield return new HealthSamplePart(
             DaemonSeries.WaitingMark,
             facts.Reading.IsHoldingCommittedEvents && facts.Reading.Mark is { } held ? held : DaemonSeries.NotWaiting);
@@ -144,7 +137,7 @@ internal sealed class HighWaterPinnedCheck : HealthCheck<HighWaterPinnedFacts>
         {
             return HealthVerdict.Quiet(
                 "The event just above the high-water mark is committed, so no gap holds the mark. If the mark is not moving, "
-                + "nothing is advancing it: see D02 and D03.");
+                + "nothing is advancing it: see D02.");
         }
 
         (long from, long to) = reading.GapRange ?? (mark + 1, reading.HighestSequence);

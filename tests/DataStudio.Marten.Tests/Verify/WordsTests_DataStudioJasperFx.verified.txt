@@ -109,9 +109,6 @@ Discarding a parked identity writes a dead letter for each of its events that st
 [HStoreTagIndexName]
 <HStoreTagIndexName>
 
-[HasProjectionThresholdsOption]
-true
-
 [HighWaterNoReserver]
 <HighWaterNoReserver>
 
@@ -238,14 +235,8 @@ No such projection
 [ProgressionTable]
 <ProgressionTable>
 
-[ProjectionThresholdsOption]
-<ProjectionThresholdsOption>
-
 [RawJsonNote]
 <RawJsonNote>
-
-[RebuildingNotJudged]
-<RebuildingNotJudged>
 
 [RecentCollectionLabel]
 Recently modified
