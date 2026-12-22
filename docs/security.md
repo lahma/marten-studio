@@ -13,7 +13,7 @@ Kafka module reads the clusters the application's own credentials can describe, 
 module's, because SQLite has no read-only transaction and no statement timeout, and runs in the application's own process: the connection is the guard
 ([sqlite.md](sqlite.md#the-guard), D52), the console runs one statement on it under limits and is refused on a SQLite older than 3.50.2
 ([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. The Fisher module reads Fisher's SQLite files through the same connection and the same guard, never provisions
-to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through three capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
+to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through two capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
 Everything below holds for the Marten and
 Postgres modules unless a section says otherwise; [The Postgres module](#the-postgres-module) says what differs, [The SQLite module](#the-sqlite-module) what the
 SQLite module's security model is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
@@ -640,7 +640,7 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
 ## The Fisher module
 
 The Fisher module has the three layers and the switches of the others (`FisherOptions.StoreAuthorizationPolicy` against a `FisherStoreResource(Store, Database, TenantId, Capability)`,
-`WriteAuthorizationPolicy`, `ReadOnly`) and six capabilities, all off: three that change a store and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`).
+`WriteAuthorizationPolicy`, `ReadOnly`) and five capabilities, all off: two that change a store and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`).
 What differs from the Marten module is the engine under it:
 
 - **A read never provisions (D54).** The module reads Fisher's tables with its own statements on the SQLite module's connection, which is the guard (D52, above), and calls nothing of Fisher, JasperFx or

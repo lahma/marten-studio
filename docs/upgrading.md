@@ -53,7 +53,7 @@ still compiles, and turns on what is left. A policy that answered for that capab
 9206 (Marten) and 9802 (Fisher) are no longer written, and their ids are never reused.
 
 The application runs the migration: at startup with `ApplyAllDatabaseChangesOnStartup()` on what `AddMarten()` or `AddFisher()`
-returns, from JasperFx's command line (`dotnet run -- db-patch` to review it, `dotnet run -- db-apply` to run it), or from its
+returns, from JasperFx's command line (`dotnet run -- db-patch migration.sql` to review it, `dotnet run -- db-apply` to run it), or from its
 own code. On a Marten store:
 
 ```csharp
@@ -68,6 +68,9 @@ On a Fisher store, every file the store uses:
 ```csharp
 await store.ApplyAllConfiguredChangesToDatabaseAsync(ct);
 ```
+
+Fisher's call takes no mode: it uses the store's `AutoCreateSchemaObjects`, and runs as `CreateOrUpdate` where that is `None`.
+`ApplyAllDatabaseChangesOnStartup()` does nothing on a Fisher store whose `AutoCreateSchemaObjects` is `None`.
 
 > [!WARNING]
 > `CreateOrUpdate`, which the preview is rendered under, is not additive: it can drop an index or a column the configuration does

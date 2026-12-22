@@ -58,7 +58,6 @@ internal sealed class FisherFile
     /// <param name="connectionString">The store's connection string for the file: a secret that stays in here.</param>
     /// <param name="tenantIds">The tenants the tenancy places in this file, in ordinal order; none for a store whose tenants are rows.</param>
     /// <param name="isShared">Whether several tenants share the file.</param>
-    /// <param name="isDisabled">Whether the registry has every tenant of the file suspended.</param>
     /// <param name="tenantListComplete">
     /// Whether <paramref name="tenantIds" /> is every tenant that shares the file. <see langword="false" /> for a file of a dynamic listing that is not <see cref="FisherTenantListing.Complete" /> (a source or registry the
     /// studio could not list whole: only the default tenant's file is named, from memory) and for one whose registry was read in part (the cut falls before the rows are grouped by file, so a tenant past it may share
@@ -67,7 +66,7 @@ internal sealed class FisherFile
     /// </param>
     /// <param name="fixedDatabase">The Fisher database of the file, for a store whose tenancy holds its databases from construction; <see langword="null" /> for a runtime tenant's file.</param>
     /// <param name="fileKey">The file's <see cref="FisherFileKey" />, when the caller has computed it already (a listing computes each once); worked out from the connection string when <see langword="null" />.</param>
-    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, bool tenantListComplete, FisherDatabase? fixedDatabase = null, string? fileKey = null)
+    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool tenantListComplete, FisherDatabase? fixedDatabase = null, string? fileKey = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(connectionString);
@@ -77,7 +76,6 @@ internal sealed class FisherFile
         FixedDatabase = fixedDatabase;
         TenantIds = tenantIds;
         IsShared = isShared;
-        IsDisabled = isDisabled;
         TenantListComplete = tenantListComplete;
         Key = fileKey ?? FisherFileKey.Of(connectionString);
         Database = new SqliteDatabase(identity, connectionString, null);
@@ -94,9 +92,6 @@ internal sealed class FisherFile
 
     /// <summary>Whether several tenants share the file.</summary>
     public bool IsShared { get; }
-
-    /// <summary>Whether every tenant of the file is suspended in the registry.</summary>
-    public bool IsDisabled { get; }
 
     /// <summary>
     /// Whether <see cref="TenantIds" /> is every tenant that shares the file. <see langword="false" /> where the listing could not name them all (a dynamic listing that is not complete, or a registry read in part), so
@@ -338,7 +333,6 @@ internal sealed class FisherTenancyReader
                 group.Key,
                 tenants,
                 isShared: tenants.Length > 1,
-                isDisabled: group.All(static x => !x.IsActive),
                 tenantListComplete && !writtenToElsewhere.Contains(key) && !sharedKeys.Contains(key),
                 fileKey: key));
         }
@@ -457,7 +451,7 @@ internal sealed class FisherTenancyReader
     }
 
     private static FisherFile FileOf(FisherDatabase database, string identity, bool shared, string key, bool oneOfItsKey) =>
-        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, tenantListComplete: oneOfItsKey, fixedDatabase: database, fileKey: key);
+        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, tenantListComplete: oneOfItsKey, fixedDatabase: database, fileKey: key);
 
     /// <summary>The keys that more than one listed file has: the one rule, for both listings, by which files that may be spellings of one path are not "whole".</summary>
     /// <param name="keys">The key of each listed file.</param>

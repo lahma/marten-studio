@@ -4,7 +4,7 @@ using DataStudio.Marten.Services.Schema;
 namespace DataStudio.Marten.Tests.Schema;
 
 /// <summary>
-/// What the apply dialog has to put in front of somebody before they type a database name.
+/// What the migration preview has to say before somebody runs the migration.
 /// </summary>
 /// <remarks>
 /// The statements below are the real shapes Weasel's <c>TableDelta.WriteUpdate</c> writes, in the order
@@ -221,8 +221,8 @@ public class MigrationRiskTests
 
     /// <summary>
     /// A store whose DCB tag tables were built below Marten 9.51 previews one plain <c>CREATE INDEX</c> per tag table
-    /// (#5694's <c>idx_mt_event_tag_&lt;suffix&gt;_seq_id</c>). It removes nothing, so the apply does not wait for a tick
-    /// against it - but it holds a SHARE lock on the tag table while it builds, so every tagged append waits, and the
+    /// (#5694's <c>idx_mt_event_tag_&lt;suffix&gt;_seq_id</c>). It removes nothing, so it is not listed as
+    /// destructive - but it holds a SHARE lock on the tag table while it builds, so every tagged append waits, and the
     /// notes say so.
     /// </summary>
     [Fact]

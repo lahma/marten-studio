@@ -213,7 +213,8 @@ The store's configuration as the options declare it, one value at a time: what t
 `/fisher/schema` compares one file with what this application's Fisher options declare: the event store, the document types and the projections' tables.
 **Check schema** reads the file's catalog on the guarded connection and changes nothing, **Preview migration** renders the SQL Fisher's own migration would run
 without running it, and a file that does not exist is not created. The page runs no migration: the application does, with `ApplyAllDatabaseChangesOnStartup()` or
-`store.ApplyAllConfiguredChangesToDatabaseAsync(ct)`, which brings every file of the store to its options. The preview is rendered with `AutoCreate.CreateOrUpdate`,
+`store.ApplyAllConfiguredChangesToDatabaseAsync(ct)`, which brings every file of the store to its options. The first does nothing while the store's `AutoCreateSchemaObjects` is `None`; the second
+then runs as `CreateOrUpdate`, and under `AutoCreate.All` it can do more than the preview shows. The preview is rendered with `AutoCreate.CreateOrUpdate`,
 never `All`, and **that is not additive**: Fisher's SQLite migration can rebuild a table (create it again, copy its rows across, replace the old one) and can drop a
 column or an index the options do not declare. Read the SQL; take a copy of the file first if you cannot afford to lose it.
 

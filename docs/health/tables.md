@@ -191,7 +191,7 @@ the same apply:
 
 ```csharp
 await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync();
-// or: dotnet run -- db-patch (review it), then dotnet run -- db-apply
+// or: dotnet run -- db-patch migration.sql (review it), then dotnet run -- db-apply
 ```
 
 The apply is the whole configuration's, under `AutoCreate.CreateOrUpdate`, which is **not additive**: it also

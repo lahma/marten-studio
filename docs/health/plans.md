@@ -430,7 +430,7 @@ There is no line to declare: the index is declared. The finding says why the pla
   tests those is not served by it.
 - **The value was a parameter** and the statement was planned without it (a generic plan, [P21](#p21-generic-plan-far-costlier-than-the-custom-plan)).
 - **Stale statistics** ([P15](#p15-stale-statistics-behind-a-misestimate)), or **an index not yet applied**: the store declares it,
-  but the database may not have it until Schema › Apply creates it.
+  but the database may not have it until the application runs its migration.
 
 Planning the statement again after `ANALYZE` on the table shows whether the index is used.
 
@@ -752,7 +752,7 @@ folded into it ("also tried (a, b), no better"). Both thresholds are judgements 
 **What to do about it.** On a table Marten owns a document table's index is the `StoreOptions` line that declares it - an
 `Index(x => x.Member)` on a duplicated field, or `IndexLastModified()` - and an index Marten's next apply would drop is never
 offered as SQL. Where the store already declares the index (a `Duplicate()` always does) and the database has lost it, there is
-no line to write: the studio says so, and that applying the schema (Schema › Apply) creates it. A JSON member is not offered
+no line to write: the studio says so, and that the application's migration creates it. A JSON member is not offered
 at all: `pg_stat_statements` replaces every constant in a statement, the key included, with a placeholder (Marten writes
 `data ->> $2 = $1`), so a recorded statement never names the member; a plan you run yourself, in Query, still gets P26's advice.
 On any other table the remedy is `CREATE INDEX CONCURRENTLY`, which you run yourself, outside the studio. Nothing offers to run

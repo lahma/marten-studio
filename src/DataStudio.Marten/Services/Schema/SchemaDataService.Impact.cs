@@ -23,7 +23,8 @@ namespace DataStudio.Marten.Services.Schema;
 /// <para>
 /// <b>The preview's gate already covers the names.</b> The script is shown only to a visitor who passes <see cref="SchemaScriptGate" />, so
 /// the tables it names, and their <c>pg_class</c> statistics, are the visitor's to read; the figures are estimates read without
-/// opening any of the tables (<see cref="MigrationImpactQueries" />, D27).
+/// opening any of the tables (<see cref="MigrationImpactQueries" />, D27). The row count of a tenancy registry table is the number
+/// of tenants, so it needs the database browser's gate here as on the Tables tab (<see cref="TablesAsync" />).
 /// </para>
 /// <para>
 /// <b>Sessions are Activity (D29).</b> Other people's sessions on a table are shown, as counts and states and never as text, only
@@ -80,6 +81,12 @@ internal sealed partial class SchemaDataService
                 LogImpactFailure(exception, identity, "table statistics");
                 notice = "Estimated rows and sizes could not be read (" + FailureKind(exception) + ").";
             }
+        }
+
+        if (footprints.Any(static x => SchemaTableAssembler.IsTenancyRegistry(x.Table))
+            && await databaseAccess.EvaluatePoliciesAsync(whole, cancellationToken).ConfigureAwait(false) is not { CapabilityEnabled: true, Authorized: true })
+        {
+            footprints = [.. footprints.Select(static x => SchemaTableAssembler.IsTenancyRegistry(x.Table) ? x with { EstimatedRows = -1, RowsWithheld = true } : x)];
         }
 
         (bool shown, string? sessionsNotice) = await ActivityGateAsync(whole, cancellationToken).ConfigureAwait(false);

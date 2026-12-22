@@ -20,8 +20,13 @@ internal sealed record TableFootprint(long EstimatedRows, long HeapBytes, long T
     /// </summary>
     public bool RowsKnown => EstimatedRows > 0 || (EstimatedRows == 0 && HeapBytes == 0);
 
-    /// <summary>The row count as the Schema screen prints one: <c>~</c> and a number, or that it was never analyzed.</summary>
-    public string RowsText => RowsKnown ? SchemaFormat.Estimate(EstimatedRows) + " rows" : "rows unknown (not analyzed yet)";
+    /// <summary>Whether the row count is the number of tenants and is not shown to this visitor.</summary>
+    public bool RowsWithheld { get; init; }
+
+    /// <summary>The row count as the Schema screen prints one: <c>~</c> and a number, that it was never analyzed, or that it is not shown.</summary>
+    public string RowsText => RowsWithheld
+        ? "rows not shown"
+        : RowsKnown ? SchemaFormat.Estimate(EstimatedRows) + " rows" : "rows unknown (not analyzed yet)";
 
     /// <summary>The size as the Schema screen prints one.</summary>
     public string SizeText =>
@@ -150,19 +155,20 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
             TableFootprint[] known = [.. footprints.Where(static x => x.RowsKnown)];
             long rows = known.Sum(static x => x.EstimatedRows);
             long bytes = footprints.Sum(static x => x.TotalBytes);
-            int unanalyzed = footprints.Length - known.Length;
+            int withheld = footprints.Count(static x => x.RowsWithheld);
+            int unanalyzed = footprints.Length - known.Length - withheld;
             int rewritten = exclusive.Count(static x => x.Rewrite == TableRewrite.Yes);
             int unsure = exclusive.Count(static x => x.Rewrite is TableRewrite.Maybe or TableRewrite.Unknown);
 
             // Never a row count the per-table list contradicts: a table nobody has analyzed is listed as "rows unknown (not analyzed yet)",
-            // so the line leaves its rows out, or says "at least" when only some are unanalyzed.
+            // so the line leaves its rows out, or says "at least" when only some are unanalyzed or not shown.
             string withIndexes = SchemaFormat.Bytes(bytes) + " with indexes and TOAST";
             string size = footprints.Length == 0
                 ? "sizes not in the catalog yet"
                 : known.Length == 0
-                    ? withIndexes + ", rows not analyzed yet"
-                    : unanalyzed > 0
-                        ? $"at least {rows.ToString("N0", culture)} rows ({unanalyzed.ToString(culture)} not analyzed yet), {withIndexes}"
+                    ? withIndexes + (withheld == 0 ? ", rows not analyzed yet" : unanalyzed == 0 ? ", rows not shown" : ", rows not known")
+                    : unanalyzed + withheld > 0
+                        ? $"at least {rows.ToString("N0", culture)} rows ({Missing(unanalyzed, withheld)}), {withIndexes}"
                         : $"about {rows.ToString("N0", culture)} rows, {withIndexes}";
 
             string rewrites = (rewritten, unsure) switch
@@ -175,6 +181,19 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
 
             return $"Takes ACCESS EXCLUSIVE on {exclusive.Length.ToString(culture)} {(exclusive.Length == 1 ? "table" : "tables")} ({size}); {rewrites}.";
         }
+    }
+
+    /// <summary>How many tables the row total leaves out, and why.</summary>
+    private static string Missing(int unanalyzed, int withheld)
+    {
+        CultureInfo culture = CultureInfo.InvariantCulture;
+
+        return (unanalyzed, withheld) switch
+        {
+            (_, 0) => unanalyzed.ToString(culture) + " not analyzed yet",
+            (0, _) => withheld.ToString(culture) + " not shown",
+            _ => unanalyzed.ToString(culture) + " not analyzed yet, " + withheld.ToString(culture) + " not shown",
+        };
     }
 
     /// <summary>
@@ -261,7 +280,7 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
         {
             TableFootprint? footprint = row is null
                 ? null
-                : new TableFootprint(row.EstimatedRows, row.HeapBytes, row.TotalBytes, row.IsPartitioned);
+                : new TableFootprint(row.EstimatedRows, row.HeapBytes, row.TotalBytes, row.IsPartitioned) { RowsWithheld = row.RowsWithheld };
 
             TableSessions? onTable = sessions is null || row is null
                 ? null

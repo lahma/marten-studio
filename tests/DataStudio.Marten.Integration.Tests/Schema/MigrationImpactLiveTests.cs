@@ -34,7 +34,7 @@ public class MigrationImpactLiveTests(PostgresFixture postgres)
 
         preview.Withheld.Should().BeNull();
         preview.Sql.Should().Contain(SchemaFixture.DriftIndexName);
-        preview.IsDestructive.Should().BeFalse("the apply still waits for a tick only for what removes something");
+        preview.IsDestructive.Should().BeFalse("only what removes something is destructive");
 
         MigrationImpact impact = preview.Impact;
         impact.Notice.Should().BeNull();

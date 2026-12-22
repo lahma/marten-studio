@@ -19,6 +19,9 @@ internal sealed class FakeSchemaDataService : ISchemaDataService
     /// <summary>What <see cref="PreviewAsync" /> answers.</summary>
     public MigrationPreview Preview { get; set; } = MigrationPreview.None;
 
+    /// <summary>What <see cref="CheckAsync" /> and <see cref="PreviewAsync" /> throw instead, when a test is about the failure.</summary>
+    public Exception? Failure { get; set; }
+
     /// <summary>What <see cref="TablesAsync" /> answers.</summary>
     public SchemaTables Tables { get; set; } = SchemaTables.Empty;
 
@@ -49,13 +52,13 @@ internal sealed class FakeSchemaDataService : ISchemaDataService
     public Task<SchemaCheck> CheckAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Checks++;
-        return Task.FromResult(Check);
+        return Failure is null ? Task.FromResult(Check) : Task.FromException<SchemaCheck>(Failure);
     }
 
     public Task<MigrationPreview> PreviewAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         Previews++;
-        return Task.FromResult(Preview);
+        return Failure is null ? Task.FromResult(Preview) : Task.FromException<MigrationPreview>(Failure);
     }
 
     public Task<SchemaTables> TablesAsync(StudioScope scope, CancellationToken cancellationToken = default) =>

@@ -26,7 +26,11 @@ internal sealed record RelationFootprintRow(
     bool IsPartitioned,
     long EstimatedRows,
     long HeapBytes,
-    long TotalBytes);
+    long TotalBytes)
+{
+    /// <summary>Whether the row count is the number of tenants and not this visitor's to read: it is <c>-1</c> here.</summary>
+    public bool RowsWithheld { get; init; }
+}
 
 /// <summary>One group of sessions holding or waiting for a lock on a table: how many, in what state.</summary>
 /// <param name="TableOid">The table (the root of the partition tree the lock was found in).</param>
