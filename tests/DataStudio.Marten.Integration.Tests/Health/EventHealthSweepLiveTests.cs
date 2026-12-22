@@ -47,8 +47,8 @@ public class EventHealthSweepLiveTests(PostgresFixture postgres)
     [PostgresFact]
     public async Task The_daemon_and_the_event_checks_share_one_shape_statement_per_sweep()
     {
-        // Extended progression tracking off, as Marten ships it and as the budget below was measured: the sample turns it
-        // on (DEMO), and then D05 also reads each shard's recorded status - a statement of D05's own, not the shape's.
+        // Extended progression tracking off, as the budget below was measured: Marten 10 has it on by default, and then D05
+        // also reads each shard's recorded status - a statement of D05's own, not the shape's.
         (EventHealthHost host, StatementLog probe) = await HostAsync(
             "health_events_one_shape",
             [.. ShapeReadingDaemonChecks, .. EventChecks],

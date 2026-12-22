@@ -106,11 +106,10 @@ internal sealed record DaemonLockPooling(DaemonMode AsyncMode, bool TransactionS
 /// else's. PgBouncer's own feature map says session-level advisory locks "never" work in transaction pooling.
 /// </para>
 /// <para>
-/// <b>At the two ends of what the studio runs on.</b> Marten 9.41 made the session-scoped lock the default
-/// (<c>UseAdvisoryLockTransaction = false</c>, #5526; <i>migration-guide.md</i> at V9.50.2, "Key Changes in 9.41.0": "The
-/// one deployment that needs action is a daemon running behind PgBouncer in transaction pooling mode"). On 9.39 and 9.40
-/// the lock is transaction-scoped by default, so this fires there only for a host that turned it off; from 9.41 every
-/// HotCold host behind such a pooler that has not turned it on is the case.
+/// <b>It fires on Marten's defaults.</b> The session-scoped lock has been the default since Marten 9.41
+/// (<c>UseAdvisoryLockTransaction = false</c>, #5526; <i>migration-guide.md</i>, "Key Changes in 9.41.0": "The
+/// one deployment that needs action is a daemon running behind PgBouncer in transaction pooling mode"), so every
+/// HotCold host behind such a pooler that has not turned the transaction-scoped one on is the case.
 /// </para>
 /// <para>
 /// <b>"Looks like."</b> Tier 0, no I/O: the host and port in the data source's connection string are all there is to go

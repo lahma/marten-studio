@@ -1539,8 +1539,7 @@ public class MartenApiSurfaceTest
         // without touching StoreOptions. What it decides is whether Marten's ShardStateSelector hydrates
         // heartbeat / agent_status / pause_reason / running_on_node and the four failure_* columns at
         // all; the columns themselves are created unconditionally by EventProgressionTable (Marten 9.35,
-        // #5309), so a store can have every one of them and be writing none. It defaults to false, which
-        // is the case the studio has to get right rather than the exception.
+        // #5309), so a store can have every one of them and be writing none.
         RequireProperty(typeof(MartenReadOnlyEventStoreOptions), "EnableExtendedProgressionTracking").PropertyType
             .Should().Be<bool>();
 

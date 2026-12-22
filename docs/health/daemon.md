@@ -145,9 +145,10 @@ passed, so a pause the advisor sees is one still in effect - and a Warning, titl
 restarted", for one that fails again every time it is started.
 
 Two sources: the daemon hosted in this process says what each agent is doing now; the progression table says what
-the node that ran the shard last wrote, under `Events.EnableExtendedProgressionTracking` only (off by default:
-K02). A stop with no failure - a coordinator pause, a host shutting down - is not reported, and
-whether anything runs the daemon at all is D02's.
+the node that ran the shard last wrote, under `Events.EnableExtendedProgressionTracking` only (on by default since
+Marten 10; [K02](configuration.md#k02-extended-progression-tracking) is a store that has it off). A stop with no
+failure - a coordinator pause, a host shutting down - is not reported, and whether anything runs the daemon at all is
+D02's.
 
 **A shard that keeps failing reads Running between attempts.** What the coordinator starts is a new agent, which
 reads `Running` with no failure until it reaches the failing event again, and its start clears the progression

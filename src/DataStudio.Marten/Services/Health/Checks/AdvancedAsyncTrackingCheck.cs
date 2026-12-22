@@ -11,8 +11,9 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// With <c>Events.EnableAdvancedAsyncTracking</c> on, the high-water detector moves the mark past a gap it has
 /// given up on through <c>TryMarkHighWaterSkippingAsync</c>, which writes the skipped range to
 /// <c>mt_high_water_skips</c>; with it off, the mark simply moves (<c>HighWaterDetector.persistDetectedMarkAsync</c>
-/// at V9.31.0). Marten 9 turns it on by default (<c>EventGraph</c>'s V9 default flips), so a store that has
-/// it off turned it off - or called <c>StoreOptions.RestoreV8Defaults()</c>.
+/// at V10.0.0). Marten turns it on by default since 9.0, so a store that has it off turned it off - or called
+/// <c>StoreOptions.RestoreV8Defaults()</c>. <c>RestoreV9Defaults()</c> leaves it on. Marten 10 creates the tables whatever
+/// it says (#5765).
 /// </para>
 /// <para>Info, and only for a store whose daemon has something to run.</para>
 /// </remarks>
@@ -51,7 +52,7 @@ internal sealed class AdvancedAsyncTrackingCheck : HealthCheck<AsyncTrackingFact
                 + "later that an async projection never saw events whose transaction committed after the daemon gave up on them - "
                 + "and, on Marten 10, rebuilds the event's stream in the async single-stream projections that handle it. With it off, "
                 + "Marten records and repairs nothing: the mark simply moves and nothing says so. "
-                + "Marten 9 turns it on by default; this store turned it off, or restored the Marten 8 defaults.",
+                + "Marten turns it on by default since 9.0; this store turned it off, or restored the Marten 8 defaults.",
             Evidence =
             [
                 new HealthEvidence("Events.EnableAdvancedAsyncTracking", "false"),
@@ -60,7 +61,8 @@ internal sealed class AdvancedAsyncTrackingCheck : HealthCheck<AsyncTrackingFact
             Caveat = "Read from this process's configuration.",
             Remedy = new HealthRemedy(
                 "opts.Events.EnableAdvancedAsyncTracking = true;",
-                "Adds mt_high_water_skips and its bookkeeping to the event schema, created by the next schema apply."),
+                "After RestoreV8Defaults(), if the store calls it. Marten 10 creates both tables whatever this says, so turning it "
+                + "on migrates nothing."),
         });
     }
 }

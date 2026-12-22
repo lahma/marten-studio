@@ -100,7 +100,7 @@ public class HealthSweeperTests
     [Theory]
     [InlineData("opts.Schema.For<Order>().FillFactor(80);")]
     [InlineData("opts.AutoCreateSchemaObjects = AutoCreate.None;\n// then: dotnet run -- db-apply")]
-    [InlineData("opts.Events.EnableAdvancedAsyncTracking = true; // creates mt_high_water_skips on the next apply")]
+    [InlineData("opts.Events.EnableAdvancedAsyncTracking = true; // creates nothing: the daemon writes to mt_high_water_skips")]
     public void A_remedy_that_is_a_StoreOptions_line_is_accepted(string code)
     {
         new HealthRemedy(code).Code.Should().Be(code);

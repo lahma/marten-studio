@@ -26,7 +26,7 @@ namespace DataStudio.Marten.Integration.Tests.Projections;
 /// DDL made two <c>DocumentStore</c>s over one <c>DatabaseSchemaName</c> resolve each other's columns as
 /// extras and <c>drop column</c> them in turn. Only the <em>use</em> of the columns is conditional:
 /// <c>ProjectionProgressStatement</c> selects them and <c>ShardStateSelector</c> hydrates them only when
-/// the flag is on, and the flag defaults to <see langword="false" />. So "this table has
+/// the flag is on, which it is by default since Marten 10 and which a host can turn off. So "this table has
 /// <c>pause_reason</c>" and "something is writing <c>pause_reason</c>" are different facts, and a store
 /// that once ran with the flag on - or that shares a schema with a store that has it on, which is #5309's
 /// own scenario - has the first without the second.

@@ -37,8 +37,7 @@ internal sealed record AsyncTrackingFacts(bool? HasAsyncWork, int? AsyncShards, 
     /// <see langword="null" /> when that cannot be read.
     /// </summary>
     /// <remarks>
-    /// <c>ProjectionGraph.HasAnyAsyncProjections()</c>, which is <c>All.Any(async) || _subscriptions.Any()</c> at
-    /// JasperFx.Events 2.74.0 (Marten 9.39.0, the floor) and at 2.87.1 (Marten 9.50.2, the latest tested) alike,
+    /// <c>ProjectionGraph.HasAnyAsyncProjections()</c>, which is <c>All.Any(async) || _subscriptions.Any()</c>
     /// and so counts a subscription registered with <c>Events.Subscribe(...)</c>, which
     /// <c>Events.Projections()</c> never lists. The Projections screen's own reader answers "yes" to a store it
     /// cannot read, so that its card says the informative sentence; a check that would turn that into a

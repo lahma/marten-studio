@@ -12,7 +12,7 @@ namespace DataStudio.Marten.Integration.Tests.Health;
 /// <remarks>
 /// <para>
 /// The sample host runs in Development with the sample domain's store as it ships, which starts healthy - no K01, and
-/// no K02, since the sample turns extended progression tracking on - against the suite's Testcontainers Postgres, which
+/// no K02, since the sample keeps Marten's defaults, which have extended progression tracking on - against the suite's Testcontainers Postgres, which
 /// runs with <c>synchronous_commit = off</c>. So S02's Info about that setting is the finding it is guaranteed to show
 /// (docs/health/server.md says so). Like every browser scenario, it skips locally when Chromium is not installed and
 /// throws on CI (D19).

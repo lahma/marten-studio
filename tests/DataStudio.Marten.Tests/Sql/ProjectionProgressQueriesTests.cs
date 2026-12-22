@@ -73,7 +73,7 @@ public class ProjectionProgressQueriesTests
     /// </summary>
     /// <remarks>
     /// Marten's <c>ShardStateSelector</c> walks those ordinals only under
-    /// <c>Events.EnableExtendedProgressionTracking</c>, which defaults to <see langword="false" />, while
+    /// <c>Events.EnableExtendedProgressionTracking</c>, which a host can turn off, while
     /// <c>EventProgressionTable</c> creates the columns on every migrated table regardless of it
     /// (#5309). Reading them because the table has them is therefore reading telemetry that nothing may
     /// be maintaining, and reconstructing an <c>AgentStatus</c>, a <c>PauseReason</c> and a
