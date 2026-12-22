@@ -15,7 +15,7 @@ internal static partial class MartenLog
     /// <para>
     /// The exception is Marten's own, attached whole: its message is "Unknown subscription name 'x'. Available options are
     /// ..." - every subscription the store has. That is why the page and the audit ring are told
-    /// <c>StreamCompactionRules.SubscriptionNotRecognised</c> instead, and why this line, which only the host's own log
+    /// <c>EventScopeRules.SubscriptionNotRecognised</c> instead, and why this line, which only the host's own log
     /// sees, is where Marten's words are kept.
     /// </para>
     /// </remarks>

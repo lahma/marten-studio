@@ -108,11 +108,7 @@ aggregator over the events up to a version, writing nothing and running no proje
 read of the events creates and migrates nothing, though an `Apply` method that loads data through the
 session it is handed is the host's code and reads as the host wrote it), and a **stepper** that folds the stream one
 event at a time with the same fold, showing each event, the aggregate after it and what it changed, where it threw,
-and the dead letters that name it; and it archives the stream with `ArchiveStreams`. With `CompactStreams` it
-**compacts** a long stream: Marten's own `CompactStreamAsync<T>`, on a session pinned to the stream's tenant and
-database, folds the events up to
-the version the dialog shows into one snapshot and deletes them, behind a typed confirmation that says so
-(see [`compaction.md`](compaction.md)). *Streams* also finds a stream by its aggregate's
+and the dead letters that name it. The page changes nothing. *Streams* also finds a stream by its aggregate's
 **natural key**, within the stream's own tenant. *Feed* is the global sequence, newest first, filtered by
 event type, sequence range, stream, tenant, a **DCB tag** (`tag:<type>=<value>`, with its index verdict)
 and the archived/skipped flags the store actually has, with a follow mode; each event's tags are chips
@@ -422,7 +418,7 @@ never writes. [sqlite.md](sqlite.md) is its long form.
 
 The Fisher module's pages are under `/studio/fisher/…`, with the SQLite pages over the stores' files at `/studio/sqlite/…`: the Overview, Stores and Tenants of the application's Fisher stores;
 Documents (the list, the detail and raw view, editing behind a round-trip diff and a version check, delete and undelete); Events (streams, the stepper, the feed, event types, event flow and
-dead letters, which are read-only); archive and compaction on a stream; Projections and the daemon's controls; Configuration; and Schema (check and preview, and apply per file).
+dead letters, which are read-only); Projections and the daemon; Configuration; and Schema (check and preview, and apply per file).
 A store's own tables are drawn in the database browser with their rows refused. [fisher.md](fisher.md) is its long form.
 
 ### The Kafka module

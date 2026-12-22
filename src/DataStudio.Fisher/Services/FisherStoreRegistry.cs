@@ -179,19 +179,6 @@ internal sealed class FisherStoreRegistry
         }
     }
 
-    /// <summary>The event store Fisher registered for <paramref name="store" />, matched by subject, or <see langword="null" />. Asked for, never built here.</summary>
-    /// <param name="store">The store.</param>
-    /// <param name="provider">The container.</param>
-    public static IEventStore? FindEventStore(IDocumentStore store, IServiceProvider provider)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(provider);
-
-        Uri subject = SubjectOf(store);
-
-        return provider.GetServices<IEventStore>().FirstOrDefault(x => x.Subject == subject);
-    }
-
     /// <summary>The document diagnostics writer Fisher registered for <paramref name="store" />, matched by subject, or <see langword="null" />.</summary>
     /// <param name="store">The store.</param>
     /// <param name="provider">The container.</param>

@@ -201,14 +201,13 @@ internal static class FisherStreamQueries
             row.Moment("timestamp"),
             row.Moment("created"),
             row.Flag("is_archived") ?? false,
-            row.Long("compacted_version") ?? 0,
             new FisherStreamCursor(row.Text("timestamp") ?? string.Empty, tenant, id));
     }
 
     private static void Select(FisherStatementWriter writer, FisherTableInfo table)
     {
         writer.Append("select ");
-        writer.ColumnList(Alias, table, ["tenant_id", "id", "type", "version", "timestamp", "created", "is_archived", "compacted_version"]);
+        writer.ColumnList(Alias, table, ["tenant_id", "id", "type", "version", "timestamp", "created", "is_archived"]);
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
         writer.Line("where 1 = 1");
     }

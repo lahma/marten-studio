@@ -74,7 +74,7 @@ src/DataStudio.JasperFx/Services/         The kit's services: its routes (StoreR
 src/DataStudio.JasperFx/Services/Settings/  The kit's settings seam (IStoreSettings) and the words a store module says in its own voice (StoreText)
 src/DataStudio.JasperFx/Services/Configuration/  The configuration dump's models and the open list of the packages a host runs (RuntimePackage)
 src/DataStudio.JasperFx/Services/Documents/  The document services' seams (IDocumentDataService, IDocumentWriteService), their models, links, column keys, the write preview and its results, and the store's own preview verdict
-src/DataStudio.JasperFx/Services/Events/  The event services' seam (IEventDataService) and its DTOs, links, tags, natural keys, the stepper's modes, dead-letter grouping and fingerprint, the event flow, the stream compaction rules, and the caches that share a read
+src/DataStudio.JasperFx/Services/Events/  The event services' seam (IEventDataService) and its DTOs, links, tags, natural keys, the stepper's modes, dead-letter grouping and fingerprint, the event flow, the scope rules of a store that numbers events per tenant, and the caches that share a read
 src/DataStudio.JasperFx/Services/Find/  Find by id: the scopes and the document, stream and event-sequence contributors, each asking the data service of the page its hit opens
 src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, topology wording and light-up, the lag history, trend and chart
 src/DataStudio.JasperFx/Services/Query/  The document list's grammar and column model, the archived filter and the LINQ mode's caps
@@ -147,7 +147,7 @@ src/DataStudio.Fisher/Services/               What makes the module itself: its 
 src/DataStudio.Fisher/Services/Configuration/ The Configuration page's service, its describer and the runtime packages: no connection string, no path
 src/DataStudio.Fisher/Services/Database/      Which tables of a file are the store's (D27): what each store's options declare (BuildFeatureSchemas), the classifier, the declarations source, the Relationships nodes and rules
 src/DataStudio.Fisher/Services/Documents/     The documents on the store kit (IDocumentDataService and its writes): the collections as a file has them, the foreign keys, the rail, counts, list, document, probes and Find; the writes through Fisher's own diagnostics writer, gated and audited (D54)
-src/DataStudio.Fisher/Services/Events/        The Events area on the store kit: the shape, streams, feed, types, tags, natural keys, dead letters (read-only) and the event flow; time travel, the stepper and the compaction reads, with no session; on the guarded read connection (D54)
+src/DataStudio.Fisher/Services/Events/        The Events area on the store kit: the shape, streams, feed, types, tags, natural keys, dead letters (read-only) and the event flow; time travel and the stepper, with no session; on the guarded read connection (D54)
 src/DataStudio.Fisher/Services/Projections/   The projections' service on a Fisher store: the static model and the progression reads, the application's coordinator and daemon (found, never built), the controls and corrections each named in D54's allow-list, the whole-file reach and the live tracker lease
 src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection, and the one gated apply per database file (D54)
 src/DataStudio.Fisher/Services/Shapes/        The shape checks on the store kit: the documents' (a bounded sample through the store's serializer and back) and the events' (a first cut)
@@ -336,7 +336,7 @@ tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, 
 tests/DataStudio.Marten.Integration.Tests/Projections/  Live Postgres + a real Solo daemon
 tests/DataStudio.Marten.Integration.Tests/Logging/  Live hosts with no daemon and an externally managed one: no Warning from polling
 src/DataStudio.Marten/Services/Events/         The Marten half of the event services (the kit holds their seam and models): the event data service, the aggregate invoker, the event flow's graph and cache,
-                                         the stream compaction and skipping invokers, the tag and natural-key readers
+                                         the tag and natural-key readers, and whether event skipping is on
 tests/DataStudio.Marten.Tests/Events/          Event builder cases, links, the page tests, the stepper's fold and the
                                          dead-letter groups - no database
 tests/DataStudio.Marten.Integration.Tests/Events/  Live Postgres: the event reads and the dead-letter writes, the stepper

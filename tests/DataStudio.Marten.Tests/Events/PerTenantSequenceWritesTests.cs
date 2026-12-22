@@ -38,7 +38,7 @@ public class PerTenantSequenceWritesTests
         // The tenant's skip gets past every refusal the store's numbering makes, and fails only where this unreachable
         // host makes it - at the connection the event's proof opens.
         Exception refused = (await skip.Should().ThrowAsync<Exception>()).Which;
-        refused.Message.Should().NotBe(StreamCompactionRules.SkipNeedsTenant);
+        refused.Message.Should().NotBe(EventScopeRules.SkipNeedsTenant);
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class PerTenantSequenceWritesTests
     {
         await using Harness harness = await Harness.CreateAsync(perTenantSequences: true);
 
-        string expected = StreamCompactionRules.SkipNeedsTenant;
+        string expected = EventScopeRules.SkipNeedsTenant;
 
         Func<Task> skip = () => harness.Events.SkipEventAsync(harness.Scope, 42, Token);
 
@@ -81,7 +81,7 @@ public class PerTenantSequenceWritesTests
     {
         await using Harness harness = await Harness.CreateAsync(perTenantSequences: true);
 
-        string expected = StreamCompactionRules.RewindNeedsTenant;
+        string expected = EventScopeRules.RewindNeedsTenant;
 
         Func<Task> rewind = () => harness.Events.RewindSubscriptionAsync(harness.Scope, "Poison", 5, Token);
 
@@ -103,7 +103,7 @@ public class PerTenantSequenceWritesTests
     {
         await using Harness harness = await Harness.CreateAsync(perTenantSequences: true);
 
-        string expected = StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b");
+        string expected = EventScopeRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b");
 
         Func<Task> rewind = () => harness.Events.RewindSubscriptionAsync(harness.Scope with { TenantId = "a:b" }, "Poison", 5, Token);
 
@@ -123,8 +123,8 @@ public class PerTenantSequenceWritesTests
         Func<Task> skip = () => harness.Events.SkipEventAsync(harness.Scope with { TenantId = "acme" }, 42, Token);
         Func<Task> rewind = () => harness.Events.RewindSubscriptionAsync(harness.Scope, "Poison", 5, Token);
 
-        (await skip.Should().ThrowAsync<Exception>()).Which.Message.Should().NotBe(StreamCompactionRules.SkipNeedsTenant);
-        (await rewind.Should().ThrowAsync<Exception>()).Which.Message.Should().NotBe(StreamCompactionRules.RewindNeedsTenant);
+        (await skip.Should().ThrowAsync<Exception>()).Which.Message.Should().NotBe(EventScopeRules.SkipNeedsTenant);
+        (await rewind.Should().ThrowAsync<Exception>()).Which.Message.Should().NotBe(EventScopeRules.RewindNeedsTenant);
     }
 
     /// <summary>A studio over a conjoined event store that is never connected to.</summary>

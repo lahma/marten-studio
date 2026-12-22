@@ -14,6 +14,26 @@
   write was about, a dead letter's id or how many were selected, is in `Target`. `Confirmed` is gone from both.
 - **A replay gate** (`IWolverineReplayGate`) needs no change.
 
+## Removed in `3.3.0`: archiving and compacting a stream
+
+A stream's page in the Marten and Fisher modules reads the stream and changes nothing. Archived and compacted streams read as
+before. `MartenCapabilities` and `FisherCapabilities` lose `ArchiveStreams` and `CompactStreams`: delete the lines that set them.
+`All()` still compiles, and turns on what is left. A policy that answered for those capability names is no longer asked for them.
+
+Each is one call the application makes itself, the same on a Marten and a Fisher store:
+
+```csharp
+await using var session = store.LightweightSession(); // a tenant's stream: store.LightweightSession(tenantId)
+
+session.Events.ArchiveStream(streamId);                                         // Archive
+await session.Events.CompactStreamAsync<Trip>(streamId, x => x.Version = 1000); // Compact, through version 1000
+await session.SaveChangesAsync(ct);
+```
+
+> [!WARNING]
+> Compacting deletes the events it folds into the snapshot. Name the stream's own aggregate type, and take a backup first or
+> give the request an `Archiver` when the events may be needed again.
+
 # Upgrading to 3.2
 
 ## Removed in `3.2.0`: the projection daemon's controls
@@ -28,7 +48,7 @@ orphaned progression row are gone, with what configured them:
 Delete the lines that set them. `All()` still compiles, and turns on what is left. A policy that answered for those
 capability names is no longer asked for them. Log events 9207, 9208, 9225 and 9226 (Marten) and 9804 to 9806 (Fisher) are no
 longer written, and their ids are never reused; 9209 is still written, by a dead letter's rewind. Dead letters keep their
-discard, skip and rewind, and streams their archive and compaction.
+discard, skip and rewind.
 
 Each removed control was one call of Marten's or JasperFx's, which the application makes itself - from its own code, an
 endpoint of its own behind its own authorization, or JasperFx's command line (`dotnet run -- projections --help`). For a

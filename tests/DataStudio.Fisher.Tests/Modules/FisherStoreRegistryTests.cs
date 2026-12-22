@@ -54,11 +54,9 @@ public class FisherStoreRegistryTests
             store.Should().NotBeNull();
 
             // Each store is matched to its own tooling by subject, which is what tells two stores of one process apart.
-            IEventStore? events = FisherStoreRegistry.FindEventStore(store!, provider);
-            events.Should().NotBeNull();
-            events!.Subject.Should().Be(FisherStoreRegistry.SubjectOf(store!));
-            subjects.Add(events.Subject);
-            FisherStoreRegistry.FindDiagnosticsWriter(store!, provider)!.Subject.Should().Be(events.Subject);
+            Uri subject = FisherStoreRegistry.SubjectOf(store!);
+            subjects.Add(subject);
+            FisherStoreRegistry.FindDiagnosticsWriter(store!, provider)!.Subject.Should().Be(subject);
 
             // No daemon is registered in this host, so there is no coordinator to find, and none is built.
             FisherStoreRegistry.FindCoordinator(registration, provider).Should().BeNull();

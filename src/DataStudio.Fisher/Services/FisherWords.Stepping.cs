@@ -1,6 +1,6 @@
 namespace DataStudio.Fisher.Services;
 
-/// <summary>The sentences of time travel, the stepper and the compaction dialog's fold check (P402-4).</summary>
+/// <summary>The sentences of time travel and the stepper (P402-4).</summary>
 internal static partial class FisherWords
 {
     /// <summary>A type name a request carried that is not one the store offers for a replay.</summary>
@@ -57,29 +57,6 @@ internal static partial class FisherWords
     /// <param name="exceptionType">The exception's type name.</param>
     public static string EventBodyNotReadable(long sequence, string eventType, string exceptionType) =>
         "Event " + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture) + " (" + eventType + ") could not be read back as its .NET type (" + exceptionType + "). It is not folded.";
-
-    /// <summary>The fold check cannot say, because the stream is not one the dialog offers.</summary>
-    public static string FoldCheckNotOffered => "the stream is not offered for compaction";
-
-    /// <summary>The fold check cannot address the stream.</summary>
-    public static string FoldCheckNotAddressable => "the stream's id cannot be addressed";
-
-    /// <summary>The fold check cannot read the stream's events.</summary>
-    public static string FoldCheckNotRead => "the studio cannot read this stream's events the way Fisher does";
-
-    /// <summary>The fold check found no events.</summary>
-    public static string FoldCheckNoEvents => "the studio's read found no events to fold";
-
-    /// <summary>The fold check found a stream that is not this scope's.</summary>
-    public static string FoldCheckNotInScope => "the stream is not in this scope";
-
-    /// <summary>The fold check threw.</summary>
-    /// <param name="exceptionType">The exception's type name.</param>
-    public static string FoldCheckThrew(string exceptionType) => "the fold threw " + exceptionType;
-
-    /// <summary>The fold check ran past the timeout.</summary>
-    /// <param name="seconds">The timeout in whole seconds, formatted.</param>
-    public static string FoldCheckOverBudget(string seconds) => "it took longer than the studio's query timeout of " + seconds + " s";
 
     /// <summary>A read of a stream failed in a way the studio words itself.</summary>
     /// <param name="what">What was being read, as a verb phrase.</param>

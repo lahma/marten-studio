@@ -189,7 +189,7 @@ back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka sid
 | [Wolverine module](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, handlers |
 | [Diagnostics API](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
 | [Security model](https://github.com/lahma/marten-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/marten-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
-| [LINQ mode](https://github.com/lahma/marten-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/marten-studio/blob/main/docs/connection.md), [compaction](https://github.com/lahma/marten-studio/blob/main/docs/compaction.md) | Single features in depth |
+| [LINQ mode](https://github.com/lahma/marten-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/marten-studio/blob/main/docs/connection.md) | Single features in depth |
 | [PostgreSQL versions](https://github.com/lahma/marten-studio/blob/main/docs/postgres-versions.md), [Aurora](https://github.com/lahma/marten-studio/blob/main/docs/aurora.md) | What is tested, and what differs on managed platforms |
 | [Stability](https://github.com/lahma/marten-studio/blob/main/docs/stability.md), [upgrading](https://github.com/lahma/marten-studio/blob/main/docs/upgrading.md), [changelog](https://github.com/lahma/marten-studio/blob/main/CHANGELOG.md) | What is promised between releases, and how to move up |
 

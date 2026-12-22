@@ -247,7 +247,7 @@ public class PerTenantRewindLiveTests(PostgresFixture postgres) : IAsyncLifetime
 
         Func<Task> rewinding = () => events.RewindSubscriptionAsync(everyone, Projection, sequence, Token);
 
-        (await rewinding.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(StreamCompactionRules.RewindNeedsTenant);
+        (await rewinding.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(EventScopeRules.RewindNeedsTenant);
 
         // The fixture waited for a dead letter in each tenant, and the refusal came before anything was asked
         // of the daemon: both tenants' dead letters are exactly the ones there were.

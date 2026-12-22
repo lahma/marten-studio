@@ -5,7 +5,6 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -17,23 +16,14 @@ namespace DataStudio.Marten.Tests.Events;
 /// <b>M1.</b> The page kept the previous stream's state while the next id loaded, so its header, its Archive
 /// button and its time-travel panel stayed drawn - and every handler on them acts on <c>Id</c>, which was already
 /// the new one. A version step dispatched in that window replayed the new id under the old stream's panel. The
-/// service now proves a stream is the scope's before it replays or archives it, which is the enforcement; the page
+/// service now proves a stream is the scope's before it replays it, which is the enforcement; the page
 /// draws nothing of the old stream once the id has moved, which is what keeps the window from existing at all.
-/// </para>
-/// <para>
-/// <b>L2.</b> A scope change left the archive and compact dialogs open, the archive dialog with the id already
-/// typed: on a conjoined store the next tenant's stream of the same id was one click away, under a header that had
-/// changed. Both close, and a dialog opened again starts from an empty box.
 /// </para>
 /// </remarks>
 public class StreamDetailStreamChangeTests
 {
     private const string First = "11111111-aaaa-4111-8111-111111111111";
     private const string Second = "22222222-bbbb-4222-8222-222222222222";
-
-    private const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
-
-    private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task Changing_the_id_clears_the_time_travel_panel_before_the_next_stream_is_read()
@@ -69,53 +59,6 @@ public class StreamDetailStreamChangeTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-time-travel").Should().ContainSingle("the second stream's own panel, once it is read"));
         page.Find("h1 .ms-detail-id").TextContent.Should().Contain(Second);
-    }
-
-    [Fact]
-    public async Task A_scope_change_closes_the_archive_dialog_and_what_was_typed_in_it_is_gone()
-    {
-        using StudioComponentContext context = await TenantedContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[First] = Stream(First);
-
-        IRenderedComponent<StreamDetail> page = Render(context, First);
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = First });
-        page.Find(ConfirmButton).IsBlocked().Should().BeFalse("the premise: what was typed would confirm");
-
-        await page.InvokeAsync(() => context.State.SetScopeAsync("default", "localhost.marten", "globex", Token));
-
-        page.WaitForAssertion(() => page.FindAll("#ms-stream-more-item-0").Should().ContainSingle("globex's stream of that id is on screen"));
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a dialog opened under acme's header confirms nothing about globex's stream");
-        context.EventData.Archived.Should().BeEmpty();
-
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-
-        page.Find(".ms-confirm-dialog input").GetAttribute("value").Should().BeNullOrEmpty("opened again, the box starts empty");
-        page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task A_scope_change_closes_the_compact_dialog_and_it_does_not_reopen_over_the_next_scopes_stream()
-    {
-        using StudioComponentContext context = await TenantedContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.StreamStates[First] = Stream(First);
-        context.EventData.CompactionPlans[First] = FakeEventDataService.Offered(First);
-
-        IRenderedComponent<StreamDetail> page = Render(context, First);
-
-        await page.Find("#ms-stream-more-item-1").ClickAsync(new());
-        page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the compact dialog is open");
-
-        await page.InvokeAsync(() => context.State.SetScopeAsync("default", "localhost.marten", "globex", Token));
-
-        // The next scope's stream of the same id is offered compaction as well, so a dialog the page still thought was
-        // open would be drawn again, over a stream nobody asked to compact.
-        page.WaitForAssertion(() => page.FindAll("#ms-stream-more-item-1").Should().ContainSingle());
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("closed by the scope change, and not reopened by the next plan");
-        context.EventData.Compactions.Should().BeEmpty();
     }
 
     /// <summary>
@@ -161,55 +104,36 @@ public class StreamDetailStreamChangeTests
     public async Task Load_more_is_not_offered_while_the_same_stream_reloads()
     {
         using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
         context.EventData.StreamStates[First] = Stream(First);
 
         EventPage window = new([FakeEventDataService.Event(1, version: 1), FakeEventDataService.Event(2, version: 2)], 2, true);
         context.EventData.StreamWindows.Enqueue(window);
-        context.EventData.StreamWindows.Enqueue(window);
-        context.EventData.StreamWindows.Enqueue(window);
 
         IRenderedComponent<StreamDetail> page = Render(context, First);
-        page.FindAll(".ms-timeline-more button").Should().ContainSingle("the premise: the first window says there is more");
 
-        // An archive reloads the same stream; its read is held, so the page is caught mid-reload.
+        // The second window is lost with its connection: the first stays on screen, and Retry reads the stream again.
+        context.EventData.StreamWindowFailure = new InvalidOperationException("the connection was lost");
+        await page.Find(".ms-timeline-more button").ClickAsync(new());
+        page.Find(".ms-error-alert").TextContent.Should().Contain("the connection was lost");
+        page.FindAll(".ms-timeline-more button").Should().ContainSingle("the premise: the first window said there is more");
+
+        // The reload's read of the stream is held, so the page is caught mid-reload.
+        context.EventData.StreamWindowFailure = null;
+        context.EventData.StreamWindows.Enqueue(window);
+        context.EventData.StreamWindows.Enqueue(window);
         TaskCompletionSource held = new(TaskCreationOptions.RunContinuationsAsynchronously);
         context.EventData.StreamGates[First] = held;
 
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        await page.Find(".ms-confirm-dialog input").InputAsync(new() { Value = First });
-        Task archiving = page.Find(ConfirmButton).ClickAsync(new());
+        // Not awaited: the retry waits on the gate, and the click's task with it.
+        Task reloading = page.Find(".ms-error-alert button").ClickAsync(new());
 
         page.WaitForAssertion(() => page.FindAll(".ms-event-card").Should().BeEmpty("the reload cleared the timeline"));
         page.FindAll(".ms-timeline-more button").Should().BeEmpty("nothing is known yet about this load's windows");
 
         held.SetResult();
-        await archiving;
+        await reloading;
 
         page.WaitForAssertion(() => page.FindAll(".ms-event-card").Should().HaveCount(2, "the first window once, not twice"));
-    }
-
-    /// <summary>
-    /// SEC1-fix F5: on a conjoined event store with "All tenants" selected, Archive is disabled with the sentence Compact
-    /// uses, because the service refuses it - Marten would archive the default tenant's stream of the id.
-    /// </summary>
-    [Fact]
-    public async Task Archive_on_a_conjoined_event_store_waits_for_a_tenant_as_Compact_does()
-    {
-        using StudioComponentContext context = await NewContextAsync();
-        context.WithAllCapabilities();
-        context.EventData.Shape = context.EventData.Shape with { EventsConjoined = true, HasTenantId = true };
-        context.EventData.StreamStates[First] = Stream(First) with { TenantId = "acme" };
-
-        IRenderedComponent<StreamDetail> page = Render(context, First);
-
-        page.Find("#ms-stream-more-item-0 .ms-menu-item-detail").TextContent
-            .Should().Be(StreamCompactionRules.WriteNeedsTenant("an archive", "acme"));
-        page.Find("#ms-stream-more-item-0").GetAttribute("aria-disabled").Should().Be("true");
-        await page.Find("#ms-stream-more-item-0").ClickAsync(new());
-        page.FindAll(".ms-confirm-dialog").Should().BeEmpty("a refused item opens no dialog");
-        StreamCompactionRules.TenantRequired("acme").Should().Be(StreamCompactionRules.WriteNeedsTenant("a compaction", "acme"),
-            "one sentence for both writes");
     }
 
     /// <summary>
@@ -260,20 +184,6 @@ public class StreamDetailStreamChangeTests
     {
         var context = new StudioComponentContext();
         await context.ReadyAsync();
-        return context;
-    }
-
-    /// <summary>A context whose database has two tenants, scoped to <c>acme</c>.</summary>
-    private static async Task<StudioComponentContext> TenantedContextAsync()
-    {
-        StudioComponentContext context = await NewContextAsync();
-        context.Catalog.WithTenants("default", new TenantList(["acme", "globex"], IsTruncated: false, TenantListSource.Configured));
-
-        // The context settled its scope before the tenants existed; re-read, then pick acme.
-        await context.State.RefreshScopeListingsAsync(Token);
-        await context.State.SetScopeAsync("default", "localhost.marten", "acme", Token);
-        context.State.ActiveScope!.TenantId.Should().Be("acme", "the premise");
-
         return context;
     }
 }

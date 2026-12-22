@@ -40,21 +40,19 @@ internal static class WritePolicyRefusal
     /// <remarks>
     /// The Razor compiler emits a public component class and a public <c>[Parameter]</c> cannot have an
     /// internal type, so <c>WriteRefusal</c> takes the capability as
-    /// <c>nameof(StudioCapability.ArchiveStreams)</c> - checked by the compiler, unlike a literal - and
+    /// <c>nameof(StudioCapability.ManageDeadLetters)</c> - checked by the compiler, unlike a literal - and
     /// this is the overload it reaches. The same trade <c>CapabilityDisabled</c> makes.
     /// </remarks>
     public static string For(string capability) => capability switch
     {
         nameof(StudioCapability.EditDocuments) => "Your account may not edit documents here.",
         nameof(StudioCapability.DeleteDocuments) => "Your account may not delete documents here.",
-        nameof(StudioCapability.ArchiveStreams) => "Your account may not archive streams here.",
         nameof(StudioCapability.ManageDeadLetters) => "Your account may not manage dead letters here.",
         nameof(StudioCapability.ApplySchemaChanges) => "Your account may not apply schema changes to this database as a whole.",
         nameof(StudioCapability.RunSql) => "Your account may not run SQL here.",
         nameof(StudioCapability.BrowseDatabase) => "Your account may not browse the database here.",
         nameof(StudioCapability.ViewDefinitions) => "Your account may not read this database's object definitions here.",
         nameof(StudioCapability.ViewDatabaseActivity) => "Your account may not see this database's sessions, statements or other activity.",
-        nameof(StudioCapability.CompactStreams) => "Your account may not compact streams here.",
         nameof(StudioCapability.RunLinqQueries) => "Your account may not run LINQ queries here.",
         _ => "Your account may not do this here.",
     };

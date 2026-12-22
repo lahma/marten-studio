@@ -83,8 +83,6 @@ All off by default (D4): a freshly mapped studio shows the shape of the stores a
 |---|---|
 | `EditDocuments` | Edit a document's JSON, behind a round-trip diff and a version check. |
 | `DeleteDocuments` | Delete, soft-delete, undelete and bulk-delete documents. |
-| `ArchiveStreams` | Archive an event stream. |
-| `CompactStreams` | Compact a long stream into a snapshot of its aggregate. |
 | `ApplySchemaChanges` | Apply a store's pending schema changes to one file at a time. |
 | `BrowseDatabase`, `ViewDefinitions`, `RunSql` | Reads authorized like writes: the rows and definitions of the file's tables, the definitions alone, and the SQL console. |
 

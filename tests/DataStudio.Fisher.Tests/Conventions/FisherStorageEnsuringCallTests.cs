@@ -105,18 +105,14 @@ public partial class FisherStorageEnsuringCallTests
     [
         .. OwnAllowed,
         .. FisherAllowedCalls.Documents,
-        .. FisherAllowedCalls.Events,
         .. FisherAllowedCalls.Projections,
     ];
 
     private static readonly (string Type, string Member, string Target, string Needs)[] OwnAllowed =
     [
-        // A pure read, listed because the scan bans every IEventStore member: at rc.4 IEventStore.Subject is
-        // StoreSubject.For(Options.StoreName) (DocumentStore.EventStore.cs:68), a uri built from the store's name.
-        ("DataStudio.Fisher.Services.FisherStoreRegistry", "get_Subject", "IEventStore",
-            "nothing: a uri built from the store's name, to match a store to its IEventStore; it opens no connection and registers nothing"),
+        // A pure read: at rc.4 Subject is StoreSubject.For(Options.StoreName) (DocumentStore.EventStore.cs:68), a uri built from the store's name.
         ("DataStudio.Fisher.Services.FisherStoreRegistry", "get_Subject", "IDocumentStoreDiagnosticsWriter",
-            "nothing: the same uri, asked of the diagnostics writer the store is matched to; it opens no connection and registers nothing"),
+            "nothing: a uri built from the store's name, to match a store to its diagnostics writer; it opens no connection and registers nothing"),
         // The tenancy reader lists a dynamic tenancy's tenants with its source's AllAsync only when the source is the sealed DirectoryTenantSource
         // or InMemoryTenantSource, whose AllAsync reads a directory listing or a list and writes nothing (MAP-P401 2.1; P0 A3); a registry
         // (MasterTableTenantSource, whose AllAsync creates its file and table) is read with the studio's own SQL instead, never through AllAsync.

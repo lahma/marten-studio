@@ -37,7 +37,7 @@ internal sealed record EmptySnapshotFacts(
 /// the last event, deleting the rest. A stream its own aggregate had deleted (<c>ShouldDelete</c>, <c>DeleteEvent&lt;T&gt;</c>)
 /// folds to no aggregate, and below 9.57 Marten wrote that nothing as the snapshot all the same - the whole history
 /// replaced by a <c>Compacted&lt;T&gt;</c> holding <c>null</c>, which no projection and no replay can make anything of. From
-/// 9.57 the stream is left alone, so a compaction run by this Marten (or by the studio at the floor) never does it; E09 finds
+/// 9.57 the stream is left alone, so a compaction run by this Marten never does it; E09 finds
 /// the streams an older Marten did it to.
 /// </para>
 /// <para>
@@ -217,8 +217,8 @@ internal sealed class EmptyCompactedSnapshotCheck : HealthCheck<EmptySnapshotFac
                 + "9.57 compaction wrote that nothing as the snapshot all the same: the stream's whole history was deleted and "
                 + "replaced by one Compacted<T> event holding null. No projection and no replay can make anything of it, and the "
                 + "events it replaced cannot be got back from Marten. Restore those streams from a backup, or from wherever an "
-                + "archiver copied them before they were compacted. A compaction run by Marten 9.57.0 or later, "
-                + "including the studio's, leaves such a stream alone and never does this.",
+                + "archiver copied them before they were compacted. A compaction run by Marten 9.57.0 or later "
+                + "leaves such a stream alone and never does this.",
             Subject = tenant,
             TenantId = tenant,
             Evidence = evidence,

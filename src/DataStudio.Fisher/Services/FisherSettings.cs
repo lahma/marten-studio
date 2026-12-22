@@ -25,9 +25,7 @@ internal sealed class FisherSettings : IStoreSettings
     [
         StudioCapability.EditDocuments,
         StudioCapability.DeleteDocuments,
-        StudioCapability.ArchiveStreams,
         StudioCapability.ApplySchemaChanges,
-        StudioCapability.CompactStreams,
         StudioCapability.RunSql,
         StudioCapability.BrowseDatabase,
         StudioCapability.ViewDefinitions,
@@ -158,9 +156,7 @@ internal sealed class FisherSettings : IStoreSettings
         {
             StudioCapability.EditDocuments => capabilities.EditDocuments,
             StudioCapability.DeleteDocuments => capabilities.DeleteDocuments,
-            StudioCapability.ArchiveStreams => capabilities.ArchiveStreams,
             StudioCapability.ApplySchemaChanges => capabilities.ApplySchemaChanges,
-            StudioCapability.CompactStreams => capabilities.CompactStreams,
             StudioCapability.RunSql => capabilities.RunSql,
             StudioCapability.BrowseDatabase => capabilities.BrowseDatabase,
             StudioCapability.ViewDefinitions => capabilities.ViewDefinitions,

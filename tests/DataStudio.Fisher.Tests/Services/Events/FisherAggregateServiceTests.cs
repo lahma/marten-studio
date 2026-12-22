@@ -11,12 +11,10 @@ using DataStudio.Fisher.Services.Events;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Services.Events;
 
-using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
-
 namespace DataStudio.Fisher.Tests.Services.Events;
 
 /// <summary>
-/// Time travel, the stepper and the compaction dialog's reads over a real Fisher file: the events read with the module's own SQL, built into events with the store's own public pieces, and folded with
+/// Time travel and the stepper over a real Fisher file: the events read with the module's own SQL, built into events with the store's own public pieces, and folded with
 /// Fisher's own aggregator - no session opened.
 /// </summary>
 public class FisherAggregateServiceTests
@@ -437,85 +435,6 @@ public class FisherAggregateServiceTests
             snapshot.Found.Should().BeFalse();
             snapshot.Error.Should().NotBeNull();
             File.Exists(missing).Should().BeFalse();
-        }
-    }
-
-    private static StreamState StateOf(string id, string? type, long version, bool archived = false, string? tenant = null, long compacted = 0) =>
-        new(id, true, type, version, null, null, archived, tenant) { CompactedVersion = compacted };
-
-    [Fact]
-    public async Task Compaction_is_offered_for_a_registered_aggregate_and_says_what_it_would_fold()
-    {
-        (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync();
-        await using (file) using (host) using (scope)
-        {
-            string alias = file.Store.Options.EventGraph.AggregateAliasFor(typeof(StepLedger));
-
-            CompactionPlan plan = await service.DescribeCompactionAsync(Scope(), StateOf("ledger-1", alias, 4), TestContext.Current.CancellationToken);
-
-            plan.IsOffered.Should().BeTrue();
-            plan.AggregateName.Should().Be("StepLedger");
-            plan.EventsToFold.Should().Be(4);
-            plan.Version.Should().Be(4);
-            plan.SkippedEventsStay.Should().BeFalse("Fisher records no skipped events");
-            plan.TagRowsFoldWithEvents.Should().BeTrue("Fisher deletes a compacted event's tag rows before the events");
-            plan.TagTablesMayRefuse.Should().BeFalse("a tag table's foreign key never refuses a Fisher compaction");
-        }
-    }
-
-    [Fact]
-    public async Task Compaction_is_not_offered_for_an_archived_stream_an_unregistered_type_or_a_single_event()
-    {
-        (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync();
-        await using (file) using (host) using (scope)
-        {
-            CancellationToken token = TestContext.Current.CancellationToken;
-            string alias = file.Store.Options.EventGraph.AggregateAliasFor(typeof(StepLedger));
-
-            (await service.DescribeCompactionAsync(Scope(), StateOf("ledger-archived", alias, 2, archived: true), token)).Reason.Should().Be(CompactionUnavailableReason.Archived);
-            (await service.DescribeCompactionAsync(Scope(), StateOf("x", "order", 5), token)).Reason.Should().Be(CompactionUnavailableReason.AggregateNotRegistered);
-            (await service.DescribeCompactionAsync(Scope(), StateOf("x", null, 5), token)).Reason.Should().Be(CompactionUnavailableReason.Untyped);
-            (await service.DescribeCompactionAsync(Scope(), StateOf("x", alias, 1), token)).Reason.Should().Be(CompactionUnavailableReason.NothingToFold);
-        }
-    }
-
-    [Fact]
-    public async Task The_fold_check_says_whether_the_events_fold_to_an_aggregate_or_to_nothing_or_could_not_be_checked()
-    {
-        (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync();
-        await using (file) using (host) using (scope)
-        {
-            CancellationToken token = TestContext.Current.CancellationToken;
-            string alias = file.Store.Options.EventGraph.AggregateAliasFor(typeof(StepLedger));
-
-            (await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-1", alias, 4), 4, token)).Outcome.Should().Be(CompactionFoldOutcome.Folds);
-            (await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-closed", alias, 3), 3, token)).Outcome.Should().Be(CompactionFoldOutcome.FoldsToNothing);
-            (await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-closed", alias, 3), 2, token)).Outcome.Should().Be(CompactionFoldOutcome.Folds);
-
-            CompactionFold bad = await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-bad", alias, 4), 4, token);
-            bad.Outcome.Should().Be(CompactionFoldOutcome.NotChecked);
-            bad.Reason.Should().Contain("System.InvalidOperationException");
-
-            CompactionFold notOffered = await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-archived", alias, 2, archived: true), 2, token);
-            notOffered.Outcome.Should().Be(CompactionFoldOutcome.NotChecked);
-        }
-    }
-
-    [Fact]
-    public async Task The_fold_check_of_a_conjoined_stream_with_no_tenant_names_the_tenant_to_choose()
-    {
-        (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync(FisherStepFile.Mode.Tenanted);
-        await using (file) using (host) using (scope)
-        {
-            CancellationToken token = TestContext.Current.CancellationToken;
-            string alias = file.Store.Options.EventGraph.AggregateAliasFor(typeof(StepLedger));
-
-            CompactionFold noTenant = await service.CheckCompactionFoldAsync(Scope(), StateOf("ledger-1", alias, 4, tenant: FisherStepFile.Acme), 4, token);
-            CompactionFold acme = await service.CheckCompactionFoldAsync(Scope(FisherStepFile.Acme), StateOf("ledger-1", alias, 4, tenant: FisherStepFile.Acme), 4, token);
-
-            noTenant.Outcome.Should().Be(CompactionFoldOutcome.NotChecked);
-            noTenant.Reason.Should().Contain(FisherStepFile.Acme);
-            acme.Outcome.Should().Be(CompactionFoldOutcome.Folds);
         }
     }
 }

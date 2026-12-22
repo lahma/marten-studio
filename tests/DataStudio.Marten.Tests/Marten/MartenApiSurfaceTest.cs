@@ -726,7 +726,7 @@ public class MartenApiSurfaceTest
     }
 
     /// <summary>
-    /// DB-0-fix-2, B1: an operation on a tenant's database (a rewind, a stream's archive or compaction) reaches the whole
+    /// DB-0-fix-2, B1: an operation on a tenant's database (a rewind) reaches the whole
     /// database unless that database is exclusively the tenant's - and <c>DatabaseReach.IsExclusivelyTenantsAsync</c> decides
     /// that from these members.
     /// </summary>
@@ -1227,11 +1227,6 @@ public class MartenApiSurfaceTest
         aggregate.IsGenericMethodDefinition.Should().BeTrue();
         aggregate.GetParameters()[1].Name.Should().Be("version");
 
-        // Archiving is queued on the session until SaveChangesAsync, not an immediate call - which is why
-        // it returns void and needs no token.
-        RequireMethod(typeof(MartenEventStoreOperations), "ArchiveStream", typeof(Guid))
-            .ReturnType.Should().Be(typeof(void));
-        RequireMethod(typeof(MartenEventStoreOperations), "ArchiveStream", typeof(string));
         RequireProperty(typeof(IDocumentSession), "Events").PropertyType.Should().Be<MartenEventStoreOperations>();
     }
 
@@ -1911,7 +1906,6 @@ public class MartenApiSurfaceTest
         _ = await eventQueries.FetchStreamStateAsync(Guid.Empty, token);
         _ = eventQueries.QueryAllRawEvents();
         _ = await eventQueries.AggregateStreamAsync<SampleAggregate>(Guid.Empty, version: 3, token: token);
-        session.Events.ArchiveStream(Guid.Empty);
 
         // --- LINQ -------------------------------------------------------------------------------------------
         IQueryable<SampleDocument> queryable = querySession.Query<SampleDocument>();

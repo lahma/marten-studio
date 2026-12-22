@@ -47,7 +47,7 @@ public class NaturalKeyTests
         Schema = "studio_sql",
         StreamIdentity = StreamIdentity.AsGuid,
         EventColumns = ["seq_id", "id", "stream_id", "version", "data", "type", "timestamp"],
-        StreamColumns = ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id", "compacted_version"],
+        StreamColumns = ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id"],
     };
 
     [Fact]
@@ -114,7 +114,7 @@ public class NaturalKeyTests
         sql.Should().Contain("where nk.\"natural_key_value\" = @key");
         sql.Should().Contain("and (@tenant is null or nk.\"tenant_id\" = @tenant)");
         sql.Should().Contain("and (@includeArchived or s.\"is_archived\" = false)");
-        sql.Should().Contain("s.\"compacted_version\"", "a match renders as an ordinary stream row");
+        sql.Should().Contain("s.\"version\"", "a match renders as an ordinary stream row");
         sql.Should().NotContain("T-100").And.NotContain("acme");
 
         command.Parameters["key"].Value.Should().Be("T-100");

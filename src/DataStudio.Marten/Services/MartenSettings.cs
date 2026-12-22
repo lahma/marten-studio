@@ -175,13 +175,11 @@ internal sealed class MartenSettings : IStudioSettings, IStoreSettings
         {
             StudioCapability.EditDocuments => capabilities.EditDocuments,
             StudioCapability.DeleteDocuments => capabilities.DeleteDocuments,
-            StudioCapability.ArchiveStreams => capabilities.ArchiveStreams,
             StudioCapability.ManageDeadLetters => capabilities.ManageDeadLetters,
             StudioCapability.ApplySchemaChanges => capabilities.ApplySchemaChanges,
             StudioCapability.RunSql => capabilities.RunSql,
             StudioCapability.BrowseDatabase => capabilities.BrowseDatabase,
             StudioCapability.ViewDatabaseActivity => capabilities.ViewDatabaseActivity,
-            StudioCapability.CompactStreams => capabilities.CompactStreams,
             StudioCapability.RunLinqQueries => capabilities.RunLinqQueries,
             StudioCapability.ViewDefinitions => capabilities.ViewDefinitions,
             _ => throw new ArgumentOutOfRangeException(

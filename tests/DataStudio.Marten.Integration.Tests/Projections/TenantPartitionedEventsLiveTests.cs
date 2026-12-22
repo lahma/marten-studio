@@ -14,15 +14,17 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+// JasperFx.Events.Projections has an EventPage of its own; the studio's is the page's record.
+using EventPage = DataStudio.StoreKit.Services.Events.EventPage;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
 /// <summary>
-/// The two branches a store with <c>Events.UseTenantPartitionedEvents</c> takes, against a real one.
+/// The branches a store with <c>Events.UseTenantPartitionedEvents</c> takes, against a real one.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Both were written from Marten's own source and neither had ever been sent to Postgres: nothing in
+/// The first two were written from Marten's own source and neither had ever been sent to Postgres: nothing in
 /// <c>tests/</c> set the flag, so the tenant-suffix progression read and the
 /// <c>coalesce(max(seq_id), 0)</c> high-water read were pinned only by the text of the command they
 /// build. The suffix branch carries a tenancy-isolation claim, which is not a claim to leave to a string
@@ -164,7 +166,7 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
         await using AsyncServiceScope scope = Provider.CreateAsyncScope();
 
         var projections = scope.ServiceProvider.GetRequiredService<IProjectionDataService>();
-        var events = scope.ServiceProvider.GetRequiredService<DataStudio.StoreKit.Services.Events.IEventDataService>();
+        var events = scope.ServiceProvider.GetRequiredService<IEventDataService>();
 
         ProjectionsView view = await projections.GetProjectionsAsync(ScopeFor(null), Token);
         long? highest = await events.GetHighestSequenceAsync(ScopeFor(null), Token);
@@ -286,6 +288,39 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
         ]);
     }
 
+    /// <summary>
+    /// Under per-tenant sequences two tenants' streams of one id share their <c>seq_id</c>s, so with "All tenants" neither
+    /// the feed nor that stream's timeline reads anything - each says to choose a tenant - while a tenant's scope reads its
+    /// own, and an id only one tenant has reads with "All tenants" as on any store.
+    /// </summary>
+    [PostgresFact]
+    public async Task All_tenants_reads_no_feed_and_no_stream_two_tenants_share()
+    {
+        var store = Provider.GetRequiredService<IDocumentStore>();
+
+        await using AsyncServiceScope scope = Provider.CreateAsyncScope();
+        var events = scope.ServiceProvider.GetRequiredService<IEventDataService>();
+
+        Guid shared = Guid.CreateVersion7();
+        Guid alone = Guid.CreateVersion7();
+        await StartStreamAsync(store, Acme, shared);
+        await StartStreamAsync(store, AcmeCorp, shared);
+        await StartStreamAsync(store, Acme, alone);
+
+        EventPage feed = await events.GetFeedAsync(ScopeFor(null), new EventFeedRequest(), Token);
+        feed.Rows.Should().BeEmpty();
+        feed.Error!.Message.Should().Be(EventScopeRules.ReadNeedsTenant("the feed"));
+
+        EventPage timeline = await events.GetStreamEventsAsync(ScopeFor(null), shared.ToString(), 0, 50, Token);
+        timeline.Rows.Should().BeEmpty("two tenants' streams of this id would interleave by their own counters");
+        timeline.Error!.Message.Should().Contain("choose a tenant");
+
+        (await events.GetFeedAsync(ScopeFor(Acme), new EventFeedRequest(), Token)).Rows.Should().NotBeEmpty("a tenant's own feed is read");
+        (await events.GetStreamEventsAsync(ScopeFor(Acme), shared.ToString(), 0, 50, Token)).Rows.Should().HaveCount(2);
+        (await events.GetStreamEventsAsync(ScopeFor(null), alone.ToString(), 0, 50, Token)).Rows
+            .Should().HaveCount(2, "an id only one tenant has keeps working with All tenants");
+    }
+
     /// <summary>The tenants' shard rows one tenant's scope reports, in order.</summary>
     private async Task<IReadOnlyList<string>> TenantRowsAsync(string tenantId)
     {
@@ -388,16 +423,29 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
 
         for (var index = 0; index < streams; index++)
         {
-            Guid streamId = Guid.NewGuid();
-            DateTimeOffset placedAt = new(2026, 9, 14, 9, index, 0, TimeSpan.Zero);
-
-            session.Events.StartStream(
-                streamId,
-                new OrderPlaced(streamId, $"Customer {index}", placedAt),
-                new ItemAdded($"SKU-{index:000}", 1, 19.90m, placedAt.AddMinutes(1)));
+            StartStream(session, Guid.NewGuid(), index);
         }
 
         await session.SaveChangesAsync(Token);
+    }
+
+    private static async Task StartStreamAsync(IDocumentStore store, string tenantId, Guid streamId)
+    {
+        await using IDocumentSession session = store.LightweightSession(tenantId);
+
+        StartStream(session, streamId, index: 0);
+
+        await session.SaveChangesAsync(Token);
+    }
+
+    private static void StartStream(IDocumentSession session, Guid streamId, int index)
+    {
+        DateTimeOffset placedAt = new(2026, 9, 14, 9, index, 0, TimeSpan.Zero);
+
+        session.Events.StartStream(
+            streamId,
+            new OrderPlaced(streamId, $"Customer {index}", placedAt),
+            new ItemAdded($"SKU-{index:000}", 1, 19.90m, placedAt.AddMinutes(1)));
     }
 
     private async Task WriteProgressionRowAsync(string name, long sequence)

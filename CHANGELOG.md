@@ -12,6 +12,9 @@ and the calls to use instead.
     sink that reads them no longer compiles.
   - **The log:** events 9700 and 9701 name what a write was about in the property `Target`, a dead letter's id or how many were
     selected, where they named it in `Filter`, and no longer carry `Confirmed`.
+- **Removed, Marten and Fisher modules, *Archive* and *Compact* on a stream's page.** The page reads a stream and changes
+  nothing; an archived or a compacted stream reads as before.
+  - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ArchiveStreams` and `CompactStreams`.
 
 # 3.2.0
 

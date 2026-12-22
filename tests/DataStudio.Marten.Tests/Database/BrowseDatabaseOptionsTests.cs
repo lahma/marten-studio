@@ -104,7 +104,7 @@ public class BrowseDatabaseOptionsTests
     [Fact]
     public void The_reads_beyond_the_store_and_the_mutating_operations_partition_every_capability()
     {
-        // 0.4: ViewDatabaseActivity and RunLinqQueries are reads authorized like writes too; CompactStreams is a write.
+        // 0.4: ViewDatabaseActivity and RunLinqQueries are reads authorized like writes too.
         // 0.8: so is ViewDefinitions, the browser's second way into a definition - listed beside the one that implies it.
         StudioCapabilityGuard.ReadsBeyondTheStore.Should().Equal(
             StudioCapability.RunSql,
@@ -113,10 +113,10 @@ public class BrowseDatabaseOptionsTests
             StudioCapability.ViewDatabaseActivity,
             StudioCapability.RunLinqQueries);
         StudioCapabilityGuard.Mutating.Should().NotContain(StudioCapabilityGuard.ReadsBeyondTheStore);
-        StudioCapabilityGuard.Mutating.Should().Contain(StudioCapability.CompactStreams);
+        StudioCapabilityGuard.Mutating.Should().Contain(StudioCapability.ManageDeadLetters);
         StudioCapabilityGuard.Mutating.Concat(StudioCapabilityGuard.ReadsBeyondTheStore)
             .Should().BeEquivalentTo(StudioCapabilityGuard.All);
-        StudioCapabilityGuard.All.Should().HaveCount(11);
+        StudioCapabilityGuard.All.Should().HaveCount(9);
         StudioCapabilityGuard.All[^1].Should().Be(StudioCapability.ViewDefinitions, "new members go at the end of the enum");
     }
 

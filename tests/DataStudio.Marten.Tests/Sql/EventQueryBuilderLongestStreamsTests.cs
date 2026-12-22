@@ -16,7 +16,7 @@ public class EventQueryBuilderLongestStreamsTests
     {
         Schema = "studio_sql",
         StreamIdentity = StreamIdentity.AsGuid,
-        StreamColumns = ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id", "compacted_version"],
+        StreamColumns = ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id"],
     };
 
     private static EventTableInfo Minimal => new()

@@ -1883,13 +1883,7 @@ public class PageAnatomyScenarioTests(BrowserSuiteFixture fixture)
             (await page.Locator("h1").IsVisibleAsync()).Should().BeTrue("the heading is drawn");
             (await page.Locator(".ms-page-head-title > .ms-copy-button").CountAsync()).Should().Be(1);
             (await page.Locator("h1 button").CountAsync()).Should().Be(0);
-            (await page.Locator("#ms-stream-more-button").CountAsync()).Should().Be(1);
-
-            // The menu opens over the page and holds the two writes; the page keeps no section of them.
-            await page.Locator("#ms-stream-more-button").ClickAsync();
-            await page.Locator("#ms-stream-more-item-0").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
-            (await page.Locator(".ms-stream-more .ms-menu-item-label").AllInnerTextsAsync()).Select(static x => x.Trim()).Should().Equal("Archive…", "Compact…");
-            await page.Keyboard.PressAsync("Escape");
+            (await page.Locator(".ms-page-head .ms-menu").CountAsync()).Should().Be(0, "the page writes nothing, so its head has no menu of actions");
 
             await page.SetViewportSizeAsync(390, 800);
             await page.WaitForFunctionAsync("() => document.documentElement.clientWidth <= 390", null, Wait);

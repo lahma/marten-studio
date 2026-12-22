@@ -3,7 +3,7 @@ using DataStudio.Fisher.Services;
 namespace DataStudio.Fisher.Internal.Sql;
 
 /// <summary>
-/// The read time travel, the stepper and the compaction dialog's fold check make of one stream's events: whole bodies, binary bodies and every metadata column the file has, oldest first, in
+/// The read time travel and the stepper make of one stream's events: whole bodies, binary bodies and every metadata column the file has, oldest first, in
 /// pages that follow the version.
 /// </summary>
 /// <remarks>

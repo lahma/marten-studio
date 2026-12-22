@@ -232,14 +232,6 @@ internal sealed class MartenStoreText : StoreText
     public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
 
     /// <inheritdoc />
-    /// <remarks>Marten 10 has <c>UnArchiveStream</c>, which clears the archived mark on the stream and on its events and which the application's own code can call; the studio offers no un-archive.</remarks>
-    public override string ArchiveNote => "Archiving marks the stream and all of its events archived. It is a write, it is audited, and this studio has no un-archive operation: Marten's UnArchiveStream, called from the application's own code, undoes it.";
-
-    /// <inheritdoc />
-    public override string ArchiveMessage(string id) =>
-        $"Archiving marks stream {id} and every one of its events as archived. This studio has no un-archive operation, so this cannot be undone from here; Marten's UnArchiveStream, called from the application's own code, undoes it.";
-
-    /// <inheritdoc />
     public override string AggregateStreamArchived => "This stream is archived, and Marten's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Marten's own behaviour, not a limitation of this screen.";
 
     /// <inheritdoc />
@@ -367,7 +359,7 @@ internal sealed class MartenStoreText : StoreText
     /// <inheritdoc />
     public override string NoSkipColumnMessage => EventSkipping.NoColumnMessage;
 
-    // ---- Stream compaction and rewind ----
+    // ---- Rewind ----
 
     /// <inheritdoc />
     public override string RewindTenantNotAddressable(string tenant) =>
@@ -376,82 +368,6 @@ internal sealed class MartenStoreText : StoreText
     /// <inheritdoc />
     public override string SubscriptionNotRecognised(string projection, string? tenantId) =>
         "Marten did not recognise the subscription '" + projection + "'" + (string.IsNullOrEmpty(tenantId) ? string.Empty : " for tenant " + tenantId) + ", so nothing was rewound. The daemon stops the agents before it asks Marten, so check the Projections screen: " + "they may need starting again.";
-
-    /// <inheritdoc />
-    public override string TaggedStreamRefused(string? table) =>
-        "Postgres refused to delete the folded events: they carry DCB tags, and " + (string.IsNullOrEmpty(table) ? "a tag table" : table) + " references each tagged event by a foreign key with no cascade. Nothing was changed - Marten's " + "compaction is one transaction.";
-
-    /// <inheritdoc />
-    public override string CompactionArchivedBeforeRead => "Nothing was compacted: the stream was archived before Marten read it, and Marten's stream fetch never returns archived events.";
-
-    /// <inheritdoc />
-    public override string CompactionStillAt(string through, bool skipping, string planned) =>
-        "Nothing was compacted: mt_streams.compacted_version is still " + through + ". " + (skipping ? "Marten's stream fetch leaves out skipped events on this store, and up to version " + planned + " it found nothing to fold - every event after the last snapshot is a skipped one." : "Marten's stream fetch found nothing to fold up to version " + planned + ".");
-
-    /// <inheritdoc />
-    public override string CompactionWatermarkPast(string through, string planned) =>
-        "mt_streams.compacted_version is now " + through + ", past version " + planned + " that this compaction was bounded to, so another compaction of this stream ran at the same time";
-
-    /// <inheritdoc />
-    public override string CompactionLeftOut(bool skipping, string left, bool single) =>
-        skipping ? left + (single ? " is a skipped event" : " are skipped events") + ", which Marten's stream fetch leaves out, so " : "Marten's stream fetch did not return " + left + ", so ";
-
-    /// <inheritdoc />
-    public override string FoldsToNothing(string aggregateName, string version) =>
-        "The events through version " + version + " fold to no " + aggregateName + ": the stream was deleted by its own " + "aggregate. Marten leaves such a stream as it is, so there is nothing to compact.";
-
-    /// <inheritdoc />
-    public override string NothingToCompact(string aggregateName, string version) =>
-        "Nothing to compact: the events through version " + version + " fold to no " + aggregateName + " (the stream was deleted by its own aggregate), and Marten leaves such a stream as it is.";
-
-    /// <inheritdoc />
-    public override string FoldNotChecked(string aggregateName, string version, string reason) =>
-        "The studio could not check in advance whether the events through version " + version + " fold to a " + aggregateName + (string.IsNullOrWhiteSpace(reason) ? string.Empty : " (" + reason.TrimEnd().TrimEnd('.') + ")") + ". If they fold to nothing - the stream was deleted by its own aggregate - Marten leaves the stream as it is and " + "nothing is compacted; the result will say so.";
-
-    /// <inheritdoc />
-    public override string LeftAloneOutcome(string aggregateName, string version) =>
-        "left as it is: nothing was compacted. Its events through version " + version + " fold to no " + aggregateName + " - the stream was deleted by its own aggregate - and Marten leaves such a stream alone";
-
-    /// <inheritdoc />
-    public override string CompactionArchivedReason => "This stream is archived, and Marten's stream fetch never returns archived events, so compacting it would do nothing.";
-
-    /// <inheritdoc />
-    public override string CompactionNotRegisteredReason => "This stream's aggregate type is not one this store registers a single-stream projection for, so Marten has nothing it can fold the stream into here.";
-
-    /// <inheritdoc />
-    public override string CompactionEmptyStreamIdReason => "This stream's id is the empty GUID (or an empty key). Below Marten 9.51 the stream fetch reads that as no stream filter at all, so compacting it would fold and delete every event in the log; from 9.51 Marten refuses to compact it. Either way it is not offered.";
-
-    /// <inheritdoc />
-    public override string CompactionReads(string version, string name, string compacted) =>
-        $"Marten reads every event of this stream up to version {version}, folds them into {name} with the store's own aggregation, " + $"and writes the result as one {compacted} event in place of the last one - same sequence number, same version {version}.";
-
-    /// <inheritdoc />
-    public override string CompactionDeletesEarlier(string earlier, string compacted, bool wasCompacted, string compactedVersion) =>
-        wasCompacted
-            ? $"The {earlier} events before it, by the stream's version, are deleted from mt_events - including the {compacted} " + $"an earlier compaction left at version {compactedVersion}."
-            : $"The {earlier} events before it, by the stream's version, are deleted from mt_events.";
-
-    /// <inheritdoc />
-    public override string CompactionNoArchiver => "No archiver runs: Marten copies the folded events anywhere only when the caller hands it an IEventsArchiver, and the studio has none to hand it. They are gone, not moved - take a backup or an export first if they may be needed.";
-
-    /// <inheritdoc />
-    public override string CompactionVersionStays(string version, string name) =>
-        $"The stream's version stays {version}, and mt_streams.compacted_version becomes {version}. The stored {name} document, " + "if a projection keeps one, is not rewritten.";
-
-    /// <inheritdoc />
-    public override string CompactionBoundedAt(string version) =>
-        $"Only what this dialog describes is folded: Marten is told to stop at version {version}, so an event appended after the " + "dialog opened stays as it is, after the snapshot.";
-
-    /// <inheritdoc />
-    public override string CompactionOneTenant(string tenant) =>
-        $"Only tenant {tenant}'s stream with this id is touched: every statement Marten runs is narrowed to that tenant.";
-
-    /// <inheritdoc />
-    public override string CompactionTagTablesRefuse => "This store keeps DCB tags in tag tables, and each tag row references its event by a foreign key with no cascade: if any event before the last carries a tag, Postgres refuses the delete and nothing changes. (From Marten 9.51 the folded events' tag rows are deleted with them.)";
-
-    /// <inheritdoc />
-    public override string CompactionSkippedStay(string version) =>
-        "Events the daemon was told to skip are not read by Marten's stream fetch, so they are neither folded nor deleted - " + $"they stay in the stream. If the event at version {version} is one of them, the snapshot is written in place of the last " + "event before it that is not, and the stream is compacted through that version instead; the result says which.";
 
     // ---- Projections and the async daemon ----
 

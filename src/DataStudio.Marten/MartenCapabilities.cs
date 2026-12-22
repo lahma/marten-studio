@@ -18,9 +18,6 @@ public sealed class MartenCapabilities
     /// <summary>Delete, soft-delete or undelete documents.</summary>
     public bool DeleteDocuments { get; set; }
 
-    /// <summary>Archive event streams.</summary>
-    public bool ArchiveStreams { get; set; }
-
     /// <summary>Discard dead-letter events, mark events as skipped, or rewind a subscription to a sequence.</summary>
     public bool ManageDeadLetters { get; set; }
 
@@ -75,14 +72,6 @@ public sealed class MartenCapabilities
     public bool ViewDatabaseActivity { get; set; }
 
     /// <summary>
-    /// Compact event streams: replace a long stream's history with a snapshot of its aggregate, through
-    /// Marten's own <c>CompactStreamAsync</c>. It is for the people who own the event store, and it changes
-    /// what a stream's events are - the compacted events are gone from the stream, and a projection
-    /// rebuilt afterwards sees only what compaction left.
-    /// </summary>
-    public bool CompactStreams { get; set; }
-
-    /// <summary>
     /// Run LINQ queries from the Query page: a typed predicate over a document type, parsed in this process
     /// and handed to Marten's own <c>Query&lt;T&gt;()</c>, so tenancy and soft deletes stay Marten's. It
     /// changes nothing, but it evaluates an expression somebody typed inside the host application, so it
@@ -96,14 +85,12 @@ public sealed class MartenCapabilities
     {
         EditDocuments = true,
         DeleteDocuments = true,
-        ArchiveStreams = true,
         ManageDeadLetters = true,
         ApplySchemaChanges = true,
         RunSql = true,
         BrowseDatabase = true,
         ViewDefinitions = true,
         ViewDatabaseActivity = true,
-        CompactStreams = true,
         RunLinqQueries = true,
     };
 }

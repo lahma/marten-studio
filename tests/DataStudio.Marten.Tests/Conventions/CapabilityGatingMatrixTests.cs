@@ -91,15 +91,12 @@ public class CapabilityGatingMatrixTests
         new(typeof(IDocumentWriteService), nameof(IDocumentWriteService.UndeleteAsync), StudioCapability.DeleteDocuments),
         new(typeof(IDocumentWriteService), nameof(IDocumentWriteService.BulkDeleteAsync), StudioCapability.DeleteDocuments),
 
-        new(typeof(IEventDataService), nameof(IEventDataService.ArchiveStreamAsync), StudioCapability.ArchiveStreams),
         new(typeof(IEventDataService), nameof(IEventDataService.DiscardDeadLetterAsync), StudioCapability.ManageDeadLetters),
         new(typeof(IEventDataService), nameof(IEventDataService.SkipEventAsync), StudioCapability.ManageDeadLetters),
 
         // M3: the bulk skip, single Skip's path over one group's events.
         new(typeof(IEventDataService), nameof(IEventDataService.SkipDeadLetterGroupAsync), StudioCapability.ManageDeadLetters),
         new(typeof(IEventDataService), nameof(IEventDataService.RewindSubscriptionAsync), StudioCapability.ManageDeadLetters),
-        new(typeof(IEventDataService), nameof(IEventDataService.CompactStreamAsync), StudioCapability.CompactStreams),
-
 
         new(typeof(ISchemaDataService), nameof(ISchemaDataService.ApplyAsync), StudioCapability.ApplySchemaChanges),
 
@@ -211,7 +208,7 @@ public class CapabilityGatingMatrixTests
         [typeof(IDocumentWhatIfService)] = ["WhatIfAsync"],
         [typeof(IEventDataService)] =
         [
-            "AggregateAtVersionAsync", "CheckCompactionFoldAsync", "CountDeadLettersAsync", "DescribeAsync", "DescribeCompactionAsync",
+            "AggregateAtVersionAsync", "CountDeadLettersAsync", "DescribeAsync",
             "FindStreamsByNaturalKeyAsync", "GetEventBySequenceAsync", "GetEventStoreCountsAsync",
             "GetEventTagsAsync", "GetFeedAsync", "GetHighestSequenceAsync", "GetRecentStreamsAsync",
             "GetStreamAsync", "GetStreamEventsAsync", "ListAggregateCandidatesAsync", "ListDeadLettersAsync",
@@ -298,8 +295,7 @@ public class CapabilityGatingMatrixTests
     /// <remarks>
     /// <para>
     /// 0.4 lands every public-surface addition in one packet (H1), so that later packets never contend for the
-    /// API baseline - which means capabilities exist before the reads and writes that need them do (three did;
-    /// EV's compaction has since moved <c>CompactStreams</c> into <see cref="Mutating" />).
+    /// API baseline - which means capabilities exist before the reads and writes that need them do (three did).
     /// "A capability no method requires is a capability nothing enforces" is still the rule; this list is
     /// where the exception is written down, naming the packet that ends it.
     /// <see cref="A_reserved_capability_is_required_by_nothing_yet" /> fails the moment a service starts to
@@ -312,8 +308,7 @@ public class CapabilityGatingMatrixTests
     /// (<c>HealthGateTests</c>, <c>ConnectionFindingGatesTests</c>).
     /// </para>
     /// <para>
-    /// <c>CompactStreams</c> left it with EV (<c>IEventDataService.CompactStreamAsync</c>, Mutating) and
-    /// <c>RunLinqQueries</c> with F7 (<c>ILinqQueryService.RunAsync</c>), so the list is empty in 0.4; it stays as the
+    /// <c>RunLinqQueries</c> left it with F7 (<c>ILinqQueryService.RunAsync</c>), so the list is empty in 0.4; it stays as the
     /// place a capability added before its consumer is parked.
     /// </para>
     /// </remarks>

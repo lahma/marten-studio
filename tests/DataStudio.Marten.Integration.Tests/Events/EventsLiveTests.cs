@@ -481,57 +481,29 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         snapshot.Error!.Message.Should().Contain("not one of this store's aggregate types");
     }
 
-    // ------------------------------------------------------------------------------------------------
-    // Archive
-    // ------------------------------------------------------------------------------------------------
-
+    /// <summary>
+    /// An aggregate the host hides is neither offered to time travel nor replayed: its state is one the Documents browser
+    /// never shows, and a name typed into the request is answered as a type the store does not have.
+    /// </summary>
     [PostgresFact]
-    public async Task Archiving_is_refused_at_the_service_when_the_capability_is_off()
+    public async Task Time_travel_neither_offers_nor_replays_an_aggregate_the_host_hides()
     {
-        Guid id = Events.StreamIds[1];
-
-        Func<Task> archive = () => Events.ReadOnlyService.ArchiveStreamAsync(
-            Events.Scope, id.ToString(), TestContext.Current.CancellationToken);
-
-        (await archive.Should().ThrowAsync<StudioCapabilityDeniedException>())
-            .Which.Message.Should().Contain("MartenOptions.Capabilities.ArchiveStreams");
-
-        StreamState after = await Events.Service.GetStreamAsync(
-            Events.Scope, id.ToString(), TestContext.Current.CancellationToken);
-
-        after.IsArchived.Should().BeFalse("a refusal must not have changed anything");
-    }
-
-    [PostgresFact]
-    public async Task Archiving_marks_the_stream_and_writes_an_audit_entry()
-    {
-        Guid id = Events.StreamIds[3];
+        string id = Events.StreamIds[2].ToString();
+        string aggregate = typeof(OrderSummary).FullName!;
         CancellationToken token = TestContext.Current.CancellationToken;
 
-        await Events.Service.ArchiveStreamAsync(Events.Scope, id.ToString(), token);
+        (await Events.ReadOnlyService.AggregateAtVersionAsync(Events.Scope, id, aggregate, 0, token)).Found
+            .Should().BeTrue("the premise: with nothing hidden the store's own aggregate is replayed");
 
-        StreamState after = await Events.Service.GetStreamAsync(Events.Scope, id.ToString(), token);
-        after.IsArchived.Should().BeTrue();
+        IEventDataService hidden = Events.ServiceShowing(static type => type != typeof(OrderSummary));
 
-        Events.Audit.GetLatest().Should().Contain(x =>
-            x.Action == "Archive stream" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Succeeded);
-    }
+        (await hidden.ListAggregateCandidatesAsync(Events.Scope, token)).Should().NotContain(static x => x.Type == typeof(OrderSummary));
 
-    [PostgresFact]
-    public async Task A_refused_archive_is_audited_too()
-    {
-        Guid id = Events.StreamIds[4];
+        AggregateSnapshot replay = await hidden.AggregateAtVersionAsync(Events.Scope, id, aggregate, 0, token);
 
-        Func<Task> archive = () => Events.ReadOnlyService.ArchiveStreamAsync(
-            Events.Scope, id.ToString(), TestContext.Current.CancellationToken);
-
-        await archive.Should().ThrowAsync<StudioCapabilityDeniedException>();
-
-        // Recorded in the read-only container's own ring - an audit that only records what worked cannot
-        // answer the question people ask after an incident, which is what someone tried.
-        Events.ReadOnlyAudit.GetLatest().Should().Contain(x =>
-            x.Action == "Archive stream" && x.Target == id.ToString() && x.Outcome == StudioActionOutcome.Refused
-            && x.Capability == nameof(StudioCapability.ArchiveStreams));
+        replay.Found.Should().BeFalse();
+        replay.Json.Should().BeNull();
+        replay.Error!.Message.Should().Contain("not one of this store's aggregate types");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -569,7 +541,13 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         Func<Task> skip = () => Events.ReadOnlyService.SkipEventAsync(
             Events.Scope, 1, TestContext.Current.CancellationToken);
 
-        await skip.Should().ThrowAsync<StudioCapabilityDeniedException>();
+        (await skip.Should().ThrowAsync<StudioCapabilityDeniedException>())
+            .Which.Message.Should().Contain("MartenOptions.Capabilities.ManageDeadLetters");
+
+        // Recorded in the read-only container's own ring - an audit that only records what worked cannot
+        // answer the question people ask after an incident, which is what someone tried.
+        Events.ReadOnlyAudit.GetLatest().Should().Contain(static x =>
+            x.Outcome == StudioActionOutcome.Refused && x.Capability == nameof(StudioCapability.ManageDeadLetters));
     }
 
     // ------------------------------------------------------------------------------------------------

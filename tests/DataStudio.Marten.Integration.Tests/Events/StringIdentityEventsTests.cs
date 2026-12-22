@@ -299,10 +299,13 @@ public class StringIdentityEventsTests(StringIdentityStoreFixture fixture) : ICl
     }
 
     [PostgresFact]
-    public async Task A_stream_can_be_archived_by_its_string_key()
+    public async Task A_string_keyed_stream_the_application_archived_reads_as_archived()
     {
-        await Events.Service.ArchiveStreamAsync(
-            Events.Scope, StringIdentityEventsFixture.StreamToArchive, Token);
+        await using (IDocumentSession archiving = Events.Store.LightweightSession())
+        {
+            archiving.Events.ArchiveStream(StringIdentityEventsFixture.StreamToArchive);
+            await archiving.SaveChangesAsync(Token);
+        }
 
         StreamState after = await Events.Service.GetStreamAsync(
             Events.Scope, StringIdentityEventsFixture.StreamToArchive, Token);

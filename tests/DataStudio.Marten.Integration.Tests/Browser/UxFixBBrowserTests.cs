@@ -1,12 +1,10 @@
-using DataStudio.Sample.Marten.Domain;
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 
 /// <summary>
 /// 1.1-UX-FIX-B, in a browser, against the sample host: the skip link is the first Tab stop and moves focus without
-/// navigating, the LINQ tab over events runs from the Order-by box too and writes its address once per Run, and the
-/// sample's typed streams show Compact - including the one that folds to nothing.
+/// navigating, and the LINQ tab over events runs from the Order-by box too and writes its address once per Run.
 /// </summary>
 [Collection(BrowserSuite.Name)]
 public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
@@ -210,45 +208,6 @@ public class UxFixBBrowserTests(BrowserSuiteFixture fixture)
             await studio.Page.Locator(".ms-query-linq-withheld").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 30_000 });
             await studio.AssertNoSidewaysScrollAsync("the LINQ tab over events at 390 px");
             studio.AssertClean("the LINQ events list at 390 px");
-        });
-    }
-
-    [BrowserFact]
-    public async Task The_samples_typed_streams_offer_Compact_and_the_voided_one_says_it_folds_to_nothing()
-    {
-        await BrowserScenario.RunAsync(fixture.Browser, "typed-compaction", fixture.Root, "admin", async studio =>
-        {
-            const string ConfirmButton = ".ms-confirm-actions button.ms-btn-danger";
-
-            // An untyped order: no button, and the sentence where it would be.
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.OrderStreamId(1)));
-            // Compact… is an item of More actions: drawn for this stream, and its second line says why it cannot be used.
-            await studio.Page.Locator("#ms-stream-more-item-1 .ms-menu-item-detail").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
-            ((await studio.Page.Locator("#ms-stream-more-item-1 .ms-menu-item-detail").TextContentAsync()) ?? string.Empty).Trim()
-                .Should().Be("Compact is offered for streams of a known aggregate type; this stream has none.");
-
-            // A typed order that folds: the dialog's Compact stays blocked only until the id is typed.
-            Guid folds = SampleDataSeeder.TypedOrderStreamId(1);
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + folds));
-            await studio.Page.Locator("#ms-stream-more-button").ClickAsync();
-            await studio.Page.Locator("#ms-stream-more-item-1").ClickAsync();
-            await studio.Page.Locator(".ms-compact-facts").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            (await studio.Page.Locator(".ms-compact-fold-nothing").CountAsync()).Should().Be(0);
-
-            // The voided one: its aggregate deletes itself, so the dialog says it folds to nothing before any click.
-            Guid voided = SampleDataSeeder.TypedOrderStreamId(SampleDataSeeder.TypedOrderStreamCount);
-            await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + voided));
-            await studio.Page.Locator("#ms-stream-more-button").ClickAsync();
-            await studio.Page.Locator("#ms-stream-more-item-1").ClickAsync();
-
-            ILocator nothing = studio.Page.Locator(".ms-compact-fold-nothing");
-            await nothing.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-            (await nothing.InnerTextAsync()).Should().Contain("OrderSummary").And.Contain("nothing to compact");
-
-            await studio.Page.Locator("#ms-confirm-input").FillAsync(voided.ToString());
-            (await studio.Page.Locator(ConfirmButton).IsDisabledAsync()).Should().BeTrue("a stream that folds to nothing has nothing to compact");
-
-            studio.AssertClean("opening the Compact dialog on the sample's typed streams");
         });
     }
 }

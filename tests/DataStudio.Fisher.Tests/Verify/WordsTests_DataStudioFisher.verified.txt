@@ -534,9 +534,6 @@ The edit changes the document's id, so it was refused.
 [ApplySchemaAction]
 Apply schema changes
 
-[ArchiveOutcome]
-archived
-
 [CursorInvalid]
 The page the address names is not one this list issued: open the collection again.
 
@@ -557,21 +554,6 @@ Subscriptions could not be read from this store's options.
 
 [FlowUnreadableInput]
 The studio cannot read which event types this declares, so it is shown as fed every event.
-
-[FoldCheckNoEvents]
-the studio's read found no events to fold
-
-[FoldCheckNotAddressable]
-the stream's id cannot be addressed
-
-[FoldCheckNotInScope]
-the stream is not in this scope
-
-[FoldCheckNotOffered]
-the stream is not offered for compaction
-
-[FoldCheckNotRead]
-the studio cannot read this stream's events the way Fisher does
 
 [HighWaterNotExplained]
 Fisher numbers its events from the events table's own key, so no open transaction can hold a gap, and a SQLite file has no sessions or locks to ask: there is nothing to explain here.
@@ -717,12 +699,6 @@ The document was not deleted; nothing was changed.
 [WriteVersionUnreadable]
 This row's version cannot be read, so the save cannot be checked against a concurrent change and will be refused.
 
-[ArchiveAlreadyArchived("<id>")]
-Stream '<id>' is archived already. Nothing was written.
-
-[ArchiveNotConfirmed("<id>")]
-Archiving stream '<id>' was saved, but the stream does not read back as archived. Reload the page to see what the stream holds now.
-
 [BudgetSpentTitle(3)]
 the 3-second budget for this page was spent before this was read
 
@@ -731,15 +707,6 @@ Collection '<alias>' has no table in this database yet: Fisher creates '<table>'
 
 [CollectionTableNotFishers("<alias>", "<table>")]
 The table '<table>' of collection '<alias>' has no id or data column, so it is not the table Fisher writes, and the studio does not read it.
-
-[CompactionReadBackFailed("<exceptionType>")]
-the stream could not be read back (<exceptionType>)
-
-[CompactionRefusedByFisher("<detail>")]
-Fisher refused the compaction and nothing was compacted: <detail>
-
-[CompactionRefusedByFisherAudit("<exceptionType>")]
-Fisher refused the compaction (<exceptionType>); nothing was compacted.
 
 [DaemonExternallyManaged("<storeKey>")]
 The async projections of Fisher store '<storeKey>' are run by an external system (its daemon mode is ExternallyManaged), and which node runs each agent is that system's to say.
@@ -789,9 +756,6 @@ Event 1234 (<eventType>) is an event type the store upcasts before a projection 
 [EventNotMapped(1234, "<eventType>")]
 Event 1234 (<eventType>) is not mapped in this process: its stored .NET type is not one of the store's event types here. It is not folded, and the studio does not register it on the application's store to find out.
 
-[EventWriteNoSessionFactory("<storeKey>")]
-Fisher store '<storeKey>' offers the studio no way to open a session pinned to one of its files, so nothing was written.
-
 [FlowCouldNotDescribe("<exceptionType>")]
 could not describe its event types: <exceptionType>
 
@@ -800,12 +764,6 @@ could not describe what it writes: <exceptionType>
 
 [FlowCouldNotListMembers("<exceptionType>")]
 could not list its members: <exceptionType>
-
-[FoldCheckOverBudget("<seconds>")]
-it took longer than the studio's query timeout of <seconds> s
-
-[FoldCheckThrew("<exceptionType>")]
-the fold threw <exceptionType>
 
 [FoldOverBudget("<what>", "<seconds>")]
 <what> took longer than the studio's query timeout (<seconds> s), so it was stopped. Each window folds every event before it; a stream this long, or a projection this slow, needs a longer FisherOptions.QueryTimeout.

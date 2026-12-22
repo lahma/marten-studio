@@ -169,8 +169,8 @@ opts.Projections.Snapshot<YourAggregate>(SnapshotLifecycle.Inline);
 
 That keeps the aggregate as a document, updated in the appending transaction, so a fetch reads one row and only
 the events after it; rebuild the snapshot projection once to fill it on an existing store. `SnapshotLifecycle.Async`
-keeps it off the append path instead. Stream compaction, on a stream's page behind `CompactStreams`, folds an old
-stream's history into one event.
+keeps it off the append path instead. Compacting an old stream with Marten's own
+`session.Events.CompactStreamAsync<T>` folds its history into one event, and deletes the events it folds.
 
 ### On demand: the 20 longest streams
 
@@ -270,7 +270,7 @@ A stream its own aggregate deleted (`ShouldDelete`, `DeleteEvent<T>`) folds to n
 (JasperFx/marten#5797) compaction wrote that nothing as the snapshot all the same: it deleted the stream's whole history and put one
 `Compacted<T>` event holding `null` in its place. No projection and no replay can make anything of it, and Marten
 cannot rebuild the events it replaced. From 9.57 the stream is left alone - Marten logs an information line and
-queues nothing - so a compaction run by Marten 9.57.0 or later, the studio's included, never does this. E09 finds the
+queues nothing - so a compaction run by Marten 9.57.0 or later never does this. E09 finds the
 streams an older Marten did it to.
 
 **Restore those streams** from a backup, or from wherever an archiver copied them before they were compacted. There

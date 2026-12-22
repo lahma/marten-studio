@@ -10,9 +10,6 @@
 [AggregateStreamArchived]
 <AggregateStreamArchived>
 
-[ArchiveNote]
-<ArchiveNote>
-
 [ArchivedStreamNote]
 <ArchivedStreamNote>
 
@@ -21,24 +18,6 @@
 
 [ColumnTypeHeader]
 <ColumnTypeHeader>
-
-[CompactionArchivedBeforeRead]
-<CompactionArchivedBeforeRead>
-
-[CompactionArchivedReason]
-<CompactionArchivedReason>
-
-[CompactionEmptyStreamIdReason]
-<CompactionEmptyStreamIdReason>
-
-[CompactionNoArchiver]
-<CompactionNoArchiver>
-
-[CompactionNotRegisteredReason]
-<CompactionNotRegisteredReason>
-
-[CompactionTagTablesRefuse]
-<CompactionTagTablesRefuse>
 
 [ConjoinedCall]
 <ConjoinedCall>
@@ -355,56 +334,11 @@ A tenant's row counts the collections that are not tenanted only where its datab
 [AggregateVersionPastEnd("<streamVersion>", "<version>")]
 <AggregateVersionPastEnd(<streamVersion>, <version>)>
 
-[ArchiveMessage("<id>")]
-<ArchiveMessage(<id>)>
-
 [BatchOverrideReason("<runtimeName>", "<overridden>")]
 <BatchOverrideReason(<runtimeName>, <overridden>)>
 
 [BulkSoftDeleteMessage("<alias>")]
 <BulkSoftDeleteMessage(<alias>)>
-
-[CompactionBoundedAt("<version>")]
-<CompactionBoundedAt(<version>)>
-
-[CompactionDeletesEarlier("<earlier>", "<compacted>", false, "<compactedVersion>")]
-<CompactionDeletesEarlier(<earlier>, <compacted>, False, <compactedVersion>)>
-
-[CompactionDeletesEarlier("<earlier>", "<compacted>", true, "<compactedVersion>")]
-<CompactionDeletesEarlier(<earlier>, <compacted>, True, <compactedVersion>)>
-
-[CompactionLeftOut(false, "<left>", false)]
-<CompactionLeftOut(False, <left>, False)>
-
-[CompactionLeftOut(false, "<left>", true)]
-<CompactionLeftOut(False, <left>, True)>
-
-[CompactionLeftOut(true, "<left>", false)]
-<CompactionLeftOut(True, <left>, False)>
-
-[CompactionLeftOut(true, "<left>", true)]
-<CompactionLeftOut(True, <left>, True)>
-
-[CompactionOneTenant("<tenant>")]
-<CompactionOneTenant(<tenant>)>
-
-[CompactionReads("<version>", "<name>", "<compacted>")]
-<CompactionReads(<version>, <name>, <compacted>)>
-
-[CompactionSkippedStay("<version>")]
-<CompactionSkippedStay(<version>)>
-
-[CompactionStillAt("<through>", false, "<planned>")]
-<CompactionStillAt(<through>, False, <planned>)>
-
-[CompactionStillAt("<through>", true, "<planned>")]
-<CompactionStillAt(<through>, True, <planned>)>
-
-[CompactionVersionStays("<version>", "<name>")]
-<CompactionVersionStays(<version>, <name>)>
-
-[CompactionWatermarkPast("<through>", "<planned>")]
-<CompactionWatermarkPast(<through>, <planned>)>
 
 [DeadLetterParkingNoticeFor(Park, Park)]
 <DeadLetterParkingNotice>
@@ -427,29 +361,14 @@ On this store, a failing apply parks the identity (or pauses the projection wher
 [ExplicitCoordination("<running>")]
 <ExplicitCoordination(<running>)>
 
-[FoldNotChecked("<aggregateName>", "<version>", "")]
-<FoldNotChecked(<aggregateName>, <version>, )>
-
-[FoldNotChecked("<aggregateName>", "<version>", "<reason>.")]
-<FoldNotChecked(<aggregateName>, <version>, <reason>.)>
-
 [FoldedFromTheStartReason("<aggregateName>", "<runtimeName>")]
 <FoldedFromTheStartReason(<aggregateName>, <runtimeName>)>
-
-[FoldsToNothing("<aggregateName>", "<version>")]
-<FoldsToNothing(<aggregateName>, <version>)>
 
 [ForeignCoordination("<running>")]
 <ForeignCoordination(<running>)>
 
 [HStoreIndexBacked("<indexName>")]
 <HStoreIndexBacked(<indexName>)>
-
-[LeftAloneOutcome("<aggregateName>", "<version>")]
-<LeftAloneOutcome(<aggregateName>, <version>)>
-
-[NothingToCompact("<aggregateName>", "<version>")]
-<NothingToCompact(<aggregateName>, <version>)>
 
 [OrphanRemovalCall("<name>")]
 <OrphanRemovalCall(<name>)>
@@ -516,12 +435,6 @@ This store has no projection named <projection>, so there is no list of parked i
 
 [TagTableNoIndex("<table>")]
 <TagTableNoIndex(<table>)>
-
-[TaggedStreamRefused(null)]
-<TaggedStreamRefused()>
-
-[TaggedStreamRefused("<table>")]
-<TaggedStreamRefused(<table>)>
 
 [TagsDeferred("<table>", 1234567)]
 <TagsDeferred(<table>, 1234567)>

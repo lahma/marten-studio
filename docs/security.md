@@ -2,8 +2,7 @@
 
 Data Studio is an admin UI that runs *inside* your application, with your application's own
 `IDocumentStore` and your application's own database credentials. With the Marten module it can read and edit every
-document in every Marten store in the process, archive event streams, control the projection daemon, apply schema
-migrations and run SQL. Nothing about that is incidental — it is what an admin UI is for — so the whole
+document in every Marten store in the process, apply schema migrations and run SQL. Nothing about that is incidental — it is what an admin UI is for — so the whole
 design is about making every one of those powers something you turned on deliberately, refused in the
 place where the operation happens, and recorded whether it succeeded or not.
 
@@ -14,7 +13,7 @@ Kafka module reads the clusters the application's own credentials can describe, 
 module's, because SQLite has no read-only transaction and no statement timeout, and runs in the application's own process: the connection is the guard
 ([sqlite.md](sqlite.md#the-guard), D52), the console runs one statement on it under limits and is refused on a SQLite older than 3.50.2
 ([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. The Fisher module reads Fisher's SQLite files through the same connection and the same guard, never provisions
-to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through eight capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
+to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through three capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
 Everything below holds for the Marten and
 Postgres modules unless a section says otherwise; [The Postgres module](#the-postgres-module) says what differs, [The SQLite module](#the-sqlite-module) what the
 SQLite module's security model is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
@@ -161,17 +160,17 @@ application is being built.
 
 ## The capability model
 
-Eleven flags on `MartenCapabilities`, every one `false` by default:
+Nine flags on `MartenCapabilities`, every one `false` by default:
 
-`EditDocuments`, `DeleteDocuments`, `ArchiveStreams`, `ManageDeadLetters`, `ApplySchemaChanges`, `RunSql`,
-`BrowseDatabase`, `ViewDefinitions`, `ViewDatabaseActivity`, `CompactStreams`, `RunLinqQueries`.
+`EditDocuments`, `DeleteDocuments`, `ManageDeadLetters`, `ApplySchemaChanges`, `RunSql`, `BrowseDatabase`,
+`ViewDefinitions`, `ViewDatabaseActivity`, `RunLinqQueries`.
 
 Five of them are reads rather than writes — `RunSql`, `BrowseDatabase` and `ViewDefinitions` read beyond what Marten
 declares, `ViewDatabaseActivity` reads other sessions and their statements, and `RunLinqQueries` evaluates an
 expression somebody typed — and they are treated as writes for authorization, because they are the dangerous
-reads. `CompactStreams` is a write that deletes events: what it does is in [`compaction.md`](compaction.md).
+reads.
 
-`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all eleven whatever
+`MartenCapabilities.All()` is the one-line, greppable opt-in. `MartenOptions.ReadOnly` overrides all nine whatever
 they say, and so does `DataStudioOptions.ReadOnly`, which overrides every module's capabilities alike. A module's switch
 turns off that module's only: it never turns another module's capabilities off, so a host that wants the Kafka module read-only
 sets the shell's.
@@ -641,12 +640,12 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
 ## The Fisher module
 
 The Fisher module has the three layers and the switches of the others (`FisherOptions.StoreAuthorizationPolicy` against a `FisherStoreResource(Store, Database, TenantId, Capability)`,
-`WriteAuthorizationPolicy`, `ReadOnly`) and eleven capabilities, all off: eight that change a store and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`).
+`WriteAuthorizationPolicy`, `ReadOnly`) and six capabilities, all off: three that change a store and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`).
 What differs from the Marten module is the engine under it:
 
 - **A read never provisions (D54).** The module reads Fisher's tables with its own statements on the SQLite module's connection, which is the guard (D52, above), and calls nothing of Fisher, JasperFx or
   Weasel that creates a file or a table, migrates, opens a session or registers a tenant. A tenant whose file does not exist is listed and never opened.
-- **A change is a capability's and Fisher's.** An edit, a delete, an archive, a compaction and a schema change each pass the capability, the scope
+- **A change is a capability's and Fisher's.** An edit, a delete and a schema change each pass the capability, the scope
   and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page applies one file at a time, behind a typed confirmation, and Fisher's migration
   can rebuild a table or drop a column: it is not additive. The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
 - **Dead letters are read-only**, because Fisher 2.0.0 has no operation for them.
@@ -1015,8 +1014,8 @@ tenant volumes" (`ViewDatabaseActivity`, 9265) is Tenants' first read in a circu
 estimates and newest events that compare tenants; Tenants shows tenant ids at the picker's gate and its estimates and
 last events at the activity gate, and reads nothing for a visitor below it. A press, a run or a plan the studio refuses before it hands the operation to the database - a gate the visitor does not pass, a name
 the studio's own rule refuses - is a refusal and is 9232; one whose operation was handed to the database and was cut, rejected or refused by it (a role that may not read, a missing extension, a timeout) is a failure and
-is 9201. A read the studio makes first, to apply a rule of its own, does not turn that rule's refusal into a failure: a stream id two tenants hold, compaction's plan (except an archived stream, which the action does not apply to as it now stands: a failure, as is a version the stream is not at), tenant and confirmation, archive's
-"not in this scope", and the foreign-key what-if's not-found, partitioned, cast and unquotable refusals stay refusals, though they read before they say no. A diagnostics API call is not audited
+is 9201. A read the studio makes first, to apply a rule of its own, does not turn that rule's refusal into a failure: a skip of an event outside the scope, and the foreign-key what-if's
+not-found, partitioned, cast and unquotable refusals stay refusals, though they read before they say no. A diagnostics API call is not audited
 (event 9250, at Debug, codes and counts only).
 
 ## The Wolverine module

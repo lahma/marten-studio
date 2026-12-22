@@ -168,12 +168,8 @@ internal static class EventQueryBuilder
         ["tenant_id", "mt_dotnet_type", "is_archived", "is_skipped", "correlation_id", "causation_id", "headers", "user_name", "tags"];
 
     /// <summary>The columns the stream list selects, when they exist.</summary>
-    /// <remarks>
-    /// <c>compacted_version</c> is Marten 9's compaction watermark (<c>StreamsTable.CompactedVersionColumn</c>,
-    /// unconditional at 9.39.0): the stream detail page reads it to know whether there is anything left to fold.
-    /// </remarks>
     private static readonly string[] StreamColumns =
-        ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id", "compacted_version"];
+        ["id", "type", "version", "timestamp", "created", "is_archived", "tenant_id"];
 
     /// <summary>The stream list's select list, for the other stream reads that render as stream rows.</summary>
     internal static IReadOnlyList<string> StreamSelectColumns => StreamColumns;

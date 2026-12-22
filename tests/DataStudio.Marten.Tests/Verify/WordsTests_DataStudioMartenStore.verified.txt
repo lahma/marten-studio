@@ -10,9 +10,6 @@ Marten's aggregator answers nothing after this event: the aggregate is deleted h
 [AggregateStreamArchived]
 This stream is archived, and Marten's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Marten's own behaviour, not a limitation of this screen.
 
-[ArchiveNote]
-Archiving marks the stream and all of its events archived. It is a write, it is audited, and this studio has no un-archive operation: Marten's UnArchiveStream, called from the application's own code, undoes it.
-
 [ArchivedStreamNote]
 Its events are still here and are still replayable, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.
 
@@ -21,24 +18,6 @@ The column and the JSON disagree. Something wrote this row without going through
 
 [ColumnTypeHeader]
 Postgres type
-
-[CompactionArchivedBeforeRead]
-Nothing was compacted: the stream was archived before Marten read it, and Marten's stream fetch never returns archived events.
-
-[CompactionArchivedReason]
-This stream is archived, and Marten's stream fetch never returns archived events, so compacting it would do nothing.
-
-[CompactionEmptyStreamIdReason]
-This stream's id is the empty GUID (or an empty key). Below Marten 9.51 the stream fetch reads that as no stream filter at all, so compacting it would fold and delete every event in the log; from 9.51 Marten refuses to compact it. Either way it is not offered.
-
-[CompactionNoArchiver]
-No archiver runs: Marten copies the folded events anywhere only when the caller hands it an IEventsArchiver, and the studio has none to hand it. They are gone, not moved - take a backup or an export first if they may be needed.
-
-[CompactionNotRegisteredReason]
-This stream's aggregate type is not one this store registers a single-stream projection for, so Marten has nothing it can fold the stream into here.
-
-[CompactionTagTablesRefuse]
-This store keeps DCB tags in tag tables, and each tag row references its event by a foreign key with no cascade: if any event before the last carries a tag, Postgres refuses the delete and nothing changes. (From Marten 9.51 the folded events' tag rows are deleted with them.)
 
 [ConjoinedCall]
 MultiTenanted()
@@ -355,56 +334,11 @@ mt_version
 [AggregateVersionPastEnd("<streamVersion>", "<version>")]
 This stream ends at version <streamVersion>, and version <version> is past it. Marten returns nothing rather than the last state it had.
 
-[ArchiveMessage("<id>")]
-Archiving marks stream <id> and every one of its events as archived. This studio has no un-archive operation, so this cannot be undone from here; Marten's UnArchiveStream, called from the application's own code, undoes it.
-
 [BatchOverrideReason("<runtimeName>", "<overridden>")]
 <runtimeName> overrides <overridden>, which Marten hands a whole batch of events at once - so each step is folded from the stream's first event, as Marten's own aggregate of the stream up to it would be.
 
 [BulkSoftDeleteMessage("<alias>")]
 '<alias>' is soft-deleted, so these rows stay in the table and Marten's own queries stop returning them. Each one can be undeleted from its own page.
-
-[CompactionBoundedAt("<version>")]
-Only what this dialog describes is folded: Marten is told to stop at version <version>, so an event appended after the dialog opened stays as it is, after the snapshot.
-
-[CompactionDeletesEarlier("<earlier>", "<compacted>", false, "<compactedVersion>")]
-The <earlier> events before it, by the stream's version, are deleted from mt_events.
-
-[CompactionDeletesEarlier("<earlier>", "<compacted>", true, "<compactedVersion>")]
-The <earlier> events before it, by the stream's version, are deleted from mt_events - including the <compacted> an earlier compaction left at version <compactedVersion>.
-
-[CompactionLeftOut(false, "<left>", false)]
-Marten's stream fetch did not return <left>, so 
-
-[CompactionLeftOut(false, "<left>", true)]
-Marten's stream fetch did not return <left>, so 
-
-[CompactionLeftOut(true, "<left>", false)]
-<left> are skipped events, which Marten's stream fetch leaves out, so 
-
-[CompactionLeftOut(true, "<left>", true)]
-<left> is a skipped event, which Marten's stream fetch leaves out, so 
-
-[CompactionOneTenant("<tenant>")]
-Only tenant <tenant>'s stream with this id is touched: every statement Marten runs is narrowed to that tenant.
-
-[CompactionReads("<version>", "<name>", "<compacted>")]
-Marten reads every event of this stream up to version <version>, folds them into <name> with the store's own aggregation, and writes the result as one <compacted> event in place of the last one - same sequence number, same version <version>.
-
-[CompactionSkippedStay("<version>")]
-Events the daemon was told to skip are not read by Marten's stream fetch, so they are neither folded nor deleted - they stay in the stream. If the event at version <version> is one of them, the snapshot is written in place of the last event before it that is not, and the stream is compacted through that version instead; the result says which.
-
-[CompactionStillAt("<through>", false, "<planned>")]
-Nothing was compacted: mt_streams.compacted_version is still <through>. Marten's stream fetch found nothing to fold up to version <planned>.
-
-[CompactionStillAt("<through>", true, "<planned>")]
-Nothing was compacted: mt_streams.compacted_version is still <through>. Marten's stream fetch leaves out skipped events on this store, and up to version <planned> it found nothing to fold - every event after the last snapshot is a skipped one.
-
-[CompactionVersionStays("<version>", "<name>")]
-The stream's version stays <version>, and mt_streams.compacted_version becomes <version>. The stored <name> document, if a projection keeps one, is not rewritten.
-
-[CompactionWatermarkPast("<through>", "<planned>")]
-mt_streams.compacted_version is now <through>, past version <planned> that this compaction was bounded to, so another compaction of this stream ran at the same time
 
 [DeadLetterParkingNoticeFor(Park, Park)]
 This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors are both Park, Marten 10's default). Neither parking nor pausing writes a dead letter, so those failures are not listed here. Discarding a parked identity writes a dead letter for each of its events that still fails. Parked identities are Marten's own list.
@@ -427,29 +361,14 @@ The projection registers <eventTypeName> with DeleteEvent<T>(), which Marten's a
 [ExplicitCoordination("<running>")]
 MartenDaemonModeIsSolo(): a coordinator with no leadership loop. An agent runs once something starts it, and nothing restarts one that stops. It runs <running> now.
 
-[FoldNotChecked("<aggregateName>", "<version>", "")]
-The studio could not check in advance whether the events through version <version> fold to a <aggregateName>. If they fold to nothing - the stream was deleted by its own aggregate - Marten leaves the stream as it is and nothing is compacted; the result will say so.
-
-[FoldNotChecked("<aggregateName>", "<version>", "<reason>.")]
-The studio could not check in advance whether the events through version <version> fold to a <aggregateName> (<reason>). If they fold to nothing - the stream was deleted by its own aggregate - Marten leaves the stream as it is and nothing is compacted; the result will say so.
-
 [FoldedFromTheStartReason("<aggregateName>", "<runtimeName>")]
 Marten folds <aggregateName> through <runtimeName>, which is not a projection whose fold the studio has read to be one event at a time - so each step is folded from the stream's first event, as Marten's own aggregate of the stream up to it would be.
-
-[FoldsToNothing("<aggregateName>", "<version>")]
-The events through version <version> fold to no <aggregateName>: the stream was deleted by its own aggregate. Marten leaves such a stream as it is, so there is nothing to compact.
 
 [ForeignCoordination("<running>")]
 A projection coordinator that is not Marten's own runs this daemon, and Data Studio cannot tell how it distributes agents between nodes. This node's daemon runs <running> now.
 
 [HStoreIndexBacked("<indexName>")]
 Index-backed: the GIN index <indexName> on mt_events.tags serves the @> containment the filter uses.
-
-[LeftAloneOutcome("<aggregateName>", "<version>")]
-left as it is: nothing was compacted. Its events through version <version> fold to no <aggregateName> - the stream was deleted by its own aggregate - and Marten leaves such a stream alone
-
-[NothingToCompact("<aggregateName>", "<version>")]
-Nothing to compact: the events through version <version> fold to no <aggregateName> (the stream was deleted by its own aggregate), and Marten leaves such a stream as it is.
 
 [OrphanRemovalCall("<name>")]
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<name>");
@@ -516,12 +435,6 @@ Marten did not recognise the subscription '<projection>' for tenant <tenantId>, 
 
 [TagTableNoIndex("<table>")]
 No index on <table> leads with value - Marten declares its primary key that way, so this database differs from the store's configuration - and the filter reads the whole tag table.
-
-[TaggedStreamRefused(null)]
-Postgres refused to delete the folded events: they carry DCB tags, and a tag table references each tagged event by a foreign key with no cascade. Nothing was changed - Marten's compaction is one transaction.
-
-[TaggedStreamRefused("<table>")]
-Postgres refused to delete the folded events: they carry DCB tags, and <table> references each tagged event by a foreign key with no cascade. Nothing was changed - Marten's compaction is one transaction.
 
 [TagsDeferred("<table>", 1234567)]
 Tags are not shown yet: <table> holds more than 1,234,567 rows (MartenOptions.ExactCountThreshold), and a tag table is keyed by value rather than by event, so finding one page's tags reads the whole table. Load them to pay that once, for the events on the page now; events that arrive later are shown without tags until you load again.

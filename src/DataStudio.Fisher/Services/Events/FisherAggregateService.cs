@@ -11,12 +11,10 @@ using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Services.Json;
 using DataStudio.StoreKit.Services.Events;
 
-using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
-
 namespace DataStudio.Fisher.Services.Events;
 
 /// <summary>
-/// Time travel, the projection stepper and the compaction dialog's reads over a Fisher store: a stream's events read with the module's own SQL on the guarded connection, folded with Fisher's own
+/// Time travel and the projection stepper over a Fisher store: a stream's events read with the module's own SQL on the guarded connection, folded with Fisher's own
 /// aggregator, and no session opened (D54).
 /// </summary>
 /// <remarks>
@@ -315,109 +313,6 @@ internal sealed class FisherAggregateService
         catch (Exception exception) when (IsReadFailure(exception))
         {
             return new StepSearch { Path = display, AfterVersion = after, Error = Describe(exception, "search the stream") };
-        }
-    }
-
-    /// <summary>Whether one stream can be compacted from here, and every fact the confirmation dialog states.</summary>
-    /// <param name="scope">The store, database and tenant.</param>
-    /// <param name="stream">The stream the page has read.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    public async Task<CompactionPlan> DescribeCompactionAsync(StudioScope scope, StreamState stream, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        ArgumentNullException.ThrowIfNull(stream);
-
-        try
-        {
-            // The scope is still resolved - the store policy is asked, and the options are this store's - but the stream is the one the page has just read, not a second read of the same row.
-            // Nothing here is trusted by a write: the compaction reads the stream again.
-            FisherResolvedScope resolved = await scopes.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-
-            return FisherCompactionAggregates.Assess(resolved.Store, resolved.TenantId, stream).Plan;
-        }
-        catch (Exception exception) when (IsReadFailure(exception))
-        {
-            return CompactionPlan.Failed(stream.Id, Describe(exception, "describe the stream's compaction"));
-        }
-    }
-
-    /// <summary>Folds the stream through the version the compaction dialog described, so the dialog can say before the click that the events fold to no aggregate.</summary>
-    /// <param name="scope">The store, database and tenant.</param>
-    /// <param name="stream">The stream the page has just read.</param>
-    /// <param name="version">The version the dialog described.</param>
-    /// <param name="cancellationToken">Cancels the read and the fold.</param>
-    public async Task<CompactionFold> CheckCompactionFoldAsync(StudioScope scope, StreamState stream, long version, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-        ArgumentNullException.ThrowIfNull(stream);
-
-        try
-        {
-            // Gated as time travel is: the scope is resolved (the store policy is asked) and nothing more. The fold reads events the visitor may already read on this very page.
-            FisherResolvedScope resolved = await scopes.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
-            StoreOptions options = resolved.Store.Options;
-
-            (CompactionPlan plan, CompactionAggregate? aggregate) = FisherCompactionAggregates.Assess(resolved.Store, resolved.TenantId, stream);
-
-            if (aggregate is null)
-            {
-                return CompactionFold.NotChecked(version, plan.Explanation ?? FisherWords.FoldCheckNotOffered);
-            }
-
-            if (Parse(options, stream.Id) is not null || StreamCompactionRules.IsWholeLogId(ParsedId(options, stream.Id)))
-            {
-                return CompactionFold.NotChecked(version, FisherWords.FoldCheckNotAddressable);
-            }
-
-            using CancellationTokenSource budget = Budget(cancellationToken);
-
-            try
-            {
-                object parsedId = ParsedId(options, stream.Id);
-                ReplayRead replay = await ReadReplayAsync(resolved, parsedId, version > 0 ? version : null, budget.Token).ConfigureAwait(false);
-
-                if (replay.NeedsTenant)
-                {
-                    return CompactionFold.NotChecked(version, StreamCompactionRules.TenantRequired(stream.TenantId));
-                }
-
-                if (replay.Stream is null)
-                {
-                    return CompactionFold.NotChecked(version, FisherWords.FoldCheckNotInScope);
-                }
-
-                if (replay.TooLong)
-                {
-                    return CompactionFold.NotChecked(version, FisherWords.ReplayTooLong(MaxReplayEvents.ToString("N0", CultureInfo.InvariantCulture)));
-                }
-
-                if (replay.Events.Count == 0)
-                {
-                    return CompactionFold.NotChecked(version, FisherWords.FoldCheckNoEvents);
-                }
-
-                object? folded = await FisherAggregateFolders.FolderFor(aggregate.Type).FoldAsync(options, null, replay.Events, budget.Token).ConfigureAwait(false);
-
-                return folded is null ? CompactionFold.ToNothing(version) : CompactionFold.Folds(version);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                return CompactionFold.NotChecked(version, FisherWords.FoldCheckOverBudget(Seconds()));
-            }
-            catch (FisherUnfoldableEventException unfoldable)
-            {
-                // The studio's own sentence about the event it would not fold; the dialog's wording takes it as the reason.
-                return CompactionFold.NotChecked(version, unfoldable.Message);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
-            {
-                // A projection's own code or the read failed. Nothing about it is shown but where it came from.
-                return CompactionFold.NotChecked(version, FisherWords.FoldCheckThrew(StepFailure.From(exception).ExceptionType));
-            }
-        }
-        catch (Exception exception) when (IsReadFailure(exception))
-        {
-            return CompactionFold.NotChecked(version, Describe(exception, "fold the stream before compacting it").Display);
         }
     }
 
@@ -794,7 +689,7 @@ internal sealed class FisherAggregateService
         }
 
         // Which no stream filter can be limited to: the replay never reads it.
-        return StreamCompactionRules.IsWholeLogId(options.EventGraph.StreamIdentity, streamId)
+        return EventScopeRules.IsWholeLogId(options.EventGraph.StreamIdentity, streamId)
             ? new FisherUnfoldableEventException(FisherWords.ReplayEmptyStreamId)
             : null;
     }

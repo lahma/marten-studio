@@ -24,7 +24,7 @@ internal static class DevUsers
     /// <summary>May run SQL in the console (<c>RunSql</c>).</summary>
     public const string SqlScope = "studio:sql";
 
-    /// <summary>May change documents and event streams (<c>EditDocuments</c>, <c>DeleteDocuments</c>, <c>ArchiveStreams</c>, <c>CompactStreams</c>).</summary>
+    /// <summary>May change documents (<c>EditDocuments</c>, <c>DeleteDocuments</c>).</summary>
     public const string WriteScope = "studio:write";
 
     /// <summary>May apply schema changes (<c>ApplySchemaChanges</c>).</summary>

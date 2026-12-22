@@ -1,4 +1,3 @@
-using DataStudio.Sample.Marten.Domain;
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
@@ -59,8 +58,8 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
     /// <summary>
     /// A typed confirmation from the keyboard (1.2-UX-FIX-FU): Confirm is aria-disabled, not disabled, until the phrase matches, so Tab
     /// lands on it whatever the round trip - typed and Tab pressed with no wait for it to enable - and a press on it before the phrase
-    /// matches does nothing (bUnit proves that half). Nothing is confirmed. The dialog is a stream's Compact, which asks for the stream id
-    /// (3.2.0 removed the projection Rebuild this was first written against).
+    /// matches does nothing (bUnit proves that half). Nothing is confirmed. The dialog is a dead letter's Rewind, which asks for the
+    /// projection's name.
     /// </summary>
     [BrowserFact]
     public Task Tab_after_typing_the_phrase_of_a_confirmation_lands_on_Confirm_with_no_wait() =>
@@ -68,20 +67,16 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
         {
             IPage page = studio.Page;
             await page.SetViewportSizeAsync(1280, 900);
-            await OpenCompactAsync(studio);
+            await studio.OpenRewindDialogAsync(fixture.Root.StudioUrl("marten/events/dead-letters"));
 
             // The phrase is the dialog's own.
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
-
-            // While the fold check runs, Confirm is disabled outright (a blocked reason, not the phrase): Tab would pass it. The typed order
-            // folds, so the block lifts, and what is left is the phrase's aria-disabled.
-            await page.WaitForFunctionAsync("() => !document.querySelector('.ms-confirm-actions .ms-btn-danger').disabled", null, Wait);
 
             const string FocusedText = "() => document.activeElement.textContent.trim()";
 
             // Before the match: Confirm is reachable by Tab, says it is disabled, and pressing it does nothing.
             await page.Keyboard.PressAsync("Tab");
-            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Compact", "Tab from an empty box lands on Confirm");
+            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Rewind", "Tab from an empty box lands on Confirm");
             (await page.Locator(".ms-confirm-actions .ms-btn-danger").GetAttributeAsync("aria-disabled")).Should().Be("true");
 
             // (That a press on Confirm before the phrase matches confirms nothing is proved in bUnit, where the owner can be counted.)
@@ -92,7 +87,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
             await page.Keyboard.TypeAsync(name);
             await page.Keyboard.PressAsync("Tab");
 
-            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Compact", "Tab after the last character lands on Confirm, never past it on Cancel");
+            (await page.EvaluateAsync<string>(FocusedText)).Should().StartWith("Rewind", "Tab after the last character lands on Confirm, never past it on Cancel");
 
             await page.Keyboard.PressAsync("Escape");
             await page.WaitForFunctionAsync("() => document.querySelector('dialog.ms-confirm-overlay') === null", null, Wait);
@@ -114,7 +109,7 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             await SlowCircuitAsync(page);
 
-            await OpenCompactAsync(studio);
+            await studio.OpenRewindDialogAsync(fixture.Root.StudioUrl("marten/events/dead-letters"));
             string name = await page.Locator(".ms-confirm-label code").InnerTextAsync();
 
             await page.Keyboard.TypeAsync(name, new KeyboardTypeOptions { Delay = 40 });
@@ -130,23 +125,6 @@ public class UxFixBrowserTests(BrowserSuiteFixture fixture)
 
             studio.AssertClean("typing a confirmation's phrase over a slow connection");
         });
-
-    /// <summary>
-    /// Opens the Compact dialog of the typed order whose stream folds, and waits until its phrase box has focus: Compact… is an item of
-    /// the stream's More actions menu (UX3-DETAIL-STORE), and its dialog asks for the stream id. Nothing here confirms it.
-    /// </summary>
-    private async Task OpenCompactAsync(StudioPage studio)
-    {
-        IPage page = studio.Page;
-        await studio.GoAsync(fixture.Root.StudioUrl("marten/events/streams/s?id=" + SampleDataSeeder.TypedOrderStreamId(1)));
-
-        ILocator more = page.Locator("#ms-stream-more-button");
-        await more.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-        await more.ClickAsync();
-        await page.Locator("#ms-stream-more-item-1").ClickAsync();
-
-        await page.WaitForFunctionAsync("() => document.activeElement && document.activeElement.id === 'ms-confirm-input'", null, Wait);
-    }
 
     /// <summary>Holds back what the server sends the page by 150 ms, in order, and counts it in <c>window.__msHeldBack</c>.</summary>
     private static async Task SlowCircuitAsync(IPage page)

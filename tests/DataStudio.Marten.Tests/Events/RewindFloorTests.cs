@@ -170,7 +170,7 @@ public class RewindFloorTests
 
         InvalidOperationException refused = (await rewinding.Should().ThrowAsync<InvalidOperationException>()).Which;
 
-        refused.Message.Should().Be(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, "OrderSummary", perTenant ? "acme" : null));
+        refused.Message.Should().Be(EventScopeRules.SubscriptionNotRecognised(MartenStoreText.Instance, "OrderSummary", perTenant ? "acme" : null));
         refused.Message.Should().NotContain("SecretLedger").And.NotContain("PayrollAudit").And.NotContain("Available options");
         refused.InnerException.Should().BeNull("an inner exception's message is one ToString() away from a page");
         refused.Should().NotBeOfType<DataStudio.Services.StudioRefusedException>("the daemon was called and declined the name: the audit tells it as a failure, never a refusal");

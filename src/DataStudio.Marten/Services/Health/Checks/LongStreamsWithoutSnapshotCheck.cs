@@ -171,7 +171,7 @@ internal sealed class LongStreamsWithoutSnapshotCheck : HealthCheck<LongStreamsF
                 + "FetchForWriting or FetchLatest of a type no inline or async projection keeps. Its cost grows with the stream, "
                 + "on every request, and a stream that only ever grows makes it worse over time. A snapshot keeps the aggregate "
                 + "as a document, updated as events arrive, so a fetch reads one row and only the events after it; stream "
-                + "compaction (on the stream's page, behind CompactStreams) folds an old stream's history into one event.",
+                + "compaction (Marten's own CompactStreamAsync) folds an old stream's history into one event.",
             Evidence = evidence,
             Caveat = EventHealth.StatisticsCaveat(facts.Streams)
                 + " The statistics describe every stream together and cannot say which aggregate a long stream belongs to - it may "

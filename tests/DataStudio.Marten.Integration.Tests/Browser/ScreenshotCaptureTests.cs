@@ -114,7 +114,7 @@ public class ScreenshotCaptureTests(BrowserSuiteFixture fixture)
         // One event stream, opened from the stream list.
         await studio.GoAsync(host.StudioUrl("marten/events/streams"));
         await studio.Page.Locator(".ms-table tbody tr.ms-table-row .ms-id-cell a").First.ClickAsync();
-        await studio.Page.Locator(".ms-page").First.WaitForAsync();
+        await studio.Page.Locator(".ms-stream-timeline-pane .ms-event-card").First.WaitForAsync();
         await CaptureAsync(studio, directory, "stream-detail");
 
         // Dead letters. The demo poisons one stream on purpose and the async daemon is what writes the

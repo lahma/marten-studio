@@ -151,6 +151,7 @@ internal sealed class EventsFixture : IAsyncDisposable
     private readonly ServiceProvider readOnlyProvider;
     private readonly IServiceScope writableScope;
     private readonly IServiceScope readOnlyScope;
+    private readonly List<ServiceProvider> narrowedProviders = [];
 
     private EventsFixture(
         DocumentStore store,
@@ -193,6 +194,16 @@ internal sealed class EventsFixture : IAsyncDisposable
 
     /// <summary>The data service of a studio that was mapped read-only, which is the default (D4).</summary>
     public IEventDataService ReadOnlyService => readOnlyScope.ServiceProvider.GetRequiredService<IEventDataService>();
+
+    /// <summary>The data service of a read-only studio over the same store whose host shows only some document types.</summary>
+    /// <param name="isVisible">The host's <c>IsDocumentTypeVisible</c>.</param>
+    public IEventDataService ServiceShowing(Func<Type, bool> isVisible)
+    {
+        ServiceProvider provider = BuildProvider(Store, new MartenCapabilities(), isVisible);
+        narrowedProviders.Add(provider);
+
+        return provider.CreateScope().ServiceProvider.GetRequiredService<IEventDataService>();
+    }
 
     /// <summary>The audit ring the writable container wrote to.</summary>
     public StudioActionLog Audit => writableScope.ServiceProvider.GetRequiredService<StudioActionLog>();
@@ -347,7 +358,7 @@ internal sealed class EventsFixture : IAsyncDisposable
         }
     }
 
-    private static ServiceProvider BuildProvider(IDocumentStore store, MartenCapabilities capabilities)
+    private static ServiceProvider BuildProvider(IDocumentStore store, MartenCapabilities capabilities, Func<Type, bool>? isVisible = null)
     {
         var services = new ServiceCollection();
 
@@ -359,6 +370,7 @@ internal sealed class EventsFixture : IAsyncDisposable
         services.AddDataStudio().AddMarten(options =>
         {
             options.Capabilities = capabilities;
+            options.IsDocumentTypeVisible = isVisible;
 
             // The tenant listing is a query the Events suite has no use for, and turning it off keeps the
             // scope resolution to one round trip.
@@ -375,6 +387,12 @@ internal sealed class EventsFixture : IAsyncDisposable
 
         await writableProvider.DisposeAsync();
         await readOnlyProvider.DisposeAsync();
+
+        foreach (ServiceProvider narrowed in narrowedProviders)
+        {
+            await narrowed.DisposeAsync();
+        }
+
         await Store.DisposeAsync();
     }
 }

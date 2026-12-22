@@ -37,7 +37,7 @@ public class EmptyCompactedSnapshotLiveTests(PostgresFixture postgres)
         Guid healthy = await CompactedAsync(host, tenant: null);
         Guid damagedOne = await CompactedAsync(host, tenant: null);
         Guid damagedTwo = await CompactedAsync(host, tenant: null);
-        await StreamCompactionFixture.StartBasketAsync(host.Store, tenantId: null, closed: false);
+        await CompactionBaskets.StartBasketAsync(host.Store, tenantId: null, closed: false);
 
         await DamageAsync(host, damagedOne);
         await DamageAsync(host, damagedTwo);
@@ -135,8 +135,8 @@ public class EmptyCompactedSnapshotLiveTests(PostgresFixture postgres)
     /// <summary>A basket stream, compacted by Marten at the floor (which writes a real snapshot).</summary>
     private static async Task<Guid> CompactedAsync(EventHealthHost host, string? tenant)
     {
-        Guid id = await StreamCompactionFixture.StartBasketAsync(host.Store, tenant, closed: false);
-        await StreamCompactionFixture.CatchUpAsync(host.Store);
+        Guid id = await CompactionBaskets.StartBasketAsync(host.Store, tenant, closed: false);
+        await CompactionBaskets.CatchUpAsync(host.Store);
 
         await using IDocumentSession session = tenant is null ? host.Store.LightweightSession() : host.Store.LightweightSession(tenant);
         await session.Events.CompactStreamAsync<CompactionBasket>(id, static _ => { });

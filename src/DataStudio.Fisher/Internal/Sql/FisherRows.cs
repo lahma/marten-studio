@@ -53,7 +53,6 @@ internal sealed record FisherStreamCursor(string Timestamp, string TenantId, str
 /// <param name="Timestamp">The last write.</param>
 /// <param name="Created">When the stream was started.</param>
 /// <param name="IsArchived">Whether the stream is archived.</param>
-/// <param name="CompactedVersion">The version up to which the stream was compacted.</param>
 /// <param name="Cursor">The stored keys this row sorts by, for the next page.</param>
 internal sealed record FisherStreamRow(
     string TenantId,
@@ -63,7 +62,6 @@ internal sealed record FisherStreamRow(
     DateTimeOffset? Timestamp,
     DateTimeOffset? Created,
     bool IsArchived,
-    long CompactedVersion,
     FisherStreamCursor Cursor);
 
 /// <summary>

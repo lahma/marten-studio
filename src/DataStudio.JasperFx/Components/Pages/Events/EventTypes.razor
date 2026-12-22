@@ -426,7 +426,7 @@
         }
     }
 
-    private static string PerTenantSequenceTitle => StreamCompactionRules.ReadNeedsTenant("each type's first and last sequence");
+    private static string PerTenantSequenceTitle => EventScopeRules.ReadNeedsTenant("each type's first and last sequence");
 
     private static string Sequence(long? value) =>
         value is { } sequence ? "#" + sequence.ToString(CultureInfo.InvariantCulture) : "-";

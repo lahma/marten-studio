@@ -369,7 +369,7 @@ internal sealed partial class EventDataService
             return StepOpening.Refused(candidate.Name, parsed.Error ?? "That stream id is not usable.");
         }
 
-        if (StreamCompactionRules.IsWholeLogId(parsed.Value))
+        if (EventScopeRules.IsWholeLogId(parsed.Value))
         {
             return StepOpening.Refused(
                 candidate.Name,
