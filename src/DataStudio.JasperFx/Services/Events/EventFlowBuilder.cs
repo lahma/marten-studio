@@ -65,20 +65,11 @@ internal static class EventFlowBuilder
     /// <summary>The CLR simple name, a closed generic spelled <c>Compacted&lt;OrderSummary&gt;</c>.</summary>
     internal static string ClrName(Type type)
     {
-        if (!type.IsGenericType)
-        {
-            return type.Name;
-        }
-
         string name = type.Name;
-        int tick = name.IndexOf('`', StringComparison.Ordinal);
+        int tick = type.IsGenericType ? name.IndexOf('`', StringComparison.Ordinal) : -1;
 
-        if (tick > 0)
-        {
-            name = name[..tick];
-        }
-
-        return name + "<" + string.Join(", ", type.GetGenericArguments().Select(ClrName)) + ">";
+        // A generic type with no arity of its own is one nested in a generic: the arguments are the outer type's.
+        return tick < 0 ? name : name[..tick] + "<" + string.Join(", ", type.GetGenericArguments().Select(ClrName)) + ">";
     }
 
     /// <summary>Whether a type is declared by JasperFx or by the store: <c>Archived</c>, <c>Compacted&lt;T&gt;</c>, <c>Tombstone</c>.</summary>
