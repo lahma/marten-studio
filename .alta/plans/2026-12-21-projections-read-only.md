@@ -200,7 +200,7 @@ The machine is shared with profiling and benchmark runs. A build, a test suite, 
 
 - [x] `dotnet test tests\DataStudio.Marten.Tests`, `tests\DataStudio.Fisher.Tests` and `tests\DataStudio.Tests` pass after R1 and after R2 (and `tests\DataStudio.Postgres.Tests`).
 - [ ] `.\build.ps1 Test` passes, Docker suites included, with `MARTENSTUDIO_PG_REUSE=false` if another run could overlap.
-- [ ] `.\build.ps1 Pack` builds the fifteen packages at 3.2.0 against the 3.1.3 baseline, with no break left unsuppressed and no suppression unused.
+- [x] `.\build.ps1 Pack` builds the fifteen packages at 3.2.0 against the 3.1.3 baseline, with no break left unsuppressed and no suppression unused (after `HealthBanner.OnFindings`, narrowed by a review follow-up, got its entry), and the publish dry run stops at the OIDC exchange.
 - [x] `git grep -E "ControlDaemon|RebuildProjections|CorrectProgression|RebuildShardTimeout|StudioOperationTracker|DaemonControlState" -- src samples` is empty, but for the suppression files that name the removed members.
 - [x] The browser check of step 4 passes for both samples.
 
