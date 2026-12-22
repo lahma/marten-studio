@@ -17,7 +17,8 @@ using Fallout.Common.Execution;
 /// so a workflow without the flag has all of them and one with it only those a moved version reaches. Every job is the base attribute's job (its steps are fresh on every <c>GetJobs</c> call) with three
 /// changes: its name, which is both its id and its <c>name:</c>; the run step's target, <c>Test --shard &lt;name&gt;</c>; and its artifact's
 /// name, <c>test-results-&lt;name&gt;</c>, because upload-artifact refuses two artifacts of one name in a run. The workflow-level
-/// triggers, concurrency, permissions, cache step and <c>env:</c> are the base's and are the same in every job.
+/// triggers, concurrency, permissions, cache step and <c>env:</c> are the base's and are the same in every shard's job.
+/// <see cref="TargetJobs"/> adds jobs that are no shard.
 /// </remarks>
 public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
 {
@@ -25,6 +26,15 @@ public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
         : base(name, image, images)
     {
     }
+
+    /// <summary>
+    /// Targets with a job of their own beside the shards: named for the target in lower case, it runs <c>dotnet fallout &lt;target&gt;</c>.
+    /// </summary>
+    /// <remarks>
+    /// Such a job has no cache step. Every job of a workflow has the same cache key and the first to finish on a miss saves it, which a job that restores
+    /// no test project would nearly always be: every shard would then restore its test packages and Chromium anew. It uploads nothing either.
+    /// </remarks>
+    public string[] TargetJobs { get; set; } = [];
 
     public override ConfigurationEntity GetConfiguration(IReadOnlyCollection<ExecutableTarget> relevantTargets)
     {
@@ -40,7 +50,7 @@ public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
 
         Assert.True(shards.Count > 0, "A sharded workflow needs at least one shard with something to run. This one's Env moves a version off its floor that no test project is reached by (a workflow whose Env moves nothing has every shard), so every shard would be skipped: the run-time plan refuses that too.");
 
-        configuration.Jobs = shards.Select(shard =>
+        var shardJobs = shards.Select(shard =>
         {
             var job = GetJobs(image, relevantTargets);
 
@@ -60,7 +70,24 @@ public sealed class ShardedGitHubActionsAttribute : GitHubActionsAttribute
             }
 
             return job;
-        }).ToArray();
+        });
+
+        var targetJobs = TargetJobs.Select(target =>
+        {
+            var job = GetJobs(image, relevantTargets);
+
+            job.Name = target.ToLowerInvariant();
+            job.Steps = job.Steps.Where(x => x is not (GitHubActionsCacheStep or GitHubActionsArtifactStep)).ToArray();
+
+            foreach (var run in job.Steps.OfType<GitHubActionsRunStep>())
+            {
+                run.InvokedTargets = [target];
+            }
+
+            return job;
+        });
+
+        configuration.Jobs = [.. shardJobs, .. targetJobs];
 
         return configuration;
     }

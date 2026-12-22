@@ -12,6 +12,10 @@ using Fallout.Components;
 // suite, so the browser suite really runs on every push and pull request rather than skipping itself into a green tick.
 // TimeoutMinutes = 45: a job is about twelve minutes, and a hung one would otherwise run for GitHub's six hours.
 //
+// TargetJobs = [Pack]: what only Pack checks - package validation against the last release, the nuspecs' exact pins, the packed
+// assets - fails on the pull request that breaks it, not in publish.yml with the tag already pushed. In a job of its own, so no shard
+// waits for it; here and not in marten-latest.yml, because Pack packs at the floors only.
+//
 // CacheIncludePatterns replaces Fallout's default of [".fallout/temp", "~/.nuget/packages"] because
 // ~/.cache/ms-playwright has to be in it. Every job of a workflow has the same key, so whichever job finishes first on a
 // miss fills the cache, and a job that finds no Chromium there downloads it (about 8 seconds, measured; the one 9-minute install
@@ -28,6 +32,7 @@ using Fallout.Components;
     ConcurrencyCancelInProgress = true,
     CacheIncludePatterns = ["~/.nuget/packages", "~/.cache/ms-playwright"],
     InvokedTargets = [nameof(ITest.Test)],
+    TargetJobs = [nameof(Pack)],
     PublishArtifacts = true,
     // The test results are uploaded when the tests fail too: that is when the blame collector's sequence file and the TRX files are
     // needed (KS-CI-FIX-6: a native crash's sequence file was lost twice because the upload ran only on success).

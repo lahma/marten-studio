@@ -8,7 +8,7 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 2. **Never hand-edit `.github/workflows/*.yml`.** All four — `build.yml`, `marten-latest.yml`, `publish.yml`,
    `release.yml` — are generated from the `[GitHubActions]` attributes in `build/Build.CI.GitHubActions.cs` (`build.yml` and `marten-latest.yml`
-   through `[ShardedGitHubActions]`, one job per shard), and a local build run overwrites them. Change the attribute and run the build (`dotnet fallout --generate-configuration
+   through `[ShardedGitHubActions]`, one job per shard, and a `pack` job in `build.yml`), and a local build run overwrites them. Change the attribute and run the build (`dotnet fallout --generate-configuration
    GitHubActions_publish --host GitHubActions` regenerates just one), then commit the regenerated YAML: a local run only warns that the files
    changed and goes on, and CI regenerates nothing, so only `WorkflowGenerationTests` fails a workflow that is stale. Full text: hard rule 2.
 

@@ -293,3 +293,19 @@ jobs:
         with:
           name: test-results-wolverine
           path: artifacts/test-results
+  pack:
+    name: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 'Setup: .NET SDK'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: 'Restore: dotnet tools'
+        run: dotnet tool restore
+      - name: 'Run: Pack'
+        run: dotnet fallout Pack
