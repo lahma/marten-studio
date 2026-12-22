@@ -10,7 +10,8 @@ and the calls to use instead.
   the rows selected on a page.
   - **Public API:** `WolverineAuditRecord` loses `Filter` and `Confirmed`, and `WolverineAuditTarget` loses `Filter`. An audit
     sink that reads them no longer compiles.
-  - **The log:** the messages of events 9700 and 9701 no longer carry the filter and the count confirmed.
+  - **The log:** events 9700 and 9701 name what a write was about in the property `Target`, a dead letter's id or how many were
+    selected, where they named it in `Filter`, and no longer carry `Confirmed`.
 
 # 3.2.0
 

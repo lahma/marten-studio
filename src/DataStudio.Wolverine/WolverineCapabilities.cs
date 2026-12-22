@@ -8,12 +8,12 @@ namespace DataStudio.Wolverine;
 public sealed class WolverineCapabilities
 {
     /// <summary>
-    /// Mark dead letters as replayable, one, the selected ones or a filtered set, on one store. The studio sends nothing and runs no handler: Wolverine's own
+    /// Mark dead letters as replayable, one or the rows selected on a page, on one store. The studio sends nothing and runs no handler: Wolverine's own
     /// durability agent moves them back to the inbox.
     /// </summary>
     public bool ReplayDeadLetters { get; set; }
 
-    /// <summary>Discard dead letters, one, the selected ones or a filtered set, on one store.</summary>
+    /// <summary>Discard dead letters, one or the rows selected on a page, on one store.</summary>
     public bool DiscardDeadLetters { get; set; }
 
     /// <summary>No capability: the message stores can be read and nothing is changed.</summary>

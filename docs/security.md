@@ -1023,7 +1023,7 @@ is 9201. A read the studio makes first, to apply a rule of its own, does not tur
 
 The Wolverine module has the three layers of the others (`WolverineModuleOptions.StoreAuthorizationPolicy` against a
 `WolverineStoreResource(Store, TenantId, Capability)`, `WriteAuthorizationPolicy`, `ReadOnly`) and two mutating capabilities, `ReplayDeadLetters` and
-`DiscardDeadLetters`, off by default, each refused in the service, written to the audit whatever its outcome, and counted again before a set is written.
+`DiscardDeadLetters`, off by default, each refused in the service and written to the audit whatever its outcome. A write names the dead letters it is about by id, at most a page of them.
 What differs:
 
 - **A read never sends, runs, migrates or claims.** It reads through Wolverine's own API, and a test reads the module's compiled code and fails on any

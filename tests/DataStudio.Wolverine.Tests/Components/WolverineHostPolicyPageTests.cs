@@ -159,6 +159,19 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
+    public void A_grouped_view_asks_no_gate_because_nothing_in_it_can_be_replayed()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "Payments.ChargeCard"), FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder")]);
+
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?group=type");
+
+        page.FindAll("table.ms-table tbody tr").Should().HaveCount(2, "the groups are drawn");
+        gate.Asked.Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_replay_a_gate_refuses_after_the_page_drew_it_enabled_is_one_sentence_naming_the_type_and_the_reason_and_writes_nothing()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, RecordingAuditSink sink) = Rig();

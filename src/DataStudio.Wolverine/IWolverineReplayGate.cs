@@ -3,8 +3,8 @@ namespace DataStudio.Wolverine;
 /// <summary>
 /// The host's own replay policy for the Wolverine module (AGENTS.md D57): a service the host registers in its own container
 /// (<c>services.AddSingleton&lt;IWolverineReplayGate, MyReplayPolicy&gt;()</c>) and the module asks, once per distinct message type a replay would touch, before it marks anything replayable. Every registered gate must
-/// allow every type, and one refusal refuses the whole replay. A gate that throws, returns nothing or runs out of the question's time budget refuses (event 9706). For a filtered set the types are asked before the set is counted
-/// again, so a set that grew while the gates were asked is refused as changed. A gate never widens anything: with <see cref="WolverineCapabilities.ReplayDeadLetters" /> off, or <see cref="WolverineModuleOptions.ReadOnly" />,
+/// allow every type, and one refusal refuses the whole replay. A gate that throws, returns nothing or runs out of the question's time budget refuses (event 9706).
+/// A gate never widens anything: with <see cref="WolverineCapabilities.ReplayDeadLetters" /> off, or <see cref="WolverineModuleOptions.ReadOnly" />,
 /// nothing changes, and a discard is never asked of a gate. The page also asks the gates up front, for the message types it shows, and draws Replay disabled, with the reason, for a type a gate refuses.
 /// </summary>
 public interface IWolverineReplayGate

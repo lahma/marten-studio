@@ -10,6 +10,8 @@
 - **An audit sink** (`IWolverineAuditSink`) no longer compiles where it reads `WolverineAuditRecord.Filter` or `Confirmed`, or
   names `WolverineAuditTarget.Filter`: delete those lines. `Ids` names every dead letter a write was about. The value 2 of
   `WolverineAuditTarget`, which `Filter` was, is never reused, so a record kept from an earlier release keeps its meaning.
+- **A query over the structured log** that reads the property `Filter` of events 9700 and 9701 matches nothing any more: what a
+  write was about, a dead letter's id or how many were selected, is in `Target`. `Confirmed` is gone from both.
 - **A replay gate** (`IWolverineReplayGate`) needs no change.
 
 # Upgrading to 3.2
