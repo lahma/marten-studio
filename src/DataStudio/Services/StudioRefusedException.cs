@@ -1,12 +1,12 @@
 namespace DataStudio.Services;
 
 /// <summary>
-/// What a service throws when the studio's own rule refuses an input before the operation runs - a typed confirmation that does not match, a stream id that is not usable, a
-/// scope that needs a tenant, a setting that is off. The message is the studio's own sentence, and the audit tells it as <see cref="StudioActionOutcome.Refused" />, where any
+/// What a service throws when the studio's own rule refuses an input before the operation runs - a typed confirmation that does not match, a scope that
+/// needs a tenant, a setting that is off. The message is the studio's own sentence, and the audit tells it as <see cref="StudioActionOutcome.Refused" />, where any
 /// other exception from the operation is <see cref="StudioActionOutcome.Failed" /> (hard rule 5).
 /// </summary>
 /// <remarks>
-/// An <see cref="InvalidOperationException" />, so a caller that catches that still does. A conflict with the data's state (a version the stream is not at, an archived stream) is
+/// An <see cref="InvalidOperationException" />, so a caller that catches that still does. A conflict with the data's state (a document that moved since it was read, a row another transaction holds) is
 /// not a refusal and does not use it.
 /// </remarks>
 internal sealed class StudioRefusedException : InvalidOperationException, IStudioRefusal

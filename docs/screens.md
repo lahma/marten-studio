@@ -108,7 +108,8 @@ aggregator over the events up to a version, writing nothing and running no proje
 read of the events creates and migrates nothing, though an `Apply` method that loads data through the
 session it is handed is the host's code and reads as the host wrote it), and a **stepper** that folds the stream one
 event at a time with the same fold, showing each event, the aggregate after it and what it changed, where it threw,
-and the dead letters that name it. The page changes nothing. *Streams* also finds a stream by its aggregate's
+and the dead letters that name it. A compacted stream folds from its snapshot, so a version before the compaction has
+no aggregate to show. The page changes nothing. *Streams* also finds a stream by its aggregate's
 **natural key**, within the stream's own tenant. *Feed* is the global sequence, newest first, filtered by
 event type, sequence range, stream, tenant, a **DCB tag** (`tag:<type>=<value>`, with its index verdict)
 and the archived/skipped flags the store actually has, with a follow mode; each event's tags are chips

@@ -164,9 +164,12 @@ public class StreamStepperLiveTests(StepperStoreFixture fixture) : IClassFixture
     {
         StreamStepWindow unknown = await Events.StepAsync(Scope, fixture.LongStream.ToString(), "System.Object", 1, Token);
         StreamStepWindow missing = await Events.StepAsync(Scope, Guid.NewGuid().ToString(), Ledger, 1, Token);
+        StreamStepWindow empty = await Events.StepAsync(Scope, Guid.Empty.ToString(), Ledger, 1, Token);
 
         unknown.Error!.Message.Should().Contain("is not one of this store's aggregate types");
         missing.Missing.Should().Be(AggregateMissingReason.StreamMissing);
+        empty.Error!.Message.Should().StartWith("This stream's id is the empty GUID").And.EndWith("The studio does not replay it.");
+        empty.Steps.Should().BeEmpty();
     }
 
     private async Task<string?> TimeTravelAsync(string stream, long version) =>

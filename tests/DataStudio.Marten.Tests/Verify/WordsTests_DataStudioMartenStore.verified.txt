@@ -11,7 +11,7 @@ Marten's aggregator answers nothing after this event: the aggregate is deleted h
 This stream is archived, and Marten's stream fetch never returns archived events - so replaying it produces nothing whatever the aggregate does. That is Marten's own behaviour, not a limitation of this screen.
 
 [ArchivedStreamNote]
-Its events are still here and are still replayable, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.
+Its events are still here, but Marten's LINQ queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.
 
 [ColumnJsonDisagree]
 The column and the JSON disagree. Something wrote this row without going through Marten's upsert function.

@@ -20,15 +20,26 @@ A stream's page in the Marten and Fisher modules reads the stream and changes no
 before. `MartenCapabilities` and `FisherCapabilities` lose `ArchiveStreams` and `CompactStreams`: delete the lines that set them.
 `All()` still compiles, and turns on what is left. A policy that answered for those capability names is no longer asked for them.
 
-Each is one call the application makes itself, the same on a Marten and a Fisher store:
+Each is one call the application makes itself. Archive, on a Marten and a Fisher store:
 
 ```csharp
 await using var session = store.LightweightSession(); // a tenant's stream: store.LightweightSession(tenantId)
-
-session.Events.ArchiveStream(streamId);                                         // Archive
-await session.Events.CompactStreamAsync<Trip>(streamId, x => x.Version = 1000); // Compact, through version 1000
+session.Events.ArchiveStream(streamId);
 await session.SaveChangesAsync(ct);
 ```
+
+Compact, here through version 1000, in a session of its own:
+
+```csharp
+await using var session = store.LightweightSession();
+await session.Events.CompactStreamAsync<Trip>(streamId, x => x.Version = 1000);
+await session.SaveChangesAsync(ct); // a Marten store commits here
+```
+
+- **On a Marten store** the compaction waits for `SaveChangesAsync`.
+- **On a Fisher store** `CompactStreamAsync` commits by itself, together with everything already queued on the session.
+- **On both** it throws `InvalidOperationException` while another async projection or a subscription has not processed the
+  events it would delete.
 
 > [!WARNING]
 > Compacting deletes the events it folds into the snapshot. Name the stream's own aggregate type, and take a backup first or

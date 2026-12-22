@@ -66,6 +66,14 @@ public sealed class StepTally
     public static StepTally Create(StepLedgerOpened opened) => new();
 }
 
+/// <summary>The tally, for a store that identifies its streams by a GUID.</summary>
+public sealed class StepGuidTally
+{
+    public Guid Id { get; set; }
+
+    public static StepGuidTally Create(StepLedgerOpened opened) => new();
+}
+
 /// <summary>An aggregate that handles the deposit, so a store that registers it alone is asked about an event type it has not otherwise mapped.</summary>
 public sealed class StepDepositTally
 {
@@ -107,6 +115,9 @@ internal sealed class FisherStepFile : IAsyncDisposable
 
         /// <summary>Only the deposit tally mapped, as a document and no projection: it handles the deposit, which nothing else here maps until its aggregator is built.</summary>
         UnmappedButHandled,
+
+        /// <summary>Streams identified by a GUID, which the file's own streams are not: for what is refused before a stream is read.</summary>
+        GuidStreams,
     }
 
     private FisherStepFile(string folder, DocumentStore store)
@@ -129,6 +140,14 @@ internal sealed class FisherStepFile : IAsyncDisposable
         if (mode == Mode.Unmapped)
         {
             options.Projections.Snapshot<StepTally>(SnapshotLifecycle.Async);
+
+            return;
+        }
+
+        if (mode == Mode.GuidStreams)
+        {
+            options.Events.StreamIdentity = StreamIdentity.AsGuid;
+            options.Projections.Snapshot<StepGuidTally>(SnapshotLifecycle.Async);
 
             return;
         }
