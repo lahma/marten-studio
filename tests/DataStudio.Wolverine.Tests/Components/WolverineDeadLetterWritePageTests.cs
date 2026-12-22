@@ -78,7 +78,8 @@ public class WolverineDeadLetterWritePageTests
     private static IElement Button(IRenderedComponent<WolverineDeadLetter> page, string label) =>
         page.FindAll(".ms-page-head-actions button").Single(x => Text(x) == label);
 
-    private static IElement Dialog<T>(IRenderedComponent<T> page) where T : Microsoft.AspNetCore.Components.IComponent => page.Find("dialog[open]");
+    /// <summary>The open confirmation, waited for: bUnit's Click only queues the event, so while a load runs on another thread the click is handled after it returned.</summary>
+    private static IElement Dialog<T>(IRenderedComponent<T> page) where T : Microsoft.AspNetCore.Components.IComponent => page.WaitForElement("dialog[open]");
 
     // ---------------------------------------------------------------------------------------------------------------------------------- one dead letter
 
