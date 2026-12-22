@@ -1,12 +1,3 @@
-[AgentGroupDurability]
-Durability
-
-[AgentGroupEventSubscriptions]
-Event subscriptions
-
-[AgentGroupLeader]
-Leader
-
 [AgentsNote]
 Sending and Listening are the view of the node that serves this page, read from its memory. Another node of the application sees its own senders and listeners, and an endpoint this node has not started shows nothing. A local queue is a listener and never a sender, so its Sending says so. A local queue that is too busy is shown but not counted: a node that gives up a global-partition slot latches that slot's queue until it takes the slot back.
 
@@ -28,23 +19,11 @@ not archived
 [ArchivedOnly]
 archived only
 
-[AttemptNoun]
-attempt
-
-[AttemptsNoun]
-attempts
-
 [AuditAbandoned]
 Not run: abandoned. The visitor left before the operation started.
 
-[AuditArchivedNotReplayed]
-Not run: Wolverine's replay leaves archived dead letters out, and the filter selects only archived ones.
-
 [AuditArchivedRowsNotReplayed]
 Not run: Wolverine's replay leaves archived dead letters out, and every dead letter named is archived.
-
-[AuditCountChanged]
-Not run: the count of matching dead letters changed since it was confirmed.
 
 [AuditDiscarded]
 Discarded
@@ -82,9 +61,6 @@ Message body
 [BodyStorageNote]
 The message body as Wolverine serialized it, re-indented for reading.
 
-[CancelButton]
-Cancel
-
 [CapabilitiesGroup]
 writes
 
@@ -94,29 +70,17 @@ WolverineModuleOptions.Capabilities cannot be null: use new WolverineCapabilitie
 [ChipArchived]
 archived
 
-[ChipLeader]
-leader
-
 [ChipPastDue]
 past due
 
 [ChipReplayable]
 marked for replay
 
-[ChipStale]
-stale
-
 [ClearFilters]
 Clear
 
 [ColumnAddress]
 Address
-
-[ColumnAgent]
-Agent
-
-[ColumnAgents]
-Agents
 
 [ColumnAttempts]
 Attempts
@@ -187,9 +151,6 @@ Kind
 [ColumnLastFailure]
 Last failure
 
-[ColumnLastHealthCheck]
-Last health check
-
 [ColumnListener]
 Listener
 
@@ -202,12 +163,6 @@ Message type
 [ColumnMode]
 Mode
 
-[ColumnNodeDescription]
-Description
-
-[ColumnNodeNumber]
-Node
-
 [ColumnOldestOutgoing]
 Oldest outgoing
 
@@ -217,14 +172,8 @@ Outgoing
 [ColumnOwner]
 Owner node
 
-[ColumnRecordType]
-Record
-
 [ColumnReplays]
 Replays
-
-[ColumnRestriction]
-Restriction
 
 [ColumnSaga]
 Saga
@@ -247,9 +196,6 @@ Sent
 [ColumnSource]
 Source
 
-[ColumnStarted]
-Started
-
 [ColumnStatus]
 Status
 
@@ -262,14 +208,8 @@ Database / schema
 [ColumnTenant]
 Tenant
 
-[ColumnTime]
-Time
-
 [ColumnTransport]
 Transport
-
-[ColumnVersion]
-Version
 
 [CopyEnvelopeId]
 Copy envelope id
@@ -296,7 +236,7 @@ Could not read this dead letter. The application's log has the reason.
 Dead letter
 
 [DeadLettersAbout]
-A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.
+A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox. Either takes one dead letter or the rows selected on a page. A whole set is for the application's own code (IDeadLetters.ReplayMatchingAsync and DiscardMatchingAsync, with a DeadLetterEnvelopeQuery), and a replay also for Wolverine's command line (storage replay).
 
 [DeadLettersLabel]
 Dead letter queue
@@ -316,9 +256,6 @@ Dead letters
 [DeadLettersTitle]
 Dead letter queue
 
-[DiscardAllMatching]
-Discard all matching…
-
 [DiscardButton]
 Discard
 
@@ -333,9 +270,6 @@ Discarding deletes the dead letters from the message store. It cannot be undone.
 
 [DiscardExplanationOne]
 Discarding deletes this dead letter from the message store. It cannot be undone.
-
-[DiscardMatchingTitle]
-Discard all matching dead letters?
 
 [DiscardOneTitle]
 Discard this dead letter?
@@ -362,7 +296,7 @@ Endpoints
 exactly. Did you mean:
 
 [ExposedSentence]
-The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.
+The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers and bodies, stuck and scheduled messages, and the handlers it knows.
 
 [FactArchivedAt]
 Archived
@@ -565,12 +499,6 @@ About latched senders
 [LatchedSendersNoun]
 latched senders
 
-[LeaderLabel]
-leader
-
-[LeaderNone]
-none
-
 [LessThanAMinute]
 less than a minute
 
@@ -631,15 +559,6 @@ message types
 [MessagesNoun]
 messages
 
-[ModeUnknown]
-unknown
-
-[MoreActionsLabel]
-More dead letter actions
-
-[MoreActionsText]
-⋯
-
 [MoreFilters]
 More filters
 
@@ -676,9 +595,6 @@ No dead letter has the exception type
 [NoExactMessageType]
 No dead letter has the message type
 
-[NoFilterWords]
-none, so every dead letter of the store
-
 [NoHandlerMatches]
 No message type matches
 
@@ -697,14 +613,8 @@ Wolverine found no message handlers
 [NoHeaders]
 No headers.
 
-[NoNodeRecords]
-Wolverine has recorded no node events yet.
-
 [NoOption]
 no
-
-[NoRestrictions]
-No agent is pinned or paused.
 
 [NoSagaNoGroup]
 Wolverine's query returns no saga id and no group id for this message.
@@ -729,48 +639,6 @@ This application has no Wolverine, so there are no message stores to show.
 
 [NoWolverineRegistered]
 The Wolverine module needs Wolverine in the host: call UseWolverine() on the host builder or AddWolverine() on its services (package WolverineFx).
-
-[NodeNoun]
-node
-
-[NodeRecordsReadFailed]
-Could not read the node records.
-
-[NodeRecordsTableLabel]
-Recent node records
-
-[NodeRecordsTitle]
-Recent node records
-
-[NodeRunsNoAgent]
-This node runs no agent.
-
-[NodesAbout]
-These are the nodes Wolverine has registered in the application's main message store, which agents each one runs, the last time each one checked in, the restrictions that pin or pause an agent, and the most recent node records. Wolverine keeps them in its node tables (wolverine_nodes, wolverine_node_assignments, wolverine_agent_restrictions and wolverine_node_records) and the studio reads them with two of its own reads (INodeAgentPersistence.LoadNodeAgentStateAsync and FetchRecentRecordsAsync): plain selects. A health check is stale when it is older than the application's stale node timeout (DurabilitySettings.StaleNodeTimeout), after which Wolverine's leader may eject the node. The studio assigns, claims, locks and ejects nothing.
-
-[NodesLabel]
-Nodes and agents
-
-[NodesNoMainStore]
-This application has no main message store, which is where Wolverine keeps its node records.
-
-[NodesNoun]
-nodes
-
-[NodesReadFailed]
-Could not read the nodes of the main message store.
-
-[NodesStatusLabel]
-Nodes at a glance
-
-[NodesTableLabel]
-Nodes
-
-[NodesTitle]
-Nodes and agents
-
-[NodesWholeStoreNeeded]
-Node records belong to the main message store as a whole. Reading them needs access to the whole store and no tenant filter.
 
 [NotRead]
 n/a
@@ -853,9 +721,6 @@ Refused by the store or write policy.
 [RemoveFilter]
 Remove
 
-[ReplayAllMatching]
-Replay all matching…
-
 [ReplayAlreadyMarked]
 This dead letter is already marked for replay.
 
@@ -886,29 +751,14 @@ The application's replay policy could not be asked.
 [ReplayGateNoVerdict]
 The replay gate returned no verdict.
 
-[ReplayMatchingTitle]
-Replay all matching dead letters?
-
 [ReplayOneTitle]
 Replay this dead letter?
 
 [ReplayRefusedNoReason]
 no reason was given
 
-[ReplaySkipsArchived]
-Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.
-
 [ReplayableNoun]
 marked for replay
-
-[RestrictionPaused]
-paused
-
-[RestrictionsTableLabel]
-Agent restrictions
-
-[RestrictionsTitle]
-Agent restrictions
 
 [ScheduledAbout]
 These are the messages Wolverine holds in one message store's inbox until their time: Wolverine's own query of its scheduled messages (IScheduledMessages.QueryAsync), 50 to a page, ordered by their due time, and its count is exact. There is no filter by message type: Wolverine applies one in memory over every scheduled message of that type and every wrapper row, bodies included, before it pages the matches, so group the list by message type to count them instead. Wolverine keeps no tenant filter inside one database, so a store its tenants share lists every tenant's scheduled messages, each with its tenant. The studio cancels and reschedules nothing. Open a row for its envelope id and its saga and group ids; Wolverine's scheduled-message query returns no body, no headers and no sent time, and the studio makes none of Wolverine's reads that would, so they are not shown.
@@ -942,9 +792,6 @@ Scheduled messages
 
 [ScheduledTitle]
 Scheduled messages
-
-[ScopeFilter]
-filter
 
 [ScopeOne]
 one
@@ -1018,12 +865,6 @@ outbox
 [SourceStore]
 store
 
-[StaleHealthCheckNoun]
-stale health check
-
-[StaleHealthChecksNoun]
-stale health checks
-
 [StaleTimeNotSet]
 not set
 
@@ -1091,7 +932,7 @@ Stuck messages at a glance
 Stuck messages
 
 [Summary]
-Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.
+Dead letters, and stuck and scheduled messages, of the application's Wolverine message stores.
 
 [TenantLabel]
 Tenant
@@ -1129,32 +970,14 @@ yes
 [ActionHintLabel("<action>")]
 About <action>
 
-[AgentGroupOther("<scheme>")]
-Other agents (<scheme>)
-
-[AgentsButton("<count>")]
-Agents (<count>)
-
-[AgentsButtonName("<count>", "<node>")]
-Agents (<count>) of <node>
-
-[AgentsOf("<node>")]
-Agents of <node>
-
 [AndMore("<count>")]
 and <count> more
-
-[AssignedTo("<node>")]
- assigned to node <node>
 
 [AuditDone("<action>", "<affected>")]
 <action>: <affected> affected.
 
 [AuditFailed("<action>", "<kind>")]
 <action> failed: <kind>.
-
-[AuditFilter("<count>", "<filter>")]
-all matching (<count> confirmed): <filter>
 
 [AuditMayHaveRun("<action>", "<kind>")]
 <action> may have run: the operation did not answer (<kind>).
@@ -1186,26 +1009,14 @@ Data Studio refused '<capability>' because <option> is true, which turns every c
 [CapabilityWithoutPolicy("<capabilities>", "<readOnlyOption>")]
 Data Studio has <capabilities> enabled and no policy decides who may use them: every visitor admitted to the studio could replay or discard the dead letters of every message store. Set WolverineModuleOptions.WriteAuthorizationPolicy (asked for each use of a capability) or WolverineModuleOptions.StoreAuthorizationPolicy (asked for every read and, without a write policy, for each write), or turn the capabilities off; WolverineModuleOptions.ReadOnly = true or <readOnlyOption> = true turns them all off.
 
-[CountChanged("<now>", "<confirmed>")]
-The matching dead letters changed since you confirmed: <now> now, <confirmed> confirmed. Review them and confirm again.
-
 [Days("<count>")]
 <count> days
-
-[DialogCount("<count>", "<noun>")]
-Matching when you opened this: <count> <noun>.
 
 [DialogDeadLetter("<messageType>", "<id>")]
 Dead letter: <messageType> <id>.
 
-[DialogFilter("<filter>")]
-Filter: <filter>.
-
 [DialogStore("<store>")]
 Message store: <store>.
-
-[DiscardPhrase("<count>")]
-discard <count>
 
 [DiscardSelected("<count>")]
 Discard selected (<count>)
@@ -1224,39 +1035,6 @@ Not recorded (sent <sent>)
 
 [FilterHintLabel("<filter>")]
 About the <filter> filter
-
-[FilterWordArchived(false)]
-archived or not
-
-[FilterWordArchived(true)]
-archived only
-
-[FilterWordEndpoint("<value>")]
-received on <value>
-
-[FilterWordException("<value>")]
-exception type <value>
-
-[FilterWordFailureGroup("<value>")]
-failure group <value>
-
-[FilterWordFrom("<value>")]
-failed from <value> UTC
-
-[FilterWordMessage("<value>")]
-exception message contains <value>
-
-[FilterWordReplayable(false)]
-not marked for replay
-
-[FilterWordReplayable(true)]
-marked for replay
-
-[FilterWordTo("<value>")]
-failed until <value> UTC
-
-[FilterWordType("<value>")]
-message type <value>
 
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Wolverine was built without its Wolverine floor (<metadataKey> is <shown>); this is a defect of the package.
@@ -1282,26 +1060,8 @@ Marked <count> <noun> for replay.
 [Minutes("<count>")]
 <count> minutes
 
-[MovedBetween("<from>", "<to>")]
- moved from node <from> to node <to>
-
 [NoHandlersHttpDescription("<count>")]
 Wolverine runs <count> HTTP endpoints here and found no message handler. If the application should also handle messages, include the assembly that holds them with IncludeAssembly or by setting the application assembly: a handler is found by its type name (it ends in Handler or Consumer) or by its attribute.
-
-[NodeNumber("<number>")]
-node <number>
-
-[NodeRecordsSummary("<count>")]
-<count> records
-
-[NodesKeepsNone("<mode>")]
-This application keeps no node records: its durability mode is <mode>, which registers no nodes and runs no agents, so Wolverine writes no node table row.
-
-[NodesNone("<mode>")]
-Wolverine has registered no node in the main message store (durability mode: <mode>).
-
-[NodesStoreKeepsNone("<mode>")]
-This application keeps no node records: its main message store keeps no node tables (durability mode: <mode>).
 
 [OpaqueBody("<size>", "<contentType>")]
 <size> bytes of <contentType>. The studio shows a body only when it is JSON.
@@ -1329,12 +1089,6 @@ Replay <count> selected dead letters?
 
 [ReplaySkipsArchivedRows("<count>")]
 <count> selected dead letters are archived and are left out: Wolverine's replay skips archived dead letters.
-
-[RestrictionPinned("<node>")]
-pinned to <node>
-
-[RestrictionsSummary("<count>")]
-<count> restrictions
 
 [ScheduledDetailsButtonName("<type>", "<due>")]
 Details of <type>, due <due>
@@ -1368,9 +1122,6 @@ Show Wolverine's own endpoints (<count>)
 
 [StackMoreLines("<count>", "<noun>")]
 <count> more <noun>
-
-[StoppedOn("<node>")]
- stopped on node <node>
 
 [StoreOption("<name>", "<kind>")]
 <name> · <kind>

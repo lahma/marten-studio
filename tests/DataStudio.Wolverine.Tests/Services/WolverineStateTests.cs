@@ -391,7 +391,7 @@ public class WolverineStateTests
         await state.SetStoreAsync(Main);
         Asked(Main).Should().Be(3, "going back to a store is a change of the store in scope");
 
-        // A page's reload, timed or not (the Stores and Nodes pages' refresh), keeps the list: it asks again only when the store's tenant ids changed.
+        // A page's reload, timed or not (the Stores page's refresh), keeps the list: it asks again only when the store's tenant ids changed.
         context.Authorization.ClearCalls();
         await state.ReloadAsync(TestContext.Current.CancellationToken);
         await state.ReloadAsync(TestContext.Current.CancellationToken);

@@ -15,7 +15,7 @@
    view. The list refreshes on demand and never on a timer: a list a visitor reads must not move under them. *@
 
 <div class="ms-page ms-compact-filters ms-compact-filters-tight">
-    <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@HeaderActions">
+    <PageHeader Title="@WolverineText.DeadLettersTitle" AboutKey="wolverine:dead-letters" Actions="@RefreshAction">
         <About>
             <p>@WolverineText.DeadLettersAbout</p>
         </About>
@@ -359,14 +359,13 @@
         }
     }
 
-    @* The shell's confirmation: the danger button is a discard's alone, a replay's is the view's one primary, and a discard of a set is confirmed by typing its count (it cannot be undone). *@
+    @* The shell's confirmation: the danger button is a discard's alone, a replay's is the view's one primary. *@
     <ConfirmDialog IsOpen="@(dialogReplay is not null)"
                    Title="@DialogTitle"
                    Message="@(dialogReplay == true ? WolverineText.ReplayExplanation : WolverineText.DiscardExplanation)"
                    ConfirmPrimary="@(dialogReplay == true)"
                    ConfirmText="@(busy ? WolverineText.Working : (dialogReplay == true ? WolverineText.ReplayButton : WolverineText.DiscardButton))"
                    ConfirmBlockedReason="@(busy ? WolverineText.Working : null)"
-                   ConfirmationPhrase="@DialogPhrase"
                    OnConfirm="ConfirmAsync"
                    OnCancel="CancelDialogAsync">
         @if (dialogReplay == true && !Durability.RunsDurabilityAgent)
@@ -374,18 +373,9 @@
             <p>@WolverineText.NoDurabilityAgent</p>
         }
         <p>@WolverineText.DialogStore(WolverineDisplay.StoreName(State.ActiveStore?.Store ?? string.Empty))</p>
-        @if (dialogReplay == true && !dialogMatching && ArchivedSelected.Count > 0)
+        @if (dialogReplay == true && ArchivedSelected.Count > 0)
         {
             <p>@WolverineText.ReplaySkipsArchivedRows(WolverineDisplay.Number(ArchivedSelected.Count))</p>
-        }
-        @if (dialogMatching)
-        {
-            <p>@WolverineText.DialogFilter(WolverineDeadLetterWrites.Words(dialogFilter))</p>
-            <p>@WolverineText.DialogCount(WolverineDisplay.Number(dialogCount), WolverineDisplay.Noun(dialogCount, WolverineText.DeadLetterNoun, WolverineText.DeadLettersNoun))</p>
-            @if (dialogReplay == true && dialogFilter.Archived == WolverineArchived.Any)
-            {
-                <p>@WolverineText.ReplaySkipsArchived</p>
-            }
         }
     </ConfirmDialog>
 </div>
@@ -407,10 +397,7 @@
     private bool keysRefresh;
     private IReadOnlyList<Suggestion> suggestions = [];
     private readonly HashSet<Guid> selected = [];
-    private WolverineDeadLetterFilter dialogFilter = new();
     private bool? dialogReplay;
-    private bool dialogMatching;
-    private int dialogCount;
     private bool busy;
     private string? outcome;
     private IReadOnlyList<WolverineReplayRefusal> refusals = [];
@@ -483,36 +470,6 @@
 
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
 
-    /// <summary>Why "Replay all matching…" is not offered: the capability, or the archived-only filter, whose dead letters Wolverine's replay leaves out.</summary>
-    private string? ReplayAllOff => ReplayOff
-        ?? (filter.Archived == WolverineArchived.Only ? WolverineText.ReplayArchivedFirst : null)
-        ?? RefusedBecause(ShownTypes(filter, unarchivedOnly: true));
-
-    /// <summary>The message types the page shows: its rows (the unarchived ones only, for a replay), the groups of a message-type grouping and the filter's own type.</summary>
-    private IEnumerable<string> ShownTypes(WolverineDeadLetterFilter view, bool unarchivedOnly)
-    {
-        foreach (WolverineDeadLetterRow row in queue?.Rows ?? [])
-        {
-            if (!unarchivedOnly || !row.Archived)
-            {
-                yield return row.MessageType;
-            }
-        }
-
-        if (view.Grouping == WolverineGrouping.MessageType)
-        {
-            foreach (WolverineDeadLetterGroup group in groups?.Groups ?? [])
-            {
-                yield return group.Key;
-            }
-        }
-
-        if (view.MessageType is { } typed)
-        {
-            yield return typed;
-        }
-    }
-
     /// <summary>Why a replay is not offered for these message types: the host's replay gates refused one of them, which the page asked about when it read (#254). The service asks again before it runs a replay, and is the real check.</summary>
     private string? RefusedBecause(IEnumerable<string> messageTypes)
     {
@@ -542,12 +499,10 @@
 
     private bool PageIsSelected => queue is { Rows.Count: > 0 } && queue.Rows.All(x => selected.Contains(x.Id));
 
-    private string DialogTitle => (dialogReplay, dialogMatching) switch
+    private string DialogTitle => dialogReplay switch
     {
-        (true, true) => WolverineText.ReplayMatchingTitle,
-        (false, true) => WolverineText.DiscardMatchingTitle,
-        (true, false) => WolverineText.ReplaySelectedTitle(WolverineDisplay.Number(UnarchivedSelected.Count)),
-        (false, false) => WolverineText.DiscardSelectedTitle(WolverineDisplay.Number(selected.Count)),
+        true => WolverineText.ReplaySelectedTitle(WolverineDisplay.Number(UnarchivedSelected.Count)),
+        false => WolverineText.DiscardSelectedTitle(WolverineDisplay.Number(selected.Count)),
         _ => string.Empty,
     };
 
@@ -584,45 +539,6 @@
     private void OpenSelected(bool replay)
     {
         outcome = null;
-        dialogMatching = false;
-        dialogReplay = replay;
-    }
-
-    /// <summary>The phrase a discard of a set is confirmed with: its count (the dialog's own check; the service recounts under the same filter and refuses when it changed). None for any other write.</summary>
-    private string? DialogPhrase => dialogReplay == false && dialogMatching
-        ? WolverineText.DiscardPhrase(dialogCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
-        : null;
-
-    /// <summary>
-    /// Opens the confirmation of a write on everything the filter matches. A replay leaves archived dead letters out (Wolverine's own), so under "archived: any" the count it confirms is of the unarchived ones,
-    /// which the service asks for; under "archived: only" the menu does not offer it at all.
-    /// </summary>
-    private async Task OpenMatching(bool replay)
-    {
-        if (queue is null || State.ActiveStore is not { } entry)
-        {
-            return;
-        }
-
-        outcome = null;
-        int count = queue.Total;
-
-        if (replay && filter.Archived == WolverineArchived.Any)
-        {
-            int? replayable = await DeadLetters.ReplayableCountAsync(entry, filter, lifetime.Token);
-
-            if (replayable is not { } known)
-            {
-                outcome = WolverineText.DeadLettersReadFailed;
-                return;
-            }
-
-            count = known;
-        }
-
-        dialogMatching = true;
-        dialogFilter = filter;
-        dialogCount = count;
         dialogReplay = replay;
     }
 
@@ -636,7 +552,7 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Asks the service, which refuses: the dialog closes and one sentence of the outcome stands where the action was; a write that ran, or whose count had changed, reloads the list.</summary>
+    /// <summary>Asks the service, which refuses: the dialog closes and one sentence of the outcome stands where the action was; a write that ran, or may have, reloads the list.</summary>
     private async Task ConfirmAsync()
     {
         if (busy || dialogReplay is not { } replay)
@@ -651,13 +567,11 @@
         {
             WolverineCapability capability = replay ? WolverineCapability.ReplayDeadLetters : WolverineCapability.DiscardDeadLetters;
             string? store = State.ActiveStore?.Store;
-            WolverineWriteRequest request = dialogMatching
-                ? WolverineWriteRequest.OfMatching(capability, store, dialogFilter, dialogCount)
-                : WolverineWriteRequest.OfSelected(capability, store, [.. selected], replay ? [.. ArchivedSelected] : null);
+            WolverineWriteRequest request = WolverineWriteRequest.OfSelected(capability, store, [.. selected], replay ? [.. ArchivedSelected] : null);
 
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
-            reload = result.Status is WolverineWriteStatus.Done or WolverineWriteStatus.CountChanged or WolverineWriteStatus.Failed or WolverineWriteStatus.Unknown;
+            reload = result.Status is WolverineWriteStatus.Done or WolverineWriteStatus.Failed or WolverineWriteStatus.Unknown;
 
             if (result.Succeeded)
             {
@@ -686,42 +600,6 @@
         else if (!disposed)
         {
             await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    /// <summary>The page's actions: Refresh, and the menu of the rare ones (D55 rule 5), whose items are drawn disabled with their reason when a capability is off, never left out.</summary>
-    private RenderFragment HeaderActions =>
-        @<text>
-            @RefreshAction
-            @if (queue is not null)
-            {
-                <MenuButton Owner="this" Label="@WolverineText.MoreActionsLabel" Text="@WolverineText.MoreActionsText" Items="@MenuItems" DisabledItems="@DisabledMenuItems" />
-            }
-        </text>;
-
-    private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> MenuItems =>
-    [
-        (WolverineText.ReplayAllMatching, ReplayAllOff, () => OpenMatching(true)),
-        (WolverineText.DiscardAllMatching, DiscardOff, () => OpenMatching(false)),
-    ];
-
-    private IReadOnlySet<int> DisabledMenuItems
-    {
-        get
-        {
-            HashSet<int> off = [];
-
-            if (ReplayAllOff is not null)
-            {
-                off.Add(0);
-            }
-
-            if (DiscardOff is not null)
-            {
-                off.Add(1);
-            }
-
-            return off;
         }
     }
 
@@ -1038,7 +916,7 @@
 
             // Only what is still on the page stays selected.
             selected.IntersectWith(queue?.Rows.Select(static x => x.Id) ?? []);
-            refusals = await AskGatesAsync(entry, view, cancellationToken);
+            refusals = await AskGatesAsync(entry, cancellationToken);
             error = null;
             loading = redirect is not null;
 
@@ -1110,20 +988,17 @@
     }
 
     /// <summary>
-    /// Asks the host's replay gates up front (#254) about the message types the page shows: its rows, the groups of a message-type grouping and the filter's own type. Asked once per read and kept for the page. A gate that throws reads as
-    /// refused. Nothing is asked when the capability is off or the host registered no gate; the service's own question, before a replay runs, is the real one.
+    /// Asks the host's replay gates up front (#254) about the message types of the page's rows, which are what can be selected. Asked once per read and kept for the page. A gate that throws reads as refused. Nothing is asked when the
+    /// capability is off, the host registered no gate or the page has no row; the service's own question, before a replay runs, is the real one.
     /// </summary>
-    private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter view, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
     {
-        // Nothing is asked when no gate is registered, the capability is off, or there is nothing on the page (no rows and no groups: the filter's own type alone is not worth a question).
-        if (!Gates.Any || ReplayOff is not null || !(queue is { Rows.Count: > 0 } || groups is { Groups.Count: > 0 }))
+        if (!Gates.Any || ReplayOff is not null || queue is not { Rows.Count: > 0 } page)
         {
             return [];
         }
 
-        string[] types = [.. ShownTypes(view, unarchivedOnly: false)];
-
-        return types.Length == 0 ? [] : await Gates.CheckAsync(types, entry.Store, access == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
+        return await Gates.CheckAsync(page.Rows.Select(static x => x.MessageType), entry.Store, access == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
     }
 
     /// <summary>Whether one of the three exact filters is set to text that is not a key the page already holds (a group's link sets a key it counted, so an empty list of it is another filter's doing and nothing is looked up).</summary>
@@ -1135,7 +1010,7 @@
     /// <summary>
     /// What an empty list of a filter that names a type or an endpoint may have meant (#258): the keys of the grouping that the typed text names. One key that is not the text makes the view with it (the box and the address then hold the full key);
     /// several are listed, at most <see cref="WolverineDeadLettersService.DidYouMeanLimit" />; a typed text that is a key already, or names none, changes nothing. The next view's filter is a key, so this does not lead to itself again. Nothing is
-    /// written to a store: a write acts on the filter of the address, which holds a key only after this navigation.
+    /// written to a store.
     /// </summary>
     private async Task<(WolverineDeadLetterFilter? Redirect, IReadOnlyList<Suggestion> Suggestions)> ResolveAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter view, CancellationToken cancellationToken)
     {

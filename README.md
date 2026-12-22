@@ -186,7 +186,7 @@ back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka sid
 | [Fisher module](https://github.com/lahma/marten-studio/blob/main/docs/fisher.md) | Stores and tenancy, capabilities, a read never provisions, documents, events, projections, schema |
 | [Databases from a phone or tablet](https://github.com/lahma/marten-studio/blob/main/docs/device-databases.md) | Taking a consistent copy of an app's SQLite or Fisher file, and reading it on the desktop |
 | [Kafka module](https://github.com/lahma/marten-studio/blob/main/docs/kafka.md) | Clusters, topics, search, redaction, export, live tail, limits |
-| [Wolverine module](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, nodes, handlers |
+| [Wolverine module](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, handlers |
 | [Diagnostics API](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
 | [Security model](https://github.com/lahma/marten-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/marten-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
 | [LINQ mode](https://github.com/lahma/marten-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/marten-studio/blob/main/docs/connection.md), [compaction](https://github.com/lahma/marten-studio/blob/main/docs/compaction.md) | Single features in depth |

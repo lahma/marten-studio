@@ -11,7 +11,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>wolverine;messaging;dead-letters;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Product>Data Studio</Product>
-    <Description>The Wolverine pages of Data Studio: the message stores, dead letters, stuck and scheduled messages, nodes and handlers of a Wolverine application, read through Wolverine's own API.</Description>
+    <Description>The Wolverine pages of Data Studio: the message stores, dead letters, stuck and scheduled messages, and handlers of a Wolverine application, read through Wolverine's own API.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
     <!-- Selects the WolverineFx row of Directory.Packages.props (DataStudioWolverineFloor, [7.0.0, 8.0.0)): the row is conditional, so that the WolverineFx the Kafka adapter takes through WolverineFx.Kafka is not pinned. -->
     <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>

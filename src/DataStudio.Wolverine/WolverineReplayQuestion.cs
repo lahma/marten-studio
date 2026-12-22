@@ -8,10 +8,7 @@ namespace DataStudio.Wolverine;
 /// </summary>
 public sealed record WolverineReplayQuestion
 {
-    /// <summary>
-    /// The message type's full name as Wolverine stored it; for a replay of a filtered set that names a type, the filter's text as the address wrote it (Wolverine compares it exactly). Never <see langword="null" />, and never a
-    /// type the module did not read from a dead letter or from the visitor's own filter.
-    /// </summary>
+    /// <summary>The message type's full name as Wolverine stored it. Never <see langword="null" />, and never a type the module did not read from a dead letter.</summary>
     public string MessageType { get; init; } = string.Empty;
 
     /// <summary>The store's address, the tenant the replay names (<see langword="null" /> for the whole store) and the capability, <c>ReplayDeadLetters</c>.</summary>

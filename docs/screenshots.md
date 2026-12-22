@@ -49,5 +49,5 @@ demo data. What every page shows is in [screens.md](screens.md).
 | **Message stores**: each store the application's Wolverine holds, with its counts | **Dead letter queue**: one line a dead letter, its exception and the address it came in on cut to fit |
 | [![One Wolverine dead letter](screenshots/wolverine-dead-letter.png)](screenshots/wolverine-dead-letter.png) | [![Wolverine stuck messages](screenshots/wolverine-stuck.png)](screenshots/wolverine-stuck.png) |
 | **A dead letter**: its message body on the left, the exception, the envelope and the headers on the right | **Stuck messages**: what no node is handling, a finding that opens to the messages |
-| [![Wolverine nodes and agents](screenshots/wolverine-nodes.png)](screenshots/wolverine-nodes.png) | [![Wolverine message handlers](screenshots/wolverine-handlers.png)](screenshots/wolverine-handlers.png) |
-| **Nodes and agents**: the nodes Wolverine's persistence knows, and the agents each runs | **Message handlers**: each message type and the methods that handle it, with the endpoints folded below |
+| [![Wolverine message handlers](screenshots/wolverine-handlers.png)](screenshots/wolverine-handlers.png) | |
+| **Message handlers**: each message type and the methods that handle it, with the endpoints folded below | |

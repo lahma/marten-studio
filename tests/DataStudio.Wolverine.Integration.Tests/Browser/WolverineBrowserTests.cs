@@ -130,7 +130,6 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         ("One dead letter", "dead-letter"),
         ("Stuck messages", "stuck"),
         ("Scheduled messages", "scheduled"),
-        ("Nodes and agents", "nodes"),
         ("Message handlers", "handlers"),
     ];
 
@@ -422,7 +421,6 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
                 ("One dead letter", "dead-letter", "Dead letter queue"),
                 ("Stuck messages", "stuck", "Stuck messages"),
                 ("Scheduled messages", "scheduled", "Scheduled messages"),
-                ("Nodes and agents", "nodes", "Nodes and agents"),
                 ("Message handlers", "handlers", "Message handlers"),
             })
             {
@@ -767,7 +765,6 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
             {
                 ("", WolverineText.WholeStoreNeeded),
                 ("dead-letters", WolverineText.WholeStoreNeededForList),
-                ("nodes", WolverineText.NodesWholeStoreNeeded),
             })
             {
                 // This user is refused the store as a whole, so no store is listed for them: the address names the store and the tenant they may read, as the header's tenant box does.

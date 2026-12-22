@@ -277,55 +277,6 @@ internal static class WolverineDisplay
         _ => WolverineText.FailureOther,
     };
 
-    /// <summary>
-    /// A node's agents grouped by the scheme of their URI, as the page lists them: the leader (<c>wolverine</c>), the durability agents (<c>wolverinedb</c>), event subscriptions (<c>event-subscriptions</c>) and then every other scheme (the
-    /// listeners and the rest) by name. An agent that is no URI is listed under the scheme "other". Each group's agents are sorted.
-    /// </summary>
-    /// <param name="agents">The agents' URIs.</param>
-    public static IReadOnlyList<(string Title, IReadOnlyList<string> Agents)> AgentGroups(IReadOnlyList<string> agents)
-    {
-        ArgumentNullException.ThrowIfNull(agents);
-
-        SortedDictionary<string, List<string>> bySchemes = new(StringComparer.Ordinal);
-
-        foreach (string agent in agents)
-        {
-            string scheme = Uri.TryCreate(agent, UriKind.Absolute, out Uri? uri) ? uri.Scheme : "other";
-
-            if (!bySchemes.TryGetValue(scheme, out List<string>? group))
-            {
-                group = [];
-                bySchemes[scheme] = group;
-            }
-
-            group.Add(agent);
-        }
-
-        List<(string Title, IReadOnlyList<string> Agents)> result = [];
-
-        foreach (string known in new[] { "wolverine", "wolverinedb", "event-subscriptions" })
-        {
-            if (bySchemes.Remove(known, out List<string>? group))
-            {
-                group.Sort(StringComparer.Ordinal);
-                result.Add((known switch
-                {
-                    "wolverine" => WolverineText.AgentGroupLeader,
-                    "wolverinedb" => WolverineText.AgentGroupDurability,
-                    _ => WolverineText.AgentGroupEventSubscriptions,
-                }, group));
-            }
-        }
-
-        foreach ((string scheme, List<string> group) in bySchemes)
-        {
-            group.Sort(StringComparer.Ordinal);
-            result.Add((WolverineText.AgentGroupOther(scheme), group));
-        }
-
-        return result;
-    }
-
     /// <summary>The element type of an array type's full name (<c>Some.Namespace.Item[]</c>: <c>Some.Namespace.Item</c>; a jagged array's innermost one), or <see langword="null" /> when the name is not that of a one-dimensional array.</summary>
     /// <param name="typeName">The type's full name as Wolverine stores it.</param>
     public static string? ArrayElement(string typeName)

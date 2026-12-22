@@ -34,9 +34,7 @@ internal sealed class WolverineAuditSinks(
     /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="tenantId">The tenant the action named, or <see langword="null" />.</param>
     /// <param name="target">What it was aimed at.</param>
-    /// <param name="ids">The dead letter or the rows named; empty for a filtered set.</param>
-    /// <param name="filter">The filter in words, for a filtered set.</param>
-    /// <param name="confirmed">The count the visitor confirmed, for a filtered set.</param>
+    /// <param name="ids">The dead letter or the rows named.</param>
     /// <param name="affected">How many Wolverine affected, or <see langword="null" />.</param>
     /// <param name="outcome">How it ended.</param>
     /// <param name="reason">Why the outcome is what it is, as a sentence for a person; <see langword="null" /> for a success and an opening.</param>
@@ -47,8 +45,6 @@ internal sealed class WolverineAuditSinks(
         string? tenantId,
         WolverineAuditTarget target,
         IReadOnlyList<Guid> ids,
-        string? filter,
-        int? confirmed,
         int? affected,
         WolverineAuditOutcome outcome,
         string? reason)
@@ -72,8 +68,6 @@ internal sealed class WolverineAuditSinks(
             Resource = new WolverineStoreResource(store, tenantId, capability),
             Target = target,
             Ids = ids,
-            Filter = filter,
-            Confirmed = confirmed,
             Affected = affected,
             Outcome = outcome,
             Reason = reason,

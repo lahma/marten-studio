@@ -263,29 +263,6 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// <param name="cancellationToken">Cancels the question.</param>
     public ValueTask<WolverineRowAccess> AccessAsync(WolverineStoreEntry entry, CancellationToken cancellationToken) => authorization.ReadAccessAsync(entry, cancellationToken);
 
-    /// <summary>
-    /// How many dead letters a replay of the set <paramref name="filter" /> selects would mark: Wolverine's replay leaves archived dead letters out, so the count is of the unarchived ones under the same other filters (the count a
-    /// visitor confirms under "archived: any"). <see langword="null" /> when the visitor may not read the whole store, or the read failed.
-    /// </summary>
-    /// <param name="entry">The store in scope.</param>
-    /// <param name="filter">The view the visitor is on.</param>
-    /// <param name="cancellationToken">Abandons the call.</param>
-    public async Task<int?> ReplayableCountAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(filter);
-
-        if (await AccessAsync(entry, cancellationToken) is WolverineRowAccess.NeedsWholeStore)
-        {
-            return null;
-        }
-
-        WolverineDeadLetterFilter unarchived = filter with { Archived = WolverineArchived.Exclude };
-        WolverineReadResult<int> result = await reads.RunAsync(entry.Store, token => CountMatchingAsync(entry, unarchived, token), cancellationToken);
-
-        return result.Failure is null ? result.Value : null;
-    }
-
     /// <summary>One page of the dead letters of <paramref name="entry" /> that <paramref name="filter" /> selects.</summary>
     /// <param name="entry">The store in scope.</param>
     /// <param name="filter">The view the address names.</param>
@@ -546,21 +523,6 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
         return new WolverineDeadLetterPage(rows, total, replayable, features, SharedByTenants(entry, rows.Any(static x => x.TenantId is not null)));
     }
 
-    /// <summary>Wolverine's exact count of what <paramref name="filter" /> matches, by the same query the list sends (one more query of one row): what a write on a filtered set counts again before it runs.</summary>
-    /// <param name="entry">The store in scope.</param>
-    /// <param name="filter">The view whose matches are counted.</param>
-    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
-    internal static async Task<int> CountMatchingAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
-    {
-        IDeadLetters deadLetters = entry.MessageStore.DeadLetters;
-        DeadLetterEnvelopeQuery query = BuildQuery(filter, FeaturesOf(deadLetters), 1, 1);
-
-        Task<DeadLetterEnvelopeResults> count = deadLetters.QueryAsync(query, cancellationToken);
-        await Observed(count).WaitAsync(cancellationToken).ConfigureAwait(false);
-
-        return count.Result.TotalCount;
-    }
-
     /// <summary>
     /// The distinct message types of the dead letters a replay of selected rows would mark, each row read by its id (<c>DeadLetterEnvelopeByIdAsync</c>, the read of one dead letter): a read is never selected by message ids (hard rule 18), so this
     /// is at most one read of a page's worth of rows, one after the other, under the caller's one runner. A row that no longer exists contributes no type.
@@ -586,23 +548,6 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
     /// <summary>The message type of a dead letter read by its id: the read service's alone is the one that reads a row's members.</summary>
     /// <param name="loaded">What <see cref="LoadOneAsync" /> read.</param>
     internal static string MessageTypeOf(WolverineLoadedDeadLetter loaded) => loaded.Row.MessageType;
-
-    /// <summary>The message types of the dead letters <paramref name="filter" /> matches: the keys of the groups of that dimension under the same filters (one read of the counts, never of a row).</summary>
-    /// <param name="entry">The store in scope.</param>
-    /// <param name="filter">The view the visitor confirmed.</param>
-    /// <param name="cancellationToken">Cancelled at the read's timeout.</param>
-    internal static async Task<string[]> MessageTypesOfAsync(WolverineStoreEntry entry, WolverineDeadLetterFilter filter, CancellationToken cancellationToken)
-    {
-        WolverineDeadLetterGroups groups = await QueryGroupsAsync(entry, filter with { Grouping = WolverineGrouping.MessageType, Page = 1 }, cancellationToken).ConfigureAwait(false);
-
-        return [.. groups.Groups.Select(static x => x.Key).Distinct(StringComparer.Ordinal)];
-    }
-
-    /// <summary>The query a write on a filtered set sends: the list's own query for the view (the same function builds both), with no paging that matters to a statement.</summary>
-    /// <param name="entry">The store in scope.</param>
-    /// <param name="filter">The view the visitor confirmed.</param>
-    internal static DeadLetterEnvelopeQuery BuildFilterQuery(WolverineStoreEntry entry, WolverineDeadLetterFilter filter) =>
-        BuildQuery(filter, FeaturesOf(entry.MessageStore.DeadLetters), 1, 1);
 
     /// <summary>
     /// Whether the list is every tenant's and should say so: the store is not exclusively one tenant's and it holds tenant ids, or a row of the page has a tenant (Wolverine's default tenant is none). A store of an application with

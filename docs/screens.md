@@ -434,7 +434,7 @@ reads and never writes. [kafka.md](kafka.md) is its long form.
 ### The Wolverine module
 
 The Wolverine module's pages are under `/studio/wolverine/…`: Message stores (each store's counts), the Dead letter queue and one dead letter (under it: its
-exception, envelope, headers and body), Stuck messages, Scheduled messages, Nodes and agents, and Message handlers, over the message stores the application's own
+exception, envelope, headers and body), Stuck messages, Scheduled messages and Message handlers, over the message stores the application's own
 Wolverine holds. Behind capabilities that are off by default, it replays and discards dead letters; it writes nothing else. [wolverine.md](wolverine.md) is
 its long form.
 

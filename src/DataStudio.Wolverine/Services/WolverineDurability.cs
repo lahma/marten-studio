@@ -5,20 +5,16 @@ using Wolverine.Runtime;
 
 namespace DataStudio.Wolverine.Services;
 
-/// <summary>The durability settings the Stuck messages and Nodes and agents pages name: how long a row waits before Wolverine takes it for stuck, how often it polls for scheduled messages, how long a node may miss its health check, and whether an agent runs.</summary>
+/// <summary>The durability settings the Stuck messages page names: how long a row waits before Wolverine takes it for stuck, how often it polls for scheduled messages, and whether an agent runs.</summary>
 /// <param name="InboxStaleTime">How long a node may hold an inbox row before it is recoverable, or <see langword="null" /> when none is set.</param>
 /// <param name="OutboxStaleTime">How long an outbox row may wait before it is stale, or <see langword="null" /> when none is set.</param>
 /// <param name="RunsAgent">Whether the durability mode runs a durability agent.</param>
 /// <param name="ScheduledJobPollingTime">How often Wolverine's poller looks for scheduled messages that are due, or <see langword="null" /> when it cannot be read: a scheduled message due a moment ago may not have been reached yet.</param>
-/// <param name="StaleNodeTimeout">How long a node may go without a health check before Wolverine takes it for dormant, or <see langword="null" /> when it cannot be read.</param>
-/// <param name="Mode">The durability mode's name (<c>Balanced</c>, <c>Solo</c>, ...), or <see langword="null" /> when it cannot be read.</param>
 internal sealed record WolverineDurabilitySettings(
     TimeSpan? InboxStaleTime,
     TimeSpan? OutboxStaleTime,
     bool RunsAgent,
-    TimeSpan? ScheduledJobPollingTime = null,
-    TimeSpan? StaleNodeTimeout = null,
-    string? Mode = null);
+    TimeSpan? ScheduledJobPollingTime = null);
 
 /// <summary>What the module reads of the application's Wolverine to say what a replay will do: whether a durability agent runs (D57, "Writes").</summary>
 internal interface IWolverineDurabilityParts
@@ -58,9 +54,7 @@ internal sealed class WolverineRuntimeDurabilityParts(IServiceProvider services)
                 durability.InboxStaleTime,
                 durability.OutboxStaleTime,
                 durability.Mode is not (DurabilityMode.MediatorOnly or DurabilityMode.Serverless or DurabilityMode.ServerlessWithOutbox),
-                durability.ScheduledJobPollingTime,
-                durability.StaleNodeTimeout,
-                durability.Mode.ToString());
+                durability.ScheduledJobPollingTime);
         }
     }
 

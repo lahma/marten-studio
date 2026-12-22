@@ -49,7 +49,7 @@ internal static class SampleWolverine
         // Handlers are generated when the host starts: the sample has no build step for Wolverine's generated code.
         options.UseRuntimeCompilation();
 
-        // Several nodes could share this database: Balanced makes each a node with an owner of its agents, and the Nodes and agents page has a node to show.
+        // Several nodes could share this database: Balanced makes each a node with an owner of its agents.
         options.Durability.Mode = DurabilityMode.Balanced;
         options.Durability.MessageStorageSchemaName = MessageSchema;
 

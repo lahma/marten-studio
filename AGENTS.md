@@ -30,7 +30,7 @@ endpoint pipeline:
 - **The store kit** is what the event-store modules share, and a host never references it (D53): `DataStudio.JasperFx` holds the pages and services for documents, events, projections, tenants
   and stores, which the Marten and Fisher modules bring. **The Fisher module** (`DataStudio.Fisher`, for [Fisher](https://github.com/JasperFx/fisher), the SQLite event store) is built on the SQLite module and the store kit (D54).
 - **The Wolverine module** (`DataStudio.Wolverine`) shows the message stores of the application's own [Wolverine](https://wolverinefx.net) 7 - their
-  counts, dead letters, stuck and scheduled messages, nodes and handlers - read through Wolverine's own API, alone or beside the others, and needs no
+  counts, dead letters, stuck and scheduled messages, and handlers - read through Wolverine's own API, alone or beside the others, and needs no
   database module (D57).
 
 That is fifteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone

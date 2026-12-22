@@ -15,8 +15,8 @@ using Wolverine.Persistence.Durability;
 namespace DataStudio.Wolverine.Tests.Components;
 
 /// <summary>
-/// Replay and discard on the two pages (D55 rule 5, D4, D57): one dead letter's actions (neutral buttons, disabled with a note that names the option, never hidden), the list's checkboxes, its selection bar and its menu of the
-/// rare actions, the dialogs (one primary for a replay's confirming button, the danger style only on a discard's), the one sentence of the outcome where the action was, and the circuit's zone in the time boxes. The pages
+/// Replay and discard on the two pages (D55 rule 5, D4, D57): one dead letter's actions (neutral buttons, disabled with a note that names the option, never hidden), the list's checkboxes and its selection bar, the
+/// dialogs (one primary for a replay's confirming button, the danger style only on a discard's), the one sentence of the outcome where the action was, and the circuit's zone in the time boxes. The pages
 /// only hide or disable: the service's refusals are in <c>WolverineDeadLetterWritesTests</c>.
 /// </summary>
 public class WolverineDeadLetterWritePageTests
@@ -271,24 +271,20 @@ public class WolverineDeadLetterWritePageTests
 
     // ---------------------------------------------------------------------------------------------------------------------------------- the list
 
-    [Fact]
-    public void With_both_capabilities_off_the_list_has_no_checkboxes_and_the_menus_items_are_drawn_disabled_with_their_reason()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_lists_only_write_is_on_the_rows_selected_so_its_header_offers_none_and_with_both_capabilities_off_there_is_no_checkbox(bool on)
     {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig(false, false);
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(on, on);
         using WolverineShellContext owner = context;
-        letters.Items.Add(FakeDeadLetters.Letter());
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T")]);
 
-        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?type=T");
 
-        page.FindAll("input[type=checkbox]").Should().BeEmpty();
-        IElement[] items = [.. page.FindAll(".ms-menu-item")];
-        items.Select(Text).Should().Equal(
-            "Replay all matching…Not enabled. A host turns it on with WolverineModuleOptions.Capabilities.ReplayDeadLetters = true.",
-            "Discard all matching…Not enabled. A host turns it on with WolverineModuleOptions.Capabilities.DiscardDeadLetters = true.");
-        items.Should().OnlyContain(static x => x.GetAttribute("aria-disabled") == "true");
-
-        items[0].Click();
-        page.FindAll("dialog").Should().BeEmpty("a disabled item does nothing");
+        page.FindAll("tbody input[type=checkbox]").Should().HaveCount(on ? 2 : 0);
+        page.FindAll(".ms-page-head-actions button").Select(Text).Should().Equal("Refresh", "About this page");
+        page.FindAll(".ms-menu-item").Should().BeEmpty();
     }
 
     [Fact]
@@ -328,6 +324,7 @@ public class WolverineDeadLetterWritePageTests
         page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).Click();
 
         IElement dialog = Dialog(page);
+        dialog.GetAttribute("role").Should().Be("dialog", "a replay can be repeated, so it is no alert");
         dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 2 selected dead letters?");
         dialog.QuerySelectorAll(".ms-btn-primary").Should().ContainSingle();
         dialog.QuerySelector(".ms-btn-primary")!.Click();
@@ -336,37 +333,6 @@ public class WolverineDeadLetterWritePageTests
         letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
         page.WaitForAssertion(() => page.FindAll("tbody tr").Count(static x => !x.TextContent.Contains("marked for replay", StringComparison.Ordinal)).Should().Be(1));
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
-    }
-
-    [Fact]
-    public void Discarding_all_matching_names_the_store_the_filter_and_the_count_and_only_the_confirming_button_is_danger()
-    {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
-        using WolverineShellContext owner = context;
-        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "U")]);
-        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?type=T");
-
-        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
-
-        IElement dialog = Dialog(page);
-        dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard all matching dead letters?");
-        Text(dialog).Should().Contain("Message store: app/wolverine.").And.Contain("Filter: message type T.").And.Contain("Matching when you opened this: 2 dead letters.").And.Contain("It cannot be undone.");
-        page.FindAll(".ms-btn-danger").Should().ContainSingle("only the confirming button is danger");
-        page.FindAll(".ms-btn-primary").Should().BeEmpty();
-        dialog.GetAttribute("role").Should().Be("alertdialog", "a discard cannot be undone");
-
-        // It cannot be undone, so the count is typed: the confirming button does nothing until the phrase matches.
-        Text(dialog).Should().Contain("Type discard 2 to confirm.");
-        dialog.QuerySelector(".ms-btn-danger")!.Click();
-        letters.Writes.Should().BeEmpty();
-        page.Find("#ms-confirm-input").Input("discard 3");
-        page.Find(".ms-btn-danger").Click();
-        letters.Writes.Should().BeEmpty("a wrong count is no confirmation");
-        page.Find("#ms-confirm-input").Input("discard 2");
-        page.Find(".ms-btn-danger").Click();
-
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 2 dead letters."));
-        letters.Items.Select(static x => x.MessageType).Should().Equal("U");
     }
 
     [Fact]
@@ -387,45 +353,6 @@ public class WolverineDeadLetterWritePageTests
     }
 
     [Fact]
-    public void A_replay_is_a_dialog_not_an_alert_and_the_archived_only_view_does_not_offer_to_replay_all_matching()
-    {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
-        using WolverineShellContext owner = context;
-        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
-        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
-        letters.Items.Add(archived);
-        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=only");
-
-        IElement replayAll = page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal));
-
-        replayAll.GetAttribute("aria-disabled").Should().Be("true");
-        Text(replayAll).Should().Contain("Archived dead letters are left out of a replay: restore them first");
-        replayAll.Click();
-        page.FindAll("dialog").Should().BeEmpty("a disabled item does nothing");
-        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).GetAttribute("aria-disabled").Should().NotBe("true", "a discard's statement honours the filter");
-    }
-
-    [Fact]
-    public void Replaying_all_matching_under_the_archived_any_view_confirms_the_unarchived_count_and_says_archived_ones_are_skipped()
-    {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
-        using WolverineShellContext owner = context;
-        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
-        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
-        letters.Items.AddRange([archived, FakeDeadLetters.Letter(), FakeDeadLetters.Letter()]);
-        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?archived=any");
-
-        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal)).Click();
-
-        IElement dialog = Dialog(page);
-        dialog.GetAttribute("role").Should().Be("dialog");
-        Text(dialog).Should().Contain("Matching when you opened this: 2 dead letters.").And.Contain("Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.");
-        dialog.QuerySelector(".ms-btn-primary")!.Click();
-
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
-    }
-
-    [Fact]
     public void A_write_that_may_have_run_says_so_in_one_sentence_and_the_list_reloads()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
@@ -442,24 +369,6 @@ public class WolverineDeadLetterWritePageTests
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Replaying may have run: the store did not answer, so it is not known whether it changed the dead letters."), TimeSpan.FromSeconds(10));
         page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(queries), TimeSpan.FromSeconds(10));
-    }
-
-    [Fact]
-    public void When_the_matching_count_changed_after_the_dialog_opened_nothing_is_written_and_the_page_says_how_many_there_are_now()
-    {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
-        using WolverineShellContext owner = context;
-        letters.Items.AddRange([FakeDeadLetters.Letter(), FakeDeadLetters.Letter()]);
-        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
-        page.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Replay all matching", StringComparison.Ordinal)).Click();
-        letters.Items.Add(FakeDeadLetters.Letter());
-
-        Dialog(page).QuerySelector(".ms-btn-primary")!.Click();
-
-        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should()
-            .Be("The matching dead letters changed since you confirmed: 3 now, 2 confirmed. Review them and confirm again."));
-        letters.Writes.Should().BeEmpty();
-        Text(page.Find(".ms-fact-line")).Should().Contain("3 dead letters", "the list reloaded to the count now");
     }
 
     [Fact]
@@ -548,34 +457,5 @@ public class WolverineDeadLetterWritePageTests
         buttons[0].HasAttribute("disabled").Should().BeTrue();
         buttons[1].HasAttribute("disabled").Should().BeFalse();
         page.Find("[aria-label='Actions on the selected dead letters'] .ms-hint").TextContent.Should().Contain("Archived dead letters are left out of a replay");
-    }
-
-    [Fact]
-    public void Discarding_all_matching_after_a_short_name_was_replaced_writes_the_full_key_and_on_a_view_that_lists_candidates_the_typed_name_and_never_a_suggestion()
-    {
-        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
-        using WolverineShellContext owner = context;
-        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "One.Namespace.OnlyHere"), FakeDeadLetters.Letter(messageType: "One.Namespace.OnlyHere"), FakeDeadLetters.Letter(messageType: "A.Both"), FakeDeadLetters.Letter(messageType: "B.Both")]);
-
-        // One key ends the short name: the address and the box hold the full key, and the write is of that key.
-        IRenderedComponent<WolverineDeadLetters> single = OpenList(context, "?type=OnlyHere");
-        single.WaitForAssertion(() => single.FindAll("table.ms-table tbody tr").Should().HaveCount(2));
-        single.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
-        single.Find("#ms-confirm-input").Input("discard 2");
-        single.Find(".ms-btn-danger").Click();
-
-        single.WaitForAssertion(() => letters.Writes.Should().ContainSingle());
-        letters.Writes[0].Query.MessageType.Should().Be("One.Namespace.OnlyHere");
-
-        // Several keys end it: they are listed, and a write of the view is of the text in the address, not of a key the page suggested.
-        IRenderedComponent<WolverineDeadLetters> several = OpenList(context, "?type=Both");
-        several.FindAll("ul.ms-wm-suggestions a").Should().HaveCount(2);
-        several.FindAll(".ms-menu-item").Single(static x => x.TextContent.StartsWith("Discard all matching", StringComparison.Ordinal)).Click();
-        several.Find("#ms-confirm-input").Input("discard 0");
-        several.Find(".ms-btn-danger").Click();
-
-        several.WaitForAssertion(() => letters.Writes.Should().HaveCount(2));
-        letters.Writes[1].Query.MessageType.Should().Be("Both");
-        letters.Items.Select(static x => x.MessageType).Should().BeEquivalentTo("A.Both", "B.Both");
     }
 }

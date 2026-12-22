@@ -3,12 +3,7 @@ using DataStudio.Wolverine.Integration.Tests.Support;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
 
-using DataStudio.Wolverine.Components.Pages;
-
-using Bunit;
-
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 using Wolverine.Postgresql;
@@ -71,30 +66,12 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderScheduled(context, "?from=2020-01-01T00%3A00Z&to=2099-01-01T00%3A00Z&page=2").Dispose();
             LiveWolverine.RenderScheduled(context, "?group=type").Dispose();
 
-            // Nodes and agents and Message handlers (WM-8): the host keeps no node (Serverless), so a node, its leader assignment, a restriction and a record are put in the node tables by hand, and the page is read as a
-            // Balanced application's is. Each of the two reads of the node persistence and the handler configuration changes nothing: a node that was claimed, locked, marked or ejected would be a different row.
-            (await LiveWolverine.SnapshotAsync(connection, "wolverine")).Should().Be(before, "every read so far changed nothing");
-
-            await SeedNodeTablesAsync(connection);
-            string seeded = await LiveWolverine.SnapshotAsync(connection, "wolverine");
-
-            using WolverineShellContext balanced = new(
-                LiveWolverine.PartsOf(host),
-                null,
-                services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new FakeDurability(new WolverineDurabilitySettings(null, null, true, null, TimeSpan.FromMinutes(1), "Balanced")))));
-            balanced.Navigate("studio/wolverine/nodes");
-            var nodesPage = balanced.Render<WolverineNodes>();
-            nodesPage.WaitForAssertion(() => nodesPage.FindAll("[data-ms-main] table.ms-table tbody tr").Should().ContainSingle("the seeded node is read"));
-            nodesPage.Find("[data-ms-main] tbody tr").TextContent.Should().Contain("seeded").And.Contain("leader");
-            nodesPage.FindAll("details.ms-collapsible tbody tr").Should().HaveCount(2, "the seeded restriction and the seeded record");
-
-            balanced.Services.GetRequiredService<WolverineHandlersService>().Read(new WolverineHandlersFilter()).Should().NotBeNull();
+            // Message handlers (WM-8): the application's configuration, from memory.
+            new WolverineHandlersService(new WolverineRuntimeHandlerParts(host.Services), new WolverineRuntimeAgentParts(host.Services)).Read(new WolverineHandlersFilter()).Should().NotBeNull();
 
             // This node's sending agents and listeners (3.1.2, issue #267), read from the started runtime: plain getters of agents the node already holds, which start, pause and latch nothing and touch no store.
             WolverineAgentsSnapshot agents = new WolverineRuntimeAgentParts(host.Services).Read();
             agents.LatchedSenders.Should().Be(0);
-
-            (await LiveWolverine.SnapshotAsync(connection, "wolverine")).Should().Be(seeded, "reading the nodes, their agents, the restrictions and the records changes no row");
 
             WolverineState state = context.Services.GetRequiredService<WolverineState>();
             await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
@@ -110,27 +87,13 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
 
             string after = await LiveWolverine.SnapshotAsync(connection, "wolverine");
 
-            after.Should().Be(seeded, "a read of the module changes no row of the message schema and creates no object");
+            after.Should().Be(before, "a read of the module changes no row of the message schema and creates no object");
         }
         finally
         {
             await host.StopAsync(TestContext.Current.CancellationToken);
         }
     }
-
-    private static Task SeedNodeTablesAsync(string connection) => WolverineFixture.ExecuteAsync(
-        connection,
-        """
-        insert into wolverine.wolverine_nodes (id, uri, description, started, health_check, version, capabilities)
-            values ('11111111-2222-3333-4444-555555555555', 'tcp://localhost:5000', 'seeded', now(), now(), '1.0.0.0', array['wolverine://leader']);
-        insert into wolverine.wolverine_node_assignments (id, node_id, started)
-            values ('wolverine://leader', '11111111-2222-3333-4444-555555555555', now());
-        insert into wolverine.wolverine_agent_restrictions (id, uri, type, node)
-            values ('66666666-2222-3333-4444-555555555555', 'event-subscriptions://marten/main/orders', 'Paused', 0);
-        insert into wolverine.wolverine_node_records (node_number, event_name, timestamp, description)
-            values (1, 'NodeStarted', now(), 'seeded');
-        """,
-        TestContext.Current.CancellationToken);
 
     [WolverineFact]
     public async Task The_snapshot_sees_a_write_and_an_object_that_is_created_so_the_proof_above_is_not_vacuous()
