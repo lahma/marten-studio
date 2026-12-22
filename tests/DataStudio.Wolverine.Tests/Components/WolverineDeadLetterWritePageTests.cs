@@ -23,14 +23,17 @@ public class WolverineDeadLetterWritePageTests
 {
     private const string Main = "wolverinedb://postgresql/localhost/app/wolverine";
 
+    /// <summary>A store that is exclusively the tenant <c>red</c>'s.</summary>
+    private const string Red = "wolverinedb://postgresql/localhost/red/wolverine";
+
     private sealed class NoAgent : IWolverineDurabilityParts
     {
         public bool RunsDurabilityAgent => false;
     }
 
-    private static (WolverineShellContext Context, FakeDeadLetters Letters) Rig(bool replay = true, bool discard = true, bool readOnly = false, bool noAgent = false, bool policy = false)
+    private static (WolverineShellContext Context, FakeDeadLetters Letters) Rig(bool replay = true, bool discard = true, bool readOnly = false, bool noAgent = false, bool policy = false, bool redsOwn = false)
     {
-        IMessageStore store = FakeMessageStore.Make(Main);
+        IMessageStore store = redsOwn ? FakeMessageStore.Make(Red, MessageStoreRole.Tenant, "red") : FakeMessageStore.Make(Main);
         FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
         WolverineShellContext context = new(
             new FakeStoreParts { Main = store },
@@ -237,15 +240,17 @@ public class WolverineDeadLetterWritePageTests
     }
 
     [Fact]
-    public void A_write_the_policy_refuses_is_said_in_one_sentence_and_changes_nothing()
+    public void A_write_the_policy_refuses_after_the_page_drew_it_enabled_is_said_in_one_sentence_and_changes_nothing()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig(policy: true);
         using WolverineShellContext owner = context;
         context.Options.WriteAuthorizationPolicy = "write";
-        context.Authorization.Allow((policy, _) => policy == "stores");
         DeadLetterEnvelope letter = FakeDeadLetters.Letter();
         letters.Items.Add(letter);
         IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        // The host's answer changes between the page's question and the click: the service's question is the real one.
+        context.Authorization.Allow(static (policy, _) => policy == "stores");
         Button(page, "Discard").Click();
 
         Dialog(page).QuerySelector(".ms-btn-danger")!.Click();
@@ -253,6 +258,212 @@ public class WolverineDeadLetterWritePageTests
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(WolverineText.WriteNotFound));
         letters.Writes.Should().BeEmpty();
         letters.Items.Should().ContainSingle();
+    }
+
+    /// <summary>A visitor the write policy lets use <paramref name="allowed" /> and nothing else; every store and dead letter is theirs to read.</summary>
+    private static (WolverineShellContext Context, FakeDeadLetters Letters) RigFor(params string[] allowed)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(policy: true);
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.Authorization.Allow((policy, resource) => policy == "stores" || allowed.Contains(resource.Capability, StringComparer.Ordinal));
+
+        return (context, letters);
+    }
+
+    /// <summary>What the page's own questions left behind: no write in the audit entries and no refusal in the log. The opening of a dead letter is the one entry a page may leave.</summary>
+    private static void NothingWasAuditedAsAWrite(WolverineShellContext context)
+    {
+        context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().NotContain(static x => x.Capability != null || x.Outcome != StudioActionOutcome.Succeeded, "asking up front is no attempt");
+        context.Log.Entries.Should().NotContain(static x => x.EventId.Id == 9702 || x.EventId.Id == 9703);
+    }
+
+    [Theory]
+    [InlineData(null, true, true)]
+    [InlineData("ReplayDeadLetters", false, true)]
+    [InlineData("DiscardDeadLetters", true, false)]
+    public void An_action_the_write_policy_refuses_the_visitor_is_drawn_disabled_with_a_note_about_their_account_and_asking_is_not_audited(string? allowed, bool replayRefused, bool discardRefused)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigFor(allowed is null ? [] : [allowed]);
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(tenant: "red");
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").HasAttribute("disabled").Should().Be(replayRefused);
+        Button(page, "Replay").GetAttribute("title").Should().Be(replayRefused ? "Your account may not replay dead letters here." : null);
+        Button(page, "Discard").HasAttribute("disabled").Should().Be(discardRefused);
+        Button(page, "Discard").GetAttribute("title").Should().Be(discardRefused ? "Your account may not discard dead letters here." : null);
+        string[] expected =
+        [
+            .. replayRefused ? new[] { "Your account may not replay dead letters here." } : [],
+            .. discardRefused ? new[] { "Your account may not discard dead letters here." } : [],
+        ];
+        page.FindAll(".ms-page-head-actions .ms-hint-popover").Select(Text).Should().Equal(expected, "the reason is beside the button too, for a visitor with no pointer, and it names no store, tenant or option");
+        context.Authorization.Calls.Where(static x => x.Policy == "write").Select(static x => x.Resource).Should().Equal(
+            [new WolverineStoreResource(Main, "red", "ReplayDeadLetters"), new WolverineStoreResource(Main, "red", "DiscardDeadLetters")],
+            "the question is the one the service asks: the dead letter's own tenant, each capability by its name");
+        NothingWasAuditedAsAWrite(context);
+    }
+
+    /// <summary>A visitor whose policies answer for the tenant <c>red</c> alone, in the store that is exclusively red's.</summary>
+    private static (WolverineShellContext Context, FakeDeadLetters Letters) RigForRed()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(policy: true, redsOwn: true);
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.Authorization.Allow(static resource => resource.TenantId == "red");
+
+        return (context, letters);
+    }
+
+    private static readonly string RedsAddress = "mstore=" + Uri.EscapeDataString(Red) + "&mtenant=red";
+
+    [Fact]
+    public void A_visitor_with_access_to_one_tenant_may_act_on_a_dead_letter_of_the_store_that_is_that_tenants_own()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigForRed();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+
+        context.Navigate("studio/wolverine/dead-letters/message?" + RedsAddress + "&id=" + letter.Id.ToString("D"));
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+        page.WaitForAssertion(() => page.FindAll(".ms-page-head-actions button").Select(Text).Should().Contain("Replay"));
+
+        Button(page, "Replay").HasAttribute("disabled").Should().BeFalse();
+        Button(page, "Discard").HasAttribute("disabled").Should().BeFalse();
+        context.Authorization.Calls.Where(static x => x.Policy == "write").Select(static x => x.Resource).Should().Equal(
+            [new WolverineStoreResource(Red, "red", "ReplayDeadLetters"), new WolverineStoreResource(Red, "red", "DiscardDeadLetters")],
+            "a dead letter with no tenant of its own is the store's one tenant's");
+    }
+
+    [Fact]
+    public void A_confirmation_closes_when_the_page_goes_on_to_another_dead_letter()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope first = FakeDeadLetters.Letter(messageType: "Orders.First");
+        DeadLetterEnvelope second = FakeDeadLetters.Letter(messageType: "Orders.Second");
+        letters.Items.AddRange([first, second]);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, first.Id);
+        Button(page, "Discard").Click();
+        Dialog(page).Should().NotBeNull();
+        TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        letters.Before = () => read.Task;
+
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + second.Id.ToString("D"));
+
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty("it asked about the first, and the address is the second's while that one is read"));
+        read.SetResult();
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second"));
+        page.FindAll("dialog").Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The visitor goes on while the first dead letter is still being read: the first is drawn, with live buttons, while the second is read, and a confirmation opened then would confirm the second.
+    /// </summary>
+    [Fact]
+    public void A_confirmation_closes_when_a_load_that_waited_for_another_lands_under_it()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope first = FakeDeadLetters.Letter(messageType: "Orders.First");
+        DeadLetterEnvelope second = FakeDeadLetters.Letter(messageType: "Orders.Second");
+        letters.Items.AddRange([first, second]);
+        TaskCompletionSource readFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource readSecond = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        letters.Before = () => letters.Lookups[^1] == first.Id ? readFirst.Task : readSecond.Task;
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + first.Id.ToString("D"));
+        IRenderedComponent<WolverineDeadLetter> page = context.Render<WolverineDeadLetter>();
+        Polling.Until(() => letters.Lookups.Count == 1, "the first read to start");
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + second.Id.ToString("D"));
+
+        readFirst.SetResult();
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.First"));
+        Polling.Until(() => letters.Lookups.Count == 2, "the second read to start");
+        Button(page, "Discard").Click();
+        Text(Dialog(page)).Should().Contain(first.Id.ToString("D"));
+        readSecond.SetResult();
+
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second"));
+        page.FindAll("dialog").Should().BeEmpty("a confirmation of the first must never discard the second");
+        letters.Writes.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Discard", "Discarded 1 dead letter.")]
+    [InlineData("Replay", "Marked 1 dead letter for replay.")]
+    public void A_write_that_ends_after_the_page_went_on_to_another_dead_letter_leaves_that_one_on_the_page(string action, string outcome)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope first = FakeDeadLetters.Letter(messageType: "Orders.First");
+        DeadLetterEnvelope second = FakeDeadLetters.Letter(messageType: "Orders.Second");
+        letters.Items.AddRange([first, second]);
+        TaskCompletionSource written = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        letters.BeforeWrite = () => written.Task;
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, first.Id);
+        Button(page, action).Click();
+        Dialog(page).QuerySelector(".ms-btn-primary, .ms-btn-danger")!.Click();
+        Polling.Until(() => letters.Writes.Count == 1, "the write to start");
+
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + second.Id.ToString("D"));
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second"));
+        written.SetResult();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be(outcome));
+        page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Second");
+        page.FindAll(".ms-chip").Should().NotContain(static x => x.TextContent == WolverineText.ChipReplayable, "the second was not marked");
+        Button(page, "Discard").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_dead_letter_opened_after_a_refused_one_on_the_same_page_has_its_own_answer()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigFor();
+        using WolverineShellContext owner = context;
+        context.Authorization.Allow(static (policy, resource) => policy == "stores" || resource.TenantId == "blue");
+        DeadLetterEnvelope red = FakeDeadLetters.Letter(messageType: "Orders.Red", tenant: "red");
+        DeadLetterEnvelope blue = FakeDeadLetters.Letter(messageType: "Orders.Blue", tenant: "blue");
+        letters.Items.AddRange([red, blue]);
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, red.Id);
+        Button(page, "Replay").HasAttribute("disabled").Should().BeTrue();
+
+        context.Navigate("studio/wolverine/dead-letters/message?id=" + blue.Id.ToString("D"));
+
+        page.WaitForAssertion(() => page.Find(".ms-detail-type").TextContent.Should().Contain("Orders.Blue"));
+        Button(page, "Replay").HasAttribute("disabled").Should().BeFalse();
+        Button(page, "Discard").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_capability_that_is_off_asks_no_write_policy_and_its_note_still_names_the_option()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig(replay: false, policy: true);
+        using WolverineShellContext owner = context;
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.Authorization.Allow(static (policy, _) => policy == "stores");
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").GetAttribute("title").Should().Contain("WolverineModuleOptions.Capabilities.ReplayDeadLetters");
+        Button(page, "Discard").GetAttribute("title").Should().Be(WolverineText.DiscardRefusedByPolicy);
+        context.Authorization.Calls.Where(static x => x.Policy == "write").Should().ContainSingle().Which.Resource.Capability.Should().Be("DiscardDeadLetters");
+    }
+
+    [Fact]
+    public void An_archived_dead_letter_tells_a_refused_visitor_about_their_account_and_not_to_restore_it()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigFor();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope letter = Archived();
+        letters.Items.Add(letter);
+
+        IRenderedComponent<WolverineDeadLetter> page = OpenOne(context, letter.Id);
+
+        Button(page, "Replay").GetAttribute("title").Should().Be(WolverineText.ReplayRefusedByPolicy, "restoring it would not let this visitor replay it");
     }
 
     [Fact]
@@ -285,6 +496,88 @@ public class WolverineDeadLetterWritePageTests
         page.FindAll("tbody input[type=checkbox]").Should().HaveCount(on ? 2 : 0);
         page.FindAll(".ms-page-head-actions button").Select(Text).Should().Equal("Refresh", "About this page");
         page.FindAll(".ms-menu-item").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null, true, true)]
+    [InlineData("ReplayDeadLetters", false, true)]
+    [InlineData("DiscardDeadLetters", true, false)]
+    public void The_selection_bar_draws_what_the_write_policy_refuses_the_visitor_disabled_with_a_note_about_their_account_and_asking_is_not_audited(string? allowed, bool replayRefused, bool discardRefused)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigFor(allowed is null ? [] : [allowed]);
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A", tenant: "red"), FakeDeadLetters.Letter(messageType: "B")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+
+        IElement bar = page.Find("[aria-label='Actions on the selected dead letters']");
+        IElement[] buttons = [.. bar.QuerySelectorAll("button.ms-btn")];
+        buttons.Select(Text).Should().Equal("Replay selected (1)", "Discard selected (1)");
+        buttons.Select(static x => x.HasAttribute("disabled")).Should().Equal(replayRefused, discardRefused);
+        buttons.Select(static x => x.GetAttribute("title")).Should().Equal(
+            replayRefused ? "Your account may not replay dead letters here." : null,
+            discardRefused ? "Your account may not discard dead letters here." : null);
+        bar.QuerySelectorAll(".ms-hint-popover").Select(Text).Should().Equal(buttons.Select(static x => x.GetAttribute("title")).OfType<string>(), "the reason is beside the button too");
+        context.Authorization.Calls.Where(static x => x.Policy == "write").Select(static x => x.Resource).Should().Equal(
+            [new WolverineStoreResource(Main, null, "ReplayDeadLetters"), new WolverineStoreResource(Main, null, "DiscardDeadLetters")],
+            "the question is the one the service asks for selected rows, once per read of the list and never per row");
+        NothingWasAuditedAsAWrite(context);
+    }
+
+    [Fact]
+    public void A_visitor_with_access_to_one_tenant_may_act_on_the_rows_of_the_store_that_is_that_tenants_own()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigForRed();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context, "?" + RedsAddress);
+
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button.ms-btn").Select(static x => x.HasAttribute("disabled")).Should().Equal(false, false);
+        context.Authorization.Calls.Where(static x => x.Policy == "write").Select(static x => x.Resource).Should().Equal(
+            [new WolverineStoreResource(Red, "red", "ReplayDeadLetters"), new WolverineStoreResource(Red, "red", "DiscardDeadLetters")],
+            "the rows are asked about with the access the list's own read found");
+    }
+
+    [Fact]
+    public void A_confirmation_closes_when_the_list_goes_on_to_another_view()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).Click();
+        Dialog(page).Should().NotBeNull();
+        TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        letters.Before = () => read.Task;
+
+        context.Navigate("studio/wolverine/dead-letters?type=B");
+
+        page.WaitForAssertion(() => page.FindAll("dialog").Should().BeEmpty("it asked about rows of the other view, and the address is this one's while it is read"));
+        read.SetResult();
+        page.WaitForAssertion(() => page.FindAll("tbody tr").Should().ContainSingle());
+        page.FindAll("dialog").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?group=type")]
+    public void A_list_with_nothing_to_select_asks_no_write_policy(string query)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = RigFor();
+        using WolverineShellContext owner = context;
+
+        if (query.Length > 0)
+        {
+            letters.Items.Add(FakeDeadLetters.Letter());
+        }
+
+        OpenList(context, query);
+
+        context.Authorization.Calls.Should().NotContain(static x => x.Policy == "write");
     }
 
     [Fact]

@@ -8,6 +8,7 @@
 @inject WolverineDeadLetterWrites Writes
 @inject WolverineReplayGates Gates
 @inject WolverineCapabilityGuard Capabilities
+@inject WolverineAuthorization Authorization
 @inject IWolverineDurabilityParts Durability
 
 @* The body of the Dead letter queue (D55, the list shape): the title with its About, a filter row, one status line, then the table, which is the page's one main content. It lives under WolverinePageFrame and
@@ -186,7 +187,7 @@
                 {
                     <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
                 }
-                <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" @onclick="@(() => OpenSelected(false))">@WolverineText.DiscardSelected(WolverineDisplay.Number(selected.Count))</button>
+                <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" title="@DiscardOff" @onclick="@(() => OpenSelected(false))">@WolverineText.DiscardSelected(WolverineDisplay.Number(selected.Count))</button>
                 @if (DiscardOff is { } discardWhy)
                 {
                     <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.DiscardButton)">@discardWhy</InfoHint>
@@ -401,6 +402,8 @@
     private bool busy;
     private string? outcome;
     private IReadOnlyList<WolverineReplayRefusal> refusals = [];
+    private bool mayReplay = true;
+    private bool mayDiscard = true;
     private string? error;
     private bool loading = true;
     private bool disposed;
@@ -466,9 +469,12 @@
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
     }
 
-    private bool Selectable => ReplayOff is null || DiscardOff is null;
+    /// <summary>Whether rows can be selected: the application offers a write. A visitor the write policy refuses selects too, and reads on the bar that it is their account and not the application.</summary>
+    private bool Selectable => Capabilities.IsEnabled(WolverineCapability.ReplayDeadLetters) || Capabilities.IsEnabled(WolverineCapability.DiscardDeadLetters);
 
-    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters);
+    /// <summary>Why no replay is offered, whatever is selected: the capability, or the write policy.</summary>
+    private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
+        ?? (mayReplay ? null : WolverineText.ReplayRefusedByPolicy);
 
     /// <summary>Why a replay is not offered for these message types: the host's replay gates refused one of them, which the page asked about when it read (#254). The service asks again before it runs a replay, and is the real check.</summary>
     private string? RefusedBecause(IEnumerable<string> messageTypes)
@@ -490,12 +496,13 @@
     /// <summary>The selected rows a replay marks: the unarchived ones.</summary>
     private HashSet<Guid> UnarchivedSelected => [.. selected.Except(ArchivedSelected)];
 
-    /// <summary>Why "Replay selected" is not offered: the capability, or a selection of archived dead letters only.</summary>
+    /// <summary>Why "Replay selected" is not offered: the capability, the write policy, a selection of archived dead letters only, or a type a replay gate refuses.</summary>
     private string? ReplaySelectedOff => ReplayOff
         ?? (selected.Count > 0 && UnarchivedSelected.Count == 0 ? WolverineText.ReplayArchivedFirst : null)
         ?? RefusedBecause(queue?.Rows.Where(x => UnarchivedSelected.Contains(x.Id)).Select(static x => x.MessageType) ?? []);
 
-    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
+    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters)
+        ?? (mayDiscard ? null : WolverineText.DiscardRefusedByPolicy);
 
     private bool PageIsSelected => queue is { Rows.Count: > 0 } && queue.Rows.All(x => selected.Contains(x.Id));
 
@@ -786,6 +793,9 @@
         {
             loading = true;
             error = null;
+
+            // A confirmation is about the rows it was opened over, and does not outlive them.
+            dialogReplay = null;
             await InvokeAsync(StateHasChanged);
             pending = await LoadAsync(lifetime.Token);
         }
@@ -857,6 +867,7 @@
         await gate.WaitAsync(cancellationToken);
 
         WolverineDeadLetterFilter? redirect = null;
+        IReadOnlyList<Suggestion> meant = [];
         bool readKeys = false;
 
         // What this load was started for: a redirect is built from them, and is sent only while they are still the page's.
@@ -870,6 +881,11 @@
                 return null;
             }
 
+            WolverineRowAccess rowAccess;
+            WolverineDeadLetterPage? rows = null;
+            WolverineDeadLetterGroups? grouped = null;
+            WolverineReadFailure? failed;
+
             if (view.Grouping != WolverineGrouping.None)
             {
                 WolverineDeadLetterListing<WolverineDeadLetterGroups> listing = await DeadLetters.GroupsAsync(entry, view, cancellationToken);
@@ -879,13 +895,9 @@
                     return null;
                 }
 
-                access = listing.Access;
-                groups = listing.Value;
-                queue = null;
-                failure = listing.Failure;
-                features = listing.Value?.Features ?? features;
-
-                suggestions = [];
+                rowAccess = listing.Access;
+                grouped = listing.Value;
+                failed = listing.Failure;
             }
             else
             {
@@ -896,16 +908,13 @@
                     return null;
                 }
 
-                access = listing.Access;
-                queue = listing.Value;
-                groups = null;
-                failure = listing.Failure;
-                features = listing.Value?.Features ?? features;
-                suggestions = [];
+                rowAccess = listing.Access;
+                rows = listing.Value;
+                failed = listing.Failure;
 
                 if (listing.Value is { Total: 0 } && HasTextToLookUp(view))
                 {
-                    (redirect, suggestions) = await ResolveAsync(entry, view, cancellationToken);
+                    (redirect, meant) = await ResolveAsync(entry, view, cancellationToken);
 
                     if (disposed)
                     {
@@ -914,9 +923,30 @@
                 }
             }
 
+            // Asked before the rows are on the page, so that no render between draws one store's rows with another's answers. The gates are the host's code and are asked only for a visitor who may replay, as the service asks them.
+            bool replayAllowed = await MayWriteAsync(entry, rowAccess, rows, WolverineCapability.ReplayDeadLetters, cancellationToken);
+            bool discardAllowed = await MayWriteAsync(entry, rowAccess, rows, WolverineCapability.DiscardDeadLetters, cancellationToken);
+            IReadOnlyList<WolverineReplayRefusal> gateRefusals = replayAllowed ? await AskGatesAsync(entry, rowAccess, rows, cancellationToken) : [];
+
+            if (disposed)
+            {
+                return null;
+            }
+
+            // A load that waited for an earlier one lands on what that one drew, a confirmation opened there included.
+            dialogReplay = null;
+            access = rowAccess;
+            queue = rows;
+            groups = grouped;
+            failure = failed;
+            features = rows?.Features ?? grouped?.Features ?? features;
+            suggestions = meant;
+            mayReplay = replayAllowed;
+            mayDiscard = discardAllowed;
+            refusals = gateRefusals;
+
             // Only what is still on the page stays selected.
             selected.IntersectWith(queue?.Rows.Select(static x => x.Id) ?? []);
-            refusals = await AskGatesAsync(entry, cancellationToken);
             error = null;
             loading = redirect is not null;
 
@@ -988,17 +1018,24 @@
     }
 
     /// <summary>
-    /// Asks the host's replay gates up front (#254) about the message types of the page's rows, which are what can be selected. Asked once per read and kept for the page. A gate that throws reads as refused. Nothing is asked when the
+    /// Whether the store and write policies let the visitor use a capability on the rows just read: the question the service asks before it writes, which stays the real one. Asked once per read and kept for the page; nothing is asked when
+    /// the page has no row or the capability is off, which is then the reason the button gives.
+    /// </summary>
+    private async Task<bool> MayWriteAsync(WolverineStoreEntry entry, WolverineRowAccess rowAccess, WolverineDeadLetterPage? rows, WolverineCapability capability, CancellationToken cancellationToken) =>
+        rows is not { Rows.Count: > 0 } || !Capabilities.IsEnabled(capability) || await Authorization.MayWriteRowsAsync(entry, rowAccess, capability, cancellationToken);
+
+    /// <summary>
+    /// Asks the host's replay gates up front (#254) about the message types of the rows just read, which are what can be selected. Asked once per read and kept for the page. A gate that throws reads as refused. Nothing is asked when the
     /// capability is off, the host registered no gate or the page has no row; the service's own question, before a replay runs, is the real one.
     /// </summary>
-    private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<WolverineReplayRefusal>> AskGatesAsync(WolverineStoreEntry entry, WolverineRowAccess rowAccess, WolverineDeadLetterPage? rows, CancellationToken cancellationToken)
     {
-        if (!Gates.Any || ReplayOff is not null || queue is not { Rows.Count: > 0 } page)
+        if (!Gates.Any || !Capabilities.IsEnabled(WolverineCapability.ReplayDeadLetters) || rows is not { Rows.Count: > 0 })
         {
             return [];
         }
 
-        return await Gates.CheckAsync(page.Rows.Select(static x => x.MessageType), entry.Store, access == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
+        return await Gates.CheckAsync(rows.Rows.Select(static x => x.MessageType), entry.Store, rowAccess == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, logFailures: false, cancellationToken);
     }
 
     /// <summary>Whether one of the three exact filters is set to text that is not a key the page already holds (a group's link sets a key it counted, so an empty list of it is another filter's doing and nothing is looked up).</summary>

@@ -780,6 +780,39 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
     }
 
     [BrowserFact]
+    public async Task A_visitor_the_samples_write_policy_refuses_reads_why_replay_and_discard_are_not_theirs_on_both_pages()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-staff-refused", fixture.Host, "staff", async studio =>
+        {
+            async Task CheckAsync(string scope, string action, string reason)
+            {
+                ILocator button = studio.Page.Locator(scope + " button.ms-btn", new PageLocatorOptions { HasTextString = action });
+                (await button.IsDisabledAsync()).Should().BeTrue($"'{action}' is not the staff visitor's");
+                (await button.GetAttributeAsync("title")).Should().Be(reason);
+            }
+
+            await studio.GoAsync(await FirstDeadLetterAddressAsync(studio, fixture.Host));
+            await SettledAsync(studio, "one dead letter");
+            await CheckAsync(".ms-page-head-actions", WolverineText.ReplayButton, WolverineText.ReplayRefusedByPolicy);
+            await CheckAsync(".ms-page-head-actions", WolverineText.DiscardButton, WolverineText.DiscardRefusedByPolicy);
+
+            // A keyboard reaches the reason: the note beside the button opens with it.
+            await studio.Page.Locator(".ms-page-head-actions .ms-hint-button[aria-label='" + WolverineText.ActionHintLabel(WolverineText.ReplayButton) + "']").PressAsync("Enter");
+            await studio.Page.Locator(".ms-hint-popover:popover-open").Filter(new LocatorFilterOptions { HasText = WolverineText.ReplayRefusedByPolicy }).WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+
+            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters"));
+            await SettledAsync(studio, "dead letters");
+            await studio.Page.Locator("[data-ms-main] table.ms-table tbody tr input[type=checkbox]").First.CheckAsync();
+            string bar = "[role=group][aria-label='" + WolverineText.SelectionBarLabel + "']";
+            await studio.Page.Locator(bar).WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = StudioPage.ContentTimeout });
+            await CheckAsync(bar, WolverineText.ReplaySelected("1"), WolverineText.ReplayRefusedByPolicy);
+            await CheckAsync(bar, WolverineText.DiscardSelected("1"), WolverineText.DiscardRefusedByPolicy);
+
+            studio.AssertClean("reading as a visitor who may not write");
+        });
+    }
+
+    [BrowserFact]
     public async Task The_operator_replays_one_dead_letter_through_the_page_and_reads_the_outcome()
     {
         await BrowserScenario.RunAsync(fixture.Browser, "wolverine-operator-replay", fixture.Host, "operator", async studio =>

@@ -802,6 +802,12 @@ internal static class WolverineText
     public static string WriteMayHaveRun(string action) =>
         $"{action} may have run: the store did not answer, so it is not known whether it changed the dead letters.";
 
+    /// <summary>What a disabled Replay says to a visitor the write policy refuses: it names the account, and no option, store or tenant.</summary>
+    public const string ReplayRefusedByPolicy = "Your account may not replay dead letters here.";
+
+    /// <summary>What a disabled Discard says to a visitor the write policy refuses.</summary>
+    public const string DiscardRefusedByPolicy = "Your account may not discard dead letters here.";
+
     /// <summary>What Replay selected says about why it is not offered when every selected row is archived: Wolverine's replay leaves archived dead letters out.</summary>
     public const string ReplayArchivedFirst = "Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived.";
 

@@ -87,6 +87,24 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
+    public void A_visitor_the_write_policy_refuses_is_told_so_and_no_gate_is_asked_as_the_service_would_not()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
+        using WolverineShellContext owner = context;
+        context.Options.WriteAuthorizationPolicy = "write";
+        context.Authorization.Allow(static resource => resource.Capability != "ReplayDeadLetters");
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter(messageType: "Payments.ChargeCard");
+        letters.Items.Add(letter);
+
+        Button(OpenOne(context, letter.Id), "Replay").GetAttribute("title").Should().Be(WolverineText.ReplayRefusedByPolicy);
+
+        IRenderedComponent<WolverineDeadLetters> list = OpenList(context);
+        list.FindAll("tbody input[type=checkbox]")[0].Change(true);
+        list.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Replay", StringComparison.Ordinal)).GetAttribute("title").Should().Be(WolverineText.ReplayRefusedByPolicy);
+        gate.Asked.Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_gate_that_throws_reads_as_refused_on_the_page_and_the_page_writes_no_9706()
     {
         (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
@@ -169,6 +187,50 @@ public class WolverineHostPolicyPageTests
 
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(2, "the groups are drawn");
         gate.Asked.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A load that waited for an earlier one runs while the page is visible: until the last of its answers is in, the page keeps the rows and the answers it has.
+    /// </summary>
+    [Fact]
+    public void The_list_keeps_its_rows_until_the_answers_for_the_next_ones_are_in()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters, ScriptedReplayGate gate, _) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "Orders.First"), FakeDeadLetters.Letter(messageType: "Payments.ChargeCard")]);
+        TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        letters.Before = () => read.Task;
+        gate.AnswerAsync = async (question, _) =>
+        {
+            if (question.MessageType == "Payments.ChargeCard")
+            {
+                await answered.Task;
+            }
+
+            return gate.Answer(question.MessageType);
+        };
+        context.Navigate("studio/wolverine/dead-letters?type=Orders.First");
+        IRenderedComponent<WolverineDeadLetters> page = context.Render<WolverineDeadLetters>();
+        Polling.Until(() => letters.Queries.Count == 1, "the first read to start");
+        context.Navigate("studio/wolverine/dead-letters?type=Payments.ChargeCard");
+
+        read.SetResult();
+        Polling.Until(() => gate.Asked.Any(static x => x.MessageType == "Payments.ChargeCard"), "the second load to ask the gate");
+        page.WaitForAssertion(() => page.FindAll("tbody input[type=checkbox]").Should().ContainSingle());
+        page.Find("tbody input[type=checkbox]").Change(true);
+
+        page.Find("tbody").TextContent.Should().Contain("First").And.NotContain("ChargeCard", "its answers are not in, so its row would be drawn with those of the other view");
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).Click();
+        page.FindAll("dialog").Should().ContainSingle();
+        answered.SetResult();
+
+        page.WaitForAssertion(() => page.Find("tbody").TextContent.Should().Contain("ChargeCard"));
+        page.FindAll("dialog").Should().BeEmpty("a confirmation opened over the rows of the other view closes with them");
+        page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("what was selected is not on the page any more");
+        DeadLetterListPage.WaitForKeys(context, page);
+        page.Find("tbody input[type=checkbox]").Change(true);
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button.ms-btn")[0].GetAttribute("title").Should().Contain(Why);
     }
 
     [Fact]
