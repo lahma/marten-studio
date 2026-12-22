@@ -28,7 +28,7 @@ public sealed record DriftTagged(string Account);
 /// below 9.51 has no such index, so from 9.51 Check schema reports the tag table as differing, Preview migration renders
 /// one plain <c>CREATE INDEX</c> for it - not concurrently, so it holds a SHARE lock on the tag table and every append of
 /// a tagged event waits while it builds - and the Indexes tab lists it as declared but missing. The preview's
-/// <c>MigrationRisk.Notes</c> name it; it is not a destructive statement, so the apply does not wait for a tick.
+/// <c>MigrationRisk.Notes</c> name it; it is not a destructive statement.
 /// </para>
 /// <para>
 /// Such a store is made here the way an upgrade leaves one: the schema is applied, then the index is dropped by hand. Below

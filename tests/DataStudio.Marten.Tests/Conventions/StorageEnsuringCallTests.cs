@@ -101,6 +101,9 @@ public class StorageEnsuringCallTests
         // The daemon's projection batch.
         "StartProjectionBatchAsync",
 
+        // The migration itself: the studio previews it, and the application runs it.
+        "ApplyAllConfiguredChangesToDatabaseAsync",
+
         // IMartenDatabase: the ensure itself, the event storage, the dead letters, the cleaner, bulk insertion.
         "EnsureStorageExists", "EnsureStorageExistsAsync", "MarkEventsAsSkipped", "WriteExtendedProgressionAsync",
         "FindEventStoreFloorAtTimeAsync", "FetchHighestEventSequenceNumber", "FetchMaxEventSequenceAsync",

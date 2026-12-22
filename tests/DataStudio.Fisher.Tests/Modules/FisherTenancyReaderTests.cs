@@ -141,7 +141,7 @@ public class FisherTenancyReaderTests
     }
 
     [Fact]
-    public async Task A_registry_that_is_there_is_read_for_its_tenants_and_a_suspended_one_is_marked()
+    public async Task A_registry_that_is_there_is_read_for_its_tenants_the_suspended_ones_included()
     {
         using TempFiles files = new();
         await using DocumentStore store = RegistryStore(files, out MasterTableTenantSource registry);
@@ -155,8 +155,8 @@ public class FisherTenancyReaderTests
 
         listing.State.Should().Be(FisherTenantListing.Complete);
         listing.Files.Select(static x => x.Identity).Should().Equal(StorageConstants.DefaultTenantId, "one", "two");
-        listing.Files.Single(static x => x.Identity == "one").Should().Match<FisherFile>(static x => x.Exists && !x.IsDisabled);
-        listing.Files.Single(static x => x.Identity == "two").Should().Match<FisherFile>(static x => !x.Exists && x.IsDisabled);
+        listing.Files.Single(static x => x.Identity == "one").Exists.Should().BeTrue();
+        listing.Files.Single(static x => x.Identity == "two").Exists.Should().BeFalse("a suspended tenant's file is listed like any other, and is not created");
         // Reading a WAL database, which Fisher makes every file, opens its -wal and -shm even for a read-only connection (SQLite's own behaviour, which the SQLite module's reads of any
         // host file share): they are the only things that may appear, and no database file, table or row does.
         files.Entries().Where(static x => !x.EndsWith("-wal", StringComparison.Ordinal) && !x.EndsWith("-shm", StringComparison.Ordinal)).Should().Equal(

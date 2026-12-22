@@ -13,7 +13,7 @@ endpoint pipeline:
   authorization of every endpoint, the JSON toolkit and the assets. It references ASP.NET Core and nothing else.
 - **The Marten module** (`DataStudio.Marten`, for [MartenDB](https://martendb.io)) runs against *that application's own*
   configured `IDocumentStore` — browsing document collections and their JSON, inspecting event streams, projections and
-  the async daemon, handling dead letters, running guarded queries and managing schema. It brings the Postgres module over the
+  the async daemon, handling dead letters, running guarded queries and checking the schema. It brings the Postgres module over the
   stores' databases.
 - **The Postgres module** (`DataStudio.Postgres`) is for any application that registers an `NpgsqlDataSource`, Marten or
   not, against the application's own data sources: the database browser, Sessions, the health advisor's pages, the SQL

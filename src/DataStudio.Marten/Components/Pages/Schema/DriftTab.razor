@@ -49,7 +49,7 @@
 
 @if (error is { Length: > 0 })
 {
-    <ErrorAlert Message="@error" OnRetry="CheckAsync" />
+    <ErrorAlert Message="@error" OnRetry="RetryAsync" />
 }
 
 @if (check.Status is SchemaCheckStatus.NotChecked && !previewed)
@@ -141,7 +141,7 @@ else if (previewed)
             This is Marten's own migration for <strong>this database only</strong> - but for all of it:
             <strong>every tenant's</strong> tables and partitions, whichever tenant is selected above. It is
             rendered with <code>AutoCreate.CreateOrUpdate</code>, never with <code>AutoCreate.All</code>, which
-            would drop and recreate every object Marten manages. Data Studio runs none of it: the application
+            also drops and recreates an object whose change cannot be made in place. Data Studio runs none of it: the application
             does, for example with <code>ApplyAllDatabaseChangesOnStartup()</code>.
             <br />
             <strong><code>CreateOrUpdate</code> is not additive.</strong> It can
@@ -349,6 +349,9 @@ else if (previewed)
     private SchemaCheck check = SchemaCheck.NotChecked;
     private MigrationPreview preview = MigrationPreview.None;
     private string? error;
+
+    /// <summary>What ran last, which is what a failure's Retry runs again.</summary>
+    private (string Message, Func<CancellationToken, Task> Action)? last;
     private string progress = string.Empty;
     private string databaseIdentity = string.Empty;
     private bool previewed;
@@ -422,6 +425,7 @@ else if (previewed)
     /// </summary>
     private async Task RunAsync(string message, Func<CancellationToken, Task> action)
     {
+        last = (message, action);
         busy = true;
         progress = message;
         error = null;
@@ -446,6 +450,8 @@ else if (previewed)
             await InvokeAsync(StateHasChanged);
         }
     }
+
+    private Task RetryAsync() => last is { } failed ? RunAsync(failed.Message, failed.Action) : Task.CompletedTask;
 
     private static string Sanitize(string value)
     {

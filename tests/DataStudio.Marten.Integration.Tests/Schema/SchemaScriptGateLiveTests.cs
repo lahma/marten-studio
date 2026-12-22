@@ -4,6 +4,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services.Schema;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services;
 using JasperFx;
 using Marten;
@@ -247,6 +248,35 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         // inserting backend's own pending counts may be flushed after that and added on top (seen: 6 for 3).
         // That it is shown at all is the point here; its exact value is the collector's.
         registry.LiveRows.Should().NotBeNull().And.BeGreaterThanOrEqualTo(Tenants.Length);
+    }
+
+    /// <summary>
+    /// The migration preview says how big the tables it changes are, and <c>mt_tenant_partitions</c> has a row per tenant: its row
+    /// count needs the same gate there as on the Tables tab.
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_previewed_change_of_the_tenancy_table_shows_its_rows_only_past_the_gate(bool browse)
+    {
+        string schema = "db7f_impact_" + (browse ? "open" : "shut");
+        await using Host host = await StartAsync(schema, hideSecret: false, configure: options => options.Capabilities.BrowseDatabase = browse);
+
+        await using (NpgsqlConnection connection = await fixture.OpenAsync(Token))
+        await using (NpgsqlCommand drift = new("alter table " + SqlIdentifier.Qualify(schema, "mt_tenant_partitions") + " add column stray int", connection))
+        {
+            await drift.ExecuteNonQueryAsync(Token);
+        }
+
+        MigrationPreview preview = await host.SchemaAsync(x => x.PreviewAsync(WholeDatabase, Token));
+
+        preview.Withheld.Should().BeNull();
+        preview.Impact.Notice.Should().BeNull();
+        TableFootprint registry = preview.Impact.Tables.Single(static x => x.Display.EndsWith(".mt_tenant_partitions", StringComparison.Ordinal)).Footprint!;
+
+        registry.RowsWithheld.Should().Be(!browse);
+        registry.EstimatedRows.Should().Be(browse ? Tenants.Length : -1);
+        registry.TotalBytes.Should().BePositive("its size says nothing of how many tenants there are, and the Tables tab shows it too");
     }
 
     /// <summary>

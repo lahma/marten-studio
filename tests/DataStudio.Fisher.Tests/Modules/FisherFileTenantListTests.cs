@@ -36,7 +36,7 @@ public class FisherFileTenantListTests
         new(new StudioScope("default", file.Identity, Pinned), null!, store, file, file.Database, [file]);
 
     private static FisherFile FileOf(bool complete, params string[] tenants) =>
-        new("one", "Data Source=one.db", tenants, isShared: tenants.Length > 1, isDisabled: false, tenantListComplete: complete);
+        new("one", "Data Source=one.db", tenants, isShared: tenants.Length > 1, tenantListComplete: complete);
 
     // ---- the rule ----
 

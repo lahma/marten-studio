@@ -53,7 +53,7 @@ internal static class MartenIndexDdl
     /// <c>Duplicate()</c> always declares its own - so the line is no remedy.
     /// </summary>
     internal const string AlreadyDeclaredNote =
-        "The store already declares this index; it is missing from the database. Applying the schema creates it (Schema › Apply).";
+        "The store already declares this index; it is missing from the database. The application's migration creates it, and Schema › Drift previews it.";
 
     /// <summary>
     /// The computed index Marten creates for <c>Index(x =&gt; x.Member)</c> over <paramref name="members" />, as Marten writes it -

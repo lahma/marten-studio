@@ -167,10 +167,25 @@ public class SchemaPageTests
         page.FindAll(".ms-sql-keyword").Select(x => x.TextContent).Should().Contain("create");
     }
 
-    /// <summary>
-    /// The service refuses regardless of what was rendered, and the page has to say so rather than
-    /// die silently (AGENTS.md hard rule 5).
-    /// </summary>
+    /// <summary>A preview that fails is an error on the page, and the button works again (AGENTS.md hard rule 6).</summary>
+    [Fact]
+    public void A_preview_that_fails_says_so_on_the_page_and_can_be_asked_for_again()
+    {
+        using var context = NewContext(out FakeSchemaDataService schema);
+        schema.Failure = new InvalidOperationException("the server went away");
+
+        var page = context.Render<SchemaPage>();
+        ClickPreview(page);
+
+        page.WaitForAssertion(() => page.Find(".ms-error-alert").TextContent.Should().Contain("the server went away"));
+
+        schema.Failure = null;
+        page.Find(".ms-error-alert button").Click();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-error-alert").Should().BeEmpty());
+        schema.Previews.Should().Be(2, "Retry asks for what failed again, the preview");
+    }
+
     [Fact]
     public void The_Tables_tab_lists_the_document_tables_with_their_sizes_and_links_the_collection()
     {

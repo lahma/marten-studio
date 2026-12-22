@@ -7,7 +7,7 @@ namespace DataStudio.Marten.Integration.Tests.Schema;
 
 /// <summary>
 /// The Schema screen against a real Postgres, driven through <c>ISchemaDataService</c> so that the
-/// gates and the audit log are exercised rather than bypassed.
+/// gates are exercised rather than bypassed.
 /// </summary>
 /// <remarks>
 /// Every test owns a schema, because two of them run the previewed migration, as the application would, and
@@ -141,13 +141,6 @@ public class SchemaLiveTests(PostgresFixture fixture)
         (await schema.IndexNamesAsync("mt_doc_customer")).Should().Contain(Kept);
     }
 
-    /// <summary>
-    /// P7-fix follow-up 1. The token an apply arrived with belongs to a Blazor circuit, and a closed tab
-    /// cancelling it mid-migration left the schema in neither shape and wrote no audit entry, because the
-    /// rethrow came before <c>audit.Record</c>. The apply now runs on a token of its own from the moment
-    /// the typed confirmation passes, so a circuit that goes away after the authorization gate does not
-    /// abandon it.
-    /// </summary>
     [PostgresFact]
     public async Task The_tables_tab_lists_the_document_tables_with_their_sizes_and_row_estimates()
     {

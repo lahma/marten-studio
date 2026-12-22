@@ -17,9 +17,11 @@ and the calls to use instead.
   - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ArchiveStreams` and `CompactStreams`.
 - **Removed, Marten and Fisher modules, *Apply* on the Schema page.** The page checks a database against the configuration and
   previews the migration, and runs none of it. What a Marten migration would remove, lock and rewrite is shown to everyone who
-  may see the preview.
+  may see the preview; how many rows the store's own tenancy tables hold is shown only past `BrowseDatabase` and its policies.
   - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ApplySchemaChanges`.
   - **The log:** events 9206 (Marten) and 9802 (Fisher) are retired, and their ids are never reused.
+- **Fix, Marten and Fisher modules, the Schema page's Retry** asks again for what failed, where after a failed preview it ran the
+  check.
 
 # 3.2.0
 

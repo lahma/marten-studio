@@ -31,7 +31,7 @@
 
     @if (error is { Length: > 0 })
     {
-        <ErrorAlert Message="@error" OnRetry="CheckAsync" />
+        <ErrorAlert Message="@error" OnRetry="RetryAsync" />
     }
 
     @if (check is null && !previewed)
@@ -206,6 +206,9 @@
     private string progress = string.Empty;
     private string? error;
 
+    /// <summary>What ran last, which is what a failure's Retry runs again.</summary>
+    private (string Message, Func<StudioScope, CancellationToken, Task> Action)? last;
+
     private string FileName => check?.File?.FileName ?? string.Empty;
 
     private string DownloadName => "fisher-migration-" + (FileName.Length == 0 ? "schema" : FileName.Replace('/', '-').Replace('\\', '-')) + ".sql";
@@ -264,6 +267,8 @@
         }
     });
 
+    private Task RetryAsync() => last is { } failed ? RunAsync(failed.Message, failed.Action) : Task.CompletedTask;
+
     /// <summary>Runs one action on this component's scope with the progress line up and every failure on screen.</summary>
     private async Task RunAsync(string message, Func<StudioScope, CancellationToken, Task> action)
     {
@@ -272,6 +277,7 @@
             return;
         }
 
+        last = (message, action);
         busy = true;
         progress = message;
         error = null;
