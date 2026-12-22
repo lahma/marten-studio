@@ -52,7 +52,7 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
    A value a visitor could shape reaches the log only through `StudioLogValue`: escaped, a backslash doubled, a name
    bounded at 256 characters and other text at 4,000. That holds in these events: 9200–9205, 9223, 9224, 9231, 9232, 9235, 9236,
    9245 and 9452 (the one set of shared audit and refusal events: 9200–9205, 9232, 9235 and 9236 are `DatabaseLog`'s dispatchers, in `DataStudio.Database.Core`, shared by every database module, and 9223, 9224, 9245 and 9452 are `StudioLog`'s, in the Postgres engine, as 9230 and the Postgres-only events are); 9600–9609 (the Kafka module's audit and refusal events, through `KafkaLog`'s
-   wrappers, `KafkaRefusalLogValuesTests`); 9206, 9209 and 9265 (`MartenLog`'s wrappers); 9260–9263
+   wrappers, `KafkaRefusalLogValuesTests`); 9209 and 9265 (`MartenLog`'s wrappers); 9260–9263
    (LINQ mode's `Logged*` values); and every Warning that carries a typed route value. 9231 (`ScopePolicyFailed`, a `DatabaseLog` template) names the scope
    as the visitor addressed it, before any registration is found, so its store and database are capped at its one call site, in `StudioAuthorization`, and are not
    part of its throttle's key; no list of events enforces it, `RefusalLogValuesTests`' template scan holds that call like every other template's. `RefusalLogValuesTests` also
@@ -202,16 +202,15 @@ This is the full text of hard rules 1 to 18. The root `AGENTS.md` and the area f
     shape is stepped: decision-notes.md, hard rule 14).
     **`AutoCreate.CreateOrUpdate` is not additive**: its `Update` delta (Weasel's `TableDelta.WriteUpdate`) drops
     undeclared indexes and extra columns, retypes changed columns, drops a changed primary key `CASCADE` and rebuilds a
-    re-partitioned table; only `Invalid` is refused. No screen, comment or doc may say an apply leaves a hand-made index
-    alone. Apply and its preview run under `CreateOrUpdate`, never `AutoCreate.All`, so what is read is what is run.
-    `MigrationRisk` lists the destructive statements before the typed confirmation, and notes two that remove nothing:
+    re-partitioned table; only `Invalid` is refused. No screen, comment or doc may say a migration leaves a hand-made
+    index alone. **The studio runs no migration** (since 3.3.0): it previews one, rendered under `CreateOrUpdate`, never
+    `AutoCreate.All`, and the application runs it. `MigrationRisk` lists the destructive statements over the script, and
+    notes two that remove nothing:
     an index built without `CONCURRENTLY` on an existing table, and Weasel 9.46's partition-index resume, whose
-    `DROP INDEX CONCURRENTLY IF EXISTS` of an unattached child, rebuilt and attached at once, is not a drop. The typed
-    string travels to the service, never re-supplied by the page. `Check`, `Preview` and `DDL` print the whole database
-    (every tenant's partition, every document type's table), so they answer only a visitor the store policy allows for
-    the database with `TenantId = null` and, while any document type is hidden, past the database browser's gate; an
-    apply is authorized as `(db, null, ApplySchemaChanges)` whatever tenant is selected, as `CreateOrUpdate` reaches
-    every tenant. History: decision-notes.md, hard rule 14.
+    `DROP INDEX CONCURRENTLY IF EXISTS` of an unattached child, rebuilt and attached at once, is not a drop. `Check`,
+    `Preview` and `DDL` print the whole database (every tenant's partition, every document type's table), so they answer
+    only a visitor the store policy allows for the database with `TenantId = null`, whatever tenant is selected, and,
+    while any document type is hidden, past the database browser's gate. History: decision-notes.md, hard rule 14.
     **The database browser reads the catalog, never Weasel.** Every list and description of a non-Marten object comes
     from `pg_catalog` (never `information_schema`, which hides what the role cannot touch), filtered by
     `nspname = any(@schemas)`, inside `ReadOnlySqlSession`, so `lock_timeout` keeps it off a migration's lock queue and

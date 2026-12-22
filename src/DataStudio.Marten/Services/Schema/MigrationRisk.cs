@@ -1,7 +1,7 @@
 namespace DataStudio.Marten.Services.Schema;
 
 /// <summary>One kind of statement in a migration that removes or rewrites something.</summary>
-/// <param name="Kind">What it does, in the words the dialog uses.</param>
+/// <param name="Kind">What it does, in the words the page uses.</param>
 /// <param name="Statement">The line from the script, trimmed, so a person can see which object it is about.</param>
 internal sealed record DestructiveStatement(string Kind, string Statement);
 
@@ -20,10 +20,10 @@ internal sealed record DestructiveStatement(string Kind, string Statement);
 /// narrower thing than "this will lose something".
 /// </para>
 /// <para>
-/// So the preview is read for those statement shapes and the apply dialog puts them in front of the
-/// person before they type the database's name. This is a <em>text</em> scan of SQL that Weasel wrote and
+/// So the preview is read for those statement shapes and the page puts them in front of the
+/// person who reads the script. This is a <em>text</em> scan of SQL that Weasel wrote and
 /// that the same screen is showing: it is an alarm, not a parser, and nothing is authorized or refused by
-/// what it finds. The refusal is still the capability, the write policy and the typed confirmation.
+/// what it finds.
 /// </para>
 /// <para>
 /// <b>One <c>drop index</c> is not a drop.</b> From Weasel 9.46 (Marten 9.51, weasel#718) a concurrent index on a
@@ -201,22 +201,6 @@ internal static partial class MigrationRisk
 
     /// <summary>Whether <paramref name="sql" /> contains anything that removes or rewrites an object.</summary>
     public static bool IsDestructive(string? sql) => Find(sql).Count > 0;
-
-    /// <summary>The kinds present, deduplicated, for a one-line summary.</summary>
-    public static IReadOnlyList<string> KindsIn(string? sql)
-    {
-        List<string> kinds = [];
-
-        foreach (DestructiveStatement statement in Find(sql))
-        {
-            if (!kinds.Contains(statement.Kind, StringComparer.Ordinal))
-            {
-                kinds.Add(statement.Kind);
-            }
-        }
-
-        return kinds;
-    }
 
     private static string? KindOf(ReadOnlySpan<char> line)
     {

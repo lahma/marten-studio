@@ -209,7 +209,7 @@ public partial class RefusalLogValuesTests
 
     /// <summary>
     /// The head of a capping call, up to its opening parenthesis: <see cref="StudioLogValue" />'s, or 9211's own sanitizer
-    /// for a document's type and id (<c>WriteAuditText.Sanitize</c>, which <see cref="Only_the_Marten_wrappers_call_the_raw_templates" /> pins).
+    /// for a document's type and id (<c>WriteAuditText.Sanitize</c>, which <see cref="Only_the_Marten_wrapper_calls_the_raw_template" /> pins).
     /// </summary>
     [GeneratedRegex(@"(?:StudioLogValue\s*\.\s*Cap\w*|WriteAuditText\s*\.\s*Sanitize)\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex CappedCall();

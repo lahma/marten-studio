@@ -116,7 +116,7 @@ public class BrowseDatabaseOptionsTests
         StudioCapabilityGuard.Mutating.Should().Contain(StudioCapability.ManageDeadLetters);
         StudioCapabilityGuard.Mutating.Concat(StudioCapabilityGuard.ReadsBeyondTheStore)
             .Should().BeEquivalentTo(StudioCapabilityGuard.All);
-        StudioCapabilityGuard.All.Should().HaveCount(9);
+        StudioCapabilityGuard.All.Should().HaveCount(8);
         StudioCapabilityGuard.All[^1].Should().Be(StudioCapability.ViewDefinitions, "new members go at the end of the enum");
     }
 

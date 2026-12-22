@@ -4,7 +4,7 @@ using DataStudio.Marten.Services.Schema;
 namespace DataStudio.Marten.Tests.Schema;
 
 /// <summary>
-/// 1.2-APPLY: the apply section says what a migration will lock and rewrite - the classification of Weasel's statement shapes,
+/// 1.2-APPLY: the migration preview says what a migration will lock and rewrite - the classification of Weasel's statement shapes,
 /// the join to what the catalog says about the tables, and the sentences about sessions. Notes, never a refusal.
 /// </summary>
 /// <remarks>

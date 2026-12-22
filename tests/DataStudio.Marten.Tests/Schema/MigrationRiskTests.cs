@@ -86,7 +86,7 @@ public class MigrationRiskTests
             alter table studio.mt_doc_customer drop constraint "pkey_mt_doc_customer_id" CASCADE;
             """;
 
-        MigrationRisk.KindsIn(sql).Should().Equal(
+        MigrationRisk.Find(sql).Select(static x => x.Kind).Should().Equal(
             "drops a column",
             "changes a column type",
             "drops a constraint");
@@ -103,8 +103,8 @@ public class MigrationRiskTests
             drop table studio.mt_events_temp cascade;
             """;
 
-        MigrationRisk.KindsIn(sql).Should().Contain("copies a table out and back (partition rebuild)");
-        MigrationRisk.KindsIn(sql).Should().Contain("drops a table");
+        MigrationRisk.Find(sql).Select(static x => x.Kind).Should()
+            .Contain("copies a table out and back (partition rebuild)").And.Contain("drops a table");
     }
 
     [Fact]

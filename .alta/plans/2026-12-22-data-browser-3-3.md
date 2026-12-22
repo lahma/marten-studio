@@ -62,7 +62,7 @@ One pull request each, in this order, each rebased on the one before, reviewed b
   - Removed: `StreamCompaction`, `StreamCompactionInvoker`, `FisherCompactionPlan`, the event half of `FisherEventWriter`, the seam's members, the stream page's *More actions* menu (these are its only two items) and both dialogs.
   - `StreamCompactionRules` also holds rules that stay, and they move out first, with their tests: the rewind's (`RewindNeedsTenantAgentHere`, `RewindTenantNotAddressable`, `SubscriptionNotRecognised`), a read's (`ReadNeedsTenant`) and `IsWholeLogId`, which keeps a read from spanning the whole event log.
   - Two browser tests that need a typed confirmation (`UxFixBrowserTests`, `DialogFocusBrowserTests`) use Compact today and move to the dead letters' Rewind.
-- [ ] 3. **S: the schema is read-only.** `ApplyAsync` in both modules, its panel and dialog, `FisherSchemaApplier`.
+- [x] 3. **S: the schema is read-only.** `ApplyAsync` in both modules, its panel and dialog, `FisherSchemaApplier`.
   - Kept: *Check* and *Preview* with their warnings about what an apply would drop, since the host runs one elsewhere.
   - Hard rule 14 and D54 lose their sentences about the studio's own apply. The rule that nothing calls `CreateOrUpdate` additive stays.
   - `FisherStorageEnsuringCallTests`' allow-list shrinks to the document writes.

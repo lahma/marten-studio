@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 
 using JasperFx;
@@ -22,12 +21,11 @@ using Weasel.Core;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Services;
 
 namespace DataStudio.Marten.Services.Schema;
 
 /// <summary>
-/// Everything the Schema screen reads, and the one place a schema change is applied from.
+/// Everything the Schema screen reads. It changes no schema.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -35,19 +33,17 @@ namespace DataStudio.Marten.Services.Schema;
 /// </para>
 /// <para>
 /// <b>Everything is per database, not per store.</b> <c>IMartenStorage</c> offers
-/// <c>CreateMigrationAsync()</c>, <c>ToDatabaseScript()</c> and
-/// <c>ApplyAllConfiguredChangesToDatabaseAsync()</c>, and in a <c>DynamicMultiple</c> store the apply
-/// reaches <em>every</em> database the store knows about. The same four members exist on
+/// <c>CreateMigrationAsync()</c> and <c>ToDatabaseScript()</c>, which in a <c>DynamicMultiple</c> store
+/// reach <em>every</em> database the store knows about. The same members exist on
 /// <c>IMartenDatabase</c> (through <c>Weasel.Core.Migrations.IDatabase</c>) and answer only for the
 /// database the visitor resolved, which is the one they were authorized for. So this service never
-/// touches <c>store.Storage</c> for anything that reads or writes schema.
+/// touches <c>store.Storage</c> for anything that reads schema.
 /// </para>
 /// <para>
-/// <b>Apply uses <c>AutoCreate.CreateOrUpdate</c>, never <c>AutoCreate.All</c>.</b> <c>All</c> drops and
-/// recreates every object it manages, which on a populated database means losing the data in it, and it
-/// is also the only mode under which Weasel will run a migration it has judged <c>Invalid</c>. The
-/// preview is rendered with <c>CreateOrUpdate</c> for the same reason, so what a person reads on screen
-/// is exactly what is run. A migration Weasel calls invalid is reported, not quietly forced.
+/// <b>The preview is rendered with <c>AutoCreate.CreateOrUpdate</c>, never <c>AutoCreate.All</c>.</b> <c>All</c> drops
+/// and recreates every object it manages, which on a populated database means losing the data in it, and it
+/// is also the only mode under which Weasel will write a migration it has judged <c>Invalid</c>. A migration
+/// Weasel calls invalid is reported, not quietly forced.
 /// </para>
 /// <para>
 /// <b><c>CreateOrUpdate</c> is not "additive", and nothing here may imply that it is.</b> Weasel's
@@ -55,7 +51,7 @@ namespace DataStudio.Marten.Services.Schema;
 /// not declare, <c>drop column</c> for every extra column, <c>alter column … type</c> for a changed one,
 /// a <c>drop constraint … CASCADE</c> pair for a changed primary key, and a temp-table copy for a changed
 /// partition scheme - all of it reported as <c>Update</c>, and <c>Update</c> is what <c>CreateOrUpdate</c>
-/// allows. <see cref="MigrationRisk" /> finds those statements in the preview so the dialog can show them.
+/// allows. <see cref="MigrationRisk" /> finds those statements in the preview so the page can show them.
 /// </para>
 /// <para>
 /// <b>No read path calls <c>AllSchemaNames()</c>, <c>AllObjects()</c>, <c>ToDatabaseScript()</c> or
@@ -71,15 +67,11 @@ namespace DataStudio.Marten.Services.Schema;
 /// <b>What Marten would run is shown only to a visitor who may see all of it</b> (<see cref="SchemaScriptGate" />).
 /// The check, the preview and the script span every tenant and every document type, so they need the store
 /// policy for the database as a whole and - while the store hides a document type - the database browser's
-/// gate; so does an apply, whose audit entry carries the script. A host with no policy and no hidden type
-/// sees no change.
+/// gate. A host with no policy and no hidden type sees no change.
 /// </para>
 /// </remarks>
 internal sealed partial class SchemaDataService : ISchemaDataService
 {
-    /// <summary>What the audit entry is called.</summary>
-    private const string ApplyAction = "Apply schema changes";
-
     /// <summary>What a refused drift check is audited as.</summary>
     private const string CheckAction = "Check schema";
 
@@ -89,11 +81,8 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// <summary>What a refused database script is audited as.</summary>
     private const string DdlAction = "Generate schema script";
 
-    /// <summary>How much of the migration script goes into the audit entry and the log message.</summary>
-    private const int AuditedSqlLength = 4000;
-
-    /// <summary>The mode both the preview and the apply run under. See the class remarks.</summary>
-    private const AutoCreate ApplyMode = AutoCreate.CreateOrUpdate;
+    /// <summary>The mode the preview is rendered under. See the class remarks.</summary>
+    private const AutoCreate PreviewMode = AutoCreate.CreateOrUpdate;
 
     /// <summary><c>lock_not_available</c>: a <c>lock_timeout</c> expired.</summary>
     private const string LockNotAvailable = "55P03";
@@ -104,8 +93,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
     private readonly StudioActionLog audit;
-    private readonly ColumnCatalog columnCatalog;
-    private readonly IndexCatalog indexCatalog;
     private readonly DatabaseAccess databaseAccess;
     private readonly DatabaseCatalog catalog;
     private readonly MartenStoreRegistry registry;
@@ -119,8 +106,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         StudioCapabilityGuard capabilities,
         StudioAuthorization authorization,
         StudioActionLog audit,
-        ColumnCatalog columnCatalog,
-        IndexCatalog indexCatalog,
         DatabaseAccess databaseAccess,
         DatabaseCatalog catalog,
         MartenStoreRegistry registry,
@@ -133,8 +118,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         this.capabilities = capabilities;
         this.authorization = authorization;
         this.audit = audit;
-        this.columnCatalog = columnCatalog;
-        this.indexCatalog = indexCatalog;
         this.databaseAccess = databaseAccess;
         this.catalog = catalog;
         this.registry = registry;
@@ -210,198 +193,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         return preview.HasSql
             ? preview with { Impact = await ReadImpactAsync(grant.Resolved, preview.Sql, cancellationToken).ConfigureAwait(false) }
             : preview;
-    }
-
-    /// <inheritdoc />
-    public async Task<SchemaApplyResult> ApplyAsync(
-        StudioScope scope,
-        string confirmation,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(scope);
-
-        string target = Target(scope);
-
-        // 1. The capability, process-wide. Hiding the button is a convenience; this is the refusal.
-        try
-        {
-            capabilities.Require(StudioCapability.ApplySchemaChanges);
-        }
-        catch (StudioCapabilityDeniedException denied)
-        {
-            audit.RecordCapabilityDenied(denied, ApplyAction, target);
-            throw;
-        }
-
-        // 2. The visitor, against the store policy and then the write policy, for this store and database AS A
-        //    WHOLE. An apply runs CreateOrUpdate against the database, and that can drop indexes and columns and
-        //    rewrite a partitioned table for every tenant in it (AGENTS.md hard rule 14) - so the question is
-        //    asked with no tenant, whichever tenant the visitor has selected, and a policy that lets them change
-        //    one tenant's data does not let them migrate everybody's. The two policies are asked one at a time
-        //    so the refusal names the one that said no, and every refusal is audited against the tenant-less
-        //    scope - the one that was refused. Asking the store policy here is also the script's own first
-        //    gate: the migration spans every tenant, and a visitor who may not see all of them may not run it.
-        StudioScope wholeDatabase = scope with { TenantId = null };
-
-        if (!await authorization.IsAuthorizedAsync(wholeDatabase, capability: null, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(wholeDatabase, DatabaseAccess.StorePolicyName(settings), ApplyAction, target);
-            throw new StudioNotAuthorizedException(wholeDatabase);
-        }
-
-        ResolvedScope resolved;
-        try
-        {
-            resolved = await resolver
-                .ResolveAsync(wholeDatabase, nameof(StudioCapability.ApplySchemaChanges), cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (StudioNotAuthorizedException)
-        {
-            audit.RecordScopeDenied(
-                wholeDatabase,
-                authorization.PolicyFor(nameof(StudioCapability.ApplySchemaChanges)) ?? "(none)",
-                ApplyAction,
-                target);
-            throw;
-        }
-
-        // 3. The script it would run: while the store hides a document type, the migration prints that type's
-        //    table, so a visitor who may not see it - the database browser's gate - may not run it either: the
-        //    audit entry would carry it, and running what you may not read is not a thing to offer. Refused as
-        //    a result, audited by the gate itself.
-        ScriptGrant script = await RequireHiddenTypesAsync(scope, resolved, SchemaScript.Apply, ApplyAction, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!script.Allowed)
-        {
-            return SchemaApplyResult.Refused(script.Withheld);
-        }
-
-        IMartenDatabase database = resolved.Database;
-        string identity = database.Id.Identity;
-
-        // 4. What the visitor typed. The dialog checks this too; this is the check that counts, because a
-        //    Blazor circuit is a long-lived object a client can drive.
-        if (!string.Equals(confirmation?.Trim(), identity, StringComparison.Ordinal))
-        {
-            const string message = "The typed confirmation did not match the database identity.";
-            audit.Record(ApplyAction, target, StudioActionOutcome.Refused, message, StudioCapability.ApplySchemaChanges, wholeDatabase);
-            throw new InvalidOperationException(message);
-        }
-
-        // 5. Everything past the confirmation runs on a token of this method's own, never the caller's.
-        //
-        //    Weasel executes a migration as a sequence of commands with no enclosing transaction, so
-        //    cancelling half way leaves the schema in neither the old shape nor the new one. The caller's
-        //    token is a Blazor circuit's: it is cancelled by a closed tab, a dropped WebSocket or a
-        //    navigation, and none of those is a decision to abandon a migration somebody has typed a
-        //    database name to start. The rendered script is inside the same boundary because it is the
-        //    audit record of what ran - applying a migration and recording no SQL because the tab closed
-        //    while the script was being rendered is the same hole in a different place.
-        //
-        //    The steps above it - the capability, the write policy, the script's own gate and the typed
-        //    confirmation - do honour the caller's token: nothing has happened yet, and a refused or
-        //    abandoned request that never reached the database costs nothing to drop.
-        using var applying = new CancellationTokenSource();
-
-        // 6. The script, rendered before anything is applied, so the audit entry says what was run even
-        //    when the run itself fails half way.
-        MigrationPreview preview;
-        try
-        {
-            preview = await RenderPreviewAsync(database, applying.Token).ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            preview = MigrationPreview.None with { Notice = exception.Message };
-        }
-
-        // Rendering builds every mapping Marten registered, so a type that became known on the way is asked
-        // about now - before anything runs.
-        if (await LateRefusalAsync(scope, script, SchemaScript.Apply, ApplyAction, cancellationToken).ConfigureAwait(false) is { } late)
-        {
-            return SchemaApplyResult.Refused(late);
-        }
-
-        string auditedSql = Clamp(preview.HasSql ? preview.Sql : preview.Notice ?? "(no statements)");
-
-        // The Activity ring is read under the store policy, entry by entry: recorded against the database as
-        // a whole, the entry is read only by a visitor who may see the whole script, and while the store hides
-        // a document type the SQL stays in the application's log (event 9206) rather than the ring.
-        string ringSql = HidesDocumentTypes(resolved.Store) ? SchemaScriptGate.RingSqlWithheld : auditedSql;
-        string user = await authorization.UserNameAsync().ConfigureAwait(false);
-
-        try
-        {
-            SchemaPatchDifference applied = await database
-                .ApplyAllConfiguredChangesToDatabaseAsync(ApplyMode, ct: applying.Token)
-                .ConfigureAwait(false);
-
-            string summary = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Applied {preview.ObjectCount} object(s) with AutoCreate.{ApplyMode}; Weasel reported {applied}. SQL: ");
-
-            audit.Record(ApplyAction, target, StudioActionOutcome.Succeeded, summary + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
-            logger.SchemaChangeApplied(user, scope.StoreKey, identity, summary + auditedSql);
-
-            return new SchemaApplyResult(
-                Succeeded: true,
-                applied.ToString(),
-                preview.ObjectCount,
-                $"Applied to {identity}. Weasel reported {applied}.",
-                SqlState: null);
-        }
-        catch (OperationCanceledException exception)
-        {
-            // Only the process going down can reach this now, and it is precisely the case where the
-            // schema may be half migrated. An audit that records nothing because the operation was
-            // cancelled cannot answer the question people ask afterwards, which is what ran.
-            const string cancelled =
-                "Cancelled while applying; the migration runs as separate statements with no transaction, " +
-                "so part of it may have been applied. SQL: ";
-
-            audit.Record(ApplyAction, target, StudioActionOutcome.Failed, cancelled + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
-            logger.SchemaChangeApplied(user, scope.StoreKey, identity, "CANCELLED: " + cancelled + auditedSql);
-            logger.LogWarning(exception, "Data Studio's schema apply on {DatabaseId} was cancelled", identity);
-
-            throw;
-        }
-        catch (Exception exception)
-        {
-            string? sqlState = (exception as PostgresException)?.SqlState;
-
-            // The ring keeps the failure's kind and the log keeps Postgres' words. Every visitor the store policy
-            // passes for the whole database reads this entry, and a failed migration's message can name an object
-            // in a schema one of them is not shown - a view or a key elsewhere that depends on the table being
-            // changed. The page masks it for the visitor who applied; the ring cannot know who will read it.
-            audit.Record(ApplyAction, target, StudioActionOutcome.Failed, RingFailure(exception) + " SQL: " + ringSql, StudioCapability.ApplySchemaChanges, wholeDatabase);
-            logger.SchemaChangeApplied(user, scope.StoreKey, identity, "FAILED: " + exception.Message + " SQL: " + auditedSql);
-
-            // What the page shows is Postgres' own words about the database, masked like every other failure on
-            // this screen: an apply's error can name a table, an index or a constraint in a schema this visitor
-            // is not shown. On the migration's own token, as everything past the confirmation is.
-            return new SchemaApplyResult(
-                Succeeded: false,
-                "Invalid",
-                preview.ObjectCount,
-                await MaskAsync(scope, resolved, exception.Message, applying.Token).ConfigureAwait(false) ?? exception.Message,
-                sqlState);
-        }
-        finally
-        {
-            // The studio has just changed the shape of the tables it reads, and its two catalogs are
-            // caches with a sixty-second TTL - so without this the documents browser goes on selecting the
-            // old column set, and the index verdict goes on recommending the index that was just created,
-            // for up to a minute after the apply the same person pressed. The TTL exists for migrations
-            // the studio did not make; this is the one it did.
-            //
-            // In the `finally` rather than only on success, on purpose: a failed apply runs as separate
-            // statements with no transaction (see the cancellation path above), so part of it may have
-            // landed. A half-applied migration is exactly when a stale catalog is most wrong.
-            columnCatalog.Clear();
-            indexCatalog.Clear();
-        }
     }
 
     /// <inheritdoc />
@@ -1306,14 +1097,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         return await EverySchemaButTheStoresAsync(resolved, storeSchemas, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// What the Activity ring says about a failed apply in place of the exception's message: its SQLSTATE or its
-    /// type, and where the whole message is (event 9206).
-    /// </summary>
-    internal static string RingFailure(Exception exception) => exception is PostgresException postgres
-        ? string.Create(CultureInfo.InvariantCulture, $"Postgres refused the migration (SQLSTATE {postgres.SqlState}); its message is in the application's log, event 9206.")
-        : string.Create(CultureInfo.InvariantCulture, $"The migration failed ({exception.GetType().Name}); its message is in the application's log, event 9206.");
-
     /// <summary>What the drift check says when Marten's own assertion passed.</summary>
     private const string MatchesAssertion = "Marten reports that this database matches its configuration.";
 
@@ -1341,7 +1124,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// </para>
     /// <para>
     /// And it never throws but for cancellation. Every caller is a failure handler with an answer to give - a
-    /// tab's failure frame, a preview's notice, an apply that did not go through - and a mask that could not be
+    /// tab's failure frame, a preview's notice - and a mask that could not be
     /// settled must not replace that answer with an exception of its own: a host that does not resolve fails
     /// the schema list with a <see cref="System.Net.Sockets.SocketException" />, which is no Npgsql exception at
     /// all, and the tab used to go blank on it.
@@ -1539,7 +1322,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         using var writer = new StringWriter();
         try
         {
-            migration.WriteAllUpdates(writer, database.Migrator, ApplyMode);
+            migration.WriteAllUpdates(writer, database.Migrator, PreviewMode);
         }
         catch (SchemaMigrationException exception)
         {
@@ -1638,7 +1421,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     }
 
     /// <summary>
-    /// The tables an apply from here migrates, the indexes they declare and ignore, and which of them are
+    /// The tables Marten's migration covers, the indexes they declare and ignore, and which of them are
     /// relational tables the host shaped.
     /// </summary>
     /// <param name="Tables">Every table an apply migrates.</param>
@@ -1756,9 +1539,6 @@ internal sealed partial class SchemaDataService : ISchemaDataService
 
         return null;
     }
-
-    private static string Clamp(string value) =>
-        value.Length <= AuditedSqlLength ? value : value[..AuditedSqlLength] + " ... (truncated)";
 
     /// <summary>What the script's gate answers: the scope resolved with no tenant, or the refusal.</summary>
     /// <param name="Resolved">The scope, resolved with no tenant, when allowed.</param>

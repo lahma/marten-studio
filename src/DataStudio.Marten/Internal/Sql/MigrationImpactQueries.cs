@@ -39,7 +39,7 @@ internal sealed record RelationFootprintRow(
 internal sealed record TableSessionRow(uint TableOid, string State, bool Granted, int Sessions);
 
 /// <summary>
-/// The two catalog reads behind the apply section's "what this will lock" notes: the statistics of exactly the relations the
+/// The two catalog reads behind the migration preview's "what this will lock" notes: the statistics of exactly the relations the
 /// migration script names, and, for a visitor who passes the Activity gate, the sessions that have a lock on them now.
 /// </summary>
 /// <remarks>

@@ -25,19 +25,13 @@ internal static class FisherFileKey
 
     /// <summary>The key of the file <paramref name="connectionString" /> names.</summary>
     /// <param name="connectionString">A SQLite connection string, as Fisher holds it.</param>
-    public static string Of(string connectionString) => Resolve(connectionString).Key;
-
-    /// <summary>Whether <paramref name="connectionString" /> names a file: a path that parses and resolves, and not a memory database.</summary>
-    /// <param name="connectionString">A SQLite connection string.</param>
-    public static bool NamesAFile(string connectionString) => Resolve(connectionString).IsFile;
-
-    private static (string Key, bool IsFile) Resolve(string connectionString)
+    public static string Of(string connectionString)
     {
         ArgumentNullException.ThrowIfNull(connectionString);
 
         // A memory database, a string that does not parse and a path that cannot be resolved have no resolved path, and are their connection string, which is never merged with another's.
         string resolved = new SqliteDatabase("key", connectionString, null).ResolvedFilePath;
 
-        return resolved.Length == 0 ? (connectionString, false) : (resolved, true);
+        return resolved.Length == 0 ? connectionString : resolved;
     }
 }

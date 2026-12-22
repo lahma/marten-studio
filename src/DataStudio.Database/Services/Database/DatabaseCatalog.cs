@@ -360,22 +360,6 @@ internal sealed class DatabaseCatalog
         CancellationToken cancellationToken = default) =>
         source.ReadTriggerDefinitionAsync(database, schema, table, name, cancellationToken);
 
-    /// <summary>Forgets everything, for a test or after the studio itself changed the schema.</summary>
-    public void Clear()
-    {
-        schemas.Clear();
-        relations.Clear();
-        routines.Clear();
-        triggers.Clear();
-        sequences.Clear();
-        types.Clear();
-        foreignKeys.Clear();
-        viewDependencies.Clear();
-        viewReferences.Clear();
-        counts.Clear();
-        details.Clear();
-    }
-
     /// <summary>
     /// A cache key: the database's identity (server and database - never a connection string, which holds
     /// a password), the role the read ran as, and whatever else distinguishes the read.

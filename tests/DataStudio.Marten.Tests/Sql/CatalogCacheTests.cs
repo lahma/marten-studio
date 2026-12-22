@@ -54,20 +54,16 @@ public class CatalogCacheTests
     }
 
     [Fact]
-    public void One_key_can_be_forgotten_and_so_can_all_of_them()
+    public void Everything_can_be_forgotten()
     {
         var cache = new CatalogCache<string>();
 
         cache.Set("a", "one");
         cache.Set("b", "two");
 
-        cache.Remove("a");
-
-        cache.TryGet("a", out _).Should().BeFalse();
-        cache.TryGet("b", out _).Should().BeTrue();
-
         cache.Clear();
 
+        cache.TryGet("a", out _).Should().BeFalse();
         cache.TryGet("b", out _).Should().BeFalse();
         cache.Count.Should().Be(0);
     }

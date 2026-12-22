@@ -3,10 +3,8 @@ using Bunit;
 using JasperFx.Descriptors;
 
 using DataStudio.StoreKit.Components.Pages.Events;
-using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;
-using DataStudio.Marten.Tests.Schema;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,32 +103,6 @@ public class ConfirmsRefuseDuringScopeChangeTests
         await page.Find(ConfirmButton).ClickAsync(new());
 
         context.EventData.GroupSkips.Should().BeEmpty();
-        await gate.FinishAsync(move);
-    }
-
-    [Fact]
-    public async Task The_drift_tab_does_not_apply_when_Confirm_lands_during_the_scope_change()
-    {
-        FakeSchemaDataService schema = new()
-        {
-            Preview = new MigrationPreview("CREATE TABLE studio.mt_doc_new (id uuid not null);", 1, [], "Create", null),
-        };
-        using StudioComponentContext context = new(services => services.AddSingleton<ISchemaDataService>(schema));
-        await TwoDatabasesAsync(context);
-        context.Options.Capabilities = MartenCapabilities.All();
-        Gate gate = new(context);
-
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Schema.DriftTab> tab = context.Render<DataStudio.Marten.Components.Pages.Schema.DriftTab>();
-        tab.FindAll("button").First(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal)).Click();
-        tab.WaitForAssertion(() => tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse());
-        tab.Find(".ms-schema-apply").Click();
-        tab.WaitForAssertion(() => tab.FindAll(".ms-confirm-dialog").Should().ContainSingle());
-        await tab.Find("#ms-confirm-input").InputAsync(new() { Value = schema.DatabaseIdentity });
-
-        Task move = await gate.BeginMoveAsync(context, tab);
-        await tab.Find(ConfirmButton).ClickAsync(new());
-
-        schema.Applies.Should().Be(0);
         await gate.FinishAsync(move);
     }
 

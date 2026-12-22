@@ -476,7 +476,7 @@ internal sealed class FisherStoreText : StoreText
     /// <inheritdoc />
     /// <remarks><paramref name="schema" /> is the store's <c>DatabaseSchemaName</c>: SQLite has the one schema, and Fisher prefixes the table's name instead (<c>fi_events</c>, or <c>&lt;schema&gt;_fi_events</c>).</remarks>
     public override string ShapeEventColumnsMissing(string schema, IReadOnlyList<string> missing) =>
-        $"{FisherSqlText.Prefix(schema)}events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.";
+        $"{FisherSqlText.Prefix(schema)}events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. The Schema page's migration preview shows the pending change: apply it from the application, then check again.";
 
     /// <inheritdoc />
     public override string ShapeTableMissing => "Fisher has not created this table in this database yet, so there is nothing to check.";

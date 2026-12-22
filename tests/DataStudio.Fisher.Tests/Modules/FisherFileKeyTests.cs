@@ -46,14 +46,12 @@ public class FisherFileKeyTests
     {
         string other = "Data Source=file://server/share/a.db";
 
-        FisherFileKey.NamesAFile(other).Should().BeFalse();
         FisherFileKey.Of(other).Should().Be(other, "a string that names no file is never merged with another");
     }
 
     [Fact]
     public void A_value_of_the_wrong_type_is_a_string_that_names_no_file_and_not_an_exception()
     {
-        FisherFileKey.NamesAFile("Data Source=a.db;Pooling=maybe").Should().BeFalse();
         FisherFileKey.Of("Data Source=a.db;Pooling=maybe").Should().Be("Data Source=a.db;Pooling=maybe");
     }
 
@@ -66,7 +64,6 @@ public class FisherFileKeyTests
         string tooLong = "Data Source=" + new string('a', 40_000) + ".db";
 
         new DataStudio.Sqlite.Services.Sources.SqliteDatabase("k", tooLong, null).FilePath.Should().NotBeEmpty("the premise: the string parses and names a path, so it is the resolution that fails");
-        FisherFileKey.NamesAFile(tooLong).Should().BeFalse();
         FisherFileKey.Of(tooLong).Should().Be(tooLong);
         Same(tooLong, tooLong + ";Pooling=False").Should().BeFalse("two strings that cannot be resolved are two keys even when they differ only in a keyword");
     }

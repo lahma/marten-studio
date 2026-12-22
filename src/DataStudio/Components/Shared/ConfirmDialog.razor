@@ -13,8 +13,7 @@
         {
             @* Type-to-confirm. The point is not that it is hard to defeat - it is that the person has
                to read what they are about to change and write it out, which is what stops the wrong
-               row being archived from a list of forty that look alike, and the wrong database having
-               a migration applied to it. Where a service checks the same string again, this is the
+               row being deleted from a list of forty that look alike. Where a service checks the same string again, this is the
                part a person reads, not the part that enforces it. *@
             <label class="ms-confirm-label" for="ms-confirm-input">
                 Type <code>@ConfirmationPhrase</code> to confirm.
@@ -81,7 +80,7 @@
     /// plain confirmation.
     /// </summary>
     /// <remarks>
-    /// The schema screen asks for the database identity before applying a migration to it. Where a service checks the same string
+    /// Deleting a document asks for its id. Where a service checks the same string
     /// again, the dialog is the convenience and the service is the refusal.
     /// </remarks>
     [Parameter]

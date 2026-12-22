@@ -108,7 +108,7 @@ public static class FisherDataStudioBuilderExtensions
         FisherKitServices.Add(services);
         StoreKitRegistration.AddStoreKit(services);
 
-        // The Schema page's service: per database file, the check and the preview on the SQLite module's guarded connection and the one gated apply. It opens nothing at registration.
+        // The Schema page's service: per database file, the check and the preview on the SQLite module's guarded connection. It opens nothing at registration.
         services.TryAddScoped<IFisherSchemaService, FisherSchemaService>();
 
         // The bounds the options share with every database module.

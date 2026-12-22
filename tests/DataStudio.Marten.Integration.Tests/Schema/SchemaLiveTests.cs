@@ -1,19 +1,17 @@
-using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services.Schema;
-using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 
 /// <summary>
 /// The Schema screen against a real Postgres, driven through <c>ISchemaDataService</c> so that the
-/// capability gate, the write policy and the audit log are exercised rather than bypassed.
+/// gates and the audit log are exercised rather than bypassed.
 /// </summary>
 /// <remarks>
-/// Every test owns a schema, because two of them change the database and the order test methods run in
-/// is not something to depend on.
+/// Every test owns a schema, because two of them run the previewed migration, as the application would, and
+/// the order test methods run in is not something to depend on.
 /// </remarks>
 public class SchemaLiveTests(PostgresFixture fixture)
 {
@@ -68,119 +66,25 @@ public class SchemaLiveTests(PostgresFixture fixture)
         after.Should().NotContain(SchemaFixture.DriftIndexName);
     }
 
-    [PostgresFact]
-    public async Task Applying_creates_the_index_and_writes_the_SQL_to_the_audit_log()
-    {
-        await using SchemaFixture schema = await Start(nameof(Applying_creates_the_index_and_writes_the_SQL_to_the_audit_log));
-
-        SchemaFixture.StudioHost drifted = schema.Drifted(options =>
-        {
-            options.Capabilities = MartenCapabilities.All();
-            options.WriteAuthorizationPolicy = SchemaFixture.AllowPolicy;
-        });
-
-        string identity = await drifted.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-        identity.Should().NotBeNullOrWhiteSpace();
-
-        SchemaApplyResult result = await drifted.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, identity));
-
-        result.Succeeded.Should().BeTrue(result.Message);
-
-        IReadOnlyList<string> after = await schema.IndexNamesAsync("mt_doc_customer");
-        after.Should().Contain(SchemaFixture.DriftIndexName);
-
-        // The database now matches the drifted configuration.
-        SchemaCheck check = await drifted.SchemaAsync(x => x.CheckAsync(SchemaFixture.Scope));
-        check.Status.Should().Be(SchemaCheckStatus.Matches);
-
-        // Audit ring: the action, the capability, and the SQL that ran.
-        StudioActionLogEntry entry = drifted.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
-
-        entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));
-        entry.Message.Should().Contain(SchemaFixture.DriftIndexName);
-
-        // And event 9206, which is the record that survives the process.
-        SchemaFixture.StudioHost.LogEntries
-            .Where(x => x.EventId == 9206)
-            .Should().Contain(x => x.Message.Contains(SchemaFixture.DriftIndexName, StringComparison.Ordinal),
-                "event 9206 carries the SQL that was applied");
-    }
-
-    [PostgresFact]
-    public async Task Applying_is_refused_without_the_capability_and_the_refusal_names_the_option()
-    {
-        await using SchemaFixture schema = await Start(nameof(Applying_is_refused_without_the_capability_and_the_refusal_names_the_option));
-
-        SchemaFixture.StudioHost drifted = schema.Drifted();
-        string identity = await drifted.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-
-        Func<Task> apply = () => drifted.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, identity));
-
-        StudioCapabilityDeniedException denied = (await apply.Should().ThrowAsync<StudioCapabilityDeniedException>()).Which;
-        denied.Capability.Should().Be(StudioCapability.ApplySchemaChanges);
-        denied.Message.Should().Contain("MartenOptions.Capabilities.ApplySchemaChanges");
-
-        (await schema.IndexNamesAsync("mt_doc_customer")).Should().NotContain(SchemaFixture.DriftIndexName);
-    }
-
-    [PostgresFact]
-    public async Task Applying_is_refused_when_the_write_policy_says_no_even_with_the_capability_on()
-    {
-        await using SchemaFixture schema = await Start(nameof(Applying_is_refused_when_the_write_policy_says_no_even_with_the_capability_on));
-
-        SchemaFixture.StudioHost drifted = schema.Drifted(options =>
-        {
-            options.Capabilities = MartenCapabilities.All();
-            options.WriteAuthorizationPolicy = SchemaFixture.DenyPolicy;
-        });
-
-        string identity = await drifted.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-
-        Func<Task> apply = () => drifted.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, identity));
-
-        await apply.Should().ThrowAsync<StudioNotAuthorizedException>();
-
-        (await schema.IndexNamesAsync("mt_doc_customer")).Should().NotContain(SchemaFixture.DriftIndexName);
-    }
-
-    [PostgresFact]
-    public async Task Applying_is_refused_when_the_typed_confirmation_does_not_match_the_database()
-    {
-        await using SchemaFixture schema = await Start(nameof(Applying_is_refused_when_the_typed_confirmation_does_not_match_the_database));
-
-        SchemaFixture.StudioHost drifted = schema.Drifted(options => options.Capabilities = MartenCapabilities.All());
-
-        Func<Task> apply = () => drifted.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, "not-the-database"));
-
-        await apply.Should().ThrowAsync<InvalidOperationException>();
-
-        (await schema.IndexNamesAsync("mt_doc_customer")).Should().NotContain(SchemaFixture.DriftIndexName);
-    }
-
     /// <summary>
     /// P7-fix B2. The old advice said <c>CreateOrUpdate</c> left an undeclared index alone and only
     /// <c>AutoCreate.All</c> would drop it. Weasel's <c>TableDelta.WriteUpdate</c> emits
     /// <c>drop index</c> for every index in <c>Indexes.Extras</c> and reports the table as
     /// <c>Update</c> - which is what <c>CreateOrUpdate</c> allows. This runs the whole thing: a hand-made
-    /// index, a preview that names the drop, the dialog's destructive list, and an apply that really
-    /// does drop it.
+    /// index, a preview that names the drop, its destructive list, and the application's own migration,
+    /// which really does drop it.
     /// </summary>
     [PostgresFact]
-    public async Task An_index_the_configuration_does_not_declare_is_dropped_by_an_apply_and_the_preview_says_so()
+    public async Task An_index_the_configuration_does_not_declare_is_dropped_by_the_migration_and_the_preview_says_so()
     {
-        await using SchemaFixture schema = await Start(nameof(An_index_the_configuration_does_not_declare_is_dropped_by_an_apply_and_the_preview_says_so));
+        await using SchemaFixture schema = await Start(nameof(An_index_the_configuration_does_not_declare_is_dropped_by_the_migration_and_the_preview_says_so));
 
         const string HandMade = "hand_rolled_customer_name_idx";
         await schema.CreateIndexAsync(HandMade, "mt_doc_customer", "name");
 
         (await schema.IndexNamesAsync("mt_doc_customer")).Should().Contain(HandMade);
 
-        SchemaFixture.StudioHost host = schema.Drifted(options =>
-        {
-            options.Capabilities = MartenCapabilities.All();
-            options.WriteAuthorizationPolicy = SchemaFixture.AllowPolicy;
-        });
+        SchemaFixture.StudioHost host = schema.Drifted();
 
         // The Indexes tab says it, in the words that matter.
         SchemaIndexes indexes = await host.SchemaAsync(x => x.IndexesAsync(SchemaFixture.Scope));
@@ -192,7 +96,7 @@ public class SchemaLiveTests(PostgresFixture fixture)
         indexes.WouldBeDroppedCount.Should().BeGreaterThanOrEqualTo(1);
         handMade.Suggestion.Should().Be(IndexAdvice.UndeclaredSuggestion);
 
-        // The preview says it, and the dialog's destructive block is built from exactly this.
+        // The preview says it, and the page's destructive list is built from exactly this.
         MigrationPreview preview = await host.SchemaAsync(x => x.PreviewAsync(SchemaFixture.Scope));
 
         preview.Sql.Should().Contain("drop index", "Weasel writes one for every index it calls an extra");
@@ -201,11 +105,8 @@ public class SchemaLiveTests(PostgresFixture fixture)
         preview.DestructiveStatements.Should().Contain(x =>
             x.Kind == "drops an index" && x.Statement.Contains(HandMade, StringComparison.Ordinal));
 
-        // And the apply does it, under CreateOrUpdate.
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-        SchemaApplyResult result = await host.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, identity));
-
-        result.Succeeded.Should().BeTrue(result.Message);
+        // And the application's own migration does it, under CreateOrUpdate.
+        await host.MigrateAsync();
 
         IReadOnlyList<string> after = await schema.IndexNamesAsync("mt_doc_customer");
         after.Should().NotContain(HandMade, "AutoCreate.CreateOrUpdate is not additive");
@@ -213,23 +114,17 @@ public class SchemaLiveTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// P7-fix B2, the other half: an index the host told Marten to ignore survives the same apply.
+    /// P7-fix B2, the other half: an index the host told Marten to ignore survives the same migration.
     /// </summary>
     [PostgresFact]
-    public async Task An_index_named_in_IgnoreIndex_survives_the_apply_and_is_not_flagged()
+    public async Task An_index_named_in_IgnoreIndex_survives_the_migration_and_is_not_flagged()
     {
-        await using SchemaFixture schema = await Start(nameof(An_index_named_in_IgnoreIndex_survives_the_apply_and_is_not_flagged));
+        await using SchemaFixture schema = await Start(nameof(An_index_named_in_IgnoreIndex_survives_the_migration_and_is_not_flagged));
 
         const string Kept = "kept_customer_name_idx";
         await schema.CreateIndexAsync(Kept, "mt_doc_customer", "name");
 
-        SchemaFixture.StudioHost host = schema.Drifted(
-            options =>
-            {
-                options.Capabilities = MartenCapabilities.All();
-                options.WriteAuthorizationPolicy = SchemaFixture.AllowPolicy;
-            },
-            ignoredIndex: Kept);
+        SchemaFixture.StudioHost host = schema.Drifted(ignoredIndex: Kept);
 
         SchemaIndexes indexes = await host.SchemaAsync(x => x.IndexesAsync(SchemaFixture.Scope));
         IndexInfo kept = indexes.Indexes.Single(x => x.Name == Kept);
@@ -241,10 +136,8 @@ public class SchemaLiveTests(PostgresFixture fixture)
         MigrationPreview preview = await host.SchemaAsync(x => x.PreviewAsync(SchemaFixture.Scope));
         preview.Sql.Should().NotContain(Kept);
 
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-        SchemaApplyResult result = await host.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, identity));
+        await host.MigrateAsync();
 
-        result.Succeeded.Should().BeTrue(result.Message);
         (await schema.IndexNamesAsync("mt_doc_customer")).Should().Contain(Kept);
     }
 
@@ -255,70 +148,6 @@ public class SchemaLiveTests(PostgresFixture fixture)
     /// the typed confirmation passes, so a circuit that goes away after the authorization gate does not
     /// abandon it.
     /// </summary>
-    [PostgresFact]
-    public async Task A_circuit_that_goes_away_after_the_gate_does_not_abandon_the_apply()
-    {
-        await using SchemaFixture schema = await Start(nameof(A_circuit_that_goes_away_after_the_gate_does_not_abandon_the_apply));
-
-        SchemaFixture.StudioHost host = schema.Drifted(options =>
-        {
-            options.Capabilities = MartenCapabilities.All();
-            options.WriteAuthorizationPolicy = SchemaFixture.AllowAndSignalPolicy;
-        });
-
-        string identity = await host.SchemaAsync(x => x.DatabaseIdentityAsync(SchemaFixture.Scope));
-
-        using var circuit = new CancellationTokenSource();
-
-        // Fires inside the write-authorization check, which is the last step that still honours the
-        // caller's token. Everything after it - the rendered script and the migration itself - is the
-        // studio's own operation. The scope names the database by its identity, as a page's does: an empty
-        // db id is asked about twice, as spelled and then by the identity it matched (SEC-fix F1), and the
-        // hook would fire on the first ask, before the gate has passed.
-        SchemaFixture.OnAuthorized = circuit.Cancel;
-        StudioScope named = SchemaFixture.Scope with { DatabaseId = identity };
-
-        try
-        {
-            SchemaApplyResult result = await host.SchemaAsync(
-                x => x.ApplyAsync(named, identity, circuit.Token));
-
-            result.Succeeded.Should().BeTrue(result.Message);
-        }
-        finally
-        {
-            SchemaFixture.OnAuthorized = null;
-        }
-
-        circuit.IsCancellationRequested.Should().BeTrue("the test's own hook cancelled it");
-
-        (await schema.IndexNamesAsync("mt_doc_customer")).Should().Contain(SchemaFixture.DriftIndexName);
-
-        StudioActionLogEntry entry = host.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Succeeded);
-
-        entry.Message.Should().Contain(SchemaFixture.DriftIndexName,
-            "the outcome is audited whatever the circuit did");
-    }
-
-    [PostgresFact]
-    public async Task A_refused_typed_confirmation_is_audited_as_a_refusal()
-    {
-        await using SchemaFixture schema = await Start(nameof(A_refused_typed_confirmation_is_audited_as_a_refusal));
-
-        SchemaFixture.StudioHost drifted = schema.Drifted(options => options.Capabilities = MartenCapabilities.All());
-
-        Func<Task> apply = () => drifted.SchemaAsync(x => x.ApplyAsync(SchemaFixture.Scope, "not-the-database"));
-
-        await apply.Should().ThrowAsync<InvalidOperationException>();
-
-        StudioActionLogEntry entry = drifted.Audit.GetLatest()
-            .First(x => x.Action == "Apply schema changes" && x.Outcome == StudioActionOutcome.Refused);
-
-        entry.Message.Should().Contain("typed confirmation");
-        entry.Capability.Should().Be(nameof(StudioCapability.ApplySchemaChanges));
-    }
-
     [PostgresFact]
     public async Task The_tables_tab_lists_the_document_tables_with_their_sizes_and_row_estimates()
     {

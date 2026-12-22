@@ -2,10 +2,8 @@ using Bunit;
 
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;
-using DataStudio.Marten.Tests.Schema;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
@@ -118,28 +116,5 @@ public class ConfirmsHoldToTheirScopeTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
         context.Writes.CallsTo("DeleteAsync").Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task The_drift_tab_closes_the_Apply_dialog_when_the_scope_moves_and_applies_nothing()
-    {
-        FakeSchemaDataService schema = new()
-        {
-            Preview = new MigrationPreview("CREATE TABLE studio.mt_doc_new (id uuid not null);", 1, [], "Create", null),
-        };
-        using StudioComponentContext context = new(services => services.AddSingleton<ISchemaDataService>(schema));
-        await TwoDatabasesAsync(context);
-        context.Options.Capabilities = MartenCapabilities.All();
-
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Schema.DriftTab> tab = context.Render<DataStudio.Marten.Components.Pages.Schema.DriftTab>();
-        tab.FindAll("button").First(static x => x.TextContent.Contains("Preview migration", StringComparison.Ordinal)).Click();
-        tab.WaitForAssertion(() => tab.Find(".ms-schema-apply").HasAttribute("disabled").Should().BeFalse());
-        tab.Find(".ms-schema-apply").Click();
-        tab.WaitForAssertion(() => tab.FindAll(".ms-confirm-dialog").Should().ContainSingle());
-
-        await MoveScopeAsync(context, tab);
-
-        tab.WaitForAssertion(() => tab.FindAll(".ms-confirm-dialog").Should().BeEmpty());
-        schema.Applies.Should().Be(0);
     }
 }

@@ -15,6 +15,11 @@ and the calls to use instead.
 - **Removed, Marten and Fisher modules, *Archive* and *Compact* on a stream's page.** The page reads a stream and changes
   nothing; an archived or a compacted stream reads as before.
   - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ArchiveStreams` and `CompactStreams`.
+- **Removed, Marten and Fisher modules, *Apply* on the Schema page.** The page checks a database against the configuration and
+  previews the migration, and runs none of it. What a Marten migration would remove, lock and rewrite is shown to everyone who
+  may see the preview.
+  - **Public API:** `MartenCapabilities` and `FisherCapabilities` lose `ApplySchemaChanges`.
+  - **The log:** events 9206 (Marten) and 9802 (Fisher) are retired, and their ids are never reused.
 
 # 3.2.0
 

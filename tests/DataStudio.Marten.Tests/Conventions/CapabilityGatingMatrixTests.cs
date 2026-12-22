@@ -98,8 +98,6 @@ public class CapabilityGatingMatrixTests
         new(typeof(IEventDataService), nameof(IEventDataService.SkipDeadLetterGroupAsync), StudioCapability.ManageDeadLetters),
         new(typeof(IEventDataService), nameof(IEventDataService.RewindSubscriptionAsync), StudioCapability.ManageDeadLetters),
 
-        new(typeof(ISchemaDataService), nameof(ISchemaDataService.ApplyAsync), StudioCapability.ApplySchemaChanges),
-
         new(typeof(IDatabaseConsoleService), nameof(IDatabaseConsoleService.RunSqlAsync), StudioCapability.RunSql),
 
         // X3 (issue #28): the Plan page's plan of a statement - planned, analyzed, generic or custom - is the console's gate whole

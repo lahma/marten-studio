@@ -10,7 +10,6 @@ using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.Services.Settings;
-using DataStudio.Services;
 
 namespace DataStudio.Fisher.Tests.Pages;
 
@@ -29,7 +28,8 @@ public class FisherSchemaPageTests
         return (context, context.Render<Schema>());
     }
 
-    private static void ApplyAllowed(FisherOptions options) => options.Capabilities = new FisherCapabilities { ApplySchemaChanges = true };
+    /// <summary>Every capability on: the page has no write to offer even then.</summary>
+    private static void Everything(FisherOptions options) => options.Capabilities = FisherCapabilities.All();
 
     private static Action<global::Fisher.StoreOptions> Outdated(FisherStoreFile file) =>
         options => FisherStoreFile.Configure(options, file.FilePath, tenanted: false, withExtraDuplicate: true, withGhost: true);
@@ -39,7 +39,7 @@ public class FisherSchemaPageTests
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), ApplyAllowed);
+        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), Everything);
         await using FisherComponentContext _ = context;
         FisherFileProof before = FisherFileProof.Of(file.Folder);
 
@@ -50,8 +50,6 @@ public class FisherSchemaPageTests
         page.Find("[data-badge='status']").TextContent.Should().Be("Not checked");
         ChipTones.Of(page.Find("[data-badge='status']")).Should().BeEmpty("nothing is checked yet, so the badge has no tone");
         page.FindAll("[data-section='compare']").Should().BeEmpty();
-        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply");
-        page.Find("[data-note='preview-first']").TextContent.Should().Contain("Preview the migration first");
         FisherFileProof.Of(file.Folder).Should().BeEquivalentTo(before, "rendering the page read nothing and wrote nothing");
     }
 
@@ -82,11 +80,11 @@ public class FisherSchemaPageTests
     }
 
     [Fact]
-    public async Task An_outdated_file_lists_what_differs_and_the_preview_shows_the_sql_and_offers_the_apply()
+    public async Task An_outdated_file_lists_what_differs_and_the_preview_shows_the_sql_and_offers_no_write_with_every_capability_on()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), ApplyAllowed);
+        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), Everything);
         await using FisherComponentContext _ = context;
         FisherFileProof before = FisherFileProof.Of(file.Folder);
 
@@ -101,34 +99,21 @@ public class FisherSchemaPageTests
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
 
         page.Find("[data-section='preview']").TextContent.Should().Contain(FisherWords.SchemaPreviewNote);
-        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeFalse();
-        page.Find("[data-action='apply']").TextContent.Trim().Should().MatchRegex(@"^Apply \d+ change\(s\)$");
+        page.Find("[data-note='caution']").TextContent.Should().Be(FisherWords.SchemaMigrationCaution).And.Contain("rewrites the file");
+        page.Find("[data-note='caution']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull("what the migration does to the file is a visible line over its SQL");
+        page.Find(".ms-hint-popover [data-note='migration']").TextContent.Should().Be(FisherWords.SchemaMigrationNote).And.Contain("AutoCreate.CreateOrUpdate").And.Contain("never with AutoCreate.All");
+        page.FindAll(".ms-fisher-schema button[data-action]").Select(static x => x.GetAttribute("data-action")).Should().Equal("check", "preview");
+        page.FindAll(".ms-confirm-dialog, .ms-btn-danger, .ms-menu-button, .ms-capability-disabled, .ms-write-refusal").Should().BeEmpty();
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
 
     [Fact]
-    public async Task The_apply_says_it_rewrites_the_file_and_never_calls_it_additive_or_safe()
+    public void No_sentence_of_the_module_calls_a_migration_additive_or_safe()
     {
-        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
-        await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), ApplyAllowed);
-        await using FisherComponentContext _ = context;
-
-        page.WaitForElement("[data-note='caution']", Wait);
-
-        page.Find("[data-note='apply']").TextContent.Should().Be(FisherWords.SchemaApplyNote).And.Contain("AutoCreate.CreateOrUpdate").And.Contain("never uses AutoCreate.All");
-        page.Find("[data-note='caution']").TextContent.Should().Be(FisherWords.SchemaApplyCaution).And.Contain("rewrites the file");
-
-        // Every sentence of the page's words about the schema, whatever its parameters.
         string[] sentences =
-        [
-            .. typeof(FisherWords).GetProperties(BindingFlags.Public | BindingFlags.Static).Where(static x => x.PropertyType == typeof(string)).Select(static x => (string) x.GetValue(null)!),
-            FisherWords.SchemaDynamicTenantNote("acme"),
-            FisherWords.SchemaApplyFailed("x"),
-            FisherWords.SchemaApplied("store.db", "Update"),
-        ];
+            [.. typeof(FisherWords).GetProperties(BindingFlags.Public | BindingFlags.Static).Where(static x => x.PropertyType == typeof(string)).Select(static x => (string) x.GetValue(null)!)];
 
-        sentences.Should().NotContain(static x => x.Contains("additive", StringComparison.OrdinalIgnoreCase) || x.Contains("safe", StringComparison.OrdinalIgnoreCase), "nothing here is named safe or additive");
+        sentences.Should().NotBeEmpty().And.NotContain(static x => x.Contains("additive", StringComparison.OrdinalIgnoreCase) || x.Contains("safe", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -136,8 +121,7 @@ public class FisherSchemaPageTests
     {
         using TempFiles files = new();
         (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(
-            options => FisherStoreFile.Configure(options, files.FileNamed("store.db"), tenanted: false),
-            ApplyAllowed);
+            options => FisherStoreFile.Configure(options, files.FileNamed("store.db"), tenanted: false));
         await using FisherComponentContext _ = context;
 
         await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
@@ -149,47 +133,8 @@ public class FisherSchemaPageTests
         ChipTones.Of(page.Find("[data-badge='status']")).Should().BeEmpty("a file that is not created cannot be compared, so the badge has no tone");
         page.Find("[data-note='check']").TextContent.Should().Be(FisherWords.SchemaNotCreated("store.db"));
         page.Find("[data-note='preview']").TextContent.Should().Be(FisherWords.SchemaPreviewNotCreated);
-        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue();
+        page.FindAll("[data-note='caution']").Should().BeEmpty("there is no SQL to warn about");
         files.Entries().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Without_the_capability_the_apply_is_replaced_by_the_sentence_that_names_the_option()
-    {
-        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
-        await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file));
-        await using FisherComponentContext _ = context;
-
-        page.WaitForElement(".ms-capability-disabled", Wait);
-
-        page.Find(".ms-capability-disabled").TextContent.Should().Contain("Applying schema changes is not enabled").And.Contain("FisherOptions.Capabilities.ApplySchemaChanges");
-        page.FindAll("[data-action='apply']").Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Typing_the_files_name_applies_the_migration_and_the_page_reads_the_file_again()
-    {
-        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
-        await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), ApplyAllowed);
-        await using FisherComponentContext _ = context;
-
-        await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
-        page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
-
-        await page.InvokeAsync(() => page.Find("[data-action='apply']").Click());
-        page.WaitForElement(".ms-confirm-dialog", Wait);
-        page.Find(".ms-confirm-dialog .ms-confirm-label code").TextContent.Should().Be("store.db in default/store.db");
-        page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("rewrites the file").And.Contain("every tenant's tables included").And.Contain("store default, database store.db");
-
-        await page.InvokeAsync(() => page.Find("#ms-confirm-input").Input("store.db in default/store.db"));
-        await page.InvokeAsync(() => page.Find(".ms-confirm-actions .ms-btn-danger").Click());
-
-        page.WaitForElement("[data-state='applied']", Wait);
-        page.Find("[data-state='applied']").TextContent.Should().StartWith("Applied to 'store.db'");
-        page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Matches the options"), Wait);
-        context.Activity.GetLatest(10).Should().Contain(static x => x.Action == FisherWords.ApplySchemaAction && x.Outcome == StudioActionOutcome.Succeeded);
     }
 
     [Fact]
@@ -207,8 +152,7 @@ public class FisherSchemaPageTests
                     .AddTenant("a", files.ConnectionStringFor("a/store.db"))
                     .AddTenant("b", files.ConnectionStringFor("b/store.db")));
                 options.Schema.For<Sighting>();
-            },
-            ApplyAllowed);
+            });
         await using FisherComponentContext _ = context;
 
         // File a does not exist: the check says so.
@@ -224,15 +168,13 @@ public class FisherSchemaPageTests
 
         await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
         page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
-        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeFalse();
         page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
         page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");
 
-        // And back: b's preview and its Apply do not stay on a's page.
+        // And back: b's preview does not stay on a's page.
         await context.State.SetScopeAsync("default", "a", null, Xunit.TestContext.Current.CancellationToken);
         page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not checked"), Wait);
         page.FindAll("[data-section='preview']").Should().BeEmpty();
-        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply for this file");
     }
 
     [Fact]
@@ -247,13 +189,13 @@ public class FisherSchemaPageTests
         FisherRoutes.SchemaRoute.Should().Be("fisher/schema");
     }
 
-    /// <summary>UX3-STORE-REPORTS (D55): the header, the About holding the lead word for word, one marked main content, and apply as a neutral button where the panel stood.</summary>
+    /// <summary>UX3-STORE-REPORTS (D55): the header, the About holding the lead word for word, and one marked main content.</summary>
     [Fact]
-    public async Task The_page_leads_with_a_header_whose_about_holds_the_lead_and_apply_is_a_neutral_button()
+    public async Task The_page_leads_with_a_header_whose_about_holds_the_lead()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
-        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), ApplyAllowed);
+        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(Outdated(file), Everything);
         await using FisherComponentContext _ = context;
 
         page.WaitForElement("[data-state='not-checked']", Wait);
@@ -262,14 +204,6 @@ public class FisherSchemaPageTests
         page.Find(".ms-about [data-note='lead']").TextContent.Should().Be(FisherWords.SchemaLead);
         page.FindAll("[data-ms-main]").Should().ContainSingle();
         page.Find("[data-ms-main] .ms-schema-toolbar").Should().NotBeNull();
-
-        page.FindAll(".ms-menu-button").Should().BeEmpty("a menu with one item is no menu");
-        page.Find(".ms-schema-apply").ClassList.Should().NotContain("ms-btn-danger");
-        page.FindAll(".ms-btn-danger").Should().BeEmpty("the danger style is the dialog's confirming button's");
-
-        // The caution stays a visible line; what an apply is opens in the hint beside the button.
-        page.Find("[data-note='caution']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();
-        page.Find(".ms-hint-popover [data-note='apply']").TextContent.Should().Be(FisherWords.SchemaApplyNote);
 
         // The empty state is a notice that stays visible, with the words it had.
         page.Find("[data-state='not-checked']").Closest("details, [hidden], [popover], .ms-about").Should().BeNull();

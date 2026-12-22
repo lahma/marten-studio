@@ -41,7 +41,7 @@ internal enum TableRewrite
 }
 
 /// <summary>One statement in a migration that takes a lock on a table that already exists.</summary>
-/// <param name="Kind">What it does, in the words the apply section uses.</param>
+/// <param name="Kind">What it does, in the words the page uses.</param>
 /// <param name="Statement">The line from the script, trimmed.</param>
 /// <param name="Schema">The schema the statement names its relation in, or <see langword="null" /> when it names none.</param>
 /// <param name="Name">The relation the statement names, folded the way Postgres folds an identifier.</param>
@@ -95,7 +95,7 @@ internal sealed record TableLockStatement(
 
 /// <summary>
 /// What each statement of a migration locks, on a table that already exists, and whether it rewrites it - the second half of
-/// the apply section's notes.
+/// the preview's notes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -189,9 +189,8 @@ internal static partial class MigrationRisk
         "An ACCESS EXCLUSIVE statement waits for every session using the table to finish, and while it waits it queues every "
         + "reader and writer that arrives behind it - one long transaction on the table can stop the application. Once it has the "
         + "lock it keeps it until the whole command it is in has finished: Weasel sends the statements between index markers as one "
-        + "command, so a backfilling UPDATE after it, or an index build, runs under the lock. Apply at a quiet time, or run the "
-        + "migration from the host's own migration path with SET lock_timeout (for example '5s'), so it gives up rather than queue. "
-        + "This screen's apply sets no lock_timeout.";
+        + "command, so a backfilling UPDATE after it, or an index build, runs under the lock. Run the "
+        + "migration at a quiet time, with SET lock_timeout (for example '5s'), so it gives up rather than queue.";
 
     /// <summary>Functions that make a column default volatile, so adding the column writes every row.</summary>
     private static readonly Regex VolatileDefault = new(

@@ -17,9 +17,6 @@ public sealed class FisherCapabilities
     /// <summary>Delete, soft-delete or undelete documents.</summary>
     public bool DeleteDocuments { get; set; }
 
-    /// <summary>Apply pending schema changes to a store's database.</summary>
-    public bool ApplySchemaChanges { get; set; }
-
     /// <summary>
     /// Run read-only SQL from the Query page, on the studio's own read-only, interruptible connection. It reads everything the file holds; grant this only to people you would give the
     /// database file to.
@@ -44,7 +41,6 @@ public sealed class FisherCapabilities
     {
         EditDocuments = true,
         DeleteDocuments = true,
-        ApplySchemaChanges = true,
         RunSql = true,
         BrowseDatabase = true,
         ViewDefinitions = true,

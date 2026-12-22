@@ -16,7 +16,7 @@ namespace DataStudio.Marten.Services.Schema;
 /// <param name="Difference">Weasel's overall verdict for the migration.</param>
 /// <param name="Notice">
 /// What could not be rendered, or <see langword="null" />. A migration whose verdict is <c>Invalid</c>
-/// cannot be written as an update script at all - Weasel refuses, because applying it would mean dropping
+/// cannot be written as an update script at all - Weasel refuses, because running it would mean dropping
 /// something - and saying so is more use than an empty code block.
 /// </param>
 internal sealed record MigrationPreview(
@@ -43,7 +43,7 @@ internal sealed record MigrationPreview(
     /// </summary>
     public SchemaScriptRefusal? Withheld { get; init; }
 
-    /// <summary>Whether there is any SQL to copy, download or apply.</summary>
+    /// <summary>Whether there is any SQL to copy or download.</summary>
     public bool HasSql => Sql.Trim().Length > 0;
 
     /// <summary>How large the script is, for the download button's label.</summary>
@@ -58,7 +58,7 @@ internal sealed record MigrationPreview(
     /// </remarks>
     public IReadOnlyList<DestructiveStatement> DestructiveStatements => MigrationRisk.Find(Sql);
 
-    /// <summary>Whether applying this would remove or rewrite an object.</summary>
+    /// <summary>Whether running this would remove or rewrite an object.</summary>
     public bool IsDestructive => DestructiveStatements.Count > 0;
 
     /// <summary>
@@ -69,44 +69,10 @@ internal sealed record MigrationPreview(
     public IReadOnlyList<MigrationNote> Notes => MigrationRisk.Notes(Sql);
 
     /// <summary>
-    /// What applying this will lock and rewrite, table by table, with each table's estimated rows and size from <c>pg_class</c>
+    /// What running this will lock and rewrite, table by table, with each table's estimated rows and size from <c>pg_class</c>
     /// statistics and - only for a visitor who passes the Activity gate - the sessions locking it now. Read by the service when the
     /// preview is rendered (<c>SchemaDataService.PreviewAsync</c>), so unlike <see cref="Notes" /> it is a value the service sets;
-    /// <see cref="MigrationImpact.None" /> everywhere else, an apply's own render included. Notes, never a refusal.
+    /// <see cref="MigrationImpact.None" /> everywhere else.
     /// </summary>
     public MigrationImpact Impact { get; init; } = MigrationImpact.None;
-}
-
-/// <summary>What applying a migration did.</summary>
-/// <param name="Succeeded">Whether Marten applied the changes.</param>
-/// <param name="Difference">Weasel's verdict for what it applied.</param>
-/// <param name="ObjectCount">How many objects the applied script touched.</param>
-/// <param name="Message">What to put on screen, whether it worked or not.</param>
-/// <param name="SqlState">
-/// The Postgres <c>SqlState</c> when the database refused, so the page can turn <c>42501</c> into a
-/// sentence about privileges rather than showing a five-character code.
-/// </param>
-internal sealed record SchemaApplyResult(
-    bool Succeeded,
-    string Difference,
-    int ObjectCount,
-    string Message,
-    string? SqlState)
-{
-    /// <summary>Whether the refusal was "this role may not do that".</summary>
-    public bool IsInsufficientPrivilege =>
-        string.Equals(SqlState, Npgsql.PostgresErrorCodes.InsufficientPrivilege, StringComparison.Ordinal);
-
-    /// <summary>
-    /// Why the apply was refused before anything ran, when the visitor may not see the script it would run
-    /// (<see cref="SchemaScriptGate" />) - or <see langword="null" />.
-    /// </summary>
-    public SchemaScriptRefusal? Withheld { get; init; }
-
-    /// <summary>An apply refused because the visitor may not see what it would run.</summary>
-    public static SchemaApplyResult Refused(SchemaScriptRefusal refusal)
-    {
-        ArgumentNullException.ThrowIfNull(refusal);
-        return new SchemaApplyResult(Succeeded: false, "Refused", 0, refusal.Reason, SqlState: null) { Withheld = refusal };
-    }
 }

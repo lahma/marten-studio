@@ -200,8 +200,6 @@ public class LogLevelsTests
             "The drift check behind a button failed to build a migration."),
         ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not preview a schema migration for database {DatabaseId}"] = (Verdict.VisitorAction,
             "The migration preview behind a button failed."),
-        ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio's schema apply on {DatabaseId} was cancelled"] = (Verdict.VisitorAction,
-            "An apply was cancelled mid-way by the process stopping; the schema may be half migrated."),
         ["src/DataStudio.Marten/Services/Schema/SchemaDataService.Impact.cs : Data Studio could not read {What} for a migration preview of database {DatabaseId}"] = (Verdict.VisitorAction,
             "The migration preview's lock notes (table statistics, sessions, the activity policy) failed behind the Preview button; the preview itself is shown and says so. A lock timeout is Debug."),
         ["src/DataStudio.Marten/Services/Schema/SchemaDataService.cs : Data Studio could not read table statistics for database {DatabaseId}"] = (Verdict.VisitorAction,

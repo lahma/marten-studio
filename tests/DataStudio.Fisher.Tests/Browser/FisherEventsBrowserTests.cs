@@ -167,7 +167,7 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
     }
 
     [BrowserFact]
-    public async Task Schema_checks_and_previews_the_file_and_never_applies()
+    public async Task Schema_checks_and_previews_the_file_and_offers_no_write()
     {
         await AdminAsync("fisher-schema", async studio =>
         {
@@ -179,15 +179,10 @@ public sealed class FisherEventsBrowserTests(BrowserSuiteFixture fixture) : Fish
 
             await studio.Page.Locator("button", new PageLocatorOptions { HasTextString = "Preview migration" }).ClickAsync();
 
-            // Apply stands after the preview it reads, as a neutral button. The sample's file matches its options, so the preview is empty and the button is refused with its line; that it is
-            // enabled once a preview has SQL is asserted by the component test on an outdated file (the suite never presses it).
-            ILocator apply = studio.Page.Locator("button.ms-schema-apply");
-            await ShowsAsync(apply, "Apply");
-            (await apply.GetAttributeAsync("class")).Should().NotContain("ms-btn-danger");
-            (await apply.IsDisabledAsync()).Should().BeTrue("there is nothing to apply to a file that matches its options");
-            await ShowsAsync(Content(studio), "there is nothing to apply until there is");
+            // The sample's file matches its options, so the preview has nothing in it. The page's only controls are the two that read; a preview that has SQL is the component test's, on an outdated file.
             await ShowsAsync(Content(studio), "Nothing to apply");
-            (await Content(studio).InnerTextAsync()).Should().NotContain("applied", "the suite never applies a migration");
+            (await studio.Page.Locator(".ms-fisher-schema button[data-action]").EvaluateAllAsync<string[]>("e => e.map(x => x.getAttribute('data-action'))")).Should().Equal("check", "preview");
+            await HasCountAsync(studio.Page.Locator(".ms-fisher-schema .ms-btn-danger, .ms-fisher-schema .ms-confirm-dialog"), 0);
         });
     }
 }

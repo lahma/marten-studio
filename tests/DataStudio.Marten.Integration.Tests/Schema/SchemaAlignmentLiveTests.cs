@@ -21,7 +21,7 @@ namespace DataStudio.Marten.Integration.Tests.Schema;
 /// <summary>
 /// DB-7 against a real Postgres: the Schema screen classifies with the database browser's rules, rolls
 /// partitions up without taking a lock on any of them, withholds what the browser withholds, and tells the
-/// truth about what an apply does to an <c>ExtendedSchemaObjects</c> table's indexes.
+/// truth about what a migration does to an <c>ExtendedSchemaObjects</c> table's indexes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -372,11 +372,11 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
 
     /// <summary>
     /// The live proof behind the corrected wording. The old Indexes tab said an <c>ExtendedSchemaObjects</c>
-    /// table was one "no migration from here touches"; this applies a migration under
-    /// <c>CreateOrUpdate</c> - the studio's own mode - and the index nobody declared on it is gone.
+    /// table was one "no migration from here touches"; this runs the migration under
+    /// <c>CreateOrUpdate</c> - the preview's own mode - and the index nobody declared on it is gone.
     /// </summary>
     [PostgresFact]
-    public async Task An_apply_drops_an_index_nobody_declared_on_an_extended_table()
+    public async Task A_migration_drops_an_index_nobody_declared_on_an_extended_table()
     {
         await using Host host = await StartAsync("db7_extdrop");
 
@@ -393,7 +393,7 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
     /// <summary>
     /// DB-7-fix, item 4: the same drop, seen before it happens - through the studio's own preview, where
     /// <see cref="MigrationRisk" /> lists the hand-made index on the extended table as a destructive
-    /// <c>drop index</c> for the dialog to show before the typed confirmation. The store hides a document type,
+    /// <c>drop index</c>. The store hides a document type,
     /// so the visitor is past the database browser's gate to be shown the script at all.
     /// </summary>
     [PostgresFact]
@@ -414,7 +414,6 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
 
         preview.DestructiveStatements.Should().NotContain(static x => x.Statement.Contains(ExtendedIndex, StringComparison.Ordinal),
             "the declared index is kept");
-        MigrationRisk.KindsIn(preview.Sql).Should().Contain("drops an index");
 
         (await host.IndexNamesAsync("ext_things")).Should().Contain(HandMadeOnExtended, "a preview runs nothing");
     }
@@ -757,7 +756,7 @@ public class AlignSecret
     public string Code { get; set; } = string.Empty;
 }
 
-/// <summary>A <c>long</c> id, so Marten's HiLo feature is active and an apply creates <c>mt_hilo</c>.</summary>
+/// <summary>A <c>long</c> id, so Marten's HiLo feature is active and a migration creates <c>mt_hilo</c>.</summary>
 [DocumentAlias("alignnumbered")]
 public class AlignNumbered
 {

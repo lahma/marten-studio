@@ -63,7 +63,7 @@ public class ColumnCatalogLiveTests(PostgresFixture fixture) : PostgresTestBase(
     }
 
     [PostgresFact]
-    public async Task The_answer_is_cached_until_it_is_invalidated()
+    public async Task The_answer_is_cached_and_a_new_catalog_reads_again()
     {
         var catalog = new ColumnCatalog();
 
@@ -77,9 +77,7 @@ public class ColumnCatalogLiveTests(PostgresFixture fixture) : PostgresTestBase(
 
         cached.Should().BeSameAs(first, "a column set does not change without a migration, so it is cached");
 
-        catalog.Invalidate(connection, Schema, "shapes");
-
-        var reread = await catalog.GetAsync(connection, Schema, "shapes");
+        var reread = await new ColumnCatalog().GetAsync(connection, Schema, "shapes");
 
         reread.Has("added").Should().BeTrue();
     }

@@ -121,7 +121,7 @@ public sealed class MartenStoreHandler
 
 A `null` tenant is not "no tenant to check" but every tenant at once - the all-tenants view, and every `BrowseDatabase`
 read, every `ViewDatabaseActivity` read, every SQL console run and every operation that reaches a whole shared database (a
-dead-letter rewind, a schema apply), which are always asked with `TenantId = null`
+dead-letter rewind), which are always asked with `TenantId = null`
 because nothing narrows them to a tenant - so a handler that let it through for everybody would hand a user scoped to one
 tenant all of them.
 
@@ -137,8 +137,7 @@ that tenant and is named for it, as Marten names a tenant's database. A database
 does not, because a tenant whose id is that name opens the same database. A policy that allows a user one tenant therefore lets them run
 those operations, and LINQ queries over the collections not kept per tenant, on that tenant's own database, the default one included.
 Rows written there without a tenant (before default-tenant usage was turned off, or by a session opened with `AllowAnyTenant`) are not
-told apart from the tenant's. A schema apply, the SQL console and removing an orphaned progression row are always asked with
-`TenantId = null`, whatever the database holds.
+told apart from the tenant's. The SQL console is always asked with `TenantId = null`, whatever the database holds.
 
 Register it the usual way and name the policy:
 
@@ -163,10 +162,10 @@ set the option exactly as it was.
 ## Capabilities
 
 Every module has capabilities of its own, **all `false` by default**: a freshly mapped studio is a read-only browser. The
-Marten module has nine, all turned on by `MartenCapabilities.All()`. The Postgres module has four, all reads authorized
+Marten module has eight, all turned on by `MartenCapabilities.All()`. The Postgres module has four, all reads authorized
 like writes - `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`, which mean what the table below says
 of them - and `PostgresCapabilities.All()` turns them on. The SQLite module has three, also reads authorized like writes - `RunSql`, `BrowseDatabase` and `ViewDefinitions` - turned on by
-`SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Fisher module has six - three that change a store (`EditDocuments`, `DeleteDocuments`, `ApplySchemaChanges`) and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`) - turned on by `FisherCapabilities.All()` ([fisher.md](fisher.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
+`SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Fisher module has five - two that change a store (`EditDocuments`, `DeleteDocuments`) and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`) - turned on by `FisherCapabilities.All()` ([fisher.md](fisher.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
 `ExportRecords` and `LiveTail`), turned on by `KafkaCapabilities.All()` and described in [kafka.md](kafka.md). The Wolverine module has two, both
 mutating - `ReplayDeadLetters` and `DiscardDeadLetters` - turned on by `WolverineCapabilities.All()` and asked of `WriteAuthorizationPolicy`
 ([wolverine.md](wolverine.md#capabilities)).
@@ -177,7 +176,6 @@ The Marten module's:
 | `EditDocuments` | Edit a document's JSON and save it through the store's own serializer and session |
 | `DeleteDocuments` | Delete, soft-delete and undelete documents, one at a time or a selection |
 | `ManageDeadLetters` | Discard dead-letter records, mark events as skipped, and rewind a subscription to the event that failed (a rewind reaches every tenant in the database, so it is asked with `TenantId = null` unless the database is the selected tenant's alone: see [Resource-based authorization](#resource-based-authorization)). On a store with `Events.UseTenantPartitionedEvents`, below Marten 9.51 Skip event and Rewind subscription are refused, because Marten skips and rewinds by a number every tenant counts on its own; from 9.51 each acts on the dead letter's tenant alone and is asked for that tenant, and a rewind is offered only where the daemon in this process runs that tenant's agent; and skip a whole dead-letter group's events, at most 1,000 an action after typing the count, through Skip event's own checks |
-| `ApplySchemaChanges` | Apply pending schema migrations |
 | `RunSql` | Run read-only SQL from the Query page's console, and its Explain analyze. With it off, Plan stays in the sidebar and draws a plan pasted into it, and runs nothing. Authorized like a write and always with `TenantId = null` — the console is not limited to a tenant — which also governs the Mode A `EXPLAIN`, the subquery lift and What if? under a console or Mode A plan |
 | `BrowseDatabase` | Browse the rows and definitions of non-Marten tables, views, functions, triggers, sequences and types in the schemas `BrowsableSchemas` names. A read, authorized like `RunSql` as a write, and always with `TenantId = null`. Implies `ViewDefinitions` |
 | `ViewDefinitions` | Read the definitions alone - a view's or materialized view's query, a function's or procedure's body, a trigger's definition, a type's description - of the non-Marten objects in the schemas `BrowsableSchemas` names *exactly*, and see those schemas' structure; never a row, never a sequence's current value (data, so `BrowseDatabase`'s), and never a schema only `"*"` admits. For a host that keeps rows off the screen and still wants the SQL its own migrations wrote. A read, authorized like `BrowseDatabase` as a write (the write policy asked with this name, always with `TenantId = null`). Off by default, in `All()` |

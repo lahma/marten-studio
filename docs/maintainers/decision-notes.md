@@ -62,12 +62,11 @@ Weasel's `TableDelta.WriteUpdate` — which is what an `Update` delta writes, an
 `create table … as select` / `drop table … cascade` pair that copies the whole table out and back. Only `Invalid` is
 refused, and `Invalid` is a much narrower thing than 'this will lose something'."
 
-Apply runs under `CreateOrUpdate` and never `AutoCreate.All`, the preview is rendered under the same mode so what is
-read is what is run, `MigrationRisk` lists the destructive statements in the dialog before the typed confirmation -
+The studio ran a migration itself until 3.3.0 and only previews one since. The preview is rendered under `CreateOrUpdate`
+and never `AutoCreate.All`, `MigrationRisk` lists the destructive statements over the script -
 and, apart from them, notes that remove nothing: an index built without `CONCURRENTLY` on an existing table, and Weasel
 9.46's partition-index resume, whose `DROP INDEX CONCURRENTLY IF EXISTS` of an unattached child, rebuilt and attached
-at once, is not counted as a drop - and the typed string travels to the service rather than being re-supplied by the
-page.
+at once, is not counted as a drop.
 
 **The stepper folds with the invoker and nothing else (M1, 0.6).** Time travel and the stepper fold through
 `IAggregateFolder.FoldAsync`, Marten's `AggregatorFor<T>().BuildAsync`. The stepper hands it one event and the state
@@ -269,8 +268,7 @@ recorded under `BrowseDatabase` too, and each policy is asked once per scope per
 a browser read is masked like everything else (qualifiers, and every whole token that spells a withheld schema —
 whatever word precedes it, in any server language, a name with a space or a hyphen matched whole), except a value the
 read bound, which is echoed as typed; the Schema screen withholds a failure's text outright when the schema list it
-would be checked against cannot be read, and a failed apply's Activity entry carries its SQLSTATE, not Postgres' words,
-which stay in event 9206; row reads do not pin `search_path`, because a bare `=` must find `citext`'s own operator, and
+would be checked against cannot be read; row reads do not pin `search_path`, because a bare `=` must find `citext`'s own operator, and
 a name printed unqualified names no schema. The "could not be built" notice names another store only to a visitor that
 store's policy passes, and other stores' databases are enumerated only when a store policy — or a write policy, while
 `BrowseDatabase` is on — will be asked, and never for a `DynamicMultiple` store.

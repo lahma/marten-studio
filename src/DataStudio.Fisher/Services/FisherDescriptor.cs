@@ -59,7 +59,7 @@ internal static class FisherDescriptor
             Items =
             [
                 .. section.Items,
-                new StudioNavItem("Schema", FisherRoutes.SchemaRoute, "schema", Title: "This file against this application's Fisher options: check, preview and apply"),
+                new StudioNavItem("Schema", FisherRoutes.SchemaRoute, "schema", Title: "This file against this application's Fisher options: check and preview"),
             ],
         }),
         StoreNavigation.EventsSection(() => DeadLetterVisibility.IsVisible(studio.IsDocumentTypeVisible, out _)),

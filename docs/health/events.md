@@ -218,7 +218,7 @@ the archived partition, which the planner leaves out of every read that asks for
 opts.Events.UseArchivedStreamPartitioning = true;
 ```
 
-**The migration is not small.** On an existing store the next schema apply turns `mt_events` and `mt_streams` from
+**The migration is not small.** On an existing store the next migration turns `mt_events` and `mt_streams` from
 plain tables into partitioned ones, which means copying every row out to a temporary table, dropping and
 recreating each table partitioned, and copying every row back - an outage proportional to the event store's size.
 Marten's own documentation recommends exporting that script with `db-patch` and running it by hand, in a

@@ -26,8 +26,7 @@ src/DataStudio.Database/Components/Pages/Relationships/Relationships.razor: 8
 src/DataStudio.Database/Components/Shared/CapabilityDisabled.razor: 4
 src/DataStudio.Database/Components/Shared/SqlDisclosure.razor: 1
 src/DataStudio.Database/Components/Shared/SqlText.razor: 2
-src/DataStudio.Fisher/Components/Pages/Schema/SchemaApplyPanel.razor: 4
-src/DataStudio.Fisher/Components/Pages/Schema/SchemaBody.razor: 4
+src/DataStudio.Fisher/Components/Pages/Schema/SchemaBody.razor: 5
 src/DataStudio.JasperFx/Components/Pages/Configuration/Configuration.razor: 7
 src/DataStudio.JasperFx/Components/Pages/Documents/CollectionsRail.razor: 1
 src/DataStudio.JasperFx/Components/Pages/Documents/DocumentPreviewRow.razor: 1
@@ -76,7 +75,7 @@ src/DataStudio.Kafka/Components/Shared/KafkaTopicPicker.razor: 2
 src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor: 9
 src/DataStudio.Marten/Components/Pages/Query/Query.razor: 1
 src/DataStudio.Marten/Components/Pages/Schema/DdlTab.razor: 1
-src/DataStudio.Marten/Components/Pages/Schema/DriftTab.razor: 12
+src/DataStudio.Marten/Components/Pages/Schema/DriftTab.razor: 9
 src/DataStudio.Marten/Components/Pages/Schema/FunctionsTab.razor: 4
 src/DataStudio.Marten/Components/Pages/Schema/IndexesTab.razor: 3
 src/DataStudio.Marten/Components/Pages/Schema/MigrationPreviewPanel.razor: 1
@@ -136,4 +135,4 @@ src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/Shared/ShortcutSheet.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 679
+total: 673

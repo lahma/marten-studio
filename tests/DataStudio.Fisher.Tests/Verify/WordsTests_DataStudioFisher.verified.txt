@@ -531,9 +531,6 @@ The edit is not valid JSON.
 [WriteIdChangedAudit]
 The edit changes the document's id, so it was refused.
 
-[ApplySchemaAction]
-Apply schema changes
-
 [CursorInvalid]
 The page the address names is not one this list issued: open the collection again.
 
@@ -585,20 +582,8 @@ This stream's id is the empty GUID (or an empty key), which names no stream a fo
 [ReplayNotAuthorized]
 Not authorized for this store, database or tenant.
 
-[SchemaApplyCancelledAudit]
-Cancelled while applying; the migration runs as separate statements, so part of it may have been applied.
-
-[SchemaApplyCaution]
-The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - and it can drop a column or an index the options do not declare. Read the SQL above: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.
-
-[SchemaApplyNote]
-Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate, the mode the preview was rendered in. It never uses AutoCreate.All. The SQL above is what the migration plans for the file as it is now: Fisher works the migration out again on its own connection when you apply, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.
-
 [SchemaCheckNote]
 Nothing on this page runs until you press a button. Check schema compares the file with the options; Preview migration renders the SQL Fisher's own migration would run, without running it.
-
-[SchemaConfirmationMismatch]
-The typed confirmation did not match the file, the store and the database it was asked for.
 
 [SchemaLead]
 This file against this application's Fisher options: what the options declare for the store (its event store, its document types and its projections' tables) and what the file holds. Checking reads the file's catalog on Data Studio's own read-only connection and changes nothing; a file that does not exist is not created.
@@ -606,8 +591,11 @@ This file against this application's Fisher options: what the options declare fo
 [SchemaMatches]
 Every object the options declare is in the file as declared.
 
-[SchemaNoFileToApply]
-This database has no file on disk (it is a memory database), so there is no file for Fisher's migration to change here.
+[SchemaMigrationCaution]
+The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - and it can drop a column or an index the options do not declare. Read the SQL below: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.
+
+[SchemaMigrationNote]
+This is Fisher's own migration for this one file, rendered with AutoCreate.CreateOrUpdate and never with AutoCreate.All. Data Studio runs none of it: the application does. The SQL is what the migration plans for the file as it is now: Fisher works it out again on its own connection when it runs, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.
 
 [SchemaNotAuthorized]
 Your account may not see this database's schema. The store policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.
@@ -819,50 +807,17 @@ This store keys its streams by GUID, and that stream id is not one.
 [ReplayTooLong("<limit>")]
 This stream holds more than <limit> events up to that version, which is more than a replay reads at once. Step it instead: the stepper reads a window of the stream at a time.
 
-[SchemaApplied("<file>", "<difference>")]
-Applied to '<file>'. Fisher reported <difference>.
-
-[SchemaApplyFailed("<reason>")]
-The migration failed: <reason> Part of it may have been applied; check the schema again.
-
-[SchemaApplyFailedAudit("<exceptionType>")]
-Failed (<exceptionType>).
-
 [SchemaCheckFailed("<reason>")]
 The schema could not be checked: <reason>
 
 [SchemaCheckStopped("<seconds>")]
 The check was stopped after <seconds> seconds (FisherOptions.QueryTimeout); the file was not changed.
 
-[SchemaConfirmationPhrase("<storeKey>", "<database>", "<file>")]
-<file> in <storeKey>/<database>
-
 [SchemaDiffers(3)]
 3 of the objects the options declare are missing from the file or differ from it.
 
-[SchemaDynamicTenantNote("<tenant>")]
-This file belongs to the runtime tenant '<tenant>'. Applying asks Fisher for that tenant's database, and Fisher keeps the tenant registered in the running process afterwards.
-
-[SchemaFisherOtherFile("<file>")]
-Fisher's tenancy names another file for this tenant than '<file>' (it keeps the databases it has already resolved), so nothing was changed. Restart the application or refresh its tenants, then check again.
-
-[SchemaLookupFailed("<exceptionType>")]
-Fisher could not give out the database for this file (<exceptionType>), so nothing was changed.
-
-[SchemaNoFisherDatabase("<file>")]
-The store has no database for the file '<file>' that Data Studio can ask Fisher to change.
-
 [SchemaNotCreated("<file>")]
 The file '<file>' does not exist yet: nothing was opened, and Data Studio never creates one. Fisher creates it when the application first writes to it or applies its schema.
-
-[SchemaNothingToApply("<file>")]
-'<file>' already matches the options: there was nothing to apply, and Fisher was not asked to change it.
-
-[SchemaTenantNotExisting("<tenant>")]
-The tenant source does not report a file for the tenant '<tenant>', so Data Studio will not ask Fisher for its database: that would register it.
-
-[SchemaTenantSuspended("<tenant>")]
-The tenant '<tenant>' of this file is suspended, so Fisher will not give out its database and nothing was changed. Resume the tenant in the application first.
 
 [ShapeCheckRefused("<exceptionType>")]
 Fisher or the reader refused a step (<exceptionType>).
@@ -967,7 +922,7 @@ The document's own type ('<discriminator>', of '<typeName>') is not one this app
 Fisher store '<storeKey>' does not offer the writes Data Studio makes through it. Nothing was written.
 
 [WriteTableNotCreated("<alias>", "<file>")]
-The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.
+The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema from the application first (the Schema page's preview shows what is missing). Nothing was written.
 
 [WriteTenancyIsNotKnown("<storeKey>")]
 Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
@@ -994,7 +949,7 @@ Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fishe
 Fisher cannot undelete a document of '<alias>'. Nothing was changed.
 
 [WriteVersionColumnMissing("<alias>", "<file>", "<column>")]
-The table of '<alias>' in file '<file>' has no '<column>' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema first (the Schema page). Nothing was written.
+The table of '<alias>' in file '<file>' has no '<column>' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema from the application first (the Schema page's preview shows what is missing). Nothing was written.
 
 [WriteWouldDrop("<typeName>", 3, "<paths>")]
 Saving would drop 3 properties that '<typeName>' has no member for: <paths>. Nothing was saved.

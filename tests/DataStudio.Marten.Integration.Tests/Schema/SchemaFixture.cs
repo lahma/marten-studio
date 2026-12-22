@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Schema;
@@ -21,9 +20,8 @@ namespace DataStudio.Marten.Integration.Tests.Schema;
 /// <para>
 /// The point of driving the tests through <see cref="ISchemaDataService" /> rather than through
 /// <c>IMartenDatabase</c> directly is that the capability gate, the write policy and the audit log are
-/// then <em>exercised</em> rather than bypassed. A test that called
-/// <c>ApplyAllConfiguredChangesToDatabaseAsync</c> itself would prove that Weasel works, which nobody
-/// doubted.
+/// then <em>exercised</em> rather than bypassed. What the preview promises is checked by running the migration
+/// as the application does (<see cref="StudioHost.MigrateAsync" />).
 /// </para>
 /// <para>
 /// Two hosts over one schema. The <see cref="Studio" /> host is the store as it was applied; the
@@ -162,25 +160,13 @@ internal sealed class SchemaFixture : IAsyncDisposable
         services.AddLogging(builder =>
         {
             builder.SetMinimumLevel(LogLevel.Information);
-            builder.AddProvider(new CapturingLoggerProvider());
         });
 
         services.AddAuthorization(options =>
         {
-            // Two named policies, so a test can say "the host wired up a write policy that refuses" and
-            // "the host wired up one that does not" without inventing an authorization handler.
+            // A named policy, so a test can say "the host wired up a write policy that refuses" without
+            // inventing an authorization handler.
             options.AddPolicy(DenyPolicy, policy => policy.RequireAssertion(static _ => false));
-            options.AddPolicy(AllowPolicy, policy => policy.RequireAssertion(static _ => true));
-
-            // Allows, and runs whatever OnAuthorized is set to on the way through. That is the only
-            // deterministic seam the studio's own pipeline offers for "the circuit went away after the
-            // authorization gate and before the database was touched", which is the case the apply has
-            // to survive rather than abandon (P7-fix follow-up 1).
-            options.AddPolicy(AllowAndSignalPolicy, policy => policy.RequireAssertion(_ =>
-            {
-                OnAuthorized?.Invoke();
-                return true;
-            }));
         });
 
         services.AddSingleton<AuthenticationStateProvider, TestAuthenticationStateProvider>();
@@ -192,8 +178,7 @@ internal sealed class SchemaFixture : IAsyncDisposable
             options.Events.DatabaseSchemaName = EventSchema;
 
             // The studio must never be the thing that creates schema behind somebody's back: every host
-            // here is None, and the only writes are the fixture's own explicit apply and the one the
-            // ApplySchemaChanges capability performs.
+            // here is None, and the only writes are the fixture's own explicit migrations.
             options.AutoCreateSchemaObjects = AutoCreate.None;
 
             MartenRegistry.DocumentMappingExpression<SchemaCustomer> customer = options.Schema.For<SchemaCustomer>()
@@ -230,19 +215,6 @@ internal sealed class SchemaFixture : IAsyncDisposable
     /// <summary>The policy name a test uses for a write policy that refuses.</summary>
     public const string DenyPolicy = "studio-deny";
 
-    /// <summary>The policy name a test uses for a write policy that allows.</summary>
-    public const string AllowPolicy = "studio-allow";
-
-    /// <summary>A write policy that allows and calls <see cref="OnAuthorized" /> on the way through.</summary>
-    public const string AllowAndSignalPolicy = "studio-allow-and-signal";
-
-    /// <summary>
-    /// Run inside <see cref="AllowAndSignalPolicy" />, which is inside the studio's write-authorization
-    /// check. Set it for one test and clear it afterwards; it is static because the authorization options
-    /// are built once per host and there is no per-call seam.
-    /// </summary>
-    public static Action? OnAuthorized { get; set; }
-
     /// <summary>One built studio, and a scope to reach its services through.</summary>
     internal sealed class StudioHost(ServiceProvider provider)
     {
@@ -252,8 +224,8 @@ internal sealed class SchemaFixture : IAsyncDisposable
         /// <summary>The process-wide audit ring.</summary>
         public StudioActionLogService Audit => provider.GetRequiredService<StudioActionLogService>();
 
-        /// <summary>Everything the log saw, from the provider registered in this host.</summary>
-        public static IReadOnlyList<CapturedLogEntry> LogEntries => CapturingLoggerProvider.Entries;
+        /// <summary>Brings the database to this host's configuration, as the application itself does it.</summary>
+        public Task MigrateAsync() => provider.GetRequiredService<IDocumentStore>().Storage.ApplyAllConfiguredChangesToDatabaseAsync();
 
         /// <summary>Runs one action against a fresh scope, the way one page render would.</summary>
         public async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
@@ -287,51 +259,6 @@ internal sealed class SchemaFixture : IAsyncDisposable
         public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
             Task.FromResult(new AuthenticationState(
                 new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
-    }
-}
-
-/// <summary>One log entry, kept so a test can assert on the event id the audit trail promises.</summary>
-/// <param name="EventId">The numeric event id - 9206 for an applied schema change.</param>
-/// <param name="Message">The formatted message.</param>
-internal sealed record CapturedLogEntry(int EventId, string Message);
-
-/// <summary>
-/// Collects <c>ILogger</c> events so a test can assert that event 9206 was written and what it said.
-/// </summary>
-/// <remarks>
-/// Static storage, because the studio's own registration builds the logger factory and there is no seam
-/// to hand an instance through. The tests that read it filter by event id and by content, so entries
-/// from another test in the same process are ignored rather than confusing.
-/// </remarks>
-internal sealed class CapturingLoggerProvider : ILoggerProvider
-{
-    private static readonly ConcurrentQueue<CapturedLogEntry> Captured = new();
-
-    /// <summary>Everything logged so far in this process.</summary>
-    public static IReadOnlyList<CapturedLogEntry> Entries => [.. Captured];
-
-    public ILogger CreateLogger(string categoryName) => new CapturingLogger();
-
-    public void Dispose() => GC.SuppressFinalize(this);
-
-    private sealed class CapturingLogger : ILogger
-    {
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-
-            Captured.Enqueue(new CapturedLogEntry(eventId.Id, formatter(state, exception)));
-        }
     }
 }
 

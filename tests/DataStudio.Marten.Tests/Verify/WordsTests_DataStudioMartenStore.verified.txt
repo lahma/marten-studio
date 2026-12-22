@@ -407,10 +407,10 @@ Written by its projection from the events of stream '<id>': the studio does not 
 Tenant <tenant>'s agents are named with its id, and with a ':' in it that name does not read back as this tenant's: the daemon would stop the tenant's agents and Marten would then refuse the rewind, leaving them stopped. Data Studio does not rewind subscriptions for this tenant.
 
 [ShapeEventColumnsMissing("<schema>", ["<column>"])]
-<schema>.mt_events has no column <column>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>.mt_events has no column <column>, which this store's configuration reads. The Schema page's migration preview shows the pending change: apply it from the application, then check again.
 
 [ShapeEventColumnsMissing("<schema>", ["<column 1>", "<column 2>"])]
-<schema>.mt_events has no columns <column 1>, <column 2>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>.mt_events has no columns <column 1>, <column 2>, which this store's configuration reads. The Schema page's migration preview shows the pending change: apply it from the application, then check again.
 
 [ShapeUnknownSubclass("<head>", "<detail>", "<typeName>")]
 <head> name the subclass `<detail>`, which `<typeName>` no longer registers: Marten cannot load them.

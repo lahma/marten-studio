@@ -176,7 +176,6 @@ internal sealed class MartenSettings : IStudioSettings, IStoreSettings
             StudioCapability.EditDocuments => capabilities.EditDocuments,
             StudioCapability.DeleteDocuments => capabilities.DeleteDocuments,
             StudioCapability.ManageDeadLetters => capabilities.ManageDeadLetters,
-            StudioCapability.ApplySchemaChanges => capabilities.ApplySchemaChanges,
             StudioCapability.RunSql => capabilities.RunSql,
             StudioCapability.BrowseDatabase => capabilities.BrowseDatabase,
             StudioCapability.ViewDatabaseActivity => capabilities.ViewDatabaseActivity,

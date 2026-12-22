@@ -1070,7 +1070,7 @@ internal sealed partial class EventDataService : IEventDataService
                 $"{table.Schema}.{EventTableInfo.EventsTable} has no {(missing.Count == 1 ? "column" : "columns")} "
                 + $"{string.Join(", ", missing)}, which this store's configuration reads. Marten would add "
                 + $"{(missing.Count == 1 ? "it" : "them")} by migrating the event store on its first event read; the studio "
-                + "does not migrate a table to read it. Apply the pending change from the Schema screen, then replay again.",
+                + "does not migrate a table to read it. The Schema page's migration preview shows the pending change: apply it from the application, then replay again.",
                 null,
                 false));
         }

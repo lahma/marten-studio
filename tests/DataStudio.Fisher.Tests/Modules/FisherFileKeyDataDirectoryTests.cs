@@ -59,7 +59,7 @@ public class FisherFileKeyDataDirectoryTests
         {
             Same("Data Source=a.db", "Data Source=file:a.db").Should().BeFalse("SQLite opens a URI where it is, which is the current directory: another file than the plain a.db under the data directory");
             FisherFileKey.Of("Data Source=file:a.db").Should().Be(Path.GetFullPath("a.db"));
-            FisherFileKey.NamesAFile("Data Source=:memory:").Should().BeFalse();
+            FisherFileKey.Of("Data Source=:memory:").Should().Be("Data Source=:memory:");
         });
     }
 

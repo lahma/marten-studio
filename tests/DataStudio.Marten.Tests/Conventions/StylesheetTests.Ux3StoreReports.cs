@@ -70,15 +70,6 @@ public partial class StylesheetTests
         }
     }
 
-    [Fact]
-    public void The_apply_row_wraps_so_the_caution_and_the_refusal_fit_a_phone()
-    {
-        string section = Ux3StoreReportsSection();
-
-        Declaration(".ms-schema-apply-row", "display", section).Should().Be("flex");
-        Declaration(".ms-schema-apply-row", "flex-wrap", section).Should().Be("wrap");
-    }
-
     /// <summary>No negative margin: the quiet page's budget is met by what a bar gives back, never by pulling a block over the one above it.</summary>
     [Fact]
     public void The_section_pulls_no_block_over_its_neighbour()

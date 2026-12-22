@@ -3,7 +3,6 @@ namespace DataStudio.Marten
     public sealed class MartenCapabilities
     {
         public MartenCapabilities() { }
-        public bool ApplySchemaChanges { get; set; }
         public bool BrowseDatabase { get; set; }
         public bool DeleteDocuments { get; set; }
         public bool EditDocuments { get; set; }
