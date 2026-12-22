@@ -13,12 +13,11 @@ namespace DataStudio.Postgres.Services.Health;
 /// interest in it.
 /// </para>
 /// <para>
-/// <b>What it costs.</b> A sample holds one number per series its checks write: a few per check, one per async
-/// shard or projection for the daemon checks and up to four more per shard D05 saw failed or paused, and one per
-/// replication slot on the server for R01 - every slot,
+/// <b>What it costs.</b> A sample holds one number per series its checks write: a few per check, up to five
+/// per shard D05 saw failed or paused, and one per replication slot on the server for R01 - every slot,
 /// another database's included, at most <c>HealthServerQueries.MaxSlots</c> (200), most WAL first. So a database's
 /// ring is <see cref="Capacity" /> times that many numbers and their series names: tens of kilobytes for an
-/// ordinary store, up to a few megabytes for one with hundreds of shards or slots. A store with a database per
+/// ordinary store, up to a few megabytes for one with hundreds of slots. A store with a database per
 /// tenant keeps a ring per database it has been swept for, each carrying the same server's slots, so R01's part is
 /// bounded by <c>MaxSlots</c> × the databases swept × <see cref="Capacity" /> - the one place this grows with the
 /// deployment. A database whose statement checks or Statements page were run has a second ring (<see cref="RingOf" />), of

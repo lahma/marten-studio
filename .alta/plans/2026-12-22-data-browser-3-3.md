@@ -69,8 +69,7 @@ One pull request each, in this order, each rebased on the one before, reviewed b
 - [x] 4. **P: projections without history.** Lag charts, trends, estimates and thresholds, and the four checks.
   - Removed: `ShardLagHistory`, `ProjectionLagHistory`, `LagChart`, `ShardLagChart`, `ProjectionTrend`, `LagThresholdResolver`, `ProjectionThresholdsValidator`, and the page's "Thresholds that apply".
   - Kept: `DaemonThresholds` only as far as D01 reads it.
-  - `docs/screenshots/projections.png` is retaken.
-- [ ] 5. **Release.** The screenshots of the Marten sample retaken once, after the last capability went (the chip counts them, and `stream-detail.png` was taken while the page was loading), the browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack`, the publish dry run, and the tag `v3.3.0` on the owner's word.
+- [ ] 5. **Release.** The screenshots of the Marten sample retaken once, after the last capability went (the chip counts them, `projections.png` and `schema-drift.png` still show what was removed, and `stream-detail.png` was taken while the page was loading), the browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack`, the publish dry run, and the tag `v3.3.0` on the owner's word.
 
 ## How it is verified
 

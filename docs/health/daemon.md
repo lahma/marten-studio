@@ -80,8 +80,7 @@ What to do: end the transaction that holds it - Explain names it - or advance th
 committed event; anything that later commits inside the gap is then never projected. Since Marten 9.52 (#5738) the
 advance first ensures the event store's storage, so under each database's `AutoCreate` - every database of the store
 when no tenant is given - the first call in a process may create or migrate the event store's tables; and on a store that numbers events per tenant it
-moves the selected tenant's own mark, or every tenant's. The dialog says which. To bound
-future stalls, at the same cost:
+moves the given tenant's own mark, or every tenant's when none is given. To bound future stalls, at the same cost:
 
 ```csharp
 opts.Projections.SkipStaleGapsDespiteLiveTransactionsAfter = TimeSpan.FromMinutes(30);
@@ -162,8 +161,9 @@ it failed: ten minutes, or three `HealthInterval`s where that is longer (three h
 
 For each shard it remembers failing, and for no other, D05 records where the shard's progression row stands and where the
 daemon in this process has its agent, so a shard that recovered and is then restarted for another reason is not reported
-again. A store that partitions its events by tenant has a row for each tenant and none for the shard, so there only the
-agent says; and where such a store's daemon runs in another process, neither does, and a failure ends with the memory.
+again. Where the row cannot be read, what the daemon in this process says is still judged. A store that partitions its
+events by tenant has a row for each tenant and none for the shard, so there only the agent says; and where such a store's
+daemon runs in another process, neither does, and a failure ends with the memory.
 
 Two moments it cannot see: the first check after somebody opens a page, if it lands between a restart and the next
 failure, and - for a studio beside a daemon in another process, which has only the row - every check that lands there.

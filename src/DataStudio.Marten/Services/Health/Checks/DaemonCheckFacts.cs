@@ -277,6 +277,9 @@ internal sealed record DaemonShardRow(
     long? FailureEventSequence = null,
     string? FailureEventType = null)
 {
+    /// <summary>The memo key of <see cref="ReadAsync" />.</summary>
+    internal static string SharedKey(string eventSchema) => "daemon.shard-rows:" + eventSchema;
+
     /// <summary>
     /// The registered shards' rows (<see cref="HealthDaemonQueries.ShardRows" />) - once per sweep, whichever check asks
     /// first, so D02, D05 and D09 judge one snapshot of the shards.
@@ -298,7 +301,7 @@ internal sealed record DaemonShardRow(
         }
 
         return context.Shared(
-            "daemon.shard-rows:" + configuration.EventSchema,
+            SharedKey(configuration.EventSchema),
             token => context.Sql.QueryAsync(
                 HealthDaemonQueries.ShardRows(configuration.EventSchema, shape.ProgressionColumns, configuration.AsyncShards),
                 static reader => Read(reader, []),
@@ -403,6 +406,9 @@ internal sealed record DaemonInProcess(
     IReadOnlyList<string> Rebuilding,
     IReadOnlyDictionary<string, Exception>? LiveExceptions = null)
 {
+    /// <summary>The memo key of <see cref="ReadAsync" />.</summary>
+    internal const string SharedKey = "daemon.in-process";
+
     /// <summary>Nothing hosted here.</summary>
     public static DaemonInProcess NotHosted { get; } = new(DaemonHostingState.NotHostedInThisProcess, false, [], []);
 
@@ -460,7 +466,7 @@ internal sealed record DaemonInProcess(
         cancellationToken.ThrowIfCancellationRequested();
 
         // Once per sweep: D02 and D05 both ask, each with the store's async shards.
-        return context.Shared("daemon.in-process", token => ReadOnceAsync(context, shards, token));
+        return context.Shared(SharedKey, token => ReadOnceAsync(context, shards, token));
     }
 
     private static async Task<DaemonInProcess> ReadOnceAsync(HealthCheckContext context, IReadOnlyList<string> shards, CancellationToken cancellationToken)
