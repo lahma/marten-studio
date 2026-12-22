@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Components of the Projections page, public only because Razor makes them so (D20, docs/stability.md): OperationStatus and RebuildDialog, and the parameters of DaemonStatusCard and ProjectionRow that drew the page's controls, removed in 3.2.0 with those controls. The entries go when PackageValidationBaselineVersion moves past 3.2.0. -->
+<!-- Components of the Projections page, public only because Razor makes them so (D20, docs/stability.md): OperationStatus and RebuildDialog, and the parameters of DaemonStatusCard and ProjectionRow that drew the page's controls, removed in 3.2.0 with those controls. The entries go when PackageValidationBaselineVersion moves to 3.2.0. -->
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>

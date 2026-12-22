@@ -154,8 +154,8 @@ Each packet runs in a worktree of its own and is reviewed by `studio-reviewer`. 
 
 The machine is shared with profiling and benchmark runs. A build, a test suite, a Docker suite, `Pack` and a browser check wait while one holds it (`D:\Work\.bench.lock`), and post `BUSY` and `box free` to `D:\Work\.bench.queue` around themselves. Nothing here stops another process.
 
-- [ ] 0. Open 3.2.0 (the orchestrator), once `v3.1.3` is tagged:
-  - *Progress:* the `# 3.2.0` section and `VersionPrefix` 3.2.0 are written. `PackageValidationBaselineVersion` stays 3.1.2 until 3.1.3 is on nuget.org, since `Pack` downloads its baseline; 3.1.3 moved no public API, so the suppressions are the same against either.
+- [x] 0. Open 3.2.0 (the orchestrator), once `v3.1.3` is tagged:
+  - *Done:* the `# 3.2.0` section, `VersionPrefix` 3.2.0 and, with 3.1.3 on nuget.org, `PackageValidationBaselineVersion` 3.1.3. The branch is rebased on main at 3.1.3.
   - `# 3.2.0` at the top of `CHANGELOG.md`
   - `VersionPrefix` 3.2.0
   - `PackageValidationBaselineVersion` 3.1.3
@@ -183,7 +183,7 @@ The machine is shared with profiling and benchmark runs. A build, a test suite, 
   - **Remedies:** D01, D09 and D10 in `src/DataStudio.Marten/Services/Health/Checks/`, as in *What changes*, with their tests (`ProgressionAheadOfSequenceCheckTests`, `OrphanedProgressionCheckTests`) and `docs/health/daemon.md`.
   - **Link:** `ProgressionAheadOfSequenceCheck`'s link no longer keys on `Capabilities.RebuildProjections`.
   - **Baseline:** `WordsTests_DataStudioMarten` moves if a remedy's words are pinned there.
-- [x] 3. **R3: the docs.** *Progress:* every page listed is updated, the upgrading snippet compiles against Marten 10.0.0, and the CHANGELOG section is written. R1 to R3 are commit 2045c8f6f; `studio-reviewer` accepted them with follow-ups, all made before the commit (the suppressions staged, the snippet's ambiguous `IProjectionCoordinator`, the tenant-scope orphan-names live test restored, a `RebuildFloor` test, the `Silent` banner layout removed and `OnFindings` narrowed to codes, stale wording).
+- [x] 3. **R3: the docs.** *Progress:* every page listed is updated, the upgrading snippet compiles against Marten 10.0.0, and the CHANGELOG section is written. R1 to R3 are one commit; `studio-reviewer` accepted them with follow-ups, all made before the commit (the suppressions staged, the snippet's ambiguous `IProjectionCoordinator`, the tenant-scope orphan-names live test restored, a `RebuildFloor` test, the `Silent` banner layout removed and `OnFindings` narrowed to codes, stale wording).
   - The pages listed in *The docs, quietly*.
   - The *Upgrading to 3.2* section, with every call compiled against the floor.
   - The retired rows in `docs/security.md`, `docs/limits.md` and `docs/fisher.md`.
