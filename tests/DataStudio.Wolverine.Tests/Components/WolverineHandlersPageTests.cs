@@ -119,7 +119,7 @@ public class WolverineHandlersPageTests
     }
 
     [Fact]
-    public void The_endpoints_are_a_folded_panel_below_with_wolverines_own_folded_away_until_asked_for()
+    public async Task The_endpoints_are_a_folded_panel_below_with_wolverines_own_folded_away_until_asked_for()
     {
         (WolverineShellContext context, FakeHandlerParts _) = Rig();
         using WolverineShellContext owner = context;
@@ -136,25 +136,25 @@ public class WolverineHandlersPageTests
         panel.HasAttribute("data-ms-current").Should().BeFalse("nothing needs attention on a node that holds no agent");
         Text(panel.QuerySelector("summary")!).Should().Contain("3 endpoints");
 
-        panel.QuerySelector("input[type=checkbox]")!.Change(true);
+        await panel.QuerySelector("input[type=checkbox]")!.ChangeAsync(true);
 
         page.Find("details.ms-collapsible").QuerySelectorAll("tbody tr").Select(static x => Text(x.QuerySelectorAll("td")[0])).Should().Equal("local://orders", "local://replies", "rabbitmq://queue/cancel");
         Text(page.Find("details.ms-collapsible label")).Should().Be("Show Wolverine's own endpoints (1)");
     }
 
     [Fact]
-    public void A_filter_writes_the_address_and_the_address_is_the_view()
+    public async Task A_filter_writes_the_address_and_the_address_is_the_view()
     {
         (WolverineShellContext context, FakeHandlerParts _) = Rig();
         using WolverineShellContext owner = context;
         IRenderedComponent<WolverineHandlers> page = Open(context);
 
-        page.Find("#ms-wh-message").Change("orders");
+        await page.Find("#ms-wh-message").ChangeAsync("orders");
 
         context.CurrentUri.Should().Contain("wolverine/handlers?").And.Contain("type=orders");
         page.WaitForAssertion(() => Rows(page).Should().HaveCount(2));
 
-        page.Find("#ms-wh-handler").Change("cancel");
+        await page.Find("#ms-wh-handler").ChangeAsync("cancel");
 
         context.CurrentUri.Should().Contain("handler=cancel");
         page.WaitForAssertion(() => Rows(page).Should().ContainSingle().Which[0].Should().Be("Cancel"));

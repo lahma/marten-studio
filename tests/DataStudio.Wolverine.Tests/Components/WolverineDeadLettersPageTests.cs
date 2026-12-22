@@ -369,7 +369,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void A_filter_writes_the_address_and_the_view_is_read_back_from_it_and_clear_goes_to_the_bare_queue()
+    public async Task A_filter_writes_the_address_and_the_view_is_read_back_from_it_and_clear_goes_to_the_bare_queue()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
@@ -378,7 +378,7 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
         page.FindAll("table.ms-table tbody tr").Should().HaveCount(2);
 
-        page.Find("#ms-wdl-type").Change("A");
+        await page.Find("#ms-wdl-type").ChangeAsync("A");
 
         context.CurrentUri.Should().Contain("type=A");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
@@ -454,7 +454,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void Refresh_reads_again_and_the_page_does_not_poll()
+    public async Task Refresh_reads_again_and_the_page_does_not_poll()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
@@ -462,7 +462,7 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
         int before = letters.Queries.Count;
 
-        page.Find(".ms-page-head-actions button.ms-btn").Click();
+        await page.Find(".ms-page-head-actions button.ms-btn").ClickAsync();
 
         page.WaitForAssertion(() => letters.Queries.Count.Should().BeGreaterThan(before));
     }
@@ -684,7 +684,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void The_keys_are_one_read_a_dimension_for_every_view_within_the_refresh_interval()
+    public async Task The_keys_are_one_read_a_dimension_for_every_view_within_the_refresh_interval()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
@@ -694,7 +694,7 @@ public class WolverineDeadLettersPageTests
         IRenderedComponent<WolverineDeadLetters> page = Open(context);
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Should().HaveCount(2));
 
-        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        await page.Find("#ms-wdl-type").ChangeAsync("Some.Namespace.OrderPlaced");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
 
         letters.Summaries.Should().HaveCount(3, "the circuit holds the keys of this store: a filter reads none again");
@@ -716,7 +716,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void The_list_is_drawn_and_a_filter_completes_while_the_keys_read_is_still_pending_and_the_keys_are_not_read_again()
+    public async Task The_list_is_drawn_and_a_filter_completes_while_the_keys_read_is_still_pending_and_the_keys_are_not_read_again()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();
         using WolverineShellContext owner = context;
@@ -734,7 +734,7 @@ public class WolverineDeadLettersPageTests
         page.FindAll("#ms-wdl-type-keys option").Should().BeEmpty();
 
         // The page's lock is free: a filter change completes while the keys are pending, and it starts no other keys read.
-        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        await page.Find("#ms-wdl-type").ChangeAsync("Some.Namespace.OrderPlaced");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
         letters.Summaries.Should().ContainSingle();
 
@@ -754,7 +754,7 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
-    public void Refresh_reads_the_keys_again_once_the_snapshot_is_stale_and_a_filter_or_a_page_never_does()
+    public async Task Refresh_reads_the_keys_again_once_the_snapshot_is_stale_and_a_filter_or_a_page_never_does()
     {
         IMessageStore store = FakeMessageStore.Make(Main);
         FakeDeadLetters letters = FakeMessageStore.DeadLettersOf(store);
@@ -774,13 +774,13 @@ public class WolverineDeadLettersPageTests
 
         // The snapshot is stale, and a filter still reads no keys: the circuit holds them.
         clock.Advance(TimeSpan.FromMinutes(1));
-        page.Find("#ms-wdl-type").Change("Some.Namespace.OrderPlaced");
+        await page.Find("#ms-wdl-type").ChangeAsync("Some.Namespace.OrderPlaced");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
         letters.Summaries.Should().HaveCount(3);
 
         // Refresh is the one reload that does, and it is served by the snapshot only while it is fresh.
         letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.Added"));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         Polling.Until(() => letters.Summaries.Count == 6, "the keys read to ask for 6 groupings");
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Contain("Some.Namespace.Added"));
@@ -842,7 +842,7 @@ public class WolverineDeadLettersPageTests
         letters.BeforeSummary = () => release.Task;
 
         // A Refresh whose keys read is held: the list is drawn, and the page is as it will stay if the keys are the same.
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
         Polling.Until(() => letters.Summaries.Count == 4, "the keys read to ask for 4 groupings");
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type").Should().ContainSingle());
         IElement type = page.Find("#ms-wdl-type");
@@ -854,14 +854,14 @@ public class WolverineDeadLettersPageTests
 
         // The same keys: no render, so the box's event handler the page handed out is still the page's.
         page.RenderCount.Should().Be(rendered);
-        type.Change("Some.Namespace.OrderPlaced");
+        await type.ChangeAsync("Some.Namespace.OrderPlaced");
         page.WaitForAssertion(() => page.FindAll("table.ms-table tbody tr").Should().ContainSingle());
 
         // New keys: the page is drawn with them.
         letters.Items.Add(FakeDeadLetters.Letter(messageType: "Some.Namespace.Added"));
         letters.BeforeSummary = null;
         clock.Advance(TimeSpan.FromMinutes(1));
-        page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").Click();
+        await page.FindAll("button").Single(static x => x.TextContent.Trim() == "Refresh").ClickAsync();
 
         page.WaitForAssertion(() => page.FindAll("#ms-wdl-type-keys option").Select(static x => x.GetAttribute("value")).Should().Contain("Some.Namespace.Added"));
     }
