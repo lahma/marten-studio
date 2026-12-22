@@ -247,6 +247,29 @@ public sealed class FisherStoreKitPagesTests
         dead.Markup.Should().Contain("Managing dead letters is not available here.", "Fisher offers no dead-letter management: the page says so without naming a capability to set");
     }
 
+    /// <summary>The expanded row's line names the option that turns the capability on, and Fisher has no such option: the line above the table is the only one that speaks of managing dead letters.</summary>
+    [Fact]
+    public async Task An_expanded_dead_letter_names_no_option_because_the_module_does_not_offer_the_capability()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+
+        await using (SqliteConnectionScope writer = new(file.ConnectionString))
+        {
+            writer.Execute("insert into fi_dead_letters (id, projection_name, shard_name, event_sequence, tenant_id, exception_type, exception_message, timestamp) values ('0b0d1f6e-0000-4000-8000-000000000001', 'Orders', 'All', 99998, '*DEFAULT*', 'X.Boom', 'Failed order 17', '2026-12-05T10:00:02.000Z')");
+        }
+
+        await using FisherComponentContext context = await ContextAsync(file);
+        IRenderedComponent<DeadLetters> page = Page<DeadLetters>(context, "studio/fisher/events/dead-letters");
+        page.WaitForAssertion(() => page.FindAll("tbody tr td.ms-table-cell-actions button").Should().ContainSingle());
+
+        await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
+
+        page.WaitForAssertion(() => page.Find(".ms-dead-letter-exception").TextContent.Should().Contain("Failed order 17"));
+        page.FindAll(".ms-capability-disabled").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Managing dead letters is not available here.");
+        page.Markup.Should().NotContain("ManageDeadLetters", "FisherOptions.Capabilities has no such property").And.NotContain("Discard and Skip need");
+        page.FindAll(".ms-dead-letter-actions button").Should().BeEmpty();
+    }
+
     [Fact]
     public async Task The_stepper_asks_which_aggregate_to_fold_a_stream_into()
     {

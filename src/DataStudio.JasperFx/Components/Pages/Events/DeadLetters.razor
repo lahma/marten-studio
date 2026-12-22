@@ -110,7 +110,7 @@
     @* A module that does not offer the capability at all (Fisher's dead letters are read-only), or a studio the host made read-only, says so in one line, because the row's line names the
        capability's option and neither of those is it: the notice names no option, or names ReadOnly. Where the capability is offered and off on its own, the line that names its option stands in
        the expanded row, where the controls are. *@
-    @if (!Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters) || Capabilities.ReadOnly)
+    @if (RefusedForAll)
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Managing dead letters" Line="true" />
     }
@@ -229,8 +229,8 @@
                                         <div class="ms-dead-letter-actions">
                                             @if (!Capabilities.IsEnabled(StudioCapability.ManageDeadLetters))
                                             {
-                                                @* Under ReadOnly the line above the table names that option, and this one would name the capability's, which is not what refuses it. *@
-                                                @if (!Capabilities.ReadOnly)
+                                                @* Only where the capability's own option is what a host sets: otherwise the line above the table has said why, and this one would name an option that does not help, or that the module does not have. *@
+                                                @if (!RefusedForAll)
                                                 {
                                                     <span class="ms-muted">
                                                         Discard and Skip need
@@ -511,6 +511,12 @@
     private int DetailColumnSpan => 7;
 
     private bool SupportsSkipping => shape?.CanSkip == true;
+
+    /// <summary>
+    /// Whether something other than the capability's own option keeps dead letters read-only here: the module does not offer <c>ManageDeadLetters</c> (Fisher), or the studio is read-only. The line above the table says it then, and
+    /// the expanded row's line, which names the capability's option, is not drawn.
+    /// </summary>
+    private bool RefusedForAll => Capabilities.ReadOnly || !Capabilities.Offered.Contains(StudioCapability.ManageDeadLetters);
 
     /// <summary>The one sentence a visitor the write policy refuses is told, under the three buttons.</summary>
     private string ManageRefusal => WritePolicyRefusal.For(StudioCapability.ManageDeadLetters);
