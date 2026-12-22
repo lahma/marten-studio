@@ -1,3 +1,9 @@
+# 3.3.0
+
+3.3.0 removes more features that few hosts needed. It removes public API, which [docs/stability.md](docs/stability.md) allows in
+any release, and the fifteen packages are at 3.3.0. [docs/upgrading.md](docs/upgrading.md#upgrading-to-33) lists what to delete
+and the calls to use instead.
+
 # 3.2.0
 
 3.2.0 removes features of the Marten and Fisher modules that few hosts needed. It removes public API, which

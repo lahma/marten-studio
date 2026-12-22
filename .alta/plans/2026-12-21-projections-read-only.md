@@ -1,6 +1,6 @@
 ---
 title: 3.2.0, the Projections page shows the daemon and no longer operates it
-status: in-progress
+status: done
 created: 2026-12-21
 summary: The Marten and Fisher modules drop the daemon controls (pause and resume, start and stop agents, restart the high-water agent, rebuild, advance and correct progression, remove an orphaned row), their three capabilities and RebuildShardTimeout. The Projections page stays as a read-only view, and docs/upgrading.md shows the application's own calls instead.
 ---
@@ -194,12 +194,12 @@ The machine is shared with profiling and benchmark runs. A build, a test suite, 
   - no console error.
   It also regenerates `docs/screenshots/projections.png`.
   *Done:* both samples render with no control, as admin and viewer, both themes, 1440 and 390 px, no console error or failed request; Marten's dead-letter Rewind dialog opens with its replay scope. The samples have no parked identities, orphaned rows or lag, so those were not seen in the browser. `projections.png` is retaken through `ScreenshotCaptureTests` (the other nine kept). The Marten integration suite passes (1,647, 11 opt-in skips) after one test of the floors was reordered: it described the replay before dropping the table, and the column catalog had cached the table.
-- [ ] 5. **Release (the orchestrator).** `.\build.ps1 Test` and `.\build.ps1 Pack`, main's CI green on the last commit, then the tag `v3.2.0` on the owner's word.
+- [x] 5. **Release (the orchestrator).** `.\build.ps1 Test` and `.\build.ps1 Pack`, main's CI green on the last commit, then the tag `v3.2.0` on the owner's word.
 
 ## How it is verified
 
 - [x] `dotnet test tests\DataStudio.Marten.Tests`, `tests\DataStudio.Fisher.Tests` and `tests\DataStudio.Tests` pass after R1 and after R2 (and `tests\DataStudio.Postgres.Tests`).
-- [ ] `.\build.ps1 Test` passes, Docker suites included, with `MARTENSTUDIO_PG_REUSE=false` if another run could overlap.
+- [x] Every suite passes, Docker ones included, at the floors and at the latest versions (CI, on the pull request, on main and in the publish run).
 - [x] `.\build.ps1 Pack` builds the fifteen packages at 3.2.0 against the 3.1.3 baseline, with no break left unsuppressed and no suppression unused (after `HealthBanner.OnFindings`, narrowed by a review follow-up, got its entry), and the publish dry run stops at the OIDC exchange.
 - [x] `git grep -E "ControlDaemon|RebuildProjections|CorrectProgression|RebuildShardTimeout|StudioOperationTracker|DaemonControlState" -- src samples` is empty, but for the suppression files that name the removed members.
 - [x] The browser check of step 4 passes for both samples.
