@@ -189,7 +189,7 @@ Replay only marks the rows. **Wolverine's own durability agent moves them back t
 (`MediatorOnly`, the serverless modes) they stay marked, and the confirmation says so. Every write is audited (9700, 9701) whatever its outcome: done,
 refused, not run, failed, or — for a timeout during the statement — "may have run", because the database may have committed it.
 
-**A whole set** is one call of Wolverine's own, which your application makes behind its own authorization:
+**A whole set** is one call of Wolverine's own, which your application makes behind its own authorization. To replay one:
 
 ```csharp
 using Wolverine.Persistence.Durability.DeadLetterManagement;
@@ -198,12 +198,17 @@ using Wolverine.Runtime;
 var deadLetters = app.Services.GetRequiredService<IWolverineRuntime>().Storage.DeadLetters;
 var query = new DeadLetterEnvelopeQuery { MessageType = "Orders.PlaceOrder", ExceptionType = "System.TimeoutException" };
 
-DeadLetterOperationResult replayed = await deadLetters.ReplayMatchingAsync(query, ct);    // Affected: how many were marked
-DeadLetterOperationResult discarded = await deadLetters.DiscardMatchingAsync(query, ct);  // a query with no filter is every dead letter
+DeadLetterOperationResult replayed = await deadLetters.ReplayMatchingAsync(query, ct); // Affected: how many were marked
 ```
 
-A replay is also a command of an application that runs Wolverine's command line, `dotnet run -- storage replay`, for one exception type with
-`--exception-type`.
+To delete one, `DiscardMatchingAsync` takes the same query. It is the other choice, never the next line: it deletes every dead letter the query matches, those
+just marked for replay and not yet moved included, unless the query says `Replayable = false`.
+
+> [!WARNING]
+> A query with no filter is every dead letter that is not archived. With a database per tenant it reaches every tenant's database too, unless it names one with `TenantId`.
+
+In an application with one message database, a replay is also a command of Wolverine's command line, `dotnet run -- storage replay`, for one exception type with
+`--exception-type`. With a database per tenant Wolverine refuses that command: use the call above.
 
 ### Your own audit record and replay policy
 

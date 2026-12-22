@@ -330,8 +330,36 @@ public class WolverineDeadLetterWritePageTests
         dialog.QuerySelector(".ms-btn-primary")!.Click();
 
         page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Marked 2 dead letters for replay."));
-        letters.Writes.Should().ContainSingle().Which.Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
+        letters.Writes.Select(static x => x.Operation).Should().Equal("Replay");
+        letters.Writes.Single().Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
         page.WaitForAssertion(() => page.FindAll("tbody tr").Count(static x => !x.TextContent.Contains("marked for replay", StringComparison.Ordinal)).Should().Be(1));
+        page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
+    }
+
+    [Fact]
+    public void Discarding_the_selected_rows_is_an_alert_with_a_danger_button_that_discards_those_rows_and_no_other()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        DeadLetterEnvelope[] rows = [FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B"), FakeDeadLetters.Letter(messageType: "C")];
+        letters.Items.AddRange(rows);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        page.FindAll("tbody input[type=checkbox]")[0].Change(true);
+        page.FindAll("tbody input[type=checkbox]")[2].Change(true);
+
+        page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(static x => x.TextContent.StartsWith("Discard", StringComparison.Ordinal)).Click();
+
+        IElement dialog = Dialog(page);
+        dialog.GetAttribute("role").Should().Be("alertdialog", "a discard cannot be undone");
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Discard 2 selected dead letters?");
+        dialog.QuerySelectorAll(".ms-btn-primary").Should().BeEmpty();
+        dialog.QuerySelectorAll(".ms-btn-danger").Should().ContainSingle();
+        dialog.QuerySelector(".ms-btn-danger")!.Click();
+
+        page.WaitForAssertion(() => Text(page.Find("[aria-label='Outcome of the last action']")).Should().Be("Discarded 2 dead letters."));
+        letters.Writes.Select(static x => x.Operation).Should().Equal("Discard");
+        letters.Writes.Single().Query.MessageIds.Should().BeEquivalentTo([rows[0].Id, rows[2].Id]);
+        letters.Items.Should().ContainSingle().Which.Id.Should().Be(rows[1].Id);
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
     }
 

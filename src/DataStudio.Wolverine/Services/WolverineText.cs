@@ -248,7 +248,7 @@ internal static class WolverineText
         "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
         + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
         + "share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox. "
-        + "Either takes one dead letter or the rows selected on a page. A whole set is for the application's own code (IDeadLetters.ReplayMatchingAsync and DiscardMatchingAsync, with a DeadLetterEnvelopeQuery), and a replay also for Wolverine's command line (storage replay).";
+        + "Either takes one dead letter or the rows selected on a page. A whole set is for the application's own code (IDeadLetters.ReplayMatchingAsync and DiscardMatchingAsync, with a DeadLetterEnvelopeQuery), and in an application with one message database a replay also for Wolverine's command line (storage replay).";
 
     /// <summary>The accessible name of the queue's table of dead letters.</summary>
     public const string DeadLettersTableLabel = "Dead letters";

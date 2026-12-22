@@ -125,7 +125,7 @@ internal static class WolverineDisplay
     public const int TokenSegmentLength = 16;
 
     /// <summary>
-    /// Free text that may hold addresses (a node's description, a node record's, a dead letter's exception message, its failure title and a header's value): each <c>scheme://…</c> in it goes through <see cref="Address(string)" />, the
+    /// Free text that may hold addresses (a dead letter's exception message, its failure title and a header's value): each <c>scheme://…</c> in it goes through <see cref="Address(string)" />, the
     /// rest is as it was. Wolverine's HTTP transport writes the outbound URL into its own error message.
     /// </summary>
     /// <param name="text">The text.</param>
