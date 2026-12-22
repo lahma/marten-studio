@@ -1,6 +1,6 @@
 ---
 title: 3.3.0, the Marten, Fisher and Wolverine modules read everything and write one thing at a time
-status: in-progress
+status: done
 created: 2026-12-22
 summary: The Marten and Fisher modules drop stream compaction and archiving, applying schema changes, and the lag charts, trends and configurable thresholds, with health checks D03, D04, D06 and D08. The Wolverine module drops the Nodes and agents page and the "all matching" replay and discard. Every other read stays, and so do document edit and delete and the repair of dead letters.
 ---
@@ -69,15 +69,15 @@ One pull request each, in this order, each rebased on the one before, reviewed b
 - [x] 4. **P: projections without history.** Lag charts, trends, estimates and thresholds, and the four checks.
   - Removed: `ShardLagHistory`, `ProjectionLagHistory`, `LagChart`, `ShardLagChart`, `ProjectionTrend`, `LagThresholdResolver`, `ProjectionThresholdsValidator`, and the page's "Thresholds that apply".
   - Kept: `DaemonThresholds` only as far as D01 reads it.
-- [ ] 5. **Release.** The screenshots of the Marten sample retaken once, after the last capability went (the chip counts them, `projections.png` and `schema-drift.png` still show what was removed, and `stream-detail.png` was taken while the page was loading), the browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack`, the publish dry run, and the tag `v3.3.0` on the owner's word.
+- [x] 5. **Release checks.** The screenshots of the Marten sample retaken once, after the last capability went, the browser check of the Marten, Fisher and Wolverine samples (`studio-ui-verifier`), the full suites, `Pack` and the publish dry run. The push, the pull request, the merge and the tag `v3.3.0` wait for the owner's word.
 
 ## How it is verified
 
-- [ ] Each step: the fast suites of the modules it touches, their live tests, and `.\build.ps1 Pack`.
-- [ ] Every moved baseline is read before it is accepted: `PublicApiTest` (Marten, Fisher, Wolverine), the word baselines, `HealthCodesTests` (the four retired rows), the shell goldens (the capability chip).
-- [ ] New tests hold that a stream's page and the Schema page draw no control with every capability on, that the four codes and the two event ids are never declared again, and that the Wolverine writes take ids only.
-- [ ] A scan against main finds nothing in `src/` that these removals left unused, stylesheet classes included.
-- [ ] Every call `docs/upgrading.md` names compiles against the floors (Marten 10.0.0, Fisher 2.0.0).
+- [x] Each step: the fast suites of the modules it touches, their live tests, and `.\build.ps1 Pack`.
+- [x] Every moved baseline is read before it is accepted: `PublicApiTest` (Marten, Fisher, Wolverine), the word baselines, `HealthCodesTests` (the four retired rows), the shell goldens (the capability chip).
+- [x] New tests hold that a stream's page and the Schema page draw no control with every capability on, that the four codes and the two event ids are never declared again, and that the Wolverine writes take ids only.
+- [x] A scan against main finds nothing in `src/` that these removals left unused, stylesheet classes included.
+- [x] Every call `docs/upgrading.md` names compiles against the floors (Marten 10.0.0, Fisher 2.0.0).
 
 ## Risks
 
