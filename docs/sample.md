@@ -105,7 +105,6 @@ What each page shows in it:
 | One dead letter | the exception, the envelope, the headers with `authorization` masked and the body in the JSON viewer |
 | Stuck messages | the `SyncInventory` messages of the paused queue, under "Incoming messages no node is handling", as soon as the queue has paused; outgoing and past-due scheduled stay at none, because a healthy one-node host has none |
 | Scheduled messages | the six `RemindCustomer` messages, with their due times and tenants |
-| Nodes and agents | the one node, the leader, its agents and the node's records |
 | Message handlers | the six handled message types and the endpoints, with the webhook queue's address masked |
 
 | Switch | |

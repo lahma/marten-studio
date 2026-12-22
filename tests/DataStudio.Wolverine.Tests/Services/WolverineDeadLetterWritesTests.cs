@@ -15,8 +15,8 @@ using Wolverine.Runtime.Serialization;
 namespace DataStudio.Wolverine.Tests.Services;
 
 /// <summary>
-/// The module's only writes (D57, hard rule 5): replay and discard of one dead letter, selected rows and a filtered set. Each step refuses before the next one runs (a fake whose every call is counted), what Wolverine is
-/// asked (ids alone for one and for selected rows, the list's own filters and no header, tenant or ids for a set), the recount of a set, and the audit entry written on success, failure, refusal and "not run" with no body,
+/// The module's only writes (D57, hard rule 5): replay and discard of one dead letter and of selected rows. Each step refuses before the next one runs (a fake whose every call is counted), what Wolverine is
+/// asked (ids alone), and the audit entry written on success, failure, refusal and "not run" with no body,
 /// header or exception text. The WM-5 follow-ups that a write relies on are here as well: Wolverine's default tenant is no tenant, and a row is described only after the policy was asked about it.
 /// </summary>
 public class WolverineDeadLetterWritesTests
@@ -71,9 +71,6 @@ public class WolverineDeadLetterWritesTests
 
     private static Task<WolverineWriteResult> Selected(Rig rig, WolverineCapability capability, params Guid[] ids) =>
         rig.Writes.WriteAsync(WolverineWriteRequest.OfSelected(capability, rig.Entry.Store, ids), TestContext.Current.CancellationToken);
-
-    private static Task<WolverineWriteResult> Matching(Rig rig, WolverineCapability capability, WolverineDeadLetterFilter filter, int confirmed) =>
-        rig.Writes.WriteAsync(WolverineWriteRequest.OfMatching(capability, rig.Entry.Store, filter, confirmed), TestContext.Current.CancellationToken);
 
     // ---------------------------------------------------------------------------------------------------------------------------------- 1. the capability
 
@@ -134,23 +131,19 @@ public class WolverineDeadLetterWritesTests
     [Theory]
     [InlineData("one")]
     [InlineData("selected")]
-    [InlineData("filter")]
-    public async Task A_store_policy_that_refuses_stops_the_write_before_the_recount_and_the_operation_and_is_audited_as_9703(string scope)
+    public async Task A_store_policy_that_refuses_stops_the_write_before_the_operation_and_is_audited_as_9703(string scope)
     {
         using Rig rig = MakeRig(configure: Policies());
         DeadLetterEnvelope letter = FakeDeadLetters.Letter();
         rig.Letters.Items.Add(letter);
         rig.Context.Authorization.Allow(static _ => false);
 
-        WolverineWriteResult result = scope switch
-        {
-            "one" => await One(rig, WolverineCapability.ReplayDeadLetters, letter.Id),
-            "selected" => await Selected(rig, WolverineCapability.ReplayDeadLetters, letter.Id),
-            _ => await Matching(rig, WolverineCapability.ReplayDeadLetters, Filter(), 1),
-        };
+        WolverineWriteResult result = scope == "one"
+            ? await One(rig, WolverineCapability.ReplayDeadLetters, letter.Id)
+            : await Selected(rig, WolverineCapability.ReplayDeadLetters, letter.Id);
 
         result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.NotFound, WolverineText.WriteNotFound));
-        rig.Letters.Queries.Should().BeEmpty("a set is not counted for a visitor who may not write it");
+        rig.Letters.Queries.Should().BeEmpty();
         rig.Letters.Writes.Should().BeEmpty();
         Audit(rig).Should().ContainSingle().Which.Message.Should().Be(WolverineText.RefusedEntry);
         rig.Context.Log.Entries.Where(static x => x.EventId.Id == 9703).Should().ContainSingle();
@@ -218,31 +211,7 @@ public class WolverineDeadLetterWritesTests
         rig.Context.Log.Entries.Count(static x => x.EventId.Id == 9703).Should().Be(2);
     }
 
-    // ---------------------------------------------------------------------------------------------------------------------------------- 4. the recount
-
-    [Fact]
-    public async Task A_set_whose_count_changed_is_not_written_and_the_audit_says_so()
-    {
-        using Rig rig = MakeRig();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "U")]);
-
-        WolverineWriteResult result = await Matching(rig, WolverineCapability.DiscardDeadLetters, Filter("?type=T"), confirmed: 2);
-
-        result.Status.Should().Be(WolverineWriteStatus.CountChanged);
-        result.CountNow.Should().Be(3);
-        result.Sentence.Should().Be("The matching dead letters changed since you confirmed: 3 now, 2 confirmed. Review them and confirm again.");
-        rig.Letters.Writes.Should().BeEmpty();
-        rig.Letters.Items.Should().HaveCount(4);
-        rig.Letters.Queries.Should().ContainSingle().Which.PageSize.Should().Be(1, "the recount is the list's own query, one row");
-
-        StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Outcome.Should().Be(StudioActionOutcome.Refused);
-        entry.Message.Should().Be(WolverineText.AuditCountChanged);
-        string line = LogLines(rig, 9701).Should().ContainSingle().Which;
-        line.Should().Contain("NotRun").And.Contain("count changed").And.Contain("confirmed 2");
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------------------------- 5. the operation, 6. the audit
+    // ---------------------------------------------------------------------------------------------------------------------------------- 4. the operation, 5. the audit
 
     [Fact]
     public async Task One_dead_letter_is_replayed_by_its_id_alone_and_the_audit_carries_no_body_header_or_exception_text()
@@ -313,41 +282,6 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Items.Should().ContainSingle("a discard with no ids would have deleted everything");
         Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
         LogLines(rig, 9701).Should().ContainSingle().Which.Should().Contain("NotRun").And.Contain("rejected");
-    }
-
-    [Fact]
-    public async Task A_filtered_set_is_written_by_the_lists_own_filters_with_no_header_tenant_or_ids_after_the_recount_agrees()
-    {
-        using Rig rig = MakeRig();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "T"), FakeDeadLetters.Letter(messageType: "U")]);
-        WolverineDeadLetterFilter filter = Filter("?type=T&exception=System.InvalidOperationException&replayable=no&page=4&group=type");
-
-        WolverineWriteResult result = await Matching(rig, WolverineCapability.ReplayDeadLetters, filter, confirmed: 3);
-
-        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters for replay.", 3));
-        rig.Letters.Queries.Should().ContainSingle("the recount");
-        DeadLetterEnvelopeQuery query = rig.Letters.Writes.Should().ContainSingle().Which.Query;
-        (query.MessageType, query.ExceptionType, query.Replayable).Should().Be(("T", "System.InvalidOperationException", false));
-        query.MessageIds.Should().BeEmpty();
-        query.Headers.Should().BeNull();
-        query.TenantId.Should().BeNull();
-        rig.Letters.Items.Count(static x => x.Replayable).Should().Be(3);
-
-        StudioActionLogEntry entry = Audit(rig).Should().ContainSingle().Which;
-        entry.Target.Should().StartWith("all matching (3 confirmed): message type T; exception type System.InvalidOperationException; not marked for replay");
-        LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("scope filter").And.Contain("confirmed 3").And.Contain("affected 3").And.Contain("message type T");
-    }
-
-    [Fact]
-    public async Task A_set_with_no_filter_is_every_dead_letter_of_the_store_and_says_so_in_the_audit()
-    {
-        using Rig rig = MakeRig();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(), FakeDeadLetters.Letter()]);
-
-        (await Matching(rig, WolverineCapability.DiscardDeadLetters, Filter(), 2)).Affected.Should().Be(2);
-
-        rig.Letters.Items.Should().BeEmpty();
-        Audit(rig).Single().Target.Should().Contain(WolverineText.NoFilterWords);
     }
 
     [Theory]
@@ -486,50 +420,6 @@ public class WolverineDeadLetterWritesTests
         rig.Letters.Writes.Should().BeEmpty();
         Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Failed);
         LogLines(rig, 9701).Should().ContainSingle();
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------------------------- WM-6 review, B1: Wolverine's replay leaves archived dead letters out
-
-    [Fact]
-    public async Task A_replay_of_a_set_under_the_archived_only_filter_is_refused_before_anything_is_counted_or_sent()
-    {
-        using Rig rig = MakeRig();
-        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
-        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
-        rig.Letters.Items.Add(archived);
-
-        WolverineWriteResult result = await Matching(rig, WolverineCapability.ReplayDeadLetters, Filter("?archived=only"), 1);
-
-        result.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Rejected, "Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived."));
-        rig.Letters.Queries.Should().BeEmpty();
-        rig.Letters.Writes.Should().BeEmpty();
-        Audit(rig).Should().ContainSingle().Which.Message.Should().StartWith("Not run: Wolverine's replay leaves archived dead letters out");
-        LogLines(rig, 9700).Should().ContainSingle().Which.Should().Contain("NotRun");
-    }
-
-    [Fact]
-    public async Task A_replay_of_a_set_under_the_archived_any_filter_is_counted_and_run_as_the_unarchived_ones_and_a_discard_keeps_the_filter()
-    {
-        using Rig rig = MakeRig();
-        DeadLetterEnvelope archived = FakeDeadLetters.Letter();
-        archived.ArchivedAt = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
-        rig.Letters.Items.Add(archived);
-        rig.Letters.Items.Add(FakeDeadLetters.Letter());
-        rig.Letters.Items.Add(FakeDeadLetters.Letter());
-
-        // The visitor confirms the two that a replay marks, not the three the list shows.
-        WolverineWriteResult replay = await Matching(rig, WolverineCapability.ReplayDeadLetters, Filter("?archived=any"), 2);
-
-        replay.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 2 dead letters for replay.", 2));
-        rig.Letters.Queries.Should().ContainSingle().Which.Archived.Should().BeNull("the recount is of the unarchived ones");
-        rig.Letters.Writes.Should().ContainSingle().Which.Query.Archived.Should().BeNull("and so is the statement");
-        Audit(rig).Single().Target.Should().Contain("archived or not", "the audit says what the visitor asked for");
-
-        WolverineWriteResult discard = await Matching(rig, WolverineCapability.DiscardDeadLetters, Filter("?archived=any"), 3);
-
-        discard.Status.Should().Be(WolverineWriteStatus.Done);
-        rig.Letters.Writes[^1].Query.Archived.Should().Be(DeadLetterArchiveFilter.Any, "a discard's statement honours the filter");
-        rig.Letters.Items.Should().BeEmpty();
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------------- WM-5 follow-ups the writes rely on
@@ -770,20 +660,23 @@ public class WolverineDeadLetterWritesTests
     [Fact]
     public async Task A_visitor_who_leaves_after_the_authorization_and_before_the_operation_writes_one_audit_entry_not_run_abandoned()
     {
-        using Rig rig = MakeRig();
+        using Rig rig = MakeRig(configure: Policies(write: true));
         DeadLetterEnvelope letter = FakeDeadLetters.Letter();
         rig.Letters.Items.Add(letter);
         using CancellationTokenSource page = new();
 
-        // The recount of a set is the last read before the operation: the visitor leaves while it runs.
-        rig.Letters.Before = () =>
+        // The write policy is the last question of the authorization: the visitor leaves while it is answered, and it says yes.
+        rig.Context.Authorization.Allow((policy, _) =>
         {
-            page.Cancel();
+            if (policy == "write")
+            {
+                page.Cancel();
+            }
 
-            return Task.CompletedTask;
-        };
+            return true;
+        });
 
-        Func<Task> write = () => rig.Writes.WriteAsync(WolverineWriteRequest.OfMatching(WolverineCapability.DiscardDeadLetters, rig.Entry.Store, Filter(), 1), page.Token);
+        Func<Task> write = () => rig.Writes.WriteAsync(WolverineWriteRequest.OfSelected(WolverineCapability.DiscardDeadLetters, rig.Entry.Store, [letter.Id]), page.Token);
 
         await write.Should().ThrowAsync<OperationCanceledException>();
 

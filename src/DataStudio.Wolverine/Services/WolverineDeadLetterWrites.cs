@@ -13,9 +13,6 @@ internal enum WolverineWriteScope
 
     /// <summary>The rows selected on a page of the list: at most a page, named by their ids.</summary>
     Selected,
-
-    /// <summary>Every dead letter the list's filter matches, which the visitor confirmed by its count.</summary>
-    Filter,
 }
 
 /// <summary>How a write ended, as the audit says it (events 9700 and 9701).</summary>
@@ -27,7 +24,7 @@ internal enum WolverineWriteOutcome
     /// <summary>It was tried and did not finish, or the store could not be read first.</summary>
     Failed,
 
-    /// <summary>Nothing was written: the count had changed, or nothing (or too much) was named.</summary>
+    /// <summary>Nothing was written: nothing (or too much) was named, or only archived rows were, or the visitor left first.</summary>
     NotRun,
 
     /// <summary>The operation was sent and did not answer in time, or the store could not be reached while it ran: the statement may have run.</summary>
@@ -52,9 +49,6 @@ internal enum WolverineWriteStatus
     /// <summary>Nothing was written because no dead letter, or too many, were named.</summary>
     Rejected,
 
-    /// <summary>Nothing was written because the matching count differs from the one the visitor confirmed.</summary>
-    CountChanged,
-
     /// <summary>The write, or the read before it, did not finish.</summary>
     Failed,
 
@@ -68,45 +62,34 @@ internal enum WolverineWriteStatus
 /// <summary>A write the visitor asked for: what it does, to which store (as the visitor's address spells it, which is never trusted) and to what.</summary>
 /// <param name="Capability">Replay or discard.</param>
 /// <param name="Store">The store as the visitor's address spells it.</param>
-/// <param name="Scope">One dead letter, the selected rows or a filtered set.</param>
-/// <param name="Ids">The dead letter, or the rows selected; empty for a filtered set.</param>
-/// <param name="Filter">The list's filter, for a filtered set.</param>
-/// <param name="Confirmed">How many the visitor confirmed, for a filtered set.</param>
+/// <param name="Scope">One dead letter or the selected rows.</param>
+/// <param name="Ids">The dead letter, or the rows selected.</param>
 /// <param name="ArchivedIds">
 /// Of <paramref name="Ids" />, the ones the page's own rows say are archived, which a replay of selected rows leaves out (Wolverine skips an archived dead letter by id and marks nothing). The claim only ever narrows a replay: an id
 /// named here that is not archived is not replayed, and one left out that is archived is skipped by Wolverine itself, so a wrong claim can never write more than was selected. A discard ignores it.
 /// </param>
-internal sealed record WolverineWriteRequest(WolverineCapability Capability, string? Store, WolverineWriteScope Scope, IReadOnlyList<Guid> Ids, WolverineDeadLetterFilter? Filter, int Confirmed, IReadOnlyList<Guid>? ArchivedIds = null)
+internal sealed record WolverineWriteRequest(WolverineCapability Capability, string? Store, WolverineWriteScope Scope, IReadOnlyList<Guid> Ids, IReadOnlyList<Guid>? ArchivedIds = null)
 {
     /// <summary>A write on one dead letter.</summary>
     /// <param name="capability">Replay or discard.</param>
     /// <param name="store">The store as the address spells it.</param>
     /// <param name="id">The dead letter.</param>
-    public static WolverineWriteRequest OfOne(WolverineCapability capability, string? store, Guid id) => new(capability, store, WolverineWriteScope.One, [id], null, 0);
+    public static WolverineWriteRequest OfOne(WolverineCapability capability, string? store, Guid id) => new(capability, store, WolverineWriteScope.One, [id]);
 
     /// <summary>A write on the rows selected on a page.</summary>
     /// <param name="capability">Replay or discard.</param>
     /// <param name="store">The store as the address spells it.</param>
     /// <param name="ids">The rows.</param>
     /// <param name="archivedIds">Of <paramref name="ids" />, the rows the page knows to be archived (see <see cref="ArchivedIds" />); <see langword="null" /> for none.</param>
-    public static WolverineWriteRequest OfSelected(WolverineCapability capability, string? store, IReadOnlyList<Guid> ids, IReadOnlyList<Guid>? archivedIds = null) => new(capability, store, WolverineWriteScope.Selected, ids, null, 0, archivedIds);
-
-    /// <summary>A write on everything a filter matches.</summary>
-    /// <param name="capability">Replay or discard.</param>
-    /// <param name="store">The store as the address spells it.</param>
-    /// <param name="filter">The list's filter.</param>
-    /// <param name="confirmed">The count the visitor read and confirmed.</param>
-    public static WolverineWriteRequest OfMatching(WolverineCapability capability, string? store, WolverineDeadLetterFilter filter, int confirmed) =>
-        new(capability, store, WolverineWriteScope.Filter, [], filter, confirmed);
+    public static WolverineWriteRequest OfSelected(WolverineCapability capability, string? store, IReadOnlyList<Guid> ids, IReadOnlyList<Guid>? archivedIds = null) => new(capability, store, WolverineWriteScope.Selected, ids, archivedIds);
 }
 
-/// <summary>What a write answered: its status, the one sentence a page shows where the action was, and the counts.</summary>
+/// <summary>What a write answered: its status, the one sentence a page shows where the action was, and the count.</summary>
 /// <param name="Status">What happened.</param>
 /// <param name="Sentence">The outcome in one sentence.</param>
 /// <param name="Affected">How many Wolverine affected, or <see langword="null" /> when it did not report.</param>
-/// <param name="CountNow">For a set whose count changed, the count now.</param>
 /// <param name="AuditFailed">Whether a sink of the host's did not take the audit record: the sentence says so, and what was written stands.</param>
-internal sealed record WolverineWriteResult(WolverineWriteStatus Status, string Sentence, int? Affected = null, int? CountNow = null, bool AuditFailed = false)
+internal sealed record WolverineWriteResult(WolverineWriteStatus Status, string Sentence, int? Affected = null, bool AuditFailed = false)
 {
     /// <summary>Whether Wolverine ran it.</summary>
     public bool Succeeded => Status == WolverineWriteStatus.Done;
@@ -118,22 +101,20 @@ internal sealed record WolverineWriteResult(WolverineWriteStatus Status, string 
 /// <param name="TenantId">The tenant the write named, or <see langword="null" />.</param>
 /// <param name="Scope">What it was aimed at.</param>
 /// <param name="ScopeName">The scope's word in the log.</param>
-/// <param name="Target">The ring's target.</param>
-/// <param name="FilterWords">The filter in words, for a set; empty otherwise.</param>
-/// <param name="Confirmed">The count the visitor confirmed, for a set.</param>
-/// <param name="Ids">The dead letter, or the rows named; empty for a set.</param>
-internal sealed record WolverineWriteAudit(WolverineCapability Capability, string Store, string? TenantId, WolverineWriteScope Scope, string ScopeName, string Target, string FilterWords, int? Confirmed, IReadOnlyList<Guid> Ids);
+/// <param name="Target">The dead letter's id, or how many rows were selected: the ring's target and the log's.</param>
+/// <param name="Ids">The dead letter, or the rows named.</param>
+internal sealed record WolverineWriteAudit(WolverineCapability Capability, string Store, string? TenantId, WolverineWriteScope Scope, string ScopeName, string Target, IReadOnlyList<Guid> Ids);
 
 /// <summary>
-/// The module's only writes (D57, hard rules 5 and 18): replay and discard of dead letters, each over one dead letter, the rows selected on a page or everything the list's filter matches. The order is fixed, and each step refuses
+/// The module's only writes (D57, hard rules 5 and 18): replay and discard of dead letters, each over one dead letter or the rows selected on a page. The order is fixed, and each step refuses
 /// before the next one runs: the capability (<see cref="WolverineCapabilityGuard.Require" />), the store from the catalog (never the visitor's spelling), the authorization (the store policy and then the write policy, with the
-/// capability named), for a replay the host's replay gates (each message type the replay would touch, read first for selected rows and for a set), for a filtered set the recount of what it matches (after the gates, so a set that grew while they were asked is refused as changed), the operation, and the audit entry, written when it ran, when it failed, when it was refused and when it was not run. The pages only hide or disable
+/// capability named), for a replay the host's replay gates (each message type the replay would touch, read first for selected rows), the operation, and the audit entry, written when it ran, when it failed, when it was refused and when it was not run. The pages only hide or disable
 /// the controls: the service is what refuses.
 /// </summary>
 /// <remarks>
 /// Wolverine is asked on the store's own <c>IDeadLetters</c> (never a composite's) with <c>ReplayMatchingAsync</c> or <c>DiscardMatchingAsync</c>, and never with <c>ReplayAsync</c>, <c>DiscardAsync</c>, <c>EditAndReplayAsync</c>,
-/// <c>ArchiveMatchingAsync</c> or <c>RestoreMatchingAsync</c>. One dead letter and selected rows are named by their ids and by nothing else; a filtered set by the list's own filters, built by the function that builds the list's query, and never by
-/// a header, a tenant or ids. A query with no ids would match everything, so a write on ids that names none is refused before Wolverine is asked.
+/// <c>ArchiveMatchingAsync</c> or <c>RestoreMatchingAsync</c>. Dead letters are named by their ids and by nothing else. A query with no ids would match
+/// everything, so a write that names none is refused before Wolverine is asked.
 /// </remarks>
 /// <param name="catalog">The stores Wolverine holds.</param>
 /// <param name="capabilities">Whether a capability is on.</param>
@@ -169,9 +150,7 @@ internal sealed class WolverineDeadLetterWrites(
         WolverineStoreEntry? entry = Find(request.Store);
         string auditStore = entry?.Store ?? WolverineText.UnknownStore;
         string scope = ScopeName(request.Scope);
-        string filterWords = request.Scope == WolverineWriteScope.Filter && request.Filter is not null ? Words(request.Filter) : string.Empty;
-        string target = Target(request, filterWords);
-        int? confirmed = request.Scope == WolverineWriteScope.Filter ? request.Confirmed : null;
+        string target = Target(request);
 
         // 1. The capability.
         try
@@ -195,8 +174,8 @@ internal sealed class WolverineDeadLetterWrites(
 
         // The record every outcome below is written from: the tenant is known only after the authorization, so it is asked for.
         WolverineStoreEntry known = entry;
-        Guid[] namedIds = request.Scope == WolverineWriteScope.Filter ? [] : [.. request.Ids.Where(static x => x != Guid.Empty).Distinct()];
-        WolverineWriteAudit AuditOf(string? forTenant) => new(capability, known.Store, forTenant, request.Scope, scope, target, filterWords, confirmed, namedIds);
+        Guid[] namedIds = [.. request.Ids.Where(static x => x != Guid.Empty).Distinct()];
+        WolverineWriteAudit AuditOf(string? forTenant) => new(capability, known.Store, forTenant, request.Scope, scope, target, namedIds);
 
         // 3. The authorization: the store policy, then the write policy with the capability named.
         string? tenant;
@@ -243,7 +222,7 @@ internal sealed class WolverineDeadLetterWrites(
             // Wolverine's replay skips an archived dead letter by id and marks nothing: read back from the row itself, the one is refused, never "replayed" as nothing.
             if (capability == WolverineCapability.ReplayDeadLetters && loaded.Archived)
             {
-                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), target, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
+                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
 
                 return Finish(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst), recorded);
             }
@@ -262,7 +241,6 @@ internal sealed class WolverineDeadLetterWrites(
         }
 
         // From here to the operation the caller may leave: a visitor who has gone after the authorization passed has asked for a write that was not run, and the audit says so once.
-        WolverineDeadLetterFilter? effective = request.Filter;
         Guid[] ids;
         try
         {
@@ -279,37 +257,20 @@ internal sealed class WolverineDeadLetterWrites(
 
             if (request.Scope == WolverineWriteScope.Selected && named > 0 && ids.Length == 0)
             {
-                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), target, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
+                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedRowsNotReplayed);
 
                 return Finish(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst), recorded);
             }
 
-            if (request.Scope == WolverineWriteScope.Filter ? request.Filter is null : ids.Length is 0 || ids.Length > MaxSelected)
+            if (ids.Length is 0 || ids.Length > MaxSelected)
             {
                 string sentence = ids.Length > MaxSelected ? WolverineText.TooManySelected(WolverineDisplay.Number(MaxSelected)) : WolverineText.NothingSelected;
-                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords.Length > 0 ? filterWords : target, null, WolverineWriteOutcome.NotRun, "rejected", WolverineText.AuditNothingRun);
+                bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), null, WolverineWriteOutcome.NotRun, "rejected", WolverineText.AuditNothingRun);
 
                 return Finish(new WolverineWriteResult(WolverineWriteStatus.Rejected, sentence), recorded);
             }
 
-            // Wolverine's replay (ReplayMatchingAsync, read in 7.0.0) always leaves archived dead letters out, whatever the query says: under "archived: only" it would mark none, and under "archived: any" only the unarchived
-            // ones. So a replay of a set is refused under "only" (archived dead letters must be restored first), and under "any" is counted and run as the unarchived ones, which is what it marks.
-            if (request.Scope == WolverineWriteScope.Filter && capability == WolverineCapability.ReplayDeadLetters && effective is not null)
-            {
-                if (effective.Archived == WolverineArchived.Only)
-                {
-                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords, null, WolverineWriteOutcome.NotRun, "archived", WolverineText.AuditArchivedNotReplayed);
-
-                    return Finish(new WolverineWriteResult(WolverineWriteStatus.Rejected, WolverineText.ReplayArchivedFirst), recorded);
-                }
-
-                if (effective.Archived == WolverineArchived.Any)
-                {
-                    effective = effective with { Archived = WolverineArchived.Exclude };
-                }
-            }
-
-            // 4. The host's replay gates (#254), asked about every message type the replay would touch, before the set is counted again and before Wolverine is called. With none registered nothing more is read.
+            // 4. The host's replay gates (#254), asked about every message type the replay would touch, before Wolverine is called. With none registered nothing more is read.
             if (capability == WolverineCapability.ReplayDeadLetters && gates.Any)
             {
                 WolverineReadResult<string[]> typesRead;
@@ -318,20 +279,11 @@ internal sealed class WolverineDeadLetterWrites(
                 {
                     typesRead = WolverineReadResult<string[]>.Success([oneType!]);
                 }
-                else if (request.Scope == WolverineWriteScope.Selected)
+                else
                 {
                     // A read is never selected by message ids (hard rule 18): each selected dead letter is read by its id, one after the other, under one runner.
                     Guid[] sent = ids;
                     typesRead = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.MessageTypesOfAsync(entry, sent, token), cancellationToken);
-                }
-                else if (effective!.MessageType is { } typed)
-                {
-                    typesRead = WolverineReadResult<string[]>.Success([typed]);
-                }
-                else
-                {
-                    WolverineDeadLetterFilter set = effective;
-                    typesRead = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.MessageTypesOfAsync(entry, set, token), cancellationToken);
                 }
 
                 if (typesRead.Failure is { } typesFailure)
@@ -344,7 +296,7 @@ internal sealed class WolverineDeadLetterWrites(
                 if (request.Scope == WolverineWriteScope.Selected && types.Length == 0)
                 {
                     // Every row named is gone: Wolverine would skip them all, and no gate was asked about anything.
-                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), target, null, WolverineWriteOutcome.NotRun, "not found", WolverineText.AuditNoneNamedExists);
+                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), null, WolverineWriteOutcome.NotRun, "not found", WolverineText.AuditNoneNamedExists);
 
                     return Finish(NotFound(), recorded);
                 }
@@ -356,7 +308,6 @@ internal sealed class WolverineDeadLetterWrites(
                     string names = string.Join(", ", refusals.Take(RefusalsNamed).Select(static x => WolverineDisplay.ShortName(x.MessageType)));
                     bool recorded = await actions.RecordWrittenAsync(
                         AuditOf(tenant),
-                        filterWords.Length > 0 ? filterWords : target,
                         null,
                         WolverineWriteOutcome.Refused,
                         "refused",
@@ -367,43 +318,19 @@ internal sealed class WolverineDeadLetterWrites(
                 }
             }
 
-            // 4b. A filtered set is counted again, under the same query, immediately before the operation: after the gates were asked, so a set that grew while they were is refused as changed.
-            if (request.Scope == WolverineWriteScope.Filter)
-            {
-                WolverineDeadLetterFilter filter = effective!;
-                WolverineReadResult<int> counted = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.CountMatchingAsync(entry, filter, token), cancellationToken);
-
-                if (counted.Failure is { } countFailure)
-                {
-                    return await FailedAsync(AuditOf(tenant), countFailure);
-                }
-
-                if (counted.Value != request.Confirmed)
-                {
-                    bool recorded = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords, null, WolverineWriteOutcome.NotRun, "count changed", WolverineText.AuditCountChanged);
-
-                    return Finish(
-                        new WolverineWriteResult(
-                            WolverineWriteStatus.CountChanged,
-                            WolverineText.CountChanged(WolverineDisplay.Number(counted.Value), WolverineDisplay.Number(request.Confirmed)),
-                            CountNow: counted.Value),
-                        recorded);
-                }
-            }
-
             // A visitor who has left by now is told so: nothing has been written, and nothing is from here on abandoned.
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await actions.RecordWrittenAsync(AuditOf(tenant), filterWords.Length > 0 ? filterWords : target, null, WolverineWriteOutcome.NotRun, "abandoned", WolverineText.AuditAbandoned);
+            await actions.RecordWrittenAsync(AuditOf(tenant), null, WolverineWriteOutcome.NotRun, "abandoned", WolverineText.AuditAbandoned);
 
             throw;
         }
 
         // 5. The operation: one statement, on the store's own dead letters. From here the caller's token is not passed on (a page left, a closed tab and Back cancel it): Npgsql's cancel request can lose the race, so
         // the statement may commit, and a write that may have run must reach its audit entry whatever the visitor does. The operation's only cancellation is the runner's own QueryTimeout.
-        WolverineReadResult<WolverineOperation> run = await reads.RunAsync(entry.Store, token => OperateAsync(entry, capability, ids, effective, token), CancellationToken.None);
+        WolverineReadResult<WolverineOperation> run = await reads.RunAsync(entry.Store, token => OperateAsync(entry, capability, ids, token), CancellationToken.None);
 
         if (run.Failure is { } failure)
         {
@@ -416,7 +343,7 @@ internal sealed class WolverineDeadLetterWrites(
         // 6. The audit entry.
         int? affected = run.Value!.Affected;
         string done = AuditAction(capability, past: true);
-        bool audited = await actions.RecordWrittenAsync(AuditOf(tenant), filterWords.Length > 0 ? filterWords : target, affected, WolverineWriteOutcome.Succeeded, "none", WolverineText.AuditDone(done, affected is { } n ? WolverineDisplay.Number(n) : WolverineText.NotReported));
+        bool audited = await actions.RecordWrittenAsync(AuditOf(tenant), affected, WolverineWriteOutcome.Succeeded, "none", WolverineText.AuditDone(done, affected is { } n ? WolverineDisplay.Number(n) : WolverineText.NotReported));
 
         return Finish(new WolverineWriteResult(WolverineWriteStatus.Done, Sentence(capability, affected), affected), audited);
     }
@@ -424,44 +351,6 @@ internal sealed class WolverineDeadLetterWrites(
     /// <summary>The query a write on ids sends: those ids and nothing else (a query with no ids matches everything, so an empty list is never given).</summary>
     /// <param name="ids">The dead letters named.</param>
     internal static DeadLetterEnvelopeQuery QueryOf(Guid[] ids) => new(ids);
-
-    /// <summary>The filter in words, for the dialog and the audit: each filter that is set, then <see cref="WolverineText.NoFilterWords" /> for none.</summary>
-    /// <param name="filter">The list's filter.</param>
-    public static string Words(WolverineDeadLetterFilter filter)
-    {
-        ArgumentNullException.ThrowIfNull(filter);
-
-        List<string> parts = [];
-
-        Add(parts, filter.MessageType, WolverineText.FilterWordType);
-        Add(parts, filter.ExceptionType, WolverineText.FilterWordException);
-        Add(parts, filter.ExceptionMessage, WolverineText.FilterWordMessage);
-        Add(parts, filter.Endpoint, WolverineText.FilterWordEndpoint);
-        Add(parts, filter.From?.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), WolverineText.FilterWordFrom);
-        Add(parts, filter.To?.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), WolverineText.FilterWordTo);
-
-        if (filter.Replayable is { } replayable)
-        {
-            parts.Add(WolverineText.FilterWordReplayable(replayable));
-        }
-
-        if (filter.Archived != WolverineArchived.Exclude)
-        {
-            parts.Add(WolverineText.FilterWordArchived(filter.Archived == WolverineArchived.Only));
-        }
-
-        Add(parts, filter.FailureGroup, WolverineText.FilterWordFailureGroup);
-
-        return parts.Count == 0 ? WolverineText.NoFilterWords : string.Join("; ", parts);
-    }
-
-    private static void Add(List<string> parts, string? value, Func<string, string> words)
-    {
-        if (value is not null)
-        {
-            parts.Add(words(value));
-        }
-    }
 
     private WolverineStoreEntry? Find(string? store)
     {
@@ -481,10 +370,9 @@ internal sealed class WolverineDeadLetterWrites(
         return null;
     }
 
-    private static async Task<WolverineOperation> OperateAsync(WolverineStoreEntry entry, WolverineCapability capability, Guid[] ids, WolverineDeadLetterFilter? filter, CancellationToken cancellationToken)
+    private static async Task<WolverineOperation> OperateAsync(WolverineStoreEntry entry, WolverineCapability capability, Guid[] ids, CancellationToken cancellationToken)
     {
-        // The query is built before anything is sent: ids alone for one dead letter and selected rows, the list's own filters (and no header, tenant or ids) for a set.
-        DeadLetterEnvelopeQuery query = filter is null ? QueryOf(ids) : WolverineDeadLettersService.BuildFilterQuery(entry, filter);
+        DeadLetterEnvelopeQuery query = QueryOf(ids);
         IDeadLetters store = entry.MessageStore.DeadLetters;
 
         Task<DeadLetterOperationResult> write = capability == WolverineCapability.ReplayDeadLetters
@@ -502,7 +390,7 @@ internal sealed class WolverineDeadLetterWrites(
         string kind = failure.ToString();
         string gerund = AuditAction(write.Capability, past: false);
 
-        bool recorded = await actions.RecordWrittenAsync(write, write.FilterWords.Length > 0 ? write.FilterWords : write.Target, null, WolverineWriteOutcome.Failed, kind, WolverineText.AuditFailed(gerund, kind));
+        bool recorded = await actions.RecordWrittenAsync(write, null, WolverineWriteOutcome.Failed, kind, WolverineText.AuditFailed(gerund, kind));
 
         return Finish(new WolverineWriteResult(WolverineWriteStatus.Failed, WolverineText.WriteFailed(gerund, WolverineDisplay.Failure(failure))), recorded);
     }
@@ -512,7 +400,7 @@ internal sealed class WolverineDeadLetterWrites(
         string kind = failure.ToString();
         string gerund = AuditAction(write.Capability, past: false);
 
-        bool recorded = await actions.RecordWrittenAsync(write, write.FilterWords.Length > 0 ? write.FilterWords : write.Target, null, WolverineWriteOutcome.Unknown, kind, WolverineText.AuditMayHaveRun(gerund, kind));
+        bool recorded = await actions.RecordWrittenAsync(write, null, WolverineWriteOutcome.Unknown, kind, WolverineText.AuditMayHaveRun(gerund, kind));
 
         return Finish(new WolverineWriteResult(WolverineWriteStatus.Unknown, WolverineText.WriteMayHaveRun(gerund)), recorded);
     }
@@ -540,19 +428,11 @@ internal sealed class WolverineDeadLetterWrites(
         ? (past ? WolverineText.AuditReplayed : WolverineText.AuditReplaying)
         : (past ? WolverineText.AuditDiscarded : WolverineText.AuditDiscarding);
 
-    private static string ScopeName(WolverineWriteScope scope) => scope switch
-    {
-        WolverineWriteScope.One => WolverineText.ScopeOne,
-        WolverineWriteScope.Selected => WolverineText.ScopeSelected,
-        _ => WolverineText.ScopeFilter,
-    };
+    private static string ScopeName(WolverineWriteScope scope) => scope == WolverineWriteScope.One ? WolverineText.ScopeOne : WolverineText.ScopeSelected;
 
-    private static string Target(WolverineWriteRequest request, string filterWords) => request.Scope switch
-    {
-        WolverineWriteScope.One => request.Ids.Count == 1 ? request.Ids[0].ToString("D", CultureInfo.InvariantCulture) : string.Empty,
-        WolverineWriteScope.Selected => WolverineText.AuditSelected(WolverineDisplay.Number(request.Ids.Where(static x => x != Guid.Empty).Distinct().Count())),
-        _ => WolverineText.AuditFilter(WolverineDisplay.Number(request.Confirmed), filterWords),
-    };
+    private static string Target(WolverineWriteRequest request) => request.Scope == WolverineWriteScope.One
+        ? (request.Ids.Count == 1 ? request.Ids[0].ToString("D", CultureInfo.InvariantCulture) : string.Empty)
+        : WolverineText.AuditSelected(WolverineDisplay.Number(request.Ids.Where(static x => x != Guid.Empty).Distinct().Count()));
 
     /// <summary>What Wolverine answered: the count it affected, or none when the store does not report it.</summary>
     private sealed record WolverineOperation(int? Affected);

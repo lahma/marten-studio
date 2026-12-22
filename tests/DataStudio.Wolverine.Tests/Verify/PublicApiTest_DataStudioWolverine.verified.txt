@@ -29,8 +29,6 @@ namespace DataStudio.Wolverine
         public DataStudio.Wolverine.WolverineAuditAction Action { get; init; }
         public int? Affected { get; init; }
         public System.DateTimeOffset At { get; init; }
-        public int? Confirmed { get; init; }
-        public string? Filter { get; init; }
         public System.Collections.Generic.IReadOnlyList<System.Guid> Ids { get; init; }
         public DataStudio.Wolverine.WolverineAuditOutcome Outcome { get; init; }
         public string? Reason { get; init; }
@@ -42,7 +40,6 @@ namespace DataStudio.Wolverine
     {
         One = 0,
         Selected = 1,
-        Filter = 2,
     }
     public sealed class WolverineCapabilities
     {

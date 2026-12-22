@@ -3,7 +3,6 @@ using System.Reflection;
 using Wolverine.Logging;
 using Wolverine.Persistence.Durability;
 using Wolverine.Persistence.Durability.ScheduledMessageManagement;
-using Wolverine.Runtime.Agents;
 
 namespace DataStudio.Wolverine.Tests.Support;
 
@@ -22,7 +21,6 @@ public class FakeMessageStore : DispatchProxy
     private int fetchCalls;
     private IDeadLetters? deadLetters;
     private IScheduledMessages? scheduledMessages;
-    private INodeAgentPersistence? nodes;
 
     /// <summary>Makes a store.</summary>
     /// <param name="uri">The store's <c>Uri</c>, as Wolverine writes it.</param>
@@ -74,21 +72,6 @@ public class FakeMessageStore : DispatchProxy
         return (FakeScheduledMessages) (object) fake.scheduledMessages;
     }
 
-    /// <summary>Gives the store node persistence a test fills and reads, and returns it.</summary>
-    /// <param name="store">A store made by <see cref="Make" />.</param>
-    public static FakeNodes NodesOf(IMessageStore store)
-    {
-        FakeMessageStore fake = (FakeMessageStore) (object) store;
-        fake.nodes ??= FakeNodes.Make();
-
-        return (FakeNodes) (object) fake.nodes;
-    }
-
-    /// <summary>Makes the store answer <c>Nodes</c> with <paramref name="persistence" />, which a test names (Wolverine's own null node persistence, for one).</summary>
-    /// <param name="store">A store made by <see cref="Make" />.</param>
-    /// <param name="persistence">The node persistence.</param>
-    public static void SetNodes(IMessageStore store, INodeAgentPersistence persistence) => ((FakeMessageStore) (object) store).nodes = persistence;
-
     /// <summary>How many times the store's admin was asked for its counts.</summary>
     /// <param name="store">A store made by <see cref="Make" />.</param>
     public static int FetchCalls(IMessageStore store) => Volatile.Read(ref ((FakeMessageStore) (object) store).fetchCalls);
@@ -133,7 +116,6 @@ public class FakeMessageStore : DispatchProxy
         "get_HasDisposed" => false,
         "get_Admin" => admin ??= AdminOf(this),
         "get_ScheduledMessages" => scheduledMessages ?? throw new InvalidOperationException("No scheduled messages were set on the fake store"),
-        "get_Nodes" => nodes ?? throw new InvalidOperationException("No node persistence was set on the fake store"),
         "get_DeadLetters" => deadLetters ?? throw new InvalidOperationException("No dead letters were set on the fake store"),
         _ => throw new NotSupportedException("The fake message store answers Uri, Role, TenantIds and HasDisposed only; the catalog asked for " + targetMethod?.Name),
     };

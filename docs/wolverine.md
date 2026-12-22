@@ -3,7 +3,7 @@
 The Wolverine module (the `DataStudio.Wolverine` package) is Data Studio for an ASP.NET Core application whose [Wolverine](https://wolverinefx.net) 7
 keeps its durable messaging in a database. It runs inside the application, against the message stores *that application's* Wolverine already holds, and
 shows what is in them: the counts of each store, the dead letters with their exceptions, headers and bodies, the messages no node is moving, the
-scheduled messages and when each is due, the nodes and which of them holds which agent, and the message types and handlers Wolverine found. Its package
+scheduled messages and when each is due, and the message types and handlers Wolverine found. Its package
 readme ([`src/DataStudio.Wolverine/README.md`](../src/DataStudio.Wolverine/README.md)) is the short form; this page is the long one.
 
 It reads every store through Wolverine's own API, never through SQL of its own, so it works on any message store Wolverine has; PostgreSQL is the one
@@ -91,7 +91,7 @@ internal sealed class MessageStoresHandler : AuthorizationHandler<StaffRequireme
 ```
 
 **The tenant rule.** Wolverine keeps no tenant filter inside one database: a query's tenant only routes it to the tenant's own database. So every read of a
-store — its counts, its lists, its stuck messages, its nodes — is a whole-store read, asked with no tenant, **unless the store is exclusively one tenant's
+store — its counts, its lists, its stuck messages — is a whole-store read, asked with no tenant, **unless the store is exclusively one tenant's
 database**: every store Wolverine has on that address is that tenant's, and no other tenant's ids are on it. There the read is asked with that tenant.
 A tenant pointed at the main database, or one sharing a database with another tenant, does not make that database theirs. A visitor allowed only a tenant
 sees, in place of what needs the whole store, one line that says so. **One dead letter is asked with its own tenant**, so a visitor of one tenant can open
@@ -126,8 +126,8 @@ on that no policy answers refuses the host at start. A control whose capability 
 The module calls a short list of Wolverine's members and nothing else; a test reads the module's compiled code and fails on any call into Wolverine or
 JasperFx that is not on that list. It never calls Wolverine's message bus, inbox or outbox; never the lookup of all stores (`FindAllAsync`), which
 refreshes a dynamic tenancy and migrates a database it newly finds; never a read that deserializes a message body with your serializer; never a read of a
-whole table; and never a member that claims, reassigns, releases, restarts, locks or disposes anything of Wolverine. Every read is bounded (50 rows a page,
-100 node records) and runs under `QueryTimeout`; a timeout, an unreachable store and missing tables are shown on the page, and nothing is created to fill
+whole table; and never a member that claims, reassigns, releases, restarts, locks or disposes anything of Wolverine. Every read is bounded (50 rows a page)
+and runs under `QueryTimeout`; a timeout, an unreachable store and missing tables are shown on the page, and nothing is created to fill
 them. A live test on PostgreSQL renders every page and checks that no row and no object of the message schema changed.
 
 ## The pages
@@ -167,8 +167,8 @@ Wolverine matches the message type, the exception type and the endpoint exactly,
 lists no dead letter, the page reads that dimension's grouping once (the same read as *Group by*, under your other filters) and looks the text up: a message or exception type matches a full name that ends with
 it after a `.` or a `+`, and an endpoint matches an address that contains it, ignoring case. One key that is not what you typed replaces it, in the box and the address (the back button does not return to the short name);
 several are listed under the empty state as links, at most 20 each; none leaves the empty state as it was. A text that already is a key is never replaced. The three boxes suggest from the first load, whatever the grouping: the keys of each dimension with no filter in force (at most 100 a box; an endpoint whose address carries user info, a query or a fragment is not suggested), read once
-per store and shared by every circuit, after the list is drawn, and again on *Refresh* or when the store changes; a visitor who may not read the whole store gets none. Each of the three has a note beside it that says what it matches. A replay or discard of everything a filter matches acts on the filter in the address, which holds a full
-key only after that replacement; a write never looks a short name up itself. Two short names set at once in a hand-written address are not looked up together: each narrows the other's keys, so that view keeps its empty state; typed one at a time in the boxes, each is replaced before the next is typed.
+per store and shared by every circuit, after the list is drawn, and again on *Refresh* or when the store changes; a visitor who may not read the whole store gets none. Each of the three has a note beside it that says what it matches.
+Two short names set at once in a hand-written address are not looked up together: each narrows the other's keys, so that view keeps its empty state; typed one at a time in the boxes, each is replaced before the next is typed.
 
 On a store shared by several tenants, one line says that the list shows every tenant's dead letters, each with its tenant.
 
@@ -181,15 +181,29 @@ the envelope's facts (source, destination, the endpoint it was received on, sent
 
 ### Replay and discard
 
-With the capabilities on: *Replay* and *Discard* on a dead letter's page, *Replay selected* and *Discard selected* for the rows you tick (at most a page),
-and *Replay all matching…* and *Discard all matching…* in the page's `⋯` menu for every dead letter the filter matches. Each opens a confirmation that says
-what it does; a discard of a set asks you to type its count, because it cannot be undone. Before a set is written it is counted again under the same
-filter, and nothing is written if the number changed. Archived dead letters are never replayed (Wolverine skips them): restore them first. *Replay* is off on a dead
+With the capabilities on: *Replay* and *Discard* on a dead letter's page, and *Replay selected* and *Discard selected* for the rows you tick (at most a page).
+Each opens a confirmation that says what it does. Archived dead letters are never replayed (Wolverine skips them): restore them first. *Replay* is off on a dead
 letter that is already marked for replay (it says so), since marking it again changes nothing.
 
 Replay only marks the rows. **Wolverine's own durability agent moves them back to the inbox**, so in a durability mode that runs no agent
 (`MediatorOnly`, the serverless modes) they stay marked, and the confirmation says so. Every write is audited (9700, 9701) whatever its outcome: done,
 refused, not run, failed, or — for a timeout during the statement — "may have run", because the database may have committed it.
+
+**A whole set** is one call of Wolverine's own, which your application makes behind its own authorization:
+
+```csharp
+using Wolverine.Persistence.Durability.DeadLetterManagement;
+using Wolverine.Runtime;
+
+var deadLetters = app.Services.GetRequiredService<IWolverineRuntime>().Storage.DeadLetters;
+var query = new DeadLetterEnvelopeQuery { MessageType = "Orders.PlaceOrder", ExceptionType = "System.TimeoutException" };
+
+DeadLetterOperationResult replayed = await deadLetters.ReplayMatchingAsync(query, ct);    // Affected: how many were marked
+DeadLetterOperationResult discarded = await deadLetters.DiscardMatchingAsync(query, ct);  // a query with no filter is every dead letter
+```
+
+A replay is also a command of an application that runs Wolverine's command line, `dotnet run -- storage replay`, for one exception type with
+`--exception-type`.
 
 ### Your own audit record and replay policy
 
@@ -197,9 +211,9 @@ Two hooks let a host switch `ReplayDeadLetters` and `DiscardDeadLetters` on and 
 container; `AddWolverine` and `WolverineModuleOptions` do not change, and a host that registers neither sees nothing different.
 
 **An audit sink** is called once per replay, discard and opening of a dead letter, in every outcome: it ran, it failed, it was not run, it may have run, or your replay gate refused it.
-It is not called for a refusal by a capability or a policy. The `WolverineAuditRecord` names the visitor (`User`, the principal of the circuit), the `Resource` (the store, the tenant and the capability), the scope (`Target`: one, selected,
-filter), the ids you selected, the filter in words and the count the visitor confirmed for a filter, how many Wolverine affected, the `Outcome` and a `Reason`: a sentence for a person (for a refusal, your gates' reasons; for a
-count that changed, a visitor who left or a failure, what the log says; none for a success). The reason is text to read and to keep beside the record, not a contract, so never match on it. A record never carries a body, a header or an exception message.
+It is not called for a refusal by a capability or a policy. The `WolverineAuditRecord` names the visitor (`User`, the principal of the circuit), the `Resource` (the store, the tenant and the capability), the scope (`Target`: one or
+selected), the ids it named, how many Wolverine affected, the `Outcome` and a `Reason`: a sentence for a person (for a refusal, your gates' reasons; for a
+visitor who left or a failure, what the log says; none for a success). The reason is text to read and to keep beside the record, not a contract, so never match on it. A record never carries a body, a header or an exception message.
 Every registered sink is called at the same time, each on its own, and together they get `QueryTimeout` to answer, so an action waits for them no longer than that however many there are. Each is given its own copy of the record.
 A sink that throws or runs out of time cannot undo the write or hide the opening: the page says "The application's audit record could not be written." (after what was done, for a write; once, for an opening), and the log gets event 9705 (Error) with the sink's type and the exception.
 
@@ -215,7 +229,7 @@ public sealed class AuditTrailSink(IDbContextFactory<AuditDb> contexts) : IWolve
 
         db.Entries.Add(new AuditEntry(
             record.User.Identity?.Name, $"wolverine.{record.Action}", record.Resource.Store, record.Resource.TenantId,
-            record.Target.ToString(), record.Ids, record.Filter, record.Confirmed, record.Affected,
+            record.Target.ToString(), record.Ids, record.Affected,
             record.Outcome.ToString(), record.Reason, record.At));
 
         await db.SaveChangesAsync(cancellationToken);
@@ -231,7 +245,6 @@ refusal refuses the whole replay, nothing is marked, and the page names the refu
 whose replay it is, so a policy that depends on who asks needs no scoped service. A gate that throws, returns nothing or runs out of time refuses (event 9706, Error); one call of the module has one time budget, `QueryTimeout`, for all its
 gates and types, so a gate that never answers holds a replay for one timeout and not for one per type. A discard is never asked of a gate, and a
 gate can only narrow what is on: with `ReplayDeadLetters` off, or `ReadOnly`, nothing changes. For selected rows the module reads each selected dead letter by its id first, to learn its type; that read happens only when a gate is registered.
-For a set of dead letters the types are asked before the set is counted again, so a set that grew while your gates were asked is refused as changed.
 The page asks your gates up front for the message types it shows (when it shows any) and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
 check before the replay is the real one.
 
@@ -264,14 +277,6 @@ says so. **A scheduled message's body, its headers and the time it was scheduled
 returns none of them (a store's own query selects no sent time, so it would read "not recorded" for every row), and the studio makes none of Wolverine's reads
 that would: those load whole rows with their bodies. Nothing here cancels or
 reschedules a message.
-
-### Nodes and agents
-
-Read from the main store: the nodes Wolverine records, the leader, when each last checked in (stale after `StaleNodeTimeout`), its version and how many
-agents it holds; each node's agents, grouped by kind (durability, event subscriptions, the leader, listeners); the agent restrictions (pinned or paused);
-and the last 100 node records. A durability mode that keeps no node records says so. An `AssignmentChanged` record that Wolverine wrote for one agent (assigned to a
-node, stopped on a node, moved between two) is drawn in words, naming each node by the number the table shows (a node the table no longer holds by the first eight
-digits of its id); the text Wolverine wrote stays as the cell's hover. A batched command, and any shape the studio does not know, keeps Wolverine's own text.
 
 ### Message handlers
 

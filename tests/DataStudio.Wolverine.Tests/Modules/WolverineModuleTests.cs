@@ -23,7 +23,7 @@ public class WolverineModuleTests
         module.HomeRoute.Should().Be("wolverine");
         module.PageAssemblies.Should().ContainSingle().Which.Should().Be(new StudioPageAssembly(typeof(WolverineModule).Assembly, "/wolverine"));
         module.PageAssemblies[0].Segment.Should().Be("wolverine");
-        module.Summary.Should().Be("Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.");
+        module.Summary.Should().Be("Dead letters, and stuck and scheduled messages, of the application's Wolverine message stores.");
         module.AuditEventIds.Should().Be("9700-9704");
         module.Shortcuts.Should().BeEmpty();
         module.ScopeSelector.Should().Be<DataStudio.Wolverine.Components.Layout.WolverineStoreSelector>();
@@ -33,7 +33,7 @@ public class WolverineModuleTests
     }
 
     [Fact]
-    public void Its_rail_has_one_section_with_the_message_stores_the_dead_letter_queue_the_stuck_and_scheduled_messages_the_nodes_and_the_handlers()
+    public void Its_rail_has_one_section_with_the_message_stores_the_dead_letter_queue_the_stuck_and_scheduled_messages_and_the_handlers()
     {
         StudioNavSection section = Module().Navigation.Should().ContainSingle().Which;
 
@@ -43,7 +43,6 @@ public class WolverineModuleTests
             ("Dead letter queue", "wolverine/dead-letters", "alert"),
             ("Stuck messages", "wolverine/stuck", "pulse"),
             ("Scheduled messages", "wolverine/scheduled", "list"),
-            ("Nodes and agents", "wolverine/nodes", "flow"),
             ("Message handlers", "wolverine/handlers", "doc"));
     }
 

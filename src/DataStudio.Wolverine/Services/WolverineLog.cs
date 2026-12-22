@@ -16,55 +16,47 @@ namespace DataStudio.Wolverine.Services;
 /// </remarks>
 internal static partial class WolverineLog
 {
-    /// <summary>9700: a replay of dead letters ran, failed or was not run. It names the store, the tenant, the scope, the filter in words, the counts and the outcome, and nothing of a body, a header or an exception message.</summary>
+    /// <summary>9700: a replay of dead letters ran, failed or was not run. It names the store, the tenant, the scope, the target, the count and the outcome, and nothing of a body, a header or an exception message.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="user">Who asked.</param>
     /// <param name="store">The store's address as Wolverine writes it.</param>
     /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
-    /// <param name="scope">One dead letter, the selected rows or a filtered set, a literal of the module's.</param>
-    /// <param name="filter">The filter in words, or the id or count a smaller scope names.</param>
-    /// <param name="confirmed">The count the visitor confirmed, or <see langword="null" /> for a write that was not on a set.</param>
+    /// <param name="scope">One dead letter or the selected rows, a literal of the module's.</param>
+    /// <param name="target">The dead letter's id, or how many rows were selected.</param>
     /// <param name="affected">The count Wolverine affected, or the word for not reported or not run.</param>
     /// <param name="outcome">What happened.</param>
     /// <param name="kind">The kind of failure or of refusal, a literal of the module's.</param>
-    public static void DeadLettersReplayed(this ILogger logger, string user, string store, string? tenantId, string scope, string filter, int? confirmed, string affected, WolverineWriteOutcome outcome, string kind)
+    public static void DeadLettersReplayed(this ILogger logger, string user, string store, string? tenantId, string scope, string target, string affected, WolverineWriteOutcome outcome, string kind)
     {
-        (user, store, scope, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
+        (user, store, scope, target, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(target)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
         string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
-        filter = StudioLogValue.CapText(filter)!;
 
-        string count = confirmed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-
-        DeadLettersReplayedCore(logger, user, store, tenant, scope, filter, count, affected, outcome, kind);
+        DeadLettersReplayedCore(logger, user, store, tenant, scope, target, affected, outcome, kind);
     }
 
-    [LoggerMessage(EventId = 9700, EventName = "DeadLettersReplayed", Level = LogLevel.Information, Message = "Data Studio user {User} replayed dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, filter {Filter}, confirmed {Confirmed}, affected {Affected}, outcome {Outcome} {Kind}")]
-    private static partial void DeadLettersReplayedCore(ILogger logger, string user, string store, string tenantId, string scope, string filter, string confirmed, string affected, WolverineWriteOutcome outcome, string kind);
+    [LoggerMessage(EventId = 9700, EventName = "DeadLettersReplayed", Level = LogLevel.Information, Message = "Data Studio user {User} replayed dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, target {Target}, affected {Affected}, outcome {Outcome} {Kind}")]
+    private static partial void DeadLettersReplayedCore(ILogger logger, string user, string store, string tenantId, string scope, string target, string affected, WolverineWriteOutcome outcome, string kind);
 
     /// <summary>9701: a discard of dead letters ran, failed or was not run; it carries what 9700 does.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="user">Who asked.</param>
     /// <param name="store">The store's address as Wolverine writes it.</param>
     /// <param name="tenantId">The tenant the write named, or <see langword="null" />.</param>
-    /// <param name="scope">One dead letter, the selected rows or a filtered set, a literal of the module's.</param>
-    /// <param name="filter">The filter in words, or the id or count a smaller scope names.</param>
-    /// <param name="confirmed">The count the visitor confirmed, or <see langword="null" /> for a write that was not on a set.</param>
+    /// <param name="scope">One dead letter or the selected rows, a literal of the module's.</param>
+    /// <param name="target">The dead letter's id, or how many rows were selected.</param>
     /// <param name="affected">The count Wolverine affected, or the word for not reported or not run.</param>
     /// <param name="outcome">What happened.</param>
     /// <param name="kind">The kind of failure or of refusal, a literal of the module's.</param>
-    public static void DeadLettersDiscarded(this ILogger logger, string user, string store, string? tenantId, string scope, string filter, int? confirmed, string affected, WolverineWriteOutcome outcome, string kind)
+    public static void DeadLettersDiscarded(this ILogger logger, string user, string store, string? tenantId, string scope, string target, string affected, WolverineWriteOutcome outcome, string kind)
     {
-        (user, store, scope, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
+        (user, store, scope, target, affected, kind) = (StudioLogValue.Cap(user)!, StudioLogValue.Cap(store)!, StudioLogValue.Cap(scope)!, StudioLogValue.Cap(target)!, StudioLogValue.Cap(affected)!, StudioLogValue.Cap(kind)!);
         string tenant = StudioLogValue.Cap(tenantId) ?? string.Empty;
-        filter = StudioLogValue.CapText(filter)!;
 
-        string count = confirmed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-
-        DeadLettersDiscardedCore(logger, user, store, tenant, scope, filter, count, affected, outcome, kind);
+        DeadLettersDiscardedCore(logger, user, store, tenant, scope, target, affected, outcome, kind);
     }
 
-    [LoggerMessage(EventId = 9701, EventName = "DeadLettersDiscarded", Level = LogLevel.Information, Message = "Data Studio user {User} discarded dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, filter {Filter}, confirmed {Confirmed}, affected {Affected}, outcome {Outcome} {Kind}")]
-    private static partial void DeadLettersDiscardedCore(ILogger logger, string user, string store, string tenantId, string scope, string filter, string confirmed, string affected, WolverineWriteOutcome outcome, string kind);
+    [LoggerMessage(EventId = 9701, EventName = "DeadLettersDiscarded", Level = LogLevel.Information, Message = "Data Studio user {User} discarded dead letters of Wolverine message store {Store}, tenant {TenantId}: scope {Scope}, target {Target}, affected {Affected}, outcome {Outcome} {Kind}")]
+    private static partial void DeadLettersDiscardedCore(ILogger logger, string user, string store, string tenantId, string scope, string target, string affected, WolverineWriteOutcome outcome, string kind);
 
     /// <summary>9702: a write asked for a capability that is off.</summary>
     /// <param name="logger">The logger.</param>
@@ -141,7 +133,7 @@ internal static partial class WolverineLog
     /// <param name="logger">The logger.</param>
     /// <param name="exception">What the gate threw, or the timeout.</param>
     /// <param name="gate">The gate's type name: the host's text.</param>
-    /// <param name="messageType">The message type it was asked about, as Wolverine stored it; for a replay of a set whose filter names a type, the filter's text as the address wrote it.</param>
+    /// <param name="messageType">The message type it was asked about, as Wolverine stored it.</param>
     /// <param name="store">The store's address as Wolverine writes it.</param>
     public static void ReplayGateFailed(this ILogger logger, Exception exception, string gate, string messageType, string store)
     {

@@ -2,7 +2,7 @@
 
 The Wolverine module of [Data Studio](https://github.com/lahma/marten-studio#readme): a Wolverine section inside your own ASP.NET
 Core application, over the message stores of the application's own [Wolverine](https://wolverinefx.net). See the message stores,
-dead letters, stuck and scheduled messages, nodes and handlers, read through Wolverine's own API. A read never sends a message,
+dead letters, stuck and scheduled messages, and handlers, read through Wolverine's own API. A read never sends a message,
 runs a handler, migrates a database or claims an envelope.
 
 ```shell

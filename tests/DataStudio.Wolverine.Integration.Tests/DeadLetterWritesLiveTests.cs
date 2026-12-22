@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 
-using DataStudio.Services;
 using DataStudio.Wolverine.Integration.Tests.Support;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
@@ -26,7 +25,7 @@ namespace DataStudio.Wolverine.Integration.Tests;
 /// <param name="Key">The message's key.</param>
 public record FlakyMessage(Guid Key);
 
-/// <summary>A message of another type whose handler always fails: what a write on a filter must leave alone.</summary>
+/// <summary>A message of another type whose handler always fails: what a write on named rows must leave alone.</summary>
 /// <param name="Key">The message's key.</param>
 public record StubbornMessage(Guid Key);
 
@@ -66,8 +65,8 @@ public static class StubbornHandler
 
 /// <summary>
 /// Replay and discard on a real Wolverine and a real PostgreSQL (D57, hard rule 5), with the writes the module's own service makes: replay marks the rows replayable and, where a durability agent runs (Solo, with a handler that fails
-/// the first time), Wolverine's own agent moves them back to the inbox and the handler runs again; discard deletes only what it names; a capability that is off or a write policy that refuses changes nothing in the database; and a
-/// filtered set whose count was wrong writes nothing. The handler needs Wolverine's code generation at run time, which <c>WolverineFx.RuntimeCompilation</c> gives (the one the Kafka sample takes) and which a pre-generated
+/// the first time), Wolverine's own agent moves them back to the inbox and the handler runs again; discard deletes only what it names; a capability that is off or a write policy that refuses changes nothing in the
+/// database. The handler needs Wolverine's code generation at run time, which <c>WolverineFx.RuntimeCompilation</c> gives (the one the Kafka sample takes) and which a pre-generated
 /// assembly would have needed a generation step of its own for.
 /// </summary>
 public class DeadLetterWritesLiveTests(WolverineFixture fixture)
@@ -129,7 +128,7 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
         context.Services.GetRequiredService<WolverineDeadLetterWrites>().WriteAsync(request, TestContext.Current.CancellationToken);
 
     [WolverineFact]
-    public async Task Replay_by_id_marks_the_row_and_wolverines_own_agent_moves_it_back_and_the_handler_runs_again_and_a_wrong_count_of_a_set_changes_nothing_and_a_right_one_replays_the_three()
+    public async Task Replay_by_id_marks_the_row_and_wolverines_own_agent_moves_it_back_and_the_handler_runs_again_and_a_replay_of_selected_rows_replays_those_and_no_other()
     {
         string connection = await fixture.CreateDatabaseAsync("wm6_replay", TestContext.Current.CancellationToken);
         using IHost host = await StartSoloAsync(connection);
@@ -172,20 +171,10 @@ public class DeadLetterWritesLiveTests(WolverineFixture fixture)
             await WaitAsync(() => Task.FromResult(FlakyState.Handled.Count == 1), "the handler to run again");
             (await CountAsync(connection)).Should().Be(4, "its neighbours stayed");
 
-            // A set with the wrong count: nothing is marked, and the audit says the count changed.
-            string filter = "?type=" + Uri.EscapeDataString(flaky);
-            WolverineWriteResult wrong = await WriteAsync(context, WolverineWriteRequest.OfMatching(WolverineCapability.ReplayDeadLetters, store.Store, WolverineDeadLetterFilter.FromAddress("https://host/studio/wolverine/dead-letters" + filter), confirmed: 2));
+            // The other three as a selection: they are replayed and handled, and the stubborn one is left.
+            WolverineWriteResult selected = await WriteAsync(context, WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, store.Store, flakyIds[1..]));
 
-            wrong.Status.Should().Be(WolverineWriteStatus.CountChanged);
-            wrong.CountNow.Should().Be(3);
-            (await CountAsync(connection, "replayable")).Should().Be(0, "nothing was marked");
-            context.Services.GetRequiredService<StudioActionLogService>().GetLatest().Should().Contain(static x => x.Outcome == StudioActionOutcome.Refused && x.Message == WolverineText.AuditCountChanged);
-            context.Log.Entries.Should().Contain(static x => x.EventId.Id == 9700 && x.Message.Contains("count changed", StringComparison.Ordinal));
-
-            // The right count: the three are replayed, handled, and the stubborn one is left.
-            WolverineWriteResult right = await WriteAsync(context, WolverineWriteRequest.OfMatching(WolverineCapability.ReplayDeadLetters, store.Store, WolverineDeadLetterFilter.FromAddress("https://host/studio/wolverine/dead-letters" + filter), confirmed: 3));
-
-            right.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters for replay.", 3));
+            selected.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 3 dead letters for replay.", 3));
             await WaitAsync(() => Task.FromResult(FlakyState.Handled.Count == 4), "three more handled");
             FlakyState.Handled.Distinct().Should().BeEquivalentTo(keys);
             await WaitAsync(async () => await CountAsync(connection) == 1, "only the stubborn dead letter to stay");

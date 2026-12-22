@@ -1,3 +1,17 @@
+# Upgrading to 3.3
+
+## Removed in `3.3.0`: the Wolverine module's nodes page and its writes on a whole set
+
+- **Nodes and agents** is gone, and `/studio/wolverine/nodes` is a 404. The application reads the same with Wolverine's own
+  `INodeAgentPersistence`, `LoadNodeAgentStateAsync` and `FetchRecentRecordsAsync`, on `IWolverineRuntime.Storage.Nodes`.
+- ***Replay all matching*** and ***Discard all matching*** are gone. A replay or a discard takes one dead letter or the rows
+  selected on a page, and a whole set is one call the application makes itself:
+  [wolverine.md](wolverine.md#replay-and-discard) shows it.
+- **An audit sink** (`IWolverineAuditSink`) no longer compiles where it reads `WolverineAuditRecord.Filter` or `Confirmed`, or
+  names `WolverineAuditTarget.Filter`: delete those lines. `Ids` names every dead letter a write was about. The value 2 of
+  `WolverineAuditTarget`, which `Filter` was, is never reused, so a record kept from an earlier release keeps its meaning.
+- **A replay gate** (`IWolverineReplayGate`) needs no change.
+
 # Upgrading to 3.2
 
 ## Removed in `3.2.0`: the projection daemon's controls

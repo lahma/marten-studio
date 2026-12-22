@@ -73,8 +73,6 @@ public partial class WolverineCallAllowListTests
 
     private const string Scheduled = "DataStudio.Wolverine.Services.WolverineScheduledMessagesService";
 
-    private const string Nodes = "DataStudio.Wolverine.Services.WolverineNodesService";
-
     private const string HandlerParts = "DataStudio.Wolverine.Services.WolverineRuntimeHandlerParts";
 
     private const string AgentParts = "DataStudio.Wolverine.Services.WolverineRuntimeAgentParts";
@@ -217,31 +215,6 @@ public partial class WolverineCallAllowListTests
         // WM-7 follow-up: the stuck page's scheduled finding is cut off at the poller's interval.
         (Durability, typeof(DurabilitySettings), "System.TimeSpan get_ScheduledJobPollingTime()", "read: how often Wolverine's poller looks for scheduled messages, which the Stuck messages page's scheduled finding is cut off at"),
 
-        // WM-8: Nodes and agents, whole-store reads of the main store's node persistence (two selects), and the stale node timeout.
-        (Durability, typeof(DurabilitySettings), "System.TimeSpan get_StaleNodeTimeout()", "read: how long a node may miss its health check, which the Nodes and agents page judges a health check by"),
-        (Nodes, typeof(IMessageStore), "Wolverine.Runtime.Agents.INodeAgentPersistence get_Nodes()", "read: the main store's node persistence, whose type's name says whether it keeps node records (read in 7.0.0: Nodes is a plain getter)"),
-        (Nodes, typeof(INodeAgentPersistence), "System.Threading.Tasks.Task`1[Wolverine.Runtime.Agents.NodeAgentState] LoadNodeAgentStateAsync(System.Threading.CancellationToken)", "read: the main store's nodes, their agents and the agent restrictions: three selects in 7.0.0's PostgreSQL node persistence, taking no lock and claiming nothing"),
-        (Nodes, typeof(INodeAgentPersistence), "System.Threading.Tasks.Task`1[System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.NodeRecord]] FetchRecentRecordsAsync(Int32)", "read: the most recent node records of the main store: one select, 100 rows at most"),
-        (Nodes, typeof(NodeAgentState), "System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.WolverineNode] get_Nodes()", "read: the nodes of the state just read"),
-        (Nodes, typeof(NodeAgentState), "Wolverine.Runtime.Agents.AgentRestrictions get_Restrictions()", "read: the agent restrictions of the state just read"),
-        (Nodes, typeof(AgentRestrictions), "System.Collections.Generic.IReadOnlyList`1[Wolverine.Runtime.Agents.AgentRestriction] get_Current()", "read: the restrictions of the state just read"),
-        (Nodes, typeof(AgentRestriction), "System.Uri get_AgentUri()", "read: a fact of one agent restriction"),
-        (Nodes, typeof(AgentRestriction), "Wolverine.Runtime.Agents.AgentRestrictionType get_Type()", "read: a fact of one agent restriction"),
-        (Nodes, typeof(AgentRestriction), "Int32 get_NodeNumber()", "read: a fact of one agent restriction"),
-        (Nodes, typeof(WolverineNode), "System.Guid get_NodeId()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "Int32 get_AssignedNodeNumber()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "System.String get_Description()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "System.DateTimeOffset get_Started()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "System.DateTimeOffset get_LastHealthCheck()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "System.Version get_Version()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "System.Collections.Generic.List`1[System.Uri] get_ActiveAgents()", "read: a fact of one node"),
-        (Nodes, typeof(WolverineNode), "Boolean IsLeader()", "read: whether the node holds the leader agent (read in 7.0.0: ActiveAgents.Contains(the leader's URI), pure)"),
-        (Nodes, typeof(NodeRecord), "Int32 get_NodeNumber()", "read: a fact of one node record"),
-        (Nodes, typeof(NodeRecord), "Wolverine.Runtime.Agents.NodeRecordType get_RecordType()", "read: a fact of one node record"),
-        (Nodes, typeof(NodeRecord), "System.DateTimeOffset get_Timestamp()", "read: a fact of one node record"),
-        (Nodes, typeof(NodeRecord), "System.String get_Description()", "read: a fact of one node record"),
-        (Nodes, typeof(NodeRecord), "System.Uri get_AgentUri()", "read: a fact of one node record"),
-
         // WM-8: Message handlers, the application's configuration from memory through plain getters, with no descriptor, no route, no invoker and no code generation.
         (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.IWolverineRuntime GetService[IWolverineRuntime](System.IServiceProvider)", "read: the runtime, resolved only once a visitor has opened the page, which the host's start precedes"),
         (HandlerParts, typeof(ServiceProviderServiceExtensions), "Wolverine.Runtime.Handlers.HandlerGraph GetService[HandlerGraph](System.IServiceProvider)", "read: Wolverine's handler graph, a singleton of the container (WolverineOptions.HandlerGraph is internal)"),
@@ -310,7 +283,7 @@ public partial class WolverineCallAllowListTests
         (typeof(IScheduledMessages), ["CancelAsync", "RescheduleAsync", "TryCancelAsync", "TryRescheduleAsync"]),
         (typeof(ScheduledMessageQuery), ["get_MessageType", "set_MessageType", "get_TenantId", "set_TenantId", "get_SagaId", "set_SagaId", "get_GroupId", "set_GroupId", "get_MessageIds", "set_MessageIds"]),
 
-        // WM-8: nodes are read and never persisted, deleted, assigned, claimed, locked or ejected (every member of the node persistence but its two selects, below), and no member of the agent runtime is called. The handlers are
+        // The node persistence and the agent runtime are never called: the module reads no node and no agent of another one. WM-8: the handlers are
         // read through plain members only: both descriptors' base calls every public getter of what it describes by reflection, and a route, an invoker or a handler is built, compiled or generated.
         (typeof(INodeAgentPersistence), null),
         (typeof(IAgentRuntime), null),
@@ -341,8 +314,6 @@ public partial class WolverineCallAllowListTests
     private static readonly (Type Type, string Member)[] BannedExceptions =
     [
         (typeof(IMessageStoreAdmin), "FetchCountsAsync"),
-        (typeof(INodeAgentPersistence), "LoadNodeAgentStateAsync"),
-        (typeof(INodeAgentPersistence), "FetchRecentRecordsAsync"),
         (typeof(ISendingAgent), "get_Destination"),
         (typeof(ISendingAgent), "get_Latched"),
         (typeof(ISendingAgent), "get_IsDurable"),

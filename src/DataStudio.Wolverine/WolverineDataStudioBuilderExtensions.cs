@@ -99,7 +99,6 @@ public static class WolverineDataStudioBuilderExtensions
         services.TryAddScoped<WolverineDeadLetterWrites>();
         services.TryAddScoped<WolverineStuckMessagesService>();
         services.TryAddScoped<WolverineScheduledMessagesService>();
-        services.TryAddScoped<WolverineNodesService>();
         services.TryAddScoped<WolverineHandlersService>();
 
         // The Activity page shows an entry of this module only to a visitor who may make the same read.

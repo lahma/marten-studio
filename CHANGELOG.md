@@ -4,6 +4,14 @@
 any release, and the fifteen packages are at 3.3.0. [docs/upgrading.md](docs/upgrading.md#upgrading-to-33) lists what to delete
 and the calls to use instead.
 
+- **Removed, Wolverine module, the Nodes and agents page.** Message handlers and Message stores keep this node's own senders
+  and listeners.
+- **Removed, Wolverine module, *Replay all matching* and *Discard all matching*.** Replay and discard take one dead letter or
+  the rows selected on a page.
+  - **Public API:** `WolverineAuditRecord` loses `Filter` and `Confirmed`, and `WolverineAuditTarget` loses `Filter`. An audit
+    sink that reads them no longer compiles.
+  - **The log:** the messages of events 9700 and 9701 no longer carry the filter and the count confirmed.
+
 # 3.2.0
 
 3.2.0 removes features of the Marten and Fisher modules that few hosts needed. It removes public API, which

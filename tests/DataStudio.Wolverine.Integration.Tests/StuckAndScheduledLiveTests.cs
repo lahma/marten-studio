@@ -65,7 +65,7 @@ public class StuckAndScheduledLiveTests(WolverineFixture fixture)
             using WolverineShellContext context = LiveWolverine.Context(host);
             WolverineStuckReport report = await context.Services.GetRequiredService<WolverineStuckMessagesService>().ReadAsync(store, TestContext.Current.CancellationToken);
 
-            (report.Settings.InboxStaleTime, report.Settings.OutboxStaleTime, report.Settings.RunsAgent, report.Settings.Mode).Should().Be((Stale, Stale, false, "Serverless"), "Serverless runs no agent, and the stale times are the application's");
+            (report.Settings.InboxStaleTime, report.Settings.OutboxStaleTime, report.Settings.RunsAgent).Should().Be((Stale, Stale, false), "Serverless runs no agent, and the stale times are the application's");
             report.Settings.ScheduledJobPollingTime.Should().NotBeNull("the poll interval is read from the application's durability settings");
             report.Findings.Select(static x => (x.Kind, x.Count)).Should().Equal(
                 (WolverineStuckKind.IncomingNotHandled, 4),

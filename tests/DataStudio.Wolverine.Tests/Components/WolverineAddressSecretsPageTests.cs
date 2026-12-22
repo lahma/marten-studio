@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Wolverine;
 using Wolverine.Persistence.Durability;
-using Wolverine.Runtime.Agents;
 
 namespace DataStudio.Wolverine.Tests.Components;
 
@@ -57,34 +56,6 @@ public class WolverineAddressSecretsPageTests
         page.FindAll("td").Count(static x => x.GetAttribute("title") == Cleaned).Should().BeGreaterThanOrEqualTo(1, "the endpoint's address");
         page.FindAll("td").Where(static x => x.GetAttribute("title") == Cleaned).Select(static x => x.TextContent).Should().OnlyContain(static x => x == WolverineDisplay.ShortAddress(Cleaned), "what the cell shows is the cleaned address cut to its ending");
         page.FindAll("[data-ms-main] table.ms-table tbody td div").Select(static x => x.TextContent).Should().Contain(PathHookCleaned, "a token in the path is masked");
-        NoSecret(page.Markup);
-    }
-
-    [Fact]
-    public void The_nodes_page_draws_agents_restrictions_and_records_without_the_secret()
-    {
-        IMessageStore store = FakeMessageStore.Make(Main);
-        FakeNodes nodes = FakeMessageStore.NodesOf(store);
-        nodes.Nodes.Add(FakeNodes.Node(1, DateTimeOffset.UtcNow.AddSeconds(-10), leader: true, agents: [Hook], description: "web on " + Hook));
-        nodes.Restrictions.Add(new AgentRestriction(Guid.NewGuid(), new Uri(Hook), AgentRestrictionType.Paused, 0));
-        nodes.Records.Add(new NodeRecord { NodeNumber = 1, RecordType = NodeRecordType.AgentStarted, Timestamp = DateTimeOffset.UtcNow.AddMinutes(-2), Description = "Started " + Hook + " ok", AgentUri = new Uri(Hook) });
-        using WolverineShellContext context = new(
-            new FakeStoreParts { Main = store },
-            null,
-            services => services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new FakeDurability(new WolverineDurabilitySettings(null, null, true, null, TimeSpan.FromMinutes(1), "Balanced")))));
-        context.Navigate("studio/wolverine/nodes");
-
-        IRenderedComponent<WolverineNodes> page = context.Render<WolverineNodes>();
-        page.WaitForAssertion(() => page.FindAll("[data-ms-main]").Should().HaveCount(1));
-
-        // Open each node's agents (a button of the page); the restrictions and the records are in the markup, folded.
-        foreach (AngleSharp.Dom.IElement toggle in page.FindAll("button").Where(static x => x.TextContent.Contains("Agents (", StringComparison.Ordinal)))
-        {
-            toggle.Click();
-        }
-
-        page.WaitForAssertion(() => page.Markup.Should().Contain(CleanedHtml));
-        page.Markup.Should().Contain("web on " + CleanedHtml).And.Contain("Started " + CleanedHtml + " ok");
         NoSecret(page.Markup);
     }
 

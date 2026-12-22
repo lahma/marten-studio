@@ -25,12 +25,12 @@ internal static class WolverineText
     public const string CapabilitiesGroup = "writes";
 
     /// <summary>What the shell's front page says under the module's name.</summary>
-    public const string Summary = "Dead letters, stuck and scheduled messages, and nodes of the application's Wolverine message stores.";
+    public const string Summary = "Dead letters, and stuck and scheduled messages, of the application's Wolverine message stores.";
 
     /// <summary>The sentence the anonymous banner adds after the shell's own.</summary>
     public const string ExposedSentence =
         "The Wolverine pages show the message stores of this application's Wolverine: their counts, dead letters with their headers "
-        + "and bodies, stuck and scheduled messages, nodes and agents, and the handlers it knows.";
+        + "and bodies, stuck and scheduled messages, and the handlers it knows.";
 
     /// <summary>What the module says when the host has no Wolverine, in place of its stores.</summary>
     public const string NoWolverine = "This application has no Wolverine, so there are no message stores to show.";
@@ -247,7 +247,8 @@ internal static class WolverineText
     public const string DeadLettersAbout =
         "A dead letter is a message Wolverine gave up on after its error handling ran out: it moved the envelope, with its exception, from the inbox to the message store's dead letter table. "
         + "This list is Wolverine's own query of one message store (IDeadLetters.QueryAsync), 50 to a page, and its counts are exact. Wolverine keeps no tenant filter inside one database, so a store its tenants "
-        + "share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox.";
+        + "share lists every tenant's dead letters, each with its tenant. A dead letter recorded before Wolverine kept failure times shows its sent time as the failure time, marked (sent), and counts it in a group's first and last failure. Replay and discard change dead letters only where a host turned them on: replaying marks a dead letter for replay, and Wolverine's own durability agent, if the application runs one, moves it back to the inbox. "
+        + "Either takes one dead letter or the rows selected on a page. A whole set is for the application's own code (IDeadLetters.ReplayMatchingAsync and DiscardMatchingAsync, with a DeadLetterEnvelopeQuery), and a replay also for Wolverine's command line (storage replay).";
 
     /// <summary>The accessible name of the queue's table of dead letters.</summary>
     public const string DeadLettersTableLabel = "Dead letters";
@@ -561,12 +562,6 @@ internal static class WolverineText
     /// <summary>What the headers section says when the envelope has none.</summary>
     public const string NoHeaders = "No headers.";
 
-    /// <summary>The status line's attempts: <c>3 attempts</c>.</summary>
-    public const string AttemptNoun = "attempt";
-
-    /// <summary>The plural of <see cref="AttemptNoun" />.</summary>
-    public const string AttemptsNoun = "attempts";
-
     /// <summary>What a store's row says about the number of scheduled messages that are due.</summary>
     /// <param name="due">How many of them are due.</param>
     public static string ScheduledDue(string due) => $"{due} due";
@@ -659,9 +654,6 @@ internal static class WolverineText
     /// <summary>The label of the control that discards one dead letter or the selected ones, and of the confirming button of its dialog.</summary>
     public const string DiscardButton = "Discard";
 
-    /// <summary>The cancelling button of a write's dialog.</summary>
-    public const string CancelButton = "Cancel";
-
     /// <summary>The bar's button that replays the rows selected on the page.</summary>
     /// <param name="count">How many rows are selected.</param>
     public static string ReplaySelected(string count) => $"Replay selected ({count})";
@@ -669,18 +661,6 @@ internal static class WolverineText
     /// <summary>The bar's button that discards the rows selected on the page.</summary>
     /// <param name="count">How many rows are selected.</param>
     public static string DiscardSelected(string count) => $"Discard selected ({count})";
-
-    /// <summary>The menu item that replays every dead letter the view matches.</summary>
-    public const string ReplayAllMatching = "Replay all matching…";
-
-    /// <summary>The menu item that discards every dead letter the view matches.</summary>
-    public const string DiscardAllMatching = "Discard all matching…";
-
-    /// <summary>The text of the button that opens the page's menu of rare actions.</summary>
-    public const string MoreActionsText = "⋯";
-
-    /// <summary>The accessible name of the page's menu of rare actions.</summary>
-    public const string MoreActionsLabel = "More dead letter actions";
 
     /// <summary>The accessible name of the note beside a disabled action.</summary>
     /// <param name="action">The action, as its button says it.</param>
@@ -711,18 +691,12 @@ internal static class WolverineText
     /// <param name="count">How many are selected.</param>
     public static string ReplaySelectedTitle(string count) => $"Replay {count} selected dead letters?";
 
-    /// <summary>The title of the dialog that replays every matching dead letter.</summary>
-    public const string ReplayMatchingTitle = "Replay all matching dead letters?";
-
     /// <summary>The title of the dialog that discards one dead letter.</summary>
     public const string DiscardOneTitle = "Discard this dead letter?";
 
     /// <summary>The title of the dialog that discards the selected dead letters.</summary>
     /// <param name="count">How many are selected.</param>
     public static string DiscardSelectedTitle(string count) => $"Discard {count} selected dead letters?";
-
-    /// <summary>The title of the dialog that discards every matching dead letter.</summary>
-    public const string DiscardMatchingTitle = "Discard all matching dead letters?";
 
     /// <summary>What a replay is, in the words of the dialog that confirms it.</summary>
     public const string ReplayExplanation =
@@ -752,62 +726,11 @@ internal static class WolverineText
     /// <param name="store">The store, as the page names it.</param>
     public static string DialogStore(string store) => $"Message store: {store}.";
 
-    /// <summary>The line of a dialog that names the filter of a set.</summary>
-    /// <param name="filter">The filter in words.</param>
-    public static string DialogFilter(string filter) => $"Filter: {filter}.";
-
-    /// <summary>The line of a dialog that names how many dead letters a set held when the visitor opened it.</summary>
-    /// <param name="count">The count, formatted.</param>
-    /// <param name="noun">The noun for it.</param>
-    public static string DialogCount(string count, string noun) => $"Matching when you opened this: {count} {noun}.";
-
-    /// <summary>What a filter says when none is set.</summary>
-    public const string NoFilterWords = "none, so every dead letter of the store";
-
-    /// <summary>The filter's words: its message type.</summary>
-    /// <param name="value">The value.</param>
-    public static string FilterWordType(string value) => $"message type {value}";
-
-    /// <summary>The filter's words: its exception type.</summary>
-    /// <param name="value">The value.</param>
-    public static string FilterWordException(string value) => $"exception type {value}";
-
-    /// <summary>The filter's words: the text of its exception message.</summary>
-    /// <param name="value">The value.</param>
-    public static string FilterWordMessage(string value) => $"exception message contains {value}";
-
-    /// <summary>The filter's words: its endpoint.</summary>
-    /// <param name="value">The value.</param>
-    public static string FilterWordEndpoint(string value) => $"received on {value}";
-
-    /// <summary>The filter's words: the earliest failure time.</summary>
-    /// <param name="value">The time, as the address writes it.</param>
-    public static string FilterWordFrom(string value) => $"failed from {value} UTC";
-
-    /// <summary>The filter's words: the latest failure time.</summary>
-    /// <param name="value">The time, as the address writes it.</param>
-    public static string FilterWordTo(string value) => $"failed until {value} UTC";
-
-    /// <summary>The filter's words: marked for replay or not.</summary>
-    /// <param name="replayable">Whether it selects the dead letters that are marked for replay.</param>
-    public static string FilterWordReplayable(bool replayable) => replayable ? "marked for replay" : "not marked for replay";
-
-    /// <summary>The filter's words: the archived state.</summary>
-    /// <param name="only">Whether it selects the archived ones only, and every dead letter otherwise.</param>
-    public static string FilterWordArchived(bool only) => only ? "archived only" : "archived or not";
-
-    /// <summary>The filter's words: its failure group.</summary>
-    /// <param name="value">The group's key.</param>
-    public static string FilterWordFailureGroup(string value) => $"failure group {value}";
-
     /// <summary>The audit's name for a write that was aimed at one dead letter.</summary>
     public const string ScopeOne = "one";
 
     /// <summary>The audit's name for a write that was aimed at the rows selected on a page.</summary>
     public const string ScopeSelected = "selected";
-
-    /// <summary>The audit's name for a write that was aimed at everything a filter matches.</summary>
-    public const string ScopeFilter = "filter";
 
     /// <summary>The audit's name for the store of a write whose store the catalog does not hold: the visitor's own spelling is never written.</summary>
     public const string UnknownStore = "(unknown store)";
@@ -816,16 +739,8 @@ internal static class WolverineText
     /// <param name="count">How many.</param>
     public static string AuditSelected(string count) => $"{count} selected";
 
-    /// <summary>The audit's target of a write on everything a filter matches.</summary>
-    /// <param name="count">How many the visitor confirmed.</param>
-    /// <param name="filter">The filter in words.</param>
-    public static string AuditFilter(string count, string filter) => $"all matching ({count} confirmed): {filter}";
-
     /// <summary>The audit's word for a count that Wolverine did not report.</summary>
     public const string NotReported = "not reported";
-
-    /// <summary>The audit's message of a write that was not run because the count had changed.</summary>
-    public const string AuditCountChanged = "Not run: the count of matching dead letters changed since it was confirmed.";
 
     /// <summary>The audit's message of a write whose visitor left (a page left, a closed tab) after the authorization passed and before the operation started.</summary>
     public const string AuditAbandoned = "Not run: abandoned. The visitor left before the operation started.";
@@ -871,12 +786,6 @@ internal static class WolverineText
     /// <summary>The sentence after a discard that Wolverine did not count.</summary>
     public const string DiscardedUnreported = "Discarded the dead letters. Wolverine did not report how many.";
 
-    /// <summary>The refusal of a set whose count changed between its confirmation and the write; nothing was written.</summary>
-    /// <param name="now">The count now.</param>
-    /// <param name="confirmed">The count the visitor confirmed.</param>
-    public static string CountChanged(string now, string confirmed) =>
-        $"The matching dead letters changed since you confirmed: {now} now, {confirmed} confirmed. Review them and confirm again.";
-
     /// <summary>The sentence after a write that did not finish: it is one statement, so it changed either nothing or everything it named.</summary>
     /// <param name="action">What was tried, as a gerund.</param>
     /// <param name="reason">Why, in the words of a failed read.</param>
@@ -893,11 +802,8 @@ internal static class WolverineText
     public static string WriteMayHaveRun(string action) =>
         $"{action} may have run: the store did not answer, so it is not known whether it changed the dead letters.";
 
-    /// <summary>What a menu item says about why a replay of a set is not offered under the archived-only filter: Wolverine's replay leaves archived dead letters out.</summary>
+    /// <summary>What Replay selected says about why it is not offered when every selected row is archived: Wolverine's replay leaves archived dead letters out.</summary>
     public const string ReplayArchivedFirst = "Archived dead letters are left out of a replay: restore them first, or view the dead letters that are not archived.";
-
-    /// <summary>The audit's message of a replay of a set that was refused because the filter selects archived dead letters only.</summary>
-    public const string AuditArchivedNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and the filter selects only archived ones.";
 
     /// <summary>The audit's message of a replay of one dead letter, or of selected rows, that was refused because every one named is archived.</summary>
     public const string AuditArchivedRowsNotReplayed = "Not run: Wolverine's replay leaves archived dead letters out, and every dead letter named is archived.";
@@ -913,9 +819,6 @@ internal static class WolverineText
     public static string ReplaySkipsArchivedRows(string count) => count == "1"
         ? "1 selected dead letter is archived and is left out: Wolverine's replay skips archived dead letters."
         : $"{count} selected dead letters are archived and are left out: Wolverine's replay skips archived dead letters.";
-
-    /// <summary>The line a replay's dialog adds under the archived-any filter: the count and the replay are of the dead letters that are not archived.</summary>
-    public const string ReplaySkipsArchived = "Archived dead letters are left out of a replay: the count is of the dead letters that are not archived.";
 
     // Your own audit record and replay policy (#254)
 
@@ -983,10 +886,6 @@ internal static class WolverineText
     /// <param name="label">The box's own label.</param>
     /// <param name="zone">The circuit's zone, as the studio names it.</param>
     public static string ZonedLabel(string label, string zone) => $"{label} ({zone})";
-
-    /// <summary>The phrase a visitor types to confirm discarding a set: the count it was confirmed at, with no separator.</summary>
-    /// <param name="count">The count of dead letters.</param>
-    public static string DiscardPhrase(string count) => $"discard {count}";
 
     /// <summary>The label of the busy button of a dialog whose write is running.</summary>
     public const string Working = "Working…";
@@ -1261,189 +1160,6 @@ internal static class WolverineText
     /// <summary>A time that has passed.</summary>
     /// <param name="duration">How long since it.</param>
     public static string TimeAgo(string duration) => $"{duration} ago";
-
-    // ---- Nodes and agents (WM-8)
-
-    /// <summary>The label of the rail's entry for nodes and agents.</summary>
-    public const string NodesLabel = "Nodes and agents";
-
-    /// <summary>The title of the Nodes and agents page.</summary>
-    public const string NodesTitle = "Nodes and agents";
-
-    /// <summary>What the Nodes and agents page's About says: what it shows, where Wolverine keeps it and what the studio does not do.</summary>
-    public const string NodesAbout =
-        "These are the nodes Wolverine has registered in the application's main message store, which agents each one runs, the last time each one checked in, the restrictions that pin or pause an agent, and the most recent node records. "
-        + "Wolverine keeps them in its node tables (wolverine_nodes, wolverine_node_assignments, wolverine_agent_restrictions and wolverine_node_records) and the studio reads them with two of its own reads (INodeAgentPersistence.LoadNodeAgentStateAsync and FetchRecentRecordsAsync): plain selects. "
-        + "A health check is stale when it is older than the application's stale node timeout (DurabilitySettings.StaleNodeTimeout), after which Wolverine's leader may eject the node. The studio assigns, claims, locks and ejects nothing.";
-
-    /// <summary>The accessible name of the status line of the Nodes and agents page.</summary>
-    public const string NodesStatusLabel = "Nodes at a glance";
-
-    /// <summary>The accessible name of the table of nodes.</summary>
-    public const string NodesTableLabel = "Nodes";
-
-    /// <summary>The noun of a node.</summary>
-    public const string NodeNoun = "node";
-
-    /// <summary>The plural of <see cref="NodeNoun" />.</summary>
-    public const string NodesNoun = "nodes";
-
-    /// <summary>The label of the status line's leader.</summary>
-    public const string LeaderLabel = "leader";
-
-    /// <summary>The leader's value when the nodes name none.</summary>
-    public const string LeaderNone = "none";
-
-    /// <summary>A node, by its assigned number.</summary>
-    /// <param name="number">The assigned number.</param>
-    public static string NodeNumber(string number) => $"node {number}";
-
-    /// <summary>The noun of a stale health check.</summary>
-    public const string StaleHealthCheckNoun = "stale health check";
-
-    /// <summary>The plural of <see cref="StaleHealthCheckNoun" />.</summary>
-    public const string StaleHealthChecksNoun = "stale health checks";
-
-    /// <summary>The header of a node's assigned number.</summary>
-    public const string ColumnNodeNumber = "Node";
-
-    /// <summary>The header of a node's description, the machine name Wolverine stores.</summary>
-    public const string ColumnNodeDescription = "Description";
-
-    /// <summary>The header of when a node started.</summary>
-    public const string ColumnStarted = "Started";
-
-    /// <summary>The header of a node's last health check.</summary>
-    public const string ColumnLastHealthCheck = "Last health check";
-
-    /// <summary>The header of a node's application version.</summary>
-    public const string ColumnVersion = "Version";
-
-    /// <summary>The header of how many agents a node runs.</summary>
-    public const string ColumnAgents = "Agents";
-
-    /// <summary>The chip of the node that holds the leader agent.</summary>
-    public const string ChipLeader = "leader";
-
-    /// <summary>The chip of a node whose health check is older than the stale node timeout.</summary>
-    public const string ChipStale = "stale";
-
-    /// <summary>The button that opens and closes a node's agents: its text never changes, the button's expanded state says which it is.</summary>
-    /// <param name="count">How many agents the node runs.</param>
-    public static string AgentsButton(string count) => $"Agents ({count})";
-
-    /// <summary>The accessible name of that button: its text, and the node it belongs to so that the rows tell apart.</summary>
-    /// <param name="count">How many agents the node runs.</param>
-    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
-    public static string AgentsButtonName(string count, string node) => $"Agents ({count}) of {node}";
-
-    /// <summary>The accessible name of a node's list of agents.</summary>
-    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
-    public static string AgentsOf(string node) => $"Agents of {node}";
-
-    /// <summary>What a node with no agent says.</summary>
-    public const string NodeRunsNoAgent = "This node runs no agent.";
-
-    /// <summary>The heading of the agents that keep the message store durable: the scheme <c>wolverinedb</c>.</summary>
-    public const string AgentGroupDurability = "Durability";
-
-    /// <summary>The heading of the agents that run event subscriptions: the scheme <c>event-subscriptions</c>.</summary>
-    public const string AgentGroupEventSubscriptions = "Event subscriptions";
-
-    /// <summary>The heading of the leader agent: the scheme <c>wolverine</c>.</summary>
-    public const string AgentGroupLeader = "Leader";
-
-    /// <summary>The heading of the agents of any other scheme (listeners and the rest), which names the scheme.</summary>
-    /// <param name="scheme">The URI scheme.</param>
-    public static string AgentGroupOther(string scheme) => $"Other agents ({scheme})";
-
-    /// <summary>The title of the folded panel of agent restrictions.</summary>
-    public const string RestrictionsTitle = "Agent restrictions";
-
-    /// <summary>The accessible name of the table of agent restrictions.</summary>
-    public const string RestrictionsTableLabel = "Agent restrictions";
-
-    /// <summary>The summary beside the title of the restrictions' panel.</summary>
-    /// <param name="count">How many restrictions.</param>
-    public static string RestrictionsSummary(string count) => count == "1" ? "1 restriction" : $"{count} restrictions";
-
-    /// <summary>The header of a restriction's agent.</summary>
-    public const string ColumnAgent = "Agent";
-
-    /// <summary>The header of a restriction's kind.</summary>
-    public const string ColumnRestriction = "Restriction";
-
-    /// <summary>A restriction that pins an agent to one node.</summary>
-    /// <param name="node">The node, as <see cref="NodeNumber" /> writes it.</param>
-    public static string RestrictionPinned(string node) => $"pinned to {node}";
-
-    /// <summary>A restriction that pauses an agent.</summary>
-    public const string RestrictionPaused = "paused";
-
-    /// <summary>What the panel of restrictions says when there are none.</summary>
-    public const string NoRestrictions = "No agent is pinned or paused.";
-
-    /// <summary>The title of the folded panel of node records.</summary>
-    public const string NodeRecordsTitle = "Recent node records";
-
-    /// <summary>The accessible name of the table of node records.</summary>
-    public const string NodeRecordsTableLabel = "Recent node records";
-
-    /// <summary>The summary beside the title of the node records' panel.</summary>
-    /// <param name="count">How many records.</param>
-    public static string NodeRecordsSummary(string count) => count == "1" ? "1 record" : $"{count} records";
-
-    /// <summary>The header of a node record's time.</summary>
-    public const string ColumnTime = "Time";
-
-    /// <summary>The header of a node record's type.</summary>
-    public const string ColumnRecordType = "Record";
-
-    /// <summary>What the panel of node records says when there are none.</summary>
-    public const string NoNodeRecords = "Wolverine has recorded no node events yet.";
-
-    /// <summary>The words that follow the agent in a node record that assigned it to a node.</summary>
-    /// <param name="node">The node, as the node table names it (its number).</param>
-    public static string AssignedTo(string node) => $" assigned to {NodeNumber(node)}";
-
-    /// <summary>The words that follow the agent in a node record that stopped it on a node.</summary>
-    /// <param name="node">The node, as the node table names it.</param>
-    public static string StoppedOn(string node) => $" stopped on {NodeNumber(node)}";
-
-    /// <summary>The words that follow the agent in a node record that moved it from one node to another.</summary>
-    /// <param name="from">The node it leaves, as the node table names it.</param>
-    /// <param name="to">The node it moves to, as the node table names it.</param>
-    public static string MovedBetween(string from, string to) => $" moved from {NodeNumber(from)} to {NodeNumber(to)}";
-
-    /// <summary>The sentence of an application whose durability mode registers no node.</summary>
-    /// <param name="mode">The durability mode's name.</param>
-    public static string NodesKeepsNone(string mode) =>
-        $"This application keeps no node records: its durability mode is {mode}, which registers no nodes and runs no agents, so Wolverine writes no node table row.";
-
-    /// <summary>The sentence of a message store that keeps no node records at all (Wolverine's null node persistence).</summary>
-    /// <param name="mode">The durability mode's name, or the word for one that could not be read.</param>
-    public static string NodesStoreKeepsNone(string mode) =>
-        $"This application keeps no node records: its main message store keeps no node tables (durability mode: {mode}).";
-
-    /// <summary>The sentence of a message store whose node tables hold no node.</summary>
-    /// <param name="mode">The durability mode's name, or the word for one that could not be read.</param>
-    public static string NodesNone(string mode) =>
-        $"Wolverine has registered no node in the main message store (durability mode: {mode}).";
-
-    /// <summary>The word for a durability mode that could not be read.</summary>
-    public const string ModeUnknown = "unknown";
-
-    /// <summary>What the page says when Wolverine holds no main message store, which is where nodes are kept.</summary>
-    public const string NodesNoMainStore = "This application has no main message store, which is where Wolverine keeps its node records.";
-
-    /// <summary>What the page says when the visitor may not read the main store as a whole.</summary>
-    public const string NodesWholeStoreNeeded = "Node records belong to the main message store as a whole. Reading them needs access to the whole store and no tenant filter.";
-
-    /// <summary>What the page says when the nodes could not be read, in place of the table.</summary>
-    public const string NodesReadFailed = "Could not read the nodes of the main message store.";
-
-    /// <summary>What the folded records panel says when they could not be read.</summary>
-    public const string NodeRecordsReadFailed = "Could not read the node records.";
 
     // ---- Message handlers (WM-8)
 

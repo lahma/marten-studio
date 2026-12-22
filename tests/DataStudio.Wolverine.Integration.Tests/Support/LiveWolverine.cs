@@ -91,22 +91,14 @@ internal static class LiveWolverine
     /// <summary>A bUnit container for the studio with the module, reading this host's real stores.</summary>
     /// <param name="host">The running host.</param>
     /// <param name="configure">The module's options.</param>
-    /// <param name="clock">The studio container's own clock, or <see langword="null" /> for the system's.</param>
     /// <param name="more">Registers more in the studio's container: a host's own audit sink or replay gate.</param>
-    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null, TimeProvider? clock = null, Action<IServiceCollection>? more = null) =>
+    public static WolverineShellContext Context(IHost host, Action<WolverineModuleOptions>? configure = null, Action<IServiceCollection>? more = null) =>
         new(
             PartsOf(host),
             configure,
             services =>
             {
                 services.Replace(ServiceDescriptor.Singleton<IWolverineDurabilityParts>(new WolverineRuntimeDurabilityParts(host.Services)));
-
-                // The studio's container is the test's own, apart from the Wolverine host's: a clock given here is the page's "now" and nothing of the host's.
-                if (clock is not null)
-                {
-                    services.Replace(ServiceDescriptor.Singleton(clock));
-                }
-
                 more?.Invoke(services);
             });
 

@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Wolverine.Persistence.Durability;
-using Wolverine.Persistence.Durability.DeadLetterManagement;
 
 namespace DataStudio.Wolverine.Tests.Services;
 
@@ -64,9 +63,6 @@ public class WolverineAuditSinkAndReplayGateTests
     private static Task<WolverineWriteResult> Selected(Rig rig, WolverineCapability capability, params Guid[] ids) =>
         rig.Writes.WriteAsync(WolverineWriteRequest.OfSelected(capability, rig.Entry.Store, ids), TestContext.Current.CancellationToken);
 
-    private static Task<WolverineWriteResult> Matching(Rig rig, WolverineCapability capability, string query, int confirmed) =>
-        rig.Writes.WriteAsync(WolverineWriteRequest.OfMatching(capability, rig.Entry.Store, WolverineDeadLetterFilter.FromAddress("https://host/studio/wolverine/dead-letters" + query), confirmed), TestContext.Current.CancellationToken);
-
     private static string[] LogLines(Rig rig, int id) => [.. rig.Context.Log.Entries.Where(x => x.EventId.Id == id).Select(static x => x.Message)];
 
     // ---------------------------------------------------------------------------------------------------------------------------------- the audit sink
@@ -82,9 +78,10 @@ public class WolverineAuditSinkAndReplayGateTests
         // Succeeded: one dead letter replayed.
         (await One(rig, WolverineCapability.ReplayDeadLetters, letter.Id)).Succeeded.Should().BeTrue();
 
-        // Succeeded: a filtered set discarded; the filter in words and the count confirmed travel with it.
-        rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.Cancel"));
-        (await Matching(rig, WolverineCapability.DiscardDeadLetters, "?type=Orders.Cancel", 1)).Succeeded.Should().BeTrue();
+        // Succeeded: selected rows discarded.
+        DeadLetterEnvelope[] unwanted = [FakeDeadLetters.Letter(messageType: "Orders.Cancel"), FakeDeadLetters.Letter(messageType: "Orders.Cancel")];
+        rig.Letters.Items.AddRange(unwanted);
+        (await Selected(rig, WolverineCapability.DiscardDeadLetters, unwanted[0].Id, unwanted[1].Id)).Succeeded.Should().BeTrue();
 
         // NotRun: nothing was named.
         (await Selected(rig, WolverineCapability.ReplayDeadLetters)).Status.Should().Be(WolverineWriteStatus.Rejected);
@@ -109,7 +106,7 @@ public class WolverineAuditSinkAndReplayGateTests
         IReadOnlyList<WolverineAuditRecord> records = rig.Sink.Records;
         records.Select(static x => (x.Action, x.Target, x.Outcome)).Should().Equal(
             (WolverineAuditAction.Replay, WolverineAuditTarget.One, WolverineAuditOutcome.Succeeded),
-            (WolverineAuditAction.Discard, WolverineAuditTarget.Filter, WolverineAuditOutcome.Succeeded),
+            (WolverineAuditAction.Discard, WolverineAuditTarget.Selected, WolverineAuditOutcome.Succeeded),
             (WolverineAuditAction.Replay, WolverineAuditTarget.Selected, WolverineAuditOutcome.NotRun),
             (WolverineAuditAction.Replay, WolverineAuditTarget.Selected, WolverineAuditOutcome.Failed),
             (WolverineAuditAction.Discard, WolverineAuditTarget.Selected, WolverineAuditOutcome.Unknown),
@@ -128,13 +125,12 @@ public class WolverineAuditSinkAndReplayGateTests
         replayed.User.Identity!.Name.Should().Be("alice");
         replayed.Resource.Should().Be(new WolverineStoreResource(rig.Entry.Store, null, "ReplayDeadLetters"));
         replayed.Ids.Should().Equal(letter.Id);
-        (replayed.Filter, replayed.Confirmed, replayed.Affected, replayed.Reason).Should().Be((null, null, 1, null), "a success has no reason");
+        (replayed.Affected, replayed.Reason).Should().Be((1, null), "a success has no reason");
         replayed.At.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
 
         WolverineAuditRecord discarded = records[1];
-        discarded.Ids.Should().BeEmpty();
-        (discarded.Confirmed, discarded.Affected).Should().Be((1, 1));
-        discarded.Filter.Should().Contain("Orders.Cancel");
+        discarded.Ids.Should().Equal(unwanted[0].Id, unwanted[1].Id);
+        discarded.Affected.Should().Be(2);
         discarded.Resource.Capability.Should().Be("DiscardDeadLetters");
 
         // The reason of an outcome that is not a success is a sentence for a person: what the ring says, and null when nothing went wrong.
@@ -279,29 +275,6 @@ public class WolverineAuditSinkAndReplayGateTests
     }
 
     [Fact]
-    public async Task A_replay_of_a_set_asks_the_filters_own_type_or_the_message_type_groups_of_the_set()
-    {
-        using Rig rig = MakeRig();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B")]);
-        rig.Gate.Answer = static type => type == "B" ? WolverineReplayVerdict.Refuse("no B") : WolverineReplayVerdict.Allow();
-
-        // A filter that names a type asks that type, and reads nothing to find it.
-        (await Matching(rig, WolverineCapability.ReplayDeadLetters, "?type=A", 2)).Succeeded.Should().BeTrue();
-        rig.Gate.Asked.Select(static x => x.MessageType).Should().Equal("A");
-        rig.Letters.Summaries.Should().BeEmpty();
-
-        // One that names none asks each type of the filtered set, from its groups.
-        rig.Letters.Items.Clear();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B")]);
-        WolverineWriteResult refused = await Matching(rig, WolverineCapability.ReplayDeadLetters, string.Empty, 2);
-
-        refused.Status.Should().Be(WolverineWriteStatus.Refused);
-        refused.Sentence.Should().Contain("B (no B)");
-        rig.Letters.Summaries.Should().ContainSingle().Which.Grouping.Should().Be(DeadLetterGrouping.MessageType);
-        rig.Letters.Writes.Should().ContainSingle("only the first replay ran");
-    }
-
-    [Fact]
     public async Task A_selection_whose_rows_are_all_gone_is_not_found_before_any_gate_is_asked_and_a_row_that_is_gone_adds_no_type()
     {
         using Rig rig = MakeRig();
@@ -340,11 +313,12 @@ public class WolverineAuditSinkAndReplayGateTests
     {
         using Rig rig = MakeRig();
         DeadLetterEnvelope letter = FakeDeadLetters.Letter(messageType: "Payments.ChargeCard");
-        rig.Letters.Items.Add(letter);
+        DeadLetterEnvelope other = FakeDeadLetters.Letter(messageType: "Payments.ChargeCard");
+        rig.Letters.Items.AddRange([letter, other]);
         rig.Gate.Answer = static _ => WolverineReplayVerdict.Refuse("never");
 
         (await One(rig, WolverineCapability.DiscardDeadLetters, letter.Id)).Succeeded.Should().BeTrue();
-        (await Matching(rig, WolverineCapability.DiscardDeadLetters, string.Empty, 0)).Status.Should().Be(WolverineWriteStatus.Done, "the one dead letter was discarded, so the set of none is confirmed and discarded");
+        (await Selected(rig, WolverineCapability.DiscardDeadLetters, other.Id)).Succeeded.Should().BeTrue();
 
         rig.Gate.Asked.Should().BeEmpty();
     }
@@ -358,45 +332,12 @@ public class WolverineAuditSinkAndReplayGateTests
         rig.Letters.Items.AddRange([one, two]);
 
         WolverineWriteResult selected = await Selected(rig, WolverineCapability.ReplayDeadLetters, one.Id, two.Id);
-        WolverineWriteResult filtered = await Matching(rig, WolverineCapability.ReplayDeadLetters, "?replayable=no", 0);
 
         selected.Should().Be(new WolverineWriteResult(WolverineWriteStatus.Done, "Marked 2 dead letters for replay.", 2));
-        filtered.Status.Should().Be(WolverineWriteStatus.Done, "both rows were replayed, so none is left that is not marked: a set of none is confirmed");
         rig.Letters.Lookups.Should().BeEmpty("with no gate a selection is not read by its ids");
         rig.Letters.Summaries.Should().BeEmpty();
-        LogLines(rig, 9700).Should().HaveCount(2);
+        LogLines(rig, 9700).Should().ContainSingle();
         rig.Context.Log.Entries.Should().NotContain(static x => x.EventId.Id == 9705 || x.EventId.Id == 9706);
-    }
-
-    [Fact]
-    public async Task A_gate_is_asked_before_the_recount_so_a_set_that_grew_while_the_gates_were_asked_is_refused_as_changed()
-    {
-        using Rig rig = MakeRig();
-        rig.Letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "A")]);
-
-        // The set grows while the gate is being asked: the recount, immediately before the operation, is what sees it.
-        rig.Gate.Answer = type =>
-        {
-            rig.Letters.Items.Add(FakeDeadLetters.Letter(messageType: "A"));
-
-            return WolverineReplayVerdict.Allow();
-        };
-
-        WolverineWriteResult grew = await Matching(rig, WolverineCapability.ReplayDeadLetters, "?type=A", 2);
-
-        grew.Status.Should().Be(WolverineWriteStatus.CountChanged);
-        grew.CountNow.Should().Be(3);
-        rig.Gate.Asked.Should().ContainSingle();
-        rig.Letters.Writes.Should().BeEmpty();
-        WolverineAuditRecord record = rig.Sink.Records.Should().ContainSingle().Which;
-        (record.Outcome, record.Reason).Should().Be((WolverineAuditOutcome.NotRun, WolverineText.AuditCountChanged));
-
-        // A count that was wrong from the start is also found after the gates were asked, not before.
-        rig.Gate.Answer = static _ => WolverineReplayVerdict.Allow();
-        WolverineWriteResult wrong = await Matching(rig, WolverineCapability.ReplayDeadLetters, "?type=A", 99);
-
-        wrong.Status.Should().Be(WolverineWriteStatus.CountChanged);
-        rig.Gate.Asked.Should().HaveCount(2, "the gate is asked first");
     }
 
     [Fact]
@@ -468,20 +409,24 @@ public class WolverineAuditSinkAndReplayGateTests
     [Fact]
     public async Task An_abandoned_write_tells_the_sink_exactly_once()
     {
-        using Rig rig = MakeRig(gate: false);
-        rig.Letters.Items.Add(FakeDeadLetters.Letter());
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        rig.Letters.Items.Add(letter);
         using CancellationTokenSource page = new();
-        rig.Letters.Before = () =>
+
+        // The visitor leaves while the gate is asked, which allows the replay.
+        rig.Gate.Answer = _ =>
         {
             page.Cancel();
 
-            return Task.CompletedTask;
+            return WolverineReplayVerdict.Allow();
         };
 
-        Func<Task> write = () => rig.Writes.WriteAsync(WolverineWriteRequest.OfMatching(WolverineCapability.DiscardDeadLetters, rig.Entry.Store, WolverineDeadLetterFilter.FromAddress("https://host/studio/wolverine/dead-letters"), 1), page.Token);
+        Func<Task> write = () => rig.Writes.WriteAsync(WolverineWriteRequest.OfSelected(WolverineCapability.ReplayDeadLetters, rig.Entry.Store, [letter.Id]), page.Token);
 
         await write.Should().ThrowAsync<OperationCanceledException>();
 
+        rig.Letters.Writes.Should().BeEmpty();
         WolverineAuditRecord record = rig.Sink.Records.Should().ContainSingle("the visitor left once, and the sink is told once").Which;
         (record.Outcome, record.Reason).Should().Be((WolverineAuditOutcome.NotRun, WolverineText.AuditAbandoned));
     }

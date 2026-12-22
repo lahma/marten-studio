@@ -18,17 +18,11 @@ public sealed record WolverineAuditRecord
     /// <summary>The message store's address, the tenant the action named (<see langword="null" /> for the whole store) and the capability the action used (<see langword="null" /> for <see cref="WolverineAuditAction.Open" />).</summary>
     public WolverineStoreResource Resource { get; init; } = new(string.Empty, null, null);
 
-    /// <summary>One dead letter, the rows selected, or a filtered set.</summary>
+    /// <summary>One dead letter, or the rows selected.</summary>
     public WolverineAuditTarget Target { get; init; }
 
-    /// <summary>The dead letter, or the rows the visitor selected (the ones a replay leaves out, because they are archived, among them); empty for a filtered set.</summary>
+    /// <summary>The dead letter, or the rows the visitor selected (the ones a replay leaves out, because they are archived, among them).</summary>
     public IReadOnlyList<Guid> Ids { get; init; } = [];
-
-    /// <summary>The filter in words, for a filtered set; <see langword="null" /> otherwise.</summary>
-    public string? Filter { get; init; }
-
-    /// <summary>The count the visitor confirmed, for a filtered set; <see langword="null" /> otherwise.</summary>
-    public int? Confirmed { get; init; }
 
     /// <summary>How many dead letters Wolverine affected, or <see langword="null" /> when it did not report (and for an action that was not run).</summary>
     public int? Affected { get; init; }
@@ -38,7 +32,7 @@ public sealed record WolverineAuditRecord
 
     /// <summary>
     /// Why the outcome is what it is, as a sentence for a person: for <see cref="WolverineAuditOutcome.Refused" /> the refusing gates' reasons, naming each message type; for <see cref="WolverineAuditOutcome.NotRun" />,
-    /// <see cref="WolverineAuditOutcome.Failed" /> and <see cref="WolverineAuditOutcome.Unknown" /> what the log's kind says (the count changed, the visitor left, archived rows were left out, nothing was named, none of the
+    /// <see cref="WolverineAuditOutcome.Failed" /> and <see cref="WolverineAuditOutcome.Unknown" /> what the log's kind says (the visitor left, archived rows were left out, nothing was named, none of the
     /// dead letters named exists, the kind of failure). <see langword="null" /> for <see cref="WolverineAuditOutcome.Succeeded" /> and for an opening. It is text to read, not a contract: its wording may change in any release, so a
     /// host keeps it beside the record and never matches on it.
     /// </summary>

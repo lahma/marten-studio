@@ -76,10 +76,6 @@ public sealed class WolverineScreenshotCaptureTests(BrowserSuiteFixture fixture)
             await finding.Locator("table.ms-table tbody tr").First.WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
             await CaptureAsync(studio, directory, "wolverine-stuck");
 
-            await studio.GoAsync(fixture.Host.WolverineUrl("nodes"));
-            await WolverineBrowserTests.SettledAsync(studio, "nodes");
-            await CaptureAsync(studio, directory, "wolverine-nodes");
-
             await studio.GoAsync(fixture.Host.WolverineUrl("handlers"));
             await WolverineBrowserTests.SettledAsync(studio, "handlers");
             await CaptureAsync(studio, directory, "wolverine-handlers");

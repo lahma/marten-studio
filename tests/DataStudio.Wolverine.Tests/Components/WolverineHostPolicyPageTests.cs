@@ -103,17 +103,12 @@ public class WolverineHostPolicyPageTests
     }
 
     [Fact]
-    public void Replay_selected_and_replay_all_are_disabled_when_the_page_shows_a_type_a_gate_refuses_and_only_for_it()
+    public void Replay_selected_is_disabled_when_the_selection_holds_a_type_a_gate_refuses_and_only_for_it()
     {
         (WolverineShellContext context, FakeDeadLetters letters, _, _) = Rig();
         using WolverineShellContext owner = context;
         letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder"), FakeDeadLetters.Letter(messageType: "Payments.ChargeCard")]);
         IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
-
-        // The rows shown include a refused type: a replay of the whole set would be refused, so its menu item says so.
-        IElement replayAll = page.FindAll(".ms-menu-item")[0];
-        replayAll.GetAttribute("aria-disabled").Should().Be("true");
-        Text(replayAll).Should().Contain(Why);
 
         // A selection of the allowed row replays; one that adds the refused row does not.
         IReadOnlyList<IElement> boxes = page.FindAll("tbody input[type=checkbox]");

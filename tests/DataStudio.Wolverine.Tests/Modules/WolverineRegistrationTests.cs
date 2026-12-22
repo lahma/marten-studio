@@ -40,14 +40,12 @@ public class WolverineRegistrationTests
         // The services that read a clock take the host's when it has one: the field each keeps is that very object.
         Clock(scope.ServiceProvider.GetRequiredService<WolverineStuckMessagesService>()).Should().BeSameAs(fake);
         Clock(scope.ServiceProvider.GetRequiredService<WolverineScheduledMessagesService>()).Should().BeSameAs(fake);
-        Clock(scope.ServiceProvider.GetRequiredService<WolverineNodesService>()).Should().BeSameAs(fake);
 
         // A host with no clock resolves the same services, on the system's.
         using IServiceScope bare = none.CreateScope();
 
         Clock(bare.ServiceProvider.GetRequiredService<WolverineStuckMessagesService>()).Should().BeSameAs(TimeProvider.System);
         Clock(bare.ServiceProvider.GetRequiredService<WolverineScheduledMessagesService>()).Should().BeSameAs(TimeProvider.System);
-        Clock(bare.ServiceProvider.GetRequiredService<WolverineNodesService>()).Should().BeSameAs(TimeProvider.System);
     }
 
     private static TimeProvider Clock(object service) =>
