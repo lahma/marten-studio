@@ -121,6 +121,10 @@ Both are off by default, and `WolverineCapabilities.All()` is the one-line opt-i
 `WolverineModuleOptions.ReadOnly` turns both off for this module, and the shell's `DataStudioOptions.ReadOnly` for every module. A capability switched
 on that no policy answers refuses the host at start. A control whose capability is off is drawn disabled, and its note names the option that turns it on.
 
+*Replay* and *Discard* are drawn disabled, too, for a visitor your write policy refuses, with a note that says it is their account. The pages ask your
+policies when they load, about the same resource as the write itself and once for each capability that is on. That question is no attempt, so it is
+not audited, and the check before the write is the real one.
+
 ## A read never sends, runs, migrates or claims
 
 The module calls a short list of Wolverine's members and nothing else; a test reads the module's compiled code and fails on any call into Wolverine or
@@ -250,7 +254,7 @@ refusal refuses the whole replay, nothing is marked, and the page names the refu
 whose replay it is, so a policy that depends on who asks needs no scoped service. A gate that throws, returns nothing or runs out of time refuses (event 9706, Error); one call of the module has one time budget, `QueryTimeout`, for all its
 gates and types, so a gate that never answers holds a replay for one timeout and not for one per type. A discard is never asked of a gate, and a
 gate can only narrow what is on: with `ReplayDeadLetters` off, or `ReadOnly`, nothing changes. For selected rows the module reads each selected dead letter by its id first, to learn its type; that read happens only when a gate is registered.
-The page asks your gates up front for the message types it shows (when it shows any) and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
+The page asks your gates up front for the message types it shows, when it shows any and the visitor may replay, and draws *Replay* disabled, with your reason as its title, for a type one refuses, so a visitor does not have to find out by clicking. The
 check before the replay is the real one.
 
 ```csharp

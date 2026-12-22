@@ -209,10 +209,7 @@ internal sealed class WolverineDeadLetterWrites(
             tenant = loaded.TenantId;
             oneType = WolverineDeadLettersService.MessageTypeOf(loaded);
 
-            bool allowed = await authorization.IsAuthorizedAsync(entry.Store, tenant, capability, cancellationToken)
-                || (tenant is null && entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, capability, cancellationToken));
-
-            if (!allowed)
+            if (!await authorization.MayWriteOneAsync(entry, tenant, capability, cancellationToken))
             {
                 actions.RecordStoreDenied(entry.Store, tenant, action, target, capability);
 
@@ -232,7 +229,7 @@ internal sealed class WolverineDeadLetterWrites(
             WolverineRowAccess access = await deadLetters.AccessAsync(entry, cancellationToken);
             tenant = access == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null;
 
-            if (access == WolverineRowAccess.NeedsWholeStore || !await authorization.IsAuthorizedAsync(entry.Store, tenant, capability, cancellationToken))
+            if (!await authorization.MayWriteRowsAsync(entry, access, capability, cancellationToken))
             {
                 actions.RecordStoreDenied(entry.Store, tenant, action, target, capability);
 

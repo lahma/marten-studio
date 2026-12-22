@@ -29,6 +29,9 @@ and the calls to use instead.
   ignored, with one Information line at startup (event 9490).
 - **Fix, Marten and Fisher modules, the Schema page's Retry** asks again for what failed, where after a failed preview it ran the
   check.
+- **Fix, Wolverine module, *Replay* and *Discard*** are drawn disabled, with the reason, for a visitor the write policy refuses,
+  where they were offered and then refused. The pages ask `WriteAuthorizationPolicy` when they load; the check before the write is
+  unchanged, and asking up front is not audited. An open confirmation closes when the page goes on to other dead letters.
 
 # 3.2.0
 

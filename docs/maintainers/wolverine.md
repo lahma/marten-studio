@@ -104,7 +104,7 @@ exists is refused as not found before any gate is asked. Each question is a `Wol
 Every registered gate must allow every type: one refusal refuses the whole replay, nothing is marked, the outcome is `Refused` (written to the ring, to 9700 and to the sinks, with the reasons), and the page's sentence names the refused types and their reasons. **One call has one time budget**, `QueryTimeout`, shared by every gate
 and every type of that call (`WolverineReplayGates`): when it is spent, the question being asked and every one not yet asked are refused with the same reason, unasked. A gate that throws, returns nothing or runs out of time refuses, as a policy that throws does, and
 **event 9706** (Error) names the gate's type, the message type and the store, with the exception. A gate never widens anything (with `ReplayDeadLetters` off, or `ReadOnly`, none is asked) and a discard is never asked of one.
-The page asks the gates up front, once per page read and only when the page has rows, for its rows' message types, and draws Replay disabled, with the reason as its title, for a refused type (a gate that throws reads as refused, and writes no 9706
+The page asks the gates up front, once per page read and only when the page has rows and the visitor may replay, for its rows' message types, and draws Replay disabled, with the reason as its title, for a refused type (a gate that throws reads as refused, and writes no 9706
 there); the service's question before the replay is the real one. The host's text (a gate's reason, a sink's or gate's type name) is bounded: a reason to 300 characters on one line, the type names through `StudioLogValue`.
 
 *Writes.* Two capabilities, both `false` by default (D4): `ReplayDeadLetters` calls `IDeadLetters.ReplayMatchingAsync` and `DiscardDeadLetters`
@@ -140,8 +140,11 @@ the policy is asked about each (at most 200), for one visitor fetched once, when
 tenant ids Wolverine holds for it, change; never on a navigation inside the studio or a page's refresh, timed or not. The list only names tenants: every
 choice and every read asks the policy again. "Other…" takes any other. The header's tenant narrows the stores to that tenant's databases; it never filters the rows of a shared one, and a list of a
 shared store says, in one line, that it shows every tenant's messages with each one's tenant. One opened message is asked with its own tenant (its
-envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy. The
-shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
+envelope's), and a refusal reads as "not found". `WriteAuthorizationPolicy` is asked with the capability's name and falls back to the store policy:
+`WolverineAuthorization.MayWriteOneAsync` holds what is asked for one dead letter and `MayWriteRowsAsync` for selected rows. The service asks before it writes, which is the real check, and the two pages ask the same
+members when they load, once for each capability that is on and only when there is a dead letter or a row to act on, to draw Replay and Discard disabled for a visitor the policy refuses. The note names the account and no store, tenant
+or option, asking up front leaves no audit entry, and the replay gates are asked only for a visitor who may replay. The list keeps its checkboxes for a refused visitor, so the bar can say that it is their account and not the
+application. The shell's `ReadOnly` and the module's own `ReadOnly` turn both capabilities off. A policy that throws has allowed nothing (D5), and a capability switched on
 that no policy answers refuses the host at start (`WolverineStartupGuard`), as does a host with no Wolverine. A message body is opened under the store
 policy, as a document is, with no capability of its own, and the opening is audited.
 

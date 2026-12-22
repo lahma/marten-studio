@@ -132,6 +132,41 @@ public class WolverineAuthorizationTests
     }
 
     [Fact]
+    public async Task One_dead_letter_is_asked_with_its_own_tenant_and_one_with_none_with_the_whole_store_and_then_the_tenant_whose_database_it_is()
+    {
+        using Rig rig = new(static o => o.WriteAuthorizationPolicy = "writes");
+        rig.Authorization.Allow(static resource => resource.TenantId == "red");
+
+        (await rig.Subject.MayWriteOneAsync(Entry(A, "red", "blue"), "red", WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await rig.Subject.MayWriteOneAsync(Entry(A, "red", "blue"), "blue", WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeFalse();
+        (await rig.Subject.MayWriteOneAsync(Entry(A, "red", "blue"), null, WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeFalse("a database two tenants share is nobody's alone");
+        rig.Authorization.ClearCalls();
+
+        (await rig.Subject.MayWriteOneAsync(Entry(B, "red"), null, WolverineCapability.DiscardDeadLetters, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        rig.Authorization.Calls.Should().Equal(
+            ("writes", new WolverineStoreResource(B, null, "DiscardDeadLetters")),
+            ("writes", new WolverineStoreResource(B, "red", "DiscardDeadLetters")));
+    }
+
+    [Fact]
+    public async Task Rows_of_a_list_are_asked_with_what_the_visitor_may_read_of_the_store_and_not_at_all_when_that_is_nothing()
+    {
+        using Rig rig = new(static o => o.WriteAuthorizationPolicy = "writes");
+        WolverineStoreEntry entry = Entry(A, "red");
+
+        (await rig.Subject.MayWriteRowsAsync(entry, WolverineRowAccess.NeedsWholeStore, WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeFalse();
+        rig.Authorization.Calls.Should().BeEmpty();
+
+        (await rig.Subject.MayWriteRowsAsync(entry, WolverineRowAccess.Whole, WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await rig.Subject.MayWriteRowsAsync(entry, WolverineRowAccess.Tenant, WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        rig.Authorization.Calls.Should().Equal(
+            ("writes", new WolverineStoreResource(A, null, "ReplayDeadLetters")),
+            ("writes", new WolverineStoreResource(A, "red", "ReplayDeadLetters")));
+    }
+
+    [Fact]
     public async Task A_handler_that_throws_has_allowed_nothing_and_is_a_warning_once_per_window_per_policy_and_kind()
     {
         ThrowingService service = new(new InvalidOperationException("secret detail"));

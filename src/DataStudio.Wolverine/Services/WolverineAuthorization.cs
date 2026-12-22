@@ -79,6 +79,38 @@ internal sealed class WolverineAuthorization(
             : WolverineRowAccess.NeedsWholeStore;
     }
 
+    /// <summary>
+    /// Whether the visitor may use <paramref name="capability" /> on one dead letter: asked with the dead letter's own tenant, and for one with no tenant with the whole store and then, in a database that is exclusively one tenant's, with
+    /// that tenant. The service asks it before it writes; a page asks it when it loads, only to draw a button the answer would refuse as disabled, which is not an attempt and leaves no audit entry.
+    /// </summary>
+    /// <param name="entry">The store.</param>
+    /// <param name="tenantId">The dead letter's tenant, or <see langword="null" /> for none.</param>
+    /// <param name="capability">Replay or discard.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    public async ValueTask<bool> MayWriteOneAsync(WolverineStoreEntry entry, string? tenantId, WolverineCapability capability, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return await IsAuthorizedAsync(entry.Store, tenantId, capability, cancellationToken).ConfigureAwait(false)
+            || (tenantId is null && entry.ExclusiveTenant is { } only && await IsAuthorizedAsync(entry.Store, only, capability, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Whether the visitor may use <paramref name="capability" /> on rows of a store's list: asked for what the visitor may read of it (<see cref="ReadAccessAsync" />), the whole store or the one tenant whose database it exclusively is.
+    /// Who asks, and when, is as for <see cref="MayWriteOneAsync" />.
+    /// </summary>
+    /// <param name="entry">The store.</param>
+    /// <param name="access">What the visitor may read of the store's rows.</param>
+    /// <param name="capability">Replay or discard.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    public async ValueTask<bool> MayWriteRowsAsync(WolverineStoreEntry entry, WolverineRowAccess access, WolverineCapability capability, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return access != WolverineRowAccess.NeedsWholeStore
+            && await IsAuthorizedAsync(entry.Store, access == WolverineRowAccess.Tenant ? entry.ExclusiveTenant : null, capability, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Whether the visitor of this circuit may reach <paramref name="store" /> (for <paramref name="tenantId" />, or the whole store for <see langword="null" />).</summary>
     /// <param name="store">The store's address as the catalog lists it.</param>
     /// <param name="tenantId">The tenant a list is filtered to, or <see langword="null" /> for a read of the whole store.</param>

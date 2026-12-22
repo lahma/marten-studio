@@ -10,6 +10,7 @@
 @inject WolverineReplayGates Gates
 @inject IWolverineDurabilityParts Durability
 @inject WolverineCapabilityGuard Capabilities
+@inject WolverineAuthorization Authorization
 
 @* The body of one dead letter (D55, the detail shape): the message type as the title with its id, one identity line, then the message body, which is the page's one main content, with the exception, the envelope's
    facts and its headers at the side. It reads once per address, after the frame's Ready - never while prerendering. A malformed id, a missing dead letter and one the visitor may not read show one sentence, so a
@@ -270,6 +271,8 @@
     private bool gone;
     private string? outcome;
     private string? replayRefused;
+    private bool mayReplay = true;
+    private bool mayDiscard = true;
 
     /// <summary>Completed by the frame once a store is in scope and the circuit is interactive: a body reads nothing before it.</summary>
     [CascadingParameter(Name = WolverinePageFrame.ReadyName)]
@@ -318,15 +321,20 @@
     private static RenderFragment KeyText(string key, string value) =>
         @<div class="ms-kv-row"><span class="ms-kv-key">@key</span><span class="ms-kv-value">@value</span></div>;
 
-    /// <summary>Why Replay is not offered: the capability, or an archived dead letter, which Wolverine's replay skips by id and marks nothing.</summary>
+    /// <summary>Why Replay is not offered: the capability, then the write policy (a visitor it refuses is not told to restore a dead letter first), then an archived dead letter, which Wolverine's replay skips by id and marks nothing, one already marked, and the host's replay gates.</summary>
     private string? ReplayOff => Capabilities.OffReason(WolverineCapability.ReplayDeadLetters)
+        ?? (mayReplay ? null : WolverineText.ReplayRefusedByPolicy)
         ?? (deadLetter?.ArchivedAt is not null ? WolverineText.ReplayArchivedOneFirst : null)
         ?? (deadLetter?.Replayable == true ? WolverineText.ReplayAlreadyMarked : null)
         ?? replayRefused;
 
-    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters);
+    private string? DiscardOff => Capabilities.OffReason(WolverineCapability.DiscardDeadLetters)
+        ?? (mayDiscard ? null : WolverineText.DiscardRefusedByPolicy);
 
-    /// <summary>Replay and Discard, neutral buttons; one whose capability is off is drawn disabled with a note that names the option (D4). Hiding them is a convenience: the service is what refuses.</summary>
+    /// <summary>
+    /// Replay and Discard, neutral buttons; one that is not offered is drawn disabled with a note that says why: the option of a capability that is off (D4), or that the visitor's account may not. Disabling them is a convenience: the
+    /// service is what refuses.
+    /// </summary>
     private RenderFragment? WriteActions => deadLetter is null
         ? null
         : @<text>
@@ -335,7 +343,7 @@
             {
                 <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.ReplayButton)">@replayWhy</InfoHint>
             }
-            <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" @onclick="@(() => OpenDialog(false))">@WolverineText.DiscardButton</button>
+            <button type="button" class="ms-btn ms-btn-sm" disabled="@(DiscardOff is not null || busy)" title="@DiscardOff" @onclick="@(() => OpenDialog(false))">@WolverineText.DiscardButton</button>
             @if (DiscardOff is { } discardWhy)
             {
                 <InfoHint Label="@WolverineText.ActionHintLabel(WolverineText.DiscardButton)">@discardWhy</InfoHint>
@@ -378,7 +386,11 @@
             WolverineWriteResult result = await Writes.WriteAsync(request, lifetime.Token);
             outcome = result.Sentence;
 
-            if (result.Succeeded && !replay)
+            if (deadLetter?.Id != letter.Id)
+            {
+                // The visitor went on to another dead letter while this one was written: only the outcome is said, and what is on the page stays.
+            }
+            else if (result.Succeeded && !replay)
             {
                 gone = true;
                 deadLetter = null;
@@ -519,6 +531,9 @@
         {
             loading = true;
             error = null;
+
+            // A confirmation is about the dead letter it was opened over, and does not outlive it.
+            dialogReplay = null;
             await InvokeAsync(StateHasChanged);
             await LoadAsync(lifetime.Token);
         }
@@ -561,9 +576,23 @@
                 return;
             }
 
+            // Asked before the dead letter is on the page, so that no render between draws a button that an answer is about to disable. The gates are the host's code and are asked only for a visitor who may replay, as the service asks them.
+            bool replayAllowed = await MayWriteAsync(entry, opening.DeadLetter, WolverineCapability.ReplayDeadLetters, cancellationToken);
+            bool discardAllowed = await MayWriteAsync(entry, opening.DeadLetter, WolverineCapability.DiscardDeadLetters, cancellationToken);
+            string? gateRefusal = replayAllowed ? await AskGatesAsync(entry, opening.DeadLetter, cancellationToken) : null;
+
+            if (disposed)
+            {
+                return;
+            }
+
+            // A load that waited for an earlier one lands on what that one drew, a confirmation opened there included: it closes, so that what it confirms is never another dead letter.
+            dialogReplay = null;
             deadLetter = opening.DeadLetter;
             failure = opening.Failure;
-            replayRefused = await AskGatesAsync(entry, opening.DeadLetter, cancellationToken);
+            mayReplay = replayAllowed;
+            mayDiscard = discardAllowed;
+            replayRefused = gateRefusal;
 
             // A sink of the host's that did not take the record of this opening is told once, as a write's is: the dead letter is shown all the same. Each opening has its own sentence: what an earlier one (or an earlier write) said is not this one's.
             outcome = opening.AuditFailed ? WolverineText.AuditRecordFailed : null;
@@ -576,6 +605,13 @@
             gate.Release();
         }
     }
+
+    /// <summary>
+    /// Whether the store and write policies let the visitor use a capability on this dead letter: the question the service asks before it writes, which stays the real one. Nothing is asked when there is no dead letter or the capability is
+    /// off, which is then the reason the button gives.
+    /// </summary>
+    private async Task<bool> MayWriteAsync(WolverineStoreEntry entry, WolverineDeadLetterDetail? letter, WolverineCapability capability, CancellationToken cancellationToken) =>
+        letter is null || !Capabilities.IsEnabled(capability) || await Authorization.MayWriteOneAsync(entry, letter.TenantId, capability, cancellationToken);
 
     /// <summary>
     /// Asks the host's replay gates about this dead letter's message type up front (#254), so that Replay is drawn disabled, with the reason, for a type one refuses. A gate that throws reads as refused. The service's own question, before

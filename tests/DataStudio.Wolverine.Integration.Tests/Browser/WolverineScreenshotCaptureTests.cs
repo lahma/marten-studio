@@ -51,7 +51,8 @@ public sealed class WolverineScreenshotCaptureTests(BrowserSuiteFixture fixture)
         string directory = Path.Combine(RepositoryRoot.FullPath, "docs", "screenshots");
         Directory.CreateDirectory(directory);
 
-        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-screenshots", fixture.Host, "staff", async studio =>
+        // The operator, whom the sample's write policy lets replay and discard: a dead letter's page shows its actions as the reader who has them sees them.
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-screenshots", fixture.Host, "operator", async studio =>
         {
             await studio.Page.SetViewportSizeAsync(StudioPage.ViewportWidth, StudioPage.ViewportHeight);
             await studio.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ColorScheme = ColorScheme.Light });

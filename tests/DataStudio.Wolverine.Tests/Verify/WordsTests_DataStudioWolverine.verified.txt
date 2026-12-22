@@ -274,6 +274,9 @@ Discarding deletes this dead letter from the message store. It cannot be undone.
 [DiscardOneTitle]
 Discard this dead letter?
 
+[DiscardRefusedByPolicy]
+Your account may not discard dead letters here.
+
 [DiscardedUnreported]
 Discarded the dead letters. Wolverine did not report how many.
 
@@ -753,6 +756,9 @@ The replay gate returned no verdict.
 
 [ReplayOneTitle]
 Replay this dead letter?
+
+[ReplayRefusedByPolicy]
+Your account may not replay dead letters here.
 
 [ReplayRefusedNoReason]
 no reason was given
